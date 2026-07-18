@@ -2,7 +2,7 @@
 FROM node:22-alpine AS builder
 
 # Install pnpm
-RUN npm install -g pnpm
+RUN npm install -g pnpm@9
 
 WORKDIR /app
 
@@ -22,7 +22,7 @@ RUN pnpm build
 FROM node:22-alpine AS runner
 
 # Install pnpm
-RUN npm install -g pnpm
+RUN npm install -g pnpm@9
 
 # Install curl/wget for health checks
 RUN apk add --no-cache curl
