@@ -12,6 +12,10 @@ concurrency:
   group: production
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   lint:
     runs-on: ubuntu-latest
