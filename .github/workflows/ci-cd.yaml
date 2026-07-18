@@ -87,7 +87,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: ./backend
-          file: ./backend/docker/.Dockerfile
+          file: ./backend/docker/Dockerfile
           push: true
           tags: |
             ghcr.io/${{ steps.repo_owner.outputs.owner }}/backend:latest
