@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Hanken_Grotesk, Inter } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const hanken = Hanken_Grotesk({
+  variable: "--font-hanken",
   subsets: ["latin"],
+});
+
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin", "vietnamese"],
 });
 
 const geistMono = Geist_Mono({
@@ -14,7 +19,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "IUH - Kỹ sư tài năng",
-  description: "Hệ thống Quản lý Chương trình Kỹ sư Tài năng là một ứng dụng web hỗ trợ nhà trường quản lý các chương trình đào tạo nâng cao, tiếp nhận và xét duyệt hồ sơ đăng ký của sinh viên theo bộ tiêu chí đánh giá, giúp tối ưu hóa quy trình tuyển chọn, quản lý và theo dõi chương trình.",
+  description:
+    "Hệ thống Quản lý Chương trình Kỹ sư Tài năng là một ứng dụng web hỗ trợ nhà trường quản lý các chương trình đào tạo nâng cao, tiếp nhận và xét duyệt hồ sơ đăng ký của sinh viên theo bộ tiêu chí đánh giá, giúp tối ưu hóa quy trình tuyển chọn, quản lý và theo dõi chương trình.",
 };
 
 export default function RootLayout({
@@ -25,7 +31,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${hanken.variable} ${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
