@@ -1,0 +1,3 @@
+display_name: KSTN Program Management
+short_description: Implement and review the KSTN student program business flow
+default_prompt: Use $kstn-program-management to implement or review this KSTN program feature, preserving versioned scoring, immutable snapshots, auditability, and explicit business-question handling.

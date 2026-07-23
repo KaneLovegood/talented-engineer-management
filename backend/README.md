@@ -31,6 +31,23 @@
 $ pnpm install
 ```
 
+## Database setup
+
+The backend uses MongoDB with Mongoose. Copy `.env.example` to `.env` and provide a MongoDB URI and database name. Never commit `.env` files or Atlas credentials.
+
+```bash
+# Create collections, validators, and indexes
+pnpm run db:migrate
+
+# Idempotently seed roles, permissions, and achievement types
+pnpm run db:seed
+
+# Check the expected KSTN database state
+pnpm run db:validate
+```
+
+The migration runner tracks completed migrations in `database_migrations`. Database schema and scripts live in `database/`; application database configuration lives in `src/database/`.
+
 ## Compile and run the project
 
 ```bash

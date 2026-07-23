@@ -46,7 +46,7 @@ export default tseslint.config(
 
     settings: {
       tailwindcss: {
-        cssConfigPath: "app/globals.css",
+        cssConfigPath: "src/app/globals.css",
       },
     },
 
