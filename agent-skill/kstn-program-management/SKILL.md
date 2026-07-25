@@ -5,7 +5,7 @@ description: Implement, review, test, or design features for the KSTN Talented E
 
 # KSTN Program Management
 
-Use the repository's normative specification at `docs/KSTN_Agent_Spec_EN.md` as the source of truth. Read it before making domain changes; consult `references/domain-rules.md` for the condensed invariants and implementation checklist.
+Use the repository's normative specification at `docs/for_agents/KSTN_Agent_Spec_EN.md` as the source of truth. Read it before making domain changes; consult `references/domain-rules.md` for the condensed invariants and implementation checklist.
 
 ## Execution workflow
 
@@ -50,4 +50,3 @@ Admission publication creates exactly one active enrollment at KSTN year 1. Prom
 ## Handling ambiguity
 
 When a task depends on an open business question, state the dependency explicitly and implement an extensible/configurable boundary if possible. Do not finalize behavior for automatic tie-breaking, waitlists, promotion failure, achievement reuse, category caps, appeals, withdrawal/re-entry, GPA synchronization, or multi-level approval without confirmation.
-

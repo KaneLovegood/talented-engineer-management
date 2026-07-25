@@ -1,0 +1,47 @@
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import type { Model } from 'mongoose';
+
+import type { AuthUserRecord } from '../auth.types';
+import { AuthUserEntity, type AuthUserDocument } from '../schemas/auth-user.schema';
+
+@Injectable()
+export class UsersRepository {
+  constructor(
+    @InjectModel(AuthUserEntity.name)
+    private readonly authUserModel: Model<AuthUserDocument>,
+  ) {}
+
+  async findByIdentifier(identifier: string): Promise<AuthUserRecord | null> {
+    const normalizedIdentifier = identifier.trim().toLowerCase();
+    const user = await this.authUserModel
+      .findOne({
+        $or: [
+          { institutionalCode: normalizedIdentifier },
+          { institutionalEmail: normalizedIdentifier },
+        ],
+      })
+      .select('+passwordHash')
+      .exec();
+
+    return user ? this.toRecord(user) : null;
+  }
+
+  async findById(id: string): Promise<AuthUserRecord | null> {
+    const user = await this.authUserModel.findById(id).select('+passwordHash').exec();
+    return user ? this.toRecord(user) : null;
+  }
+
+  private toRecord(user: AuthUserDocument): AuthUserRecord {
+    return {
+      createdAt: user.createdAt.toISOString(),
+      email: user.institutionalEmail,
+      id: user._id.toString(),
+      institutionalCode: user.institutionalCode,
+      name: user.name,
+      passwordHash: user.passwordHash,
+      role: user.role,
+      status: user.status,
+    };
+  }
+}

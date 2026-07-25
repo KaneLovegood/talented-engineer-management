@@ -17,11 +17,7 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json",
-    "db:migrate": "tsx database/scripts/migrate.ts",
-    "db:rollback": "tsx database/scripts/rollback.ts",
-    "db:seed": "tsx database/scripts/seed.ts",
-    "db:validate": "tsx database/scripts/validate-database.ts"
+    "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1090.0",

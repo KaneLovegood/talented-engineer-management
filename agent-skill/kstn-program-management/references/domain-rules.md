@@ -1,6 +1,6 @@
 # KSTN Domain Reference
 
-The complete normative source is [`docs/KSTN_Agent_Spec_EN.md`](../../../docs/KSTN_Agent_Spec_EN.md). Read that file when exact fields, enums, API examples, acceptance criteria, or open business questions are needed.
+The complete normative source is [`docs/for_agents/KSTN_Agent_Spec_EN.md`](../../../docs/for_agents/KSTN_Agent_Spec_EN.md). Read that file when exact fields, enums, API examples, acceptance criteria, or open business questions are needed.
 
 ## Core model
 

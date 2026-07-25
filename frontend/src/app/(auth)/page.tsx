@@ -1,6 +1,6 @@
 import Image from "next/image";
 
-import { Button } from "@/components/ui/button";
+import { LoginForm } from "@/features/auth/components/login-form";
 
 export default function LoginPage() {
   return (
@@ -39,63 +39,7 @@ export default function LoginPage() {
           </p> */}
         </header>
 
-        <form className="mt-8 space-y-5" method="post">
-          <div className="space-y-4">
-            <div>
-              <label
-                htmlFor="username"
-                className="mb-1.5 block text-xs font-semibold tracking-[0.05em] text-[#434651]"
-              >
-                Tên đăng nhập
-              </label>
-              <input
-                id="username"
-                name="username"
-                type="text"
-                autoComplete="username"
-                placeholder="Nhập tên đăng nhập"
-                required
-                className="h-10 w-full rounded border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] outline-none placeholder:text-[#434651]/70 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="password"
-                className="mb-1.5 block text-xs font-semibold tracking-[0.05em] text-[#434651]"
-              >
-                Mật khẩu
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Nhập mật khẩu"
-                required
-                className="h-10 w-full rounded border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] outline-none placeholder:text-[#434651]/70 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20"
-              />
-            </div>
-          </div>
-
-          <Button
-            type="submit"
-            className="h-10 w-full rounded bg-[#1a428a] px-4 text-sm font-medium text-white hover:bg-[#002b6b] focus-visible:border-[#002b6b] focus-visible:ring-[#1a428a]/30 active:bg-[#001f4e]"
-          >
-            Đăng nhập
-          </Button>
-
-          <div className="flex items-end justify-between gap-4">
-            <a
-              href="#forgot-password"
-              className="text-[13px] leading-5 text-[#0055b1] underline-offset-2 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a428a]"
-            >
-              Quên mật khẩu?
-            </a>
-            <span className="text-right text-[10px] leading-4 text-[#434651]">
-              ver: 20260708
-            </span>
-          </div>
-        </form>
+        <LoginForm />
       </section>
     </main>
   );

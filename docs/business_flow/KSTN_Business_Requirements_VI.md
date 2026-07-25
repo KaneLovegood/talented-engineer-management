@@ -1,7 +1,7 @@
 # TÀI LIỆU YÊU CẦU NGHIỆP VỤ  
 ## Hệ thống quản lý chương trình Kỹ sư tài năng
 
-**Phiên bản:** 1.0  
+**Phiên bản:** 1.1  
 **Đối tượng đọc:** Khách hàng, giảng viên, chủ nhiệm ngành, nhóm phân tích nghiệp vụ, nhóm phát triển  
 **Mục đích:** Mô tả thống nhất quy trình tuyển đầu vào, quản lý thành tích, quy đổi điểm và xét sinh viên lên năm trong chương trình Kỹ sư tài năng.
 
@@ -33,13 +33,15 @@ Hệ thống được xây dựng nhằm:
 
 1. Cho phép sinh viên đăng ký tài khoản và đăng nhập bằng thông tin IUH.
 2. Cho phép sinh viên khai báo các thành tích đã tích lũy.
-3. Cho phép Chủ nhiệm ngành kiểm tra và duyệt từng thành tích.
+3. Cho phép Chủ nhiệm ngành và Người phụ trách kiểm tra và duyệt từng thành tích.
 4. Tự động quy đổi thành tích thành điểm theo quy tắc được cấu hình.
 5. Tính tổng điểm và xếp hạng sinh viên trong từng đợt xét.
 6. Hỗ trợ Chủ nhiệm ngành duyệt danh sách đầu vào KSTN.
 7. Hỗ trợ xét sinh viên lên năm KSTN tiếp theo vào cuối mỗi năm.
 8. Lưu lịch sử hồ sơ, điểm số, quyết định và quá trình học KSTN của sinh viên.
 9. Cho phép thay đổi tiêu chí và quy tắc chấm điểm theo từng ngành, chương trình, năm học hoặc đợt xét.
+10. Cung cấp quyền xem thông tin chương trình KSTN cho các bên liên quan (ban lãnh đạo, phòng đào tạo).
+11. Hỗ trợ Quản trị khoa phân công vai trò và quản lý cơ cấu chương trình.
 
 ---
 
@@ -50,6 +52,9 @@ Hệ thống được xây dựng nhằm:
 | SV | Sinh viên |
 | KSTN | Kỹ sư tài năng |
 | CN ngành | Chủ nhiệm ngành |
+| NPhụ trách | Người phụ trách chương trình kỹ sư tài năng |
+| QT khoa | Quản trị khoa |
+| QTHT | Quản trị viên hệ thống |
 | Thành tích | Kết quả hoặc minh chứng được sử dụng để xét tuyển hoặc xét lên năm |
 | Minh chứng | File hoặc tài liệu chứng minh cho thành tích |
 | Điểm quy đổi | Điểm được tính từ giá trị của thành tích theo quy tắc cấu hình |
@@ -63,6 +68,21 @@ Hệ thống được xây dựng nhằm:
 
 ## 4. Vai trò người dùng
 
+Hệ thống có tám vai trò được xác định trong sơ đồ use case. Bảng sau tóm tắt phạm vi quyền của từng vai trò:
+
+| Vai trò | Mô tả ngắn | Duyệt hồ sơ | Cấu hình đợt xét | Quản lý tổ chức | Xem thông tin |
+|---|---|:---:|:---:|:---:|:---:|
+| Sinh viên | Người đăng ký và nộp hồ sơ | — | — | — | Bản thân |
+| Ban lãnh đạo nhà trường | Lãnh đạo cấp trường | — | — | — | Toàn trường |
+| Đại diện phòng đào tạo | Phòng quản lý đào tạo | — | — | — | Toàn trường |
+| Người phụ trách KSTN | Vận hành chương trình hàng ngày | ✓ (ủy quyền) | — | — | Phạm vi phụ trách |
+| Chủ nhiệm ngành | Ra quyết định nghiệp vụ ngành | ✓ (toàn quyền) | ✓ | — | Phạm vi ngành |
+| Đại diện ban lãnh đạo khoa | Giám sát cấp khoa | — | — | — | Phạm vi khoa |
+| Quản trị khoa | Quản lý cơ cấu và phân công | — | — | ✓ | Phạm vi khoa |
+| Quản trị viên hệ thống | Quản lý kỹ thuật toàn hệ thống | — | — | ✓ | Toàn bộ |
+
+---
+
 ### 4.1. Sinh viên
 
 Sinh viên có thể:
@@ -74,39 +94,161 @@ Sinh viên có thể:
   - Email EDU và mật khẩu.
 - Xem và cập nhật thông tin cá nhân.
 - Khai báo thành tích tích lũy.
-- Tải lên minh chứng.
+- Tải lên minh chứng gồm:
+  - Chứng chỉ ngoại ngữ.
+  - Minh chứng của các thành tích tích lũy.
+  - Bài báo nghiên cứu khoa học.
 - Chỉnh sửa thành tích khi chưa nộp hoặc khi được yêu cầu bổ sung.
 - Đăng ký xét tuyển vào KSTN.
 - Nộp hồ sơ xét lên năm KSTN tiếp theo.
-- Theo dõi trạng thái duyệt thành tích.
-- Theo dõi tổng điểm, kết quả xét và thông báo từ hệ thống.
+- Theo dõi trạng thái xét tuyển và kết quả duyệt.
+- Theo dõi tổng điểm và thông báo từ hệ thống.
+- Xem chương trình khung của chương trình KSTN.
 
-### 4.2. Chủ nhiệm ngành
+---
 
-Chủ nhiệm ngành có thể:
+### 4.2. Ban lãnh đạo nhà trường
 
-- Tạo và quản lý đợt xét.
+Ban lãnh đạo nhà trường (Hiệu trưởng, Phó Hiệu trưởng và các vị trí tương đương) có thể:
+
+- Xem tổng quan thông tin chương trình kỹ sư tài năng của tất cả các khoa trong trường.
+- Xem thông tin quản trị viên khoa đang phụ trách các chương trình KSTN.
+- Xem thông tin quản trị viên bộ môn tham gia vào các chương trình KSTN.
+- Theo dõi số lượng sinh viên tham gia và kết quả xét tuyển ở mức độ tổng quan.
+
+Ban lãnh đạo nhà trường **không có quyền**:
+
+- Phê duyệt hoặc từ chối hồ sơ sinh viên.
+- Thay đổi tiêu chí xét tuyển.
+- Tạo hoặc chỉnh sửa đợt xét.
+- Phân công nhân sự trong chương trình.
+
+---
+
+### 4.3. Đại diện phòng đào tạo
+
+Đại diện phòng đào tạo (người được phòng đào tạo ủy quyền truy cập hệ thống) có thể:
+
+- Xem thông tin các chương trình kỹ sư tài năng đang hoạt động trên toàn trường.
+- Xem danh sách ngành và chương trình KSTN theo từng khoa.
+- Xem thông tin tổng quan về các đợt xét tuyển (thời gian, chỉ tiêu, kết quả).
+- Xem số lượng sinh viên đã trúng tuyển và đang tham gia chương trình.
+
+Đại diện phòng đào tạo **không có quyền**:
+
+- Phê duyệt hoặc từ chối hồ sơ sinh viên.
+- Thay đổi tiêu chí xét tuyển.
+- Tạo hoặc chỉnh sửa đợt xét.
+- Phân công nhân sự trong chương trình.
+
+---
+
+### 4.4. Người phụ trách chương trình kỹ sư tài năng
+
+Người phụ trách chương trình kỹ sư tài năng (được Quản trị khoa phân công cho từng chương trình) có thể:
+
+- Đăng nhập vào hệ thống.
+- Xem và cập nhật thông tin cá nhân của mình.
+- Xem danh sách sinh viên đã trúng tuyển vào chương trình KSTN thuộc phạm vi phụ trách.
+- Xem chi tiết hồ sơ của từng sinh viên trong phạm vi được giao.
+- Duyệt hồ sơ xét tuyển đầu vào trong phạm vi được ủy quyền bởi Chủ nhiệm ngành:
+  - Chấp nhận thành tích.
+  - Từ chối thành tích.
+  - Yêu cầu sinh viên bổ sung.
+  - Ghi nhận xét và lý do.
+- Duyệt hồ sơ xét lên năm tiếp theo (hồ sơ để học tiếp) theo phạm vi ủy quyền tương tự.
+- Theo dõi tiến độ xét tuyển của từng đợt trong phạm vi phụ trách.
+- Xem lịch sử duyệt và nhật ký trong phạm vi được phụ trách.
+
+Người phụ trách chương trình KSTN **không có quyền**:
+
+- Tạo hoặc cấu hình đợt xét.
+- Định nghĩa tiêu chí và quy tắc quy đổi điểm.
+- Ra quyết định công bố kết quả cuối cùng (quyền này thuộc Chủ nhiệm ngành).
+- Phân công nhân sự.
+- Thay đổi kết quả đã công bố.
+
+---
+
+### 4.5. Chủ nhiệm ngành
+
+Chủ nhiệm ngành (người ra quyết định nghiệp vụ của ngành, được Quản trị khoa phân công) có thể:
+
+- Đăng nhập vào hệ thống.
+- Xem và cập nhật thông tin cá nhân.
+- Quản lý thông tin ngành học phụ trách.
+- Tạo và quản lý đợt xét (xét tuyển đầu vào và xét lên năm).
 - Thiết lập thời gian đăng ký và thời gian duyệt.
 - Thiết lập chỉ tiêu tuyển.
 - Định nghĩa loại thành tích.
 - Định nghĩa tiêu chí và quy tắc quy đổi điểm.
-- Duyệt, từ chối hoặc yêu cầu bổ sung thành tích.
+- Duyệt, từ chối hoặc yêu cầu bổ sung thành tích của sinh viên.
 - Xem chi tiết điểm quy đổi của từng sinh viên.
 - Xem danh sách xếp hạng theo tổng điểm.
-- Phê duyệt danh sách đầu vào KSTN.
-- Phê duyệt danh sách lên năm KSTN tiếp theo.
+- Phê duyệt danh sách đầu vào KSTN (quyết định cuối cùng).
+- Phê duyệt danh sách lên năm KSTN tiếp theo (quyết định cuối cùng).
+- Ghi đè kết quả do hệ thống đề xuất (bắt buộc nhập lý do, ghi lịch sử).
 - Công bố kết quả.
-- Xem lịch sử các lần xét của sinh viên.
+- Xem lịch sử các lần xét của sinh viên trong ngành.
+- Xem nhật ký kiểm toán trong phạm vi ngành.
 
-### 4.3. Quản trị viên hoặc Quản trị khoa
+---
 
-Tùy phạm vi triển khai, quản trị viên có thể:
+### 4.6. Đại diện ban lãnh đạo khoa
 
-- Quản lý tài khoản và quyền truy cập.
-- Quản lý khoa, ngành và chương trình KSTN.
-- Phân công Chủ nhiệm ngành.
-- Theo dõi nhật ký hệ thống.
-- Hỗ trợ xử lý tài khoản hoặc dữ liệu sai.
+Đại diện ban lãnh đạo khoa (người được lãnh đạo khoa ủy quyền theo dõi chương trình KSTN) có thể:
+
+- Đăng nhập vào hệ thống.
+- Xem thông tin cá nhân của mình trong hệ thống.
+- Xem thông tin chương trình kỹ sư tài năng của tất cả các ngành thuộc khoa.
+- Xem danh sách sinh viên KSTN và kết quả xét tuyển trong phạm vi khoa.
+- Xem thông tin người phụ trách và chủ nhiệm ngành trong khoa.
+
+Đại diện ban lãnh đạo khoa **không có quyền**:
+
+- Phê duyệt hoặc từ chối hồ sơ sinh viên.
+- Thay đổi tiêu chí xét tuyển hoặc quy tắc chấm điểm.
+- Tạo hoặc chỉnh sửa đợt xét.
+- Phân công nhân sự.
+
+---
+
+### 4.7. Quản trị khoa
+
+Quản trị khoa (người quản lý hành chính của khoa trong hệ thống) có thể:
+
+- Đăng nhập vào hệ thống.
+- Quản trị thông tin khoa chủ quản (tên, mô tả, cơ cấu tổ chức).
+- Tạo và quản lý chương trình kỹ sư tài năng cho từng ngành trong khoa.
+- Phân công Chủ nhiệm ngành cho từng ngành.
+- Phân công Người phụ trách chương trình kỹ sư tài năng cho từng chương trình.
+- Xem danh sách tài khoản và vai trò trong phạm vi khoa.
+- Hỗ trợ xử lý tài khoản hoặc dữ liệu sai trong phạm vi khoa.
+
+Quản trị khoa **không có quyền**:
+
+- Phê duyệt hồ sơ sinh viên.
+- Thay đổi tiêu chí xét tuyển hoặc quy tắc chấm điểm.
+- Quản lý cấu hình kỹ thuật hệ thống.
+
+---
+
+### 4.8. Quản trị viên hệ thống
+
+Quản trị viên hệ thống (người quản lý kỹ thuật toàn bộ nền tảng phần mềm) có thể:
+
+- Quản lý toàn bộ tài khoản người dùng trong hệ thống ở mọi phạm vi.
+- Phân quyền và gán vai trò cho người dùng ở mọi cấp.
+- Quản lý cấu hình kỹ thuật của hệ thống.
+- Theo dõi nhật ký hệ thống và nhật ký kiểm toán.
+- Xử lý sự cố tài khoản, dữ liệu hoặc quyền truy cập.
+- Sao lưu và khôi phục dữ liệu hệ thống.
+- Quản lý cơ sở hạ tầng kỹ thuật (server, database, storage).
+
+Quản trị viên hệ thống **không có quyền**:
+
+- Phê duyệt hoặc từ chối hồ sơ sinh viên theo quy trình nghiệp vụ thông thường.
+- Thay đổi quyết định nghiệp vụ đã được Chủ nhiệm ngành xác nhận và công bố.
 
 ---
 
@@ -204,7 +346,7 @@ Chỉ thành tích ở trạng thái `APPROVED` mới được tính điểm.
 
 ### 6.4. Duyệt thành tích
 
-Chủ nhiệm ngành có thể:
+Chủ nhiệm ngành hoặc Người phụ trách được ủy quyền có thể:
 
 - Chấp nhận thành tích.
 - Từ chối thành tích.
@@ -368,7 +510,7 @@ Sinh viên chỉ có một hồ sơ trong cùng một đợt xét.
 
 ### 8.3. Duyệt thành tích
 
-Chủ nhiệm ngành kiểm tra từng thành tích trong hồ sơ.
+Chủ nhiệm ngành hoặc Người phụ trách được ủy quyền kiểm tra từng thành tích trong hồ sơ.
 
 Chỉ các thành tích được chấp nhận mới được đưa vào tính điểm.
 
@@ -477,11 +619,11 @@ Số năm của chương trình phải được cấu hình, không viết cố 
 2. Hệ thống xác định sinh viên thuộc năm KSTN cần xét.
 3. Sinh viên cập nhật thành tích mới.
 4. Sinh viên nộp hồ sơ xét lên năm.
-5. Chủ nhiệm ngành duyệt thành tích.
+5. Chủ nhiệm ngành hoặc Người phụ trách được ủy quyền duyệt thành tích.
 6. Hệ thống quy đổi điểm.
 7. Hệ thống tính tổng điểm.
 8. Hệ thống xếp hạng nếu đợt xét có chỉ tiêu.
-9. Chủ nhiệm ngành duyệt danh sách.
+9. Chủ nhiệm ngành duyệt danh sách (quyết định cuối cùng).
 10. Hệ thống công bố kết quả.
 11. Hệ thống cập nhật năm KSTN và lưu lịch sử.
 
@@ -704,6 +846,26 @@ Khi sinh viên lên năm, dữ liệu xét của năm trước vẫn phải đư
 
 Khoảng GPA, điểm bài báo, chỉ tiêu và số năm KSTN không được viết cố định trong mã nguồn.
 
+### BR-16 — Phân tầng quyền duyệt hồ sơ
+
+Quyền phê duyệt hồ sơ sinh viên (quyết định cuối cùng) chỉ thuộc về Chủ nhiệm ngành. Người phụ trách chương trình KSTN chỉ được duyệt trong phạm vi được Chủ nhiệm ngành ủy quyền cho từng đợt xét.
+
+### BR-17 — Vai trò chỉ xem không thay đổi dữ liệu
+
+Ban lãnh đạo nhà trường, Đại diện phòng đào tạo và Đại diện ban lãnh đạo khoa chỉ có quyền xem thông tin. Họ không được thực hiện bất kỳ thao tác thay đổi dữ liệu nào trong hệ thống.
+
+### BR-18 — Bắt buộc phân công trước khi mở đợt xét
+
+Một chương trình KSTN của một ngành phải có ít nhất một Chủ nhiệm ngành và một Người phụ trách được phân công trước khi có thể mở đợt xét tuyển.
+
+### BR-19 — Quản trị khoa không duyệt hồ sơ sinh viên
+
+Quản trị khoa có quyền quản lý cơ cấu tổ chức và phân công nhân sự nhưng không được phép phê duyệt hoặc từ chối hồ sơ của sinh viên.
+
+### BR-20 — Quản trị viên hệ thống tách biệt nghiệp vụ
+
+Quản trị viên hệ thống có quyền kỹ thuật cao nhất nhưng không được thay đổi quyết định nghiệp vụ đã được Chủ nhiệm ngành xác nhận và công bố. Mọi can thiệp kỹ thuật vào dữ liệu nghiệp vụ phải được ghi nhật ký kiểm toán.
+
 ---
 
 ## 16. Ví dụ nghiệp vụ đầy đủ
@@ -798,6 +960,9 @@ Lịch sử KSTN năm 1 vẫn được giữ nguyên.
 18. Thành tích phải đạt trong khoảng thời gian nào mới được chấp nhận?
 19. File minh chứng được chấp nhận ở định dạng và dung lượng nào?
 20. Kết quả học tập GPA được sinh viên tự nhập, import từ Excel hay đồng bộ từ hệ thống trường?
+21. Người phụ trách chương trình KSTN có được tự phê duyệt kết quả cuối hay vẫn phải qua Chủ nhiệm ngành?
+22. Đại diện ban lãnh đạo khoa có thể xem được thông tin hồ sơ cá nhân của sinh viên hay chỉ xem kết quả tổng hợp?
+23. Ban lãnh đạo nhà trường cần xem báo cáo ở mức độ chi tiết nào?
 
 ---
 
@@ -812,5 +977,7 @@ Tài liệu này chưa khẳng định các nội dung sau nếu khách hàng ch
 - Có giới hạn số lượng thành tích được sử dụng hay không.
 - Có cho phép cộng dồn thành tích qua nhiều năm hay không.
 - Có yêu cầu chữ ký số hoặc văn bản phê duyệt chính thức hay không.
+- Phạm vi ủy quyền cụ thể giữa Chủ nhiệm ngành và Người phụ trách chương trình KSTN.
+- Cơ chế thông báo cho Đại diện ban lãnh đạo khoa và Ban lãnh đạo nhà trường về kết quả xét tuyển.
 
 Các nội dung này cần được xác nhận trước khi triển khai chức năng tương ứng.

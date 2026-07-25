@@ -1,6 +1,6 @@
 # KSTN PROGRAM MANAGEMENT — AGENT IMPLEMENTATION SPECIFICATION
 
-**Version:** 1.0  
+**Version:** 1.1  
 **Audience:** AI coding agents, software architects, backend developers, frontend developers, QA agents, database designers  
 **Language:** English  
 **System:** Talented Engineer Program Management System  
@@ -18,12 +18,14 @@ The system must support:
 2. Email verification through a confirmation link.
 3. Student authentication using either student ID or EDU email.
 4. Reusable student achievement records with supporting evidence.
-5. Achievement review by the Major Head.
+5. Achievement review by the Major Head or a delegated KSTN Program Coordinator.
 6. Configurable score conversion rules.
 7. Admission into the KSTN program.
 8. Annual promotion to the next KSTN year.
 9. Ranking and quota-based selection.
 10. Immutable historical results and complete auditability.
+11. Read-only program information views for senior institutional stakeholders.
+12. Organizational structure management by Faculty Administrators.
 
 This specification is normative unless a requirement is explicitly marked as an open business question.
 
@@ -100,6 +102,21 @@ A versioned configuration that converts an achievement value or category into po
 
 ## 3. Actors and Permissions
 
+Eight actors are identified in the system use case diagram. The table below summarizes their access levels:
+
+| Actor | Vietnamese Name | Review Applications | Configure Cycles | Manage Organization | View Program Info |
+|---|---|:---:|:---:|:---:|:---:|
+| Student | Sinh viên | — | — | — | Own data only |
+| School Leadership | Ban lãnh đạo nhà trường | — | — | — | Institution-wide |
+| Academic Affairs Rep. | Đại diện phòng đào tạo | — | — | — | Institution-wide |
+| KSTN Program Coordinator | Người phụ trách KSTN | ✓ (delegated) | — | — | Assigned program |
+| Major Head | Chủ nhiệm ngành | ✓ (full authority) | ✓ | — | Own major |
+| Faculty Leadership Rep. | Đại diện ban lãnh đạo khoa | — | — | — | Faculty scope |
+| Faculty Administrator | Quản trị khoa | — | — | ✓ | Faculty scope |
+| System Administrator | Quản trị viên hệ thống | — | — | ✓ (all) | All |
+
+---
+
 ### 3.1 Student
 
 A student may:
@@ -108,39 +125,170 @@ A student may:
 - Confirm the EDU email by opening a verification link.
 - Log in using student ID or EDU email.
 - Create, edit, and delete draft achievements.
-- Upload evidence files.
+- Upload evidence files, including:
+  - Foreign language certificates.
+  - Evidence for accumulated achievements.
+  - Scientific research publications.
 - Submit achievements for review.
 - Create one application per evaluation cycle.
 - Select achievements for an application.
 - Submit or resubmit an application.
 - View review status, score breakdown, ranking when published, and final result.
 - Submit an annual promotion application when eligible.
+- View the KSTN program curriculum framework.
 
-### 3.2 Major Head
+---
 
-The Major Head may:
+### 3.2 School Leadership
 
-- Create and configure evaluation cycles within the authorized scope.
-- Configure quota, eligibility, dates, scoring criteria, and scoring rules.
-- Review achievement snapshots submitted in an application.
+The School Leadership (Rector, Vice Rector, or equivalent senior institutional officers) may:
+
+- View high-level program information for all KSTN programs across the institution.
+- View information about the Faculty Administrators responsible for KSTN programs.
+- View information about department administrators participating in KSTN programs.
+- Monitor aggregate enrollment counts and cycle outcomes at an institutional summary level.
+
+The School Leadership may **not**:
+
+- Approve or reject student applications.
+- Modify scoring criteria or rules.
+- Create or configure evaluation cycles.
+- Assign personnel roles in any program.
+
+> **Implementation note:** This role requires read-only access scoped to the program information view. No mutation endpoints should be accessible under this role.
+
+---
+
+### 3.3 Academic Affairs Office Representative
+
+The Academic Affairs Office Representative (a delegate authorized by the academic affairs office) may:
+
+- View all active KSTN programs across the institution.
+- View the list of majors and KSTN programs per faculty.
+- View general information about evaluation cycles (dates, quota, results).
+- View aggregate enrollment and admission outcomes.
+
+The Academic Affairs Representative may **not**:
+
+- Approve or reject student applications.
+- Modify scoring criteria or rules.
+- Create or configure evaluation cycles.
+- Assign personnel roles in any program.
+
+> **Implementation note:** Same read-only scope as School Leadership but scoped to program-level data. Both roles share the same protected read-only information layer.
+
+---
+
+### 3.4 KSTN Program Coordinator
+
+The KSTN Program Coordinator (assigned by the Faculty Administrator to a specific program) may:
+
+- Log in to the system.
+- View and update their own personal profile.
+- View the list of students admitted to their assigned KSTN program.
+- View individual student application details within their assigned scope.
+- Review student applications within the scope delegated by the Major Head:
+  - Approve achievements.
+  - Reject achievements (with mandatory reason).
+  - Request supplementation (with mandatory instruction).
+  - Record review comments.
+- Review admission applications (`ADMISSION` cycle type).
+- Review promotion applications (`PROMOTION` cycle type, referred to as "continuing study review").
+- Track review progress for cycles under their responsibility.
+- View audit history scoped to their assigned program.
+
+The KSTN Program Coordinator may **not**:
+
+- Create or configure evaluation cycles.
+- Define scoring criteria or scoring rules.
+- Publish final cycle results (this authority belongs to the Major Head).
+- Assign personnel.
+- Override or alter published results.
+
+> **Implementation note:** The coordinator's review decisions feed into the cycle but are subject to final approval by the Major Head before publication. The system must distinguish coordinator review records from Major Head final decisions in the audit trail.
+
+---
+
+### 3.5 Major Head
+
+The Major Head (the business decision authority for the major, assigned by the Faculty Administrator) may:
+
+- Log in to the system.
+- View and update their own personal profile.
+- Manage their assigned major information.
+- Create and configure evaluation cycles for both admission and promotion.
+- Configure quota, eligibility rules, dates, scoring criteria, and scoring rules.
+- Review achievement snapshots submitted in applications.
 - Approve, reject, or request supplementation.
 - View calculated scores and rankings.
-- Approve admission results.
-- Approve promotion results.
+- Approve admission results (final decision).
+- Approve promotion results (final decision).
+- Override a calculated score or system recommendation (mandatory reason required).
 - Publish final results.
-- Override a calculated score or recommendation only with a mandatory reason.
-- View audit history.
+- View audit history for their major.
 
-### 3.3 Administrator or Faculty Administrator
+---
 
-Depending on deployment scope, an administrator may:
+### 3.6 Faculty Leadership Representative
 
-- Manage organizational structures.
-- Manage programs and majors.
-- Assign roles.
-- Resolve account issues.
-- View audit logs.
-- Configure system-wide settings.
+The Faculty Leadership Representative (a delegate from the faculty's leadership board) may:
+
+- Log in to the system.
+- View and update their own personal profile.
+- View KSTN program information for all majors within their faculty.
+- View the list of KSTN students and cycle outcomes within their faculty scope.
+- View information about Program Coordinators and Major Heads within their faculty.
+
+The Faculty Leadership Representative may **not**:
+
+- Approve or reject student applications.
+- Modify scoring criteria or rules.
+- Create or configure evaluation cycles.
+- Assign personnel roles.
+
+> **Implementation note:** This role has a read-only scope bounded to their faculty. Unlike School Leadership (institution-wide), this role sees only programs, cycles, and results belonging to their faculty.
+
+---
+
+### 3.7 Faculty Administrator
+
+The Faculty Administrator (the administrative manager of a faculty within the system, distinct from the System Administrator) may:
+
+- Log in to the system.
+- Manage faculty administrative information (name, description, organizational structure).
+- Create and manage KSTN programs for majors within their faculty.
+- Assign Major Heads to majors within their faculty.
+- Assign KSTN Program Coordinators to programs within their faculty.
+- View the list of user accounts and roles within their faculty scope.
+- Assist in resolving account or data issues within their faculty scope.
+
+The Faculty Administrator may **not**:
+
+- Directly approve or reject student applications.
+- Modify scoring criteria or scoring rules.
+- Manage system-level technical configuration.
+- Access data or users outside their authorized faculty scope.
+
+---
+
+### 3.8 System Administrator
+
+The System Administrator (the technical manager of the entire software platform) may:
+
+- Manage all user accounts across all faculties and scopes.
+- Assign and revoke roles at any level.
+- Manage system technical configuration and infrastructure.
+- Monitor system logs and audit logs.
+- Resolve account, data, or access incidents across all scopes.
+- Perform data backup and recovery.
+- Manage technical infrastructure (servers, databases, storage).
+
+The System Administrator may **not**:
+
+- Approve or reject student applications through the normal business workflow.
+- Override published business decisions made by a Major Head, except through a formally authorized escalation path that is fully audited.
+
+> **Implementation note:** System Administrators have elevated technical privilege but must not bypass business-layer authorization checks. All privileged data mutations performed by a System Administrator must produce an audit log entry with the actor, reason, and timestamp.
 
 ---
 
@@ -398,6 +546,7 @@ CANCELLED
 - `quota > 0` when quota is used.
 - A published cycle must be immutable except for explicitly authorized administrative corrections.
 - A cycle must reference one immutable scoring rule-set version.
+- A cycle must not be opened if no Major Head and no Program Coordinator are assigned to the program.
 
 ---
 
@@ -473,6 +622,8 @@ Do not calculate historical results from the student's current mutable profile.
 
 Review must occur against the application achievement snapshot, not only the reusable base achievement.
 
+Both the Major Head and a delegated KSTN Program Coordinator may perform reviews. The system must record the reviewer's role for each decision.
+
 Recommended review decisions:
 
 ```text
@@ -488,6 +639,7 @@ Recommended review fields:
 id
 applicationAchievementId
 reviewerUserId
+reviewerRole
 decision
 recognizedNumericValue
 recognizedTextValue
@@ -502,6 +654,7 @@ Rules:
 - A supplementation instruction is mandatory for `NEEDS_SUPPLEMENT`.
 - Every review change must be auditable.
 - Resubmission creates a new snapshot version or revision record.
+- The `reviewerRole` field must distinguish between Major Head and Program Coordinator reviews in the audit trail.
 
 ---
 
@@ -869,6 +1022,26 @@ Store only hashed verification tokens. Tokens must expire and be single-use.
 
 Role assignment and privileged scope must never be accepted from public registration input.
 
+### BR-021 — Tiered review authority
+
+The Major Head holds final decision authority for all application outcomes. The KSTN Program Coordinator may review and record decisions within explicitly delegated scope, but final result publication belongs to the Major Head. The audit trail must record which role performed each review action.
+
+### BR-022 — Read-only stakeholder isolation
+
+School Leadership, Academic Affairs Office Representatives, and Faculty Leadership Representatives must be restricted to read-only endpoints. The system must enforce this at the authorization layer, not merely at the UI layer.
+
+### BR-023 — Mandatory assignment before cycle opens
+
+A KSTN program must have at least one assigned Major Head and one assigned Program Coordinator before an evaluation cycle can transition to `OPEN` status.
+
+### BR-024 — Faculty Administrator scope isolation
+
+A Faculty Administrator may manage organizational structures and assign roles only within their authorized faculty. Cross-faculty access is not permitted. Faculty Administrators cannot directly approve or reject student applications.
+
+### BR-025 — System Administrator audit trail
+
+All data mutations performed by a System Administrator outside the normal business workflow must produce an audit log entry containing the actor identity, timestamp, affected entity, before-state, after-state, and a mandatory justification reason.
+
 ---
 
 ## 13. Recommended Core Entities
@@ -911,6 +1084,23 @@ AuthSession
 Notification
 AuditLog
 ```
+
+### 13.1 Role code reference
+
+The following role codes correspond to the eight actors in the use case diagram:
+
+```text
+STUDENT
+SCHOOL_LEADERSHIP
+ACADEMIC_AFFAIRS_REPRESENTATIVE
+KSTN_PROGRAM_COORDINATOR
+MAJOR_HEAD
+FACULTY_LEADERSHIP_REPRESENTATIVE
+FACULTY_ADMINISTRATOR
+SYSTEM_ADMINISTRATOR
+```
+
+Use these codes in `RoleAssignment.roleCode`. Authorization middleware must resolve permissions from these codes, not from raw user input.
 
 ---
 
@@ -965,6 +1155,7 @@ Application(evaluationCycleId, studentId)
 ApplicationAchievement(applicationId, achievementSnapshotId)
 ProgramEnrollment(studentId, programId, activeMarker)
 ScoringRuleSetVersion(ruleSetId, versionNumber)
+RoleAssignment(userId, roleCode, scopeId, status)
 ```
 
 Recommended indexes:
@@ -977,6 +1168,7 @@ AchievementReview(reviewerUserId, decision)
 RoleAssignment(userId, roleCode, status)
 Notification(userId, isRead, createdAt)
 AuditLog(entityType, entityId, createdAt)
+AuditLog(actorUserId, createdAt)
 EmailVerificationToken(userId, expiresAt, usedAt)
 ```
 
@@ -1046,6 +1238,13 @@ AuditModule
 - Completion.
 - Progression history.
 
+### 16.5 OrganizationsModule responsibilities
+
+- Faculty and major management.
+- Program creation and versioning.
+- Role assignment and delegation (Major Head, Program Coordinator).
+- Scope validation for Faculty Administrator operations.
+
 ---
 
 ## 17. API Behavior Requirements
@@ -1106,6 +1305,14 @@ Publication must be transactional:
 7. Create audit logs.
 8. Commit all changes together.
 
+### 17.6 Program information view
+
+Read-only endpoints for School Leadership, Academic Affairs Representatives, and Faculty Leadership Representatives must:
+
+- Return aggregate data only (program names, enrollment counts, cycle status).
+- Never expose individual student PII beyond what is explicitly confirmed with the business owner.
+- Be served from endpoints that enforce read-only role codes at the authorization layer.
+
 ---
 
 ## 18. Security Requirements
@@ -1116,12 +1323,13 @@ Publication must be transactional:
 - Rate-limit registration, login, verification resend, and verification endpoints.
 - Prevent account enumeration.
 - Validate file type, size, and ownership.
-- Use authorization checks based on role and scope.
+- Use authorization checks based on role code and organizational scope on every privileged operation.
 - Do not trust client-provided score values.
 - Do not trust client-provided role values.
 - Do not expose raw storage keys when unnecessary.
 - Sanitize filenames and user-provided text.
-- Log privileged actions.
+- Log privileged actions, especially those performed by System Administrators.
+- Enforce scope isolation: Faculty Administrators and Faculty Leadership Representatives must not access data from other faculties.
 
 ---
 
@@ -1183,6 +1391,30 @@ Editing a new scoring rule version does not change scores or decisions in previo
 
 If enrollment creation or progression update fails, the cycle must not be partially marked as published.
 
+### AC-015 — Read-only stakeholder cannot mutate
+
+A user authenticated with the `SCHOOL_LEADERSHIP`, `ACADEMIC_AFFAIRS_REPRESENTATIVE`, or `FACULTY_LEADERSHIP_REPRESENTATIVE` role receives a 403 response on any create, update, or delete endpoint. This must be enforced at the authorization middleware layer.
+
+### AC-016 — Program Coordinator review scope
+
+A KSTN Program Coordinator can review and record decisions on student applications for programs they are assigned to. Attempts to review applications outside their assigned program scope return a 403 response.
+
+### AC-017 — Faculty Administrator cannot approve applications
+
+A user with the `FACULTY_ADMINISTRATOR` role cannot call application approval or result publication endpoints. Attempts return a 403 response.
+
+### AC-018 — Role assignment authorization
+
+Only a `FACULTY_ADMINISTRATOR` (within their faculty scope) or a `SYSTEM_ADMINISTRATOR` can assign the `MAJOR_HEAD` or `KSTN_PROGRAM_COORDINATOR` roles. Self-assignment or client-provided role escalation must be rejected.
+
+### AC-019 — Mandatory assignment before cycle opens
+
+A cycle transition to `OPEN` status fails if no `MAJOR_HEAD` and no `KSTN_PROGRAM_COORDINATOR` are assigned to the program.
+
+### AC-020 — System Administrator audit trail
+
+Every data mutation performed by a `SYSTEM_ADMINISTRATOR` outside the normal business workflow produces an audit log entry. Entries missing a justification reason must cause the operation to fail.
+
 ---
 
 ## 20. Non-Goals Unless Confirmed
@@ -1201,6 +1433,8 @@ Do not implement the following as final business behavior without explicit confi
 - Automatic GPA synchronization.
 - Waiting-list behavior.
 - Student withdrawal and re-entry rules.
+- Notifications pushed to School Leadership or Academic Affairs Representatives upon cycle publication.
+- Granular permission delegation from Major Head to Program Coordinator beyond what is confirmed.
 
 Interfaces may remain extensible for these features, but the agent must not invent final rules.
 
@@ -1232,6 +1466,9 @@ Interfaces may remain extensible for these features, but the agent must not inve
 22. Is a waiting list required?
 23. Are multiple approval levels required?
 24. Is a formal appeal process required?
+25. What is the exact scope of delegation from the Major Head to the KSTN Program Coordinator? Can the coordinator make final decisions on individual achievements, or only recommend?
+26. What level of data detail (individual student records vs. aggregate summary) should School Leadership and Academic Affairs Representatives be allowed to see?
+27. Should Faculty Leadership Representatives receive automated notifications when cycle results are published within their faculty?
 
 ---
 
@@ -1240,26 +1477,36 @@ Interfaces may remain extensible for these features, but the agent must not inve
 All AI agents working on this system must follow these directives:
 
 ```text
-1. Do not hard-code scoring thresholds, quotas, or program duration.
-2. Keep universityYear and kstnYear separate.
-3. Use one evaluation-cycle abstraction for admission, promotion, and completion.
-4. Version every scoring rule set.
-5. Snapshot application data at submission time.
-6. Store itemized score calculations.
-7. Preserve all historical decisions and progression events.
-8. Require reasons for manual score or result overrides.
-9. Treat the Major Head as the final decision-maker only where confirmed.
+1.  Do not hard-code scoring thresholds, quotas, or program duration.
+2.  Keep universityYear and kstnYear separate.
+3.  Use one evaluation-cycle abstraction for admission, promotion, and completion.
+4.  Version every scoring rule set.
+5.  Snapshot application data at submission time.
+6.  Store itemized score calculations.
+7.  Preserve all historical decisions and progression events.
+8.  Require reasons for manual score or result overrides.
+9.  Treat the Major Head as the final decision-maker for all business outcomes.
 10. Never infer unresolved business rules.
 11. Design achievement types to be extensible.
 12. Validate rule overlaps and uncovered boundaries.
 13. Use transactions for submission and result publication.
-14. Apply role-and-scope authorization on every privileged operation.
+14. Apply role-code and organizational-scope authorization on every privileged operation.
 15. Keep audit logs for every sensitive state transition.
 16. Do not mutate published cycles or historical application results.
 17. Do not trust client-provided score, rank, role, or decision values.
 18. Prefer explicit domain enums and state transitions over arbitrary strings.
 19. Use database constraints in addition to service-level validation.
 20. Surface unresolved questions instead of silently choosing defaults.
+21. Enforce scope isolation: Faculty Administrators and Faculty Leadership Representatives
+    must not access or mutate data outside their authorized faculty.
+22. Record the reviewer's role code (MAJOR_HEAD or KSTN_PROGRAM_COORDINATOR) on every
+    review action for auditability.
+23. Reject any cycle transition to OPEN if the program lacks an assigned Major Head
+    and Program Coordinator.
+24. Restrict School Leadership, Academic Affairs Representatives, and Faculty Leadership
+    Representatives to read-only endpoints at the authorization layer, not only the UI layer.
+25. Require a justification reason on every System Administrator data mutation outside
+    the normal business workflow.
 ```
 
 ---
@@ -1274,6 +1521,8 @@ Academic year: 2026-2027
 Eligible university year: 2
 Target KSTN year: 1
 Quota: 20
+Assigned Major Head: staff-001
+Assigned Program Coordinator: staff-002
 ```
 
 ### Example scoring rules
@@ -1298,7 +1547,7 @@ GPA: 3.60
 International publication count: 1
 ```
 
-Approved scoring result:
+Approved scoring result (reviewed by Program Coordinator, confirmed by Major Head):
 
 ```text
 GPA -> 10
@@ -1332,3 +1581,5 @@ University year: 3
 ```
 
 The original admission and KSTN-year-1 evaluation records remain immutable.
+
+Faculty Leadership Representative of the faculty can view that the major admitted 12 students this cycle but cannot access individual student records without confirmed authorization.
