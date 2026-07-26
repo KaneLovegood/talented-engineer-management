@@ -29,3 +29,14 @@ Both commands must complete successfully with no errors. If either command fails
 
 - Do not start application or development servers; the user runs the application.
 
+## Component reuse rule (Mandatory)
+
+Component reuse is mandatory.
+
+Before creating any new component:
+
+1. Search the codebase for existing components that already solve the problem.
+2. Reuse, compose, or extend existing components whenever possible.
+3. Create a new component only if no existing component can reasonably be adapted.
+4. Any new component must strictly follow `DESIGN.md` and match the project's existing component architecture, styling conventions, naming, accessibility, and behavior.
+5. Never introduce a new visual pattern when an equivalent project pattern already exists.
