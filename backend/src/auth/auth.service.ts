@@ -1,0 +1,274 @@
+import { randomUUID } from 'node:crypto';
+
+import { compare } from 'bcrypt';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import type { CookieOptions, Response } from 'express';
+
+import {
+  ROLE_CODES,
+  type AuthUser,
+  type AuthUserRecord,
+  type JwtPayload,
+  type RoleCode,
+} from './auth.types';
+import type { LoginDto } from './dto/login.dto';
+import { AuthSessionsRepository } from './repositories/auth-sessions.repository';
+import { UsersRepository } from './repositories/users.repository';
+
+const ACCESS_COOKIE = 'access_token';
+const REFRESH_COOKIE = 'refresh_token';
+const REFRESH_COOKIE_PATH = '/api/auth';
+const LEGACY_REFRESH_COOKIE_PATH = '/api/auth/refresh-token';
+const AUTH_VERSION = 0;
+const DUMMY_PASSWORD_HASH = '$2b$12$C6UzMDM.H6dfI/f/IKcEe.7dWNFOg3M.pXJ4F0vvf7Ux24s0CWR9i';
+
+interface SessionTokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly jwtService: JwtService,
+    private readonly authSessionsRepository: AuthSessionsRepository,
+    private readonly usersRepository: UsersRepository,
+  ) {}
+
+  async login(dto: LoginDto, response: Response): Promise<{ user: AuthUser }> {
+    const record = await this.usersRepository.findByIdentifier(dto.identifier);
+    const passwordMatches = await this.passwordMatches(
+      dto.password,
+      record?.passwordHash ?? DUMMY_PASSWORD_HASH,
+    );
+
+    if (!record || record.status !== 'ACTIVE' || !passwordMatches) {
+      throw new UnauthorizedException('Thông tin đăng nhập không chính xác.');
+    }
+
+    const user = this.sanitizeUser(record);
+    await this.createSession(user, response);
+    return { user };
+  }
+
+  async refresh(refreshToken: string | undefined, response: Response): Promise<{ user: AuthUser }> {
+    if (!refreshToken) {
+      throw new UnauthorizedException('Thiếu refresh token.');
+    }
+
+    const payload = await this.verifyToken(refreshToken, 'refresh');
+    if (!(await this.authSessionsRepository.isActive(payload.sessionId, payload.sub))) {
+      throw new UnauthorizedException('Phiên đăng nhập không còn hợp lệ.');
+    }
+
+    const record = await this.usersRepository.findById(payload.sub);
+
+    if (!record) {
+      throw new UnauthorizedException('Phiên đăng nhập không còn hợp lệ.');
+    }
+
+    const user = this.sanitizeUser(record);
+    const tokens = await this.createTokens(user, payload.sessionId);
+    const rotationResult = await this.authSessionsRepository.rotate(
+      payload.sessionId,
+      user.id,
+      refreshToken,
+      tokens.refreshToken,
+      this.refreshTokenExpiresAt(),
+    );
+
+    if (rotationResult !== 'rotated') {
+      throw new UnauthorizedException('Refresh token không còn hợp lệ.');
+    }
+
+    this.setTokenCookies(tokens, response);
+    return { user };
+  }
+
+  async authenticateAccessToken(accessToken: string): Promise<AuthUser> {
+    const payload = await this.verifyToken(accessToken, 'access');
+    if (!(await this.authSessionsRepository.isActive(payload.sessionId, payload.sub))) {
+      throw new UnauthorizedException('Access token không còn hợp lệ hoặc đã hết hạn.');
+    }
+
+    const record = await this.usersRepository.findById(payload.sub);
+
+    if (!record || record.status !== 'ACTIVE') {
+      throw new UnauthorizedException('Access token không hợp lệ hoặc đã hết hạn.');
+    }
+
+    return this.sanitizeUser(record);
+  }
+
+  async logout(refreshToken: string | undefined, response: Response): Promise<null> {
+    if (refreshToken) {
+      try {
+        const payload = await this.verifyToken(refreshToken, 'refresh');
+        await this.authSessionsRepository.revoke(payload.sessionId);
+      } catch {
+        // Always clear client cookies even when their refresh token is expired or malformed.
+      }
+    }
+
+    response.clearCookie(ACCESS_COOKIE, this.accessCookieOptions());
+    response.clearCookie(ACCESS_COOKIE, {
+      ...this.accessCookieOptions(),
+      path: '/api',
+    });
+    response.clearCookie(REFRESH_COOKIE, this.refreshCookieOptions());
+    response.clearCookie(REFRESH_COOKIE, {
+      ...this.refreshCookieOptions(),
+      path: LEGACY_REFRESH_COOKIE_PATH,
+    });
+    response.clearCookie(REFRESH_COOKIE, {
+      ...this.refreshCookieOptions(),
+      path: '/',
+    });
+    return null;
+  }
+
+  private async createSession(user: AuthUser, response: Response): Promise<void> {
+    const sessionId = randomUUID();
+    const tokens = await this.createTokens(user, sessionId);
+    await this.authSessionsRepository.create(
+      sessionId,
+      user.id,
+      tokens.refreshToken,
+      this.refreshTokenExpiresAt(),
+    );
+    this.setTokenCookies(tokens, response);
+  }
+
+  private async createTokens(user: AuthUser, sessionId: string): Promise<SessionTokens> {
+    const commonPayload = {
+      authVersion: AUTH_VERSION,
+      sessionId,
+      sub: user.id,
+    };
+    const [accessToken, refreshToken] = await Promise.all([
+      this.signToken(
+        { ...commonPayload, tokenType: 'access' },
+        'JWT_ACCESS_SECRET',
+        'JWT_ACCESS_TTL_SECONDS',
+      ),
+      this.signToken(
+        { ...commonPayload, tokenType: 'refresh' },
+        'JWT_REFRESH_SECRET',
+        'JWT_REFRESH_TTL_SECONDS',
+      ),
+    ]);
+
+    return { accessToken, refreshToken };
+  }
+
+  private setTokenCookies(tokens: SessionTokens, response: Response): void {
+    response.cookie(ACCESS_COOKIE, tokens.accessToken, this.accessCookieOptions());
+    response.cookie(REFRESH_COOKIE, tokens.refreshToken, this.refreshCookieOptions());
+  }
+
+  private async signToken(
+    payload: JwtPayload,
+    secretKey: 'JWT_ACCESS_SECRET' | 'JWT_REFRESH_SECRET',
+    ttlKey: 'JWT_ACCESS_TTL_SECONDS' | 'JWT_REFRESH_TTL_SECONDS',
+  ): Promise<string> {
+    return this.jwtService.signAsync(payload, {
+      algorithm: 'HS256',
+      audience: this.configService.getOrThrow<string>('JWT_AUDIENCE'),
+      expiresIn: this.configService.getOrThrow<number>(ttlKey),
+      issuer: this.configService.getOrThrow<string>('JWT_ISSUER'),
+      jwtid: randomUUID(),
+      secret: this.configService.getOrThrow<string>(secretKey),
+    });
+  }
+
+  private async verifyToken(
+    token: string,
+    tokenType: JwtPayload['tokenType'],
+  ): Promise<JwtPayload> {
+    const secretKey = tokenType === 'access' ? 'JWT_ACCESS_SECRET' : 'JWT_REFRESH_SECRET';
+
+    try {
+      const payload = await this.jwtService.verifyAsync<JwtPayload>(token, {
+        algorithms: ['HS256'],
+        audience: this.configService.getOrThrow<string>('JWT_AUDIENCE'),
+        issuer: this.configService.getOrThrow<string>('JWT_ISSUER'),
+        secret: this.configService.getOrThrow<string>(secretKey),
+      });
+
+      if (
+        payload.tokenType !== tokenType ||
+        payload.authVersion !== AUTH_VERSION ||
+        !payload.sessionId ||
+        !payload.sub
+      ) {
+        throw new Error('Unexpected JWT claims.');
+      }
+
+      return payload;
+    } catch {
+      throw new UnauthorizedException(
+        tokenType === 'access'
+          ? 'Access token không hợp lệ hoặc đã hết hạn.'
+          : 'Refresh token không hợp lệ hoặc đã hết hạn.',
+      );
+    }
+  }
+
+  private sanitizeUser(record: AuthUserRecord): AuthUser {
+    return {
+      createdAt: record.createdAt ?? null,
+      email: record.email.trim().toLowerCase(),
+      id: record.id,
+      institutionalCode: record.institutionalCode,
+      name: record.name,
+      roleCodes: [this.resolveRole(record.role)],
+    };
+  }
+
+  private resolveRole(role: string | undefined): RoleCode {
+    const configuredRole = role?.trim();
+
+    return configuredRole && ROLE_CODES.includes(configuredRole as RoleCode)
+      ? (configuredRole as RoleCode)
+      : 'STUDENT';
+  }
+
+  private passwordMatches(actual: string, expectedHash: string): Promise<boolean> {
+    return compare(actual, expectedHash);
+  }
+
+  private baseCookieOptions(): CookieOptions {
+    const isProduction = this.configService.getOrThrow<string>('NODE_ENV') === 'production';
+
+    return {
+      httpOnly: true,
+      sameSite: isProduction ? 'none' : 'lax',
+      secure: isProduction,
+    };
+  }
+
+  private accessCookieOptions(): CookieOptions {
+    return {
+      ...this.baseCookieOptions(),
+      maxAge: this.configService.getOrThrow<number>('JWT_ACCESS_TTL_SECONDS') * 1_000,
+      path: '/',
+    };
+  }
+
+  private refreshCookieOptions(): CookieOptions {
+    return {
+      ...this.baseCookieOptions(),
+      maxAge: this.configService.getOrThrow<number>('JWT_REFRESH_TTL_SECONDS') * 1_000,
+      path: REFRESH_COOKIE_PATH,
+    };
+  }
+
+  private refreshTokenExpiresAt(): Date {
+    return new Date(
+      Date.now() + this.configService.getOrThrow<number>('JWT_REFRESH_TTL_SECONDS') * 1_000,
+    );
+  }
+}

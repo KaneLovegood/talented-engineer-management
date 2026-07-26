@@ -33,20 +33,16 @@ $ pnpm install
 
 ## Database setup
 
-The backend uses MongoDB with Mongoose. Copy `.env.example` to `.env` and provide a MongoDB URI and database name. Never commit `.env` files or Atlas credentials.
+The backend uses MongoDB with Mongoose. Copy `.env.example` to `.env` and configure `MONGODB_URI` and `MONGODB_DATABASE`. Never commit `.env` files or Atlas credentials.
 
-```bash
-# Create collections, validators, and indexes
-pnpm run db:migrate
+For the current login-test scope, the application creates only `users` and `auth_sessions`. With `AUTH_SEED_DEMO_USERS=true`, startup idempotently creates four bcrypt-protected demo accounts using the shared password `Demo@123`:
 
-# Idempotently seed roles, permissions, and achievement types
-pnpm run db:seed
+- `admin.demo`
+- `faculty.demo`
+- `major.demo`
+- `student.demo`
 
-# Check the expected KSTN database state
-pnpm run db:validate
-```
-
-The migration runner tracks completed migrations in `database_migrations`. Database schema and scripts live in `database/`; application database configuration lives in `src/database/`.
+Set `AUTH_SEED_DEMO_USERS=false` to disable automatic demo seeding. The default is enabled outside production and disabled in production.
 
 ## Compile and run the project
 

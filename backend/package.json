@@ -12,16 +12,14 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "seed:kstn-demo": "tsx src/database/seed-kstn-demo.cli.ts",
+    "seed:demo-users": "tsx src/auth/seed-demo-users.cli.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json",
-    "db:migrate": "tsx database/scripts/migrate.ts",
-    "db:rollback": "tsx database/scripts/rollback.ts",
-    "db:seed": "tsx database/scripts/seed.ts",
-    "db:validate": "tsx database/scripts/validate-database.ts"
+    "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1090.0",
@@ -40,6 +38,7 @@
     "@nestjs/terminus": "^11.1.1",
     "@nestjs/throttler": "^6.5.0",
     "@nestjs/typeorm": "^11.0.3",
+    "@supabase/server": "^1.4.1",
     "bcrypt": "^6.0.0",
     "bullmq": "^5.80.8",
     "cache-manager": "^7.2.9",

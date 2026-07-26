@@ -1,0 +1,188 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { LoaderCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+
+import { Button } from "@/components/ui/button";
+
+import { getApiErrorMessage, login } from "../auth-api";
+
+const demoAccounts = [
+  { label: "Quản trị hệ thống", identifier: "admin.demo" },
+  { label: "Quản trị khoa", identifier: "faculty.demo" },
+  { label: "Trưởng ngành", identifier: "major.demo" },
+  { label: "Sinh viên", identifier: "student.demo" },
+] as const;
+
+const DEMO_PASSWORD = "Demo@123";
+
+const loginSchema = z.object({
+  identifier: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng nhập email EDU hoặc mã số.")
+    .max(254, "Tên đăng nhập quá dài."),
+  password: z
+    .string()
+    .min(1, "Vui lòng nhập mật khẩu.")
+    .max(128, "Mật khẩu quá dài."),
+});
+
+type LoginValues = z.infer<typeof loginSchema>;
+
+function safeRedirectPath(): string {
+  const redirect = new URLSearchParams(window.location.search).get("redirect");
+
+  if (redirect?.startsWith("/") && !redirect.startsWith("//")) {
+    return redirect;
+  }
+
+  return "/dashboard";
+}
+
+export function LoginForm() {
+  const router = useRouter();
+  const [serverError, setServerError] = useState<string | null>(null);
+  const {
+    formState: { errors, isSubmitting },
+    handleSubmit,
+    register,
+    setValue,
+  } = useForm<LoginValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      identifier: "",
+      password: "",
+    },
+  });
+
+  const onSubmit = handleSubmit(async (values) => {
+    setServerError(null);
+
+    try {
+      await login(values);
+      router.replace(safeRedirectPath());
+      router.refresh();
+    } catch (error) {
+      setServerError(getApiErrorMessage(error));
+    }
+  });
+
+  return (
+    <form className="mt-8 space-y-5" noValidate onSubmit={onSubmit}>
+      <div className="space-y-4">
+        <div>
+          <label
+            htmlFor="identifier"
+            className="mb-1.5 block text-xs font-semibold tracking-[0.05em] text-[#434651]"
+          >
+            Email EDU hoặc mã số
+          </label>
+          <input
+            id="identifier"
+            type="text"
+            autoComplete="username"
+            placeholder="Nhập email EDU hoặc mã số"
+            aria-describedby={
+              errors.identifier ? "identifier-error" : undefined
+            }
+            aria-invalid={Boolean(errors.identifier)}
+            disabled={isSubmitting}
+            className="h-10 w-full rounded border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] outline-none placeholder:text-[#434651]/70 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7] aria-invalid:border-[#ba1a1a] aria-invalid:ring-[#ba1a1a]/20"
+            {...register("identifier")}
+          />
+          {errors.identifier ? (
+            <p
+              id="identifier-error"
+              className="mt-1.5 text-[13px] leading-[18px] text-[#ba1a1a]"
+            >
+              {errors.identifier.message}
+            </p>
+          ) : null}
+        </div>
+
+        <div>
+          <label
+            htmlFor="password"
+            className="mb-1.5 block text-xs font-semibold tracking-[0.05em] text-[#434651]"
+          >
+            Mật khẩu
+          </label>
+          <input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            placeholder="Nhập mật khẩu"
+            aria-describedby={errors.password ? "password-error" : undefined}
+            aria-invalid={Boolean(errors.password)}
+            disabled={isSubmitting}
+            className="h-10 w-full rounded border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] outline-none placeholder:text-[#434651]/70 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7] aria-invalid:border-[#ba1a1a] aria-invalid:ring-[#ba1a1a]/20"
+            {...register("password")}
+          />
+          {errors.password ? (
+            <p
+              id="password-error"
+              className="mt-1.5 text-[13px] leading-[18px] text-[#ba1a1a]"
+            >
+              {errors.password.message}
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      {serverError ? (
+        <p
+          role="alert"
+          className="rounded bg-[#ffdad6] px-3 py-2 text-[13px] leading-[18px] text-[#93000a]"
+        >
+          {serverError}
+        </p>
+      ) : null}
+
+      <Button
+        type="submit"
+        disabled={isSubmitting}
+        className="h-10 w-full rounded bg-[#1a428a] px-4 text-sm font-medium text-white hover:bg-[#002b6b] focus-visible:border-[#002b6b] focus-visible:ring-[#1a428a]/30 active:bg-[#001f4e]"
+      >
+        {isSubmitting ? (
+          <>
+            <LoaderCircle aria-hidden="true" className="animate-spin" />
+            Đang đăng nhập
+          </>
+        ) : (
+          "Đăng nhập"
+        )}
+      </Button>
+
+      <p className="text-center text-[13px] leading-[18px] text-[#434651]">
+        Tài khoản hiện được cung cấp từ hệ thống dữ liệu thử nghiệm.
+      </p>
+      <div className="rounded-md bg-[#f2f6ff] p-3" aria-label="Tài khoản demo">
+        <p className="text-center text-xs text-[#434651]">
+          Mật khẩu chung: <strong className="text-[#002b6b]">{DEMO_PASSWORD}</strong>
+        </p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {demoAccounts.map((account) => (
+            <button
+              key={account.identifier}
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => {
+                setServerError(null);
+                setValue("identifier", account.identifier, { shouldValidate: true });
+                setValue("password", DEMO_PASSWORD, { shouldValidate: true });
+              }}
+              className="rounded border border-[#c4c6d2] bg-white px-2 py-1.5 text-left text-xs leading-4 text-[#1a428a] transition-colors hover:border-[#1a428a] hover:bg-[#e8f0ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a428a]/30 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {account.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </form>
+  );
+}

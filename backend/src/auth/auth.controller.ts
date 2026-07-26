@@ -1,0 +1,75 @@
+import { Body, Controller, Get, GoneException, Headers, Post, Res } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
+
+import { AuthService } from './auth.service';
+import type { AuthUser } from './auth.types';
+import { CurrentUser } from './decorators/current-user.decorator';
+import { Public } from './decorators/public.decorator';
+import { LoginDto } from './dto/login.dto';
+
+function readCookie(cookieHeader: string | undefined, name: string): string | undefined {
+  if (!cookieHeader) {
+    return undefined;
+  }
+
+  for (const cookie of cookieHeader.split(';')) {
+    const separatorIndex = cookie.indexOf('=');
+
+    if (separatorIndex === -1) {
+      continue;
+    }
+
+    if (cookie.slice(0, separatorIndex).trim() === name) {
+      return decodeURIComponent(cookie.slice(separatorIndex + 1).trim());
+    }
+  }
+
+  return undefined;
+}
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Public()
+  @Throttle({ auth: { limit: 5, ttl: 60_000 } })
+  @Post('login')
+  login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ user: AuthUser }> {
+    return this.authService.login(dto, response);
+  }
+
+  @Public()
+  @Post('refresh-token')
+  refresh(
+    @Headers('cookie') cookieHeader: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ user: AuthUser }> {
+    return this.authService.refresh(readCookie(cookieHeader, 'refresh_token'), response);
+  }
+
+  @Get('me')
+  me(@CurrentUser() user: AuthUser): AuthUser {
+    return user;
+  }
+
+  @Public()
+  @Post('logout')
+  logout(
+    @Headers('cookie') cookieHeader: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<null> {
+    return this.authService.logout(readCookie(cookieHeader, 'refresh_token'), response);
+  }
+
+  @Public()
+  @Post('register')
+  register(): never {
+    throw new GoneException(
+      'Đăng ký công khai tạm thời bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.',
+    );
+  }
+}
