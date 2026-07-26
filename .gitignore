@@ -10,8 +10,6 @@
 !.yarn/releases
 !.yarn/versions
 
-.agents
-
 # pnpm
 .pnpm-store
 

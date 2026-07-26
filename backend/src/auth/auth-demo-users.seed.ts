@@ -4,46 +4,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
 import type { Model } from 'mongoose';
 
-import type { RoleCode } from './auth.types';
+import { BCRYPT_COST, DEMO_PASSWORD, DEMO_USERS } from './demo-users.data';
 import { AuthSessionEntity, type AuthSessionDocument } from './schemas/auth-session.schema';
 import { AuthUserEntity, type AuthUserDocument } from './schemas/auth-user.schema';
-
-const DEMO_PASSWORD = 'Demo@123';
-const BCRYPT_COST = 12;
-
-interface DemoUser {
-  institutionalEmail: string;
-  institutionalCode: string;
-  name: string;
-  role: RoleCode;
-}
-
-const DEMO_USERS: DemoUser[] = [
-  {
-    institutionalCode: 'admin.demo',
-    name: 'Nguyễn Minh Quản trị',
-    institutionalEmail: 'admin.demo@iuh.edu.vn',
-    role: 'SYSTEM_ADMINISTRATOR',
-  },
-  {
-    institutionalCode: 'faculty.demo',
-    name: 'Trần Thị Khoa',
-    institutionalEmail: 'faculty.demo@iuh.edu.vn',
-    role: 'FACULTY_ADMINISTRATOR',
-  },
-  {
-    institutionalCode: 'major.demo',
-    name: 'Lê Hoàng Nam',
-    institutionalEmail: 'major.demo@iuh.edu.vn',
-    role: 'MAJOR_HEAD',
-  },
-  {
-    institutionalCode: 'student.demo',
-    name: 'Phạm Gia Huy',
-    institutionalEmail: 'student.demo@iuh.edu.vn',
-    role: 'STUDENT',
-  },
-];
 
 @Injectable()
 export class AuthDemoUsersSeed implements OnApplicationBootstrap {
