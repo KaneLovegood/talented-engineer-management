@@ -17,6 +17,7 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
+import Link from "next/link";
 
 import { DashboardSession } from "@/features/auth/components/dashboard-session";
 
@@ -83,11 +84,17 @@ function AppNavigation({ onLogout, isLoggingOut }: { onLogout: () => Promise<voi
     <>
       <aside className="fixed inset-y-16 left-0 z-30 hidden w-16 border-r border-[#c4c6d2]/70 bg-[#f2f4f7] lg:flex lg:flex-col lg:items-center lg:justify-between lg:py-6">
         <nav aria-label="Điều hướng chính" className="flex flex-col items-center gap-4">
-          {navItems.map(({ icon: Icon, label, active }) => (
-            <span key={label} title={label} aria-label={label} className={`grid size-10 place-items-center rounded-lg ${active ? "bg-[#1a428a] text-white shadow-sm" : "text-[#728287]"}`}>
-              <Icon aria-hidden="true" className="size-5" />
-            </span>
-          ))}
+          {navItems.map(({ icon: Icon, label, active }) =>
+            label === "Chương trình" ? (
+              <Link key={label} href="/dashboard/programs" title={label} aria-label={label} className="grid size-10 place-items-center rounded-lg text-[#728287] outline-none transition-colors hover:bg-[#e0e3e6] hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35">
+                <Icon aria-hidden="true" className="size-5" />
+              </Link>
+            ) : (
+              <span key={label} title={label} aria-label={label} className={`grid size-10 place-items-center rounded-lg ${active ? "bg-[#1a428a] text-white shadow-sm" : "text-[#728287]"}`}>
+                <Icon aria-hidden="true" className="size-5" />
+              </span>
+            ),
+          )}
         </nav>
         <div className="flex flex-col items-center gap-4">
           <span title="Cài đặt" aria-label="Cài đặt" className="grid size-10 place-items-center rounded-lg text-[#728287]"><Settings aria-hidden="true" className="size-5" /></span>
@@ -97,7 +104,7 @@ function AppNavigation({ onLogout, isLoggingOut }: { onLogout: () => Promise<voi
 
       <nav aria-label="Điều hướng nhanh" className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-[#c4c6d2]/70 bg-white px-4 lg:hidden">
         <a href="/dashboard" aria-current="page" className="grid size-10 place-items-center rounded-lg bg-[#d9e2ff] text-[#002b6b] outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"><House aria-hidden="true" className="size-5" /><span className="sr-only">Tổng quan hệ thống</span></a>
-        <span aria-label="Chương trình" className="grid size-10 place-items-center rounded-lg text-[#728287]"><BookOpenCheck aria-hidden="true" className="size-5" /></span>
+        <Link href="/dashboard/programs" aria-label="Chương trình" className="grid size-10 place-items-center rounded-lg text-[#728287] outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"><LayoutGrid aria-hidden="true" className="size-5" /></Link>
         <span aria-label="Cài đặt" className="grid size-10 place-items-center rounded-lg text-[#728287]"><Settings aria-hidden="true" className="size-5" /></span>
         <button type="button" aria-label="Đăng xuất" disabled={isLoggingOut} onClick={() => void onLogout()} className="grid size-10 place-items-center rounded-lg text-[#728287] outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 disabled:opacity-50"><LogOut aria-hidden="true" className="size-5" /></button>
       </nav>
@@ -115,7 +122,7 @@ function DashboardContent({ userName, onLogout, isLoggingOut }: { userName: stri
         </a>
         <nav aria-label="Điều hướng đầu trang" className="ml-auto flex h-full shrink-0 items-center gap-3 pr-3 text-sm text-[#434651] sm:gap-5 sm:pr-8">
           <a href="/dashboard" aria-current="page" className="hidden h-full items-center border-b-2 border-[#002b6b] font-semibold text-[#002b6b] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[#395ca5]/35 sm:flex">Trang chủ</a>
-          <span className="hidden sm:block">Thông báo</span>
+          <Link href="/dashboard/programs" className="hidden h-full items-center outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[#395ca5]/35 sm:flex">Quản lý chương trình</Link>
           <span aria-label="Thông báo" className="grid size-10 place-items-center rounded-lg"><Bell aria-hidden="true" className="size-5" /></span>
           <span aria-label="Trợ giúp" className="hidden size-10 place-items-center rounded-lg md:grid"><HelpCircle aria-hidden="true" className="size-5" /></span>
           <span aria-label={`Tài khoản ${userName}`} className="rounded-full"><img src="/dashboard/admin-avatar.png" alt="" className="size-8 rounded-full object-cover" /></span>

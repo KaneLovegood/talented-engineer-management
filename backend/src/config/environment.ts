@@ -58,6 +58,24 @@ function jwtSecret(
   return secret;
 }
 
+function trustProxy(value: string | undefined, nodeEnvironment: string): false | 'loopback' {
+  const normalized = value?.trim().toLowerCase();
+
+  if (!normalized) {
+    return nodeEnvironment === 'development' ? 'loopback' : false;
+  }
+
+  if (normalized === 'false') {
+    return false;
+  }
+
+  if (normalized === 'loopback') {
+    return 'loopback';
+  }
+
+  throw new Error('TRUST_PROXY must be either "false" or "loopback".');
+}
+
 export function validateEnvironment(environment: Environment): Record<string, unknown> {
   const nodeEnvironment = environment.NODE_ENV?.trim() || 'development';
   return {
@@ -65,6 +83,7 @@ export function validateEnvironment(environment: Environment): Record<string, un
     NODE_ENV: nodeEnvironment,
     PORT: positiveInteger(environment.PORT, 3000),
     FRONTEND_URL: environment.FRONTEND_URL?.trim() || 'http://localhost:4000',
+    TRUST_PROXY: trustProxy(environment.TRUST_PROXY, nodeEnvironment),
     AUTH_SEED_DEMO_USERS: boolean(environment.AUTH_SEED_DEMO_USERS, nodeEnvironment !== 'production'),
     JWT_ACCESS_SECRET: jwtSecret(environment, 'JWT_ACCESS_SECRET'),
     JWT_REFRESH_SECRET: jwtSecret(environment, 'JWT_REFRESH_SECRET'),

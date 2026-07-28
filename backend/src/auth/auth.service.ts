@@ -1,19 +1,20 @@
 import { randomUUID } from 'node:crypto';
 
-import { compare } from 'bcrypt';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { compare } from 'bcrypt';
 import type { CookieOptions, Response } from 'express';
 
 import {
-  ROLE_CODES,
   type AuthUser,
   type AuthUserRecord,
   type JwtPayload,
+  ROLE_CODES,
   type RoleCode,
 } from './auth.types';
 import type { LoginDto } from './dto/login.dto';
+import { LoginAttemptsService } from './login-attempts.service';
 import { AuthSessionsRepository } from './repositories/auth-sessions.repository';
 import { UsersRepository } from './repositories/users.repository';
 
@@ -36,20 +37,24 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly authSessionsRepository: AuthSessionsRepository,
     private readonly usersRepository: UsersRepository,
+    private readonly loginAttemptsService: LoginAttemptsService,
   ) {}
 
   async login(dto: LoginDto, response: Response): Promise<{ user: AuthUser }> {
+    this.loginAttemptsService.assertAllowed(dto.identifier);
     const record = await this.usersRepository.findByIdentifier(dto.identifier);
     const passwordMatches = await this.passwordMatches(
       dto.password,
       record?.passwordHash ?? DUMMY_PASSWORD_HASH,
     );
 
-    if (!record || record.status !== 'ACTIVE' || !passwordMatches) {
+    if (record?.status !== 'ACTIVE' || !passwordMatches) {
+      this.loginAttemptsService.recordFailure(dto.identifier);
       throw new UnauthorizedException('Thông tin đăng nhập không chính xác.');
     }
 
     const user = this.sanitizeUser(record);
+    this.loginAttemptsService.clear(dto.identifier);
     await this.createSession(user, response);
     return { user };
   }
@@ -96,7 +101,7 @@ export class AuthService {
 
     const record = await this.usersRepository.findById(payload.sub);
 
-    if (!record || record.status !== 'ACTIVE') {
+    if (record?.status !== 'ACTIVE') {
       throw new UnauthorizedException('Access token không hợp lệ hoặc đã hết hạn.');
     }
 
