@@ -44,6 +44,15 @@ For the current login-test scope, the application creates only `users` and `auth
 
 Set `AUTH_SEED_DEMO_USERS=false` to disable automatic demo seeding. The default is enabled outside production and disabled in production.
 
+## Rate limiting and trusted proxies
+
+Authentication rate limits, proxy assumptions, in-memory storage limitations,
+and the frontend session policy are documented in
+[`../docs/reference/rate-limiting.md`](../docs/reference/rate-limiting.md).
+For local development through the Next.js rewrite, use
+`TRUST_PROXY=loopback`. Production defaults to `false` until its exact trusted
+proxy boundary is configured.
+
 ## Compile and run the project
 
 ```bash

@@ -1,7 +1,17 @@
-import { Body, Controller, Get, GoneException, Headers, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  GoneException,
+  Headers,
+  Post,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 
+import { RATE_LIMIT_POLICY } from '../config/rate-limit-policy';
 import { AuthService } from './auth.service';
 import type { AuthUser } from './auth.types';
 import { CurrentUser } from './decorators/current-user.decorator';
@@ -33,7 +43,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
-  @Throttle({ auth: { limit: 5, ttl: 60_000 } })
+  @Throttle({ default: RATE_LIMIT_POLICY.loginIp })
   @Post('login')
   login(
     @Body() dto: LoginDto,
@@ -43,12 +53,21 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: RATE_LIMIT_POLICY.refreshToken })
   @Post('refresh-token')
-  refresh(
+  async refresh(
     @Headers('cookie') cookieHeader: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ): Promise<{ user: AuthUser }> {
-    return this.authService.refresh(readCookie(cookieHeader, 'refresh_token'), response);
+    try {
+      return await this.authService.refresh(readCookie(cookieHeader, 'refresh_token'), response);
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        await this.authService.logout(undefined, response);
+      }
+
+      throw error;
+    }
   }
 
   @Get('me')

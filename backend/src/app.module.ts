@@ -8,6 +8,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { AccessTokenGuard } from './auth/guards/access-token.guard';
 import { validateEnvironment } from './config/environment';
+import { RATE_LIMIT_POLICY } from './config/rate-limit-policy';
 import { DatabaseModule } from './database/database.module';
 
 @Module({
@@ -19,13 +20,7 @@ import { DatabaseModule } from './database/database.module';
     ThrottlerModule.forRoot([
       {
         name: 'default',
-        ttl: 60_000,
-        limit: 100,
-      },
-      {
-        name: 'auth',
-        ttl: 60_000,
-        limit: 5,
+        ...RATE_LIMIT_POLICY.global,
       },
     ]),
     DatabaseModule,
