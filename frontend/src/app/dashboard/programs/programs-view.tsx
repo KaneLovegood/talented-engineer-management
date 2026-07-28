@@ -70,7 +70,7 @@ const programs: Program[] = [
 const navigationItems: NavigationItem[] = [
   { href: "/dashboard", icon: House, label: "Tổng quan hệ thống" },
   { href: "/dashboard/programs", icon: LayoutGrid, label: "Chương trình" },
-  { href: "#admissions", icon: BookOpenCheck, label: "Tuyển sinh" },
+  { href: "/dashboard/admissions", icon: BookOpenCheck, label: "Tuyển sinh" },
   { href: "#applications", icon: FolderKanban, label: "Hồ sơ" },
   { href: "#reports", icon: BarChart3, label: "Báo cáo" },
 ];
