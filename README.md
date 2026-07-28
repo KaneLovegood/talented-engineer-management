@@ -16,26 +16,11 @@ corepack enable
 corepack prepare pnpm@latest --activate
 ```
 
-### 2. Clone kèm Git submodule
+### 2. Clone repository
 
-Repo có submodule `awesome-nestjs`, là nguồn tham khảo chỉ đọc cho agents khi cần tìm thư viện hoặc giải pháp trong hệ sinh thái NestJS. Đây không phải mã nguồn chạy của ứng dụng.
-
-Khi clone mới, dùng:
-
-```bash
-git clone --recurse-submodules https://github.com/nestjs/awesome-nestjs
-cd Talented-Engineer-Management
-```
-
-Nếu đã clone mà chưa lấy submodule, chạy:
-
-```bash
-git submodule update --init --recursive
-git submodule status
-```
-
-Lệnh cuối phải hiển thị submodule tại `.agents/skills/nestjs-resource-advisor/references/awesome-nestjs`. Sau mỗi lần pull có cập nhật submodule, chạy lại `git submodule update --init --recursive`.
-
+Nguồn tham khảo `awesome-nestjs` đã được lưu như các file thông thường trong
+`.agents/skills/nestjs-resource-advisor/references/`. Không cần khởi tạo Git
+submodule khi clone repository.
 ### 3. Cài dependencies
 
 Hai ứng dụng có lockfile riêng, vì vậy cài dependencies trong từng thư mục:
@@ -99,4 +84,4 @@ pnpm seed:kstn-demo
 
 ## Làm việc với NestJS reference
 
-`awesome-nestjs` được giữ trong submodule để agents tra cứu thư viện, integration, ví dụ và các giải pháp đã có khi làm việc với NestJS. Khi chọn một dependency hoặc integration mới, agents chỉ nên tìm phần liên quan trong file `README.md` của reference; không sử dụng repository này như boilerplate hoặc thay thế kiến trúc hiện tại của hệ thống.
+`awesome-nestjs` được lưu tại `.agents/skills/nestjs-resource-advisor/references/awesome-nestjs.md` để agents tra cứu thư viện, integration, ví dụ và các giải pháp đã có khi làm việc với NestJS. Khi chọn một dependency hoặc integration mới, agents chỉ nên tìm phần liên quan trong reference; không sử dụng nguồn này như boilerplate hoặc thay thế kiến trúc hiện tại của hệ thống. Có thể cập nhật snapshot bằng `node .agents/skills/nestjs-resource-advisor/scripts/update-reference.mjs`, sau đó review và commit cả reference lẫn metadata.

@@ -1,3 +1,0 @@
-[submodule "nestjs-resource-advisor-awesome-nestjs"]
-	path = .agents/skills/nestjs-resource-advisor/references/awesome-nestjs
-	url = https://github.com/nestjs/awesome-nestjs.git
