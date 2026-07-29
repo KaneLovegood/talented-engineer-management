@@ -2,14 +2,21 @@
 
 > **Authoritative input for this document:** the supervisor-provided spreadsheet image at `docs/business_flow/criteria/image.png` and the subsequently confirmed proposed GPA conversion scale.
 >
-> This is a machine-oriented transcription, not a replacement for unresolved policy decisions. Do not invent rules for any item marked **OPEN**.
+> The spreadsheet is an initial reference. This document is the business-rule specification refined from confirmed supervisor decisions. Do not invent rules for any item marked **OPEN**.
 
 ## Scope and terminology
 
 - The source defines mandatory and priority criteria for university Year 1 and university Year 2. `universityYear` is distinct from `kstnYear`.
 - A score may be awarded only from an approved application achievement/evidence snapshot.
-- The Year-1 sheet says evidence is one PDF file with maximum size 10 MB. Its scope (per evidence, per application, and/or whether it applies to Year 2) is **OPEN**.
+- Evidence rule: GPA and conduct score are supplied by the university and do not require a student-uploaded file. Every other criterion that requires evidence must have exactly one PDF file, with a maximum size of 10 MB for that file.
 - Store all rules as versioned configuration. A submitted/published evaluation cycle must retain its rule-set version and itemized score calculation.
+- There is no cap on individual-criterion, GPA, or total score. Accumulate points for each approved qualifying condition or achievement under the cycle rule set.
+
+### Evidence and certificate validity
+
+- A certificate does not need to be unexpired/current at submission; certificate validity dates must not be used as an automatic rejection condition unless a later rule-set version explicitly changes this policy.
+- For every evidence-bearing criterion other than university-supplied GPA and conduct score, require exactly one uploaded PDF (`application/pdf`) with a maximum configured size of 10 MB per file.
+- The one-file rule is per criterion. A single PDF may contain the pages needed to evidence that criterion; do not accept multiple PDF files for the same criterion.
 
 ## Source rules — Year 1 mandatory criteria
 
@@ -19,8 +26,6 @@
 | `Y1_CREDITS_FAILED` | Failed credits | `= 0` | 10 | IUH system academic-result export |
 | `Y1_GPA` | Year-1 GPA | `>= 3.2` | 50 | IUH system academic-result export |
 | `Y1_CONDUCT_SCORE` | Average Year-1 conduct score | `>= 80` | 30 | IUH system academic-result export |
-
-Source-listed total: **100**.
 
 **Confirmed rule — no failed credits:** when `failed credits = 0`, award **10 points** for this criterion. When there is one or more failed credits, award 0 points. This is a positive award, not a deduction rule.
 
@@ -44,6 +49,20 @@ For tier index `k >= 0`, where `k` counts 0.01 increments above GPA 3.20, the pr
 
 **Configuration requirement:** This is an initial default rule set, not application code. Authorized users must be able to version and reconfigure the base GPA, base points, GPA increment (currently 0.01), points increment (currently 1), and tier boundaries. **There is no GPA score cap.**
 
+## Accepted English certificates and equivalence
+
+**Source:** the official IUH English-certificate equivalence table supplied by the user. For an English criterion written as `>= 450` (Year 1 and Year-2 mandatory), require **CEFR B1 / Vietnam National Foreign Language Framework Level 3 or higher**.
+
+| CEFR level | Vietnam framework | VSTEP | TOEIC score used for this criterion | TOEFL ITP | IELTS | TOEFL iBT | Cambridge Assessment English |
+|---|---|---:|---|---:|---:|---:|---|
+| B1 | Level 3 | 4.0 | `>= 450` | 450 | 4.0 | 30 | B1 Preliminary/B1 Business Preliminary (140) |
+| B2 | Level 4 | 6.0 | Higher score accepted; no per-skill check | — | 5.5 | 46 | B2 First/B2 Business Vantage (160) |
+| C1 | Level 5 | 8.5 | Higher score accepted; no per-skill check | — | 6.5 | 94 | C1 Advanced/CAE (180) |
+
+- A certificate meeting any B1, B2, or C1 row satisfies the `>= 450` English criterion; B2 and C1 are accepted as higher equivalencies.
+- For TOEIC, validate only the configured qualifying score (default: total score `>= 450`). Do not require all four skills to independently meet the IUH reference values; the source table's four-skill breakdown is informational for this rule.
+- Certificate types, qualifying score thresholds, minimum level, and recognized CEFR level must be versioned configuration. Persist certificate type, reported score where applicable, recognized CEFR level, and approved evidence snapshot.
+
 ## Source rules — Year 1 priority criteria
 
 | code | criterion | qualifying condition | source-listed points | evidence |
@@ -54,8 +73,6 @@ For tier index `k >= 0`, where `k` counts 0.01 increments above GPA 3.20, the pr
 | `Y1_PROFESSIONAL_TRAINING` | Professional-development achievement | Short online/offline course certificate | 20 | Certificate |
 | `Y1_OTHER_LANGUAGE` | Other foreign-language certificate | Certificate | 10 | Certificate |
 | `Y1_COMMUNITY_SERVICE` | Community-service achievement | Supporting evidence | 10 | Activity evidence |
-
-Source-listed total: **100**.
 
 The source note for rows marked `(*)` states: score for one achievement depends on the level attained.
 
@@ -86,11 +103,21 @@ The source note for rows marked `(*)` states: score for one achievement depends 
 | `Y2_ENGLISH` | English proficiency | `>= 450` | 20 |  |
 | `Y2_RESEARCH` | Scientific research achievement | 1 achievement | 20 | Source annotation: “one criterion or more than one criterion” |
 
-Source-listed total: **100**.
-
 **Confirmed rule — no failed credits:** when `failed credits = 0`, award **5 points** for this criterion. When there is one or more failed credits, award 0 points. This is a positive award, not a deduction rule.
 
 **Configuration requirement:** Authorized users must be able to version and configure both the qualifying condition (default: failed credits equals 0) and awarded points (default: 5).
+
+### Year-2 GPA conversion scale
+
+Year 2 uses the same increments as Year 1 but a different base: **30 points at GPA 3.20**.
+
+- GPA 3.20 -> 30 points.
+- Each 0.10 GPA increase -> +10 points.
+- Each 0.01 increase at the second decimal place -> +1 point.
+
+Examples: GPA 3.21 -> 31; 3.30 -> 40; 3.40 -> 50. For `k` 0.01 steps above 3.20, Year-2 GPA points are `30 + k`. There is no cap.
+
+This is versioned configuration. Authorized users may change the base GPA, base points, GPA increment, and points increment.
 
 **OPEN:** The scientific-research annotation does not specify how multiple achievements are scored or capped.
 
@@ -105,9 +132,7 @@ Source-listed total: **100**.
 | `Y2_OTHER_LANGUAGE` | Other foreign-language certificate | Certificate | 20 |
 | `Y2_COMMUNITY_SERVICE` | Community-service achievement | Supporting evidence | 10 |
 
-The row total in the source is **100**, while the six listed values sum to **110**.
-
-**BLOCKER:** Do not publish/configure this rule set as valid until the 100-versus-110 discrepancy is resolved by the business owner. Do not silently cap, normalize, or discard a criterion.
+Accumulate the listed points for every approved qualifying criterion or achievement. There is no group-total limit.
 
 ## Implementation constraints
 
@@ -116,7 +141,7 @@ The row total in the source is **100**, while the six listed values sum to **110
 3. Use `NUMERIC_RANGE` rules for credits, GPA, conduct score, English score, and duration; use `CATEGORY_MATCH` rules for award, language level, publication type, certificate, and community evidence.
 4. Persist a score item for each contribution: criterion code, recognized evidence snapshot, recognized value, matched rule ID/version, awarded points, reviewer, and timestamp.
 5. Only approved evidence snapshots can contribute points. Rejected, pending, or supplementation-required evidence receives zero points.
-6. Configuration validation must reject overlapping ranges, gaps in required ranges, duplicate category mappings, invalid totals, and unresolved blockers.
+6. Configuration validation must reject overlapping ranges, gaps in required ranges, duplicate category mappings, invalid numeric values, and unresolved blockers.
 7. Do not impose a per-criterion, GPA, or total-score cap. Approved qualifying achievements accumulate according to the cycle's rule set. Achievement reuse across cycles remains **OPEN** unless the cycle configuration explicitly supplies a confirmed rule.
 8. A manual score/result override requires a non-empty reason and audit record. Published score breakdowns and cycle results are immutable.
 
@@ -128,9 +153,6 @@ The row total in the source is **100**, while the six listed values sum to **110
 
 ## Required business confirmations before automation
 
-1. Whether this GPA scale applies to Year 2 or other cycles.
+1. Whether the Year-1 and Year-2 GPA scales apply to other cycle types.
 2. Relationship between fixed priority points and supplementary conversion tables.
-3. Per-criterion and overall caps; accumulation of multiple achievements within a criterion.
-4. Correct Year-2 priority total and/or corrected criterion point values.
-5. Accepted foreign-language certificates, level mapping, and certificate validity period.
-6. Evidence file count, allowed formats, and exact applicability of the 10 MB PDF rule.
+3. Equivalence mapping for the Year-2 priority English criterion `>= 550`.
