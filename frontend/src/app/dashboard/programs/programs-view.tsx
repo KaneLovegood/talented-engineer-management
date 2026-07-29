@@ -3,8 +3,8 @@
 import {
   BarChart3,
   Bell,
-  BookOpenCheck,
   ChevronDown,
+  ClipboardList,
   Eye,
   FolderKanban,
   GraduationCap,
@@ -70,7 +70,7 @@ const programs: Program[] = [
 const navigationItems: NavigationItem[] = [
   { href: "/dashboard", icon: House, label: "Tổng quan hệ thống" },
   { href: "/dashboard/programs", icon: LayoutGrid, label: "Chương trình" },
-  { href: "#admissions", icon: BookOpenCheck, label: "Tuyển sinh" },
+  { href: "/dashboard/evaluation-criteria", icon: ClipboardList, label: "Tiêu chí đánh giá" },
   { href: "#applications", icon: FolderKanban, label: "Hồ sơ" },
   { href: "#reports", icon: BarChart3, label: "Báo cáo" },
 ];
@@ -98,6 +98,8 @@ function AppNavigation({
   isLoggingOut: boolean;
   onLogout: () => Promise<void>;
 }) {
+  return null;
+
   return (
     <>
       <aside className="fixed inset-y-16 left-0 z-30 hidden w-16 border-r border-[#c4c6d2]/70 bg-[#f2f4f7] lg:flex lg:flex-col lg:items-center lg:justify-between lg:py-6">
@@ -172,7 +174,7 @@ function ProgramsContent({
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-20 text-[#191c1e] lg:pb-0">
-      <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center border-b border-[#c4c6d2]/70 bg-[#f7f9fc] shadow-[0_1px_1px_rgba(0,0,0,0.05)]">
+      <header aria-hidden="true" className="hidden fixed inset-x-0 top-0 z-30 flex h-16 items-center border-b border-[#c4c6d2]/70 bg-[#f7f9fc] shadow-[0_1px_1px_rgba(0,0,0,0.05)]">
         <Link href="/dashboard" className="flex h-full min-w-0 flex-1 items-center gap-3 px-4 outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[#395ca5]/35 lg:max-w-[380px] lg:flex-none">
           <img src="/login/logo.webp" alt="Logo IUH" className="h-14 w-[132px] shrink-0 object-contain" />
           <span className="min-w-0 font-[family-name:var(--font-hanken)] text-[16px] font-bold leading-5 tracking-[-0.02em] text-[#002b6b] sm:text-[20px] sm:leading-6">Quản lý Kỹ sư tài năng</span>
@@ -221,10 +223,10 @@ function ProgramsContent({
                     <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#747782]" />
                   </label>
                 </div>
-                <button type="button" title="Chức năng tạo chương trình cần được kết nối với API được phân quyền." className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#002b6b] px-4 text-[12px] font-semibold tracking-[0.05em] text-white outline-none transition-colors hover:bg-[#1a428a] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 xl:ml-auto">
+                <Link href="/dashboard/programs/new" className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#002b6b] px-4 text-[12px] font-semibold tracking-[0.05em] text-white outline-none transition-colors hover:bg-[#1a428a] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 xl:ml-auto">
                   <Plus aria-hidden="true" className="size-4" />
                   Tạo chương trình mới
-                </button>
+                </Link>
               </div>
             </section>
 

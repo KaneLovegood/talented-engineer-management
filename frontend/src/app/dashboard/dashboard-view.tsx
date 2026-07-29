@@ -3,8 +3,8 @@
 import {
   BarChart3,
   Bell,
-  BookOpenCheck,
   ClipboardClock,
+  ClipboardList,
   FileCheck2,
   FolderKanban,
   GraduationCap,
@@ -72,10 +72,12 @@ function MetricCard({ metric }: { metric: Metric }) {
 }
 
 function AppNavigation({ onLogout, isLoggingOut }: { onLogout: () => Promise<void>; isLoggingOut: boolean }) {
+  return null;
+
   const navItems = [
     { icon: House, label: "Tổng quan hệ thống", active: true },
-    { icon: LayoutGrid, label: "Chương trình" },
-    { icon: BookOpenCheck, label: "Tuyển sinh" },
+    { icon: LayoutGrid, label: "Chương trình", href: "/dashboard/programs" },
+    { icon: ClipboardList, label: "Tiêu chí đánh giá", href: "/dashboard/evaluation-criteria" },
     { icon: FolderKanban, label: "Hồ sơ" },
     { icon: BarChart3, label: "Báo cáo" },
   ];
@@ -84,9 +86,9 @@ function AppNavigation({ onLogout, isLoggingOut }: { onLogout: () => Promise<voi
     <>
       <aside className="fixed inset-y-16 left-0 z-30 hidden w-16 border-r border-[#c4c6d2]/70 bg-[#f2f4f7] lg:flex lg:flex-col lg:items-center lg:justify-between lg:py-6">
         <nav aria-label="Điều hướng chính" className="flex flex-col items-center gap-4">
-          {navItems.map(({ icon: Icon, label, active }) =>
-            label === "Chương trình" ? (
-              <Link key={label} href="/dashboard/programs" title={label} aria-label={label} className="grid size-10 place-items-center rounded-lg text-[#728287] outline-none transition-colors hover:bg-[#e0e3e6] hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35">
+          {navItems.map(({ icon: Icon, label, active, href }) =>
+            href ? (
+              <Link key={label} href={href} title={label} aria-label={label} className="grid size-10 place-items-center rounded-lg text-[#728287] outline-none transition-colors hover:bg-[#e0e3e6] hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35">
                 <Icon aria-hidden="true" className="size-5" />
               </Link>
             ) : (
@@ -115,7 +117,7 @@ function AppNavigation({ onLogout, isLoggingOut }: { onLogout: () => Promise<voi
 function DashboardContent({ userName, onLogout, isLoggingOut }: { userName: string; onLogout: () => Promise<void>; isLoggingOut: boolean }) {
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-20 text-[#191c1e] lg:pb-0">
-      <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center border-b border-[#c4c6d2]/70 bg-[#f7f9fc]">
+      <header aria-hidden="true" className="hidden fixed inset-x-0 top-0 z-30 flex h-16 items-center border-b border-[#c4c6d2]/70 bg-[#f7f9fc]">
         <a href="/dashboard" className="flex h-full min-w-0 flex-1 items-center gap-3 px-4 outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[#395ca5]/35 lg:max-w-[380px] lg:flex-none">
           <img src="/login/logo.webp" alt="Logo IUH" className="h-14 w-[132px] shrink-0 object-contain" />
           <span className="min-w-0 font-[family-name:var(--font-hanken)] text-[16px] font-bold leading-5 tracking-[-0.02em] text-[#002b6b] sm:text-[20px] sm:leading-6">Quản lý Kỹ sư tài năng</span>
