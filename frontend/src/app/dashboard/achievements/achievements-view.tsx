@@ -11,7 +11,6 @@ import {
   getAchievementErrorMessage,
   getAchievementTypes,
   getMyAchievements,
-  submitAchievement,
   updateAchievement,
   uploadAchievementEvidence,
 } from "@/features/achievements/achievements-api";
@@ -19,6 +18,7 @@ import type { AchievementInput, AchievementType, StudentAchievement } from "@/fe
 import { AchievementErrorBoundary } from "@/features/achievements/components/achievement-error-boundary";
 import { AchievementForm } from "@/features/achievements/components/achievement-form";
 import { AchievementsList } from "@/features/achievements/components/achievements-list";
+import { StudentApplicationStepper } from "@/features/achievements/components/student-application-stepper";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 
 export function AchievementsView() {
@@ -65,19 +65,6 @@ export function AchievementsView() {
         ),
       );
       toast.success("Đã tải minh chứng lên.");
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function submit(id: string) {
-    setBusyId(id);
-    try {
-      const submitted = await submitAchievement(id);
-      setAchievements((current) => current.map((item) => (item.id === id ? submitted : item)));
-      toast.success("Đã nộp thành tích để xét duyệt.");
-    } catch (error) {
-      toast.error(getAchievementErrorMessage(error));
     } finally {
       setBusyId(null);
     }
@@ -150,6 +137,13 @@ export function AchievementsView() {
           ))}
         </section>
 
+        <div className="mt-6">
+          <StudentApplicationStepper
+            achievements={achievements}
+            onApplicationChanged={load}
+          />
+        </div>
+
         {showForm && (
           <div className="mt-6">
             <AchievementErrorBoundary>
@@ -200,7 +194,6 @@ export function AchievementsView() {
                 setShowForm(true);
                 window.scrollTo({ behavior: "smooth", top: 0 });
               }}
-              onSubmit={submit}
               onUpload={upload}
             />
           )}

@@ -6,8 +6,39 @@ import type {
   AchievementEvidence,
   AchievementInput,
   AchievementType,
+  ActiveCycle,
+  StudentApplication,
   StudentAchievement,
 } from "./achievement.types";
+
+export async function getActiveCycle(): Promise<ActiveCycle> {
+  return (await apiClient.get<ActiveCycle>("/student/active-cycle")).data;
+}
+
+export async function getActiveApplication(): Promise<StudentApplication> {
+  return (
+    await apiClient.get<StudentApplication>("/student/applications/active")
+  ).data;
+}
+
+export async function saveApplicationDraft(
+  selections: StudentApplication["selections"],
+): Promise<StudentApplication> {
+  return (
+    await apiClient.put<StudentApplication>(
+      "/student/applications/active/draft",
+      { selections },
+    )
+  ).data;
+}
+
+export async function submitActiveApplication(): Promise<StudentApplication> {
+  return (
+    await apiClient.post<StudentApplication>(
+      "/student/applications/active/submit",
+    )
+  ).data;
+}
 
 interface ApiErrorBody {
   message?: string | string[];
