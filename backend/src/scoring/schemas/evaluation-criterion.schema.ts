@@ -1,0 +1,37 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { SchemaTypes, type HydratedDocument, type Types } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
+
+@Schema({ collection: 'evaluation_criteria', timestamps: true, versionKey: false })
+export class EvaluationCriterionEntity {
+  @Prop({ default: uuidv7, type: String })
+  _id!: string;
+
+  @Prop({ index: true, ref: 'ScoringRuleSetVersionEntity', required: true, type: String })
+  scoringRuleSetVersionId!: string;
+
+  @Prop({ required: true, trim: true, uppercase: true })
+  code!: string;
+
+  @Prop({ required: true, trim: true })
+  name!: string;
+
+  @Prop({ default: '', trim: true })
+  description!: string;
+
+  @Prop({ required: true, type: SchemaTypes.Decimal128 })
+  maxScore!: Types.Decimal128;
+
+  @Prop({ default: '1.0', required: true, type: SchemaTypes.Decimal128 })
+  weight!: Types.Decimal128;
+
+  @Prop({ default: '0.0', required: true, type: SchemaTypes.Decimal128 })
+  fallbackScore!: Types.Decimal128;
+
+  createdAt!: Date;
+  updatedAt!: Date;
+}
+
+export type EvaluationCriterionDocument = HydratedDocument<EvaluationCriterionEntity>;
+export const EvaluationCriterionSchema = SchemaFactory.createForClass(EvaluationCriterionEntity);
+EvaluationCriterionSchema.index({ scoringRuleSetVersionId: 1, code: 1 }, { unique: true });

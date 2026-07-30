@@ -11,8 +11,8 @@ import { AccessTokenGuard } from './auth/guards/access-token.guard';
 import { validateEnvironment } from './config/environment';
 import { RATE_LIMIT_POLICY } from './config/rate-limit-policy';
 import { DatabaseModule } from './database/database.module';
+import { ScoringModule } from './scoring/scoring.module';
 import { ProgramsModule } from './programs/programs.module';
-
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -27,6 +27,7 @@ import { ProgramsModule } from './programs/programs.module';
     ]),
     DatabaseModule,
     AuthModule,
+    ScoringModule,
     AchievementsModule,
     ProgramsModule,
   ],
