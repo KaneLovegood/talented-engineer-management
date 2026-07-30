@@ -3,6 +3,7 @@ import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put } from '
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { CriterionDto } from './dto/criterion.dto';
+import { CopyCriteriaDto } from './dto/copy-criteria.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import { PublishVersionDto } from './dto/publish-version.dto';
 import { ScoringService } from './scoring.service';
@@ -62,6 +63,15 @@ export class ScoringController {
     @Body() dto: CriterionDto,
   ): Promise<EvaluationCriterionResponse> {
     return this.scoringService.createCriterion(user, versionId, dto);
+  }
+
+  @Post('versions/:versionId/criteria/copy')
+  copyCriteria(
+    @CurrentUser() user: AuthUser,
+    @Param('versionId', UUID_V7_PIPE) versionId: string,
+    @Body() dto: CopyCriteriaDto,
+  ): Promise<EvaluationCriterionResponse[]> {
+    return this.scoringService.copyCriteria(user, versionId, dto.criterionIds);
   }
 
   @Put('criteria/:criterionId')

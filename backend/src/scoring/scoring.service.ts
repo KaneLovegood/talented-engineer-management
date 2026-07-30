@@ -51,7 +51,7 @@ export class ScoringService {
   ) {}
 
   async listRuleSets(user: AuthUser): Promise<ScoringRuleSetResponse[]> {
-    this.assertMajorHead(user);
+    this.assertCriteriaManager(user);
     const ruleSets = await this.ruleSetModel
       .find({ ownerMajorHeadId: user.id })
       .sort({ updatedAt: -1 })
@@ -82,7 +82,32 @@ export class ScoringService {
   }
 
   async createRuleSet(user: AuthUser, dto: CreateRuleSetDto): Promise<ScoringRuleSetResponse> {
-    this.assertMajorHead(user);
+    this.assertCriteriaManager(user);
+    const reuseCriterionIds = dto.reuseCriterionIds ?? [];
+    const sourceCriteria = reuseCriterionIds.length
+      ? await this.criterionModel.find({ _id: { $in: reuseCriterionIds } }).lean().exec()
+      : [];
+    if (sourceCriteria.length !== reuseCriterionIds.length) {
+      throw new NotFoundException('Một hoặc nhiều tiêu chí dùng lại không còn tồn tại.');
+    }
+    const sourceCodes = sourceCriteria.map((criterion) => criterion.code);
+    const duplicateSourceCodes = sourceCodes.filter(
+      (code, index) => sourceCodes.indexOf(code) !== index,
+    );
+    if (duplicateSourceCodes.length) {
+      throw new ConflictException(
+        `Không thể dùng lại nhiều tiêu chí cùng mã: ${[...new Set(duplicateSourceCodes)].join(', ')}.`,
+      );
+    }
+    for (const criterion of sourceCriteria) {
+      await this.requireOwnedVersion(user, criterion.scoringRuleSetVersionId);
+    }
+    const sourceRules = reuseCriterionIds.length
+      ? await this.ruleModel
+        .find({ evaluationCriterionId: { $in: reuseCriterionIds } })
+        .lean()
+        .exec()
+      : [];
     const ruleSetId = uuidv7();
     const versionId = uuidv7();
     const session = await this.connection.startSession();
@@ -102,7 +127,50 @@ export class ScoringService {
           [{ _id: versionId, scoringRuleSetId: ruleSetId, versionNumber: 1, status: 'DRAFT' }],
           { session },
         );
-        await this.createAudit(user.id, 'CREATE', 'ScoringRuleSet', ruleSetId, {}, session);
+        for (const sourceCriterion of sourceCriteria) {
+          const criterionId = uuidv7();
+          await this.criterionModel.create(
+            [{
+              _id: criterionId,
+              scoringRuleSetVersionId: versionId,
+              code: sourceCriterion.code,
+              name: sourceCriterion.name,
+              description: sourceCriterion.description,
+              maxScore: sourceCriterion.maxScore,
+              weight: sourceCriterion.weight,
+              fallbackScore: sourceCriterion.fallbackScore,
+            }],
+            { session },
+          );
+          const rules = sourceRules.filter(
+            (rule) => rule.evaluationCriterionId === sourceCriterion._id,
+          );
+          if (rules.length) {
+            await this.ruleModel.insertMany(
+              rules.map((rule) => ({
+                _id: uuidv7(),
+                evaluationCriterionId: criterionId,
+                ruleType: rule.ruleType,
+                metricCode: rule.metricCode,
+                minValue: rule.minValue,
+                minInclusive: rule.minInclusive,
+                maxValue: rule.maxValue,
+                maxInclusive: rule.maxInclusive,
+                categoryValue: rule.categoryValue,
+                convertedScore: rule.convertedScore,
+              })),
+              { session },
+            );
+          }
+        }
+        await this.createAudit(
+          user.id,
+          'CREATE',
+          'ScoringRuleSet',
+          ruleSetId,
+          { reusedCriterionIds: reuseCriterionIds },
+          session,
+        );
       });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {
@@ -266,6 +334,104 @@ export class ScoringService {
     return (await this.listCriteria(user, versionId)).find((item) => item.id === criterionId)!;
   }
 
+  async copyCriteria(
+    user: AuthUser,
+    targetVersionId: string,
+    criterionIds: string[],
+  ): Promise<EvaluationCriterionResponse[]> {
+    await this.requireEditableVersion(user, targetVersionId);
+    const sourceCriteria = await this.criterionModel
+      .find({ _id: { $in: criterionIds } })
+      .lean()
+      .exec();
+    if (sourceCriteria.length !== criterionIds.length) {
+      throw new NotFoundException('Một hoặc nhiều tiêu chí nguồn không còn tồn tại.');
+    }
+    for (const criterion of sourceCriteria) {
+      await this.requireOwnedVersion(user, criterion.scoringRuleSetVersionId);
+    }
+
+    const existingCodes = await this.criterionModel
+      .find({
+        scoringRuleSetVersionId: targetVersionId,
+        code: { $in: sourceCriteria.map((criterion) => criterion.code) },
+      })
+      .distinct('code')
+      .exec();
+    if (existingCodes.length) {
+      throw new ConflictException(
+        `Mã tiêu chí đã tồn tại trong phiên bản đích: ${existingCodes.join(', ')}.`,
+      );
+    }
+
+    const sourceRules = await this.ruleModel
+      .find({ evaluationCriterionId: { $in: criterionIds } })
+      .lean()
+      .exec();
+    const copiedCriterionIds: string[] = [];
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        for (const sourceCriterion of sourceCriteria) {
+          const copiedCriterionId = uuidv7();
+          copiedCriterionIds.push(copiedCriterionId);
+          await this.criterionModel.create(
+            [{
+              _id: copiedCriterionId,
+              scoringRuleSetVersionId: targetVersionId,
+              code: sourceCriterion.code,
+              name: sourceCriterion.name,
+              description: sourceCriterion.description,
+              maxScore: sourceCriterion.maxScore,
+              weight: sourceCriterion.weight,
+              fallbackScore: sourceCriterion.fallbackScore,
+            }],
+            { session },
+          );
+          const rules = sourceRules.filter(
+            (rule) => rule.evaluationCriterionId === sourceCriterion._id,
+          );
+          if (rules.length) {
+            await this.ruleModel.insertMany(
+              rules.map((rule) => ({
+                _id: uuidv7(),
+                evaluationCriterionId: copiedCriterionId,
+                ruleType: rule.ruleType,
+                metricCode: rule.metricCode,
+                minValue: rule.minValue,
+                minInclusive: rule.minInclusive,
+                maxValue: rule.maxValue,
+                maxInclusive: rule.maxInclusive,
+                categoryValue: rule.categoryValue,
+                convertedScore: rule.convertedScore,
+              })),
+              { session },
+            );
+          }
+        }
+        await this.touchVersion(targetVersionId, session);
+        await this.createAudit(
+          user.id,
+          'COPY',
+          'ScoringRuleSetVersion',
+          targetVersionId,
+          { sourceCriterionIds: criterionIds, copiedCriterionIds },
+          session,
+        );
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        throw new ConflictException('Một hoặc nhiều mã tiêu chí đã tồn tại trong phiên bản đích.');
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+
+    const targetCriteria = await this.listCriteria(user, targetVersionId);
+    return targetCriteria.filter((criterion) => copiedCriterionIds.includes(criterion.id));
+  }
+
   async updateCriterion(
     user: AuthUser,
     criterionId: string,
@@ -365,14 +531,19 @@ export class ScoringService {
     return this.mapVersion(published!);
   }
 
-  private assertMajorHead(user: AuthUser): void {
-    if (!user.roleCodes.includes('MAJOR_HEAD')) {
-      throw new ForbiddenException('Chỉ Chủ nhiệm ngành được cấu hình tiêu chí đánh giá.');
+  private assertCriteriaManager(user: AuthUser): void {
+    const canManage = user.roleCodes.some((roleCode) =>
+      ['MAJOR_HEAD', 'FACULTY_ADMINISTRATOR'].includes(roleCode),
+    );
+    if (!canManage) {
+      throw new ForbiddenException(
+        'Chỉ Chủ nhiệm ngành hoặc Quản trị khoa được cấu hình tiêu chí đánh giá.',
+      );
     }
   }
 
   private async requireOwnedRuleSet(user: AuthUser, id: string): Promise<ScoringRuleSetDocument> {
-    this.assertMajorHead(user);
+    this.assertCriteriaManager(user);
     const ruleSet = await this.ruleSetModel.findOne({ _id: id, ownerMajorHeadId: user.id }).exec();
     if (!ruleSet) throw new NotFoundException('Không tìm thấy bộ quy tắc.');
     return ruleSet;
@@ -382,7 +553,7 @@ export class ScoringService {
     user: AuthUser,
     id: string,
   ): Promise<ScoringRuleSetVersionDocument> {
-    this.assertMajorHead(user);
+    this.assertCriteriaManager(user);
     const version = await this.versionModel.findById(id).exec();
     if (!version) throw new NotFoundException('Không tìm thấy phiên bản.');
     await this.requireOwnedRuleSet(user, version.scoringRuleSetId);

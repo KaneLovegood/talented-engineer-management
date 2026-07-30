@@ -17,6 +17,7 @@ export async function createRuleSet(input: {
   programId: string;
   name: string;
   description: string;
+  reuseCriterionIds?: string[];
 }): Promise<ScoringRuleSet> {
   return (await apiClient.post<ScoringRuleSet>("/scoring/rule-sets", input)).data;
 }
@@ -53,6 +54,18 @@ export async function saveCriterion(
     await apiClient.post<EvaluationCriterion>(
       `/scoring/versions/${versionId}/criteria`,
       input,
+    )
+  ).data;
+}
+
+export async function copyCriteria(
+  versionId: string,
+  criterionIds: string[],
+): Promise<EvaluationCriterion[]> {
+  return (
+    await apiClient.post<EvaluationCriterion[]>(
+      `/scoring/versions/${versionId}/criteria/copy`,
+      { criterionIds },
     )
   ).data;
 }
