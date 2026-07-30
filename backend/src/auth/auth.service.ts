@@ -226,9 +226,12 @@ export class AuthService {
     return {
       createdAt: record.createdAt ?? null,
       email: record.email.trim().toLowerCase(),
+      facultyCodes: record.facultyCodes ?? [],
       id: record.id,
       institutionalCode: record.institutionalCode,
+      majorCodes: record.majorCodes ?? [],
       name: record.name,
+      programCodes: record.programCodes ?? [],
       roleCodes: [this.resolveRole(record.role)],
     };
   }

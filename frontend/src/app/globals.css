@@ -11,6 +11,13 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-iuh-blue-dark: #002b6b;
+  --color-iuh-blue-light: #d9e2ff;
+  --color-iuh-gray-bg: #f2f4f7;
+  --color-iuh-gray-border: #c4c6d2;
+  --color-iuh-status-success: #0b6b3e;
+  --color-iuh-status-warning: #b25e00;
+  --color-iuh-status-error: #b3261e;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-inter);
