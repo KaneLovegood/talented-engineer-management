@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AchievementsModule } from './achievements/achievements.module';
 import { AuthModule } from './auth/auth.module';
 import { AccessTokenGuard } from './auth/guards/access-token.guard';
 import { validateEnvironment } from './config/environment';
@@ -25,6 +26,7 @@ import { DatabaseModule } from './database/database.module';
     ]),
     DatabaseModule,
     AuthModule,
+    AchievementsModule,
   ],
   controllers: [AppController],
   providers: [
