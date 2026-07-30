@@ -91,5 +91,6 @@ export function validateEnvironment(environment: Environment): Record<string, un
     JWT_AUDIENCE: environment.JWT_AUDIENCE?.trim() || 'kstn-web',
     JWT_ACCESS_TTL_SECONDS: positiveInteger(environment.JWT_ACCESS_TTL_SECONDS, 15 * 60),
     JWT_REFRESH_TTL_SECONDS: positiveInteger(environment.JWT_REFRESH_TTL_SECONDS, 7 * 24 * 60 * 60),
+    ACHIEVEMENT_UPLOAD_DIR: environment.ACHIEVEMENT_UPLOAD_DIR?.trim() || undefined,
   };
 }
