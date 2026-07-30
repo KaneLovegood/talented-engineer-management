@@ -10,6 +10,7 @@ import { AccessTokenGuard } from './auth/guards/access-token.guard';
 import { validateEnvironment } from './config/environment';
 import { RATE_LIMIT_POLICY } from './config/rate-limit-policy';
 import { DatabaseModule } from './database/database.module';
+import { ProgramsModule } from './programs/programs.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { DatabaseModule } from './database/database.module';
     ]),
     DatabaseModule,
     AuthModule,
+    ProgramsModule,
   ],
   controllers: [AppController],
   providers: [

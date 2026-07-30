@@ -1,93 +1,777 @@
 "use client";
 
 import {
-  BarChart3,
-  Bell,
+  AlertTriangle,
+  ArrowLeft,
+  BookOpenCheck,
+  Check,
   ChevronDown,
-  FileText,
-  FolderKanban,
-  HelpCircle,
-  House,
-  LayoutGrid,
-  LogOut,
+  CircleCheck,
+  Eye,
+  LoaderCircle,
   Send,
-  Settings,
-  UsersRound,
-  type LucideIcon,
+  ShieldAlert,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "@/components/ui/button";
-import { DashboardSession } from "@/features/auth/components/dashboard-session";
+import { getApiErrorMessage } from "@/features/auth/auth-api";
+import { useAuthSession } from "@/features/auth/components/auth-session-provider";
+import { CriteriaProfileDetailDialog } from "@/features/programs/components/criteria-profile-detail-dialog";
+import {
+  createProgram,
+  getProgramCreationOptions,
+} from "@/features/programs/programs-api";
+import type {
+  CreatedProgram,
+  ProgramCreationOptions,
+} from "@/features/programs/programs.types";
 
-type NavigationItem = { href: string; icon: LucideIcon; label: string };
+const fieldClassName =
+  "h-10 w-full rounded-lg border border-[#c4c6d2] bg-[#f7f9fc] px-3 text-sm text-[#191c1e] outline-none transition-colors placeholder:text-[#747782] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 disabled:cursor-not-allowed disabled:bg-[#eceef1] disabled:text-[#747782]";
 
-const navigationItems: NavigationItem[] = [
-  { href: "/dashboard", icon: House, label: "Tổng quan hệ thống" },
-  { href: "/dashboard/programs", icon: LayoutGrid, label: "Chương trình" },
-  { href: "#applications", icon: FolderKanban, label: "Hồ sơ" },
-  { href: "#reports", icon: BarChart3, label: "Báo cáo" },
-];
-
-const fieldClassName = "h-10 w-full rounded border border-[#c4c6d2] bg-[#f7f9fc] px-3 text-sm leading-5 text-[#191c1e] outline-none placeholder:text-[#6b7280] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
-
-function FormField({ children, label }: { children: React.ReactNode; label: string }) {
-  return <label className="block min-w-0"><span className="mb-1 block text-[13px] font-semibold leading-[18px] text-[#434651]">{label}</span>{children}</label>;
+interface ProgramForm {
+  adminReason: string;
+  code: string;
+  cohortYear: string;
+  criteriaProfileIds: string[];
+  description: string;
+  majorCode: string;
+  name: string;
+  totalKstnYears: string;
 }
 
-function SelectField({ defaultValue, label, options }: { defaultValue: string; label: string; options: string[] }) {
-  return <FormField label={label}><span className="relative block"><select defaultValue={defaultValue} className={`${fieldClassName} appearance-none pr-9`}>{options.map((option) => <option key={option}>{option}</option>)}</select><ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#747782]" /></span></FormField>;
+type ConfirmationStep = "review" | "final" | "success" | null;
+
+const initialForm: ProgramForm = {
+  adminReason: "",
+  code: "",
+  cohortYear: String(new Date().getFullYear()),
+  criteriaProfileIds: [],
+  description: "",
+  majorCode: "",
+  name: "",
+  totalKstnYears: "3",
+};
+
+function FormField({
+  children,
+  error,
+  hint,
+  label,
+  required = false,
+}: {
+  children: ReactNode;
+  error?: string;
+  hint?: string;
+  label: string;
+  required?: boolean;
+}) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1.5 block text-[13px] font-semibold leading-[18px] text-[#434651]">
+        {label}
+        {required ? <span className="ml-1 text-[#ba1a1a]">*</span> : null}
+      </span>
+      {children}
+      {error ? (
+        <span className="mt-1 block text-[12px] leading-4 text-[#ba1a1a]">{error}</span>
+      ) : hint ? (
+        <span className="mt-1 block text-[12px] leading-4 text-[#747782]">{hint}</span>
+      ) : null}
+    </label>
+  );
 }
 
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h2 className="border-b border-[#c4c6d2] pb-2 text-lg font-semibold leading-6 text-[#002b6b]">{children}</h2>;
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="border-b border-[#c4c6d2]/70 pb-2 font-[family-name:var(--font-hanken)] text-lg font-semibold leading-6 text-[#002b6b]">
+      {children}
+    </h2>
+  );
 }
 
-function AppNavigation({ isLoggingOut, onLogout }: { isLoggingOut: boolean; onLogout: () => Promise<void> }) {
-  return null;
+function ConfirmationDialog({
+  createdProgram,
+  form,
+  isSubmitting,
+  majorLabel,
+  onBack,
+  onClose,
+  onConfirm,
+  onFinish,
+  selectedCriteria,
+  step,
+}: {
+  createdProgram: CreatedProgram | null;
+  form: ProgramForm;
+  isSubmitting: boolean;
+  majorLabel: string;
+  onBack: () => void;
+  onClose: () => void;
+  onConfirm: () => void;
+  onFinish: () => void;
+  selectedCriteria: ProgramCreationOptions["criteriaProfiles"];
+  step: Exclude<ConfirmationStep, null>;
+}) {
+  const primaryButtonRef = useRef<HTMLButtonElement>(null);
 
-  return <>
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-16 border-r border-[#c4c6d2] bg-[#eceef1] lg:flex lg:flex-col lg:items-center">
-      <Link href="/dashboard" aria-label="Trang chủ" className="mt-6 size-10 overflow-hidden rounded-full bg-[#002b6b] shadow-sm outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"><img src="/figma-assets/iuh-roundel.jpg" alt="" className="h-full w-[184%] max-w-none -translate-x-[41%] object-cover" /></Link>
-      <nav aria-label="Điều hướng chính" className="mt-8 flex flex-col items-center gap-4">
-        {navigationItems.map(({ href, icon: Icon, label }) => {
-          const isActive = href === "/dashboard/programs";
-          const className = `grid size-10 place-items-center rounded-lg outline-none transition-colors focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 ${isActive ? "border-l-4 border-[#002b6b] bg-[#1a428a] pl-1 text-white shadow-sm" : "text-[#728287] hover:bg-[#e0e3e6] hover:text-[#002b6b]"}`;
-          return href.startsWith("/") ? <Link key={label} href={href} title={label} aria-current={isActive ? "page" : undefined} className={className}><Icon aria-hidden="true" className="size-5" /><span className="sr-only">{label}</span></Link> : <a key={label} href={href} title={label} className={className}><Icon aria-hidden="true" className="size-5" /><span className="sr-only">{label}</span></a>;
-        })}
-      </nav>
-      <div className="mt-auto mb-6 flex flex-col items-center gap-4">
-        <button type="button" aria-label="Cài đặt" className="grid size-10 place-items-center rounded-lg text-[#728287] outline-none transition-colors hover:bg-[#e0e3e6] hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"><Settings aria-hidden="true" className="size-5" /></button>
-        <button type="button" aria-label="Đăng xuất" disabled={isLoggingOut} onClick={() => void onLogout()} className="grid size-10 place-items-center rounded-lg text-[#728287] outline-none transition-colors hover:bg-[#ffdad6] hover:text-[#93000a] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 disabled:cursor-not-allowed disabled:opacity-50"><LogOut aria-hidden="true" className="size-5" /></button>
+  useEffect(() => {
+    primaryButtonRef.current?.focus();
+  }, [step]);
+
+  useEffect(() => {
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape" && !isSubmitting && step !== "success") {
+        onClose();
+      }
+    }
+
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isSubmitting, onClose, step]);
+
+  if (step === "success") {
+    return (
+      <div className="fixed inset-0 z-50 grid place-items-center bg-[#191c1e]/45 p-4">
+        <section
+          aria-labelledby="success-title"
+          aria-modal="true"
+          role="dialog"
+          className="w-full max-w-lg rounded-xl border border-[#c4c6d2]/60 bg-white p-6 shadow-[0_8px_30px_rgba(26,66,138,0.12)]"
+        >
+          <span className="grid size-12 place-items-center rounded-full bg-[#e4f4e8] text-[#0b6b3e]">
+            <CircleCheck aria-hidden="true" className="size-7" />
+          </span>
+          <h2
+            id="success-title"
+            className="mt-4 font-[family-name:var(--font-hanken)] text-2xl font-bold text-[#191c1e]"
+          >
+            Đã thêm chương trình
+          </h2>
+          <p className="mt-2 text-sm leading-5 text-[#434651]">
+            {createdProgram?.name} ({createdProgram?.code}) đã được tạo ở trạng thái bản
+            nháp với phiên bản cấu hình 1.0.
+          </p>
+          {createdProgram?.warnings.length ? (
+            <div className="mt-4 rounded-lg border border-[#e8c36a] bg-[#fff8e7] p-3 text-[13px] leading-[18px] text-[#5d4600]">
+              <p className="font-semibold">Lưu ý trước khi công bố</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {createdProgram.warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <div className="mt-6 flex justify-end">
+            <Button
+              ref={primaryButtonRef}
+              type="button"
+              onClick={onFinish}
+              className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
+            >
+              Về danh sách chương trình
+            </Button>
+          </div>
+        </section>
       </div>
-    </aside>
-    <nav aria-label="Điều hướng nhanh" className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-[#c4c6d2]/70 bg-white px-4 lg:hidden">
-      {navigationItems.slice(0, 4).map(({ href, icon: Icon, label }) => { const isActive = href === "/dashboard/programs"; const className = `grid size-10 place-items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 ${isActive ? "bg-[#d9e2ff] text-[#002b6b]" : "text-[#728287]"}`; return href.startsWith("/") ? <Link key={label} href={href} aria-current={isActive ? "page" : undefined} className={className}><Icon aria-hidden="true" className="size-5" /><span className="sr-only">{label}</span></Link> : <a key={label} href={href} className={className}><Icon aria-hidden="true" className="size-5" /><span className="sr-only">{label}</span></a>; })}
-    </nav>
-  </>;
-}
+    );
+  }
 
-function ProgramCreateContent({ isLoggingOut, onLogout, userName }: { isLoggingOut: boolean; onLogout: () => Promise<void>; userName: string }) {
-  return <main className="min-h-dvh bg-[#f7f9fc] pb-36 text-[#191c1e] lg:pl-16 lg:pb-24">
-    <header aria-hidden="true" className="hidden fixed inset-x-0 top-0 z-30 flex h-16 items-center border-b border-[#c4c6d2] bg-[#f7f9fc] px-4 shadow-[0_1px_1px_rgba(0,0,0,0.05)] lg:left-16 lg:px-8">
-      <Link href="/dashboard" className="flex min-w-0 items-center gap-2 outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"><span className="size-8 shrink-0 overflow-hidden rounded-full border border-[#e0e3e6] bg-white lg:hidden"><img src="/figma-assets/iuh-roundel.jpg" alt="" className="h-full w-[184%] max-w-none -translate-x-[41%] object-cover" /></span><img src="/figma-assets/brand-lockup.jpg" alt="" className="hidden h-8 w-[59px] shrink-0 object-contain lg:block" /><span className="truncate text-[16px] font-bold leading-6 text-[#002b6b] sm:text-lg">Quản lý Kỹ sư tài năng</span></Link>
-      <nav aria-label="Điều hướng đầu trang" className="ml-auto flex items-center gap-2 text-sm text-[#434651] sm:gap-6"><Link href="/dashboard" className="hidden outline-none hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 sm:block">Trang chủ</Link><a href="#notifications" className="hidden outline-none hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 sm:block">Thông báo</a><button type="button" aria-label="Thông báo" className="grid size-9 place-items-center rounded-full outline-none hover:bg-[#e0e3e6] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"><Bell aria-hidden="true" className="size-5" /></button><button type="button" aria-label="Trợ giúp" className="hidden size-9 place-items-center rounded-full outline-none hover:bg-[#e0e3e6] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 sm:grid"><HelpCircle aria-hidden="true" className="size-5" /></button><span aria-label={`Tài khoản ${userName}`} className="rounded-full"><img src="/figma-assets/admin-avatar.jpg" alt="" className="size-8 rounded-full object-cover" /></span></nav>
-    </header>
-    <AppNavigation isLoggingOut={isLoggingOut} onLogout={onLogout} />
-    <div className="mx-auto max-w-[1440px] px-4 pt-24 sm:px-6 lg:px-8 lg:pt-24"><section aria-labelledby="program-create-title"><div className="mb-8 space-y-1"><h1 id="program-create-title" className="font-[family-name:var(--font-hanken)] text-[28px] font-bold leading-10 tracking-[-0.02em] sm:text-[32px]">Tạo chương trình học mới</h1><p className="text-sm leading-5 text-[#434651]">Thiết lập thông tin, khoa phụ trách và quy mô cho chương trình kỹ sư tài năng</p></div>
-      <div className="grid items-start gap-6 xl:grid-cols-12">
-        <form className="rounded-xl border border-[#c4c6d2]/30 bg-white p-5 shadow-[0_1px_1px_rgba(0,0,0,0.05)] xl:col-span-8" onSubmit={(event) => event.preventDefault()}><div className="space-y-8">
-          <section aria-labelledby="general-information-title" className="space-y-4"><SectionTitle><span id="general-information-title">Thông tin chung</span></SectionTitle><div className="grid gap-4 md:grid-cols-2"><div className="md:col-span-2"><FormField label="Tên chương trình"><input className={fieldClassName} placeholder="VD: Kỹ sư tài năng Công nghệ thông tin" /></FormField></div><FormField label="Mã chương trình"><input className={fieldClassName} placeholder="VD: KSTN-IT" /></FormField><SelectField label="Khoa phụ trách" defaultValue="Chọn khoa..." options={["Chọn khoa...", "Khoa Công nghệ Thông tin", "Khoa Cơ khí", "Khoa Điện - Điện tử"]} /></div></section>
-          <section aria-labelledby="program-details-title" className="space-y-4"><SectionTitle><span id="program-details-title">Thông tin đào tạo</span></SectionTitle><div className="grid gap-4 md:grid-cols-2"><FormField label="Số năm đào tạo KSTN"><input inputMode="numeric" className={fieldClassName} placeholder="VD: 3" /></FormField><FormField label="Chỉ tiêu dự kiến mỗi năm"><input inputMode="numeric" className={fieldClassName} placeholder="VD: 100" /></FormField></div></section>
-          <section aria-labelledby="description-title" className="space-y-4"><SectionTitle><span id="description-title">Mô tả chương trình</span></SectionTitle><FormField label="Mô tả ngắn"><textarea className="min-h-[78px] w-full resize-y rounded border border-[#c4c6d2] bg-[#f7f9fc] px-3 py-2 text-sm leading-5 text-[#191c1e] outline-none placeholder:text-[#6b7280] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20" placeholder="Nêu mục tiêu đào tạo, định hướng chuyên môn và đối tượng chương trình hướng đến..." /></FormField></section>
-        </div></form>
-        <aside aria-labelledby="setup-summary-title" className="rounded-xl border border-[#c4c6d2]/30 bg-white p-5 shadow-[0_1px_1px_rgba(0,0,0,0.05)] xl:col-span-4"><h2 id="setup-summary-title" className="text-lg font-semibold leading-6">Tổng quan chương trình</h2><dl className="mt-4 divide-y divide-[#c4c6d2]/50"><div className="flex items-center justify-between gap-4 py-3 pt-2"><dt className="text-sm leading-5 text-[#434651]">Trạng thái</dt><dd><span className="rounded-full bg-[#e0e3e6] px-2 py-1 text-[12px] font-semibold leading-4 tracking-[0.05em] text-[#434651]">Đang soạn thảo</span></dd></div><div className="flex items-center justify-between gap-4 py-3"><dt className="flex items-center gap-2 text-sm leading-5 text-[#434651]"><FileText aria-hidden="true" className="size-4" />Đợt tuyển dự kiến</dt><dd className="text-lg font-bold leading-6">0</dd></div><div className="flex items-center justify-between gap-4 py-3 pb-2"><dt className="flex items-center gap-2 text-sm leading-5 text-[#434651]"><UsersRound aria-hidden="true" className="size-4" />Số GV phụ trách</dt><dd className="text-lg font-bold leading-6">0</dd></div></dl></aside>
-      </div>
-    </section></div>
-    <footer className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-end gap-4 border-t border-[#c4c6d2] bg-white px-4 py-4 shadow-[0_-4px_10px_rgba(0,0,0,0.05)] lg:left-16 lg:px-8"><Button type="button" variant="secondary" size="sm" className="h-7 rounded-lg bg-[#e0e3e6] px-4 text-[12px] font-semibold tracking-[0.05em] text-[#434651] hover:bg-[#d4d7db]">Hủy</Button><Button type="button" variant="outline" size="sm" className="h-7 rounded-lg border-[#747782] bg-white px-4 text-[12px] font-semibold tracking-[0.05em] text-[#191c1e] hover:bg-[#f7f9fc]">Lưu nháp</Button><Button type="button" size="sm" className="h-7 gap-2 rounded-lg bg-[#002b6b] px-4 text-[12px] font-semibold tracking-[0.05em] text-white hover:bg-[#1a428a]">Tạo chương trình <Send aria-hidden="true" className="size-3.5" /></Button></footer>
-  </main>;
+  const isFinal = step === "final";
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[#191c1e]/45 p-4">
+      <section
+        aria-describedby="confirmation-description"
+        aria-labelledby="confirmation-title"
+        aria-modal="true"
+        role="dialog"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-y-auto rounded-xl border border-[#c4c6d2]/60 bg-white shadow-[0_8px_30px_rgba(26,66,138,0.12)]"
+      >
+        <div className="border-b border-[#c4c6d2]/60 p-5">
+          <div className="flex items-start gap-3">
+            <span
+              className={`grid size-10 shrink-0 place-items-center rounded-full ${
+                isFinal ? "bg-[#fff3e0] text-[#805600]" : "bg-[#d9e2ff] text-[#002b6b]"
+              }`}
+            >
+              {isFinal ? (
+                <ShieldAlert aria-hidden="true" className="size-5" />
+              ) : (
+                <BookOpenCheck aria-hidden="true" className="size-5" />
+              )}
+            </span>
+            <div>
+              <p className="text-[12px] font-semibold tracking-[0.05em] text-[#747782] uppercase">
+                Xác nhận {isFinal ? "2/2" : "1/2"}
+              </p>
+              <h2
+                id="confirmation-title"
+                className="font-[family-name:var(--font-hanken)] text-xl font-bold text-[#191c1e]"
+              >
+                {isFinal ? "Xác nhận tạo chương trình" : "Kiểm tra thông tin chương trình"}
+              </h2>
+            </div>
+          </div>
+          <p id="confirmation-description" className="mt-3 text-sm leading-5 text-[#434651]">
+            {isFinal
+              ? "Sau bước này hệ thống sẽ lưu chương trình và phiên bản tiêu chí đã chọn."
+              : "Đối chiếu thông tin dưới đây trước khi chuyển sang xác nhận cuối cùng."}
+          </p>
+        </div>
+
+        <div className="space-y-5 p-5">
+          <dl className="grid gap-4 rounded-lg bg-[#f7f9fc] p-4 sm:grid-cols-2">
+            {[
+              ["Tên chương trình", form.name],
+              ["Mã chương trình", form.code],
+              ["Ngành áp dụng", majorLabel],
+              ["Khóa áp dụng", form.cohortYear],
+              ["Thời lượng KSTN", `${form.totalKstnYears} năm`],
+              ["Trạng thái ban đầu", "Bản nháp"],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-[12px] font-semibold tracking-[0.05em] text-[#747782] uppercase">
+                  {label}
+                </dt>
+                <dd className="mt-1 text-sm font-semibold text-[#191c1e]">{value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <div>
+            <h3 className="text-sm font-semibold text-[#191c1e]">
+              Phiên bản bộ tiêu chí ({selectedCriteria.length})
+            </h3>
+            <div className="mt-2 space-y-2">
+              {selectedCriteria.map((criteria) => (
+                <div
+                  key={criteria.id}
+                  className="flex items-start justify-between gap-4 rounded-lg border border-[#c4c6d2]/60 p-3"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-[#191c1e]">{criteria.title}</p>
+                    <p className="mt-0.5 text-[12px] text-[#747782]">
+                      Phiên bản {criteria.versionCode} · {criteria.criterionCount} tiêu chí
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-semibold ${
+                      criteria.validationStatus === "VALID"
+                        ? "bg-[#e4f4e8] text-[#0b6b3e]"
+                        : "bg-[#fff3e0] text-[#735a00]"
+                    }`}
+                  >
+                    {criteria.validationStatus === "VALID" ? "Hợp lệ" : "Cần xác nhận"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {isFinal ? (
+            <div className="flex gap-3 rounded-lg border border-[#e8c36a] bg-[#fff8e7] p-3 text-[13px] leading-[18px] text-[#5d4600]">
+              <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              <p>
+                Chương trình được lưu dưới dạng bản nháp. Các bộ tiêu chí đang bị chặn
+                không thể dùng để mở đợt xét cho tới khi các câu hỏi nghiệp vụ được xử lý.
+              </p>
+            </div>
+          ) : null}
+        </div>
+
+        <footer className="flex flex-col-reverse gap-2 border-t border-[#c4c6d2]/60 p-4 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSubmitting}
+            onClick={isFinal ? onBack : onClose}
+            className="h-10 border-[#c4c6d2] px-4"
+          >
+            {isFinal ? "Quay lại" : "Chỉnh sửa"}
+          </Button>
+          <Button
+            ref={primaryButtonRef}
+            type="button"
+            disabled={isSubmitting}
+            onClick={onConfirm}
+            className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
+          >
+            {isSubmitting ? (
+              <>
+                <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+                Đang tạo
+              </>
+            ) : isFinal ? (
+              <>
+                <Send aria-hidden="true" className="size-4" />
+                Tạo chương trình
+              </>
+            ) : (
+              <>
+                Tiếp tục
+                <Check aria-hidden="true" className="size-4" />
+              </>
+            )}
+          </Button>
+        </footer>
+      </section>
+    </div>
+  );
 }
 
 export function ProgramCreateView() {
-  return <DashboardSession>{({ user, isLoggingOut, logout }) => <ProgramCreateContent userName={user.name} isLoggingOut={isLoggingOut} onLogout={logout} />}</DashboardSession>;
+  const router = useRouter();
+  const { user } = useAuthSession();
+  const [form, setForm] = useState<ProgramForm>(initialForm);
+  const [options, setOptions] = useState<ProgramCreationOptions | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<keyof ProgramForm, string>>>({});
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmationStep, setConfirmationStep] = useState<ConfirmationStep>(null);
+  const [detailCriteriaProfileId, setDetailCriteriaProfileId] = useState<string | null>(
+    null,
+  );
+  const [createdProgram, setCreatedProgram] = useState<CreatedProgram | null>(null);
+  const isSystemAdministrator = user.roleCodes.includes("SYSTEM_ADMINISTRATOR");
+
+  useEffect(() => {
+    let isActive = true;
+
+    getProgramCreationOptions()
+      .then((data) => {
+        if (!isActive) return;
+        setOptions(data);
+        setForm((current) => ({
+          ...current,
+          criteriaProfileIds: data.criteriaProfiles.map((profile) => profile.id),
+          majorCode: data.majors[0]?.code ?? "",
+        }));
+      })
+      .catch((error: unknown) => {
+        if (isActive) setPageError(getApiErrorMessage(error));
+      })
+      .finally(() => {
+        if (isActive) setIsLoading(false);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  const selectedMajor = options?.majors.find((major) => major.code === form.majorCode);
+  const selectedFaculty = options?.faculties.find(
+    (faculty) => faculty.code === selectedMajor?.facultyCode,
+  );
+  const selectedCriteria = useMemo(
+    () =>
+      options?.criteriaProfiles.filter((profile) =>
+        form.criteriaProfileIds.includes(profile.id),
+      ) ?? [],
+    [form.criteriaProfileIds, options?.criteriaProfiles],
+  );
+
+  function updateField<Key extends keyof ProgramForm>(key: Key, value: ProgramForm[Key]) {
+    setForm((current) => ({ ...current, [key]: value }));
+    setErrors((current) => ({ ...current, [key]: undefined }));
+  }
+
+  function validate(): boolean {
+    const nextErrors: Partial<Record<keyof ProgramForm, string>> = {};
+    if (form.name.trim().length < 5) nextErrors.name = "Tên phải có ít nhất 5 ký tự.";
+    if (!/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(form.code.trim().toUpperCase())) {
+      nextErrors.code = "Dùng chữ in hoa, số và dấu gạch nối.";
+    }
+    if (!form.majorCode) nextErrors.majorCode = "Vui lòng chọn ngành.";
+    if (+form.cohortYear < 2000 || +form.cohortYear > 2100) {
+      nextErrors.cohortYear = "Năm áp dụng phải từ 2000 đến 2100.";
+    }
+    if (+form.totalKstnYears < 1 || +form.totalKstnYears > 10) {
+      nextErrors.totalKstnYears = "Thời lượng phải từ 1 đến 10 năm.";
+    }
+    if (form.description.trim().length < 20) {
+      nextErrors.description = "Mô tả phải có ít nhất 20 ký tự.";
+    }
+    if (form.criteriaProfileIds.length === 0) {
+      nextErrors.criteriaProfileIds = "Chọn ít nhất một phiên bản bộ tiêu chí.";
+    }
+    if (isSystemAdministrator && !form.adminReason.trim()) {
+      nextErrors.adminReason = "Quản trị viên hệ thống phải nhập lý do.";
+    }
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  }
+
+  function handleReview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPageError(null);
+    if (validate()) setConfirmationStep("review");
+  }
+
+  async function handleCreate() {
+    setIsSubmitting(true);
+    setPageError(null);
+
+    try {
+      const created = await createProgram({
+        ...(isSystemAdministrator ? { adminReason: form.adminReason.trim() } : {}),
+        code: form.code.trim().toUpperCase(),
+        cohortYear: Number(form.cohortYear),
+        criteriaProfileIds: form.criteriaProfileIds,
+        description: form.description.trim(),
+        majorCode: form.majorCode,
+        name: form.name.trim(),
+        totalKstnYears: Number(form.totalKstnYears),
+      });
+      setCreatedProgram(created);
+      setConfirmationStep("success");
+    } catch (error) {
+      setPageError(getApiErrorMessage(error));
+      setConfirmationStep(null);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pl-16 lg:pb-8">
+      <div className="mx-auto max-w-[1440px] px-4 pt-24 sm:px-6 lg:px-8">
+        <Link
+          href="/dashboard/programs"
+          className="inline-flex items-center gap-2 rounded-lg text-sm font-semibold text-[#002b6b] outline-none hover:underline focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          Danh sách chương trình
+        </Link>
+
+        <section aria-labelledby="program-create-title" className="mt-5">
+          <div className="max-w-3xl">
+            <h1
+              id="program-create-title"
+              className="font-[family-name:var(--font-hanken)] text-[28px] font-bold leading-9 tracking-[-0.02em] sm:text-[32px] sm:leading-10"
+            >
+              Thêm chương trình KSTN
+            </h1>
+            <p className="mt-2 text-sm leading-5 text-[#434651]">
+              Khai báo chương trình theo ngành và gắn các phiên bản bộ tiêu chí áp
+              dụng. Chương trình mới luôn bắt đầu ở trạng thái bản nháp.
+            </p>
+          </div>
+
+          {pageError ? (
+            <div
+              role="alert"
+              className="mt-5 flex max-w-4xl gap-3 rounded-lg border border-[#ba1a1a]/30 bg-[#ffdad6] p-3 text-sm text-[#93000a]"
+            >
+              <AlertTriangle aria-hidden="true" className="size-5 shrink-0" />
+              <span>{pageError}</span>
+            </div>
+          ) : null}
+
+          {isLoading ? (
+            <div className="mt-6 flex min-h-64 items-center justify-center rounded-xl border border-[#c4c6d2]/40 bg-white">
+              <span role="status" className="flex items-center gap-2 text-sm text-[#434651]">
+                <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
+                Đang tải dữ liệu cấu hình
+              </span>
+            </div>
+          ) : options ? (
+            <form onSubmit={handleReview} className="mt-6">
+              <div className="grid items-start gap-6 xl:grid-cols-12">
+                <div className="space-y-6 xl:col-span-8">
+                  <section className="space-y-4 rounded-xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
+                    <SectionTitle>Thông tin chung</SectionTitle>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="md:col-span-2">
+                        <FormField label="Tên chương trình" required error={errors.name}>
+                          <input
+                            value={form.name}
+                            onChange={(event) => updateField("name", event.target.value)}
+                            className={fieldClassName}
+                            placeholder="Ví dụ: Kỹ sư tài năng Kỹ thuật phần mềm"
+                            autoComplete="off"
+                          />
+                        </FormField>
+                      </div>
+                      <FormField
+                        label="Mã chương trình"
+                        required
+                        error={errors.code}
+                        hint="Mã duy nhất, ví dụ KSTN-SE."
+                      >
+                        <input
+                          value={form.code}
+                          onChange={(event) =>
+                            updateField("code", event.target.value.toUpperCase())
+                          }
+                          className={fieldClassName}
+                          placeholder="KSTN-SE"
+                          autoComplete="off"
+                        />
+                      </FormField>
+                      <FormField label="Ngành áp dụng" required error={errors.majorCode}>
+                        <span className="relative block">
+                          <select
+                            value={form.majorCode}
+                            onChange={(event) => updateField("majorCode", event.target.value)}
+                            className={`${fieldClassName} appearance-none pr-9`}
+                          >
+                            {options.majors.map((major) => (
+                              <option key={major.code} value={major.code}>
+                                {major.name}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown
+                            aria-hidden="true"
+                            className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#747782]"
+                          />
+                        </span>
+                      </FormField>
+                      <FormField label="Khoa quản lý">
+                        <input
+                          readOnly
+                          value={selectedFaculty?.name ?? ""}
+                          className={fieldClassName}
+                        />
+                      </FormField>
+                      <FormField label="Khóa áp dụng" required error={errors.cohortYear}>
+                        <input
+                          type="number"
+                          min={2000}
+                          max={2100}
+                          value={form.cohortYear}
+                          onChange={(event) => updateField("cohortYear", event.target.value)}
+                          className={fieldClassName}
+                        />
+                      </FormField>
+                      <FormField
+                        label="Số năm đào tạo KSTN"
+                        required
+                        error={errors.totalKstnYears}
+                        hint="Không viết cố định trong hệ thống; cấu hình từ 1–10 năm."
+                      >
+                        <input
+                          type="number"
+                          min={1}
+                          max={10}
+                          value={form.totalKstnYears}
+                          onChange={(event) =>
+                            updateField("totalKstnYears", event.target.value)
+                          }
+                          className={fieldClassName}
+                        />
+                      </FormField>
+                      <div className="md:col-span-2">
+                        <FormField label="Mô tả chương trình" required error={errors.description}>
+                          <textarea
+                            value={form.description}
+                            onChange={(event) =>
+                              updateField("description", event.target.value)
+                            }
+                            className="min-h-28 w-full resize-y rounded-lg border border-[#c4c6d2] bg-[#f7f9fc] px-3 py-2 text-sm leading-5 outline-none placeholder:text-[#747782] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                            placeholder="Mục tiêu đào tạo, định hướng chuyên môn và đối tượng của chương trình..."
+                          />
+                        </FormField>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="space-y-4 rounded-xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
+                    <SectionTitle>Phiên bản bộ tiêu chí áp dụng</SectionTitle>
+                    <p className="text-[13px] leading-[18px] text-[#434651]">
+                      Chỉ lưu liên kết tới phiên bản tiêu chí. Thay đổi tiêu chí về sau
+                      không làm thay đổi phiên bản đã gắn với chương trình này.
+                    </p>
+                    <fieldset className="space-y-3">
+                      <legend className="sr-only">Chọn bộ tiêu chí</legend>
+                      {options.criteriaProfiles.map((profile) => {
+                        const checked = form.criteriaProfileIds.includes(profile.id);
+                        return (
+                          <div
+                            key={profile.id}
+                            className={`flex flex-col gap-3 rounded-lg border p-4 transition-colors sm:flex-row sm:items-start ${
+                              checked
+                                ? "border-[#395ca5] bg-[#f4f7ff]"
+                                : "border-[#c4c6d2]/70 bg-white hover:bg-[#f7f9fc]"
+                            }`}
+                          >
+                            <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  updateField(
+                                    "criteriaProfileIds",
+                                    checked
+                                      ? form.criteriaProfileIds.filter(
+                                          (id) => id !== profile.id,
+                                        )
+                                      : [...form.criteriaProfileIds, profile.id],
+                                  )
+                                }
+                                className="mt-1 size-4 accent-[#002b6b]"
+                              />
+                              <span className="min-w-0 flex-1">
+                                <span className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-semibold text-[#191c1e]">
+                                    {profile.title}
+                                  </span>
+                                  <span className="rounded-full bg-[#e0e3e6] px-2 py-0.5 text-[11px] font-semibold text-[#434651]">
+                                    v{profile.versionCode}
+                                  </span>
+                                  {profile.validationStatus === "BLOCKED" ? (
+                                    <span className="rounded-full bg-[#fff3e0] px-2 py-0.5 text-[11px] font-semibold text-[#735a00]">
+                                      Cần xác nhận
+                                    </span>
+                                  ) : null}
+                                </span>
+                                <span className="mt-1 block text-[13px] leading-[18px] text-[#434651]">
+                                  {profile.summary}
+                                </span>
+                                <span className="mt-1 block text-[12px] text-[#747782]">
+                                  {profile.criterionCount} tiêu chí
+                                  {profile.unresolvedQuestionCount
+                                    ? ` · ${profile.unresolvedQuestionCount} câu hỏi nghiệp vụ còn mở`
+                                    : ""}
+                                </span>
+                              </span>
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => setDetailCriteriaProfileId(profile.id)}
+                              className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-[#c4c6d2] bg-white px-3 text-[12px] font-semibold text-[#002b6b] outline-none hover:bg-[#e9efff] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
+                            >
+                              <Eye aria-hidden="true" className="size-4" />
+                              Xem chi tiết
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </fieldset>
+                    {errors.criteriaProfileIds ? (
+                      <p className="text-[12px] text-[#ba1a1a]">
+                        {errors.criteriaProfileIds}
+                      </p>
+                    ) : null}
+                  </section>
+
+                  {isSystemAdministrator ? (
+                    <section className="space-y-4 rounded-xl border border-[#e8c36a] bg-[#fff8e7] p-5">
+                      <SectionTitle>Lý do can thiệp quản trị</SectionTitle>
+                      <FormField label="Lý do" required error={errors.adminReason}>
+                        <textarea
+                          value={form.adminReason}
+                          onChange={(event) =>
+                            updateField("adminReason", event.target.value)
+                          }
+                          className="min-h-24 w-full resize-y rounded-lg border border-[#c4c6d2] bg-white px-3 py-2 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                          placeholder="Nêu lý do quản trị viên hệ thống thực hiện thay cho quản trị khoa..."
+                        />
+                      </FormField>
+                    </section>
+                  ) : null}
+                </div>
+
+                <aside className="space-y-4 xl:sticky xl:top-24 xl:col-span-4">
+                  <section className="rounded-xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
+                    <h2 className="font-[family-name:var(--font-hanken)] text-lg font-semibold">
+                      Tóm tắt cấu hình
+                    </h2>
+                    <dl className="mt-4 divide-y divide-[#c4c6d2]/50">
+                      <div className="flex justify-between gap-4 py-3">
+                        <dt className="text-sm text-[#434651]">Trạng thái</dt>
+                        <dd className="rounded-full bg-[#e0e3e6] px-2 py-1 text-[11px] font-semibold text-[#434651]">
+                          Bản nháp
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-4 py-3">
+                        <dt className="text-sm text-[#434651]">Ngành</dt>
+                        <dd className="text-right text-sm font-semibold">
+                          {selectedMajor?.name ?? "Chưa chọn"}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-4 py-3">
+                        <dt className="text-sm text-[#434651]">Bộ tiêu chí</dt>
+                        <dd className="text-sm font-bold">{selectedCriteria.length}</dd>
+                      </div>
+                      <div className="flex justify-between gap-4 py-3">
+                        <dt className="text-sm text-[#434651]">Phiên bản chương trình</dt>
+                        <dd className="text-sm font-bold">1.0</dd>
+                      </div>
+                    </dl>
+                  </section>
+                  <div className="flex gap-3 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4 text-[13px] leading-[18px] text-[#1c448c]">
+                    <BookOpenCheck aria-hidden="true" className="size-5 shrink-0" />
+                    <p>
+                      Chỉ tiêu tuyển sinh và thời gian xét tuyển được cấu hình ở từng
+                      đợt xét, không lưu cố định trong chương trình.
+                    </p>
+                  </div>
+                </aside>
+              </div>
+
+              <footer className="mt-6 flex flex-col-reverse gap-3 rounded-xl border border-[#c4c6d2]/40 bg-white p-4 sm:flex-row sm:justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => router.push("/dashboard/programs")}
+                  className="h-10 border-[#c4c6d2] px-5"
+                >
+                  Hủy
+                </Button>
+                <Button
+                  type="submit"
+                  className="h-10 bg-[#002b6b] px-5 text-white hover:bg-[#1a428a]"
+                >
+                  Kiểm tra và xác nhận
+                </Button>
+              </footer>
+            </form>
+          ) : null}
+        </section>
+      </div>
+
+      {confirmationStep ? (
+        <ConfirmationDialog
+          createdProgram={createdProgram}
+          form={form}
+          isSubmitting={isSubmitting}
+          majorLabel={selectedMajor?.name ?? form.majorCode}
+          onBack={() => setConfirmationStep("review")}
+          onClose={() => setConfirmationStep(null)}
+          onConfirm={() =>
+            confirmationStep === "review"
+              ? setConfirmationStep("final")
+              : void handleCreate()
+          }
+          onFinish={() => {
+            router.push("/dashboard/programs");
+            router.refresh();
+          }}
+          selectedCriteria={selectedCriteria}
+          step={confirmationStep}
+        />
+      ) : null}
+
+      {detailCriteriaProfileId ? (
+        <CriteriaProfileDetailDialog
+          criteriaProfileId={detailCriteriaProfileId}
+          onClose={() => setDetailCriteriaProfileId(null)}
+        />
+      ) : null}
+    </main>
+  );
 }

@@ -4,9 +4,12 @@ export const DEMO_PASSWORD = 'Demo@123';
 export const BCRYPT_COST = 12;
 
 export interface DemoUser {
+  facultyCodes?: string[];
   institutionalEmail: string;
   institutionalCode: string;
+  majorCodes?: string[];
   name: string;
+  programCodes?: string[];
   role: RoleCode;
 }
 
@@ -19,12 +22,15 @@ export const DEMO_USERS: DemoUser[] = [
   },
   {
     institutionalCode: 'faculty.demo',
+    facultyCodes: ['FIT'],
     name: 'Trần Thị Khoa',
     institutionalEmail: 'faculty.demo@iuh.edu.vn',
     role: 'FACULTY_ADMINISTRATOR',
   },
   {
     institutionalCode: 'major.demo',
+    facultyCodes: ['FIT'],
+    majorCodes: ['SE'],
     name: 'Lê Hoàng Nam',
     institutionalEmail: 'major.demo@iuh.edu.vn',
     role: 'MAJOR_HEAD',
@@ -49,12 +55,15 @@ export const DEMO_USERS: DemoUser[] = [
   },
   {
     institutionalCode: 'kstn-coordinator.demo',
+    facultyCodes: ['FIT'],
+    programCodes: ['KSTN-SE'],
     name: 'Ngô Quốc Điều phối KSTN',
     institutionalEmail: 'kstn-coordinator.demo@iuh.edu.vn',
     role: 'KSTN_PROGRAM_COORDINATOR',
   },
   {
     institutionalCode: 'faculty-leadership.demo',
+    facultyCodes: ['FIT'],
     name: 'Bùi Mỹ Đại diện lãnh đạo khoa',
     institutionalEmail: 'faculty-leadership.demo@iuh.edu.vn',
     role: 'FACULTY_LEADERSHIP_REPRESENTATIVE',
