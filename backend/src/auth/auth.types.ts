@@ -14,10 +14,13 @@ export type RoleCode = (typeof ROLE_CODES)[number];
 export interface AuthUserRecord {
   createdAt?: string;
   email: string;
+  facultyCodes?: string[];
   id: string;
   institutionalCode: string;
+  majorCodes?: string[];
   name: string;
   passwordHash: string;
+  programCodes?: string[];
   role?: string;
   status: 'ACTIVE' | 'DISABLED';
 }
@@ -25,9 +28,12 @@ export interface AuthUserRecord {
 export interface AuthUser {
   createdAt: string | null;
   email: string;
+  facultyCodes: string[];
   id: string;
   institutionalCode: string;
+  majorCodes: string[];
   name: string;
+  programCodes: string[];
   roleCodes: RoleCode[];
 }
 

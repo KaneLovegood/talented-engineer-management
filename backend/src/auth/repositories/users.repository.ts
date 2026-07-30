@@ -36,10 +36,13 @@ export class UsersRepository {
     return {
       createdAt: user.createdAt.toISOString(),
       email: user.institutionalEmail,
+      facultyCodes: user.facultyCodes,
       id: user._id.toString(),
       institutionalCode: user.institutionalCode,
+      majorCodes: user.majorCodes,
       name: user.name,
       passwordHash: user.passwordHash,
+      programCodes: user.programCodes,
       role: user.role,
       status: user.status,
     };

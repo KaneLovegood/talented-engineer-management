@@ -11,8 +11,17 @@ export class AuthUserEntity {
   @Prop({ lowercase: true, required: true, trim: true, unique: true })
   institutionalEmail!: string;
 
+  @Prop({ default: [], type: [String] })
+  facultyCodes!: string[];
+
   @Prop({ required: true, trim: true })
   name!: string;
+
+  @Prop({ default: [], type: [String] })
+  majorCodes!: string[];
+
+  @Prop({ default: [], type: [String] })
+  programCodes!: string[];
 
   @Prop({ enum: [...ROLE_CODES], required: true })
   role!: RoleCode;
