@@ -15,12 +15,16 @@ import {
   CircleCheck,
   Eye,
   FileQuestion,
-  LoaderCircle,
   RefreshCw,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { getApiErrorMessage } from "@/features/auth/auth-api";
+import { useAuthSession } from "@/features/auth/components/auth-session-provider";
+import { CriteriaProfileDetailDialog } from "@/features/programs/components/criteria-profile-detail-dialog";
+import { getCriteriaProfiles } from "@/features/programs/programs-api";
+import type { CriteriaProfileOption } from "@/features/programs/programs.types";
 import {
   cloneVersion,
   createRuleSet,
@@ -40,12 +44,11 @@ import type {
 } from "@/features/scoring/scoring.types";
 import { CriterionErrorBoundary } from "@/features/scoring/components/criterion-error-boundary";
 import { CriterionForm } from "@/features/scoring/components/criterion-form";
-import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 
 const fieldClass =
   "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
 
-export function EvaluationCriteriaView() {
+function EvaluationCriteriaManageView() {
   const { user } = useAuthSession();
   const [ruleSets, setRuleSets] = useState<ScoringRuleSet[]>([]);
   const [versions, setVersions] = useState<RuleSetVersion[]>([]);
@@ -338,12 +341,7 @@ function RuleSetSetup({ onCreated }: { onCreated: () => Promise<void> }) {
 function Page({ children }: { children: React.ReactNode }) {
   return <main className="min-h-dvh bg-[#f7f9fc] pb-24 pt-24 text-[#191c1e] lg:pl-16 lg:pb-10"><div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">{children}</div></main>;
 }
-import { getApiErrorMessage } from "@/features/auth/auth-api";
-import { CriteriaProfileDetailDialog } from "@/features/programs/components/criteria-profile-detail-dialog";
-import { getCriteriaProfiles } from "@/features/programs/programs-api";
-import type { CriteriaProfileOption } from "@/features/programs/programs.types";
-
-export function EvaluationCriteriaView() {
+function EvaluationCriteriaReadOnlyView() {
   const [profiles, setProfiles] = useState<CriteriaProfileOption[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -513,5 +511,15 @@ export function EvaluationCriteriaView() {
         />
       ) : null}
     </main>
+  );
+}
+
+export function EvaluationCriteriaView() {
+  const { user } = useAuthSession();
+
+  return user.roleCodes.includes("MAJOR_HEAD") ? (
+    <EvaluationCriteriaManageView />
+  ) : (
+    <EvaluationCriteriaReadOnlyView />
   );
 }
