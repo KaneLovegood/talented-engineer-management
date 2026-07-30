@@ -1,6 +1,6 @@
 "use client";
 
-import { FileCheck2, FileText, LoaderCircle, Pencil, Send, Trash2, Upload } from "lucide-react";
+import { FileCheck2, FileText, LockKeyhole, Pencil, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -29,7 +29,6 @@ type ListProps = {
   busyId: string | null;
   onDelete: (id: string) => Promise<void>;
   onEdit: (achievement: StudentAchievement) => void;
-  onSubmit: (id: string) => Promise<void>;
   onUpload: (id: string, file: File) => Promise<void>;
 };
 
@@ -62,7 +61,6 @@ function AchievementCard({
   busy,
   onDelete,
   onEdit,
-  onSubmit,
   onUpload,
 }: Omit<ListProps, "achievements" | "busyId"> & {
   achievement: StudentAchievement;
@@ -70,7 +68,9 @@ function AchievementCard({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const editable = achievement.status === "DRAFT" || achievement.status === "NEEDS_SUPPLEMENT";
+  const editable =
+    !achievement.locked &&
+    (achievement.status === "DRAFT" || achievement.status === "NEEDS_SUPPLEMENT");
 
   async function chooseFile(file?: File) {
     if (!file) return;
@@ -105,6 +105,12 @@ function AchievementCard({
           {achievement.reviewerComment && (
             <p className="mt-3 rounded-lg bg-[#fff3e0] p-3 text-[13px] text-[#8a4b00]">
               <strong>Phản hồi:</strong> {achievement.reviewerComment}
+            </p>
+          )}
+          {achievement.locked && (
+            <p className="mt-3 flex items-center gap-2 rounded-lg bg-[#fff3e0] p-3 text-[13px] text-[#735a00]">
+              <LockKeyhole aria-hidden="true" className="size-4" />
+              Thành tích đang được dùng trong hồ sơ nên không thể sửa hoặc xóa.
             </p>
           )}
         </div>
@@ -155,16 +161,6 @@ function AchievementCard({
               <Trash2 aria-hidden="true" /> Xóa bản nháp
             </Button>
           )}
-          <Button
-            type="button"
-            disabled={busy || achievement.evidence.length === 0}
-            title={achievement.evidence.length === 0 ? "Cần ít nhất một tệp minh chứng" : undefined}
-            onClick={() => void onSubmit(achievement.id)}
-            className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
-          >
-            {busy ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
-            {busy ? "Đang xử lý..." : "Nộp thành tích"}
-          </Button>
         </div>
       )}
     </article>

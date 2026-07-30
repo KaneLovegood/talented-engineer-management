@@ -51,6 +51,42 @@ export interface StudentAchievementResponse {
   status: AchievementStatus;
   reviewerComment: string | null;
   evidence: AchievementEvidenceResponse[];
+  locked: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ActiveCycleCriterionResponse {
+  code: string;
+  name: string;
+  condition: string;
+  evidence: string;
+  isMandatory: boolean;
+  requiresStudentSelection: boolean;
+  pointsDescription: string;
+}
+
+export interface ActiveCycleResponse {
+  id: string;
+  name: string;
+  type: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+  applicationStartAt: string;
+  applicationEndAt: string;
+  isExpired: boolean;
+  criteriaProfile: {
+    id: string;
+    code: string;
+    versionCode: string;
+    title: string;
+  };
+  criteria: ActiveCycleCriterionResponse[];
+}
+
+export interface StudentApplicationResponse {
+  id: string | null;
+  cycleId: string;
+  status: string;
+  submittedAt: string | null;
+  updatedAt: string | null;
+  selections: Array<{ criterionCode: string; achievementIds: string[] }>;
 }
