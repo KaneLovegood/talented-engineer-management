@@ -25,8 +25,11 @@ import { Button } from "@/components/ui/button";
 import { getApiErrorMessage } from "@/features/auth/auth-api";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import { CriteriaProfileDetailDialog } from "@/features/programs/components/criteria-profile-detail-dialog";
-import { getCriteriaProfiles } from "@/features/programs/programs-api";
-import type { CriteriaProfileOption } from "@/features/programs/programs.types";
+import { getCriteriaProfile, getCriteriaProfiles } from "@/features/programs/programs-api";
+import type {
+  CriteriaProfileDetail,
+  CriteriaProfileOption,
+} from "@/features/programs/programs.types";
 import {
   cloneVersion,
   copyCriteria,
@@ -50,6 +53,24 @@ import { CriterionForm } from "@/features/scoring/components/criterion-form";
 
 const fieldClass =
   "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
+
+function toSystemTemplateCriterion(
+  item: CriteriaProfileDetail["items"][number],
+): EvaluationCriterion {
+  return {
+    id: item.code,
+    versionId: "SYSTEM",
+    code: item.code,
+    name: item.name,
+    description: `Điều kiện: ${item.condition}. Điểm: ${item.pointsDescription}.`,
+    maxScore: 0,
+    weight: 1,
+    fallbackScore: 0,
+    rules: [],
+    createdAt: "",
+    updatedAt: "",
+  };
+}
 
 function EvaluationCriteriaManageView({
   initialRuleSetId,
@@ -682,32 +703,58 @@ function RuleSetSetup({
   const [saving, setSaving] = useState(false);
   const [reuseEnabled, setReuseEnabled] = useState(false);
   const [sourceRuleSets, setSourceRuleSets] = useState<ScoringRuleSet[]>([]);
+  const [systemProfiles, setSystemProfiles] = useState<CriteriaProfileOption[]>([]);
+  const [sourceKind, setSourceKind] = useState<"RULE_SET" | "SYSTEM">("SYSTEM");
+  const [systemProfile, setSystemProfile] = useState<CriteriaProfileDetail | null>(null);
   const [sourceVersions, setSourceVersions] = useState<RuleSetVersion[]>([]);
   const [sourceCriteria, setSourceCriteria] = useState<EvaluationCriterion[]>([]);
   const [sourceRuleSetId, setSourceRuleSetId] = useState("");
   const [sourceVersionId, setSourceVersionId] = useState("");
   const [selectedCriterionIds, setSelectedCriterionIds] = useState<string[]>([]);
   const [loadingSources, setLoadingSources] = useState(false);
+  const [sourcesLoaded, setSourcesLoaded] = useState(false);
 
   useEffect(() => {
-    if (!reuseEnabled || sourceRuleSets.length) return;
+    if (!reuseEnabled || sourcesLoaded) return;
     setLoadingSources(true);
-    listRuleSets()
-      .then((items) => {
-        setSourceRuleSets(items);
-        setSourceRuleSetId(items[0]?.id ?? "");
+    Promise.all([listRuleSets(), getCriteriaProfiles()])
+      .then(([ruleSets, profiles]) => {
+        const validProfiles = profiles.filter((profile) => profile.validationStatus === "VALID");
+        setSourceRuleSets(ruleSets);
+        setSystemProfiles(validProfiles);
+        if (validProfiles[0]) {
+          setSourceKind("SYSTEM");
+          setSourceRuleSetId(validProfiles[0].id);
+        } else {
+          setSourceKind("RULE_SET");
+          setSourceRuleSetId(ruleSets[0]?.id ?? "");
+        }
       })
       .catch((cause) => setError(scoringErrorMessage(cause)))
-      .finally(() => setLoadingSources(false));
-  }, [reuseEnabled, sourceRuleSets.length]);
+      .finally(() => {
+        setSourcesLoaded(true);
+        setLoadingSources(false);
+      });
+  }, [reuseEnabled, sourcesLoaded]);
 
   useEffect(() => {
     setSourceVersions([]);
     setSourceVersionId("");
     setSourceCriteria([]);
     setSelectedCriterionIds([]);
+    setSystemProfile(null);
     if (!reuseEnabled || !sourceRuleSetId) return;
     setLoadingSources(true);
+    if (sourceKind === "SYSTEM") {
+      getCriteriaProfile(sourceRuleSetId)
+        .then((profile) => {
+          setSystemProfile(profile);
+          setSourceCriteria(profile.items.map(toSystemTemplateCriterion));
+        })
+        .catch((cause) => setError(getApiErrorMessage(cause)))
+        .finally(() => setLoadingSources(false));
+      return;
+    }
     listVersions(sourceRuleSetId)
       .then((items) => {
         setSourceVersions(items);
@@ -715,18 +762,18 @@ function RuleSetSetup({
       })
       .catch((cause) => setError(scoringErrorMessage(cause)))
       .finally(() => setLoadingSources(false));
-  }, [reuseEnabled, sourceRuleSetId]);
+  }, [reuseEnabled, sourceKind, sourceRuleSetId]);
 
   useEffect(() => {
     setSourceCriteria([]);
     setSelectedCriterionIds([]);
-    if (!reuseEnabled || !sourceVersionId) return;
+    if (!reuseEnabled || sourceKind === "SYSTEM" || !sourceVersionId) return;
     setLoadingSources(true);
     listCriteria(sourceVersionId)
       .then(setSourceCriteria)
       .catch((cause) => setError(scoringErrorMessage(cause)))
       .finally(() => setLoadingSources(false));
-  }, [reuseEnabled, sourceVersionId]);
+  }, [reuseEnabled, sourceKind, sourceVersionId]);
 
   const allSourceCriteriaSelected =
     sourceCriteria.length > 0 &&
@@ -743,7 +790,12 @@ function RuleSetSetup({
             programId,
             name,
             description,
-            reuseCriterionIds: reuseEnabled ? selectedCriterionIds : [],
+            reuseCriterionIds:
+              reuseEnabled && sourceKind === "RULE_SET" ? selectedCriterionIds : [],
+            systemCriteriaProfileId:
+              reuseEnabled && sourceKind === "SYSTEM" ? sourceRuleSetId : undefined,
+            systemCriterionCodes:
+              reuseEnabled && sourceKind === "SYSTEM" ? selectedCriterionIds : undefined,
           });
           await onCreated(ruleSet);
         } catch (cause) {
@@ -788,7 +840,7 @@ function RuleSetSetup({
           <span>
             <span className="block text-sm font-semibold text-[#002b6b]">Dùng lại các tiêu chí cũ</span>
             <span className="mt-1 block text-[13px] text-[#434651]">
-              Tùy chọn. Chọn các tiêu chí đã có để sao chép vào bộ mới trước khi tiếp tục chỉnh sửa.
+              Tùy chọn. Chọn tiêu chí của bạn hoặc mẫu hệ thống để sao chép vào bộ mới trước khi tiếp tục chỉnh sửa.
             </span>
           </span>
         </label>
@@ -798,21 +850,53 @@ function RuleSetSetup({
             <div className="grid gap-4 sm:grid-cols-2">
               <label>
                 <span className="mb-1.5 block text-[12px] font-semibold">BỘ TIÊU CHÍ NGUỒN</span>
-                <select value={sourceRuleSetId} onChange={(event) => setSourceRuleSetId(event.target.value)} className={fieldClass}>
-                  {sourceRuleSets.map((ruleSet) => (
-                    <option key={ruleSet.id} value={ruleSet.id}>{ruleSet.name} · {ruleSet.programId}</option>
-                  ))}
+                <select
+                  value={sourceRuleSetId ? `${sourceKind}:${sourceRuleSetId}` : ""}
+                  onChange={(event) => {
+                    const [kind, id] = event.target.value.split(":", 2);
+                    setSourceKind(kind === "SYSTEM" ? "SYSTEM" : "RULE_SET");
+                    setSourceRuleSetId(id ?? "");
+                  }}
+                  className={fieldClass}
+                >
+                  <option value="">Chọn bộ tiêu chí nguồn</option>
+                  {systemProfiles.length ? (
+                    <optgroup label="Mẫu hệ thống">
+                      {systemProfiles.map((profile) => (
+                        <option key={profile.id} value={`SYSTEM:${profile.id}`}>
+                          {profile.title} · Năm {profile.universityYear}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
+                  {sourceRuleSets.length ? (
+                    <optgroup label="Bộ tiêu chí của bạn">
+                      {sourceRuleSets.map((ruleSet) => (
+                        <option key={ruleSet.id} value={`RULE_SET:${ruleSet.id}`}>
+                          {ruleSet.name} · {ruleSet.programId}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
                 </select>
               </label>
               <label>
                 <span className="mb-1.5 block text-[12px] font-semibold">PHIÊN BẢN NGUỒN</span>
-                <select value={sourceVersionId} onChange={(event) => setSourceVersionId(event.target.value)} className={fieldClass}>
-                  {sourceVersions.map((version) => (
-                    <option key={version.id} value={version.id}>
-                      Phiên bản {version.versionNumber} · {version.status === "PUBLISHED" ? "Đã công bố" : "Bản nháp"}
+                {sourceKind === "SYSTEM" ? (
+                  <select value={systemProfile?.versionCode ?? ""} disabled className={fieldClass}>
+                    <option value={systemProfile?.versionCode ?? ""}>
+                      {systemProfile ? `Phiên bản ${systemProfile.versionCode} · Hệ thống` : "Chọn bộ tiêu chí nguồn"}
                     </option>
-                  ))}
-                </select>
+                  </select>
+                ) : (
+                  <select value={sourceVersionId} onChange={(event) => setSourceVersionId(event.target.value)} className={fieldClass}>
+                    {sourceVersions.map((version) => (
+                      <option key={version.id} value={version.id}>
+                        Phiên bản {version.versionNumber} · {version.status === "PUBLISHED" ? "Đã công bố" : "Bản nháp"}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </label>
             </div>
 
@@ -856,9 +940,15 @@ function RuleSetSetup({
                       />
                       <span>
                         <span className="block text-sm font-semibold">{criterion.code} · {criterion.name}</span>
-                        <span className="mt-1 block text-[12px] text-[#434651]">
-                          {criterion.rules.length} quy tắc · Điểm tối đa {criterion.maxScore}
-                        </span>
+                        {sourceKind === "SYSTEM" ? (
+                          <span className="mt-1 block text-[12px] text-[#434651]">
+                            {systemProfile?.items.find((item) => item.code === criterion.code)?.condition}
+                          </span>
+                        ) : (
+                          <span className="mt-1 block text-[12px] text-[#434651]">
+                            {criterion.rules.length} quy tắc · Điểm tối đa {criterion.maxScore}
+                          </span>
+                        )}
                       </span>
                     </label>
                   );

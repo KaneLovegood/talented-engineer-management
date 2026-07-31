@@ -95,6 +95,7 @@ export function ProgramsView() {
           </div>
           {canCreate ? (
             <Button
+              nativeButton={false}
               render={<Link href="/dashboard/programs/new" />}
               className="h-10 gap-2 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
             >
@@ -273,6 +274,7 @@ export function ProgramsView() {
             </p>
             {canCreate && programs.length === 0 ? (
               <Button
+                nativeButton={false}
                 render={<Link href="/dashboard/programs/new" />}
                 className="mt-5 h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
               >

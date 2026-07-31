@@ -34,6 +34,7 @@ import {
 import type {
   CreatedProgram,
   ProgramCreationOptions,
+  ScoringRuleSetVersionOption,
 } from "@/features/programs/programs.types";
 
 const fieldClassName =
@@ -48,6 +49,7 @@ interface ProgramForm {
   majorCode: string;
   name: string;
   totalKstnYears: string;
+  scoringRuleSetVersionIds: string[];
 }
 
 type ConfirmationStep = "review" | "final" | "success" | null;
@@ -61,6 +63,7 @@ const initialForm: ProgramForm = {
   majorCode: "",
   name: "",
   totalKstnYears: "3",
+  scoringRuleSetVersionIds: [],
 };
 
 function FormField({
@@ -110,6 +113,7 @@ function ConfirmationDialog({
   onConfirm,
   onFinish,
   selectedCriteria,
+  selectedScoringRuleSetVersions,
   step,
 }: {
   createdProgram: CreatedProgram | null;
@@ -121,6 +125,7 @@ function ConfirmationDialog({
   onConfirm: () => void;
   onFinish: () => void;
   selectedCriteria: ProgramCreationOptions["criteriaProfiles"];
+  selectedScoringRuleSetVersions: ScoringRuleSetVersionOption[];
   step: Exclude<ConfirmationStep, null>;
 }) {
   const primaryButtonRef = useRef<HTMLButtonElement>(null);
@@ -279,6 +284,32 @@ function ConfirmationDialog({
             </div>
           </div>
 
+          {selectedScoringRuleSetVersions.length ? (
+            <div>
+              <h3 className="text-sm font-semibold text-[#191c1e]">
+                Bộ tiêu chí đánh giá đã gắn ({selectedScoringRuleSetVersions.length})
+              </h3>
+              <div className="mt-2 space-y-2">
+                {selectedScoringRuleSetVersions.map((version) => (
+                  <div
+                    key={version.id}
+                    className="flex items-start justify-between gap-4 rounded-lg border border-[#c4c6d2]/60 p-3"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[#191c1e]">{version.name}</p>
+                      <p className="mt-0.5 text-[12px] text-[#747782]">
+                        Phiên bản {version.versionNumber} · {version.programId}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-[#e4f4e8] px-2 py-1 text-[11px] font-semibold text-[#0b6b3e]">
+                      Đã công bố
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           {isFinal ? (
             <div className="flex gap-3 rounded-lg border border-[#e8c36a] bg-[#fff8e7] p-3 text-[13px] leading-[18px] text-[#5d4600]">
               <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -382,6 +413,13 @@ export function ProgramCreateView() {
       ) ?? [],
     [form.criteriaProfileIds, options?.criteriaProfiles],
   );
+  const selectedScoringRuleSetVersions = useMemo(
+    () =>
+      options?.scoringRuleSetVersions.filter((version) =>
+        form.scoringRuleSetVersionIds.includes(version.id),
+      ) ?? [],
+    [form.scoringRuleSetVersionIds, options?.scoringRuleSetVersions],
+  );
 
   function updateField<Key extends keyof ProgramForm>(key: Key, value: ProgramForm[Key]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -433,6 +471,7 @@ export function ProgramCreateView() {
         description: form.description.trim(),
         majorCode: form.majorCode,
         name: form.name.trim(),
+        scoringRuleSetVersionIds: form.scoringRuleSetVersionIds,
         totalKstnYears: Number(form.totalKstnYears),
       });
       setCreatedProgram(created);
@@ -590,6 +629,67 @@ export function ProgramCreateView() {
                   </section>
 
                   <section className="space-y-4 rounded-xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
+                    <SectionTitle>Bộ tiêu chí đánh giá đã có</SectionTitle>
+                    <p className="text-[13px] leading-[18px] text-[#434651]">
+                      Chọn các phiên bản đã công bố để gắn vào chương trình. Phiên bản được
+                      gắn sẽ không thay đổi khi bạn tiếp tục tạo bản nháp mới cho bộ tiêu chí.
+                    </p>
+                    {options.scoringRuleSetVersions.length ? (
+                      <fieldset className="space-y-3">
+                        <legend className="sr-only">Chọn bộ tiêu chí đánh giá đã có</legend>
+                        {options.scoringRuleSetVersions.map((version) => {
+                          const checked = form.scoringRuleSetVersionIds.includes(version.id);
+                          return (
+                            <label
+                              key={version.id}
+                              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${
+                                checked
+                                  ? "border-[#395ca5] bg-[#f4f7ff]"
+                                  : "border-[#c4c6d2]/70 bg-white hover:bg-[#f7f9fc]"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  updateField(
+                                    "scoringRuleSetVersionIds",
+                                    checked
+                                      ? form.scoringRuleSetVersionIds.filter((id) => id !== version.id)
+                                      : [...form.scoringRuleSetVersionIds, version.id],
+                                  )
+                                }
+                                className="mt-1 size-4 accent-[#002b6b]"
+                              />
+                              <span className="min-w-0 flex-1">
+                                <span className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-semibold text-[#191c1e]">
+                                    {version.name}
+                                  </span>
+                                  <span className="rounded-full bg-[#e4f4e8] px-2 py-0.5 text-[11px] font-semibold text-[#0b6b3e]">
+                                    Đã công bố
+                                  </span>
+                                </span>
+                                <span className="mt-1 block text-[13px] leading-[18px] text-[#434651]">
+                                  {version.description || "Không có mô tả."}
+                                </span>
+                                <span className="mt-1 block text-[12px] text-[#747782]">
+                                  Phiên bản {version.versionNumber} · Nguồn: {version.programId}
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </fieldset>
+                    ) : (
+                      <div className="rounded-lg border border-dashed border-[#c4c6d2] bg-[#f7f9fc] p-4 text-sm text-[#434651]">
+                        Chưa có bộ tiêu chí đã công bố trong phạm vi của bạn. Hãy công bố phiên
+                        bản ở trang Tiêu chí đánh giá trước khi gắn vào chương trình.
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="space-y-4 rounded-xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
                     <SectionTitle>Phiên bản bộ tiêu chí áp dụng</SectionTitle>
                     <p className="text-[13px] leading-[18px] text-[#434651]">
                       Chỉ lưu liên kết tới phiên bản tiêu chí. Thay đổi tiêu chí về sau
@@ -704,8 +804,14 @@ export function ProgramCreateView() {
                         </dd>
                       </div>
                       <div className="flex justify-between gap-4 py-3">
-                        <dt className="text-sm text-[#434651]">Bộ tiêu chí</dt>
+                        <dt className="text-sm text-[#434651]">Hồ sơ tiêu chí hệ thống</dt>
                         <dd className="text-sm font-bold">{selectedCriteria.length}</dd>
+                      </div>
+                      <div className="flex justify-between gap-4 py-3">
+                        <dt className="text-sm text-[#434651]">Bộ tiêu chí đánh giá</dt>
+                        <dd className="text-sm font-bold">
+                          {selectedScoringRuleSetVersions.length}
+                        </dd>
                       </div>
                       <div className="flex justify-between gap-4 py-3">
                         <dt className="text-sm text-[#434651]">Phiên bản chương trình</dt>
@@ -762,6 +868,7 @@ export function ProgramCreateView() {
             router.refresh();
           }}
           selectedCriteria={selectedCriteria}
+          selectedScoringRuleSetVersions={selectedScoringRuleSetVersions}
           step={confirmationStep}
         />
       ) : null}

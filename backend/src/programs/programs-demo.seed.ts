@@ -91,6 +91,8 @@ export class ProgramsDemoSeed implements OnApplicationBootstrap {
     await this.criteriaProfileModel.bulkWrite([
       this.criteriaProfileSeed(YEAR_1_CRITERIA_PROFILE),
       this.criteriaProfileSeed(YEAR_2_CRITERIA_PROFILE),
+      this.deactivateSupersededCriteriaProfiles(YEAR_1_CRITERIA_PROFILE),
+      this.deactivateSupersededCriteriaProfiles(YEAR_2_CRITERIA_PROFILE),
     ]);
   }
 
@@ -117,6 +119,18 @@ export class ProgramsDemoSeed implements OnApplicationBootstrap {
         filter: { code: profile.code, versionCode: profile.versionCode },
         update: { $set: profile },
         upsert: true,
+      },
+    };
+  }
+
+  private deactivateSupersededCriteriaProfiles(profile: CriteriaProfileSeed) {
+    return {
+      updateMany: {
+        filter: {
+          code: profile.code,
+          versionCode: { $ne: profile.versionCode },
+        },
+        update: { $set: { isActive: false } },
       },
     };
   }

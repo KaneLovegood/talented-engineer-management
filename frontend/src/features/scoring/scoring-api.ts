@@ -18,6 +18,8 @@ export async function createRuleSet(input: {
   name: string;
   description: string;
   reuseCriterionIds?: string[];
+  systemCriteriaProfileId?: string;
+  systemCriterionCodes?: string[];
 }): Promise<ScoringRuleSet> {
   return (await apiClient.post<ScoringRuleSet>("/scoring/rule-sets", input)).data;
 }

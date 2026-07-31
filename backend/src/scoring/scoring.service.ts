@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -32,6 +33,10 @@ import {
   type ScoringRuleSetVersionDocument,
 } from './schemas/scoring-rule-set-version.schema';
 import { ScoringRuleEntity, type ScoringRuleDocument } from './schemas/scoring-rule.schema';
+import {
+  CriteriaProfileEntity,
+  type CriteriaProfileDocument,
+} from '../programs/schemas/criteria-profile.schema';
 
 @Injectable()
 export class ScoringService {
@@ -47,6 +52,8 @@ export class ScoringService {
     private readonly ruleModel: Model<ScoringRuleDocument>,
     @InjectModel(ScoringAuditEntity.name)
     private readonly auditModel: Model<ScoringAuditDocument>,
+    @InjectModel(CriteriaProfileEntity.name)
+    private readonly criteriaProfileModel: Model<CriteriaProfileDocument>,
     private readonly validator: ScoringValidatorService,
   ) {}
 
@@ -84,6 +91,12 @@ export class ScoringService {
   async createRuleSet(user: AuthUser, dto: CreateRuleSetDto): Promise<ScoringRuleSetResponse> {
     this.assertCriteriaManager(user);
     const reuseCriterionIds = dto.reuseCriterionIds ?? [];
+    const systemCriterionCodes = dto.systemCriterionCodes ?? [];
+    if (reuseCriterionIds.length && dto.systemCriteriaProfileId) {
+      throw new BadRequestException(
+        'Chỉ được chọn một nguồn tiêu chí: bộ tiêu chí cá nhân hoặc mẫu hệ thống.',
+      );
+    }
     const sourceCriteria = reuseCriterionIds.length
       ? await this.criterionModel.find({ _id: { $in: reuseCriterionIds } }).lean().exec()
       : [];
@@ -102,6 +115,22 @@ export class ScoringService {
     for (const criterion of sourceCriteria) {
       await this.requireOwnedVersion(user, criterion.scoringRuleSetVersionId);
     }
+    const systemProfile = dto.systemCriteriaProfileId
+      ? await this.criteriaProfileModel
+        .findOne({
+          _id: dto.systemCriteriaProfileId,
+          isActive: true,
+          validationStatus: 'VALID',
+        })
+        .lean()
+        .exec()
+      : null;
+    if (dto.systemCriteriaProfileId && !systemProfile) {
+      throw new NotFoundException('Mẫu tiêu chí hệ thống không còn khả dụng.');
+    }
+    const systemItems = systemProfile
+      ? this.resolveSystemCriteria(systemProfile, systemCriterionCodes)
+      : [];
     const sourceRules = reuseCriterionIds.length
       ? await this.ruleModel
         .find({ evaluationCriterionId: { $in: reuseCriterionIds } })
@@ -163,12 +192,31 @@ export class ScoringService {
             );
           }
         }
+        for (const systemItem of systemItems) {
+          await this.criterionModel.create(
+            [{
+              _id: uuidv7(),
+              scoringRuleSetVersionId: versionId,
+              code: systemItem.code,
+              name: systemItem.name,
+              description: this.systemCriterionDescription(systemItem),
+              maxScore: Types.Decimal128.fromString('0'),
+              weight: Types.Decimal128.fromString('1'),
+              fallbackScore: Types.Decimal128.fromString('0'),
+            }],
+            { session },
+          );
+        }
         await this.createAudit(
           user.id,
           'CREATE',
           'ScoringRuleSet',
           ruleSetId,
-          { reusedCriterionIds: reuseCriterionIds },
+          {
+            reusedCriterionIds: reuseCriterionIds,
+            systemCriteriaProfileId: dto.systemCriteriaProfileId ?? null,
+            systemCriterionCodes,
+          },
           session,
         );
       });
@@ -590,6 +638,29 @@ export class ScoringService {
       weight: Types.Decimal128.fromString(String(dto.weight)),
       fallbackScore: Types.Decimal128.fromString(String(dto.fallbackScore)),
     };
+  }
+
+  private resolveSystemCriteria(
+    profile: Pick<CriteriaProfileDocument, 'items'>,
+    requestedCodes: string[],
+  ) {
+    const itemsByCode = new Map(profile.items.map((item) => [item.code, item]));
+    const selectedItems = requestedCodes.map((code) => itemsByCode.get(code.trim().toUpperCase()));
+    if (selectedItems.some((item) => !item)) {
+      throw new NotFoundException('Một hoặc nhiều tiêu chí hệ thống không còn khả dụng.');
+    }
+    return selectedItems as NonNullable<(typeof selectedItems)[number]>[];
+  }
+
+  private systemCriterionDescription(
+    item: CriteriaProfileDocument['items'][number],
+  ): string {
+    return [
+      `Mẫu hệ thống. Điều kiện: ${item.condition}`,
+      `Điểm nguồn: ${item.pointsDescription}`,
+      `Minh chứng: ${item.evidence}`,
+      'Cần cấu hình điểm tối đa và quy tắc trước khi công bố.',
+    ].join(' ');
   }
 
   private async insertRules(

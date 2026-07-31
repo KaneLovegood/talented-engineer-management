@@ -15,6 +15,10 @@ import {
   ScoringRuleSetVersionSchema,
 } from './schemas/scoring-rule-set-version.schema';
 import { ScoringRuleEntity, ScoringRuleSchema } from './schemas/scoring-rule.schema';
+import {
+  CriteriaProfileEntity,
+  CriteriaProfileSchema,
+} from '../programs/schemas/criteria-profile.schema';
 
 @Module({
   imports: [
@@ -24,6 +28,7 @@ import { ScoringRuleEntity, ScoringRuleSchema } from './schemas/scoring-rule.sch
       { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
       { name: ScoringRuleEntity.name, schema: ScoringRuleSchema },
       { name: ScoringAuditEntity.name, schema: ScoringAuditSchema },
+      { name: CriteriaProfileEntity.name, schema: CriteriaProfileSchema },
     ]),
   ],
   controllers: [ScoringController],

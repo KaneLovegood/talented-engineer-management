@@ -1,11 +1,14 @@
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsMongoId,
   IsOptional,
   IsString,
   Matches,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class CreateRuleSetDto {
@@ -28,4 +31,16 @@ export class CreateRuleSetDto {
   @ArrayUnique()
   @IsString({ each: true })
   reuseCriterionIds?: string[];
+
+  @IsOptional()
+  @IsMongoId()
+  systemCriteriaProfileId?: string;
+
+  @ValidateIf((dto: CreateRuleSetDto) => Boolean(dto.systemCriteriaProfileId))
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsString({ each: true })
+  systemCriterionCodes?: string[];
 }

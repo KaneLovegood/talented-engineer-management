@@ -18,6 +18,14 @@ import {
   ProgramVersionSchema,
 } from './schemas/program-version.schema';
 import { ProgramEntity, ProgramSchema } from './schemas/program.schema';
+import {
+  ScoringRuleSetEntity,
+  ScoringRuleSetSchema,
+} from '../scoring/schemas/scoring-rule-set.schema';
+import {
+  ScoringRuleSetVersionEntity,
+  ScoringRuleSetVersionSchema,
+} from '../scoring/schemas/scoring-rule-set-version.schema';
 
 @Module({
   imports: [
@@ -28,6 +36,8 @@ import { ProgramEntity, ProgramSchema } from './schemas/program.schema';
       { name: ProgramAuditEntity.name, schema: ProgramAuditSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
       { name: ProgramVersionEntity.name, schema: ProgramVersionSchema },
+      { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
+      { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
     ]),
   ],
   controllers: [ProgramsController],
