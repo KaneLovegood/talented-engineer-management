@@ -1,0 +1,260 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Types } from 'mongoose';
+
+import type { AuthUser, RoleCode } from '../auth/auth.types';
+import type { CreateProgramDto } from './dto/create-program.dto';
+import { ProgramsRepository, type ProgramScopeFilter } from './programs.repository';
+
+const GLOBAL_READ_ROLES = new Set<RoleCode>([
+  'SYSTEM_ADMINISTRATOR',
+  'SCHOOL_LEADERSHIP',
+  'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+]);
+
+@Injectable()
+export class ProgramsService {
+  constructor(private readonly programsRepository: ProgramsRepository) {}
+
+  async listCriteriaProfiles() {
+    const profiles = await this.programsRepository.findActiveCriteriaProfiles();
+    return profiles.map((profile) => this.toCriteriaProfileSummary(profile));
+  }
+
+  async getCriteriaProfile(criteriaProfileId: string) {
+    if (!Types.ObjectId.isValid(criteriaProfileId)) {
+      throw new NotFoundException('Không tìm thấy phiên bản bộ tiêu chí.');
+    }
+
+    const profile =
+      await this.programsRepository.findActiveCriteriaProfileById(criteriaProfileId);
+
+    if (!profile) {
+      throw new NotFoundException('Không tìm thấy phiên bản bộ tiêu chí.');
+    }
+
+    return {
+      ...this.toCriteriaProfileSummary(profile),
+      items: (profile.items ?? []).map((item) => ({
+        code: item.code,
+        condition: item.condition,
+        evidence: item.evidence,
+        group: item.group,
+        name: item.name,
+        note: item.note ?? null,
+        pointsDescription: item.pointsDescription,
+        ruleType: item.ruleType,
+        status: item.status,
+      })),
+      policies: profile.policies ?? [],
+      unresolvedQuestions: profile.unresolvedQuestions ?? [],
+    };
+  }
+
+  async getCreationOptions(user: AuthUser) {
+    const isSystemAdministrator = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+
+    if (!isSystemAdministrator && user.facultyCodes.length === 0) {
+      throw new ForbiddenException('Tài khoản chưa được phân công phạm vi khoa.');
+    }
+
+    const facultyCodes = isSystemAdministrator ? undefined : user.facultyCodes;
+    const [faculties, majors, criteriaProfiles] = await Promise.all([
+      this.programsRepository.findActiveFaculties(facultyCodes),
+      this.programsRepository.findActiveMajors(facultyCodes),
+      this.programsRepository.findActiveCriteriaProfiles(),
+    ]);
+
+    return {
+      faculties: faculties.map((faculty) => ({
+        code: faculty.code,
+        name: faculty.name,
+      })),
+      majors: majors.map((major) => ({
+        code: major.code,
+        facultyCode: major.facultyCode,
+        name: major.name,
+      })),
+      criteriaProfiles: criteriaProfiles.map((profile) =>
+        this.toCriteriaProfileSummary(profile),
+      ),
+    };
+  }
+
+  async listPrograms(user: AuthUser) {
+    const filter = this.buildScopeFilter(user);
+    const programs = await this.programsRepository.findPrograms(filter);
+
+    if (programs.length === 0) {
+      return [];
+    }
+
+    const [majors, faculties, versions] = await Promise.all([
+      this.programsRepository.findActiveMajors(),
+      this.programsRepository.findActiveFaculties(),
+      this.programsRepository.findProgramVersions(programs.map((program) => program._id)),
+    ]);
+    const majorNames = new Map(majors.map((major) => [major.code, major.name]));
+    const facultyNames = new Map(faculties.map((faculty) => [faculty.code, faculty.name]));
+    const versionsById = new Map(versions.map((version) => [version._id.toString(), version]));
+
+    return programs.map((program) => {
+      const version = program.currentVersionId
+        ? versionsById.get(program.currentVersionId.toString())
+        : undefined;
+
+      return {
+        code: program.code,
+        cohortYear: version?.cohortYear ?? null,
+        createdAt: program.createdAt.toISOString(),
+        criteriaProfileCount: version?.criteriaProfileIds.length ?? 0,
+        description: program.description,
+        facultyCode: program.facultyCode,
+        facultyName: facultyNames.get(program.facultyCode) ?? program.facultyCode,
+        id: program._id.toString(),
+        majorCode: program.majorCode,
+        majorName: majorNames.get(program.majorCode) ?? program.majorCode,
+        name: program.name,
+        status: program.status,
+        totalKstnYears: version?.totalKstnYears ?? null,
+      };
+    });
+  }
+
+  async createProgram(dto: CreateProgramDto, user: AuthUser) {
+    const role = user.roleCodes[0];
+    const isSystemAdministrator = role === 'SYSTEM_ADMINISTRATOR';
+
+    if (isSystemAdministrator && !dto.adminReason?.trim()) {
+      throw new BadRequestException(
+        'Quản trị viên hệ thống phải nhập lý do khi tạo chương trình.',
+      );
+    }
+
+    const major = await this.programsRepository.findMajorByCode(dto.majorCode);
+
+    if (!major) {
+      throw new BadRequestException('Ngành áp dụng không tồn tại hoặc đã ngừng hoạt động.');
+    }
+
+    if (!isSystemAdministrator && !user.facultyCodes.includes(major.facultyCode)) {
+      throw new ForbiddenException('Bạn không được tạo chương trình ngoài phạm vi khoa.');
+    }
+
+    const uniqueCriteriaIds = [...new Set(dto.criteriaProfileIds)];
+    if (uniqueCriteriaIds.length !== dto.criteriaProfileIds.length) {
+      throw new BadRequestException('Không được chọn trùng phiên bản bộ tiêu chí.');
+    }
+
+    const criteriaProfiles =
+      await this.programsRepository.findActiveCriteriaProfilesByIds(uniqueCriteriaIds);
+
+    if (criteriaProfiles.length !== uniqueCriteriaIds.length) {
+      throw new BadRequestException(
+        'Một hoặc nhiều phiên bản bộ tiêu chí không tồn tại hoặc đã ngừng sử dụng.',
+      );
+    }
+
+    try {
+      const { program, version } = await this.programsRepository.createProgram({
+        actorRole: role,
+        actorUserId: user.id,
+        adminReason: dto.adminReason,
+        cohortYear: dto.cohortYear,
+        code: dto.code,
+        criteriaProfileIds: uniqueCriteriaIds,
+        description: dto.description,
+        facultyCode: major.facultyCode,
+        majorCode: major.code,
+        name: dto.name,
+        totalKstnYears: dto.totalKstnYears,
+      });
+
+      return {
+        code: program.code,
+        id: program._id.toString(),
+        name: program.name,
+        status: program.status,
+        version: {
+          cohortYear: version.cohortYear,
+          criteriaProfileIds: version.criteriaProfileIds.map((id) => id.toString()),
+          id: version._id.toString(),
+          totalKstnYears: version.totalKstnYears,
+          versionCode: version.versionCode,
+        },
+        warnings: criteriaProfiles
+          .filter((profile) => profile.validationStatus === 'BLOCKED')
+          .map(
+            (profile) =>
+              `${profile.title} ${profile.versionCode} còn nội dung nghiệp vụ cần xác nhận.`,
+          ),
+      };
+    } catch (error) {
+      if (this.isDuplicateKeyError(error)) {
+        throw new ConflictException('Mã chương trình đã tồn tại.');
+      }
+
+      throw error;
+    }
+  }
+
+  private buildScopeFilter(user: AuthUser): ProgramScopeFilter {
+    const role = user.roleCodes[0];
+
+    if (GLOBAL_READ_ROLES.has(role)) {
+      return {};
+    }
+
+    if (role === 'FACULTY_ADMINISTRATOR' || role === 'FACULTY_LEADERSHIP_REPRESENTATIVE') {
+      return { facultyCode: { $in: user.facultyCodes.length ? user.facultyCodes : ['__NONE__'] } };
+    }
+
+    if (role === 'MAJOR_HEAD') {
+      return { majorCode: { $in: user.majorCodes.length ? user.majorCodes : ['__NONE__'] } };
+    }
+
+    if (role === 'KSTN_PROGRAM_COORDINATOR') {
+      return { code: { $in: user.programCodes.length ? user.programCodes : ['__NONE__'] } };
+    }
+
+    return { status: 'ACTIVE' };
+  }
+
+  private isDuplicateKeyError(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error as { code?: unknown }).code === 11000
+    );
+  }
+
+  private toCriteriaProfileSummary(profile: {
+    _id: Types.ObjectId;
+    code: string;
+    criterionCount: number;
+    summary: string;
+    title: string;
+    universityYear: number;
+    unresolvedQuestions: string[];
+    validationStatus: 'VALID' | 'BLOCKED';
+    versionCode: string;
+  }) {
+    return {
+      code: profile.code,
+      criterionCount: profile.criterionCount,
+      id: profile._id.toString(),
+      summary: profile.summary,
+      title: profile.title,
+      universityYear: profile.universityYear,
+      unresolvedQuestionCount: profile.unresolvedQuestions?.length ?? 0,
+      validationStatus: profile.validationStatus,
+      versionCode: profile.versionCode,
+    };
+  }
+}
