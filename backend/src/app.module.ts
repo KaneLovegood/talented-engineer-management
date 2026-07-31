@@ -5,16 +5,24 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AchievementsModule } from './achievements/achievements.module';
 import { AuthModule } from './auth/auth.module';
 import { AccessTokenGuard } from './auth/guards/access-token.guard';
 import { validateEnvironment } from './config/environment';
 import { RATE_LIMIT_POLICY } from './config/rate-limit-policy';
 import { DatabaseModule } from './database/database.module';
-
+import { ScoringModule } from './scoring/scoring.module';
+import { ProgramsModule } from './programs/programs.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: [
+        `.env.${process.env.NODE_ENV ?? 'development'}.local`,
+        `.env.${process.env.NODE_ENV ?? 'development'}`,
+        '.env.local',
+        '.env',
+      ],
       validate: validateEnvironment,
     }),
     ThrottlerModule.forRoot([
@@ -25,6 +33,9 @@ import { DatabaseModule } from './database/database.module';
     ]),
     DatabaseModule,
     AuthModule,
+    ScoringModule,
+    AchievementsModule,
+    ProgramsModule,
   ],
   controllers: [AppController],
   providers: [

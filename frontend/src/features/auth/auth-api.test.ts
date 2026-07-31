@@ -6,9 +6,12 @@ import type { AuthUser } from "./auth.types";
 const user: AuthUser = {
   createdAt: null,
   email: "student.demo@iuh.edu.vn",
+  facultyCodes: [],
   id: "student-demo",
   institutionalCode: "student.demo",
+  majorCodes: [],
   name: "Student Demo",
+  programCodes: [],
   roleCodes: ["STUDENT"],
 };
 

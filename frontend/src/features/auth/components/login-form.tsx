@@ -53,7 +53,7 @@ export function LoginForm() {
     register,
     setValue,
   } = useForm<LoginValues>({
-    resolver: zodResolver(loginSchema),
+    resolver: zodResolver(loginSchema as never),
     defaultValues: {
       identifier: "",
       password: "",
