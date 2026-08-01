@@ -18,6 +18,9 @@ export class ProgramVersionEntity {
   @Prop({ required: true, type: [Types.ObjectId] })
   criteriaProfileIds!: Types.ObjectId[];
 
+  @Prop({ default: [], type: [String] })
+  scoringRuleSetVersionIds!: string[];
+
   @Prop({ default: 'DRAFT', enum: ['DRAFT', 'PUBLISHED'], required: true })
   status!: 'DRAFT' | 'PUBLISHED';
 

@@ -64,10 +64,11 @@ export class ProgramsService {
     }
 
     const facultyCodes = isSystemAdministrator ? undefined : user.facultyCodes;
-    const [faculties, majors, criteriaProfiles] = await Promise.all([
+    const [faculties, majors, criteriaProfiles, scoringRuleSetVersions] = await Promise.all([
       this.programsRepository.findActiveFaculties(facultyCodes),
       this.programsRepository.findActiveMajors(facultyCodes),
       this.programsRepository.findActiveCriteriaProfiles(),
+      this.programsRepository.findPublishedScoringRuleSetVersionsByOwner(user.id),
     ]);
 
     return {
@@ -83,6 +84,7 @@ export class ProgramsService {
       criteriaProfiles: criteriaProfiles.map((profile) =>
         this.toCriteriaProfileSummary(profile),
       ),
+      scoringRuleSetVersions,
     };
   }
 
@@ -160,6 +162,23 @@ export class ProgramsService {
       );
     }
 
+    const uniqueScoringRuleSetVersionIds = [
+      ...new Set(dto.scoringRuleSetVersionIds ?? []),
+    ];
+    if (uniqueScoringRuleSetVersionIds.length !== (dto.scoringRuleSetVersionIds ?? []).length) {
+      throw new BadRequestException('Không được chọn trùng phiên bản bộ tiêu chí đánh giá.');
+    }
+    const availableScoringRuleSetVersions =
+      await this.programsRepository.findPublishedScoringRuleSetVersionsByOwner(user.id);
+    const availableScoringRuleSetVersionIds = new Set(
+      availableScoringRuleSetVersions.map((version) => version.id),
+    );
+    if (uniqueScoringRuleSetVersionIds.some((id) => !availableScoringRuleSetVersionIds.has(id))) {
+      throw new BadRequestException(
+        'Một hoặc nhiều phiên bản bộ tiêu chí đánh giá không tồn tại, chưa công bố hoặc không thuộc phạm vi của bạn.',
+      );
+    }
+
     try {
       const { program, version } = await this.programsRepository.createProgram({
         actorRole: role,
@@ -172,6 +191,7 @@ export class ProgramsService {
         facultyCode: major.facultyCode,
         majorCode: major.code,
         name: dto.name,
+        scoringRuleSetVersionIds: uniqueScoringRuleSetVersionIds,
         totalKstnYears: dto.totalKstnYears,
       });
 
@@ -184,6 +204,7 @@ export class ProgramsService {
           cohortYear: version.cohortYear,
           criteriaProfileIds: version.criteriaProfileIds.map((id) => id.toString()),
           id: version._id.toString(),
+          scoringRuleSetVersionIds: version.scoringRuleSetVersionIds ?? [],
           totalKstnYears: version.totalKstnYears,
           versionCode: version.versionCode,
         },

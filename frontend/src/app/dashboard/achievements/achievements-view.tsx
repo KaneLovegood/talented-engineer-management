@@ -1,7 +1,8 @@
 "use client";
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, LoaderCircle, Plus, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -9,12 +10,15 @@ import {
   createAchievement,
   deleteAchievement,
   getAchievementErrorMessage,
-  getAchievementTypes,
-  getMyAchievements,
   updateAchievement,
   uploadAchievementEvidence,
 } from "@/features/achievements/achievements-api";
-import type { AchievementInput, AchievementType, StudentAchievement } from "@/features/achievements/achievement.types";
+import {
+  achievementQueryKeys,
+  achievementTypesQueryOptions,
+  myAchievementsQueryOptions,
+} from "@/features/achievements/achievements.queries";
+import type { AchievementInput, StudentAchievement } from "@/features/achievements/achievement.types";
 import { AchievementErrorBoundary } from "@/features/achievements/components/achievement-error-boundary";
 import { AchievementForm } from "@/features/achievements/components/achievement-form";
 import { AchievementsList } from "@/features/achievements/components/achievements-list";
@@ -23,64 +27,91 @@ import { useAuthSession } from "@/features/auth/components/auth-session-provider
 
 export function AchievementsView() {
   const { user } = useAuthSession();
-  const [achievementTypes, setAchievementTypes] = useState<AchievementType[]>([]);
-  const [achievements, setAchievements] = useState<StudentAchievement[]>([]);
+  const queryClient = useQueryClient();
+  const achievementTypesQuery = useQuery(achievementTypesQueryOptions());
+  const achievementsQuery = useQuery(myAchievementsQueryOptions());
+  const achievementTypes = achievementTypesQuery.data ?? [];
+  const achievements = achievementsQuery.data ?? [];
   const [editing, setEditing] = useState<StudentAchievement | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setIsLoading(true);
-    setLoadError(null);
-    try {
-      const [types, items] = await Promise.all([getAchievementTypes(), getMyAchievements()]);
-      setAchievementTypes(types);
-      setAchievements(items);
-    } catch (error) {
-      setLoadError(getAchievementErrorMessage(error));
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const saveMutation = useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: AchievementInput }) =>
+      id ? updateAchievement(id, input) : createAchievement(input),
+    onSuccess: (saved, variables) => {
+      queryClient.setQueryData<StudentAchievement[]>(
+        achievementQueryKeys.mine(),
+        (current = []) => [
+          saved,
+          ...current.filter((item) => item.id !== saved.id),
+        ],
+      );
+      setShowForm(false);
+      setEditing(null);
+      toast.success(
+        variables.id ? "Đã cập nhật bản nháp." : "Đã tạo bản nháp thành tích.",
+      );
+    },
+  });
+  const uploadMutation = useMutation({
+    mutationFn: ({ file, id }: { file: File; id: string }) =>
+      uploadAchievementEvidence(id, file),
+    onSuccess: (evidence, { id }) => {
+      queryClient.setQueryData<StudentAchievement[]>(
+        achievementQueryKeys.mine(),
+        (current = []) =>
+          current.map((item) =>
+            item.id === id
+              ? { ...item, evidence: [...item.evidence, evidence] }
+              : item,
+          ),
+      );
+      toast.success("Đã tải minh chứng lên.");
+    },
+  });
+  const deleteMutation = useMutation({
+    mutationFn: deleteAchievement,
+    onError: (error) => toast.error(getAchievementErrorMessage(error)),
+    onSuccess: (_, id) => {
+      queryClient.setQueryData<StudentAchievement[]>(
+        achievementQueryKeys.mine(),
+        (current = []) => current.filter((item) => item.id !== id),
+      );
+      toast.success("Đã xóa bản nháp.");
+    },
+  });
 
-  useEffect(() => void load(), [load]);
+  const isLoading =
+    achievementTypesQuery.isPending || achievementsQuery.isPending;
+  const isFetching =
+    achievementTypesQuery.isFetching || achievementsQuery.isFetching;
+  const loadErrorValue = achievementTypesQuery.error ?? achievementsQuery.error;
+  const loadError = loadErrorValue
+    ? getAchievementErrorMessage(loadErrorValue)
+    : null;
+  const busyId = uploadMutation.isPending
+    ? uploadMutation.variables?.id ?? null
+    : deleteMutation.isPending
+      ? deleteMutation.variables ?? null
+      : null;
 
   async function save(input: AchievementInput, id?: string) {
-    const saved = id ? await updateAchievement(id, input) : await createAchievement(input);
-    setAchievements((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
-    setShowForm(false);
-    setEditing(null);
-    toast.success(id ? "Đã cập nhật bản nháp." : "Đã tạo bản nháp thành tích.");
+    await saveMutation.mutateAsync({ id, input });
   }
 
   async function upload(id: string, file: File) {
-    setBusyId(id);
-    try {
-      const evidence = await uploadAchievementEvidence(id, file);
-      setAchievements((current) =>
-        current.map((item) =>
-          item.id === id ? { ...item, evidence: [...item.evidence, evidence] } : item,
-        ),
-      );
-      toast.success("Đã tải minh chứng lên.");
-    } finally {
-      setBusyId(null);
-    }
+    await uploadMutation.mutateAsync({ file, id });
   }
 
   async function remove(id: string) {
-    setBusyId(id);
-    try {
-      await deleteAchievement(id);
-      setAchievements((current) => current.filter((item) => item.id !== id));
-      toast.success("Đã xóa bản nháp.");
-    } catch (error) {
-      toast.error(getAchievementErrorMessage(error));
-    } finally {
-      setBusyId(null);
-    }
+    await deleteMutation.mutateAsync(id).catch(() => undefined);
+  }
+
+  async function refetchAll() {
+    await Promise.all([
+      achievementTypesQuery.refetch(),
+      achievementsQuery.refetch(),
+    ]);
   }
 
   if (!user?.roleCodes.includes("STUDENT")) {
@@ -140,7 +171,11 @@ export function AchievementsView() {
         <div className="mt-6">
           <StudentApplicationStepper
             achievements={achievements}
-            onApplicationChanged={load}
+            onApplicationChanged={() =>
+              queryClient.invalidateQueries({
+                queryKey: achievementQueryKeys.mine(),
+              })
+            }
           />
         </div>
 
@@ -167,8 +202,13 @@ export function AchievementsView() {
               <h2 id="achievement-list-title" className="text-lg font-semibold">Danh sách đã khai báo</h2>
               <p className="text-[13px] text-[#747782]">{achievements.length} thành tích</p>
             </div>
-            <Button type="button" variant="ghost" disabled={isLoading} onClick={() => void load()}>
-              <RefreshCw aria-hidden="true" className={isLoading ? "animate-spin" : ""} /> Làm mới
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={isFetching}
+              onClick={() => void refetchAll()}
+            >
+              <RefreshCw aria-hidden="true" className={isFetching ? "animate-spin" : ""} /> Làm mới
             </Button>
           </div>
           {isLoading ? (
@@ -182,7 +222,7 @@ export function AchievementsView() {
             <div role="alert" className="rounded-xl border border-[#ffb4ab] bg-[#ffdad6] p-5 text-[#93000a]">
               <p className="font-semibold">Không thể tải dữ liệu</p>
               <p className="mt-1 text-sm">{loadError}</p>
-              <Button type="button" variant="outline" onClick={() => void load()} className="mt-4 border-[#93000a]">Thử lại</Button>
+              <Button type="button" variant="outline" onClick={() => void refetchAll()} className="mt-4 border-[#93000a]">Thử lại</Button>
             </div>
           ) : (
             <AchievementsList

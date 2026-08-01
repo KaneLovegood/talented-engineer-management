@@ -1,5 +1,6 @@
 "use client";
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowLeft,
@@ -19,14 +20,18 @@ import {
   FileQuestion,
   RefreshCw,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage } from "@/features/auth/auth-api";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import { CriteriaProfileDetailDialog } from "@/features/programs/components/criteria-profile-detail-dialog";
-import { getCriteriaProfiles } from "@/features/programs/programs-api";
-import type { CriteriaProfileOption } from "@/features/programs/programs.types";
+import { getCriteriaProfile, getCriteriaProfiles } from "@/features/programs/programs-api";
+import { criteriaProfilesQueryOptions } from "@/features/programs/programs.queries";
+import type {
+  CriteriaProfileDetail,
+  CriteriaProfileOption,
+} from "@/features/programs/programs.types";
 import {
   cloneVersion,
   copyCriteria,
@@ -39,6 +44,12 @@ import {
   saveCriterion,
   scoringErrorMessage,
 } from "@/features/scoring/scoring-api";
+import {
+  criteriaQueryOptions,
+  ruleSetsQueryOptions,
+  scoringQueryKeys,
+  versionsQueryOptions,
+} from "@/features/scoring/scoring.queries";
 import type {
   CriterionInput,
   EvaluationCriterion,
@@ -51,6 +62,24 @@ import { CriterionForm } from "@/features/scoring/components/criterion-form";
 const fieldClass =
   "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
 
+function toSystemTemplateCriterion(
+  item: CriteriaProfileDetail["items"][number],
+): EvaluationCriterion {
+  return {
+    id: item.code,
+    versionId: "SYSTEM",
+    code: item.code,
+    name: item.name,
+    description: `Điều kiện: ${item.condition}. Điểm: ${item.pointsDescription}.`,
+    maxScore: 0,
+    weight: 1,
+    fallbackScore: 0,
+    rules: [],
+    createdAt: "",
+    updatedAt: "",
+  };
+}
+
 function EvaluationCriteriaManageView({
   initialRuleSetId,
   onExit,
@@ -61,97 +90,106 @@ function EvaluationCriteriaManageView({
   openReuseLibrary?: boolean;
 }) {
   const { user } = useAuthSession();
-  const [ruleSets, setRuleSets] = useState<ScoringRuleSet[]>([]);
-  const [versions, setVersions] = useState<RuleSetVersion[]>([]);
-  const [criteria, setCriteria] = useState<EvaluationCriterion[]>([]);
+  const queryClient = useQueryClient();
   const [selectedRuleSetId, setSelectedRuleSetId] = useState(initialRuleSetId ?? "");
   const [selectedVersionId, setSelectedVersionId] = useState("");
   const [editing, setEditing] = useState<EvaluationCriterion | null>(null);
   const [viewing, setViewing] = useState<EvaluationCriterion | null>(null);
   const [showReuseLibrary, setShowReuseLibrary] = useState(openReuseLibrary);
   const [showForm, setShowForm] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isBusy, setIsBusy] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const canManage = user.roleCodes.some((roleCode) =>
     ["MAJOR_HEAD", "FACULTY_ADMINISTRATOR"].includes(roleCode),
   );
-
-  const loadRuleSets = useCallback(async () => {
-    setIsLoading(true);
-    setMessage(null);
-    try {
-      const items = await listRuleSets();
-      setRuleSets(items);
-      setSelectedRuleSetId((current) =>
-        items.some((item) => item.id === current)
-          ? current
-          : items.some((item) => item.id === initialRuleSetId)
-            ? (initialRuleSetId ?? "")
-            : (items[0]?.id ?? ""),
-      );
-    } catch (error) {
-      setMessage({ error: true, text: scoringErrorMessage(error) });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [initialRuleSetId]);
+  const ruleSetsQuery = useQuery(ruleSetsQueryOptions(canManage));
+  const ruleSets = ruleSetsQuery.data ?? [];
+  const versionsQuery = useQuery(versionsQueryOptions(selectedRuleSetId));
+  const versions = versionsQuery.data ?? [];
+  const criteriaQuery = useQuery(criteriaQueryOptions(selectedVersionId));
+  const criteria = criteriaQuery.data ?? [];
 
   useEffect(() => {
-    if (canManage) void loadRuleSets();
-    else setIsLoading(false);
-  }, [canManage, loadRuleSets]);
+    if (!ruleSetsQuery.data) return;
 
-  const loadVersions = useCallback(async (ruleSetId: string) => {
-    if (!ruleSetId) {
-      setVersions([]);
-      setSelectedVersionId("");
-      return;
-    }
-    try {
-      const items = await listVersions(ruleSetId);
-      setVersions(items);
-      setSelectedVersionId((current) =>
-        items.some((item) => item.id === current) ? current : (items[0]?.id ?? ""),
-      );
-    } catch (error) {
-      setMessage({ error: true, text: scoringErrorMessage(error) });
-    }
-  }, []);
+    setSelectedRuleSetId((current) =>
+      ruleSets.some((item) => item.id === current)
+        ? current
+        : ruleSets.some((item) => item.id === initialRuleSetId)
+          ? (initialRuleSetId ?? "")
+          : (ruleSets[0]?.id ?? ""),
+    );
+  }, [initialRuleSetId, ruleSets, ruleSetsQuery.data]);
 
-  useEffect(() => void loadVersions(selectedRuleSetId), [loadVersions, selectedRuleSetId]);
+  useEffect(() => {
+    if (!versionsQuery.data) return;
 
-  const loadCurrentCriteria = useCallback(async (versionId: string) => {
-    if (!versionId) {
-      setCriteria([]);
-      return;
-    }
-    try {
-      setCriteria(await listCriteria(versionId));
-    } catch (error) {
-      setMessage({ error: true, text: scoringErrorMessage(error) });
-    }
-  }, []);
-
-  useEffect(() => void loadCurrentCriteria(selectedVersionId), [loadCurrentCriteria, selectedVersionId]);
+    setSelectedVersionId((current) =>
+      versions.some((item) => item.id === current)
+        ? current
+        : (versions[0]?.id ?? ""),
+    );
+  }, [versions, versionsQuery.data]);
 
   const selectedVersion = versions.find((item) => item.id === selectedVersionId) ?? null;
   const selectedRuleSet = ruleSets.find((item) => item.id === selectedRuleSetId) ?? null;
   const isDraft = selectedVersion?.status === "DRAFT";
+  const saveMutation = useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: CriterionInput }) =>
+      saveCriterion(selectedVersionId, input, id),
+    onSuccess: (saved) => {
+      queryClient.setQueryData<EvaluationCriterion[]>(
+        scoringQueryKeys.criteria(selectedVersionId),
+        (current = []) => [
+          saved,
+          ...current.filter((item) => item.id !== saved.id),
+        ],
+      );
+    },
+  });
+  const deleteMutation = useMutation({
+    mutationFn: deleteCriterion,
+    onSuccess: (_, id) => {
+      queryClient.setQueryData<EvaluationCriterion[]>(
+        scoringQueryKeys.criteria(selectedVersionId),
+        (current = []) => current.filter((item) => item.id !== id),
+      );
+    },
+  });
+  const cloneMutation = useMutation({ mutationFn: cloneVersion });
+  const publishMutation = useMutation({ mutationFn: publishVersion });
+  const isBusy =
+    saveMutation.isPending ||
+    deleteMutation.isPending ||
+    cloneMutation.isPending ||
+    publishMutation.isPending;
+  const isLoading = canManage && ruleSetsQuery.isPending;
+  const queryError =
+    ruleSetsQuery.error ?? versionsQuery.error ?? criteriaQuery.error;
+  const visibleMessage = message ??
+    (queryError
+      ? { error: true, text: scoringErrorMessage(queryError) }
+      : null);
 
   async function refreshSelection() {
-    await loadVersions(selectedRuleSetId);
-    await loadCurrentCriteria(selectedVersionId);
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: scoringQueryKeys.versions(selectedRuleSetId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: scoringQueryKeys.criteria(selectedVersionId),
+      }),
+    ]);
   }
 
   async function save(input: CriterionInput, id?: string) {
     try {
-      const saved = await saveCriterion(selectedVersionId, input, id);
-      setCriteria((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
+      await saveMutation.mutateAsync({ id, input });
       setEditing(null);
       setShowForm(false);
       setMessage({ error: false, text: id ? "Đã cập nhật tiêu chí." : "Đã thêm tiêu chí." });
-      await loadVersions(selectedRuleSetId);
+      await queryClient.invalidateQueries({
+        queryKey: scoringQueryKeys.versions(selectedRuleSetId),
+      });
     } catch (error) {
       throw new Error(scoringErrorMessage(error));
     }
@@ -159,45 +197,45 @@ function EvaluationCriteriaManageView({
 
   async function remove(id: string) {
     if (!window.confirm("Xóa tiêu chí và toàn bộ quy tắc đi kèm?")) return;
-    setIsBusy(true);
     try {
-      await deleteCriterion(id);
-      setCriteria((current) => current.filter((item) => item.id !== id));
+      await deleteMutation.mutateAsync(id);
       setMessage({ error: false, text: "Đã xóa tiêu chí." });
-      await loadVersions(selectedRuleSetId);
+      await queryClient.invalidateQueries({
+        queryKey: scoringQueryKeys.versions(selectedRuleSetId),
+      });
     } catch (error) {
       setMessage({ error: true, text: scoringErrorMessage(error) });
-    } finally {
-      setIsBusy(false);
     }
   }
 
   async function clone() {
-    setIsBusy(true);
     try {
-      const version = await cloneVersion(selectedRuleSetId);
-      await loadVersions(selectedRuleSetId);
+      const version = await cloneMutation.mutateAsync(selectedRuleSetId);
+      await queryClient.invalidateQueries({
+        queryKey: scoringQueryKeys.versions(selectedRuleSetId),
+      });
       setSelectedVersionId(version.id);
       setMessage({ error: false, text: `Đã tạo bản nháp phiên bản ${version.versionNumber}.` });
     } catch (error) {
       setMessage({ error: true, text: scoringErrorMessage(error) });
-    } finally {
-      setIsBusy(false);
     }
   }
 
   async function publish() {
     if (!selectedVersion || !window.confirm("Sau khi công bố, phiên bản sẽ bị khóa chỉnh sửa. Tiếp tục?")) return;
-    setIsBusy(true);
     try {
-      const published = await publishVersion(selectedVersion);
-      setVersions((current) => current.map((item) => (item.id === published.id ? published : item)));
+      const published = await publishMutation.mutateAsync(selectedVersion);
+      queryClient.setQueryData<RuleSetVersion[]>(
+        scoringQueryKeys.versions(selectedRuleSetId),
+        (current = []) =>
+          current.map((item) =>
+            item.id === published.id ? published : item,
+          ),
+      );
       setMessage({ error: false, text: `Đã công bố phiên bản ${published.versionNumber}.` });
     } catch (error) {
       setMessage({ error: true, text: scoringErrorMessage(error) });
       await refreshSelection();
-    } finally {
-      setIsBusy(false);
     }
   }
 
@@ -236,10 +274,10 @@ function EvaluationCriteriaManageView({
         ) : null}
       </div>
 
-      {message && (
-        <div role={message.error ? "alert" : "status"} className={`mt-5 flex items-start gap-2 rounded-lg border p-3 text-sm ${message.error ? "border-[#ffb4ab] bg-[#ffdad6] text-[#93000a]" : "border-[#a8d5ba] bg-[#d7f5e5] text-[#0b6b3e]"}`}>
-          {message.error ? <AlertCircle aria-hidden="true" className="size-5 shrink-0" /> : <CheckCircle2 aria-hidden="true" className="size-5 shrink-0" />}
-          {message.text}
+      {visibleMessage && (
+        <div role={visibleMessage.error ? "alert" : "status"} className={`mt-5 flex items-start gap-2 rounded-lg border p-3 text-sm ${visibleMessage.error ? "border-[#ffb4ab] bg-[#ffdad6] text-[#93000a]" : "border-[#a8d5ba] bg-[#d7f5e5] text-[#0b6b3e]"}`}>
+          {visibleMessage.error ? <AlertCircle aria-hidden="true" className="size-5 shrink-0" /> : <CheckCircle2 aria-hidden="true" className="size-5 shrink-0" />}
+          {visibleMessage.text}
         </div>
       )}
 
@@ -248,7 +286,13 @@ function EvaluationCriteriaManageView({
           <LoaderCircle aria-hidden="true" className="size-7 animate-spin text-[#395ca5]" />
         </div>
       ) : ruleSets.length === 0 ? (
-        <RuleSetSetup onCreated={async () => loadRuleSets()} />
+        <RuleSetSetup
+          onCreated={async () => {
+            await queryClient.invalidateQueries({
+              queryKey: scoringQueryKeys.ruleSets(),
+            });
+          }}
+        />
       ) : (
         <>
           <section aria-label="Chọn bộ tiêu chí và phiên bản" className="mt-6 grid gap-4 rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] md:grid-cols-2">
@@ -266,14 +310,6 @@ function EvaluationCriteriaManageView({
               </select>
             </label>
           </section>
-
-          {showForm && isDraft && (
-            <div className="mt-6">
-              <CriterionErrorBoundary>
-                <CriterionForm key={editing?.id ?? "new"} criterion={editing} onCancel={() => { setEditing(null); setShowForm(false); }} onSave={save} />
-              </CriterionErrorBoundary>
-            </div>
-          )}
 
           <section className="mt-6 overflow-hidden rounded-xl border border-[#c4c6d2] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]" aria-labelledby="criteria-title">
             <header className="flex flex-col gap-3 border-b border-[#e0e3e6] p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -349,13 +385,22 @@ function EvaluationCriteriaManageView({
       {viewing ? (
         <CriterionDetailDialog criterion={viewing} onClose={() => setViewing(null)} />
       ) : null}
+      {showForm && isDraft ? (
+        <CriterionFormDialog
+          criterion={editing}
+          onClose={() => {
+            setEditing(null);
+            setShowForm(false);
+          }}
+          onSave={save}
+        />
+      ) : null}
       {showReuseLibrary && selectedVersionId ? (
         <CopyCriteriaDialog
           targetVersionId={selectedVersionId}
           onClose={() => setShowReuseLibrary(false)}
           onCopied={async (copiedCount) => {
-            await loadCurrentCriteria(selectedVersionId);
-            await loadVersions(selectedRuleSetId);
+            await refreshSelection();
             setShowReuseLibrary(false);
             setMessage({
               error: false,
@@ -365,6 +410,45 @@ function EvaluationCriteriaManageView({
         />
       ) : null}
     </Page>
+  );
+}
+
+function CriterionFormDialog({
+  criterion,
+  onClose,
+  onSave,
+}: {
+  criterion: EvaluationCriterion | null;
+  onClose: () => void;
+  onSave: (input: CriterionInput, id?: string) => Promise<void>;
+}) {
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[#001b3d]/45 p-4" onMouseDown={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={criterion ? "Chỉnh sửa tiêu chí" : "Thêm tiêu chí đánh giá"}
+        onMouseDown={(event) => event.stopPropagation()}
+        className="max-h-[90dvh] w-full max-w-6xl overflow-y-auto rounded-xl"
+      >
+        <CriterionErrorBoundary>
+          <CriterionForm
+            key={criterion?.id ?? "new"}
+            criterion={criterion}
+            onCancel={onClose}
+            onSave={onSave}
+          />
+        </CriterionErrorBoundary>
+      </div>
+    </div>
   );
 }
 
@@ -491,68 +575,66 @@ function CopyCriteriaDialog({
   onClose: () => void;
   onCopied: (copiedCount: number) => Promise<void>;
 }) {
-  const [ruleSets, setRuleSets] = useState<ScoringRuleSet[]>([]);
-  const [versions, setVersions] = useState<RuleSetVersion[]>([]);
-  const [sourceCriteria, setSourceCriteria] = useState<EvaluationCriterion[]>([]);
   const [sourceRuleSetId, setSourceRuleSetId] = useState("");
   const [sourceVersionId, setSourceVersionId] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isCopying, setIsCopying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const ruleSetsQuery = useQuery(ruleSetsQueryOptions());
+  const ruleSets = ruleSetsQuery.data ?? [];
+  const versionsQuery = useQuery(versionsQueryOptions(sourceRuleSetId));
+  const versions = useMemo(
+    () =>
+      (versionsQuery.data ?? []).filter(
+        (version) => version.id !== targetVersionId,
+      ),
+    [targetVersionId, versionsQuery.data],
+  );
+  const sourceCriteriaQuery = useQuery(
+    criteriaQueryOptions(sourceVersionId),
+  );
+  const sourceCriteria = sourceCriteriaQuery.data ?? [];
+  const copyMutation = useMutation({
+    mutationFn: (criterionIds: string[]) =>
+      copyCriteria(targetVersionId, criterionIds),
+  });
+  const isCopying = copyMutation.isPending;
+  const isLoading =
+    ruleSetsQuery.isPending ||
+    versionsQuery.isPending ||
+    sourceCriteriaQuery.isPending;
+  const queryError =
+    ruleSetsQuery.error ?? versionsQuery.error ?? sourceCriteriaQuery.error;
+  const visibleError = error ??
+    (queryError ? scoringErrorMessage(queryError) : null);
 
   useEffect(() => {
-    listRuleSets()
-      .then((items) => {
-        setRuleSets(items);
-        setSourceRuleSetId(items[0]?.id ?? "");
-      })
-      .catch((cause) => setError(scoringErrorMessage(cause)))
-      .finally(() => setIsLoading(false));
-  }, []);
+    setSourceRuleSetId((current) =>
+      ruleSets.some((item) => item.id === current)
+        ? current
+        : (ruleSets[0]?.id ?? ""),
+    );
+  }, [ruleSets]);
 
   useEffect(() => {
     setSelectedIds([]);
-    setSourceCriteria([]);
-    if (!sourceRuleSetId) {
-      setVersions([]);
-      setSourceVersionId("");
-      return;
-    }
-    setIsLoading(true);
-    listVersions(sourceRuleSetId)
-      .then((items) => {
-        const availableVersions = items.filter((version) => version.id !== targetVersionId);
-        setVersions(availableVersions);
-        setSourceVersionId(availableVersions[0]?.id ?? "");
-      })
-      .catch((cause) => setError(scoringErrorMessage(cause)))
-      .finally(() => setIsLoading(false));
-  }, [sourceRuleSetId, targetVersionId]);
+    setSourceVersionId((current) =>
+      versions.some((item) => item.id === current)
+        ? current
+        : (versions[0]?.id ?? ""),
+    );
+  }, [versions]);
 
   useEffect(() => {
     setSelectedIds([]);
-    if (!sourceVersionId) {
-      setSourceCriteria([]);
-      return;
-    }
-    setIsLoading(true);
-    listCriteria(sourceVersionId)
-      .then(setSourceCriteria)
-      .catch((cause) => setError(scoringErrorMessage(cause)))
-      .finally(() => setIsLoading(false));
   }, [sourceVersionId]);
 
   async function submit() {
-    setIsCopying(true);
     setError(null);
     try {
-      const copied = await copyCriteria(targetVersionId, selectedIds);
+      const copied = await copyMutation.mutateAsync(selectedIds);
       await onCopied(copied.length);
     } catch (cause) {
       setError(scoringErrorMessage(cause));
-    } finally {
-      setIsCopying(false);
     }
   }
 
@@ -602,7 +684,7 @@ function CopyCriteriaDialog({
             </label>
           </div>
 
-          {error ? <p role="alert" className="mt-4 rounded-lg bg-[#ffdad6] p-3 text-sm text-[#93000a]">{error}</p> : null}
+          {visibleError ? <p role="alert" className="mt-4 rounded-lg bg-[#ffdad6] p-3 text-sm text-[#93000a]">{visibleError}</p> : null}
 
           <div className="mt-5 flex items-center justify-between gap-3">
             <h3 className="font-semibold">Chọn tiêu chí ({selectedIds.length}/{sourceCriteria.length})</h3>
@@ -675,39 +757,65 @@ function RuleSetSetup({
   onCreated: (ruleSet: ScoringRuleSet) => Promise<void>;
   onCancel?: () => void;
 }) {
-  const [programId, setProgramId] = useState("");
+  const [applicableCohort, setApplicableCohort] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [reuseEnabled, setReuseEnabled] = useState(false);
   const [sourceRuleSets, setSourceRuleSets] = useState<ScoringRuleSet[]>([]);
+  const [systemProfiles, setSystemProfiles] = useState<CriteriaProfileOption[]>([]);
+  const [sourceKind, setSourceKind] = useState<"RULE_SET" | "SYSTEM">("SYSTEM");
+  const [systemProfile, setSystemProfile] = useState<CriteriaProfileDetail | null>(null);
   const [sourceVersions, setSourceVersions] = useState<RuleSetVersion[]>([]);
   const [sourceCriteria, setSourceCriteria] = useState<EvaluationCriterion[]>([]);
   const [sourceRuleSetId, setSourceRuleSetId] = useState("");
   const [sourceVersionId, setSourceVersionId] = useState("");
   const [selectedCriterionIds, setSelectedCriterionIds] = useState<string[]>([]);
   const [loadingSources, setLoadingSources] = useState(false);
+  const [sourcesLoaded, setSourcesLoaded] = useState(false);
 
   useEffect(() => {
-    if (!reuseEnabled || sourceRuleSets.length) return;
+    if (!reuseEnabled || sourcesLoaded) return;
     setLoadingSources(true);
-    listRuleSets()
-      .then((items) => {
-        setSourceRuleSets(items);
-        setSourceRuleSetId(items[0]?.id ?? "");
+    Promise.all([listRuleSets(), getCriteriaProfiles()])
+      .then(([ruleSets, profiles]) => {
+        const validProfiles = profiles.filter((profile) => profile.validationStatus === "VALID");
+        setSourceRuleSets(ruleSets);
+        setSystemProfiles(validProfiles);
+        if (validProfiles[0]) {
+          setSourceKind("SYSTEM");
+          setSourceRuleSetId(validProfiles[0].id);
+        } else {
+          setSourceKind("RULE_SET");
+          setSourceRuleSetId(ruleSets[0]?.id ?? "");
+        }
       })
       .catch((cause) => setError(scoringErrorMessage(cause)))
-      .finally(() => setLoadingSources(false));
-  }, [reuseEnabled, sourceRuleSets.length]);
+      .finally(() => {
+        setSourcesLoaded(true);
+        setLoadingSources(false);
+      });
+  }, [reuseEnabled, sourcesLoaded]);
 
   useEffect(() => {
     setSourceVersions([]);
     setSourceVersionId("");
     setSourceCriteria([]);
     setSelectedCriterionIds([]);
+    setSystemProfile(null);
     if (!reuseEnabled || !sourceRuleSetId) return;
     setLoadingSources(true);
+    if (sourceKind === "SYSTEM") {
+      getCriteriaProfile(sourceRuleSetId)
+        .then((profile) => {
+          setSystemProfile(profile);
+          setSourceCriteria(profile.items.map(toSystemTemplateCriterion));
+        })
+        .catch((cause) => setError(getApiErrorMessage(cause)))
+        .finally(() => setLoadingSources(false));
+      return;
+    }
     listVersions(sourceRuleSetId)
       .then((items) => {
         setSourceVersions(items);
@@ -715,18 +823,18 @@ function RuleSetSetup({
       })
       .catch((cause) => setError(scoringErrorMessage(cause)))
       .finally(() => setLoadingSources(false));
-  }, [reuseEnabled, sourceRuleSetId]);
+  }, [reuseEnabled, sourceKind, sourceRuleSetId]);
 
   useEffect(() => {
     setSourceCriteria([]);
     setSelectedCriterionIds([]);
-    if (!reuseEnabled || !sourceVersionId) return;
+    if (!reuseEnabled || sourceKind === "SYSTEM" || !sourceVersionId) return;
     setLoadingSources(true);
     listCriteria(sourceVersionId)
       .then(setSourceCriteria)
       .catch((cause) => setError(scoringErrorMessage(cause)))
       .finally(() => setLoadingSources(false));
-  }, [reuseEnabled, sourceVersionId]);
+  }, [reuseEnabled, sourceKind, sourceVersionId]);
 
   const allSourceCriteriaSelected =
     sourceCriteria.length > 0 &&
@@ -740,10 +848,15 @@ function RuleSetSetup({
         setError(null);
         try {
           const ruleSet = await createRuleSet({
-            programId,
+            programId: `K${applicableCohort}`,
             name,
             description,
-            reuseCriterionIds: reuseEnabled ? selectedCriterionIds : [],
+            reuseCriterionIds:
+              reuseEnabled && sourceKind === "RULE_SET" ? selectedCriterionIds : [],
+            systemCriteriaProfileId:
+              reuseEnabled && sourceKind === "SYSTEM" ? sourceRuleSetId : undefined,
+            systemCriterionCodes:
+              reuseEnabled && sourceKind === "SYSTEM" ? selectedCriterionIds : undefined,
           });
           await onCreated(ruleSet);
         } catch (cause) {
@@ -757,8 +870,33 @@ function RuleSetSetup({
       <h2 className="text-lg font-semibold">Khởi tạo bộ tiêu chí</h2>
       <p className="mt-1 text-sm text-[#434651]">Tạo bộ quy tắc đầu tiên cho chương trình thuộc phạm vi của bạn.</p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <label><span className="mb-1.5 block text-[12px] font-semibold">MÃ CHƯƠNG TRÌNH *</span><input required value={programId} onChange={(event) => setProgramId(event.target.value.toUpperCase().replace(/[^A-Z0-9_.:-]/g, ""))} className={fieldClass} /></label>
-        <label><span className="mb-1.5 block text-[12px] font-semibold">TÊN BỘ TIÊU CHÍ *</span><input required value={name} onChange={(event) => setName(event.target.value)} className={fieldClass} /></label>
+        <label>
+          <span className="mb-1.5 block text-[12px] font-semibold">TÊN DỰ KIẾN <span className="text-[#ba1a1a]">*</span></span>
+          <input
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Bộ tiêu chí cho KSTN K18"
+            className={fieldClass}
+          />
+        </label>
+        <label>
+          <span className="mb-1.5 block text-[12px] font-semibold">KHÓA ÁP DỤNG <span className="text-[#ba1a1a]">*</span></span>
+          <span className="flex h-10 overflow-hidden rounded-lg border border-[#c4c6d2] bg-white focus-within:border-[#002b6b] focus-within:ring-3 focus-within:ring-[#395ca5]/20">
+            <span aria-hidden="true" className="flex items-center border-r border-[#c4c6d2] bg-[#f7f9fc] px-3 text-sm font-semibold text-[#002b6b]">K</span>
+            <input
+              required
+              value={applicableCohort}
+              onChange={(event) => setApplicableCohort(event.target.value.replace(/\D/g, ""))}
+              inputMode="numeric"
+              pattern="[0-9]+"
+              placeholder="18"
+              aria-label="Số khóa áp dụng"
+              className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none"
+            />
+          </span>
+          <span className="mt-1 block text-xs text-[#747782]">Nhập số khóa, ví dụ 18 tương ứng K18.</span>
+        </label>
         <label className="sm:col-span-2"><span className="mb-1.5 block text-[12px] font-semibold">MÔ TẢ</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} className={`${fieldClass} h-auto py-2`} /></label>
       </div>
       {error && <p role="alert" className="mt-3 text-sm text-[#ba1a1a]">{error}</p>}
@@ -788,7 +926,7 @@ function RuleSetSetup({
           <span>
             <span className="block text-sm font-semibold text-[#002b6b]">Dùng lại các tiêu chí cũ</span>
             <span className="mt-1 block text-[13px] text-[#434651]">
-              Tùy chọn. Chọn các tiêu chí đã có để sao chép vào bộ mới trước khi tiếp tục chỉnh sửa.
+              Tùy chọn. Chọn tiêu chí của bạn hoặc mẫu hệ thống để sao chép vào bộ mới trước khi tiếp tục chỉnh sửa.
             </span>
           </span>
         </label>
@@ -798,21 +936,53 @@ function RuleSetSetup({
             <div className="grid gap-4 sm:grid-cols-2">
               <label>
                 <span className="mb-1.5 block text-[12px] font-semibold">BỘ TIÊU CHÍ NGUỒN</span>
-                <select value={sourceRuleSetId} onChange={(event) => setSourceRuleSetId(event.target.value)} className={fieldClass}>
-                  {sourceRuleSets.map((ruleSet) => (
-                    <option key={ruleSet.id} value={ruleSet.id}>{ruleSet.name} · {ruleSet.programId}</option>
-                  ))}
+                <select
+                  value={sourceRuleSetId ? `${sourceKind}:${sourceRuleSetId}` : ""}
+                  onChange={(event) => {
+                    const [kind, id] = event.target.value.split(":", 2);
+                    setSourceKind(kind === "SYSTEM" ? "SYSTEM" : "RULE_SET");
+                    setSourceRuleSetId(id ?? "");
+                  }}
+                  className={fieldClass}
+                >
+                  <option value="">Chọn bộ tiêu chí nguồn</option>
+                  {systemProfiles.length ? (
+                    <optgroup label="Mẫu hệ thống">
+                      {systemProfiles.map((profile) => (
+                        <option key={profile.id} value={`SYSTEM:${profile.id}`}>
+                          {profile.title} · Năm {profile.universityYear}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
+                  {sourceRuleSets.length ? (
+                    <optgroup label="Bộ tiêu chí của bạn">
+                      {sourceRuleSets.map((ruleSet) => (
+                        <option key={ruleSet.id} value={`RULE_SET:${ruleSet.id}`}>
+                          {ruleSet.name} · {ruleSet.programId}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
                 </select>
               </label>
               <label>
                 <span className="mb-1.5 block text-[12px] font-semibold">PHIÊN BẢN NGUỒN</span>
-                <select value={sourceVersionId} onChange={(event) => setSourceVersionId(event.target.value)} className={fieldClass}>
-                  {sourceVersions.map((version) => (
-                    <option key={version.id} value={version.id}>
-                      Phiên bản {version.versionNumber} · {version.status === "PUBLISHED" ? "Đã công bố" : "Bản nháp"}
+                {sourceKind === "SYSTEM" ? (
+                  <select value={systemProfile?.versionCode ?? ""} disabled className={fieldClass}>
+                    <option value={systemProfile?.versionCode ?? ""}>
+                      {systemProfile ? `Phiên bản ${systemProfile.versionCode} · Hệ thống` : "Chọn bộ tiêu chí nguồn"}
                     </option>
-                  ))}
-                </select>
+                  </select>
+                ) : (
+                  <select value={sourceVersionId} onChange={(event) => setSourceVersionId(event.target.value)} className={fieldClass}>
+                    {sourceVersions.map((version) => (
+                      <option key={version.id} value={version.id}>
+                        Phiên bản {version.versionNumber} · {version.status === "PUBLISHED" ? "Đã công bố" : "Bản nháp"}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </label>
             </div>
 
@@ -856,9 +1026,15 @@ function RuleSetSetup({
                       />
                       <span>
                         <span className="block text-sm font-semibold">{criterion.code} · {criterion.name}</span>
-                        <span className="mt-1 block text-[12px] text-[#434651]">
-                          {criterion.rules.length} quy tắc · Điểm tối đa {criterion.maxScore}
-                        </span>
+                        {sourceKind === "SYSTEM" ? (
+                          <span className="mt-1 block text-[12px] text-[#434651]">
+                            {systemProfile?.items.find((item) => item.code === criterion.code)?.condition}
+                          </span>
+                        ) : (
+                          <span className="mt-1 block text-[12px] text-[#434651]">
+                            {criterion.rules.length} quy tắc · Điểm tối đa {criterion.maxScore}
+                          </span>
+                        )}
                       </span>
                     </label>
                   );
@@ -920,30 +1096,14 @@ function EvaluationCriteriaManagerList({
   onManage: (ruleSetId: string) => void;
   onReuse: (ruleSetId: string) => void;
 }) {
-  const [ruleSets, setRuleSets] = useState<ScoringRuleSet[]>([]);
-  const [sampleProfiles, setSampleProfiles] = useState<CriteriaProfileOption[]>([]);
   const [selectedSampleId, setSelectedSampleId] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const [managedRuleSets, profiles] = await Promise.all([
-        listRuleSets(),
-        getCriteriaProfiles(),
-      ]);
-      setRuleSets(managedRuleSets);
-      setSampleProfiles(profiles);
-    } catch (cause) {
-      setError(scoringErrorMessage(cause));
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => void load(), [load]);
+  const ruleSetsQuery = useQuery(ruleSetsQueryOptions());
+  const sampleProfilesQuery = useQuery(criteriaProfilesQueryOptions());
+  const ruleSets = ruleSetsQuery.data ?? [];
+  const sampleProfiles = sampleProfilesQuery.data ?? [];
+  const isLoading = ruleSetsQuery.isPending || sampleProfilesQuery.isPending;
+  const queryError = ruleSetsQuery.error ?? sampleProfilesQuery.error;
+  const error = queryError ? scoringErrorMessage(queryError) : null;
 
   return (
     <Page>
@@ -975,7 +1135,17 @@ function EvaluationCriteriaManagerList({
             <AlertTriangle aria-hidden="true" className="size-5 shrink-0" />
             {error}
           </span>
-          <Button type="button" variant="outline" onClick={() => void load()} className="h-9 bg-white">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              void Promise.all([
+                ruleSetsQuery.refetch(),
+                sampleProfilesQuery.refetch(),
+              ])
+            }
+            className="h-9 bg-white"
+          >
             <RefreshCw aria-hidden="true" />
             Thử lại
           </Button>
@@ -1105,22 +1275,13 @@ function EvaluationCriteriaReadOnlyView({
   canCreate: boolean;
   onCreate: () => void;
 }) {
-  const [profiles, setProfiles] = useState<CriteriaProfileOption[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadProfiles = useCallback(() => {
-    setIsLoading(true);
-    setError(null);
-
-    getCriteriaProfiles()
-      .then(setProfiles)
-      .catch((requestError: unknown) => setError(getApiErrorMessage(requestError)))
-      .finally(() => setIsLoading(false));
-  }, []);
-
-  useEffect(loadProfiles, [loadProfiles]);
+  const profilesQuery = useQuery(criteriaProfilesQueryOptions());
+  const profiles = profilesQuery.data ?? [];
+  const isLoading = profilesQuery.isPending;
+  const error = profilesQuery.error
+    ? getApiErrorMessage(profilesQuery.error)
+    : null;
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pl-16 lg:pb-8">
@@ -1170,7 +1331,7 @@ function EvaluationCriteriaReadOnlyView({
             <Button
               type="button"
               variant="outline"
-              onClick={loadProfiles}
+              onClick={() => void profilesQuery.refetch()}
               className="h-9 border-[#ba1a1a]/40 bg-white"
             >
               <RefreshCw aria-hidden="true" className="size-4" />

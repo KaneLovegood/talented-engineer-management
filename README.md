@@ -48,7 +48,6 @@ Trong `backend/.env`, cấu hình tối thiểu:
 
 - `MONGODB_URI` và `MONGODB_DATABASE` cho MongoDB.
 - `JWT_ACCESS_SECRET` và `JWT_REFRESH_SECRET` bằng hai giá trị ngẫu nhiên, khác nhau, dài tối thiểu 32 ký tự.
-- Các biến Supabase phù hợp với môi trường của bạn, đặc biệt `SUPABASE_SECRET_KEY` khi cần seed dữ liệu Supabase.
 
 MongoDB phải chạy và truy cập được theo `MONGODB_URI` trước khi khởi động backend. Không commit các file `.env` hoặc khóa bí mật.
 
@@ -72,15 +71,14 @@ Sau đó truy cập frontend tại `http://localhost:4000`. Frontend mặc đị
 
 ## Seed dữ liệu tùy chọn
 
-Chỉ seed khi bạn cần dữ liệu phát triển. Các lệnh này ghi dữ liệu vào database đang cấu hình:
+Chỉ seed khi bạn cần dữ liệu phát triển. Lệnh này ghi dữ liệu mẫu vào MongoDB đang cấu hình:
 
 ```bash
 cd backend
-pnpm seed:demo-users
 pnpm seed:kstn-demo
 ```
 
-`seed:kstn-demo` cần MongoDB và cấu hình Supabase hợp lệ. Đọc kỹ `backend/.env.example` trước khi chạy.
+`seed:kstn-demo` không chạy trong `NODE_ENV=production`. Lệnh có tính lặp lại an toàn cho dữ liệu mẫu và dọn các collection cũ không còn dùng: `batch_scoring_rules`, `application_snapshots`, `scoring_audits`, `scoring_rule_versions`.
 
 ## Làm việc với NestJS reference
 

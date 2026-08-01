@@ -2,6 +2,7 @@ import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsInt,
   IsMongoId,
@@ -59,6 +60,13 @@ export class CreateProgramDto {
   @ArrayMaxSize(10)
   @IsMongoId({ each: true })
   criteriaProfileIds!: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ArrayUnique()
+  @IsString({ each: true })
+  scoringRuleSetVersionIds?: string[];
 
   @Transform(trim)
   @IsOptional()

@@ -2,13 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 
+import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import {
   CriteriaProfileDocument,
   CriteriaProfileEntity,
 } from './schemas/criteria-profile.schema';
 import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
 import { MajorDocument, MajorEntity } from './schemas/major.schema';
-import { ProgramAuditDocument, ProgramAuditEntity } from './schemas/program-audit.schema';
 import {
   ProgramVersionDocument,
   ProgramVersionEntity,
@@ -18,6 +18,14 @@ import {
   ProgramEntity,
   type ProgramStatus,
 } from './schemas/program.schema';
+import {
+  ScoringRuleSetDocument,
+  ScoringRuleSetEntity,
+} from '../scoring/schemas/scoring-rule-set.schema';
+import {
+  ScoringRuleSetVersionDocument,
+  ScoringRuleSetVersionEntity,
+} from '../scoring/schemas/scoring-rule-set-version.schema';
 
 export interface CreateProgramPersistenceInput {
   actorRole: string;
@@ -30,6 +38,7 @@ export interface CreateProgramPersistenceInput {
   facultyCode: string;
   majorCode: string;
   name: string;
+  scoringRuleSetVersionIds: string[];
   totalKstnYears: number;
 }
 
@@ -51,12 +60,16 @@ export class ProgramsRepository {
     private readonly facultyModel: Model<FacultyDocument>,
     @InjectModel(MajorEntity.name)
     private readonly majorModel: Model<MajorDocument>,
-    @InjectModel(ProgramAuditEntity.name)
-    private readonly auditModel: Model<ProgramAuditDocument>,
+    @InjectModel(AuditLogEntity.name)
+    private readonly auditModel: Model<AuditLogDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
     @InjectModel(ProgramVersionEntity.name)
     private readonly programVersionModel: Model<ProgramVersionDocument>,
+    @InjectModel(ScoringRuleSetEntity.name)
+    private readonly scoringRuleSetModel: Model<ScoringRuleSetDocument>,
+    @InjectModel(ScoringRuleSetVersionEntity.name)
+    private readonly scoringRuleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
   ) {}
 
   findActiveFaculties(codes?: string[]): Promise<FacultyDocument[]> {
@@ -103,6 +116,37 @@ export class ProgramsRepository {
       .exec();
   }
 
+  async findPublishedScoringRuleSetVersionsByOwner(userId: string) {
+    const ruleSets = await this.scoringRuleSetModel
+      .find({ ownerMajorHeadId: userId })
+      .select({ _id: 1, description: 1, name: 1, programId: 1 })
+      .lean()
+      .exec();
+    if (!ruleSets.length) return [];
+
+    const ruleSetById = new Map(ruleSets.map((ruleSet) => [ruleSet._id, ruleSet]));
+    const versions = await this.scoringRuleSetVersionModel
+      .find({
+        scoringRuleSetId: { $in: ruleSets.map((ruleSet) => ruleSet._id) },
+        status: 'PUBLISHED',
+      })
+      .sort({ publishedAt: -1, versionNumber: -1 })
+      .lean()
+      .exec();
+
+    return versions.flatMap((version) => {
+      const ruleSet = ruleSetById.get(version.scoringRuleSetId);
+      if (!ruleSet) return [];
+      return [{
+        description: ruleSet.description,
+        id: version._id,
+        name: ruleSet.name,
+        programId: ruleSet.programId,
+        versionNumber: version.versionNumber,
+      }];
+    });
+  }
+
   findPrograms(filter: ProgramScopeFilter): Promise<ProgramDocument[]> {
     return this.programModel.find(filter).sort({ createdAt: -1 }).exec();
   }
@@ -145,6 +189,7 @@ export class ProgramsRepository {
                 (id) => new Types.ObjectId(id),
               ),
               programId: program._id,
+              scoringRuleSetVersionIds: input.scoringRuleSetVersionIds,
               status: 'DRAFT',
               totalKstnYears: input.totalKstnYears,
               versionCode: '1.0',
@@ -167,6 +212,7 @@ export class ProgramsRepository {
                 facultyCode: program.facultyCode,
                 majorCode: program.majorCode,
                 status: program.status,
+                scoringRuleSetVersionIds: input.scoringRuleSetVersionIds,
                 versionCode: version.versionCode,
               },
               entityId: program._id.toString(),

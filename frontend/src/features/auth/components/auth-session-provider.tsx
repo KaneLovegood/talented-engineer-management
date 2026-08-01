@@ -2,56 +2,37 @@
 
 import { LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
-import {
-  createContext,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import type { AuthUser } from "../auth.types";
 import {
-  type AuthSessionSnapshot,
   getApiErrorMessage,
   getAuthSessionSnapshot,
   getCurrentUser,
   subscribeToAuthSession,
 } from "../auth-api";
+import { useAuthSessionStore } from "../auth-session-store";
 
 interface AuthSessionContextValue {
   user: AuthUser;
 }
 
-const AuthSessionContext = createContext<AuthSessionContextValue | null>(null);
-
 export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const [snapshot, setSnapshot] = useState<AuthSessionSnapshot>(
-    getAuthSessionSnapshot,
-  );
+  const status = useAuthSessionStore((state) => state.status);
   const [initializationError, setInitializationError] = useState<string | null>(
     null,
   );
 
-  useEffect(
-    () =>
-      subscribeToAuthSession((nextSnapshot) => {
-        setSnapshot(nextSnapshot);
-
-        if (nextSnapshot.status === "authenticated") {
-          setInitializationError(null);
-        }
-      }),
-    [],
-  );
+  useEffect(() => subscribeToAuthSession(() => undefined), []);
 
   useEffect(() => {
-    if (snapshot.status === "authenticated") {
+    if (status === "authenticated") {
+      setInitializationError(null);
       return;
     }
 
-    if (snapshot.status === "unauthenticated") {
+    if (status === "unauthenticated") {
       router.replace("/?redirect=/dashboard");
       return;
     }
@@ -73,9 +54,9 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     return () => {
       isActive = false;
     };
-  }, [router, snapshot.status]);
+  }, [router, status]);
 
-  if (snapshot.status !== "authenticated") {
+  if (status !== "authenticated") {
     return (
       <div
         role="status"
@@ -87,19 +68,15 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  return (
-    <AuthSessionContext.Provider value={{ user: snapshot.user }}>
-      {children}
-    </AuthSessionContext.Provider>
-  );
+  return children;
 }
 
 export function useAuthSession(): AuthSessionContextValue {
-  const context = useContext(AuthSessionContext);
+  const user = useAuthSessionStore((state) => state.user);
 
-  if (!context) {
+  if (!user) {
     throw new Error("useAuthSession must be used inside AuthSessionProvider.");
   }
 
-  return context;
+  return { user };
 }

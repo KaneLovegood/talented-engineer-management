@@ -18,6 +18,13 @@ export function validateCriterion(input: CriterionInput): RuleValidationIssue[] 
   const numericGroups = new Map<string, Array<{ index: number; rule: ScoringRuleInput }>>();
   const categoryKeys = new Map<string, number>();
   input.rules.forEach((rule, index) => {
+    if (!/^[A-Z][A-Z0-9_]*$/.test(rule.metricCode.trim().toUpperCase())) {
+      issues.push({
+        ruleIndexes: [index],
+        type: "INVALID",
+        message: `Dữ liệu đầu vào ở mức ${index + 1} phải bắt đầu bằng chữ và chỉ gồm chữ, số hoặc dấu gạch dưới.`,
+      });
+    }
     if (!Number.isFinite(rule.convertedScore) || rule.convertedScore < 0 || rule.convertedScore > input.maxScore) {
       issues.push({ ruleIndexes: [index], type: "INVALID", message: `Điểm dòng ${index + 1} phải từ 0 đến ${input.maxScore}.` });
     }

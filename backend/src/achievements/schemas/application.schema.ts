@@ -33,8 +33,41 @@ export class ApplicationEntity {
   @Prop({ default: '0', type: SchemaTypes.Decimal128 })
   totalScore!: Types.Decimal128;
 
+  @Prop({ default: null, min: 1, type: Number })
+  rank!: number | null;
+
+  @Prop({
+    default: 'PENDING',
+    enum: [
+      'PENDING',
+      'NEEDS_SUPPLEMENT',
+      'ADMITTED',
+      'WAITLISTED',
+      'NOT_ADMITTED',
+      'DISQUALIFIED',
+      'PROMOTED',
+      'RETAINED',
+      'REMOVED',
+      'COMPLETED',
+    ],
+    type: String,
+  })
+  result!: string;
+
+  @Prop({ default: {}, type: Object })
+  studentProfileSnapshot!: Record<string, unknown>;
+
+  @Prop({ default: null, type: String })
+  scoringRuleSetVersionId!: string | null;
+
+  @Prop({ default: [], type: [Object] })
+  scoreBreakdown!: Record<string, unknown>[];
+
   @Prop({ default: null, type: Date })
   submittedAt!: Date | null;
+
+  @Prop({ default: null, type: Date })
+  publishedAt!: Date | null;
 
   createdAt!: Date;
   updatedAt!: Date;

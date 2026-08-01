@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -9,6 +10,7 @@ import { Types, type ClientSession, type Connection, type Model } from 'mongoose
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
+import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
 import { CriterionDto } from './dto/criterion.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import type {
@@ -22,7 +24,6 @@ import {
   EvaluationCriterionEntity,
   type EvaluationCriterionDocument,
 } from './schemas/evaluation-criterion.schema';
-import { ScoringAuditEntity, type ScoringAuditDocument } from './schemas/scoring-audit.schema';
 import {
   ScoringRuleSetEntity,
   type ScoringRuleSetDocument,
@@ -32,6 +33,10 @@ import {
   type ScoringRuleSetVersionDocument,
 } from './schemas/scoring-rule-set-version.schema';
 import { ScoringRuleEntity, type ScoringRuleDocument } from './schemas/scoring-rule.schema';
+import {
+  CriteriaProfileEntity,
+  type CriteriaProfileDocument,
+} from '../programs/schemas/criteria-profile.schema';
 
 @Injectable()
 export class ScoringService {
@@ -45,8 +50,10 @@ export class ScoringService {
     private readonly criterionModel: Model<EvaluationCriterionDocument>,
     @InjectModel(ScoringRuleEntity.name)
     private readonly ruleModel: Model<ScoringRuleDocument>,
-    @InjectModel(ScoringAuditEntity.name)
-    private readonly auditModel: Model<ScoringAuditDocument>,
+    @InjectModel(AuditLogEntity.name)
+    private readonly auditModel: Model<AuditLogDocument>,
+    @InjectModel(CriteriaProfileEntity.name)
+    private readonly criteriaProfileModel: Model<CriteriaProfileDocument>,
     private readonly validator: ScoringValidatorService,
   ) {}
 
@@ -84,6 +91,12 @@ export class ScoringService {
   async createRuleSet(user: AuthUser, dto: CreateRuleSetDto): Promise<ScoringRuleSetResponse> {
     this.assertCriteriaManager(user);
     const reuseCriterionIds = dto.reuseCriterionIds ?? [];
+    const systemCriterionCodes = dto.systemCriterionCodes ?? [];
+    if (reuseCriterionIds.length && dto.systemCriteriaProfileId) {
+      throw new BadRequestException(
+        'Chỉ được chọn một nguồn tiêu chí: bộ tiêu chí cá nhân hoặc mẫu hệ thống.',
+      );
+    }
     const sourceCriteria = reuseCriterionIds.length
       ? await this.criterionModel.find({ _id: { $in: reuseCriterionIds } }).lean().exec()
       : [];
@@ -102,6 +115,22 @@ export class ScoringService {
     for (const criterion of sourceCriteria) {
       await this.requireOwnedVersion(user, criterion.scoringRuleSetVersionId);
     }
+    const systemProfile = dto.systemCriteriaProfileId
+      ? await this.criteriaProfileModel
+        .findOne({
+          _id: dto.systemCriteriaProfileId,
+          isActive: true,
+          validationStatus: 'VALID',
+        })
+        .lean()
+        .exec()
+      : null;
+    if (dto.systemCriteriaProfileId && !systemProfile) {
+      throw new NotFoundException('Mẫu tiêu chí hệ thống không còn khả dụng.');
+    }
+    const systemItems = systemProfile
+      ? this.resolveSystemCriteria(systemProfile, systemCriterionCodes)
+      : [];
     const sourceRules = reuseCriterionIds.length
       ? await this.ruleModel
         .find({ evaluationCriterionId: { $in: reuseCriterionIds } })
@@ -163,12 +192,31 @@ export class ScoringService {
             );
           }
         }
+        for (const systemItem of systemItems) {
+          await this.criterionModel.create(
+            [{
+              _id: uuidv7(),
+              scoringRuleSetVersionId: versionId,
+              code: systemItem.code,
+              name: systemItem.name,
+              description: this.systemCriterionDescription(systemItem),
+              maxScore: Types.Decimal128.fromString('0'),
+              weight: Types.Decimal128.fromString('1'),
+              fallbackScore: Types.Decimal128.fromString('0'),
+            }],
+            { session },
+          );
+        }
         await this.createAudit(
-          user.id,
+          user,
           'CREATE',
           'ScoringRuleSet',
           ruleSetId,
-          { reusedCriterionIds: reuseCriterionIds },
+          {
+            reusedCriterionIds: reuseCriterionIds,
+            systemCriteriaProfileId: dto.systemCriteriaProfileId ?? null,
+            systemCriterionCodes,
+          },
           session,
         );
       });
@@ -260,7 +308,7 @@ export class ScoringService {
           }
         }
         await this.createAudit(
-          user.id,
+          user,
           'CLONE',
           'ScoringRuleSetVersion',
           newVersionId,
@@ -321,7 +369,7 @@ export class ScoringService {
         );
         await this.insertRules(criterionId, dto, session);
         await this.touchVersion(version._id, session);
-        await this.createAudit(user.id, 'CREATE', 'EvaluationCriterion', criterionId, {}, session);
+        await this.createAudit(user, 'CREATE', 'EvaluationCriterion', criterionId, {}, session);
       });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {
@@ -411,7 +459,7 @@ export class ScoringService {
         }
         await this.touchVersion(targetVersionId, session);
         await this.createAudit(
-          user.id,
+          user,
           'COPY',
           'ScoringRuleSetVersion',
           targetVersionId,
@@ -451,7 +499,7 @@ export class ScoringService {
         await this.ruleModel.deleteMany({ evaluationCriterionId: criterionId }, { session });
         await this.insertRules(criterionId, dto, session);
         await this.touchVersion(criterion.scoringRuleSetVersionId, session);
-        await this.createAudit(user.id, 'UPDATE', 'EvaluationCriterion', criterionId, {}, session);
+        await this.createAudit(user, 'UPDATE', 'EvaluationCriterion', criterionId, {}, session);
       });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {
@@ -474,7 +522,7 @@ export class ScoringService {
         await this.ruleModel.deleteMany({ evaluationCriterionId: criterionId }, { session });
         await this.criterionModel.deleteOne({ _id: criterionId }, { session });
         await this.touchVersion(criterion.scoringRuleSetVersionId, session);
-        await this.createAudit(user.id, 'DELETE', 'EvaluationCriterion', criterionId, {}, session);
+        await this.createAudit(user, 'DELETE', 'EvaluationCriterion', criterionId, {}, session);
       });
     } finally {
       await session.endSession();
@@ -522,7 +570,7 @@ export class ScoringService {
         if (result.modifiedCount !== 1) {
           throw new ConflictException('Phiên bản vừa được công bố hoặc thay đổi bởi người khác.');
         }
-        await this.createAudit(user.id, 'PUBLISH', 'ScoringRuleSetVersion', versionId, {}, session);
+        await this.createAudit(user, 'PUBLISH', 'ScoringRuleSetVersion', versionId, {}, session);
       });
     } finally {
       await session.endSession();
@@ -592,6 +640,29 @@ export class ScoringService {
     };
   }
 
+  private resolveSystemCriteria(
+    profile: Pick<CriteriaProfileDocument, 'items'>,
+    requestedCodes: string[],
+  ) {
+    const itemsByCode = new Map(profile.items.map((item) => [item.code, item]));
+    const selectedItems = requestedCodes.map((code) => itemsByCode.get(code.trim().toUpperCase()));
+    if (selectedItems.some((item) => !item)) {
+      throw new NotFoundException('Một hoặc nhiều tiêu chí hệ thống không còn khả dụng.');
+    }
+    return selectedItems as NonNullable<(typeof selectedItems)[number]>[];
+  }
+
+  private systemCriterionDescription(
+    item: CriteriaProfileDocument['items'][number],
+  ): string {
+    return [
+      `Mẫu hệ thống. Điều kiện: ${item.condition}`,
+      `Điểm nguồn: ${item.pointsDescription}`,
+      `Minh chứng: ${item.evidence}`,
+      'Cần cấu hình điểm tối đa và quy tắc trước khi công bố.',
+    ].join(' ');
+  }
+
   private async insertRules(
     criterionId: string,
     dto: CriterionDto,
@@ -622,7 +693,7 @@ export class ScoringService {
   }
 
   private async createAudit(
-    actorId: string,
+    actor: AuthUser,
     action: string,
     entityType: string,
     entityId: string,
@@ -630,7 +701,15 @@ export class ScoringService {
     session: ClientSession,
   ): Promise<void> {
     await this.auditModel.create(
-      [{ _id: uuidv7(), actorId, action, entityType, entityId, details }],
+      [{
+        _id: uuidv7(),
+        actorUserId: actor.id,
+        actorRole: actor.roleCodes[0],
+        action,
+        entityType,
+        entityId,
+        metadata: details,
+      }],
       { session },
     );
   }

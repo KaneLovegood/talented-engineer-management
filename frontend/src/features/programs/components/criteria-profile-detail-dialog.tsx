@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   BookOpenCheck,
@@ -8,12 +9,11 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage } from "@/features/auth/auth-api";
-import { getCriteriaProfile } from "@/features/programs/programs-api";
-import type { CriteriaProfileDetail } from "@/features/programs/programs.types";
+import { criteriaProfileQueryOptions } from "@/features/programs/programs.queries";
 
 export function CriteriaProfileDetailDialog({
   criteriaProfileId,
@@ -23,20 +23,12 @@ export function CriteriaProfileDetailDialog({
   onClose: () => void;
 }) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const [profile, setProfile] = useState<CriteriaProfileDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const loadProfile = useCallback(() => {
-    setIsLoading(true);
-    setError(null);
-    getCriteriaProfile(criteriaProfileId)
-      .then(setProfile)
-      .catch((requestError: unknown) => setError(getApiErrorMessage(requestError)))
-      .finally(() => setIsLoading(false));
-  }, [criteriaProfileId]);
-
-  useEffect(loadProfile, [loadProfile]);
+  const profileQuery = useQuery(criteriaProfileQueryOptions(criteriaProfileId));
+  const profile = profileQuery.data ?? null;
+  const error = profileQuery.error
+    ? getApiErrorMessage(profileQuery.error)
+    : null;
+  const isLoading = profileQuery.isPending;
 
   useEffect(() => {
     closeButtonRef.current?.focus();
@@ -108,7 +100,7 @@ export function CriteriaProfileDetailDialog({
               <Button
                 type="button"
                 variant="outline"
-                onClick={loadProfile}
+                onClick={() => void profileQuery.refetch()}
                 className="mt-4 h-10 border-[#c4c6d2]"
               >
                 <RefreshCw aria-hidden="true" className="size-4" />
