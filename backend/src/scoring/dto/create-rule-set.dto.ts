@@ -13,7 +13,9 @@ import {
 
 export class CreateRuleSetDto {
   @IsString()
-  @Matches(/^[A-Za-z0-9][A-Za-z0-9_.:-]*$/)
+  @Matches(/^K\d+$/, {
+    message: 'Khóa áp dụng phải có dạng K theo sau bởi chữ số, ví dụ K18.',
+  })
   @MaxLength(100)
   programId!: string;
 

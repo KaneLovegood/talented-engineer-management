@@ -1,5 +1,6 @@
 "use client";
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   Check,
@@ -8,23 +9,77 @@ import {
   Save,
   Send,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useReducer, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
 import {
-  getActiveApplication,
-  getActiveCycle,
   getAchievementErrorMessage,
   saveApplicationDraft,
   submitActiveApplication,
 } from "../achievements-api";
+import {
+  achievementQueryKeys,
+  activeApplicationQueryOptions,
+  activeCycleQueryOptions,
+} from "../achievements.queries";
 import type {
-  ActiveCycle,
   StudentAchievement,
   StudentApplication,
 } from "../achievement.types";
 import { AchievementSelector } from "./achievement-selector";
+
+interface ApplicationScreenState {
+  initialized: boolean;
+  message: { error: boolean; text: string } | null;
+  selections: Record<string, string[]>;
+  step: number;
+}
+
+type ApplicationScreenAction =
+  | { application: StudentApplication; type: "initialize" }
+  | { criterionCode: string; ids: string[]; type: "select" }
+  | { message: ApplicationScreenState["message"]; type: "message" }
+  | { step: number; type: "step" };
+
+const initialScreenState: ApplicationScreenState = {
+  initialized: false,
+  message: null,
+  selections: {},
+  step: 1,
+};
+
+function applicationScreenReducer(
+  state: ApplicationScreenState,
+  action: ApplicationScreenAction,
+): ApplicationScreenState {
+  switch (action.type) {
+    case "initialize":
+      return {
+        ...state,
+        initialized: true,
+        selections: Object.fromEntries(
+          action.application.selections.map((item) => [
+            item.criterionCode,
+            item.achievementIds,
+          ]),
+        ),
+        step: action.application.status === "DRAFT" ? 1 : 3,
+      };
+    case "message":
+      return { ...state, message: action.message };
+    case "select":
+      return {
+        ...state,
+        selections: {
+          ...state.selections,
+          [action.criterionCode]: action.ids,
+        },
+      };
+    case "step":
+      return { ...state, step: Math.max(1, Math.min(3, action.step)) };
+  }
+}
 
 export function StudentApplicationStepper({
   achievements,
@@ -33,37 +88,47 @@ export function StudentApplicationStepper({
   achievements: StudentAchievement[];
   onApplicationChanged: () => Promise<void>;
 }) {
-  const [cycle, setCycle] = useState<ActiveCycle | null>(null);
-  const [application, setApplication] = useState<StudentApplication | null>(null);
-  const [selections, setSelections] = useState<Record<string, string[]>>({});
-  const [step, setStep] = useState(1);
-  const [now, setNow] = useState(() => Date.now());
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ error: boolean; text: string } | null>(
-    null,
+  const queryClient = useQueryClient();
+  const cycleQuery = useQuery(activeCycleQueryOptions());
+  const applicationQuery = useQuery(activeApplicationQueryOptions());
+  const [screen, dispatch] = useReducer(
+    applicationScreenReducer,
+    initialScreenState,
   );
+  const [now, setNow] = useState(() => Date.now());
+  const cycle = cycleQuery.data ?? null;
+  const application = applicationQuery.data ?? null;
+  const { message, selections, step } = screen;
+
+  const saveDraftMutation = useMutation({
+    mutationFn: saveApplicationDraft,
+    onSuccess: (saved) => {
+      queryClient.setQueryData(
+        achievementQueryKeys.activeApplication(),
+        saved,
+      );
+    },
+  });
+  const submitMutation = useMutation({
+    mutationFn: async (
+      draft: StudentApplication["selections"],
+    ): Promise<StudentApplication> => {
+      await saveApplicationDraft(draft);
+      return submitActiveApplication();
+    },
+    onSuccess: (submittedApplication) => {
+      queryClient.setQueryData(
+        achievementQueryKeys.activeApplication(),
+        submittedApplication,
+      );
+    },
+  });
 
   useEffect(() => {
-    Promise.all([getActiveCycle(), getActiveApplication()])
-      .then(([activeCycle, activeApplication]) => {
-        setCycle(activeCycle);
-        setApplication(activeApplication);
-        setSelections(
-          Object.fromEntries(
-            activeApplication.selections.map((item) => [
-              item.criterionCode,
-              item.achievementIds,
-            ]),
-          ),
-        );
-        if (activeApplication.status !== "DRAFT") setStep(3);
-      })
-      .catch((error) =>
-        setMessage({ error: true, text: getAchievementErrorMessage(error) }),
-      )
-      .finally(() => setLoading(false));
-  }, []);
+    if (application && !screen.initialized) {
+      dispatch({ application, type: "initialize" });
+    }
+  }, [application, screen.initialized]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -71,7 +136,7 @@ export function StudentApplicationStepper({
   }, []);
 
   const expired = cycle ? now > new Date(cycle.applicationEndAt).getTime() : false;
-  const submitted = application?.status !== "DRAFT";
+  const submitted = Boolean(application && application.status !== "DRAFT");
   const readOnly = expired || submitted;
   const missingMandatory = useMemo(
     () =>
@@ -89,43 +154,56 @@ export function StudentApplicationStepper({
     .map(([criterionCode, achievementIds]) => ({ criterionCode, achievementIds }));
 
   async function saveDraft() {
-    setBusy(true);
-    setMessage(null);
+    dispatch({ message: null, type: "message" });
     try {
-      const saved = await saveApplicationDraft(payload);
-      setApplication(saved);
-      setMessage({ error: false, text: "Đã lưu hồ sơ nháp và khóa các thành tích đã chọn." });
+      await saveDraftMutation.mutateAsync(payload);
+      dispatch({
+        message: {
+          error: false,
+          text: "Đã lưu hồ sơ nháp và khóa các thành tích đã chọn.",
+        },
+        type: "message",
+      });
       await onApplicationChanged();
     } catch (error) {
-      setMessage({ error: true, text: getAchievementErrorMessage(error) });
-    } finally {
-      setBusy(false);
+      dispatch({
+        message: { error: true, text: getAchievementErrorMessage(error) },
+        type: "message",
+      });
     }
   }
 
   async function submit() {
     if (missingMandatory.length) {
-      setMessage({
-        error: true,
-        text: `Còn thiếu tiêu chí bắt buộc: ${missingMandatory.map((item) => item.name).join(", ")}.`,
+      dispatch({
+        message: {
+          error: true,
+          text: `Còn thiếu tiêu chí bắt buộc: ${missingMandatory.map((item) => item.name).join(", ")}.`,
+        },
+        type: "message",
       });
       return;
     }
-    setBusy(true);
-    setMessage(null);
+    dispatch({ message: null, type: "message" });
     try {
-      await saveApplicationDraft(payload);
-      const submittedApplication = await submitActiveApplication();
-      setApplication(submittedApplication);
-      setStep(3);
-      setMessage({ error: false, text: "Đã nộp hồ sơ xét tuyển thành công." });
+      await submitMutation.mutateAsync(payload);
+      dispatch({ step: 3, type: "step" });
+      dispatch({
+        message: { error: false, text: "Đã nộp hồ sơ xét tuyển thành công." },
+        type: "message",
+      });
       await onApplicationChanged();
     } catch (error) {
-      setMessage({ error: true, text: getAchievementErrorMessage(error) });
-    } finally {
-      setBusy(false);
+      dispatch({
+        message: { error: true, text: getAchievementErrorMessage(error) },
+        type: "message",
+      });
     }
   }
+
+  const loading = cycleQuery.isPending || applicationQuery.isPending;
+  const busy = saveDraftMutation.isPending || submitMutation.isPending;
+  const queryError = cycleQuery.error ?? applicationQuery.error;
 
   if (loading) {
     return (
@@ -140,7 +218,10 @@ export function StudentApplicationStepper({
   if (!cycle) {
     return (
       <div role="alert" className="rounded-xl border border-[#ffb4ab] bg-[#ffdad6] p-5 text-[#93000a]">
-        {message?.text ?? "Hiện chưa có đợt xét tuyển đang mở."}
+        {message?.text ??
+          (queryError
+            ? getAchievementErrorMessage(queryError)
+            : "Hiện chưa có đợt xét tuyển đang mở.")}
       </div>
     );
   }
@@ -220,7 +301,7 @@ export function StudentApplicationStepper({
                 disabled={readOnly || !criterion.requiresStudentSelection}
                 selectedIds={selections[criterion.code] ?? []}
                 onChange={(ids) =>
-                  setSelections((current) => ({ ...current, [criterion.code]: ids }))
+                  dispatch({ criterionCode: criterion.code, ids, type: "select" })
                 }
               />
             ))}
@@ -239,7 +320,7 @@ export function StudentApplicationStepper({
       </div>
 
       <footer className="mt-5 flex flex-col gap-3 border-t border-[#e0e3e6] pt-4 sm:flex-row sm:items-center">
-        <Button type="button" variant="outline" disabled={step === 1} onClick={() => setStep((current) => Math.max(1, current - 1))}>
+        <Button type="button" variant="outline" disabled={step === 1} onClick={() => dispatch({ step: step - 1, type: "step" })}>
           Quay lại
         </Button>
         {!readOnly && (
@@ -248,7 +329,7 @@ export function StudentApplicationStepper({
           </Button>
         )}
         {step < 3 ? (
-          <Button type="button" onClick={() => setStep((current) => Math.min(3, current + 1))} className={readOnly ? "sm:ml-auto" : ""}>
+          <Button type="button" onClick={() => dispatch({ step: step + 1, type: "step" })} className={readOnly ? "sm:ml-auto" : ""}>
             Tiếp tục
           </Button>
         ) : !readOnly ? (

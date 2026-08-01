@@ -7,6 +7,8 @@
 ## Scope and terminology
 
 - The source defines mandatory and priority criteria for university Year 1 and university Year 2. `universityYear` is distinct from `kstnYear`.
+- **Cohort notation (`K`)** identifies the student's entry cohort, not a university year or a KSTN-program year. The institution labels a student entering in calendar year `Y` as `K(Y - 2004)`; for example, entry year 2022 is `K18`, 2023 is `K19`, and 2024 is `K20`. A student's cohort code is immutable: a student who entered in 2022 remains `K18` in 2023 and later years; they do not become `K19`. Store it separately from `universityYear` and `kstnYear`; it must not be inferred from either value.
+- An admission cycle opens after a cohort completes university Year 1. The KSTN cohort code for that cycle is the entry cohort code of the students being considered: students in `K18` are evaluated in the KSTN `K18` admission cycle, never in KSTN `K19` merely because the year has changed.
 - A score may be awarded only from an approved application achievement/evidence snapshot.
 - Evidence rule: GPA and conduct score are supplied by the university and do not require a student-uploaded file. Every other criterion that requires evidence must have exactly one PDF file, with a maximum size of 10 MB for that file.
 - Store all rules as versioned configuration. A submitted/published evaluation cycle must retain its rule-set version and itemized score calculation.

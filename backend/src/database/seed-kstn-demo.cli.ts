@@ -4,7 +4,8 @@ import { hash } from 'bcrypt';
 import {
   Decimal128,
   type Document,
-  type Collection,
+  type Db,
+  type Filter,
   MongoClient,
   ObjectId,
 } from 'mongodb';
@@ -67,20 +68,34 @@ const obsoleteCollections = [
   'scoring_rule_versions',
 ] as const;
 
+interface SeedDocument extends Document {
+  _id: ObjectId | string;
+}
+
 async function upsertDocuments(
-  collection: Collection<Document>,
-  documents: Array<Document & { _id: ObjectId | string }>,
+  database: Db,
+  collectionName: string,
+  documents: SeedDocument[],
+  identityFields: string[] = ['_id'],
 ): Promise<void> {
   if (documents.length === 0) return;
 
+  const collection = database.collection<SeedDocument>(collectionName);
   await collection.bulkWrite(
-    documents.map(({ _id, ...fields }) => ({
-      updateOne: {
-        filter: { _id },
-        update: { $set: fields, $setOnInsert: { _id } },
-        upsert: true,
-      },
-    })),
+    documents.map(({ _id, ...fields }) => {
+      const document = { _id, ...fields };
+      const filter = Object.fromEntries(
+        identityFields.map((field) => [field, document[field]]),
+      ) as Filter<SeedDocument>;
+
+      return {
+        updateOne: {
+          filter,
+          update: { $set: fields, $setOnInsert: { _id } },
+          upsert: true,
+        },
+      };
+    }),
   );
 }
 
@@ -117,8 +132,7 @@ function achievement(
   };
 }
 
-async function removeObsoleteCollections(client: MongoClient, databaseName: string): Promise<void> {
-  const database = client.db(databaseName);
+async function removeObsoleteCollections(database: Db): Promise<void> {
   const existing = new Set(
     (await database.listCollections({}, { nameOnly: true }).toArray()).map(({ name }) => name),
   );
@@ -135,7 +149,6 @@ async function seedMongo(): Promise<void> {
   const databaseName = process.env.MONGODB_DATABASE?.trim();
 
   if (!connectionString) throw new Error('MONGODB_URI must be configured.');
-  if (!databaseName) throw new Error('MONGODB_DATABASE must be configured.');
   if (process.env.NODE_ENV === 'production') {
     throw new Error('Refusing to seed mock data in production.');
   }
@@ -144,8 +157,8 @@ async function seedMongo(): Promise<void> {
   await client.connect();
 
   try {
-    const database = client.db(databaseName);
-    await removeObsoleteCollections(client, databaseName);
+    const database = databaseName ? client.db(databaseName) : client.db();
+    await removeObsoleteCollections(database);
 
     const users = database.collection('users');
     await Promise.all([
@@ -187,7 +200,7 @@ async function seedMongo(): Promise<void> {
     const majorHeadId = requireUserId(userIds, 'major.demo');
     const coordinatorId = requireUserId(userIds, 'kstn-coordinator.demo');
 
-    await upsertDocuments(database.collection('organizational_units'), [
+    await upsertDocuments(database, 'organizational_units', [
       {
         _id: new ObjectId('67b000000000000000000011'),
         code: 'FIT',
@@ -204,9 +217,9 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: SEEDED_AT,
       },
-    ]);
+    ], ['code']);
 
-    await upsertDocuments(database.collection('majors'), [
+    await upsertDocuments(database, 'majors', [
       {
         _id: new ObjectId('67b000000000000000000021'),
         code: 'SE',
@@ -234,9 +247,9 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: SEEDED_AT,
       },
-    ]);
+    ], ['code']);
 
-    await upsertDocuments(database.collection('criteria_profiles'), [
+    await upsertDocuments(database, 'criteria_profiles', [
       {
         _id: ids.year1CriteriaProfile,
         ...YEAR_1_CRITERIA_PROFILE,
@@ -249,9 +262,9 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: SEEDED_AT,
       },
-    ]);
+    ], ['code', 'versionCode']);
 
-    await upsertDocuments(database.collection('programs'), [
+    await upsertDocuments(database, 'programs', [
       {
         _id: ids.program,
         code: 'KSTN-SE',
@@ -265,9 +278,9 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: SEEDED_AT,
       },
-    ]);
+    ], ['code']);
 
-    await upsertDocuments(database.collection('program_versions'), [
+    await upsertDocuments(database, 'program_versions', [
       {
         _id: ids.programVersion,
         programId: ids.program,
@@ -281,9 +294,9 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: SEEDED_AT,
       },
-    ]);
+    ], ['programId', 'versionCode']);
 
-    await upsertDocuments(database.collection('scoring_rule_sets'), [
+    await upsertDocuments(database, 'scoring_rule_sets', [
       {
         _id: ids.scoringRuleSet,
         programId: String(ids.program),
@@ -293,9 +306,9 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: SEEDED_AT,
       },
-    ]);
+    ], ['ownerMajorHeadId', 'programId', 'name']);
 
-    await upsertDocuments(database.collection('scoring_rule_set_versions'), [
+    await upsertDocuments(database, 'scoring_rule_set_versions', [
       {
         _id: ids.scoringRuleSetVersion,
         scoringRuleSetId: ids.scoringRuleSet,
@@ -305,9 +318,9 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: SEEDED_AT,
       },
-    ]);
+    ], ['scoringRuleSetId', 'versionNumber']);
 
-    await upsertDocuments(database.collection('evaluation_criteria'), [
+    await upsertDocuments(database, 'evaluation_criteria', [
       {
         _id: ids.languageCriterion,
         scoringRuleSetVersionId: ids.scoringRuleSetVersion,
@@ -320,9 +333,9 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: SEEDED_AT,
       },
-    ]);
+    ], ['scoringRuleSetVersionId', 'code']);
 
-    await upsertDocuments(database.collection('scoring_rules'), [
+    await upsertDocuments(database, 'scoring_rules', [
       {
         _id: ids.languageRuleToeic,
         evaluationCriterionId: ids.languageCriterion,
@@ -354,7 +367,7 @@ async function seedMongo(): Promise<void> {
     ]);
 
     const now = new Date();
-    await upsertDocuments(database.collection('evaluation_cycles'), [
+    await upsertDocuments(database, 'evaluation_cycles', [
       {
         _id: ids.publishedCycle,
         programId: String(ids.program),
@@ -397,7 +410,7 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: now,
       },
-    ]);
+    ], ['programId', 'academicYear', 'type']);
 
     const typeDefinitions = [
       ['GPA', 'Điểm trung bình tích lũy', []],
@@ -409,7 +422,8 @@ async function seedMongo(): Promise<void> {
       ['OTHER', 'Thành tích khác', []],
     ] as const;
     await upsertDocuments(
-      database.collection('achievement_types'),
+      database,
+      'achievement_types',
       typeDefinitions.map(([code, name, attributesSchema]) => ({
         _id: achievementTypeIds[code],
         code,
@@ -419,6 +433,7 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: SEEDED_AT,
       })),
+      ['code'],
     );
 
     const demoStudentId = requireUserId(userIds, 'student.demo');
@@ -428,7 +443,7 @@ async function seedMongo(): Promise<void> {
     const student15Id = requireUserId(userIds, '23456715');
     const student16Id = requireUserId(userIds, '23456716');
 
-    await upsertDocuments(database.collection('student_achievements'), [
+    await upsertDocuments(database, 'student_achievements', [
       achievement(achievementIds.demoGpa, demoStudentId, achievementTypeIds.GPA, 'GPA năm học 2025-2026', { numericValue: 3.62 }),
       achievement(achievementIds.demoEnglish, demoStudentId, achievementTypeIds.FOREIGN_LANGUAGE_CERTIFICATE, 'Chứng chỉ TOEIC 780', {
         issuer: 'IIG Việt Nam',
@@ -470,7 +485,8 @@ async function seedMongo(): Promise<void> {
       },
     ];
     await upsertDocuments(
-      database.collection('applications'),
+      database,
+      'applications',
       publishedApplications.map((application, index) => ({
         _id: application._id,
         studentId: application.studentId,
@@ -496,9 +512,10 @@ async function seedMongo(): Promise<void> {
         createdAt: new Date('2026-04-15T00:00:00.000Z'),
         updatedAt: new Date('2026-06-30T00:00:00.000Z'),
       })),
+      ['evaluationCycleId', 'studentId'],
     );
 
-    await upsertDocuments(database.collection('application_achievements'), [
+    await upsertDocuments(database, 'application_achievements', [
       {
         _id: '00000000-0000-7000-8000-000000000401',
         applicationId: applicationIds.student12Admission,
@@ -527,9 +544,9 @@ async function seedMongo(): Promise<void> {
         reviewStatus: 'APPROVED',
         createdAt: new Date('2026-04-20T08:00:00.000Z'),
       },
-    ]);
+    ], ['applicationId', 'criterionCode', 'sourceAchievementId']);
 
-    await upsertDocuments(database.collection('achievement_histories'), [
+    await upsertDocuments(database, 'achievement_histories', [
       {
         _id: '00000000-0000-7000-8000-000000000501',
         achievementId: achievementIds.student14Gpa,
@@ -542,7 +559,7 @@ async function seedMongo(): Promise<void> {
       },
     ]);
 
-    await upsertDocuments(database.collection('audit_logs'), [
+    await upsertDocuments(database, 'audit_logs', [
       {
         _id: '00000000-0000-7000-8000-000000000601',
         actorUserId: majorHeadId,

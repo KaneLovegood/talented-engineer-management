@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   BookOpenCheck,
@@ -10,12 +11,13 @@ import {
   Search,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
+import { useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage } from "@/features/auth/auth-api";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
-import { getPrograms } from "@/features/programs/programs-api";
+import { programsQueryOptions } from "@/features/programs/programs.queries";
 import type {
   ProgramStatus,
   ProgramSummary,
@@ -26,6 +28,8 @@ const statusLabels: Record<ProgramStatus, string> = {
   DRAFT: "Bản nháp",
   INACTIVE: "Ngừng hoạt động",
 };
+
+const programFilterStatuses = ["ALL", "DRAFT", "ACTIVE", "INACTIVE"] as const;
 
 function StatusBadge({ status }: { status: ProgramStatus }) {
   const className =
@@ -44,25 +48,19 @@ function StatusBadge({ status }: { status: ProgramStatus }) {
 
 export function ProgramsView() {
   const { user } = useAuthSession();
-  const [programs, setPrograms] = useState<ProgramSummary[]>([]);
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<"ALL" | ProgramStatus>("ALL");
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [{ q: query, status }, setFilters] = useQueryStates({
+    q: parseAsString.withDefault(""),
+    status: parseAsStringLiteral(programFilterStatuses).withDefault("ALL"),
+  });
+  const programsQuery = useQuery(programsQueryOptions());
+  const programs: ProgramSummary[] = programsQuery.data ?? [];
+  const error = programsQuery.error
+    ? getApiErrorMessage(programsQuery.error)
+    : null;
+  const isLoading = programsQuery.isPending;
   const canCreate = user.roleCodes.some((role) =>
     ["FACULTY_ADMINISTRATOR", "SYSTEM_ADMINISTRATOR"].includes(role),
   );
-
-  function loadPrograms() {
-    setIsLoading(true);
-    setError(null);
-    getPrograms()
-      .then(setPrograms)
-      .catch((requestError: unknown) => setError(getApiErrorMessage(requestError)))
-      .finally(() => setIsLoading(false));
-  }
-
-  useEffect(loadPrograms, []);
 
   const visiblePrograms = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("vi");
@@ -117,7 +115,7 @@ export function ProgramsView() {
             />
             <input
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => void setFilters({ q: event.target.value })}
               placeholder="Tìm theo tên, mã, ngành hoặc khoa..."
               className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-[#f7f9fc] pr-3 pl-10 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
             />
@@ -126,7 +124,11 @@ export function ProgramsView() {
             <span className="sr-only">Lọc theo trạng thái</span>
             <select
               value={status}
-              onChange={(event) => setStatus(event.target.value as "ALL" | ProgramStatus)}
+              onChange={(event) =>
+                void setFilters({
+                  status: event.target.value as (typeof programFilterStatuses)[number],
+                })
+              }
               className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-[#f7f9fc] px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
             >
               <option value="ALL">Tất cả trạng thái</option>
@@ -149,7 +151,7 @@ export function ProgramsView() {
             <Button
               type="button"
               variant="outline"
-              onClick={loadPrograms}
+              onClick={() => void programsQuery.refetch()}
               className="h-9 border-[#ba1a1a]/40 bg-white"
             >
               Thử lại

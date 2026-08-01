@@ -1,5 +1,6 @@
 "use client";
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -14,8 +15,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
 import {
-  type FormEvent,
   type ReactNode,
   useEffect,
   useMemo,
@@ -27,10 +28,11 @@ import { Button } from "@/components/ui/button";
 import { getApiErrorMessage } from "@/features/auth/auth-api";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import { CriteriaProfileDetailDialog } from "@/features/programs/components/criteria-profile-detail-dialog";
+import { createProgram } from "@/features/programs/programs-api";
 import {
-  createProgram,
-  getProgramCreationOptions,
-} from "@/features/programs/programs-api";
+  programCreationOptionsQueryOptions,
+  programQueryKeys,
+} from "@/features/programs/programs.queries";
 import type {
   CreatedProgram,
   ProgramCreationOptions,
@@ -363,44 +365,48 @@ function ConfirmationDialog({
 
 export function ProgramCreateView() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { user } = useAuthSession();
-  const [form, setForm] = useState<ProgramForm>(initialForm);
-  const [options, setOptions] = useState<ProgramCreationOptions | null>(null);
-  const [errors, setErrors] = useState<Partial<Record<keyof ProgramForm, string>>>({});
   const [pageError, setPageError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmationStep, setConfirmationStep] = useState<ConfirmationStep>(null);
   const [detailCriteriaProfileId, setDetailCriteriaProfileId] = useState<string | null>(
     null,
   );
-  const [createdProgram, setCreatedProgram] = useState<CreatedProgram | null>(null);
   const isSystemAdministrator = user.roleCodes.includes("SYSTEM_ADMINISTRATOR");
+  const {
+    clearErrors,
+    formState: { errors },
+    handleSubmit,
+    setError,
+    setValue,
+    watch,
+  } = useForm<ProgramForm>({ defaultValues: initialForm });
+  const form = watch();
+  const optionsQuery = useQuery(programCreationOptionsQueryOptions());
+  const options = optionsQuery.data ?? null;
+  const createMutation = useMutation({
+    mutationFn: createProgram,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+    },
+  });
+  const createdProgram = createMutation.data ?? null;
+  const isLoading = optionsQuery.isPending;
+  const isSubmitting = createMutation.isPending;
+  const visiblePageError = pageError ??
+    (optionsQuery.error ? getApiErrorMessage(optionsQuery.error) : null);
 
   useEffect(() => {
-    let isActive = true;
+    if (!options) return;
 
-    getProgramCreationOptions()
-      .then((data) => {
-        if (!isActive) return;
-        setOptions(data);
-        setForm((current) => ({
-          ...current,
-          criteriaProfileIds: data.criteriaProfiles.map((profile) => profile.id),
-          majorCode: data.majors[0]?.code ?? "",
-        }));
-      })
-      .catch((error: unknown) => {
-        if (isActive) setPageError(getApiErrorMessage(error));
-      })
-      .finally(() => {
-        if (isActive) setIsLoading(false);
-      });
+    if (form.majorCode) return;
 
-    return () => {
-      isActive = false;
-    };
-  }, []);
+    setValue(
+      "criteriaProfileIds",
+      options.criteriaProfiles.map((profile) => profile.id),
+    );
+    setValue("majorCode", options.majors[0]?.code ?? "");
+  }, [form.majorCode, options, setValue]);
 
   const selectedMajor = options?.majors.find((major) => major.code === form.majorCode);
   const selectedFaculty = options?.faculties.find(
@@ -422,8 +428,8 @@ export function ProgramCreateView() {
   );
 
   function updateField<Key extends keyof ProgramForm>(key: Key, value: ProgramForm[Key]) {
-    setForm((current) => ({ ...current, [key]: value }));
-    setErrors((current) => ({ ...current, [key]: undefined }));
+    setValue(key, value as never, { shouldDirty: true });
+    clearErrors(key);
   }
 
   function validate(): boolean {
@@ -448,22 +454,23 @@ export function ProgramCreateView() {
     if (isSystemAdministrator && !form.adminReason.trim()) {
       nextErrors.adminReason = "Quản trị viên hệ thống phải nhập lý do.";
     }
-    setErrors(nextErrors);
+    clearErrors();
+    Object.entries(nextErrors).forEach(([field, message]) => {
+      setError(field as keyof ProgramForm, { message, type: "manual" });
+    });
     return Object.keys(nextErrors).length === 0;
   }
 
-  function handleReview(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const handleReview = handleSubmit(() => {
     setPageError(null);
     if (validate()) setConfirmationStep("review");
-  }
+  });
 
   async function handleCreate() {
-    setIsSubmitting(true);
     setPageError(null);
 
     try {
-      const created = await createProgram({
+      await createMutation.mutateAsync({
         ...(isSystemAdministrator ? { adminReason: form.adminReason.trim() } : {}),
         code: form.code.trim().toUpperCase(),
         cohortYear: Number(form.cohortYear),
@@ -474,13 +481,10 @@ export function ProgramCreateView() {
         scoringRuleSetVersionIds: form.scoringRuleSetVersionIds,
         totalKstnYears: Number(form.totalKstnYears),
       });
-      setCreatedProgram(created);
       setConfirmationStep("success");
     } catch (error) {
       setPageError(getApiErrorMessage(error));
       setConfirmationStep(null);
-    } finally {
-      setIsSubmitting(false);
     }
   }
 
@@ -509,13 +513,13 @@ export function ProgramCreateView() {
             </p>
           </div>
 
-          {pageError ? (
+          {visiblePageError ? (
             <div
               role="alert"
               className="mt-5 flex max-w-4xl gap-3 rounded-lg border border-[#ba1a1a]/30 bg-[#ffdad6] p-3 text-sm text-[#93000a]"
             >
               <AlertTriangle aria-hidden="true" className="size-5 shrink-0" />
-              <span>{pageError}</span>
+              <span>{visiblePageError}</span>
             </div>
           ) : null}
 
@@ -534,7 +538,7 @@ export function ProgramCreateView() {
                     <SectionTitle>Thông tin chung</SectionTitle>
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="md:col-span-2">
-                        <FormField label="Tên chương trình" required error={errors.name}>
+                        <FormField label="Tên chương trình" required error={errors.name?.message}>
                           <input
                             value={form.name}
                             onChange={(event) => updateField("name", event.target.value)}
@@ -547,7 +551,7 @@ export function ProgramCreateView() {
                       <FormField
                         label="Mã chương trình"
                         required
-                        error={errors.code}
+                        error={errors.code?.message}
                         hint="Mã duy nhất, ví dụ KSTN-SE."
                       >
                         <input
@@ -560,7 +564,7 @@ export function ProgramCreateView() {
                           autoComplete="off"
                         />
                       </FormField>
-                      <FormField label="Ngành áp dụng" required error={errors.majorCode}>
+                      <FormField label="Ngành áp dụng" required error={errors.majorCode?.message}>
                         <span className="relative block">
                           <select
                             value={form.majorCode}
@@ -586,7 +590,7 @@ export function ProgramCreateView() {
                           className={fieldClassName}
                         />
                       </FormField>
-                      <FormField label="Khóa áp dụng" required error={errors.cohortYear}>
+                      <FormField label="Khóa áp dụng" required error={errors.cohortYear?.message}>
                         <input
                           type="number"
                           min={2000}
@@ -599,7 +603,7 @@ export function ProgramCreateView() {
                       <FormField
                         label="Số năm đào tạo KSTN"
                         required
-                        error={errors.totalKstnYears}
+                        error={errors.totalKstnYears?.message}
                         hint="Không viết cố định trong hệ thống; cấu hình từ 1–10 năm."
                       >
                         <input
@@ -614,7 +618,7 @@ export function ProgramCreateView() {
                         />
                       </FormField>
                       <div className="md:col-span-2">
-                        <FormField label="Mô tả chương trình" required error={errors.description}>
+                        <FormField label="Mô tả chương trình" required error={errors.description?.message}>
                           <textarea
                             value={form.description}
                             onChange={(event) =>
@@ -763,7 +767,7 @@ export function ProgramCreateView() {
                     </fieldset>
                     {errors.criteriaProfileIds ? (
                       <p className="text-[12px] text-[#ba1a1a]">
-                        {errors.criteriaProfileIds}
+                        {errors.criteriaProfileIds.message}
                       </p>
                     ) : null}
                   </section>
@@ -771,7 +775,7 @@ export function ProgramCreateView() {
                   {isSystemAdministrator ? (
                     <section className="space-y-4 rounded-xl border border-[#e8c36a] bg-[#fff8e7] p-5">
                       <SectionTitle>Lý do can thiệp quản trị</SectionTitle>
-                      <FormField label="Lý do" required error={errors.adminReason}>
+                      <FormField label="Lý do" required error={errors.adminReason?.message}>
                         <textarea
                           value={form.adminReason}
                           onChange={(event) =>

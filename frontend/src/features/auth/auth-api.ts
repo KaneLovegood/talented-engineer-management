@@ -3,7 +3,15 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from "axios";
 
+import {
+  getAuthSessionSnapshot,
+  subscribeToAuthSession as subscribeToAuthSessionStore,
+  useAuthSessionStore,
+} from "./auth-session-store";
 import type { AuthResponse, AuthUser, LoginInput } from "./auth.types";
+
+export type { AuthSessionSnapshot } from "./auth-session-store";
+export { getAuthSessionSnapshot };
 
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
@@ -13,12 +21,6 @@ interface ApiErrorBody {
   message?: string | string[];
 }
 
-export type AuthSessionSnapshot =
-  | { status: "authenticated"; user: AuthUser }
-  | { status: "unauthenticated"; user: null }
-  | { status: "unknown"; user: null };
-
-type AuthSessionListener = (snapshot: AuthSessionSnapshot) => void;
 type CrossTabEventType =
   | "login"
   | "logout"
@@ -69,28 +71,14 @@ const refreshClient = axios.create({
   withCredentials: true,
 });
 
-let sessionSnapshot: AuthSessionSnapshot = {
-  status: "unknown",
-  user: null,
-};
-let sessionCachedAt = 0;
-let sessionRevision = 0;
 let currentUserRequest: Promise<AuthUser> | null = null;
 let refreshTokenRequest: Promise<void> | null = null;
 let broadcastChannel: BroadcastChannel | null = null;
 let crossTabInitialized = false;
-const sessionListeners = new Set<AuthSessionListener>();
 const refreshEventListeners = new Set<(event: CrossTabEvent) => void>();
 
-function notifySessionListeners(): void {
-  sessionListeners.forEach((listener) => listener(sessionSnapshot));
-}
-
 function setAuthenticated(user: AuthUser, broadcast = false): void {
-  sessionRevision += 1;
-  sessionCachedAt = Date.now();
-  sessionSnapshot = { status: "authenticated", user };
-  notifySessionListeners();
+  useAuthSessionStore.getState().setAuthenticated(user);
 
   if (broadcast) {
     publishCrossTabEvent("login");
@@ -101,10 +89,7 @@ function setUnauthenticated(
   eventType?: "logout" | "session-expired",
   broadcast = false,
 ): void {
-  sessionRevision += 1;
-  sessionCachedAt = Date.now();
-  sessionSnapshot = { status: "unauthenticated", user: null };
-  notifySessionListeners();
+  useAuthSessionStore.getState().setUnauthenticated();
 
   if (eventType && broadcast) {
     publishCrossTabEvent(eventType);
@@ -112,10 +97,7 @@ function setUnauthenticated(
 }
 
 function setUnknown(): void {
-  sessionRevision += 1;
-  sessionCachedAt = 0;
-  sessionSnapshot = { status: "unknown", user: null };
-  notifySessionListeners();
+  useAuthSessionStore.getState().setUnknown();
 }
 
 function createCrossTabEvent(type: CrossTabEventType): CrossTabEvent {
@@ -331,41 +313,39 @@ apiClient.interceptors.response.use(
   },
 );
 
-export function getAuthSessionSnapshot(): AuthSessionSnapshot {
-  return sessionSnapshot;
-}
-
-export function subscribeToAuthSession(listener: AuthSessionListener): () => void {
-  initializeCrossTabEvents();
-  sessionListeners.add(listener);
-  return () => {
-    sessionListeners.delete(listener);
-  };
-}
-
 export async function login(input: LoginInput): Promise<AuthUser> {
   const response = await apiClient.post<AuthResponse>("/auth/login", input);
   setAuthenticated(response.data.user, true);
   return response.data.user;
 }
 
+export function subscribeToAuthSession(
+  listener: Parameters<typeof subscribeToAuthSessionStore>[0],
+): () => void {
+  initializeCrossTabEvents();
+  return subscribeToAuthSessionStore(listener);
+}
+
 export function getCurrentUser(): Promise<AuthUser> {
+  const session = useAuthSessionStore.getState();
+
   if (
-    sessionSnapshot.status === "authenticated" &&
-    Date.now() - sessionCachedAt < SESSION_CACHE_TTL_MS
+    session.status === "authenticated" &&
+    session.user &&
+    Date.now() - session.cachedAt < SESSION_CACHE_TTL_MS
   ) {
-    return Promise.resolve(sessionSnapshot.user);
+    return Promise.resolve(session.user);
   }
 
   if (currentUserRequest) {
     return currentUserRequest;
   }
 
-  const requestRevision = sessionRevision;
+  const requestRevision = session.revision;
   currentUserRequest = apiClient
     .get<AuthUser>("/auth/me")
     .then((response) => {
-      if (requestRevision === sessionRevision) {
+      if (requestRevision === useAuthSessionStore.getState().revision) {
         setAuthenticated(response.data);
       }
 
