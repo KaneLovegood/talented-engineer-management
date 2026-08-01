@@ -10,6 +10,7 @@ import { Types, type ClientSession, type Connection, type Model } from 'mongoose
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
+import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
 import { CriterionDto } from './dto/criterion.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import type {
@@ -23,7 +24,6 @@ import {
   EvaluationCriterionEntity,
   type EvaluationCriterionDocument,
 } from './schemas/evaluation-criterion.schema';
-import { ScoringAuditEntity, type ScoringAuditDocument } from './schemas/scoring-audit.schema';
 import {
   ScoringRuleSetEntity,
   type ScoringRuleSetDocument,
@@ -50,8 +50,8 @@ export class ScoringService {
     private readonly criterionModel: Model<EvaluationCriterionDocument>,
     @InjectModel(ScoringRuleEntity.name)
     private readonly ruleModel: Model<ScoringRuleDocument>,
-    @InjectModel(ScoringAuditEntity.name)
-    private readonly auditModel: Model<ScoringAuditDocument>,
+    @InjectModel(AuditLogEntity.name)
+    private readonly auditModel: Model<AuditLogDocument>,
     @InjectModel(CriteriaProfileEntity.name)
     private readonly criteriaProfileModel: Model<CriteriaProfileDocument>,
     private readonly validator: ScoringValidatorService,
@@ -208,7 +208,7 @@ export class ScoringService {
           );
         }
         await this.createAudit(
-          user.id,
+          user,
           'CREATE',
           'ScoringRuleSet',
           ruleSetId,
@@ -308,7 +308,7 @@ export class ScoringService {
           }
         }
         await this.createAudit(
-          user.id,
+          user,
           'CLONE',
           'ScoringRuleSetVersion',
           newVersionId,
@@ -369,7 +369,7 @@ export class ScoringService {
         );
         await this.insertRules(criterionId, dto, session);
         await this.touchVersion(version._id, session);
-        await this.createAudit(user.id, 'CREATE', 'EvaluationCriterion', criterionId, {}, session);
+        await this.createAudit(user, 'CREATE', 'EvaluationCriterion', criterionId, {}, session);
       });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {
@@ -459,7 +459,7 @@ export class ScoringService {
         }
         await this.touchVersion(targetVersionId, session);
         await this.createAudit(
-          user.id,
+          user,
           'COPY',
           'ScoringRuleSetVersion',
           targetVersionId,
@@ -499,7 +499,7 @@ export class ScoringService {
         await this.ruleModel.deleteMany({ evaluationCriterionId: criterionId }, { session });
         await this.insertRules(criterionId, dto, session);
         await this.touchVersion(criterion.scoringRuleSetVersionId, session);
-        await this.createAudit(user.id, 'UPDATE', 'EvaluationCriterion', criterionId, {}, session);
+        await this.createAudit(user, 'UPDATE', 'EvaluationCriterion', criterionId, {}, session);
       });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {
@@ -522,7 +522,7 @@ export class ScoringService {
         await this.ruleModel.deleteMany({ evaluationCriterionId: criterionId }, { session });
         await this.criterionModel.deleteOne({ _id: criterionId }, { session });
         await this.touchVersion(criterion.scoringRuleSetVersionId, session);
-        await this.createAudit(user.id, 'DELETE', 'EvaluationCriterion', criterionId, {}, session);
+        await this.createAudit(user, 'DELETE', 'EvaluationCriterion', criterionId, {}, session);
       });
     } finally {
       await session.endSession();
@@ -570,7 +570,7 @@ export class ScoringService {
         if (result.modifiedCount !== 1) {
           throw new ConflictException('Phiên bản vừa được công bố hoặc thay đổi bởi người khác.');
         }
-        await this.createAudit(user.id, 'PUBLISH', 'ScoringRuleSetVersion', versionId, {}, session);
+        await this.createAudit(user, 'PUBLISH', 'ScoringRuleSetVersion', versionId, {}, session);
       });
     } finally {
       await session.endSession();
@@ -693,7 +693,7 @@ export class ScoringService {
   }
 
   private async createAudit(
-    actorId: string,
+    actor: AuthUser,
     action: string,
     entityType: string,
     entityId: string,
@@ -701,7 +701,15 @@ export class ScoringService {
     session: ClientSession,
   ): Promise<void> {
     await this.auditModel.create(
-      [{ _id: uuidv7(), actorId, action, entityType, entityId, details }],
+      [{
+        _id: uuidv7(),
+        actorUserId: actor.id,
+        actorRole: actor.roleCodes[0],
+        action,
+        entityType,
+        entityId,
+        metadata: details,
+      }],
       { session },
     );
   }

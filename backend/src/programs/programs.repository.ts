@@ -2,13 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 
+import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import {
   CriteriaProfileDocument,
   CriteriaProfileEntity,
 } from './schemas/criteria-profile.schema';
 import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
 import { MajorDocument, MajorEntity } from './schemas/major.schema';
-import { ProgramAuditDocument, ProgramAuditEntity } from './schemas/program-audit.schema';
 import {
   ProgramVersionDocument,
   ProgramVersionEntity,
@@ -60,8 +60,8 @@ export class ProgramsRepository {
     private readonly facultyModel: Model<FacultyDocument>,
     @InjectModel(MajorEntity.name)
     private readonly majorModel: Model<MajorDocument>,
-    @InjectModel(ProgramAuditEntity.name)
-    private readonly auditModel: Model<ProgramAuditDocument>,
+    @InjectModel(AuditLogEntity.name)
+    private readonly auditModel: Model<AuditLogDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
     @InjectModel(ProgramVersionEntity.name)
