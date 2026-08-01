@@ -2,6 +2,33 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
+@Schema({ _id: false, versionKey: false })
+export class AchievementReviewHistoryEntity {
+  @Prop({ required: true, type: String })
+  reviewerId!: string;
+
+  @Prop({
+    enum: ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR'],
+    required: true,
+  })
+  reviewerRole!: 'MAJOR_HEAD' | 'KSTN_PROGRAM_COORDINATOR';
+
+  @Prop({
+    enum: ['APPROVED', 'REJECTED', 'NEEDS_SUPPLEMENT'],
+    required: true,
+  })
+  decision!: 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
+
+  @Prop({ default: '', type: String, trim: true })
+  comment!: string;
+
+  @Prop({ default: Date.now, required: true, type: Date })
+  reviewedAt!: Date;
+}
+
+const AchievementReviewHistorySchema =
+  SchemaFactory.createForClass(AchievementReviewHistoryEntity);
+
 @Schema({ collection: 'application_achievements', timestamps: { createdAt: true, updatedAt: false }, versionKey: false })
 export class ApplicationAchievementEntity {
   @Prop({ default: uuidv7, type: String })
@@ -25,6 +52,9 @@ export class ApplicationAchievementEntity {
     required: true,
   })
   reviewStatus!: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
+
+  @Prop({ default: [], type: [AchievementReviewHistorySchema] })
+  reviewHistory!: AchievementReviewHistoryEntity[];
 
   createdAt!: Date;
 }

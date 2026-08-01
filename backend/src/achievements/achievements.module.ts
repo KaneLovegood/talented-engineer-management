@@ -31,6 +31,9 @@ import {
 } from './schemas/application-achievement.schema';
 import { ApplicationEntity, ApplicationSchema } from './schemas/application.schema';
 import { EvaluationCycleEntity, EvaluationCycleSchema } from './schemas/evaluation-cycle.schema';
+import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
+import { NotificationEntity, NotificationSchema } from './schemas/notification.schema';
+import { ReviewerReviewsController } from './reviewer-reviews.controller';
 
 @Module({
   imports: [
@@ -44,9 +47,15 @@ import { EvaluationCycleEntity, EvaluationCycleSchema } from './schemas/evaluati
       { name: ApplicationAchievementEntity.name, schema: ApplicationAchievementSchema },
       { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
       { name: CriteriaProfileEntity.name, schema: CriteriaProfileSchema },
+      { name: AuthUserEntity.name, schema: AuthUserSchema },
+      { name: NotificationEntity.name, schema: NotificationSchema },
     ]),
   ],
-  controllers: [AchievementsController, StudentApplicationsController],
+  controllers: [
+    AchievementsController,
+    StudentApplicationsController,
+    ReviewerReviewsController,
+  ],
   providers: [AchievementsService],
 })
 export class AchievementsModule {}

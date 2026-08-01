@@ -37,6 +37,8 @@ export const DEMO_USERS: DemoUser[] = [
   },
   {
     institutionalCode: 'student.demo',
+    majorCodes: ['SE'],
+    programCodes: ['KSTN-SE'],
     name: 'Phạm Gia Huy',
     institutionalEmail: 'student.demo@iuh.edu.vn',
     role: 'STUDENT',

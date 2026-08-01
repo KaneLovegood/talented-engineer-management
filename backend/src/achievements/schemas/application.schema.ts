@@ -16,7 +16,7 @@ export const APPLICATION_STATUSES = [
 ] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
-@Schema({ collection: 'applications', timestamps: true, versionKey: false })
+@Schema({ collection: 'applications', timestamps: true, versionKey: '__v' })
 export class ApplicationEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
@@ -26,6 +26,12 @@ export class ApplicationEntity {
 
   @Prop({ index: true, ref: 'EvaluationCycleEntity', required: true, type: String })
   evaluationCycleId!: string;
+
+  @Prop({ index: true, required: true, trim: true, uppercase: true })
+  majorCode!: string;
+
+  @Prop({ default: null, index: true, trim: true, type: String, uppercase: true })
+  programCode!: string | null;
 
   @Prop({ default: 'DRAFT', enum: [...APPLICATION_STATUSES], index: true, required: true })
   status!: ApplicationStatus;
@@ -38,6 +44,8 @@ export class ApplicationEntity {
 
   createdAt!: Date;
   updatedAt!: Date;
+
+  __v!: number;
 }
 
 export type ApplicationDocument = HydratedDocument<ApplicationEntity>;
