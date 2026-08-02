@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
@@ -14,6 +15,10 @@ import {
 import { ScoringRuleDto } from './scoring-rule.dto';
 
 export class GpaIncrementConfigDto {
+  @Type(() => Number)
+  @IsIn([4, 10])
+  scale!: number;
+
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)

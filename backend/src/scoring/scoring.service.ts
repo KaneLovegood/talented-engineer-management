@@ -817,11 +817,13 @@ export class ScoringService {
     }
     if (
       dto.minimumGpa >= dto.maximumGpa ||
+      dto.minimumGpa > dto.scale ||
+      dto.maximumGpa !== dto.scale ||
       dto.gpaIncrement <= 0 ||
       dto.baseScore < 0 ||
       dto.pointsPerIncrement < 0
     ) {
-      throw new BadRequestException('Cấu hình GPA không hợp lệ. GPA tối thiểu phải nhỏ hơn GPA tối đa và đơn vị tăng phải lớn hơn 0.');
+      throw new BadRequestException('Cấu hình GPA không hợp lệ. GPA tối thiểu phải nhỏ hơn thang điểm đã chọn, GPA tối đa phải bằng thang điểm đã chọn và đơn vị tăng phải lớn hơn 0.');
     }
     const steps = (dto.maximumGpa - dto.minimumGpa) / dto.gpaIncrement;
     if (Math.abs(steps - Math.round(steps)) > 0.0000001) {

@@ -36,6 +36,7 @@ export class EvaluationCriterionEntity {
 
   @Prop({ default: null, type: SchemaTypes.Mixed })
   gpaConfig!: {
+    scale: 4 | 10;
     minimumGpa: number;
     maximumGpa: number;
     gpaIncrement: number;

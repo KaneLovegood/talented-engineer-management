@@ -32,6 +32,7 @@ export interface EvaluationCriterionResponse {
 }
 
 export interface GpaIncrementConfigResponse {
+  scale: 4 | 10;
   minimumGpa: number;
   maximumGpa: number;
   gpaIncrement: number;
