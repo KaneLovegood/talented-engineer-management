@@ -101,14 +101,15 @@ export const YEAR_1_CRITERIA_PROFILE: CriteriaProfileSeed = {
     },
     {
       code: 'Y1_SPECIALTY_COMPETITION',
-      condition: 'Có giấy chứng nhận thành tích cuộc thi chuyên môn',
+      condition: 'Có giấy chứng nhận giải thưởng hoặc huy chương từ cuộc thi chuyên môn',
       evidence: PDF_EVIDENCE,
       group: 'PRIORITY',
       name: 'Thành tích thi chuyên môn',
-      note: 'Nguồn có bảng mức 20/15/10/5 điểm theo hạng giải nhưng chưa xác nhận quan hệ với mức cố định 20 điểm.',
-      pointsDescription: 'Nguồn liệt kê 20 điểm; bảng mức thành tích còn chờ xác nhận',
+      note: 'Xét theo hạng giải hoặc huy chương được ghi trên giấy chứng nhận.',
+      pointsDescription:
+        'Giải nhất/HCV: 20; giải nhì/HCB: 15; giải ba/HCĐ: 10; giải khuyến khích: 5 điểm',
       ruleType: 'CATEGORY_MATCH',
-      status: 'OPEN',
+      status: 'CONFIRMED',
     },
     {
       code: 'Y1_RESEARCH',
@@ -122,25 +123,27 @@ export const YEAR_1_CRITERIA_PROFILE: CriteriaProfileSeed = {
     },
     {
       code: 'Y1_PROFESSIONAL_TRAINING',
-      condition: 'Có chứng nhận khóa học chuyên môn trực tuyến hoặc trực tiếp',
+      condition: 'Có chứng nhận khóa học trực tuyến hoặc trực tiếp đúng chuyên môn',
       evidence: PDF_EVIDENCE,
       group: 'PRIORITY',
       name: 'Bồi dưỡng chuyên môn',
-      note: 'Nguồn có bảng dưới 3 giờ = 10 điểm, từ 3 giờ = 20 điểm; quan hệ với mức cố định chưa được xác nhận.',
-      pointsDescription: 'Nguồn liệt kê 20 điểm; bảng thời lượng còn chờ xác nhận',
+      note:
+        'Cán bộ duyệt đối chiếu nội dung đúng chuyên môn và thời lượng trên chứng nhận/minh chứng PDF; chỉ minh chứng được duyệt mới tính điểm.',
+      pointsDescription: 'Khóa học đúng chuyên môn >= 3 giờ: 20; < 3 giờ: 10 điểm',
       ruleType: 'NUMERIC_RANGE',
-      status: 'OPEN',
+      status: 'CONFIRMED',
     },
     {
       code: 'Y1_OTHER_LANGUAGE',
-      condition: 'Có chứng chỉ ngoại ngữ khác',
+      condition: 'Chứng chỉ ngoại ngữ khác đạt bậc B1 hoặc tương đương trở lên theo thang của ngoại ngữ đó',
       evidence: PDF_EVIDENCE,
       group: 'PRIORITY',
       name: 'Ngoại ngữ khác',
-      note: 'Nguồn có bảng cơ bản 5, trung cấp 10, nâng cao 15 điểm; quan hệ với mức cố định chưa được xác nhận.',
-      pointsDescription: 'Nguồn liệt kê 10 điểm; bảng trình độ còn chờ xác nhận',
+      note:
+        'Cán bộ duyệt xác định bậc B1 hoặc mức tương đương theo thang được công nhận của ngoại ngữ ghi trên chứng chỉ.',
+      pointsDescription: '20 điểm khi đạt bậc B1 hoặc tương đương trở lên',
       ruleType: 'CATEGORY_MATCH',
-      status: 'OPEN',
+      status: 'CONFIRMED',
     },
     {
       code: 'Y1_COMMUNITY_SERVICE',
@@ -157,12 +160,9 @@ export const YEAR_1_CRITERIA_PROFILE: CriteriaProfileSeed = {
   summary: '4 tiêu chí bắt buộc và 6 tiêu chí ưu tiên cho sinh viên năm đại học thứ nhất.',
   title: 'Bộ tiêu chí KSTN năm 1',
   universityYear: 1,
-  unresolvedQuestions: [
-    'Quan hệ giữa điểm cố định và bảng quy đổi theo mức thành tích.',
-    'Bộ tiêu chí năm 1 có áp dụng cho các loại đợt xét khác hay không.',
-  ],
-  validationStatus: 'BLOCKED',
-  versionCode: '1.0',
+  unresolvedQuestions: [],
+  validationStatus: 'VALID',
+  versionCode: '1.3',
 };
 
 export const YEAR_2_CRITERIA_PROFILE: CriteriaProfileSeed = {
@@ -245,11 +245,13 @@ export const YEAR_2_CRITERIA_PROFILE: CriteriaProfileSeed = {
     },
     {
       code: 'Y2_SPECIALTY_COMPETITION',
-      condition: 'Có giấy chứng nhận thành tích cuộc thi chuyên môn',
+      condition: 'Có giấy chứng nhận giải thưởng hoặc huy chương từ cuộc thi chuyên môn',
       evidence: PDF_EVIDENCE,
       group: 'PRIORITY',
       name: 'Thành tích thi chuyên môn',
-      pointsDescription: '20 điểm cho thành tích đủ điều kiện',
+      note: 'Xét theo hạng giải hoặc huy chương được ghi trên giấy chứng nhận.',
+      pointsDescription:
+        'Giải nhất/HCV: 20; giải nhì/HCB: 15; giải ba/HCĐ: 10; giải khuyến khích: 5 điểm',
       ruleType: 'CATEGORY_MATCH',
       status: 'CONFIRMED',
     },
@@ -275,11 +277,13 @@ export const YEAR_2_CRITERIA_PROFILE: CriteriaProfileSeed = {
     },
     {
       code: 'Y2_OTHER_LANGUAGE',
-      condition: 'Có chứng chỉ ngoại ngữ khác',
+      condition: 'Chứng chỉ ngoại ngữ khác đạt bậc B1 hoặc tương đương trở lên theo thang của ngoại ngữ đó',
       evidence: PDF_EVIDENCE,
       group: 'PRIORITY',
       name: 'Ngoại ngữ khác',
-      pointsDescription: '20 điểm cho thành tích đủ điều kiện',
+      note:
+        'Cán bộ duyệt xác định bậc B1 hoặc mức tương đương theo thang được công nhận của ngoại ngữ ghi trên chứng chỉ.',
+      pointsDescription: '20 điểm khi đạt bậc B1 hoặc tương đương trở lên',
       ruleType: 'CATEGORY_MATCH',
       status: 'CONFIRMED',
     },
@@ -304,5 +308,5 @@ export const YEAR_2_CRITERIA_PROFILE: CriteriaProfileSeed = {
     'Bộ tiêu chí năm 2 có áp dụng cho các loại đợt xét khác hay không.',
   ],
   validationStatus: 'BLOCKED',
-  versionCode: '1.0',
+  versionCode: '1.2',
 };
