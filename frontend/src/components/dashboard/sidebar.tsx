@@ -6,6 +6,7 @@ import {
   House,
   LayoutGrid,
   LogOut,
+  Medal,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -32,6 +33,7 @@ const navigationItems: NavigationItem[] = [
     label: "Tiêu chí đánh giá",
   },
   { href: "/dashboard/applications", icon: FolderKanban, label: "Hồ sơ" },
+  { href: "/dashboard/achievements", icon: Medal, label: "Thành tích" },
 ];
 
 function isActivePath(pathname: string, href: string) {

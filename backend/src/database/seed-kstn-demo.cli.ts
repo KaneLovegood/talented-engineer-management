@@ -1,335 +1,619 @@
 import 'dotenv/config';
 
 import { hash } from 'bcrypt';
-import { createAdminClient } from '@supabase/server/core';
-import { MongoClient, ObjectId } from 'mongodb';
-
-import { BCRYPT_COST, DEMO_PASSWORD } from '../auth/demo-users.data';
 import {
-  ACHIEVEMENT_OBJECT_IDS,
-  DEMO_ACCOUNTS,
-  DEMO_APPLICATIONS,
-  DEMO_STUDENTS,
-} from './kstn-demo.data';
+  Decimal128,
+  type Document,
+  type Db,
+  type Filter,
+  MongoClient,
+  ObjectId,
+} from 'mongodb';
 
-type SupabaseAdmin = {
-  from: (table: string) => {
-    upsert: (rows: unknown[], options: { onConflict: string }) => Promise<{ error: unknown }>;
-    select: (
-      columns: string,
-      options?: { count?: 'exact'; head?: boolean },
-    ) => {
-      eq: (
-        column: string,
-        value: unknown,
-      ) => Promise<{ data: { code: string; id: number }[] | null; error: unknown }>;
-    };
-  };
-};
+import { BCRYPT_COST, DEMO_PASSWORD, DEMO_USERS } from '../auth/demo-users.data';
+import {
+  YEAR_1_CRITERIA_PROFILE,
+  YEAR_2_CRITERIA_PROFILE,
+} from '../programs/criteria-profile.seed-data';
 
-const roleNames: Record<(typeof DEMO_ACCOUNTS)[number]['role'], string> = {
-  STUDENT: 'Sinh viên',
-  SCHOOL_LEADERSHIP: 'Ban lãnh đạo nhà trường',
-  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'Đại diện phòng đào tạo',
-  KSTN_PROGRAM_COORDINATOR: 'Điều phối chương trình KSTN',
-  MAJOR_HEAD: 'Chủ nhiệm ngành',
-  FACULTY_LEADERSHIP_REPRESENTATIVE: 'Đại diện lãnh đạo khoa',
-  FACULTY_ADMINISTRATOR: 'Quản trị khoa',
-  SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
-};
+const DAY = 24 * 60 * 60 * 1_000;
+const SEEDED_AT = new Date('2026-07-26T00:00:00.000Z');
 
-const roleCodes = Object.keys(roleNames) as (keyof typeof roleNames)[];
-const adminId = DEMO_ACCOUNTS[0].id;
-const facultyAdminId = DEMO_ACCOUNTS[1].id;
-const majorHeadId = DEMO_ACCOUNTS[2].id;
-const coordinatorId = DEMO_ACCOUNTS[3].id;
-const eeeFacultyAdminId = DEMO_ACCOUNTS[7].id;
+const ids = {
+  program: new ObjectId('67b000000000000000000001'),
+  programVersion: new ObjectId('67b000000000000000000002'),
+  year1CriteriaProfile: new ObjectId('67b000000000000000000003'),
+  year2CriteriaProfile: new ObjectId('67b000000000000000000004'),
+  scoringRuleSet: '00000000-0000-7000-8000-000000000001',
+  scoringRuleSetVersion: '00000000-0000-7000-8000-000000000002',
+  languageCriterion: '00000000-0000-7000-8000-000000000003',
+  languageRuleToeic: '00000000-0000-7000-8000-000000000004',
+  languageRuleIelts: '00000000-0000-7000-8000-000000000005',
+  publishedCycle: '00000000-0000-7000-8000-000000000010',
+  openCycle: '00000000-0000-7000-8000-000000000011',
+} as const;
 
-async function upsert(
-  supabase: SupabaseAdmin,
-  table: string,
-  rows: unknown[],
-  onConflict: string,
-): Promise<void> {
-  const { error } = await supabase.from(table).upsert(rows, { onConflict });
+const achievementTypeIds = {
+  GPA: '00000000-0000-7000-8000-000000000101',
+  SCIENTIFIC_PUBLICATION: '00000000-0000-7000-8000-000000000102',
+  RESEARCH_PROJECT: '00000000-0000-7000-8000-000000000103',
+  FOREIGN_LANGUAGE_CERTIFICATE: '00000000-0000-7000-8000-000000000104',
+  ACADEMIC_AWARD: '00000000-0000-7000-8000-000000000105',
+  COMPETITION_AWARD: '00000000-0000-7000-8000-000000000106',
+  OTHER: '00000000-0000-7000-8000-000000000107',
+} as const;
 
-  if (error) {
-    throw new Error(`Unable to seed ${table}: ${String(error)}`);
-  }
+const achievementIds = {
+  demoGpa: '00000000-0000-7000-8000-000000000201',
+  demoEnglish: '00000000-0000-7000-8000-000000000202',
+  student12Gpa: '00000000-0000-7000-8000-000000000203',
+  student12Publication: '00000000-0000-7000-8000-000000000204',
+  student13Gpa: '00000000-0000-7000-8000-000000000205',
+  student13Research: '00000000-0000-7000-8000-000000000206',
+  student14Gpa: '00000000-0000-7000-8000-000000000207',
+  student15Competition: '00000000-0000-7000-8000-000000000208',
+  student16English: '00000000-0000-7000-8000-000000000209',
+} as const;
+
+const applicationIds = {
+  student12Admission: '00000000-0000-7000-8000-000000000301',
+  student13Admission: '00000000-0000-7000-8000-000000000302',
+  student14Admission: '00000000-0000-7000-8000-000000000303',
+} as const;
+
+const obsoleteCollections = [
+  'application_snapshots',
+  'batch_scoring_rules',
+  'scoring_audits',
+  'scoring_rule_versions',
+] as const;
+
+interface SeedDocument extends Document {
+  _id: ObjectId | string;
 }
 
-async function seedSupabase(): Promise<void> {
-  const supabase = createAdminClient() as unknown as SupabaseAdmin;
-  const passwordHash = await hash(DEMO_PASSWORD, BCRYPT_COST);
+async function upsertDocuments(
+  database: Db,
+  collectionName: string,
+  documents: SeedDocument[],
+  identityFields: string[] = ['_id'],
+): Promise<void> {
+  if (documents.length === 0) return;
 
-  await upsert(
-    supabase,
-    'users',
-    DEMO_ACCOUNTS.map((account) => ({
-      id: account.id,
-      username: account.username,
-      password_hash: passwordHash,
-      email_edu: account.email,
-      email_verified: true,
-      status: 'ACTIVE',
-      created_at: '2025-08-01T00:00:00.000Z',
-    })),
-    'id',
-  );
-  await upsert(
-    supabase,
-    'roles',
-    roleCodes.map((code) => ({ code, name: roleNames[code] })),
-    'code',
-  );
+  const collection = database.collection<SeedDocument>(collectionName);
+  await collection.bulkWrite(
+    documents.map(({ _id, ...fields }) => {
+      const document = { _id, ...fields };
+      const filter = Object.fromEntries(
+        identityFields.map((field) => [field, document[field]]),
+      ) as Filter<SeedDocument>;
 
-  const roleIds = new Map<string, number>();
-  for (const code of roleCodes) {
-    const { data, error } = await supabase.from('roles').select('id,code').eq('code', code);
-    const role = data?.[0];
-    if (error || !role) {
-      throw new Error(`Unable to resolve role ${code}.`);
-    }
-    roleIds.set(role.code, role.id);
-  }
+      return {
+        updateOne: {
+          filter,
+          update: { $set: fields, $setOnInsert: { _id } },
+          upsert: true,
+        },
+      };
+    }),
+  );
+}
 
-  await upsert(
-    supabase,
-    'user_roles',
-    DEMO_ACCOUNTS.map((account) => ({
-      user_id: account.id,
-      role_id: roleIds.get(account.role),
-    })),
-    'user_id,role_id',
-  );
-  await upsert(
-    supabase,
-    'faculties',
-    [
-      { id: 1001, name: 'Khoa Công nghệ Thông tin', admin_id: facultyAdminId },
-      { id: 1002, name: 'Khoa Công nghệ Điện', admin_id: eeeFacultyAdminId },
-    ],
-    'id',
-  );
-  await upsert(
-    supabase,
-    'majors',
-    [
-      { id: 2001, name: 'Kỹ thuật phần mềm', faculty_id: 1001 },
-      { id: 2002, name: 'Công nghệ thông tin', faculty_id: 1001 },
-      { id: 2003, name: 'Công nghệ kỹ thuật điện, điện tử', faculty_id: 1002 },
-    ],
-    'id',
-  );
-  await upsert(
-    supabase,
-    'talented_programs',
-    [
-      { id: 3001, major_id: 2001, name: 'KSTN Kỹ thuật phần mềm', cohort: 2024, total_kstn_years: 3 },
-      { id: 3002, major_id: 2002, name: 'KSTN Công nghệ thông tin', cohort: 2025, total_kstn_years: 3 },
-      { id: 3003, major_id: 2003, name: 'KSTN Điện - Điện tử', cohort: 2025, total_kstn_years: 3 },
-    ],
-    'id',
-  );
-  await upsert(
-    supabase,
-    'program_reviewers',
-    [
-      { id: 1, program_id: 3001, user_id: majorHeadId, status: 'ACTIVE', assigned_at: '2025-08-01T00:00:00.000Z', ended_at: null },
-      { id: 2, program_id: 3001, user_id: coordinatorId, status: 'ACTIVE', assigned_at: '2025-08-01T00:00:00.000Z', ended_at: null },
-    ],
-    'id',
-  );
-  await upsert(
-    supabase,
-    'students',
-    DEMO_STUDENTS.map((student) => ({
-      user_id: student.userId,
-      student_code: DEMO_ACCOUNTS.find((account) => account.id === student.userId)?.username,
-      major_id: student.majorId,
-      current_uni_year: student.currentUniversityYear,
-    })),
-    'user_id',
-  );
-  await upsert(
-    supabase,
-    'kstn_enrollments',
-    [
-      { id: '20000000-0000-4000-8000-000000000001', student_id: DEMO_STUDENTS[0].userId, program_id: 3001, current_kstn_year: 1, status: 'ACTIVE', enrolled_at: '2026-06-30T00:00:00.000Z', ended_at: null },
-      { id: '20000000-0000-4000-8000-000000000002', student_id: DEMO_STUDENTS[1].userId, program_id: 3001, current_kstn_year: 1, status: 'ACTIVE', enrolled_at: '2026-06-30T00:00:00.000Z', ended_at: null },
-      { id: '20000000-0000-4000-8000-000000000003', student_id: DEMO_STUDENTS[2].userId, program_id: 3001, current_kstn_year: 1, status: 'ACTIVE', enrolled_at: '2026-06-30T00:00:00.000Z', ended_at: null },
-      { id: '20000000-0000-4000-8000-000000000004', student_id: DEMO_STUDENTS[5].userId, program_id: 3001, current_kstn_year: 3, status: 'COMPLETED', enrolled_at: '2023-09-01T00:00:00.000Z', ended_at: '2026-06-30T00:00:00.000Z' },
-    ],
-    'id',
-  );
-  await upsert(
-    supabase,
-    'achievement_types',
-    [
-      { id: 1, code: 'GPA', name: 'Điểm trung bình tích lũy', is_active: true },
-      { id: 2, code: 'SCIENTIFIC_PUBLICATION', name: 'Công bố khoa học', is_active: true },
-      { id: 3, code: 'RESEARCH_PROJECT', name: 'Đề tài nghiên cứu', is_active: true },
-      { id: 4, code: 'FOREIGN_LANGUAGE_CERTIFICATE', name: 'Chứng chỉ ngoại ngữ', is_active: true },
-      { id: 5, code: 'ACADEMIC_AWARD', name: 'Giải thưởng học thuật', is_active: true },
-      { id: 6, code: 'COMPETITION_AWARD', name: 'Giải thưởng cuộc thi', is_active: true },
-      { id: 7, code: 'OTHER', name: 'Thành tích khác', is_active: true },
-    ],
-    'id',
-  );
-  await upsert(
-    supabase,
-    'evaluation_batches',
-    [
-      { id: 4001, program_id: 3001, name: 'Tuyển sinh KSTN 2025-2026', batch_type: 'ADMISSION', target_quota: 3, req_uni_year: 2, req_current_kstn_year: null, target_kstn_year: 1, status: 'CLOSED', registration_start_at: '2026-04-01T00:00:00.000Z', registration_end_at: '2026-04-30T00:00:00.000Z', review_start_at: '2026-05-01T00:00:00.000Z', review_end_at: '2026-06-15T00:00:00.000Z' },
-      { id: 4002, program_id: 3001, name: 'Xét chuyển năm KSTN 2026-2027', batch_type: 'PROMOTION', target_quota: 3, req_uni_year: 3, req_current_kstn_year: 1, target_kstn_year: 2, status: 'REVIEWING', registration_start_at: '2026-07-01T00:00:00.000Z', registration_end_at: '2026-07-20T00:00:00.000Z', review_start_at: '2026-07-21T00:00:00.000Z', review_end_at: '2026-08-20T00:00:00.000Z' },
-      { id: 4003, program_id: 3002, name: 'Tuyển sinh KSTN 2026-2027', batch_type: 'ADMISSION', target_quota: 20, req_uni_year: 2, req_current_kstn_year: null, target_kstn_year: 1, status: 'OPEN', registration_start_at: '2026-07-15T00:00:00.000Z', registration_end_at: '2026-08-15T00:00:00.000Z', review_start_at: '2026-08-16T00:00:00.000Z', review_end_at: '2026-09-15T00:00:00.000Z' },
-      { id: 4004, program_id: 3001, name: 'Hoàn thành KSTN 2025-2026', batch_type: 'COMPLETION', target_quota: null, req_uni_year: 4, req_current_kstn_year: 3, target_kstn_year: null, status: 'CLOSED', registration_start_at: '2026-04-01T00:00:00.000Z', registration_end_at: '2026-04-30T00:00:00.000Z', review_start_at: '2026-05-01T00:00:00.000Z', review_end_at: '2026-06-15T00:00:00.000Z' },
-    ],
-    'id',
-  );
-  await upsert(
-    supabase,
-    'applications',
-    DEMO_APPLICATIONS.map((application) => ({
-      id: application.id,
-      student_id: application.studentId,
-      batch_id: application.batchId,
-      status: application.status,
-      result: application.result,
-      total_score: application.totalScore,
-      rank: application.rank,
-      snapshot_uni_year: application.universityYear,
-      snapshot_kstn_year: application.kstnYear,
-    })),
-    'id',
-  );
-  await upsert(
-    supabase,
-    'audit_logs',
-    [
-      { id: 5001, target_type: 'APPLICATION', target_id: DEMO_APPLICATIONS[0].id, reviewer_id: coordinatorId, action: 'APPROVE', old_value: 'UNDER_REVIEW', new_value: 'SCORED', reason_comment: 'Hồ sơ và minh chứng hợp lệ.', created_at: '2026-05-20T08:00:00.000Z' },
-      { id: 5002, target_type: 'APPLICATION', target_id: DEMO_APPLICATIONS[0].id, reviewer_id: majorHeadId, action: 'OVERRIDE_SCORE', old_value: '16', new_value: '18', reason_comment: 'Xác nhận cộng điểm công bố quốc tế theo minh chứng đã duyệt.', created_at: '2026-05-25T08:00:00.000Z' },
-      { id: 5003, target_type: 'APPLICATION', target_id: DEMO_APPLICATIONS[4].id, reviewer_id: majorHeadId, action: 'REJECT', old_value: 'UNDER_REVIEW', new_value: 'REJECTED', reason_comment: 'Minh chứng GPA không hợp lệ và quá thời hạn bổ sung.', created_at: '2026-05-26T08:00:00.000Z' },
-      { id: 5004, target_type: 'ACHIEVEMENT', target_id: ACHIEVEMENT_OBJECT_IDS.student105Language, reviewer_id: coordinatorId, action: 'REJECT', old_value: 'PENDING', new_value: 'NEEDS_SUPPLEMENT', reason_comment: 'Vui lòng bổ sung bản sao chứng chỉ còn hiệu lực.', created_at: '2026-07-24T08:00:00.000Z' },
-    ],
-    'id',
-  );
-  await upsert(
-    supabase,
-    'outbox_events',
-    DEMO_APPLICATIONS.filter((application) => application.status !== 'DRAFT').map((application, index) => ({
-      id: 6001 + index,
-      aggregate_type: 'APPLICATION_SNAPSHOT',
-      aggregate_id: application.id,
-      payload: { application_id: application.id, batch_id: application.batchId },
-      status: 'PROCESSED',
-      created_at: '2026-07-26T00:00:00.000Z',
-    })),
-    'id',
-  );
+function requireUserId(userIds: Map<string, string>, institutionalCode: string): string {
+  const id = userIds.get(institutionalCode);
+  if (!id) throw new Error(`Mock user ${institutionalCode} was not seeded.`);
+  return id;
 }
 
 function achievement(
   id: string,
   studentId: string,
-  achievementType: string,
-  name: string,
-  valueOrLevel: string | number,
-  status: string,
-  reviewerComment?: string,
-) {
+  achievementTypeId: string,
+  title: string,
+  fields: Record<string, unknown>,
+): Document & { _id: string } {
   return {
-    _id: new ObjectId(id),
-    student_id: studentId,
-    achievement_type: achievementType,
-    name,
-    value_or_level: valueOrLevel,
-    evidence_url: `https://demo-files.example.edu.vn/kstn/${id}.pdf`,
-    attained_date: new Date('2026-04-15T00:00:00.000Z'),
-    status,
-    reviewer_id: status === 'DRAFT' ? null : coordinatorId,
-    reviewer_comment: reviewerComment ?? null,
-    reviewed_at: status === 'DRAFT' || status === 'PENDING' ? null : new Date('2026-05-20T00:00:00.000Z'),
-    version_history:
-      status === 'NEEDS_SUPPLEMENT'
-        ? [{ updated_at: new Date('2026-07-24T00:00:00.000Z'), updated_by: coordinatorId, old_status: 'PENDING', new_status: 'NEEDS_SUPPLEMENT', old_evidence_url: null, new_evidence_url: `https://demo-files.example.edu.vn/kstn/${id}.pdf` }]
-        : [],
+    _id: id,
+    studentId,
+    achievementTypeId,
+    title,
+    issuer: 'Trường Đại học Công nghiệp TP.HCM',
+    issuedDate: new Date('2026-04-15T00:00:00.000Z'),
+    numericValue: null,
+    textValue: null,
+    level: null,
+    attributes: {},
+    status: 'APPROVED',
+    reviewerId: null,
+    reviewerComment: null,
+    createdAt: SEEDED_AT,
+    updatedAt: SEEDED_AT,
+    ...fields,
   };
 }
 
+async function removeObsoleteCollections(database: Db): Promise<void> {
+  const existing = new Set(
+    (await database.listCollections({}, { nameOnly: true }).toArray()).map(({ name }) => name),
+  );
+
+  for (const collectionName of obsoleteCollections) {
+    if (existing.has(collectionName)) {
+      await database.dropCollection(collectionName);
+    }
+  }
+}
+
 async function seedMongo(): Promise<void> {
-  const mongoUrl = process.env.MONGODB_URI;
-  if (!mongoUrl) throw new Error('MONGODB_URI must be configured.');
+  const connectionString = process.env.MONGODB_URI?.trim();
+  const databaseName = process.env.MONGODB_DATABASE?.trim();
 
-  const client = new MongoClient(mongoUrl, { serverSelectionTimeoutMS: 15_000 });
+  if (!connectionString) throw new Error('MONGODB_URI must be configured.');
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Refusing to seed mock data in production.');
+  }
+
+  const client = new MongoClient(connectionString, { serverSelectionTimeoutMS: 15_000 });
   await client.connect();
-  try {
-    const db = client.db(process.env.MONGODB_DATABASE);
-    const users = db.collection('users');
-    const achievements = db.collection('student_achievements');
-    const rules = db.collection('batch_scoring_rules');
-    const snapshots = db.collection('application_snapshots');
-    const passwordHash = await hash(DEMO_PASSWORD, BCRYPT_COST);
-    const now = new Date();
 
+  try {
+    const database = databaseName ? client.db(databaseName) : client.db();
+    await removeObsoleteCollections(database);
+
+    const users = database.collection('users');
     await Promise.all([
       users.createIndex({ institutionalCode: 1 }, { unique: true }),
       users.createIndex({ institutionalEmail: 1 }, { unique: true }),
-      achievements.createIndex({ student_id: 1, status: 1 }),
-      rules.createIndex({ batch_id: 1 }, { unique: true }),
-      snapshots.createIndex({ application_id: 1 }, { unique: true }),
     ]);
+
+    const passwordHash = await hash(DEMO_PASSWORD, BCRYPT_COST);
     await users.bulkWrite(
-      DEMO_ACCOUNTS.map((account) => ({
+      DEMO_USERS.map((user) => ({
         updateOne: {
-          filter: { institutionalCode: account.username },
-          update: { $set: { institutionalCode: account.username, institutionalEmail: account.email, name: account.name, role: account.role, relationalUserId: account.id, passwordHash, status: 'ACTIVE', updatedAt: now }, $setOnInsert: { createdAt: now } },
+          filter: { institutionalCode: user.institutionalCode },
+          update: {
+            $set: {
+              ...user,
+              facultyCodes: user.facultyCodes ?? [],
+              majorCodes: user.majorCodes ?? [],
+              programCodes: user.programCodes ?? [],
+              passwordHash,
+              status: 'ACTIVE',
+              updatedAt: SEEDED_AT,
+            },
+            $setOnInsert: { createdAt: SEEDED_AT },
+          },
           upsert: true,
         },
       })),
     );
-    const documents = [
-      achievement(ACHIEVEMENT_OBJECT_IDS.student101Gpa, DEMO_STUDENTS[0].userId, 'GPA', 'Điểm trung bình tích lũy', 3.6, 'APPROVED', 'Đủ điều kiện quy đổi điểm.'),
-      achievement(ACHIEVEMENT_OBJECT_IDS.student101Publication, DEMO_STUDENTS[0].userId, 'SCIENTIFIC_PUBLICATION', 'Bài báo hội nghị quốc tế về AI', 'INTERNATIONAL_CONFERENCE', 'APPROVED', 'Minh chứng công bố hợp lệ.'),
-      achievement(ACHIEVEMENT_OBJECT_IDS.student101Language, DEMO_STUDENTS[0].userId, 'FOREIGN_LANGUAGE_CERTIFICATE', 'IELTS 7.0', 'IELTS_7_0', 'PENDING'),
-      achievement(ACHIEVEMENT_OBJECT_IDS.student102Gpa, DEMO_STUDENTS[1].userId, 'GPA', 'Điểm trung bình tích lũy', 3.7, 'APPROVED', 'Đủ điều kiện quy đổi điểm.'),
-      achievement(ACHIEVEMENT_OBJECT_IDS.student102Research, DEMO_STUDENTS[1].userId, 'RESEARCH_PROJECT', 'Đề tài IoT thông minh', 'SCHOOL_LEVEL', 'APPROVED', 'Quyết định nghiệm thu hợp lệ.'),
-      achievement(ACHIEVEMENT_OBJECT_IDS.student103Gpa, DEMO_STUDENTS[2].userId, 'GPA', 'Điểm trung bình tích lũy', 3.8, 'APPROVED', 'Đủ điều kiện quy đổi điểm.'),
-      achievement(ACHIEVEMENT_OBJECT_IDS.student103Award, DEMO_STUDENTS[2].userId, 'ACADEMIC_AWARD', 'Giải ba Olympic Tin học', 'THIRD_PRIZE', 'APPROVED', 'Giấy chứng nhận hợp lệ.'),
-      achievement(ACHIEVEMENT_OBJECT_IDS.student104Gpa, DEMO_STUDENTS[3].userId, 'GPA', 'Điểm trung bình tích lũy', 3.4, 'APPROVED', 'Đủ điều kiện quy đổi điểm.'),
-      achievement(ACHIEVEMENT_OBJECT_IDS.student104Competition, DEMO_STUDENTS[3].userId, 'COMPETITION_AWARD', 'Cuộc thi lập trình sinh viên', 'PARTICIPATION', 'REJECTED', 'Chưa có minh chứng cấp giải.'),
-      achievement(ACHIEVEMENT_OBJECT_IDS.student105Gpa, DEMO_STUDENTS[4].userId, 'GPA', 'Điểm trung bình tích lũy', 3.25, 'PENDING'),
-      achievement(ACHIEVEMENT_OBJECT_IDS.student105Language, DEMO_STUDENTS[4].userId, 'FOREIGN_LANGUAGE_CERTIFICATE', 'TOEIC 800', 'TOEIC_800', 'NEEDS_SUPPLEMENT', 'Bổ sung chứng chỉ còn hiệu lực.'),
-      achievement(ACHIEVEMENT_OBJECT_IDS.student106Gpa, DEMO_STUDENTS[5].userId, 'GPA', 'Điểm trung bình tích lũy', 3.9, 'APPROVED', 'Đủ điều kiện quy đổi điểm.'),
-      achievement(ACHIEVEMENT_OBJECT_IDS.student106Publication, DEMO_STUDENTS[5].userId, 'SCIENTIFIC_PUBLICATION', 'Bài báo Scopus Q1', 'SCOPUS_Q1', 'APPROVED', 'Xác thực Scopus thành công.'),
+
+    const userIds = new Map(
+      (
+        await users
+          .find({ institutionalCode: { $in: DEMO_USERS.map(({ institutionalCode }) => institutionalCode) } })
+          .project({ institutionalCode: 1 })
+          .toArray()
+      ).map((user) => [String(user.institutionalCode), String(user._id)]),
+    );
+    const adminId = requireUserId(userIds, 'admin.demo');
+    const majorHeadId = requireUserId(userIds, 'major.demo');
+    const coordinatorId = requireUserId(userIds, 'kstn-coordinator.demo');
+
+    await upsertDocuments(database, 'organizational_units', [
+      {
+        _id: new ObjectId('67b000000000000000000011'),
+        code: 'FIT',
+        name: 'Khoa Công nghệ Thông tin',
+        isActive: true,
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+      {
+        _id: new ObjectId('67b000000000000000000012'),
+        code: 'FEE',
+        name: 'Khoa Công nghệ Điện',
+        isActive: true,
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+    ], ['code']);
+
+    await upsertDocuments(database, 'majors', [
+      {
+        _id: new ObjectId('67b000000000000000000021'),
+        code: 'SE',
+        facultyCode: 'FIT',
+        name: 'Kỹ thuật phần mềm',
+        isActive: true,
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+      {
+        _id: new ObjectId('67b000000000000000000022'),
+        code: 'IT',
+        facultyCode: 'FIT',
+        name: 'Công nghệ thông tin',
+        isActive: true,
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+      {
+        _id: new ObjectId('67b000000000000000000023'),
+        code: 'EEE',
+        facultyCode: 'FEE',
+        name: 'Công nghệ kỹ thuật điện, điện tử',
+        isActive: true,
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+    ], ['code']);
+
+    await upsertDocuments(database, 'criteria_profiles', [
+      {
+        _id: ids.year1CriteriaProfile,
+        ...YEAR_1_CRITERIA_PROFILE,
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+      {
+        _id: ids.year2CriteriaProfile,
+        ...YEAR_2_CRITERIA_PROFILE,
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+    ], ['code', 'versionCode']);
+
+    await upsertDocuments(database, 'programs', [
+      {
+        _id: ids.program,
+        code: 'KSTN-SE',
+        name: 'Kỹ sư Tài năng - Kỹ thuật phần mềm',
+        majorCode: 'SE',
+        facultyCode: 'FIT',
+        description: 'Chương trình KSTN dành cho sinh viên ngành Kỹ thuật phần mềm.',
+        status: 'ACTIVE',
+        currentVersionId: ids.programVersion,
+        createdByUserId: adminId,
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+    ], ['code']);
+
+    await upsertDocuments(database, 'program_versions', [
+      {
+        _id: ids.programVersion,
+        programId: ids.program,
+        versionCode: '1.0',
+        cohortYear: 2024,
+        totalKstnYears: 3,
+        criteriaProfileIds: [ids.year1CriteriaProfile, ids.year2CriteriaProfile],
+        scoringRuleSetVersionIds: [ids.scoringRuleSetVersion],
+        status: 'PUBLISHED',
+        createdByUserId: adminId,
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+    ], ['programId', 'versionCode']);
+
+    await upsertDocuments(database, 'scoring_rule_sets', [
+      {
+        _id: ids.scoringRuleSet,
+        programId: String(ids.program),
+        ownerMajorHeadId: majorHeadId,
+        name: 'Quy đổi chứng chỉ ngoại ngữ KSTN',
+        description: 'Bộ quy tắc mẫu đã công bố, không giả định các biên GPA còn chưa được xác nhận.',
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+    ], ['ownerMajorHeadId', 'programId', 'name']);
+
+    await upsertDocuments(database, 'scoring_rule_set_versions', [
+      {
+        _id: ids.scoringRuleSetVersion,
+        scoringRuleSetId: ids.scoringRuleSet,
+        versionNumber: 1,
+        status: 'PUBLISHED',
+        publishedAt: SEEDED_AT,
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+    ], ['scoringRuleSetId', 'versionNumber']);
+
+    await upsertDocuments(database, 'evaluation_criteria', [
+      {
+        _id: ids.languageCriterion,
+        scoringRuleSetVersionId: ids.scoringRuleSetVersion,
+        code: 'FOREIGN_LANGUAGE_CERTIFICATE',
+        name: 'Chứng chỉ ngoại ngữ',
+        description: 'Quy đổi chứng chỉ theo mức đã được cấu hình.',
+        maxScore: Decimal128.fromString('20'),
+        weight: Decimal128.fromString('1'),
+        fallbackScore: Decimal128.fromString('0'),
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+    ], ['scoringRuleSetVersionId', 'code']);
+
+    await upsertDocuments(database, 'scoring_rules', [
+      {
+        _id: ids.languageRuleToeic,
+        evaluationCriterionId: ids.languageCriterion,
+        ruleType: 'CATEGORY_MATCH',
+        metricCode: 'FOREIGN_LANGUAGE_CERTIFICATE',
+        minValue: null,
+        minInclusive: null,
+        maxValue: null,
+        maxInclusive: null,
+        categoryValue: 'TOEIC_450',
+        convertedScore: Decimal128.fromString('20'),
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+      {
+        _id: ids.languageRuleIelts,
+        evaluationCriterionId: ids.languageCriterion,
+        ruleType: 'CATEGORY_MATCH',
+        metricCode: 'FOREIGN_LANGUAGE_CERTIFICATE',
+        minValue: null,
+        minInclusive: null,
+        maxValue: null,
+        maxInclusive: null,
+        categoryValue: 'IELTS_6_0',
+        convertedScore: Decimal128.fromString('20'),
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+    ]);
+
+    const now = new Date();
+    await upsertDocuments(database, 'evaluation_cycles', [
+      {
+        _id: ids.publishedCycle,
+        programId: String(ids.program),
+        academicYear: '2025-2026',
+        name: 'Xét tuyển KSTN 2025-2026',
+        type: 'ADMISSION',
+        criteriaProfileId: ids.year1CriteriaProfile,
+        scoringRuleSetVersionId: ids.scoringRuleSetVersion,
+        eligibleUniversityYear: 2,
+        sourceKstnYear: null,
+        targetKstnYear: 1,
+        quota: 3,
+        applicationStartAt: new Date('2026-04-01T00:00:00.000Z'),
+        applicationEndAt: new Date('2026-04-30T23:59:59.000Z'),
+        reviewStartAt: new Date('2026-05-01T00:00:00.000Z'),
+        reviewEndAt: new Date('2026-06-15T23:59:59.000Z'),
+        status: 'PUBLISHED',
+        publishedAt: new Date('2026-06-30T00:00:00.000Z'),
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+      {
+        _id: ids.openCycle,
+        programId: String(ids.program),
+        academicYear: '2026-2027',
+        name: 'Xét tuyển KSTN 2026-2027',
+        type: 'ADMISSION',
+        criteriaProfileId: ids.year1CriteriaProfile,
+        scoringRuleSetVersionId: ids.scoringRuleSetVersion,
+        eligibleUniversityYear: 2,
+        sourceKstnYear: null,
+        targetKstnYear: 1,
+        quota: 20,
+        applicationStartAt: new Date(now.getTime() - 7 * DAY),
+        applicationEndAt: new Date(now.getTime() + 30 * DAY),
+        reviewStartAt: new Date(now.getTime() + 31 * DAY),
+        reviewEndAt: new Date(now.getTime() + 60 * DAY),
+        status: 'OPEN',
+        publishedAt: null,
+        createdAt: SEEDED_AT,
+        updatedAt: now,
+      },
+    ], ['programId', 'academicYear', 'type']);
+
+    const typeDefinitions = [
+      ['GPA', 'Điểm trung bình tích lũy', []],
+      ['SCIENTIFIC_PUBLICATION', 'Công bố khoa học', [{ key: 'publicationTier', label: 'Hạng công bố', type: 'select', required: true, options: ['SCOPUS_Q1', 'INTERNATIONAL_CONFERENCE', 'NATIONAL_PUBLICATION'] }]],
+      ['RESEARCH_PROJECT', 'Đề tài nghiên cứu', [{ key: 'projectLevel', label: 'Cấp đề tài', type: 'select', required: true, options: ['SCHOOL_LEVEL', 'FACULTY_LEVEL'] }]],
+      ['FOREIGN_LANGUAGE_CERTIFICATE', 'Chứng chỉ ngoại ngữ', [{ key: 'certificateType', label: 'Loại chứng chỉ', type: 'text', required: true }]],
+      ['ACADEMIC_AWARD', 'Giải thưởng học thuật', []],
+      ['COMPETITION_AWARD', 'Giải thưởng cuộc thi', []],
+      ['OTHER', 'Thành tích khác', []],
+    ] as const;
+    await upsertDocuments(
+      database,
+      'achievement_types',
+      typeDefinitions.map(([code, name, attributesSchema]) => ({
+        _id: achievementTypeIds[code],
+        code,
+        name,
+        description: `${name} được sinh viên khai báo và gửi duyệt.`,
+        attributesSchema,
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      })),
+      ['code'],
+    );
+
+    const demoStudentId = requireUserId(userIds, 'student.demo');
+    const student12Id = requireUserId(userIds, '23456712');
+    const student13Id = requireUserId(userIds, '23456713');
+    const student14Id = requireUserId(userIds, '23456714');
+    const student15Id = requireUserId(userIds, '23456715');
+    const student16Id = requireUserId(userIds, '23456716');
+
+    await upsertDocuments(database, 'student_achievements', [
+      achievement(achievementIds.demoGpa, demoStudentId, achievementTypeIds.GPA, 'GPA năm học 2025-2026', { numericValue: 3.62 }),
+      achievement(achievementIds.demoEnglish, demoStudentId, achievementTypeIds.FOREIGN_LANGUAGE_CERTIFICATE, 'Chứng chỉ TOEIC 780', {
+        issuer: 'IIG Việt Nam',
+        numericValue: 780,
+        level: 'TOEIC_780',
+        attributes: { certificateType: 'TOEIC' },
+        status: 'DRAFT',
+      }),
+      achievement(achievementIds.student12Gpa, student12Id, achievementTypeIds.GPA, 'GPA năm 1', { numericValue: 3.6, reviewerId: coordinatorId, reviewerComment: 'Đã đối chiếu dữ liệu học tập.' }),
+      achievement(achievementIds.student12Publication, student12Id, achievementTypeIds.SCIENTIFIC_PUBLICATION, 'Bài báo hội nghị quốc tế về AI', { issuer: 'International Conference on AI', level: 'INTERNATIONAL_CONFERENCE', attributes: { publicationTier: 'INTERNATIONAL_CONFERENCE' }, reviewerId: coordinatorId }),
+      achievement(achievementIds.student13Gpa, student13Id, achievementTypeIds.GPA, 'GPA năm 1', { numericValue: 3.7, reviewerId: coordinatorId }),
+      achievement(achievementIds.student13Research, student13Id, achievementTypeIds.RESEARCH_PROJECT, 'Đề tài IoT thông minh', { level: 'SCHOOL_LEVEL', attributes: { projectLevel: 'SCHOOL_LEVEL' }, reviewerId: coordinatorId }),
+      achievement(achievementIds.student14Gpa, student14Id, achievementTypeIds.GPA, 'GPA năm 1', { numericValue: 3.25, status: 'NEEDS_SUPPLEMENT', reviewerId: coordinatorId, reviewerComment: 'Cần bổ sung bảng điểm có xác nhận.' }),
+      achievement(achievementIds.student15Competition, student15Id, achievementTypeIds.COMPETITION_AWARD, 'Cuộc thi lập trình sinh viên', { status: 'REJECTED', reviewerId: coordinatorId, reviewerComment: 'Minh chứng chưa thể hiện hạng giải.' }),
+      achievement(achievementIds.student16English, student16Id, achievementTypeIds.FOREIGN_LANGUAGE_CERTIFICATE, 'Chứng chỉ IELTS 7.0', { issuer: 'British Council', numericValue: 7, level: 'IELTS_7_0', attributes: { certificateType: 'IELTS' }, status: 'PENDING' }),
+    ]);
+
+    const publishedApplications = [
+      {
+        _id: applicationIds.student12Admission,
+        studentId: student12Id,
+        totalScore: '18',
+        rank: 1,
+        result: 'ADMITTED',
+      },
+      {
+        _id: applicationIds.student13Admission,
+        studentId: student13Id,
+        totalScore: '15',
+        rank: 2,
+        result: 'ADMITTED',
+      },
+      {
+        _id: applicationIds.student14Admission,
+        studentId: student14Id,
+        totalScore: '0',
+        rank: null,
+        result: 'DISQUALIFIED',
+      },
     ];
-    await achievements.bulkWrite(documents.map(({ _id, ...document }) => ({ updateOne: { filter: { _id }, update: { $set: document }, upsert: true } })));
-    await rules.bulkWrite([4001, 4002, 4003, 4004].map((batchId) => ({ updateOne: { filter: { batch_id: batchId }, update: { $set: { batch_id: batchId, version: 'v1.0-demo', validation_status: 'INCOMPLETE_GPA_3_5_BOUNDARY', rules_list: [{ achievement_type: 'GPA', data_type: 'numeric_range', scoring_rules: [{ min: 3.2, max: 3.3, min_inclusive: true, max_inclusive: true, points: 5 }, { min: 3.3, max: 3.5, min_inclusive: false, max_inclusive: false, points: 8 }, { min: 3.5, max: 4, min_inclusive: false, max_inclusive: true, points: 10 }] }, { achievement_type: 'SCIENTIFIC_PUBLICATION', data_type: 'categorical', scoring_rules: [{ category: 'SCOPUS_Q1', points: 15 }, { category: 'INTERNATIONAL_CONFERENCE', points: 8 }, { category: 'NATIONAL_PUBLICATION', points: 5 }] }], compound_rules: [], business_note: 'GPA exactly 3.5 is deliberately unresolved per KSTN_Agent_Spec_EN.md.' } }, upsert: true } })));
-    await snapshots.bulkWrite(
-      DEMO_APPLICATIONS.filter((application) => application.status !== 'DRAFT').map((application) => ({
-        updateOne: {
-          filter: { application_id: application.id },
-          update: { $set: { application_id: application.id, batch_id: application.batchId, rule_version_used: 'v1.0-demo', student_snapshot: { current_uni_year: application.universityYear, current_kstn_year: application.kstnYear }, submitted_achievements: [], calculated_scores: { total: application.totalScore, breakdown: [] }, immutable: ['PUBLISHED', 'REJECTED'].includes(application.status), seeded_at: now } },
-          upsert: true,
+    await upsertDocuments(
+      database,
+      'applications',
+      publishedApplications.map((application, index) => ({
+        _id: application._id,
+        studentId: application.studentId,
+        evaluationCycleId: ids.publishedCycle,
+        status: index < 2 ? 'PUBLISHED' : 'REJECTED',
+        totalScore: Decimal128.fromString(application.totalScore),
+        rank: application.rank,
+        result: application.result,
+        studentProfileSnapshot: {
+          universityYear: 2,
+          kstnYear: null,
+          majorCode: 'SE',
         },
+        scoringRuleSetVersionId: ids.scoringRuleSetVersion,
+        scoreBreakdown: index === 0
+          ? [
+            { criterionCode: 'GPA', recognizedValue: 3.6, awardedScore: 10 },
+            { criterionCode: 'SCIENTIFIC_PUBLICATION', recognizedValue: 'INTERNATIONAL_CONFERENCE', awardedScore: 8 },
+          ]
+          : [],
+        submittedAt: new Date('2026-04-20T08:00:00.000Z'),
+        publishedAt: index < 2 ? new Date('2026-06-30T00:00:00.000Z') : null,
+        createdAt: new Date('2026-04-15T00:00:00.000Z'),
+        updatedAt: new Date('2026-06-30T00:00:00.000Z'),
       })),
+      ['evaluationCycleId', 'studentId'],
     );
+
+    await upsertDocuments(database, 'application_achievements', [
+      {
+        _id: '00000000-0000-7000-8000-000000000401',
+        applicationId: applicationIds.student12Admission,
+        sourceAchievementId: achievementIds.student12Gpa,
+        criterionCode: 'Y1_GPA',
+        achievementSnapshot: {
+          title: 'GPA năm 1',
+          numericValue: 3.6,
+          status: 'APPROVED',
+          files: [],
+        },
+        reviewStatus: 'APPROVED',
+        createdAt: new Date('2026-04-20T08:00:00.000Z'),
+      },
+      {
+        _id: '00000000-0000-7000-8000-000000000402',
+        applicationId: applicationIds.student12Admission,
+        sourceAchievementId: achievementIds.student12Publication,
+        criterionCode: 'Y1_RESEARCH',
+        achievementSnapshot: {
+          title: 'Bài báo hội nghị quốc tế về AI',
+          level: 'INTERNATIONAL_CONFERENCE',
+          status: 'APPROVED',
+          files: [],
+        },
+        reviewStatus: 'APPROVED',
+        createdAt: new Date('2026-04-20T08:00:00.000Z'),
+      },
+    ], ['applicationId', 'criterionCode', 'sourceAchievementId']);
+
+    await upsertDocuments(database, 'achievement_histories', [
+      {
+        _id: '00000000-0000-7000-8000-000000000501',
+        achievementId: achievementIds.student14Gpa,
+        actorId: coordinatorId,
+        action: 'REVIEW',
+        previousStatus: 'PENDING',
+        newStatus: 'NEEDS_SUPPLEMENT',
+        reason: 'Cần bổ sung bảng điểm có xác nhận.',
+        timestamp: new Date('2026-05-20T08:00:00.000Z'),
+      },
+    ]);
+
+    await upsertDocuments(database, 'audit_logs', [
+      {
+        _id: '00000000-0000-7000-8000-000000000601',
+        actorUserId: majorHeadId,
+        actorRole: 'MAJOR_HEAD',
+        action: 'PUBLISH_RESULTS',
+        entityType: 'EVALUATION_CYCLE',
+        entityId: ids.publishedCycle,
+        beforeState: { status: 'RESULT_READY' },
+        afterState: { status: 'PUBLISHED' },
+        reason: 'Công bố kết quả xét tuyển sau khi hoàn tất phê duyệt.',
+        metadata: { admittedCount: 2 },
+        createdAt: new Date('2026-06-30T00:00:00.000Z'),
+      },
+      {
+        _id: '00000000-0000-7000-8000-000000000602',
+        actorUserId: coordinatorId,
+        actorRole: 'KSTN_PROGRAM_COORDINATOR',
+        action: 'REQUEST_SUPPLEMENT',
+        entityType: 'STUDENT_ACHIEVEMENT',
+        entityId: achievementIds.student14Gpa,
+        beforeState: { status: 'PENDING' },
+        afterState: { status: 'NEEDS_SUPPLEMENT' },
+        reason: 'Cần bổ sung bảng điểm có xác nhận.',
+        metadata: {},
+        createdAt: new Date('2026-05-20T08:00:00.000Z'),
+      },
+    ]);
+
+    await Promise.all([
+      database.collection('organizational_units').createIndex({ code: 1 }, { unique: true }),
+      database.collection('majors').createIndex({ code: 1 }, { unique: true }),
+      database.collection('programs').createIndex({ code: 1 }, { unique: true }),
+      database.collection('program_versions').createIndex({ programId: 1, versionCode: 1 }, { unique: true }),
+      database.collection('criteria_profiles').createIndex({ code: 1, versionCode: 1 }, { unique: true }),
+      database.collection('scoring_rule_sets').createIndex({ ownerMajorHeadId: 1, programId: 1, name: 1 }, { unique: true }),
+      database.collection('scoring_rule_set_versions').createIndex({ scoringRuleSetId: 1, versionNumber: 1 }, { unique: true }),
+      database.collection('evaluation_criteria').createIndex({ scoringRuleSetVersionId: 1, code: 1 }, { unique: true }),
+      database.collection('achievement_types').createIndex({ code: 1 }, { unique: true }),
+      database.collection('student_achievements').createIndex({ studentId: 1, status: 1 }),
+      database.collection('applications').createIndex({ evaluationCycleId: 1, studentId: 1 }, { unique: true }),
+      database.collection('application_achievements').createIndex({ applicationId: 1, criterionCode: 1, sourceAchievementId: 1 }, { unique: true }),
+      database.collection('audit_logs').createIndex({ entityType: 1, entityId: 1, createdAt: -1 }),
+    ]);
+
+    console.log(
+      `MongoDB mock data seeded: ${DEMO_USERS.length} users, 1 program, 2 cycles, 9 achievements, 3 applications.`,
+    );
+    console.log(`Removed obsolete collections when present: ${obsoleteCollections.join(', ')}.`);
   } finally {
     await client.close();
   }
 }
 
-async function main(): Promise<void> {
-  const target = process.argv.slice(2).find((argument) => argument !== '--') ?? 'all';
-  if (!['all', 'mongo', 'supabase'].includes(target)) {
-    throw new Error('Usage: seed-kstn-demo.cli.ts [all|mongo|supabase]');
-  }
-  if (target === 'all' || target === 'supabase') await seedSupabase();
-  if (target === 'all' || target === 'mongo') await seedMongo();
-  console.log(`KSTN demo seed completed for ${target}.`);
-}
-
-main().catch((error: unknown) => {
+seedMongo().catch((error: unknown) => {
   console.error(error);
   process.exitCode = 1;
 });

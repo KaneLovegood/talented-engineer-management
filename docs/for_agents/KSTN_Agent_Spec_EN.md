@@ -62,7 +62,15 @@ University year 2 + admission success -> KSTN year 1
 University year 3 + promotion success -> KSTN year 2
 ```
 
-### 2.3 Evaluation cycle
+### 2.3 Entry cohort code (`K`)
+
+`entryCohortCode` identifies the cohort in which the student originally entered the university. It is immutable for that student and is not a counter that advances with each academic year.
+
+For an entry year `Y`, the institution uses `K(Y - 2004)`; therefore, a student entering in 2022 belongs to `K18` permanently, including in 2023 and later academic years. Store the entry year and cohort code independently from `universityYear` and `kstnYear`.
+
+An admission cycle is cohort-specific: it opens after the designated cohort completes university Year 1, and its KSTN cohort code must equal the `entryCohortCode` of every student being considered. For example, the admission cycle for students who entered in 2022 is the KSTN `K18` cycle; it must never be relabeled as `K19` merely because the calendar or academic year changes.
+
+### 2.4 Evaluation cycle
 
 A configurable period during which students submit applications and are evaluated.
 
@@ -74,7 +82,7 @@ PROMOTION
 COMPLETION
 ```
 
-### 2.4 Achievement
+### 2.5 Achievement
 
 A reusable student-owned item representing an academic or professional accomplishment.
 
@@ -90,11 +98,11 @@ COMPETITION_AWARD
 OTHER
 ```
 
-### 2.5 Application
+### 2.6 Application
 
 A cycle-specific submission created by a student. An application contains snapshots of selected achievements and all scoring outputs relevant to that cycle.
 
-### 2.6 Scoring rule
+### 2.7 Scoring rule
 
 A versioned configuration that converts an achievement value or category into points.
 
@@ -481,6 +489,7 @@ id
 programId
 majorId
 academicYear
+cohortCode
 cycleType
 name
 eligibleUniversityYear
@@ -508,6 +517,7 @@ publishedAt
 sourceKstnYear = null
 targetKstnYear = 1
 eligibleUniversityYear = configured value, e.g. 2
+cohortCode = the entry cohort being considered, e.g. K18
 ```
 
 #### PROMOTION
@@ -982,9 +992,9 @@ Each total score must have a persisted itemized breakdown.
 
 Admission or promotion becomes effective only after result publication.
 
-### BR-011 — Separate year dimensions
+### BR-011 — Separate year and cohort dimensions
 
-University year and KSTN year must use separate fields and semantics.
+`universityYear`, `kstnYear`, and immutable `entryCohortCode` must use separate fields and semantics. A student's `entryCohortCode` does not change as academic years pass. An admission cycle must use the same `cohortCode` as every eligible applicant's `entryCohortCode` and must open only after that cohort completes university Year 1.
 
 ### BR-012 — Single active enrollment
 
@@ -1478,7 +1488,7 @@ All AI agents working on this system must follow these directives:
 
 ```text
 1.  Do not hard-code scoring thresholds, quotas, or program duration.
-2.  Keep universityYear and kstnYear separate.
+2.  Keep universityYear, kstnYear, and immutable entryCohortCode separate; do not increment a cohort code as academic years pass.
 3.  Use one evaluation-cycle abstraction for admission, promotion, and completion.
 4.  Version every scoring rule set.
 5.  Snapshot application data at submission time.
