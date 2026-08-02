@@ -18,14 +18,45 @@ export interface EvaluationCriterionResponse {
   id: string;
   versionId: string;
   code: string;
+  categoryCode: string | null;
+  criterionTypeCode: string | null;
   name: string;
   description: string;
   maxScore: number;
   weight: number;
   fallbackScore: number;
+  gpaConfig: GpaIncrementConfigResponse | null;
   rules: ScoringRuleResponse[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface GpaIncrementConfigResponse {
+  minimumGpa: number;
+  maximumGpa: number;
+  gpaIncrement: number;
+  baseScore: number;
+  pointsPerIncrement: number;
+}
+
+export interface CriterionCatalogResponse {
+  code: string;
+  label: string;
+  criterionTypes: Array<{
+    code: string;
+    categoryCode: string;
+    label: string;
+    description: string;
+    allowedRuleTypes: RuleType[];
+    defaultRuleType: RuleType;
+    metrics: Array<{
+      code: string;
+      label: string;
+      valueHint: string;
+      allowedRuleTypes: RuleType[];
+      defaultRuleType: RuleType;
+    }>;
+  }>;
 }
 
 export interface RuleSetVersionResponse {

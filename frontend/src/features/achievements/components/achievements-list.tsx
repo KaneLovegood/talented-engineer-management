@@ -6,8 +6,8 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 
-import { getAchievementErrorMessage } from "../achievements-api";
-import type { AchievementStatus, StudentAchievement } from "../achievement.types";
+import { getAchievementErrorMessage } from "@/features/achievements/api/achievements.api";
+import type { AchievementStatus, StudentAchievement } from "@/features/achievements/types/achievement.types";
 
 const statusLabels: Record<AchievementStatus, string> = {
   DRAFT: "Bản nháp",

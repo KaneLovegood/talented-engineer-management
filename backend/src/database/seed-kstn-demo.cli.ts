@@ -306,7 +306,7 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: SEEDED_AT,
       },
-    ], ['ownerMajorHeadId', 'programId', 'name']);
+    ]);
 
     await upsertDocuments(database, 'scoring_rule_set_versions', [
       {

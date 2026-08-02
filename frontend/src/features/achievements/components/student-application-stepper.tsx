@@ -17,16 +17,16 @@ import {
   getAchievementErrorMessage,
   saveApplicationDraft,
   submitActiveApplication,
-} from "../achievements-api";
+} from "@/features/achievements/api/achievements.api";
 import {
   achievementQueryKeys,
   activeApplicationQueryOptions,
   activeCycleQueryOptions,
-} from "../achievements.queries";
+} from "@/features/achievements/hooks/achievements.queries";
 import type {
   StudentAchievement,
   StudentApplication,
-} from "../achievement.types";
+} from "@/features/achievements/types/achievement.types";
 import { AchievementSelector } from "./achievement-selector";
 
 interface ApplicationScreenState {

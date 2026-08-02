@@ -8,7 +8,7 @@ Start with:
 
 - [KSTN business requirements](KSTN_Business_Requirements_VI.md)
 - [Organizational governance requirements](organizational-governance-requirements.md)
-- [Criteria source and scoring rules](criteria/)
+- [Criteria source material](criteria/)
 - [Current authentication business state](authentication-current-state.md)
 
 Confirmed requirements in this folder define product behavior. Changes that affect

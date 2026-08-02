@@ -10,3 +10,7 @@ is available in [../reference/](../reference/README.md).
 
 Other agent-facing documents in this folder include the database setup guide and
 the current authentication state.
+
+- [Criteria scoring business specification](KSTN_Criteria_Scoring_Agent_EN.md):
+  implementation-facing scoring rules refined from the supervisor-provided
+  criteria sources in `../for_humans/criteria/`.

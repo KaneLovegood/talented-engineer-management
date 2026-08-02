@@ -13,6 +13,12 @@ export class EvaluationCriterionEntity {
   @Prop({ required: true, trim: true, uppercase: true })
   code!: string;
 
+  @Prop({ default: null, index: true, trim: true, type: String, uppercase: true })
+  categoryCode!: string | null;
+
+  @Prop({ default: null, index: true, trim: true, type: String, uppercase: true })
+  criterionTypeCode!: string | null;
+
   @Prop({ required: true, trim: true })
   name!: string;
 
@@ -28,6 +34,15 @@ export class EvaluationCriterionEntity {
   @Prop({ default: '0.0', required: true, type: SchemaTypes.Decimal128 })
   fallbackScore!: Types.Decimal128;
 
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  gpaConfig!: {
+    minimumGpa: number;
+    maximumGpa: number;
+    gpaIncrement: number;
+    baseScore: number;
+    pointsPerIncrement: number;
+  } | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }
@@ -35,3 +50,10 @@ export class EvaluationCriterionEntity {
 export type EvaluationCriterionDocument = HydratedDocument<EvaluationCriterionEntity>;
 export const EvaluationCriterionSchema = SchemaFactory.createForClass(EvaluationCriterionEntity);
 EvaluationCriterionSchema.index({ scoringRuleSetVersionId: 1, code: 1 }, { unique: true });
+EvaluationCriterionSchema.index(
+  { scoringRuleSetVersionId: 1, criterionTypeCode: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { criterionTypeCode: { $type: 'string' } },
+  },
+);

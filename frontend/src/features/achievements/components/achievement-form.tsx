@@ -9,13 +9,13 @@ import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 
-import { getAchievementErrorMessage } from "../achievements-api";
+import { getAchievementErrorMessage } from "@/features/achievements/api/achievements.api";
 import type {
   AchievementAttributeField,
   AchievementInput,
   AchievementType,
   StudentAchievement,
-} from "../achievement.types";
+} from "@/features/achievements/types/achievement.types";
 
 interface AchievementFormValues {
   achievementTypeId: string;

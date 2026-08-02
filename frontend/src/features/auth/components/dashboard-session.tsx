@@ -1,11 +1,10 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { type ReactNode } from "react";
 
-import type { AuthUser } from "../auth.types";
-import { getApiErrorMessage, logout } from "../auth-api";
+import { getApiErrorMessage, logout } from "@/features/auth/api/auth.api";
+import type { AuthUser } from "@/features/auth/types/auth.types";
 import { useAuthSession } from "./auth-session-provider";
 
 interface DashboardSessionProps {
@@ -17,15 +16,12 @@ interface DashboardSessionProps {
 }
 
 export function DashboardSession({ children }: DashboardSessionProps) {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useAuthSession();
   const logoutMutation = useMutation({
     mutationFn: logout,
     onSuccess: () => {
       queryClient.clear();
-      router.replace("/");
-      router.refresh();
     },
   });
 
