@@ -1,6 +1,6 @@
 # KSTN Criteria Scoring — Agent Business Specification
 
-> **Authoritative input for this document:** the supervisor-provided spreadsheet image at `docs/business_flow/criteria/image.png` and the subsequently confirmed proposed GPA conversion scale.
+> **Authoritative input for this document:** the supervisor-provided spreadsheet image at `docs/for_humans/criteria/excel-tinh-diem.png` and the subsequently confirmed proposed GPA conversion scale.
 >
 > The spreadsheet is an initial reference. This document is the business-rule specification refined from confirmed supervisor decisions. Do not invent rules for any item marked **OPEN**.
 

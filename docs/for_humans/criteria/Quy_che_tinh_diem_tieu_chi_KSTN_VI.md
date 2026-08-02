@@ -1,6 +1,6 @@
 # Quy chế tính điểm tiêu chí KSTN
 
-> **Nguồn:** Bảng tiêu chí do người hướng dẫn cung cấp (ảnh `docs/business_flow/criteria/image.png`) và quy tắc quy đổi GPA dự kiến được xác nhận bổ sung.
+> **Nguồn:** Bảng tiêu chí do người hướng dẫn cung cấp (ảnh `docs/for_humans/criteria/excel-tinh-diem.png`) và quy tắc quy đổi GPA dự kiến được xác nhận bổ sung.
 >
 > Excel là tài liệu tham khảo ban đầu. Tài liệu này là bản quy tắc nghiệp vụ được làm rõ dần theo xác nhận của người hướng dẫn.
 
