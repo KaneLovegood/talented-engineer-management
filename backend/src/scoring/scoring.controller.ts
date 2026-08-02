@@ -9,6 +9,7 @@ import { PublishVersionDto } from './dto/publish-version.dto';
 import { ScoringService } from './scoring.service';
 import type {
   EvaluationCriterionResponse,
+  CriterionCatalogResponse,
   RuleSetVersionResponse,
   ScoringRuleSetResponse,
 } from './scoring.types';
@@ -18,6 +19,13 @@ const UUID_V7_PIPE = new ParseUUIDPipe({ version: '7' });
 @Controller('scoring')
 export class ScoringController {
   constructor(private readonly scoringService: ScoringService) {}
+
+  @Get('criterion-catalog')
+  getCriterionCatalog(
+    @CurrentUser() user: AuthUser,
+  ): CriterionCatalogResponse[] {
+    return this.scoringService.getCriterionCatalog(user);
+  }
 
   @Get('rule-sets')
   listRuleSets(@CurrentUser() user: AuthUser): Promise<ScoringRuleSetResponse[]> {

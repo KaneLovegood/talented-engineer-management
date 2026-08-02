@@ -4,14 +4,14 @@ import { LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 
-import type { AuthUser } from "../auth.types";
 import {
   getApiErrorMessage,
   getAuthSessionSnapshot,
   getCurrentUser,
   subscribeToAuthSession,
-} from "../auth-api";
-import { useAuthSessionStore } from "../auth-session-store";
+} from "@/features/auth/api/auth.api";
+import type { AuthUser } from "@/features/auth/types/auth.types";
+import { useAuthSessionStore } from "@/stores/auth.store";
 
 interface AuthSessionContextValue {
   user: AuthUser;

@@ -5,7 +5,7 @@ description: Implement, review, test, or design features for the KSTN Talented E
 
 # KSTN Program Management
 
-Use the repository's normative specification at `docs/for_agents/KSTN_Agent_Spec_EN.md` as the source of truth. Read it before making domain changes; consult `references/domain-rules.md` for the condensed invariants and implementation checklist.
+Use the repository's normative specification index at `docs/for_agents/KSTN_Agent_Spec_EN.md` as the source of truth. Before making domain changes, read the index, Part 1 (`kstn-spec/01-foundations-and-roles.md`), and every linked part relevant to the affected bounded context. Consult the confirmed business inputs in `docs/for_humans/` whenever an implementation depends on a business decision, and treat a confirmed human requirement as superseding an older conflicting statement in the agent specification.
 
 ## Execution workflow
 

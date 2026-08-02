@@ -1,0 +1,110 @@
+export type RuleType = "NUMERIC_RANGE" | "CATEGORY_MATCH" | "EXACT_VALUE";
+export type VersionStatus = "DRAFT" | "PUBLISHED";
+
+export interface ScoringRuleInput {
+  ruleType: RuleType;
+  metricCode: string;
+  minValue?: number;
+  minInclusive?: boolean;
+  maxValue?: number;
+  maxInclusive?: boolean;
+  categoryValue?: string;
+  convertedScore: number;
+}
+
+export interface ScoringRule
+  extends Omit<
+    ScoringRuleInput,
+    "categoryValue" | "maxInclusive" | "maxValue" | "minInclusive" | "minValue"
+  > {
+  id: string;
+  minValue: number | null;
+  minInclusive: boolean | null;
+  maxValue: number | null;
+  maxInclusive: boolean | null;
+  categoryValue: string | null;
+}
+
+export interface CriterionInput {
+  categoryCode?: string;
+  criterionTypeCode?: string;
+  code: string;
+  name: string;
+  description: string;
+  maxScore: number;
+  weight: number;
+  fallbackScore: number;
+  gpaConfig?: GpaIncrementConfig;
+  rules: ScoringRuleInput[];
+}
+
+export interface EvaluationCriterion
+  extends Omit<CriterionInput, "rules" | "categoryCode" | "criterionTypeCode" | "gpaConfig"> {
+  id: string;
+  versionId: string;
+  categoryCode: string | null;
+  criterionTypeCode: string | null;
+  gpaConfig: GpaIncrementConfig | null;
+  rules: ScoringRule[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GpaIncrementConfig {
+  scale?: 4 | 10;
+  minimumGpa: number;
+  maximumGpa: number;
+  gpaIncrement: number;
+  baseScore: number;
+  pointsPerIncrement: number;
+}
+
+export interface CriterionMetricDefinition {
+  code: string;
+  label: string;
+  valueHint: string;
+  allowedRuleTypes: RuleType[];
+  defaultRuleType: RuleType;
+}
+
+export interface CriterionTypeDefinition {
+  code: string;
+  categoryCode: string;
+  label: string;
+  description: string;
+  allowedRuleTypes: RuleType[];
+  defaultRuleType: RuleType;
+  metrics: CriterionMetricDefinition[];
+}
+
+export interface CriterionCategoryDefinition {
+  code: string;
+  label: string;
+  criterionTypes: CriterionTypeDefinition[];
+}
+
+export interface RuleSetVersion {
+  id: string;
+  ruleSetId: string;
+  versionNumber: number;
+  status: VersionStatus;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export interface ScoringRuleSet {
+  id: string;
+  programId: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+  latestVersion: RuleSetVersion | null;
+}
+
+export interface RuleValidationIssue {
+  ruleIndexes: number[];
+  type: "DUPLICATE" | "GAP" | "INVALID" | "OVERLAP";
+  message: string;
+}

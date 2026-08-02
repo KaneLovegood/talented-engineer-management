@@ -5,7 +5,7 @@ import { Check, FileText, LockKeyhole } from "lucide-react";
 import type {
   ActiveCycleCriterion,
   StudentAchievement,
-} from "../achievement.types";
+} from "@/features/achievements/types/achievement.types";
 
 export function AchievementSelector({
   achievements,

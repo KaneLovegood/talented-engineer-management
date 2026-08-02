@@ -12,8 +12,8 @@ import {
 import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
-import { getApiErrorMessage } from "@/features/auth/auth-api";
-import { criteriaProfileQueryOptions } from "@/features/programs/programs.queries";
+import { getApiErrorMessage } from "@/features/auth/api/auth.api";
+import { criteriaProfileQueryOptions } from "@/features/programs/hooks/programs.queries";
 
 export function CriteriaProfileDetailDialog({
   criteriaProfileId,

@@ -9,13 +9,29 @@ import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 
-import { getApiErrorMessage, login } from "../auth-api";
+import { getApiErrorMessage, login } from "@/features/auth/api/auth.api";
 
 const demoAccounts = [
   { label: "Quản trị hệ thống", identifier: "admin.demo" },
   { label: "Quản trị khoa", identifier: "faculty.demo" },
-  { label: "Trưởng ngành", identifier: "major.demo" },
+  { label: "Chủ nhiệm ngành", identifier: "major.demo" },
   { label: "Sinh viên", identifier: "student.demo" },
+  {
+    label: "Ban lãnh đạo nhà trường",
+    identifier: "school-leadership.demo",
+  },
+  {
+    label: "Đại diện phòng đào tạo",
+    identifier: "academic-affairs.demo",
+  },
+  {
+    label: "Người phụ trách KSTN",
+    identifier: "kstn-coordinator.demo",
+  },
+  {
+    label: "Đại diện ban lãnh đạo khoa",
+    identifier: "faculty-leadership.demo",
+  },
 ] as const;
 
 const DEMO_PASSWORD = "Demo@123";
@@ -165,7 +181,7 @@ export function LoginForm() {
         <p className="text-center text-xs text-[#434651]">
           Mật khẩu chung: <strong className="text-[#002b6b]">{DEMO_PASSWORD}</strong>
         </p>
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {demoAccounts.map((account) => (
             <button
               key={account.identifier}

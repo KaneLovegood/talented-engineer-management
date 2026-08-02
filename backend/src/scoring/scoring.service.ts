@@ -14,11 +14,17 @@ import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit
 import { CriterionDto } from './dto/criterion.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import type {
+  CriterionCatalogResponse,
   EvaluationCriterionResponse,
   RuleSetVersionResponse,
   ScoringRuleResponse,
   ScoringRuleSetResponse,
 } from './scoring.types';
+import {
+  CRITERION_CATALOG,
+  findCriterionType,
+  type CriterionTypeDefinition,
+} from './criterion-catalog';
 import { ScoringValidatorService } from './scoring-validator.service';
 import {
   EvaluationCriterionEntity,
@@ -56,6 +62,18 @@ export class ScoringService {
     private readonly criteriaProfileModel: Model<CriteriaProfileDocument>,
     private readonly validator: ScoringValidatorService,
   ) {}
+
+  getCriterionCatalog(user: AuthUser): CriterionCatalogResponse[] {
+    this.assertCriteriaManager(user);
+    return CRITERION_CATALOG.map((category) => ({
+      ...category,
+      criterionTypes: category.criterionTypes.map((criterionType) => ({
+        ...criterionType,
+        allowedRuleTypes: [...criterionType.allowedRuleTypes],
+        metrics: criterionType.metrics.map((metric) => ({ ...metric })),
+      })),
+    }));
+  }
 
   async listRuleSets(user: AuthUser): Promise<ScoringRuleSetResponse[]> {
     this.assertCriteriaManager(user);
@@ -163,11 +181,14 @@ export class ScoringService {
               _id: criterionId,
               scoringRuleSetVersionId: versionId,
               code: sourceCriterion.code,
+              categoryCode: sourceCriterion.categoryCode ?? null,
+              criterionTypeCode: sourceCriterion.criterionTypeCode ?? null,
               name: sourceCriterion.name,
               description: sourceCriterion.description,
               maxScore: sourceCriterion.maxScore,
               weight: sourceCriterion.weight,
               fallbackScore: sourceCriterion.fallbackScore,
+              gpaConfig: sourceCriterion.gpaConfig ?? null,
             }],
             { session },
           );
@@ -276,11 +297,14 @@ export class ScoringService {
               _id: newCriterionId,
               scoringRuleSetVersionId: newVersionId,
               code: criterion.code,
+              categoryCode: criterion.categoryCode ?? null,
+              criterionTypeCode: criterion.criterionTypeCode ?? null,
               name: criterion.name,
               description: criterion.description,
               maxScore: criterion.maxScore,
               weight: criterion.weight,
               fallbackScore: criterion.fallbackScore,
+              gpaConfig: criterion.gpaConfig ?? null,
             }],
             { session },
           );
@@ -354,7 +378,10 @@ export class ScoringService {
     dto: CriterionDto,
   ): Promise<EvaluationCriterionResponse> {
     const version = await this.requireEditableVersion(user, versionId);
+    const definition = this.requireCriterionDefinition(dto);
+    await this.assertCriterionTypeAvailable(versionId, definition.code);
     this.validator.validateCriterion(dto);
+    this.validateRulesForDefinition(dto, definition);
     const criterionId = uuidv7();
     const session = await this.connection.startSession();
     try {
@@ -363,13 +390,23 @@ export class ScoringService {
           [{
             _id: criterionId,
             scoringRuleSetVersionId: versionId,
-            ...this.criterionFields(dto),
+            ...this.criterionFields(dto, definition),
           }],
           { session },
         );
         await this.insertRules(criterionId, dto, session);
         await this.touchVersion(version._id, session);
-        await this.createAudit(user, 'CREATE', 'EvaluationCriterion', criterionId, {}, session);
+        await this.createAudit(
+          user,
+          'CREATE',
+          'EvaluationCriterion',
+          criterionId,
+          {
+            categoryCode: definition.categoryCode,
+            criterionTypeCode: definition.code,
+          },
+          session,
+        );
       });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {
@@ -411,6 +448,26 @@ export class ScoringService {
         `Mã tiêu chí đã tồn tại trong phiên bản đích: ${existingCodes.join(', ')}.`,
       );
     }
+    const sourceTypeCodes = sourceCriteria
+      .map((criterion) => criterion.criterionTypeCode)
+      .filter((code): code is string => Boolean(code));
+    if (new Set(sourceTypeCodes).size !== sourceTypeCodes.length) {
+      throw new ConflictException('Danh sách sao chép có loại tiêu chí bị trùng.');
+    }
+    const existingTypeCodes = sourceTypeCodes.length
+      ? await this.criterionModel
+        .find({
+          scoringRuleSetVersionId: targetVersionId,
+          criterionTypeCode: { $in: sourceTypeCodes },
+        })
+        .distinct('criterionTypeCode')
+        .exec()
+      : [];
+    if (existingTypeCodes.length) {
+      throw new ConflictException(
+        `Loại tiêu chí đã tồn tại trong phiên bản đích: ${existingTypeCodes.join(', ')}.`,
+      );
+    }
 
     const sourceRules = await this.ruleModel
       .find({ evaluationCriterionId: { $in: criterionIds } })
@@ -428,11 +485,14 @@ export class ScoringService {
               _id: copiedCriterionId,
               scoringRuleSetVersionId: targetVersionId,
               code: sourceCriterion.code,
+              categoryCode: sourceCriterion.categoryCode ?? null,
+              criterionTypeCode: sourceCriterion.criterionTypeCode ?? null,
               name: sourceCriterion.name,
               description: sourceCriterion.description,
               maxScore: sourceCriterion.maxScore,
               weight: sourceCriterion.weight,
               fallbackScore: sourceCriterion.fallbackScore,
+              gpaConfig: sourceCriterion.gpaConfig ?? null,
             }],
             { session },
           );
@@ -487,19 +547,38 @@ export class ScoringService {
   ): Promise<EvaluationCriterionResponse> {
     const criterion = await this.requireOwnedCriterion(user, criterionId);
     await this.requireEditableVersion(user, criterion.scoringRuleSetVersionId);
+    const definition = this.resolveDefinitionForUpdate(criterion, dto);
+    if (definition && criterion.criterionTypeCode !== definition.code) {
+      await this.assertCriterionTypeAvailable(
+        criterion.scoringRuleSetVersionId,
+        definition.code,
+        criterionId,
+      );
+    }
     this.validator.validateCriterion(dto);
+    if (definition) this.validateRulesForDefinition(dto, definition);
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
         await this.criterionModel.updateOne(
           { _id: criterionId },
-          { $set: this.criterionFields(dto) },
+          { $set: this.criterionFields(dto, definition) },
           { session },
         );
         await this.ruleModel.deleteMany({ evaluationCriterionId: criterionId }, { session });
         await this.insertRules(criterionId, dto, session);
         await this.touchVersion(criterion.scoringRuleSetVersionId, session);
-        await this.createAudit(user, 'UPDATE', 'EvaluationCriterion', criterionId, {}, session);
+        await this.createAudit(
+          user,
+          'UPDATE',
+          'EvaluationCriterion',
+          criterionId,
+          {
+            categoryCode: definition?.categoryCode ?? null,
+            criterionTypeCode: definition?.code ?? null,
+          },
+          session,
+        );
       });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {
@@ -540,9 +619,12 @@ export class ScoringService {
     if (criteria.length === 0) {
       throw new ConflictException('Cần ít nhất một tiêu chí trước khi công bố.');
     }
-    criteria.forEach((criterion) =>
-      this.validator.validateCriterion({
+    criteria.forEach((criterion) => {
+      const criterionDto = {
         ...criterion,
+        categoryCode: criterion.categoryCode ?? undefined,
+        criterionTypeCode: criterion.criterionTypeCode ?? undefined,
+        gpaConfig: criterion.gpaConfig ?? undefined,
         rules: criterion.rules.map((rule) => ({
           ruleType: rule.ruleType,
           metricCode: rule.metricCode,
@@ -553,8 +635,13 @@ export class ScoringService {
           categoryValue: rule.categoryValue ?? undefined,
           convertedScore: rule.convertedScore,
         })),
-      }),
-    );
+      };
+      this.validator.validateCriterion(criterionDto);
+      const definition = criterion.criterionTypeCode
+        ? findCriterionType(criterion.criterionTypeCode)
+        : undefined;
+      if (definition) this.validateRulesForDefinition(criterionDto, definition);
+    });
     const expected = new Date(expectedUpdatedAt);
     if (Number.isNaN(expected.getTime()) || version.updatedAt.getTime() !== expected.getTime()) {
       throw new ConflictException('Phiên bản đã thay đổi. Vui lòng tải lại trước khi công bố.');
@@ -629,15 +716,141 @@ export class ScoringService {
     return criterion;
   }
 
-  private criterionFields(dto: CriterionDto): Record<string, unknown> {
+  private criterionFields(
+    dto: CriterionDto,
+    definition?: CriterionTypeDefinition,
+  ): Record<string, unknown> {
+    const gpaConfig = definition?.code === 'GPA' ? dto.gpaConfig! : null;
+    const maxScore = gpaConfig
+      ? this.calculateGpaMaximumScore(gpaConfig)
+      : dto.maxScore;
     return {
-      code: dto.code.trim().toUpperCase(),
-      name: dto.name.trim(),
+      code: definition?.code ?? dto.code!.trim().toUpperCase(),
+      categoryCode: definition?.categoryCode ?? null,
+      criterionTypeCode: definition?.code ?? null,
+      name: definition?.label ?? dto.name!.trim(),
       description: dto.description.trim(),
-      maxScore: Types.Decimal128.fromString(String(dto.maxScore)),
-      weight: Types.Decimal128.fromString(String(dto.weight)),
-      fallbackScore: Types.Decimal128.fromString(String(dto.fallbackScore)),
+      maxScore: Types.Decimal128.fromString(String(maxScore)),
+      weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
+      fallbackScore: Types.Decimal128.fromString(String(gpaConfig ? 0 : dto.fallbackScore)),
+      gpaConfig,
     };
+  }
+
+  private requireCriterionDefinition(dto: CriterionDto): CriterionTypeDefinition {
+    if (!dto.categoryCode?.trim() || !dto.criterionTypeCode?.trim()) {
+      throw new BadRequestException('Vui lòng chọn nhóm tiêu chí và loại tiêu chí từ danh mục hệ thống.');
+    }
+    const definition = findCriterionType(dto.criterionTypeCode);
+    if (!definition || definition.categoryCode !== dto.categoryCode.trim().toUpperCase()) {
+      throw new BadRequestException('Loại tiêu chí không thuộc nhóm tiêu chí đã chọn.');
+    }
+    return definition;
+  }
+
+  private resolveDefinitionForUpdate(
+    criterion: EvaluationCriterionDocument,
+    dto: CriterionDto,
+  ): CriterionTypeDefinition | undefined {
+    const requestedTypeCode = dto.criterionTypeCode?.trim().toUpperCase();
+    const storedTypeCode = criterion.criterionTypeCode?.trim().toUpperCase();
+    if (storedTypeCode && requestedTypeCode && storedTypeCode !== requestedTypeCode) {
+      throw new ConflictException('Không thể thay đổi loại của một tiêu chí đã tạo.');
+    }
+    if (!requestedTypeCode && !storedTypeCode) {
+      if (!dto.code?.trim() || !dto.name?.trim()) {
+        throw new BadRequestException('Tiêu chí dữ liệu cũ cần giữ nguyên mã và tên khi cập nhật.');
+      }
+      return undefined;
+    }
+    const definition = findCriterionType(requestedTypeCode ?? storedTypeCode!);
+    if (!definition) {
+      throw new BadRequestException('Loại tiêu chí không còn tồn tại trong danh mục hệ thống.');
+    }
+    const requestedCategoryCode = dto.categoryCode?.trim().toUpperCase();
+    if (requestedCategoryCode && requestedCategoryCode !== definition.categoryCode) {
+      throw new BadRequestException('Loại tiêu chí không thuộc nhóm tiêu chí đã chọn.');
+    }
+    return definition;
+  }
+
+  private validateRulesForDefinition(
+    dto: CriterionDto,
+    definition: CriterionTypeDefinition,
+  ): void {
+    if (definition.code === 'GPA') {
+      this.validateGpaConfig(dto.gpaConfig);
+      return;
+    }
+    if (dto.gpaConfig) {
+      throw new BadRequestException('Cấu hình tăng GPA chỉ áp dụng cho loại tiêu chí GPA.');
+    }
+    if (dto.rules.length === 0) {
+      throw new BadRequestException('Vui lòng cấu hình ít nhất một mức điểm quy đổi.');
+    }
+    const allowedRuleTypes = new Set(definition.allowedRuleTypes);
+    dto.rules.forEach((rule, index) => {
+      if (!allowedRuleTypes.has(rule.ruleType)) {
+        throw new BadRequestException(
+          `Cách so khớp ở mức điểm ${index + 1} không phù hợp với loại tiêu chí ${definition.label}.`,
+        );
+      }
+      const metric = definition.metrics.find(
+        (item) => item.code === rule.metricCode.trim().toUpperCase(),
+      );
+      if (!metric) {
+        throw new BadRequestException(
+          `Dữ liệu đầu vào ở mức điểm ${index + 1} không thuộc loại tiêu chí ${definition.label}.`,
+        );
+      }
+      if (!metric.allowedRuleTypes.includes(rule.ruleType)) {
+        throw new BadRequestException(
+          `Cách so khớp ở mức điểm ${index + 1} không phù hợp với điều kiện ${metric.label}.`,
+        );
+      }
+    });
+  }
+
+  private validateGpaConfig(dto: CriterionDto['gpaConfig']): void {
+    if (!dto) {
+      throw new BadRequestException('Vui lòng cấu hình GPA tối thiểu, đơn vị tăng, GPA tối đa và điểm quy đổi.');
+    }
+    if (
+      dto.minimumGpa >= dto.maximumGpa ||
+      dto.minimumGpa > dto.scale ||
+      dto.maximumGpa !== dto.scale ||
+      dto.gpaIncrement <= 0 ||
+      dto.baseScore < 0 ||
+      dto.pointsPerIncrement < 0
+    ) {
+      throw new BadRequestException('Cấu hình GPA không hợp lệ. GPA tối thiểu phải nhỏ hơn thang điểm đã chọn, GPA tối đa phải bằng thang điểm đã chọn và đơn vị tăng phải lớn hơn 0.');
+    }
+    const steps = (dto.maximumGpa - dto.minimumGpa) / dto.gpaIncrement;
+    if (Math.abs(steps - Math.round(steps)) > 0.0000001) {
+      throw new BadRequestException('Khoảng từ GPA tối thiểu đến GPA tối đa phải chia hết cho đơn vị tăng GPA.');
+    }
+  }
+
+  private calculateGpaMaximumScore(dto: NonNullable<CriterionDto['gpaConfig']>): number {
+    const steps = Math.round((dto.maximumGpa - dto.minimumGpa) / dto.gpaIncrement);
+    return Number((dto.baseScore + steps * dto.pointsPerIncrement).toFixed(4));
+  }
+
+  private async assertCriterionTypeAvailable(
+    versionId: string,
+    criterionTypeCode: string,
+    excludingCriterionId?: string,
+  ): Promise<void> {
+    const duplicate = await this.criterionModel
+      .exists({
+        scoringRuleSetVersionId: versionId,
+        criterionTypeCode,
+        ...(excludingCriterionId ? { _id: { $ne: excludingCriterionId } } : {}),
+      })
+      .exec();
+    if (duplicate) {
+      throw new ConflictException('Loại tiêu chí này đã được thêm vào phiên bản hiện tại.');
+    }
   }
 
   private resolveSystemCriteria(
@@ -734,11 +947,14 @@ export class ScoringService {
       id: criterion._id,
       versionId: criterion.scoringRuleSetVersionId,
       code: criterion.code,
+      categoryCode: criterion.categoryCode ?? null,
+      criterionTypeCode: criterion.criterionTypeCode ?? null,
       name: criterion.name,
       description: criterion.description,
       maxScore: Number(criterion.maxScore.toString()),
       weight: Number(criterion.weight.toString()),
       fallbackScore: Number(criterion.fallbackScore.toString()),
+      gpaConfig: criterion.gpaConfig ?? null,
       rules,
       createdAt: new Date(criterion.createdAt).toISOString(),
       updatedAt: new Date(criterion.updatedAt).toISOString(),
