@@ -42,7 +42,7 @@ export class CriteriaItemEntity {
 
 export const CriteriaItemSchema = SchemaFactory.createForClass(CriteriaItemEntity);
 
-@Schema({ collection: 'scoring_rule_versions', timestamps: true, versionKey: false })
+@Schema({ collection: 'criteria_profiles', timestamps: true, versionKey: false })
 export class CriteriaProfileEntity {
   @Prop({ required: true, trim: true, uppercase: true })
   code!: string;

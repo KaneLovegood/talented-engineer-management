@@ -7,6 +7,8 @@
 ## Scope and terminology
 
 - The source defines mandatory and priority criteria for university Year 1 and university Year 2. `universityYear` is distinct from `kstnYear`.
+- **Cohort notation (`K`)** identifies the student's entry cohort, not a university year or a KSTN-program year. The institution labels a student entering in calendar year `Y` as `K(Y - 2004)`; for example, entry year 2022 is `K18`, 2023 is `K19`, and 2024 is `K20`. A student's cohort code is immutable: a student who entered in 2022 remains `K18` in 2023 and later years; they do not become `K19`. Store it separately from `universityYear` and `kstnYear`; it must not be inferred from either value.
+- An admission cycle opens after a cohort completes university Year 1. The KSTN cohort code for that cycle is the entry cohort code of the students being considered: students in `K18` are evaluated in the KSTN `K18` admission cycle, never in KSTN `K19` merely because the year has changed.
 - A score may be awarded only from an approved application achievement/evidence snapshot.
 - Evidence rule: GPA and conduct score are supplied by the university and do not require a student-uploaded file. Every other criterion that requires evidence must have exactly one PDF file, with a maximum size of 10 MB for that file.
 - Store all rules as versioned configuration. A submitted/published evaluation cycle must retain its rule-set version and itemized score calculation.
@@ -68,29 +70,39 @@ For tier index `k >= 0`, where `k` counts 0.01 increments above GPA 3.20, the pr
 | code | criterion | qualifying condition | source-listed points | evidence |
 |---|---|---|---:|---|
 | `Y1_ENGLISH` | English proficiency | `>= 450` | 20 | Valid certificate |
-| `Y1_SPECIALTY_COMPETITION` | Specialty competition achievement | Certificate of merit | 20 | Award certificate |
+| `Y1_SPECIALTY_COMPETITION` | Specialty competition achievement | Competition award or medal certificate | 5-20 | Award certificate |
 | `Y1_RESEARCH` | Scientific research achievement | Conference publication | 20 | Publication or publication confirmation |
-| `Y1_PROFESSIONAL_TRAINING` | Professional-development achievement | Short online/offline course certificate | 20 | Certificate |
-| `Y1_OTHER_LANGUAGE` | Other foreign-language certificate | Certificate | 10 | Certificate |
+| `Y1_PROFESSIONAL_TRAINING` | Professional-development achievement | Specialty-relevant online/offline course certificate | 10-20 | Certificate |
+| `Y1_OTHER_LANGUAGE` | Other foreign-language certificate | At least B1 or equivalent on that language's recognized scale | 20 | Certificate |
 | `Y1_COMMUNITY_SERVICE` | Community-service achievement | Supporting evidence | 10 | Activity evidence |
 
 The source note for rows marked `(*)` states: score for one achievement depends on the level attained.
 
-### Supplementary conversion tables in the source image
+### Confirmed competition-achievement conversion
 
-| conversion group | matched level/value | points |
-|---|---|---:|
-| Competition achievement | Gold medal / First prize | 20 |
-| Competition achievement | Silver medal / Second prize | 15 |
-| Competition achievement | Bronze medal / Third prize | 10 |
-| Competition achievement | Consolation prize | 5 |
-| Online/offline course | `< 3 hours` | 10 |
-| Online/offline course | `>= 3 hours` | 20 |
-| Foreign-language level | Basic | 5 |
-| Foreign-language level | Intermediate | 10 |
-| Foreign-language level | Advanced | 15 |
+For both Year-1 and Year-2 specialty-competition criteria, award points according to the award or medal recorded on the certificate:
 
-**OPEN:** Confirm whether these conversion tables replace the fixed points in the priority table or select an awarded value within a criterion cap.
+| matched award level | points |
+|---|---:|
+| First prize / Gold medal | 20 |
+| Second prize / Silver medal | 15 |
+| Third prize / Bronze medal | 10 |
+| Consolation prize | 5 |
+
+### Confirmed professional-training conversion
+
+For the Year-1 professional-training criterion, the assigned reviewer verifies from the uploaded evidence that the course content is relevant to the student's specialty and confirms its duration. Only an approved evidence snapshot may receive points.
+
+| recognized course duration | points |
+|---|---:|
+| More than 3 hours | 20 |
+| 3 hours or fewer | 10 |
+
+### Confirmed other-foreign-language conversion
+
+For both Year-1 and Year-2 other-foreign-language criteria, award 20 points for a certificate at B1 or above, or the equivalent level on the recognized scale for the language shown on the certificate. The assigned reviewer determines that equivalence from the uploaded evidence; only an approved evidence snapshot may receive points.
+
+The competition-achievement, professional-training, and other-foreign-language tables above are confirmed and replace the previously listed fixed-point values.
 
 ## Source rules — Year 2 mandatory criteria
 
@@ -126,10 +138,10 @@ This is versioned configuration. Authorized users may change the base GPA, base 
 | code | criterion | qualifying condition | source-listed points |
 |---|---|---|---:|
 | `Y2_ENGLISH` | English proficiency | `>= 550` | 20 |
-| `Y2_SPECIALTY_COMPETITION` | Specialty competition achievement | Certificate of merit | 20 |
+| `Y2_SPECIALTY_COMPETITION` | Specialty competition achievement | Competition award or medal certificate | 5-20 |
 | `Y2_RESEARCH` | Scientific research achievement | Conference publication | 20 |
 | `Y2_PROFESSIONAL_TRAINING` | Professional-development achievement | Short online/offline course certificate | 20 |
-| `Y2_OTHER_LANGUAGE` | Other foreign-language certificate | Certificate | 20 |
+| `Y2_OTHER_LANGUAGE` | Other foreign-language certificate | At least B1 or equivalent on that language's recognized scale | 20 |
 | `Y2_COMMUNITY_SERVICE` | Community-service achievement | Supporting evidence | 10 |
 
 Accumulate the listed points for every approved qualifying criterion or achievement. There is no group-total limit.
@@ -154,5 +166,4 @@ Accumulate the listed points for every approved qualifying criterion or achievem
 ## Required business confirmations before automation
 
 1. Whether the Year-1 and Year-2 GPA scales apply to other cycle types.
-2. Relationship between fixed priority points and supplementary conversion tables.
-3. Equivalence mapping for the Year-2 priority English criterion `>= 550`.
+2. Equivalence mapping for the Year-2 priority English criterion `>= 550`.

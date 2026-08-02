@@ -8,6 +8,8 @@
 
 - Có hai nhóm tiêu chí: **bắt buộc** và **ưu tiên**.
 - Các tiêu chí được áp dụng riêng theo **năm đại học** (Năm 1 hoặc Năm 2); không được đồng nhất với năm KSTN.
+- **Ký hiệu khóa học (`K`)** dùng để xác định khóa nhập học, không phải năm đại học hoặc năm KSTN. Với năm nhập học dương lịch là `Y`, trường quy ước khóa là `K(Y - 2004)`; ví dụ: năm 2022 là **K18**, năm 2023 là **K19**, năm 2024 là **K20**. Mã khóa của một sinh viên là cố định: sinh viên nhập học năm 2022 vẫn là **K18** trong năm 2023 và các năm sau, không tăng thành K19. Hệ thống cần lưu riêng ký hiệu/năm nhập học này, không suy ra từ `universityYear` hoặc `kstnYear`.
+- Chu kỳ xét tuyển KSTN bắt đầu sau khi một khóa hoàn thành Năm 1 đại học. Mã khóa KSTN của chu kỳ phải đúng bằng mã khóa nhập học của sinh viên được xét: sinh viên **K18** được xét trong chu kỳ KSTN **K18**, không chuyển thành K19 chỉ vì đã sang năm học hoặc năm dương lịch tiếp theo.
 - Hồ sơ minh chứng phải được kiểm duyệt trước khi được tính điểm.
 - GPA và điểm rèn luyện do trường cung cấp nên không yêu cầu sinh viên tải file minh chứng. Mọi tiêu chí khác có yêu cầu minh chứng phải nộp đúng **01 tệp PDF cho mỗi tiêu chí**, dung lượng tối đa **10 MB cho mỗi tệp**.
 - Không có điểm trần cho từng tiêu chí, GPA hoặc tổng điểm. Điểm được cộng dồn theo từng điều kiện/thành tích đã được phê duyệt và quy tắc của chu kỳ.

@@ -45,6 +45,15 @@ export interface ProgramCreationOptions {
   criteriaProfiles: CriteriaProfileOption[];
   faculties: FacultyOption[];
   majors: MajorOption[];
+  scoringRuleSetVersions: ScoringRuleSetVersionOption[];
+}
+
+export interface ScoringRuleSetVersionOption {
+  description: string;
+  id: string;
+  name: string;
+  programId: string;
+  versionNumber: number;
 }
 
 export interface ProgramSummary {
@@ -72,6 +81,7 @@ export interface CreateProgramInput {
   majorCode: string;
   name: string;
   totalKstnYears: number;
+  scoringRuleSetVersionIds?: string[];
 }
 
 export interface CreatedProgram {
@@ -83,6 +93,7 @@ export interface CreatedProgram {
     cohortYear: number;
     criteriaProfileIds: string[];
     id: string;
+    scoringRuleSetVersionIds: string[];
     totalKstnYears: number;
     versionCode: string;
   };

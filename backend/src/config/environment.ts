@@ -14,22 +14,6 @@ function positiveInteger(value: string | undefined, fallback: number): number {
   return parsed;
 }
 
-function boolean(value: string | undefined, fallback: boolean): boolean {
-  if (value === undefined || value.trim() === '') {
-    return fallback;
-  }
-
-  if (value === 'true') {
-    return true;
-  }
-
-  if (value === 'false') {
-    return false;
-  }
-
-  throw new Error(`Expected a boolean, received "${value}".`);
-}
-
 function requiredString(environment: Environment, key: string, testFallback?: string): string {
   const value =
     environment[key]?.trim() || (environment.NODE_ENV === 'test' ? testFallback : undefined);
@@ -84,12 +68,12 @@ export function validateEnvironment(environment: Environment): Record<string, un
     PORT: positiveInteger(environment.PORT, 3000),
     FRONTEND_URL: environment.FRONTEND_URL?.trim() || 'http://localhost:4000',
     TRUST_PROXY: trustProxy(environment.TRUST_PROXY, nodeEnvironment),
-    AUTH_SEED_DEMO_USERS: boolean(environment.AUTH_SEED_DEMO_USERS, nodeEnvironment !== 'production'),
     JWT_ACCESS_SECRET: jwtSecret(environment, 'JWT_ACCESS_SECRET'),
     JWT_REFRESH_SECRET: jwtSecret(environment, 'JWT_REFRESH_SECRET'),
     JWT_ISSUER: environment.JWT_ISSUER?.trim() || 'kstn-api',
     JWT_AUDIENCE: environment.JWT_AUDIENCE?.trim() || 'kstn-web',
     JWT_ACCESS_TTL_SECONDS: positiveInteger(environment.JWT_ACCESS_TTL_SECONDS, 15 * 60),
     JWT_REFRESH_TTL_SECONDS: positiveInteger(environment.JWT_REFRESH_TTL_SECONDS, 7 * 24 * 60 * 60),
+    ACHIEVEMENT_UPLOAD_DIR: environment.ACHIEVEMENT_UPLOAD_DIR?.trim() || undefined,
   };
 }

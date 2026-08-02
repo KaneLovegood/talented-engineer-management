@@ -4,7 +4,6 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { AuthDemoUsersSeed } from './auth-demo-users.seed';
 import { AccessTokenGuard } from './guards/access-token.guard';
 import { LoginAttemptsService } from './login-attempts.service';
 import { AuthSessionsRepository } from './repositories/auth-sessions.repository';
@@ -23,7 +22,6 @@ import { AuthUserEntity, AuthUserSchema } from './schemas/auth-user.schema';
   controllers: [AuthController],
   providers: [
     AccessTokenGuard,
-    AuthDemoUsersSeed,
     AuthService,
     AuthSessionsRepository,
     LoginAttemptsService,
