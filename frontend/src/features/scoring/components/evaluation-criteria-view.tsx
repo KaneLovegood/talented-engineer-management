@@ -25,6 +25,12 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  CardGridSkeleton,
+  DetailSkeleton,
+  Skeleton,
+  TableSkeleton,
+} from "@/components/ui/skeleton";
 import { getApiErrorMessage } from "@/features/auth/api/auth.api";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import {
@@ -52,6 +58,7 @@ import {
 import { CriterionErrorBoundary } from "@/features/scoring/components/criterion-error-boundary";
 import { CriterionForm } from "@/features/scoring/components/criterion-form";
 import {
+  criterionCatalogQueryOptions,
   criteriaQueryOptions,
   ruleSetsQueryOptions,
   scoringQueryKeys,
@@ -64,6 +71,7 @@ import type {
   RuleSetVersion,
   ScoringRuleSet,
 } from "@/features/scoring/types/scoring.types";
+import { useViewportActivation } from "@/hooks/use-viewport-activation";
 
 const fieldClass =
   "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
@@ -117,10 +125,25 @@ function EvaluationCriteriaManageView({
   );
   const ruleSetsQuery = useQuery(ruleSetsQueryOptions(canManage));
   const ruleSets = ruleSetsQuery.data ?? [];
+  const criterionCatalogQuery = useQuery(criterionCatalogQueryOptions());
+  const criterionCatalog = criterionCatalogQuery.data ?? [];
   const versionsQuery = useQuery(versionsQueryOptions(selectedRuleSetId));
   const versions = versionsQuery.data ?? [];
   const criteriaQuery = useQuery(criteriaQueryOptions(selectedVersionId));
   const criteria = criteriaQuery.data ?? [];
+  const criterionLabels = useMemo(
+    () => {
+      const labels = new Map<string, string>();
+      criterionCatalog.forEach((category) => {
+        labels.set(category.code, category.label);
+        category.criterionTypes.forEach((criterionType) => {
+          labels.set(criterionType.code, criterionType.label);
+        });
+      });
+      return labels;
+    },
+    [criterionCatalog],
+  );
 
   useEffect(() => {
     if (!ruleSetsQuery.data) return;
@@ -340,12 +363,7 @@ function EvaluationCriteriaManageView({
       )}
 
       {isLoading ? (
-        <div className="mt-6 grid min-h-64 place-items-center rounded-xl bg-white">
-          <LoaderCircle
-            aria-hidden="true"
-            className="size-7 animate-spin text-[#395ca5]"
-          />
-        </div>
+        <TableSkeleton className="mt-6" label="Đang tải tiêu chí đánh giá" rows={4} />
       ) : ruleSets.length === 0 ? (
         <RuleSetSetup
           onCreated={async () => {
@@ -383,18 +401,25 @@ function EvaluationCriteriaManageView({
               <span className="mb-1.5 block text-[12px] font-semibold text-[#434651]">
                 PHIÊN BẢN
               </span>
-              <select
-                value={selectedVersionId}
-                onChange={(event) => setSelectedVersionId(event.target.value)}
-                className={fieldClass}
-              >
-                {versions.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    Phiên bản {item.versionNumber} ·{" "}
-                    {item.status === "DRAFT" ? "Bản nháp" : "Đã công bố"}
-                  </option>
-                ))}
-              </select>
+              {versionsQuery.isPending ? (
+                <div role="status">
+                  <span className="sr-only">Đang tải phiên bản tiêu chí</span>
+                  <Skeleton className="h-10 w-full" />
+                </div>
+              ) : (
+                <select
+                  value={selectedVersionId}
+                  onChange={(event) => setSelectedVersionId(event.target.value)}
+                  className={fieldClass}
+                >
+                  {versions.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      Phiên bản {item.versionNumber} ·{" "}
+                      {item.status === "DRAFT" ? "Bản nháp" : "Đã công bố"}
+                    </option>
+                  ))}
+                </select>
+              )}
             </label>
           </section>
 
@@ -440,7 +465,9 @@ function EvaluationCriteriaManageView({
                 </div>
               )}
             </header>
-            {criteria.length === 0 ? (
+            {versionsQuery.isPending || criteriaQuery.isPending ? (
+              <DetailSkeleton label="Đang tải danh sách tiêu chí" />
+            ) : criteria.length === 0 ? (
               <div className="px-6 py-14 text-center text-sm text-[#434651]">
                 Phiên bản chưa có tiêu chí. Hãy thêm tiêu chí đầu tiên.
               </div>
@@ -450,6 +477,12 @@ function EvaluationCriteriaManageView({
                   <CriterionConfigurationCard
                     key={criterion.id}
                     criterion={criterion}
+                    categoryLabel={criterion.categoryCode
+                      ? criterionLabels.get(criterion.categoryCode)
+                      : undefined}
+                    criterionTypeLabel={criterion.criterionTypeCode
+                      ? criterionLabels.get(criterion.criterionTypeCode)
+                      : undefined}
                     existingCriteria={criteria}
                     isBusy={isBusy}
                     isDraft={isDraft}
@@ -585,7 +618,9 @@ function getInlineGpaDraft(criterion: EvaluationCriterion): InlineGpaDraft | nul
 }
 
 function CriterionConfigurationCard({
+  categoryLabel,
   criterion,
+  criterionTypeLabel,
   existingCriteria,
   isBusy,
   isDraft,
@@ -596,7 +631,9 @@ function CriterionConfigurationCard({
   onRemove,
   onSave,
 }: {
+  categoryLabel?: string;
   criterion: EvaluationCriterion;
+  criterionTypeLabel?: string;
   existingCriteria: EvaluationCriterion[];
   isBusy: boolean;
   isDraft: boolean;
@@ -612,14 +649,10 @@ function CriterionConfigurationCard({
   );
   const [inlineError, setInlineError] = useState<string | null>(null);
   const normalizedName = criterion.name.trim().toLocaleLowerCase();
-  const normalizedCode = criterion.code.trim().toLocaleLowerCase();
-  const normalizedTypeCode = criterion.criterionTypeCode?.trim().toLocaleLowerCase();
+  const normalizedTypeLabel = criterionTypeLabel?.trim().toLocaleLowerCase();
   const description = criterion.description?.trim();
-  const showCode = normalizedCode !== normalizedName;
-  const showTypeCode = Boolean(
-    normalizedTypeCode &&
-      normalizedTypeCode !== normalizedCode &&
-      normalizedTypeCode !== normalizedName,
+  const showTypeLabel = Boolean(
+    normalizedTypeLabel && normalizedTypeLabel !== normalizedName,
   );
   const isInlineGpaEditing = isEditing && Boolean(criterion.gpaConfig);
 
@@ -713,19 +746,14 @@ function CriterionConfigurationCard({
       <header className="flex flex-col gap-4 border-b border-[#e0e3e6] px-5 py-4 sm:px-6 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            {showCode ? (
-              <span className="rounded-full bg-[#d9e2ff] px-2.5 py-1 text-[11px] font-semibold tracking-[0.04em] text-[#1c448c]">
-                {criterion.code}
+            {categoryLabel ? (
+              <span className="rounded-full bg-[#f2f4f7] px-2.5 py-1 text-[11px] font-medium text-[#434651]">
+                Nhóm {categoryLabel}
               </span>
             ) : null}
-            {criterion.categoryCode ? (
+            {showTypeLabel ? (
               <span className="rounded-full bg-[#f2f4f7] px-2.5 py-1 text-[11px] font-medium text-[#434651]">
-                Nhóm {criterion.categoryCode}
-              </span>
-            ) : null}
-            {showTypeCode ? (
-              <span className="rounded-full bg-[#f2f4f7] px-2.5 py-1 text-[11px] font-medium text-[#434651]">
-                Loại {criterion.criterionTypeCode}
+                Loại {criterionTypeLabel}
               </span>
             ) : null}
             {isInlineGpaEditing && gpaDraft ? (
@@ -1526,12 +1554,7 @@ function CopyCriteriaDialog({
           </div>
 
           {isLoading ? (
-            <div className="mt-3 grid min-h-40 place-items-center rounded-xl bg-[#f7f9fc]">
-              <LoaderCircle
-                aria-hidden="true"
-                className="size-6 animate-spin text-[#395ca5]"
-              />
-            </div>
+            <DetailSkeleton className="mt-3 bg-[#f7f9fc]" label="Đang tải tiêu chí nguồn" />
           ) : sourceCriteria.length ? (
             <div className="mt-3 grid gap-3">
               {sourceCriteria.map((criterion) => {
@@ -1948,12 +1971,7 @@ function RuleSetSetup({
             </div>
 
             {loadingSources ? (
-              <div className="mt-3 grid min-h-28 place-items-center rounded-lg bg-white">
-                <LoaderCircle
-                  aria-hidden="true"
-                  className="size-5 animate-spin text-[#395ca5]"
-                />
-              </div>
+              <DetailSkeleton className="mt-3 bg-white" label="Đang tải tiêu chí nguồn" />
             ) : sourceCriteria.length ? (
               <div className="mt-3 grid max-h-72 gap-2 overflow-y-auto pr-1">
                 {sourceCriteria.map((criterion) => {
@@ -2067,11 +2085,14 @@ function EvaluationCriteriaManagerList({
   onReuse: (ruleSetId: string) => void;
 }) {
   const [selectedSampleId, setSelectedSampleId] = useState<string | null>(null);
+  const sampleSection = useViewportActivation<HTMLElement>();
   const ruleSetsQuery = useQuery(ruleSetsQueryOptions());
-  const sampleProfilesQuery = useQuery(criteriaProfilesQueryOptions());
+  const sampleProfilesQuery = useQuery(
+    criteriaProfilesQueryOptions(sampleSection.isActivated),
+  );
   const ruleSets = ruleSetsQuery.data ?? [];
   const sampleProfiles = sampleProfilesQuery.data ?? [];
-  const isLoading = ruleSetsQuery.isPending || sampleProfilesQuery.isPending;
+  const isLoading = ruleSetsQuery.isPending;
   const queryError = ruleSetsQuery.error ?? sampleProfilesQuery.error;
   const error = queryError ? scoringErrorMessage(queryError) : null;
 
@@ -2127,15 +2148,7 @@ function EvaluationCriteriaManagerList({
       ) : null}
 
       {isLoading ? (
-        <div className="mt-6 grid min-h-64 place-items-center rounded-xl bg-white">
-          <span
-            role="status"
-            className="flex items-center gap-2 text-sm text-[#434651]"
-          >
-            <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-            Đang tải bộ tiêu chí
-          </span>
-        </div>
+        <CardGridSkeleton className="mt-6" label="Đang tải bộ tiêu chí" />
       ) : ruleSets.length ? (
         <section
           aria-label="Danh sách bộ tiêu chí có thể quản lý"
@@ -2211,7 +2224,11 @@ function EvaluationCriteriaManagerList({
         </section>
       )}
 
-      <section className="mt-10" aria-labelledby="sample-criteria-title">
+      <section
+        ref={sampleSection.targetRef}
+        className="mt-10"
+        aria-labelledby="sample-criteria-title"
+      >
         <div className="max-w-3xl">
           <p className="text-[12px] font-semibold tracking-[0.08em] text-[#395ca5] uppercase">
             Thư viện tham khảo
@@ -2225,7 +2242,13 @@ function EvaluationCriteriaManagerList({
           </p>
         </div>
 
-        {sampleProfiles.length ? (
+        {!sampleSection.isActivated || sampleProfilesQuery.isPending ? (
+          <CardGridSkeleton
+            className="mt-5"
+            count={2}
+            label="Đang tải bộ tiêu chí mẫu"
+          />
+        ) : sampleProfiles.length ? (
           <div className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {sampleProfiles.map((profile) => (
               <article
@@ -2361,18 +2384,7 @@ function EvaluationCriteriaReadOnlyView({
         ) : null}
 
         {isLoading ? (
-          <div className="mt-6 flex min-h-64 items-center justify-center rounded-xl border border-[#c4c6d2]/40 bg-white">
-            <span
-              role="status"
-              className="flex items-center gap-2 text-sm text-[#434651]"
-            >
-              <LoaderCircle
-                aria-hidden="true"
-                className="size-5 animate-spin"
-              />
-              Đang tải bộ tiêu chí
-            </span>
-          </div>
+          <CardGridSkeleton className="mt-6" label="Đang tải bộ tiêu chí" />
         ) : profiles.length ? (
           <section
             aria-label="Danh sách bộ tiêu chí"

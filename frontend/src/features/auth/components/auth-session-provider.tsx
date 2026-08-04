@@ -1,9 +1,9 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 
+import { CardGridSkeleton, Skeleton } from "@/components/ui/skeleton";
 import {
   getApiErrorMessage,
   getAuthSessionSnapshot,
@@ -57,14 +57,32 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
   }, [router, status]);
 
   if (status !== "authenticated") {
+    if (initializationError) {
+      return (
+        <main className="grid min-h-dvh place-items-center bg-[#f7f9fc] p-4">
+          <div role="alert" className="w-full max-w-lg rounded-xl border border-[#ffb4ab] bg-[#ffdad6] p-5 text-sm text-[#93000a]">
+            {initializationError}
+          </div>
+        </main>
+      );
+    }
+
     return (
-      <div
+      <main
         role="status"
-        className="flex min-h-dvh items-center justify-center gap-2 bg-[#f7f9fc] text-sm text-[#434651]"
+        aria-live="polite"
+        className="min-h-dvh bg-[#f7f9fc] pb-8"
       >
-        <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-        {initializationError ?? "Đang kiểm tra phiên đăng nhập"}
-      </div>
+        <span className="sr-only">Đang kiểm tra phiên đăng nhập</span>
+        <div className="h-16 border-b border-[#c4c6d2]/50 bg-white px-4 py-3 sm:px-6 lg:px-8">
+          <Skeleton className="h-10 w-56" />
+        </div>
+        <div className="mx-auto max-w-[1440px] px-4 pt-8 sm:px-6 lg:px-8">
+          <Skeleton className="h-8 w-72 max-w-full" />
+          <Skeleton className="mt-3 h-4 w-[36rem] max-w-full" />
+          <CardGridSkeleton className="mt-6" label="Đang kiểm tra phiên đăng nhập" />
+        </div>
+      </main>
     );
   }
 

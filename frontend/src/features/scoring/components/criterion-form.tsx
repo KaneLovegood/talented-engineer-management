@@ -17,6 +17,7 @@ import { createPortal } from "react-dom";
 import { useController, useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 import { criterionCatalogQueryOptions } from "@/features/scoring/hooks/scoring.queries";
 import type {
@@ -35,6 +36,7 @@ const labelClass =
   "text-[12px] font-semibold leading-4 tracking-[0.04em] text-[#434651]";
 const labelRowClass = "mb-1.5 flex min-h-4 items-center gap-1.5";
 const helperClass = "mt-1.5 block text-xs leading-4 text-[#62656f]";
+const CONDUCT_SCORE_MAXIMUM = 100;
 
 const emptyRule = (
   metricCode = "",
@@ -91,6 +93,98 @@ function calculateGpaConfig(config: GpaIncrementConfig | undefined):
     nextGpa: Number((config.minimumGpa + config.gpaIncrement).toFixed(4)),
     nextScore: Number((config.baseScore + config.pointsPerIncrement).toFixed(4)),
   };
+}
+
+interface ConductScoreConfig {
+  minimumScore: number;
+  bonusScore: number;
+  bonusThreshold: number;
+  additionalBonus: number;
+}
+
+function getConductScoreConfig(value: CriterionInput): ConductScoreConfig {
+  const rules = value.rules
+    .filter((rule) => rule.metricCode === "CONDUCT_SCORE")
+    .sort((left, right) => (left.minValue ?? 0) - (right.minValue ?? 0));
+  const baseRule = rules[0];
+  const bonusRule = rules[1];
+
+  return {
+    minimumScore: baseRule?.minValue ?? Number.NaN,
+    bonusScore: baseRule?.convertedScore ?? Number.NaN,
+    bonusThreshold: bonusRule?.minValue ?? Number.NaN,
+    additionalBonus:
+      bonusRule && Number.isFinite(baseRule?.convertedScore)
+        ? bonusRule.convertedScore - baseRule.convertedScore
+        : Number.NaN,
+  };
+}
+
+function withConductScoreConfig(
+  value: CriterionInput,
+  patch: Partial<ConductScoreConfig>,
+): CriterionInput {
+  const config = { ...getConductScoreConfig(value), ...patch };
+  const hasBonusMilestone =
+    Number.isFinite(config.bonusThreshold) || Number.isFinite(config.additionalBonus);
+  const maximumScore = hasBonusMilestone
+    ? config.bonusScore + config.additionalBonus
+    : config.bonusScore;
+  const baseRule: ScoringRuleInput = {
+    ruleType: "NUMERIC_RANGE",
+    metricCode: "CONDUCT_SCORE",
+    minValue: config.minimumScore,
+    minInclusive: true,
+    maxValue: hasBonusMilestone ? config.bonusThreshold : CONDUCT_SCORE_MAXIMUM,
+    maxInclusive: !hasBonusMilestone,
+    convertedScore: config.bonusScore,
+  };
+
+  return {
+    ...value,
+    maxScore: maximumScore,
+    fallbackScore: 0,
+    gpaConfig: undefined,
+    rules: hasBonusMilestone
+      ? [
+          baseRule,
+          {
+            ruleType: "NUMERIC_RANGE",
+            metricCode: "CONDUCT_SCORE",
+            minValue: config.bonusThreshold,
+            minInclusive: true,
+            maxValue: CONDUCT_SCORE_MAXIMUM,
+            maxInclusive: true,
+            convertedScore: maximumScore,
+          },
+        ]
+      : [baseRule],
+  };
+}
+
+function validateConductScoreConfig(value: CriterionInput): string[] {
+  const config = getConductScoreConfig(value);
+  const issues: string[] = [];
+  const hasBonusThreshold = Number.isFinite(config.bonusThreshold);
+  const hasAdditionalBonus = Number.isFinite(config.additionalBonus);
+
+  if (Number.isFinite(config.minimumScore) && (
+    config.minimumScore < 0 || config.minimumScore >= CONDUCT_SCORE_MAXIMUM
+  )) {
+    issues.push("Điểm rèn luyện tối thiểu phải từ 0 đến dưới 100.");
+  }
+  if (hasBonusThreshold !== hasAdditionalBonus) {
+    issues.push("Mốc đạt thưởng thêm và điểm rèn luyện thưởng thêm phải được nhập cùng nhau.");
+  }
+  if (hasBonusThreshold && Number.isFinite(config.minimumScore) && (
+    config.bonusThreshold <= config.minimumScore || config.bonusThreshold >= CONDUCT_SCORE_MAXIMUM
+  )) {
+    issues.push("Mốc đạt thưởng thêm phải lớn hơn điểm tối thiểu và nhỏ hơn 100.");
+  }
+  if (hasAdditionalBonus && config.additionalBonus < 0) {
+    issues.push("Điểm rèn luyện thưởng thêm không được là số âm.");
+  }
+  return issues;
 }
 
 function initialValue(criterion: EvaluationCriterion | null): CriterionInput {
@@ -200,6 +294,7 @@ export function CriterionForm({
     (criterionType) => criterionType.code === value.criterionTypeCode,
   );
   const isGpaCriterion = selectedType?.code === "GPA";
+  const isConductScoreCriterion = selectedType?.code === "CONDUCT_SCORE";
   const gpaCalculation = useMemo(
     () => calculateGpaConfig(value.gpaConfig),
     [value.gpaConfig],
@@ -218,8 +313,13 @@ export function CriterionForm({
     if (isGpaCriterion && "error" in gpaCalculation) {
       validationIssues.push({ ruleIndexes: [], type: "INVALID", message: gpaCalculation.error });
     }
+    if (isConductScoreCriterion) {
+      validateConductScoreConfig(value).forEach((message) => {
+        validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
+      });
+    }
     return validationIssues;
-  }, [criterionForValidation, gpaCalculation, isGpaCriterion]);
+  }, [criterionForValidation, gpaCalculation, isConductScoreCriterion, isGpaCriterion, value]);
   const usedTypeCodes = useMemo(
     () => new Set(
       existingCriteria
@@ -270,11 +370,17 @@ export function CriterionForm({
       criterionTypeCode: definition.code,
       code: definition.code,
       name: definition.label,
-      maxScore: definition.code === "GPA" ? Number.NaN : current.maxScore,
-      fallbackScore: definition.code === "GPA" ? 0 : current.fallbackScore,
+      maxScore: definition.code === "GPA" || definition.code === "CONDUCT_SCORE"
+        ? Number.NaN
+        : current.maxScore,
+      fallbackScore: definition.code === "GPA" || definition.code === "CONDUCT_SCORE"
+        ? 0
+        : current.fallbackScore,
       gpaConfig: definition.code === "GPA" ? emptyGpaConfig() : undefined,
       rules: definition.code === "GPA"
         ? []
+        : definition.code === "CONDUCT_SCORE"
+          ? [emptyRule("CONDUCT_SCORE")]
         : [emptyRule(firstMetric?.code ?? "", firstMetric?.defaultRuleType ?? definition.defaultRuleType)],
     }));
   }
@@ -392,18 +498,25 @@ export function CriterionForm({
                 explanation="Nhóm tiêu chí xác định tập các loại tiêu chí có thể cấu hình."
                 helper="Chọn nhóm trước để lọc đúng loại tiêu chí."
               >
-                <select
-                  autoFocus={!criterion}
-                  value={value.categoryCode ?? ""}
-                  onChange={(event) => selectCategory(event.target.value)}
-                  disabled={Boolean(criterion) || catalogQuery.isPending}
-                  className={fieldClass}
-                >
-                  <option value="">{catalogQuery.isPending ? "Đang tải danh mục..." : "Chọn nhóm tiêu chí"}</option>
-                  {catalog.map((category) => (
-                    <option key={category.code} value={category.code}>{category.label}</option>
-                  ))}
-                </select>
+                {catalogQuery.isPending ? (
+                  <div role="status">
+                    <span className="sr-only">Đang tải danh mục tiêu chí</span>
+                    <Skeleton className="h-10 w-full" />
+                  </div>
+                ) : (
+                  <select
+                    autoFocus={!criterion}
+                    value={value.categoryCode ?? ""}
+                    onChange={(event) => selectCategory(event.target.value)}
+                    disabled={Boolean(criterion)}
+                    className={fieldClass}
+                  >
+                    <option value="">Chọn nhóm tiêu chí</option>
+                    {catalog.map((category) => (
+                      <option key={category.code} value={category.code}>{category.label}</option>
+                    ))}
+                  </select>
+                )}
               </Field>
 
               <Field
@@ -438,20 +551,6 @@ export function CriterionForm({
             </p>
           ) : null}
 
-          {selectedType ? (
-            <div className="mt-4 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-[#002b6b]">{selectedType.label}</p>
-                  <p className="mt-1 text-[13px] text-[#4f5665]">{selectedType.description}</p>
-                </div>
-                <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold tracking-wide text-[#395ca5]">
-                  Mã hệ thống: {selectedType.code}
-                </span>
-              </div>
-            </div>
-          ) : null}
-
           {selectedType || (criterion && !criterion.criterionTypeCode) ? (
             <div className="mt-4">
               <Field
@@ -476,6 +575,8 @@ export function CriterionForm({
             value={value}
             onChange={setValue}
           />
+        ) : isConductScoreCriterion ? (
+          <ConductScoreConfiguration value={value} onChange={setValue} />
         ) : selectedType || (criterion && !criterion.criterionTypeCode) ? (
         <section
           aria-labelledby="criterion-score-title"
@@ -520,7 +621,7 @@ export function CriterionForm({
         </section>
         ) : null}
 
-        {!isGpaCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
+        {!isGpaCriterion && !isConductScoreCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
         <section
           aria-labelledby="criterion-rules-title"
           className="border-t border-[#e0e3e6] pt-5"
@@ -598,11 +699,11 @@ export function CriterionForm({
         </section>
         ) : null}
 
-        {!isGpaCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
+        {!isGpaCriterion && !isConductScoreCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
           <RulePreview value={value} />
         ) : null}
 
-        {isGpaCriterion && showValidation && issues.length > 0 ? (
+        {(isGpaCriterion || isConductScoreCriterion) && showValidation && issues.length > 0 ? (
           <div
             role="alert"
             className="rounded-lg border border-[#ffb4ab] bg-[#fff8f7] p-3 text-[13px] text-[#93000a]"
@@ -699,6 +800,113 @@ function WeightField({
         step="0.1"
       />
     </Field>
+  );
+}
+
+function ConductScoreConfiguration({
+  onChange,
+  value,
+}: {
+  onChange: (value: CriterionInput) => void;
+  value: CriterionInput;
+}) {
+  const config = getConductScoreConfig(value);
+  const hasBonusMilestone =
+    Number.isFinite(config.bonusThreshold) || Number.isFinite(config.additionalBonus);
+  const hasCompleteBonusMilestone =
+    Number.isFinite(config.bonusThreshold) && Number.isFinite(config.additionalBonus);
+  const weight = Number.isFinite(value.weight) ? value.weight : 1;
+  const updateConfig = (patch: Partial<ConductScoreConfig>) => {
+    onChange(withConductScoreConfig(value, patch));
+  };
+
+  return (
+    <section aria-labelledby="conduct-score-configuration-title" className="border-t border-[#e0e3e6] pt-5">
+      <div>
+        <h3 id="conduct-score-configuration-title" className="font-semibold">2. Cấu hình điểm rèn luyện</h3>
+        <p className="mt-1 text-[13px] text-[#62656f]">
+          Xác định mốc điểm rèn luyện để nhận điểm thưởng; có thể thưởng thêm khi sinh viên đạt một mốc cao hơn.
+        </p>
+      </div>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Field
+          label="ĐIỂM RÈN LUYỆN TỐI THIỂU (Bắt buộc)"
+          explanation="Điểm rèn luyện thấp nhất mà sinh viên cần đạt để được nhận điểm thưởng."
+          helper="Điểm rèn luyện dùng thang 100."
+        >
+          <NumberInput
+            value={config.minimumScore}
+            onChange={(minimumScore) => updateConfig({ minimumScore })}
+            placeholder="Ví dụ: 80"
+          />
+        </Field>
+        <Field
+          label="ĐIỂM THƯỞNG (Bắt buộc)"
+          explanation="Điểm quy đổi được cộng khi sinh viên đạt điểm rèn luyện tối thiểu."
+          helper="Không áp dụng khi chưa đạt mốc tối thiểu."
+        >
+          <NumberInput
+            value={config.bonusScore}
+            onChange={(bonusScore) => updateConfig({ bonusScore })}
+            placeholder="Ví dụ: 20"
+          />
+        </Field>
+      </div>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <Field
+          label={<>MỐC ĐẠT THƯỞNG THÊM <span className="font-normal normal-case tracking-normal">(Tùy chọn)</span></>}
+          explanation="Mốc điểm rèn luyện cao hơn để sinh viên được nhận thêm điểm thưởng."
+          helper="Nhập cùng điểm thưởng thêm, hoặc để trống cả hai trường."
+        >
+          <NumberInput
+            value={config.bonusThreshold}
+            onChange={(bonusThreshold) => updateConfig({ bonusThreshold })}
+            placeholder="Ví dụ: 90"
+          />
+        </Field>
+        <Field
+          label={<>ĐIỂM RÈN LUYỆN THƯỞNG THÊM <span className="font-normal normal-case tracking-normal">(Tùy chọn)</span></>}
+          explanation="Điểm quy đổi được cộng thêm khi sinh viên đạt mốc thưởng thêm."
+          helper="Được cộng vào điểm thưởng ở mốc tối thiểu."
+        >
+          <NumberInput
+            value={config.additionalBonus}
+            onChange={(additionalBonus) => updateConfig({ additionalBonus })}
+            placeholder="Ví dụ: 5"
+          />
+        </Field>
+        <WeightField
+          value={value.weight}
+          onChange={(weightValue) => onChange({ ...value, weight: weightValue })}
+        />
+      </div>
+
+      <aside aria-live="polite" className="mt-5 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4">
+        <h4 className="text-sm font-semibold text-[#002b6b]">Minh họa theo cấu hình hiện tại</h4>
+        {Number.isFinite(config.minimumScore) && Number.isFinite(config.bonusScore) ? (
+          <div className="mt-2 grid gap-1.5 text-[13px] leading-5 text-[#273142]">
+            <p>Từ {config.minimumScore} điểm rèn luyện: nhận {config.bonusScore} điểm thưởng.</p>
+            {hasCompleteBonusMilestone ? (
+              <p>
+                Từ {config.bonusThreshold} điểm rèn luyện: thưởng thêm {config.additionalBonus} điểm,
+                tổng cộng {config.bonusScore + config.additionalBonus} điểm.
+              </p>
+            ) : hasBonusMilestone ? (
+              <p>Hãy nhập đủ mốc đạt thưởng thêm và điểm thưởng thêm để áp dụng mức thưởng này.</p>
+            ) : null}
+            <p>
+              Điểm cuối cùng = điểm thưởng {"×"} {weight} trọng số.
+            </p>
+          </div>
+        ) : (
+          <p className="mt-2 text-[13px] text-[#4f5665]">
+            Nhập điểm rèn luyện tối thiểu và điểm thưởng để xem cách quy đổi.
+          </p>
+        )}
+      </aside>
+    </section>
   );
 }
 

@@ -5,13 +5,13 @@ import {
   AlertTriangle,
   BookOpenCheck,
   CircleCheck,
-  LoaderCircle,
   RefreshCw,
   X,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
+import { DetailSkeleton } from "@/components/ui/skeleton";
 import { getApiErrorMessage } from "@/features/auth/api/auth.api";
 import { criteriaProfileQueryOptions } from "@/features/programs/hooks/programs.queries";
 
@@ -85,12 +85,7 @@ export function CriteriaProfileDetailDialog({
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {isLoading ? (
-            <div className="flex min-h-72 items-center justify-center">
-              <span role="status" className="flex items-center gap-2 text-sm text-[#434651]">
-                <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-                Đang tải chi tiết tiêu chí
-              </span>
-            </div>
+            <DetailSkeleton className="min-h-72" label="Đang tải chi tiết tiêu chí" />
           ) : error ? (
             <div className="flex min-h-72 flex-col items-center justify-center p-6 text-center">
               <AlertTriangle aria-hidden="true" className="size-8 text-[#ba1a1a]" />

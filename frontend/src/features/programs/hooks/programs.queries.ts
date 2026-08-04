@@ -36,8 +36,9 @@ export const criteriaProfileQueryOptions = (profileId: string) =>
     queryKey: programQueryKeys.profile(profileId),
   });
 
-export const criteriaProfilesQueryOptions = () =>
+export const criteriaProfilesQueryOptions = (enabled = true) =>
   queryOptions({
+    enabled,
     queryFn: getCriteriaProfiles,
     queryKey: programQueryKeys.criteriaProfiles(),
     staleTime: 5 * 60_000,

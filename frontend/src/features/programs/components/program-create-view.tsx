@@ -25,6 +25,7 @@ import {
 } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FormSkeleton } from "@/components/ui/skeleton";
 import { getApiErrorMessage } from "@/features/auth/api/auth.api";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import { createProgram } from "@/features/programs/api/programs.api";
@@ -524,12 +525,7 @@ export function ProgramCreateView() {
           ) : null}
 
           {isLoading ? (
-            <div className="mt-6 flex min-h-64 items-center justify-center rounded-xl border border-[#c4c6d2]/40 bg-white">
-              <span role="status" className="flex items-center gap-2 text-sm text-[#434651]">
-                <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-                Đang tải dữ liệu cấu hình
-              </span>
-            </div>
+            <FormSkeleton className="mt-6" label="Đang tải dữ liệu cấu hình" />
           ) : options ? (
             <form onSubmit={handleReview} className="mt-6">
               <div className="grid items-start gap-6 xl:grid-cols-12">
