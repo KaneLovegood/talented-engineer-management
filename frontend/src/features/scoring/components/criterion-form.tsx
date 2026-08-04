@@ -168,11 +168,13 @@ function describeRule(rule: ScoringRuleInput): string {
 
 export function CriterionForm({
   criterion,
+  embedded = false,
   existingCriteria,
   onCancel,
   onSave,
 }: {
   criterion: EvaluationCriterion | null;
+  embedded?: boolean;
   existingCriteria: EvaluationCriterion[];
   onCancel: () => void;
   onSave: (input: CriterionInput, id?: string) => Promise<void>;
@@ -333,9 +335,15 @@ export function CriterionForm({
   return (
     <form
       onSubmit={submit}
-      className="rounded-xl border border-[#c4c6d2] bg-white shadow-[0_20px_60px_rgba(0,27,61,0.22)]"
+      className={
+        embedded
+          ? "rounded-xl border border-[#c4c6d2] bg-white"
+          : "rounded-xl border border-[#c4c6d2] bg-white shadow-[0_20px_60px_rgba(0,27,61,0.22)]"
+      }
     >
-      <header className="sticky top-0 z-10 flex items-start justify-between gap-4 rounded-t-xl border-b border-[#e0e3e6] bg-white px-5 py-4">
+      <header
+        className={`flex items-start justify-between gap-4 rounded-t-xl border-b border-[#e0e3e6] bg-white px-5 py-4 ${embedded ? "" : "sticky top-0 z-10"}`}
+      >
         <div>
           <h2 className="text-lg font-semibold">
             {criterion ? "Chỉnh sửa tiêu chí" : "Thêm tiêu chí đánh giá"}
@@ -787,7 +795,7 @@ function GpaConfiguration({
               <div className="mt-2 grid gap-1.5 text-[13px] leading-5 text-[#273142]">
                 <p>GPA {config.minimumGpa} nhận {config.baseScore} điểm quy đổi.</p>
                 <p>Mỗi tăng {config.gpaIncrement} GPA cộng thêm {config.pointsPerIncrement} điểm.</p>
-                <p>Với trọng số {weight}, điểm cuối cùng = <strong>(Điểm quy đổi) × {weight}</strong>.</p>
+                <p>Với trọng số {weight},<strong>Điểm cuối cùng</strong> = <strong>(Điểm quy đổi) × {weight}</strong>.</p>
                 <p>Ví dụ GPA {calculation.nextGpa} nhận {calculation.nextScore} × {weight} = <strong>{calculation.nextScore * weight} điểm</strong>.</p>
                 <p>GPA {config.maximumGpa} nhận {calculation.maximumScore} × {weight} = <strong>{calculation.maximumScore * weight} điểm</strong>.</p>
               </div>

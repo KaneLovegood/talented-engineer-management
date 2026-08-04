@@ -4,12 +4,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowLeft,
+  Calculator,
   CheckCircle2,
   Copy,
   LoaderCircle,
   LockKeyhole,
   Pencil,
   Plus,
+  Save,
   Send,
   Trash2,
   X,
@@ -58,6 +60,7 @@ import {
 import type {
   CriterionInput,
   EvaluationCriterion,
+  GpaIncrementConfig,
   RuleSetVersion,
   ScoringRuleSet,
 } from "@/features/scoring/types/scoring.types";
@@ -102,7 +105,7 @@ function EvaluationCriteriaManageView({
   );
   const [selectedVersionId, setSelectedVersionId] = useState("");
   const [editing, setEditing] = useState<EvaluationCriterion | null>(null);
-  const [viewing, setViewing] = useState<EvaluationCriterion | null>(null);
+  const [previewing, setPreviewing] = useState<EvaluationCriterion | null>(null);
   const [showReuseLibrary, setShowReuseLibrary] = useState(openReuseLibrary);
   const [showForm, setShowForm] = useState(false);
   const [message, setMessage] = useState<{
@@ -399,12 +402,15 @@ function EvaluationCriteriaManageView({
             className="mt-6 overflow-hidden rounded-xl border border-[#c4c6d2] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
             aria-labelledby="criteria-title"
           >
-            <header className="flex flex-col gap-3 border-b border-[#e0e3e6] p-5 sm:flex-row sm:items-center sm:justify-between">
+            <header className="flex flex-col gap-4 border-b border-[#e0e3e6] px-5 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <div>
-                <h2 id="criteria-title" className="text-lg font-semibold">
+                <h2
+                  id="criteria-title"
+                  className="font-[family-name:var(--font-hanken)] text-[24px] font-semibold leading-8 text-[#191c1e]"
+                >
                   Danh sách tiêu chí
                 </h2>
-                <p className="text-[13px] text-[#747782]">
+                <p className="mt-1 text-sm text-[#747782]">
                   {criteria.length} tiêu chí ·{" "}
                   {selectedVersion?.status === "PUBLISHED"
                     ? "Phiên bản bất biến"
@@ -412,12 +418,12 @@ function EvaluationCriteriaManageView({
                 </p>
               </div>
               {isDraft && (
-                <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => setShowReuseLibrary(true)}
-                    className="h-10 border-[#395ca5] text-[#002b6b]"
+                    className="h-12 border-[#395ca5] bg-white px-4 text-[#002b6b] hover:bg-[#e9efff]"
                   >
                     <Copy aria-hidden="true" /> Dùng lại tiêu chí cũ
                   </Button>
@@ -427,7 +433,7 @@ function EvaluationCriteriaManageView({
                       setEditing(null);
                       setShowForm(true);
                     }}
-                    className="h-10 bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                    className="h-12 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
                   >
                     <Plus aria-hidden="true" /> Thêm tiêu chí
                   </Button>
@@ -439,102 +445,26 @@ function EvaluationCriteriaManageView({
                 Phiên bản chưa có tiêu chí. Hãy thêm tiêu chí đầu tiên.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[820px] text-left">
-                  <thead className="bg-[#f2f4f7] text-[12px] font-semibold tracking-[0.05em] text-[#434651]">
-                    <tr>
-                      <th className="px-4 py-3">TIÊU CHÍ</th>
-                      <th className="px-4 py-3">ĐIỂM TỐI ĐA</th>
-                      <th className="px-4 py-3">TRỌNG SỐ</th>
-                      <th className="px-4 py-3">ĐIỂM MẶC ĐỊNH</th>
-                      <th className="px-4 py-3">QUY TẮC</th>
-                      <th className="px-4 py-3 text-right">HÀNH ĐỘNG</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#e0e3e6]">
-                    {criteria.map((criterion) => (
-                      <tr key={criterion.id}>
-                        <td className="px-4 py-4">
-                          <strong className="text-[#002b6b]">
-                            {criterion.code}
-                          </strong>
-                          <p className="mt-1 text-sm font-semibold">
-                            {criterion.name}
-                          </p>
-                          <p className="text-[13px] text-[#747782]">
-                            {criterion.description}
-                          </p>
-                        </td>
-                        <td className="px-4 py-4 text-sm">
-                          {criterion.maxScore}
-                        </td>
-                        <td className="px-4 py-4 text-sm">
-                          {criterion.weight}
-                        </td>
-                        <td className="px-4 py-4 text-sm">
-                          {criterion.fallbackScore}
-                        </td>
-                        <td className="px-4 py-4">
-                          <span className="rounded-full bg-[#d9e2ff] px-2.5 py-1 text-[12px] font-semibold text-[#1c448c]">
-                            {criterion.rules.length} quy tắc
-                          </span>
-                        </td>
-                        <td className="px-4 py-4">
-                          <div className="flex justify-end gap-2">
-                            <button
-                              type="button"
-                              aria-label={`Xem chi tiết ${criterion.name}`}
-                              title="Xem chi tiết"
-                              onClick={() => setViewing(criterion)}
-                              className="grid size-9 place-items-center rounded-lg text-[#002b6b] hover:bg-[#d9e2ff] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
-                            >
-                              <Eye aria-hidden="true" className="size-4" />
-                            </button>
-                            {isDraft ? (
-                              <>
-                                <button
-                                  type="button"
-                                  aria-label={`Sửa ${criterion.name}`}
-                                  onClick={() => {
-                                    setEditing(criterion);
-                                    setShowForm(true);
-                                  }}
-                                  className="grid size-9 place-items-center rounded-lg hover:bg-[#d9e2ff] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
-                                >
-                                  <Pencil
-                                    aria-hidden="true"
-                                    className="size-4"
-                                  />
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-label={`Xóa ${criterion.name}`}
-                                  disabled={isBusy}
-                                  onClick={() => void remove(criterion.id)}
-                                  className="grid size-9 place-items-center rounded-lg text-[#93000a] hover:bg-[#ffdad6] focus-visible:ring-3 focus-visible:ring-[#ba1a1a]/30"
-                                >
-                                  <Trash2
-                                    aria-hidden="true"
-                                    className="size-4"
-                                  />
-                                </button>
-                              </>
-                            ) : (
-                              <LockKeyhole
-                                aria-label="Đã khóa"
-                                className="size-4 self-center text-[#747782]"
-                              />
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="grid gap-4 bg-[#f7f9fc] p-4 sm:p-5">
+                {criteria.map((criterion) => (
+                  <CriterionConfigurationCard
+                    key={criterion.id}
+                    criterion={criterion}
+                    existingCriteria={criteria}
+                    isBusy={isBusy}
+                    isDraft={isDraft}
+                    isEditing={editing?.id === criterion.id}
+                    onCancelEdit={() => setEditing(null)}
+                    onEdit={() => setEditing(criterion)}
+                    onPreview={() => setPreviewing(criterion)}
+                    onRemove={() => void remove(criterion.id)}
+                    onSave={save}
+                  />
+                ))}
               </div>
             )}
             {isDraft && (
-              <footer className="flex flex-col gap-3 border-t border-[#e0e3e6] bg-[#f7f9fc] p-4 sm:flex-row sm:items-center sm:justify-between">
+              <footer className="flex flex-col gap-4 border-t border-[#e0e3e6] bg-[#f7f9fc] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <p className="text-[13px] text-[#434651]">
                   Công bố sẽ kiểm tra lại toàn bộ overlap, gap và giá trị trùng
                   trên server.
@@ -543,7 +473,7 @@ function EvaluationCriteriaManageView({
                   type="button"
                   disabled={isBusy || criteria.length === 0}
                   onClick={() => void publish()}
-                  className="h-10 bg-[#0b6b3e] px-4 text-white hover:bg-[#07522f]"
+                  className="h-12 bg-[#0b6b3e] px-4 text-white hover:bg-[#07522f]"
                 >
                   {isBusy ? (
                     <LoaderCircle aria-hidden="true" className="animate-spin" />
@@ -557,13 +487,13 @@ function EvaluationCriteriaManageView({
           </section>
         </>
       )}
-      {viewing ? (
-        <CriterionDetailDialog
-          criterion={viewing}
-          onClose={() => setViewing(null)}
+      {previewing ? (
+        <CriterionScoreExampleDialog
+          criterion={previewing}
+          onClose={() => setPreviewing(null)}
         />
       ) : null}
-      {showForm && isDraft ? (
+      {showForm && isDraft && !editing ? (
         <CriterionFormDialog
           criterion={editing}
           existingCriteria={criteria}
@@ -637,7 +567,550 @@ function CriterionFormDialog({
   );
 }
 
-function CriterionDetailDialog({
+type InlineGpaDraft = {
+  config: GpaIncrementConfig;
+  weight: number;
+};
+
+function getInlineGpaDraft(criterion: EvaluationCriterion): InlineGpaDraft | null {
+  if (!criterion.gpaConfig) return null;
+
+  return {
+    config: {
+      ...criterion.gpaConfig,
+      scale: criterion.gpaConfig.scale ?? (criterion.gpaConfig.maximumGpa > 4 ? 10 : 4),
+    },
+    weight: criterion.weight,
+  };
+}
+
+function CriterionConfigurationCard({
+  criterion,
+  existingCriteria,
+  isBusy,
+  isDraft,
+  isEditing,
+  onCancelEdit,
+  onEdit,
+  onPreview,
+  onRemove,
+  onSave,
+}: {
+  criterion: EvaluationCriterion;
+  existingCriteria: EvaluationCriterion[];
+  isBusy: boolean;
+  isDraft: boolean;
+  isEditing: boolean;
+  onCancelEdit: () => void;
+  onEdit: () => void;
+  onPreview: () => void;
+  onRemove: () => void;
+  onSave: (input: CriterionInput, id?: string) => Promise<void>;
+}) {
+  const [gpaDraft, setGpaDraft] = useState<InlineGpaDraft | null>(() =>
+    getInlineGpaDraft(criterion),
+  );
+  const [inlineError, setInlineError] = useState<string | null>(null);
+  const normalizedName = criterion.name.trim().toLocaleLowerCase();
+  const normalizedCode = criterion.code.trim().toLocaleLowerCase();
+  const normalizedTypeCode = criterion.criterionTypeCode?.trim().toLocaleLowerCase();
+  const description = criterion.description?.trim();
+  const showCode = normalizedCode !== normalizedName;
+  const showTypeCode = Boolean(
+    normalizedTypeCode &&
+      normalizedTypeCode !== normalizedCode &&
+      normalizedTypeCode !== normalizedName,
+  );
+  const isInlineGpaEditing = isEditing && Boolean(criterion.gpaConfig);
+
+  useEffect(() => {
+    if (isInlineGpaEditing) {
+      setGpaDraft(getInlineGpaDraft(criterion));
+      setInlineError(null);
+    }
+  }, [criterion, isInlineGpaEditing]);
+
+  function updateGpaDraft(patch: Partial<InlineGpaDraft["config"]>) {
+    setGpaDraft((current) =>
+      current ? { ...current, config: { ...current.config, ...patch } } : current,
+    );
+  }
+
+  async function saveInlineGpa() {
+    if (!gpaDraft) return;
+    const { config } = gpaDraft;
+    const scale = config.scale;
+
+    if (!scale || !Number.isFinite(config.minimumGpa) || !Number.isFinite(config.baseScore) || !Number.isFinite(config.gpaIncrement) || !Number.isFinite(config.pointsPerIncrement)) {
+      setInlineError("Vui lòng nhập đủ cấu hình GPA.");
+      return;
+    }
+    if (config.minimumGpa >= scale) {
+      setInlineError("GPA tối thiểu phải nhỏ hơn thang điểm đã chọn.");
+      return;
+    }
+    if (config.gpaIncrement <= 0) {
+      setInlineError("Đơn vị tăng GPA phải lớn hơn 0.");
+      return;
+    }
+    if (config.baseScore < 0 || config.pointsPerIncrement < 0) {
+      setInlineError("Điểm quy đổi phải là số không âm.");
+      return;
+    }
+
+    const exactSteps = (scale - config.minimumGpa) / config.gpaIncrement;
+    const steps = Math.round(exactSteps);
+    if (Math.abs(exactSteps - steps) > 0.0000001) {
+      setInlineError("Khoảng GPA phải chia hết cho đơn vị tăng GPA.");
+      return;
+    }
+
+    const normalizedConfig = { ...config, scale, maximumGpa: scale };
+    const maxScore = Number(
+      (config.baseScore + steps * config.pointsPerIncrement).toFixed(4),
+    );
+    setInlineError(null);
+    try {
+      await onSave(
+        {
+          categoryCode: criterion.categoryCode ?? undefined,
+          criterionTypeCode: criterion.criterionTypeCode ?? undefined,
+          code: criterion.code,
+          name: criterion.name,
+          description: criterion.description,
+          maxScore,
+          weight: Number.isFinite(gpaDraft.weight) ? gpaDraft.weight : 1,
+          fallbackScore: 0,
+          gpaConfig: normalizedConfig,
+          rules: [],
+        },
+        criterion.id,
+      );
+    } catch (error) {
+      setInlineError(error instanceof Error ? error.message : "Không thể lưu tiêu chí.");
+    }
+  }
+
+  if (isEditing && !criterion.gpaConfig) {
+    return (
+      <article aria-label={`Đang chỉnh sửa ${criterion.name}`}>
+        <CriterionErrorBoundary>
+          <CriterionForm
+            key={criterion.id}
+            embedded
+            criterion={criterion}
+            existingCriteria={existingCriteria}
+            onCancel={onCancelEdit}
+            onSave={onSave}
+          />
+        </CriterionErrorBoundary>
+      </article>
+    );
+  }
+
+  return (
+    <article className="overflow-hidden rounded-xl border border-[#c4c6d2] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
+      <header className="flex flex-col gap-4 border-b border-[#e0e3e6] px-5 py-4 sm:px-6 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            {showCode ? (
+              <span className="rounded-full bg-[#d9e2ff] px-2.5 py-1 text-[11px] font-semibold tracking-[0.04em] text-[#1c448c]">
+                {criterion.code}
+              </span>
+            ) : null}
+            {criterion.categoryCode ? (
+              <span className="rounded-full bg-[#f2f4f7] px-2.5 py-1 text-[11px] font-medium text-[#434651]">
+                Nhóm {criterion.categoryCode}
+              </span>
+            ) : null}
+            {showTypeCode ? (
+              <span className="rounded-full bg-[#f2f4f7] px-2.5 py-1 text-[11px] font-medium text-[#434651]">
+                Loại {criterion.criterionTypeCode}
+              </span>
+            ) : null}
+            {isInlineGpaEditing && gpaDraft ? (
+              <label className="flex h-7 items-center gap-1 rounded-full bg-[#f2f4f7] px-2.5 text-[11px] font-medium text-[#434651]">
+                <span>Trọng số</span>
+                <input
+                  aria-label="Trọng số"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  value={Number.isFinite(gpaDraft.weight) ? gpaDraft.weight : ""}
+                  onChange={(event) =>
+                    setGpaDraft((current) =>
+                      current
+                        ? {
+                            ...current,
+                            weight:
+                              event.target.value === ""
+                                ? Number.NaN
+                                : Number(event.target.value),
+                          }
+                        : current,
+                    )
+                  }
+                  className="h-5 w-10 border-0 bg-transparent p-0 text-center text-[11px] font-semibold outline-none"
+                />
+              </label>
+            ) : (
+              <span className="rounded-full bg-[#f2f4f7] px-2.5 py-1 text-[11px] font-medium text-[#434651]">
+                Trọng số {criterion.weight}
+              </span>
+            )}
+          </div>
+          <h3 className="mt-3 font-[family-name:var(--font-hanken)] text-xl font-semibold leading-6 text-[#191c1e]">
+            {criterion.name}
+          </h3>
+          {description ? (
+            <p className="mt-1 max-w-4xl text-[13px] leading-[18px] text-[#62656f]">
+              {description}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onPreview}
+            className="h-9 border-[#395ca5] bg-white px-3 text-[#002b6b] hover:bg-[#e9efff]"
+          >
+            <Calculator aria-hidden="true" className="size-4" />
+            Thử tính điểm
+          </Button>
+          {isDraft ? isInlineGpaEditing ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isBusy}
+                onClick={onCancelEdit}
+                className="h-9 bg-white px-3"
+              >
+                Hủy
+              </Button>
+              <Button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void saveInlineGpa()}
+                className="h-9 bg-[#002b6b] px-3 text-white hover:bg-[#1a428a]"
+              >
+                {isBusy ? (
+                  <LoaderCircle aria-hidden="true" className="animate-spin" />
+                ) : (
+                  <Save aria-hidden="true" className="size-4" />
+                )}
+                {isBusy ? "Đang lưu..." : "Lưu"}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onEdit}
+                className="h-9 bg-white px-3"
+              >
+                <Pencil aria-hidden="true" className="size-4" />
+                Chỉnh sửa
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={isBusy}
+                onClick={onRemove}
+                className="h-9 px-3"
+              >
+                <Trash2 aria-hidden="true" className="size-4" />
+                Xóa
+              </Button>
+            </>
+          ) : (
+            <span className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2f4f7] px-3 text-[12px] font-semibold text-[#62656f]">
+              <LockKeyhole aria-hidden="true" className="size-4" />
+              Phiên bản đã khóa
+            </span>
+          )}
+        </div>
+      </header>
+
+      <div className="p-5 sm:p-6">
+        <CriterionConfigurationDetails
+          criterion={criterion}
+          gpaDraft={isInlineGpaEditing ? gpaDraft : null}
+          inlineError={inlineError}
+          onGpaChange={updateGpaDraft}
+        />
+      </div>
+    </article>
+  );
+}
+
+function CriterionConfigurationDetails({
+  criterion,
+  gpaDraft,
+  inlineError,
+  onGpaChange,
+}: {
+  criterion: EvaluationCriterion;
+  gpaDraft: InlineGpaDraft | null;
+  inlineError: string | null;
+  onGpaChange: (patch: Partial<GpaIncrementConfig>) => void;
+}) {
+  if (criterion.gpaConfig) {
+    const config = gpaDraft?.config ?? criterion.gpaConfig;
+    const { baseScore, gpaIncrement, maximumGpa, minimumGpa, pointsPerIncrement } = config;
+    const scale =
+      config.scale ?? (maximumGpa > 4 ? 10 : 4);
+
+    return (
+      <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
+        <h4 className="text-sm font-semibold text-[#191c1e]">Cách quy đổi điểm</h4>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {gpaDraft ? (
+            <>
+              <EditableGpaMinimumField
+                minimumGpa={minimumGpa}
+                scale={scale}
+                onChange={onGpaChange}
+              />
+              <EditableConfigurationField
+                label="ĐIỂM TẠI GPA TỐI THIỂU"
+                value={baseScore}
+                onChange={(value) => onGpaChange({ baseScore: value })}
+              />
+              <EditableConfigurationField
+                label="ĐƠN VỊ TĂNG GPA"
+                value={gpaIncrement}
+                step="0.01"
+                onChange={(value) => onGpaChange({ gpaIncrement: value })}
+              />
+              <EditableConfigurationField
+                label="ĐIỂM QUY ĐỔI MỖI ĐƠN VỊ"
+                value={pointsPerIncrement}
+                onChange={(value) => onGpaChange({ pointsPerIncrement: value })}
+              />
+            </>
+          ) : (
+            <>
+              <ConfigurationField label="GPA TỐI THIỂU" value={`${minimumGpa} /${scale}`} />
+              <ConfigurationField
+                label="ĐIỂM TẠI GPA TỐI THIỂU"
+                value={`${baseScore} điểm`}
+              />
+              <ConfigurationField label="ĐƠN VỊ TĂNG GPA" value={gpaIncrement} />
+              <ConfigurationField
+                label="ĐIỂM QUY ĐỔI MỖI ĐƠN VỊ"
+                value={`${pointsPerIncrement} điểm`}
+              />
+            </>
+          )}
+        </dl>
+        <p className="mt-3 rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] px-3 py-2.5 text-[13px] leading-[18px] text-[#273142]">
+          Sinh viên đạt GPA {minimumGpa} nhận {baseScore} điểm quy đổi. Sau đó,
+          cứ mỗi {gpaIncrement} GPA tăng thêm sẽ được cộng {pointsPerIncrement} điểm,
+          áp dụng đến GPA {maximumGpa}.
+        </p>
+        {inlineError ? (
+          <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">
+            {inlineError}
+          </p>
+        ) : null}
+      </section>
+    );
+  }
+
+  if (criterion.rules.length) {
+    return (
+      <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
+        <div>
+          <h4 className="text-sm font-semibold text-[#191c1e]">
+            Giới hạn và cách tổng hợp điểm
+          </h4>
+          <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+            <ConfigurationField
+              label="Điểm quy đổi tối đa"
+              value={`${criterion.maxScore} điểm`}
+            />
+            <ConfigurationField label="Hệ số trọng số" value={criterion.weight} />
+            <ConfigurationField
+              label="Điểm khi không khớp quy tắc"
+              value={`${criterion.fallbackScore} điểm`}
+            />
+          </dl>
+        </div>
+
+        <div className="mt-5 border-t border-[#e0e3e6] pt-5">
+          <h4 className="text-sm font-semibold text-[#191c1e]">
+            Điều kiện quy đổi ({criterion.rules.length} quy tắc)
+          </h4>
+        </div>
+        <ol className="mt-3 grid gap-3">
+          {criterion.rules.map((rule, index) => (
+            <li
+              key={rule.id}
+              className="rounded-lg border border-[#e0e3e6] bg-white p-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[12px] font-semibold text-[#002b6b]">
+                  Quy tắc {index + 1}
+                </p>
+                <span className="rounded-full bg-[#d9e2ff] px-2.5 py-1 text-[12px] font-semibold text-[#1c448c]">
+                  {rule.convertedScore} điểm
+                </span>
+              </div>
+              <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
+                <ConfigurationField
+                  label="Loại quy tắc"
+                  value={ruleTypeLabel(rule.ruleType)}
+                />
+                <ConfigurationField label="Dữ liệu đầu vào" value={rule.metricCode} />
+                {rule.ruleType === "NUMERIC_RANGE" ? (
+                  <>
+                    <ConfigurationField label="Cận dưới" value={rule.minValue ?? "Không giới hạn"} />
+                    <ConfigurationField
+                      label="Tính cận dưới"
+                      value={rule.minInclusive ? "Có" : "Không"}
+                    />
+                    <ConfigurationField label="Cận trên" value={rule.maxValue ?? "Không giới hạn"} />
+                    <ConfigurationField
+                      label="Tính cận trên"
+                      value={rule.maxInclusive ? "Có" : "Không"}
+                    />
+                  </>
+                ) : (
+                  <ConfigurationField
+                    label="Giá trị so khớp"
+                    value={rule.categoryValue || "Chưa cấu hình"}
+                  />
+                )}
+              </dl>
+            </li>
+          ))}
+        </ol>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
+      <h4 className="text-sm font-semibold text-[#191c1e]">
+        Cấu hình tính điểm
+      </h4>
+      <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+        <ConfigurationField
+          label="Điểm quy đổi tối đa"
+          value={`${criterion.maxScore} điểm`}
+        />
+        <ConfigurationField label="Hệ số trọng số" value={criterion.weight} />
+        <ConfigurationField
+          label="Điểm khi không có quy tắc phù hợp"
+          value={`${criterion.fallbackScore} điểm`}
+        />
+      </dl>
+      <p className="mt-3 rounded-lg border border-[#e7c76b] bg-[#fff9e8] px-3 py-2.5 text-[13px] leading-[18px] text-[#66572d]">
+        Tiêu chí này chưa có công thức hoặc quy tắc quy đổi cụ thể. Mọi dữ liệu đầu vào
+        hiện áp dụng điểm khi không có quy tắc phù hợp.
+      </p>
+    </section>
+  );
+}
+
+function ConfigurationField({
+  label,
+  value,
+}: {
+  label: string;
+  value: number | string;
+}) {
+  return (
+    <div className="min-w-0 rounded-lg border border-[#e0e3e6] bg-white px-3 py-2.5">
+      <dt className="text-[11px] font-medium leading-4 text-[#747782]">{label}</dt>
+      <dd className="mt-1 break-words text-[13px] font-semibold leading-4 text-[#191c1e]">
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+function EditableGpaMinimumField({
+  minimumGpa,
+  scale,
+  onChange,
+}: {
+  minimumGpa: number;
+  scale: 4 | 10;
+  onChange: (patch: Partial<GpaIncrementConfig>) => void;
+}) {
+  return (
+    <div className="min-w-0 rounded-lg border border-[#e0e3e6] bg-white px-3 py-2.5">
+      <dt className="text-[11px] font-medium leading-4 text-[#747782]">GPA TỐI THIỂU</dt>
+      <dd className="mt-1 flex h-8 overflow-hidden rounded-md border border-[#c4c6d2] bg-white focus-within:border-[#002b6b] focus-within:ring-3 focus-within:ring-[#395ca5]/20">
+        <input
+          aria-label="GPA tối thiểu"
+          type="number"
+          step="0.01"
+          min="0"
+          value={Number.isFinite(minimumGpa) ? minimumGpa : ""}
+          onChange={(event) =>
+            onChange({
+              minimumGpa:
+                event.target.value === "" ? Number.NaN : Number(event.target.value),
+            })
+          }
+          className="min-w-0 flex-1 border-0 bg-transparent px-2 text-[13px] font-semibold outline-none"
+        />
+        <span className="flex items-center px-1 text-[13px] font-semibold text-[#434651]">/</span>
+        <select
+          aria-label="Thang điểm GPA"
+          value={scale}
+          onChange={(event) => {
+            const nextScale = Number(event.target.value) as 4 | 10;
+            onChange({ scale: nextScale, maximumGpa: nextScale });
+          }}
+          className="w-10 border-0 border-l border-[#c4c6d2] bg-[#f2f4f7] px-1 text-center text-[13px] font-semibold text-[#434651] outline-none"
+        >
+          <option value={4}>4</option>
+          <option value={10}>10</option>
+        </select>
+      </dd>
+    </div>
+  );
+}
+
+function EditableConfigurationField({
+  label,
+  onChange,
+  step = "any",
+  value,
+}: {
+  label: string;
+  onChange: (value: number) => void;
+  step?: string;
+  value: number;
+}) {
+  return (
+    <div className="min-w-0 rounded-lg border border-[#e0e3e6] bg-white px-3 py-2.5">
+      <dt className="text-[11px] font-medium leading-4 text-[#747782]">{label}</dt>
+      <dd className="mt-1">
+        <input
+          aria-label={label}
+          type="number"
+          min="0"
+          step={step}
+          value={Number.isFinite(value) ? value : ""}
+          onChange={(event) =>
+            onChange(event.target.value === "" ? Number.NaN : Number(event.target.value))
+          }
+          className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-[13px] font-semibold outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+        />
+      </dd>
+    </div>
+  );
+}
+
+function CriterionScoreExampleDialog({
   criterion,
   onClose,
 }: {
@@ -660,7 +1133,7 @@ function CriterionDetailDialog({
       <section
         role="dialog"
         aria-modal="true"
-        aria-labelledby="criterion-detail-title"
+        aria-labelledby="criterion-example-title"
         onMouseDown={(event) => event.stopPropagation()}
         className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#c4c6d2] bg-white shadow-[0_20px_60px_rgba(0,27,61,0.25)]"
       >
@@ -669,16 +1142,16 @@ function CriterionDetailDialog({
             <p className="text-[12px] font-semibold tracking-[0.06em] text-[#395ca5] uppercase">
               {criterion.code}
             </p>
-            <h2 id="criterion-detail-title" className="mt-1 text-xl font-bold">
-              {criterion.name}
+            <h2 id="criterion-example-title" className="mt-1 text-xl font-bold">
+              Ví dụ tính điểm: {criterion.name}
             </h2>
             <p className="mt-1 text-sm text-[#434651]">
-              {criterion.description || "Không có mô tả."}
+              Nhập một giá trị thực tế để kiểm tra điểm quy đổi của cấu hình hiện tại.
             </p>
           </div>
           <button
             type="button"
-            aria-label="Đóng chi tiết tiêu chí"
+            aria-label="Đóng ví dụ tính điểm"
             onClick={onClose}
             className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-[#eceef1] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
           >
@@ -686,81 +1159,179 @@ function CriterionDetailDialog({
           </button>
         </header>
 
-        <div className="p-5">
-          <dl className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-lg bg-[#f2f4f7] p-3">
-              <dt className="text-[11px] text-[#747782]">Điểm tối đa</dt>
-              <dd className="mt-1 font-semibold">{criterion.maxScore}</dd>
-            </div>
-            <div className="rounded-lg bg-[#f2f4f7] p-3">
-              <dt className="text-[11px] text-[#747782]">Trọng số</dt>
-              <dd className="mt-1 font-semibold">{criterion.weight}</dd>
-            </div>
-            <div className="rounded-lg bg-[#f2f4f7] p-3">
-              <dt className="text-[11px] text-[#747782]">Điểm mặc định</dt>
-              <dd className="mt-1 font-semibold">{criterion.fallbackScore}</dd>
-            </div>
-          </dl>
-
-          <div className="mt-6">
-            <h3 className="font-semibold">
-              Quy tắc quy đổi ({criterion.rules.length})
-            </h3>
-            <p className="mt-1 text-[13px] text-[#434651]">
-              Mỗi quy tắc mô tả giá trị được công nhận và số điểm tương ứng.
-            </p>
-            {criterion.rules.length ? (
-              <ol className="mt-4 grid gap-3">
-                {criterion.rules.map((rule, index) => (
-                  <li
-                    key={rule.id}
-                    className="rounded-xl border border-[#c4c6d2] bg-[#f7f9fc] p-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-semibold">
-                        Quy tắc {index + 1}
-                      </span>
-                      <span className="rounded-full bg-[#d9e2ff] px-2.5 py-1 text-[12px] font-semibold text-[#1c448c]">
-                        {rule.convertedScore} điểm
-                      </span>
-                    </div>
-                    <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-                      <div>
-                        <dt className="text-[11px] text-[#747782]">
-                          Loại quy tắc
-                        </dt>
-                        <dd className="mt-1 font-medium">
-                          {ruleTypeLabel(rule.ruleType)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-[11px] text-[#747782]">
-                          Mã chỉ số
-                        </dt>
-                        <dd className="mt-1 font-medium">{rule.metricCode}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-[11px] text-[#747782]">
-                          Điều kiện áp dụng
-                        </dt>
-                        <dd className="mt-1 font-medium">
-                          {ruleCondition(rule)}
-                        </dd>
-                      </div>
-                    </dl>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="mt-4 rounded-lg border border-dashed border-[#c4c6d2] p-4 text-sm text-[#434651]">
-                Tiêu chí này chưa có quy tắc quy đổi.
-              </p>
-            )}
-          </div>
-        </div>
+        <CriterionScoreExample criterion={criterion} />
       </section>
     </div>
   );
+}
+
+function CriterionScoreExample({
+  criterion,
+}: {
+  criterion: EvaluationCriterion;
+}) {
+  const isGpa = Boolean(criterion.gpaConfig);
+  const metricCodes = [...new Set(criterion.rules.map((rule) => rule.metricCode))];
+  const [metricCode, setMetricCode] = useState(metricCodes[0] ?? "");
+  const [value, setValue] = useState(() => initialExampleValue(criterion));
+  const result = isGpa
+    ? calculateGpaExample(criterion, value)
+    : calculateRuleExample(criterion, metricCode, value);
+
+  return (
+    <div className="p-5">
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+        {metricCodes.length > 1 ? (
+          <label className="block">
+            <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651]">
+              DỮ LIỆU ĐẦU VÀO
+            </span>
+            <select
+              value={metricCode}
+              onChange={(event) => setMetricCode(event.target.value)}
+              className={fieldClass}
+            >
+              {metricCodes.map((code) => (
+                <option key={code} value={code}>{code}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <label className={`block ${metricCodes.length > 1 ? "" : "sm:col-span-2"}`}>
+          <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651]">
+            {isGpa ? "GPA THỰC TẾ" : "GIÁ TRỊ CẦN KIỂM TRA"}
+          </span>
+          <input
+            type={isGpa || criterion.rules.some((rule) => rule.ruleType === "NUMERIC_RANGE") ? "number" : "text"}
+            step={isGpa ? "0.01" : "any"}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            className={fieldClass}
+          />
+        </label>
+      </div>
+
+      <aside aria-live="polite" className="mt-5 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4">
+        <h3 className="text-sm font-semibold text-[#002b6b]">
+          {isGpa ? "Minh họa theo cấu hình hiện tại" : "Kết quả minh họa"}
+        </h3>
+        {isGpa && criterion.gpaConfig ? (
+          <GpaScoreExplanation
+            config={criterion.gpaConfig}
+            gpa={Number(value)}
+            result={result}
+            weight={criterion.weight}
+          />
+        ) : (
+          <>
+            <p className="mt-2 text-sm leading-5 text-[#273142]">{result.explanation}</p>
+            <p className="mt-3 text-lg font-semibold text-[#002b6b]">
+              Điểm cuối: {result.finalScore} điểm
+            </p>
+          </>
+        )}
+      </aside>
+
+      <p className="mt-4 text-[12px] leading-4 text-[#62656f]">
+        Đây là minh họa phía giao diện dựa trên cấu hình đang lưu; khi công bố, server vẫn kiểm tra lại toàn bộ quy tắc.
+      </p>
+    </div>
+  );
+}
+
+function GpaScoreExplanation({
+  config,
+  gpa,
+  result,
+  weight,
+}: {
+  config: GpaIncrementConfig;
+  gpa: number;
+  result: ReturnType<typeof calculateGpaExample>;
+  weight: number;
+}) {
+  const canShowExample = Number.isFinite(gpa) && result.convertedScore !== undefined;
+
+  return (
+    <div className="mt-2 grid gap-1 text-sm leading-5 text-[#273142]">
+      <p>GPA {config.minimumGpa} nhận {config.baseScore} điểm quy đổi.</p>
+      <p>Mỗi tăng {config.gpaIncrement} GPA cộng thêm {config.pointsPerIncrement} điểm.</p>
+      <p>
+        Trọng số: (Điểm quy đổi) × (Trọng số) = <strong>Điểm cuối cùng</strong>.
+      </p>
+      {canShowExample ? (
+        <p>
+          Ví dụ GPA {gpa}: <strong>{result.convertedScore} × {weight} = {result.finalScore} điểm.</strong>
+        </p>
+      ) : (
+        <p>{result.explanation}</p>
+      )}
+    </div>
+  );
+}
+
+function initialExampleValue(criterion: EvaluationCriterion): string {
+  if (criterion.gpaConfig) return String(criterion.gpaConfig.minimumGpa);
+  const firstRule = criterion.rules[0];
+  if (!firstRule) return "";
+  return firstRule.ruleType === "NUMERIC_RANGE"
+    ? String(firstRule.minValue ?? "")
+    : (firstRule.categoryValue ?? "");
+}
+
+function calculateGpaExample(criterion: EvaluationCriterion, value: string) {
+  const config = criterion.gpaConfig;
+  const gpa = Number(value);
+  if (!config || !Number.isFinite(gpa)) {
+    return {
+      explanation: "Nhập GPA hợp lệ để xem kết quả.",
+      finalScore: 0,
+      convertedScore: undefined,
+    };
+  }
+  if (gpa < config.minimumGpa || gpa > config.maximumGpa) {
+    const finalScore = Number((criterion.fallbackScore * criterion.weight).toFixed(4));
+    return {
+      explanation: `GPA phải nằm trong khoảng ${config.minimumGpa} đến ${config.maximumGpa}. Điểm cuối = ${criterion.fallbackScore} × ${criterion.weight} = ${finalScore} điểm.`,
+      finalScore,
+      convertedScore: undefined,
+    };
+  }
+  const increments = Math.floor((gpa - config.minimumGpa) / config.gpaIncrement + 1e-9);
+  const convertedScore = Number((config.baseScore + increments * config.pointsPerIncrement).toFixed(4));
+  const finalScore = Number((convertedScore * criterion.weight).toFixed(4));
+  return {
+    explanation: `Điểm cuối = [${config.baseScore} + ⌊(${gpa} − ${config.minimumGpa}) / ${config.gpaIncrement}⌋ × ${config.pointsPerIncrement}] × ${criterion.weight} = [${config.baseScore} + ${increments} × ${config.pointsPerIncrement}] × ${criterion.weight} = ${finalScore} điểm.`,
+    finalScore,
+    convertedScore,
+  };
+}
+
+function calculateRuleExample(
+  criterion: EvaluationCriterion,
+  metricCode: string,
+  value: string,
+) {
+  const matchedRule = criterion.rules.find((rule) => {
+    if (rule.metricCode !== metricCode) return false;
+    if (rule.ruleType === "NUMERIC_RANGE") {
+      const numericValue = Number(value);
+      if (!Number.isFinite(numericValue) || rule.minValue === null || rule.maxValue === null) return false;
+      const meetsLower = rule.minInclusive ? numericValue >= rule.minValue : numericValue > rule.minValue;
+      const meetsUpper = rule.maxInclusive ? numericValue <= rule.maxValue : numericValue < rule.maxValue;
+      return meetsLower && meetsUpper;
+    }
+    return value.trim() === (rule.categoryValue ?? "").trim();
+  });
+  const convertedScore = matchedRule?.convertedScore ?? criterion.fallbackScore;
+  const finalScore = Number((convertedScore * criterion.weight).toFixed(4));
+  return {
+    explanation: matchedRule
+      ? `Giá trị “${value}” khớp quy tắc ${ruleCondition(matchedRule)} và nhận ${convertedScore} điểm quy đổi; nhân trọng số ${criterion.weight}.`
+      : `Không có quy tắc phù hợp cho giá trị “${value}”; áp dụng điểm mặc định ${criterion.fallbackScore}, rồi nhân trọng số ${criterion.weight}.`,
+    finalScore,
+    convertedScore: undefined,
+  };
 }
 
 function ruleTypeLabel(
