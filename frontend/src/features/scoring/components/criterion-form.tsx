@@ -1,193 +1,46 @@
 "use client";
 
-import {
-  AlertCircle,
-  ChevronRight,
-  Info,
-  Eye,
-  LoaderCircle,
-  Plus,
-  Save,
-  Trash2,
-  X,
-} from "lucide-react";
+import { AlertCircle, ChevronRight, LoaderCircle, Plus, Save, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useMemo, useState } from "react";
 import { useController, useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import {
+  ConductScoreConfiguration,
+  validateConductScoreConfig,
+} from "@/features/scoring/components/criterion-form/conduct-score-configuration";
+import {
+  CreditRegulationConfiguration,
+  emptyCreditConfig,
+  validateCreditConfig,
+} from "@/features/scoring/components/criterion-form/credit-regulation-configuration";
+import {
+  Field,
+  NumberInput,
+  WeightField,
+  fieldClass,
+} from "@/features/scoring/components/criterion-form/criterion-form-fields";
+import {
+  GpaConfiguration,
+  calculateGpaConfig,
+  emptyGpaConfig,
+} from "@/features/scoring/components/criterion-form/gpa-configuration";
+import {
+  RulePreview,
+  RuleRow,
+  emptyRule,
+} from "@/features/scoring/components/criterion-form/rule-configuration";
+
 import { criterionCatalogQueryOptions } from "@/features/scoring/hooks/scoring.queries";
 import type {
   CriterionInput,
-  CriterionTypeDefinition,
   EvaluationCriterion,
-  GpaIncrementConfig,
-  RuleType,
   ScoringRuleInput,
 } from "@/features/scoring/types/scoring.types";
 import { validateCriterion } from "@/features/scoring/utils/scoring-validator";
-
-const fieldClass =
-  "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
-const labelClass =
-  "text-[12px] font-semibold leading-4 tracking-[0.04em] text-[#434651]";
-const labelRowClass = "mb-1.5 flex min-h-4 items-center gap-1.5";
-const helperClass = "mt-1.5 block text-xs leading-4 text-[#62656f]";
-const CONDUCT_SCORE_MAXIMUM = 100;
-
-const emptyRule = (
-  metricCode = "",
-  ruleType: RuleType = "NUMERIC_RANGE",
-): ScoringRuleInput => ({
-  ruleType,
-  metricCode,
-  minValue: undefined,
-  minInclusive: true,
-  maxValue: undefined,
-  maxInclusive: true,
-  convertedScore: 0,
-});
-
-function emptyGpaConfig(): GpaIncrementConfig {
-  return {
-    scale: undefined,
-    minimumGpa: Number.NaN,
-    maximumGpa: Number.NaN,
-    gpaIncrement: Number.NaN,
-    baseScore: Number.NaN,
-    pointsPerIncrement: Number.NaN,
-  };
-}
-
-function calculateGpaConfig(config: GpaIncrementConfig | undefined):
-  | { error: string }
-  | {
-      steps: number;
-      maximumScore: number;
-      nextGpa: number;
-      nextScore: number;
-    } {
-  if (!config || Object.values(config).some((value) => !Number.isFinite(value))) {
-    return { error: "Vui lòng nhập đủ cấu hình GPA." };
-  }
-  if (config.minimumGpa >= config.maximumGpa) {
-    return { error: "GPA tối thiểu phải nhỏ hơn GPA tối đa." };
-  }
-  if (config.gpaIncrement <= 0) {
-    return { error: "Đơn vị tăng GPA phải lớn hơn 0." };
-  }
-  if (config.baseScore < 0 || config.pointsPerIncrement < 0) {
-    return { error: "Điểm tại GPA tối thiểu và điểm quy đổi mỗi đơn vị phải là số không âm." };
-  }
-  const exactSteps = (config.maximumGpa - config.minimumGpa) / config.gpaIncrement;
-  const steps = Math.round(exactSteps);
-  if (Math.abs(exactSteps - steps) > 0.0000001) {
-    return { error: "Khoảng GPA phải chia hết cho đơn vị tăng GPA." };
-  }
-  return {
-    steps,
-    maximumScore: Number((config.baseScore + steps * config.pointsPerIncrement).toFixed(4)),
-    nextGpa: Number((config.minimumGpa + config.gpaIncrement).toFixed(4)),
-    nextScore: Number((config.baseScore + config.pointsPerIncrement).toFixed(4)),
-  };
-}
-
-interface ConductScoreConfig {
-  minimumScore: number;
-  bonusScore: number;
-  bonusThreshold: number;
-  additionalBonus: number;
-}
-
-function getConductScoreConfig(value: CriterionInput): ConductScoreConfig {
-  const rules = value.rules
-    .filter((rule) => rule.metricCode === "CONDUCT_SCORE");
-  // The base rule is exclusive at its upper bound when a bonus milestone exists.
-  // Do not derive its role from the entered values: an incomplete bonus threshold
-  // can temporarily be lower than the minimum score while the user is typing.
-  const baseRule = rules.find((rule) => rule.maxInclusive === false) ?? rules[0];
-  const bonusRule = rules.find((rule) => rule !== baseRule);
-
-  return {
-    minimumScore: baseRule?.minValue ?? Number.NaN,
-    bonusScore: baseRule?.convertedScore ?? Number.NaN,
-    bonusThreshold: bonusRule?.minValue ?? Number.NaN,
-    additionalBonus:
-      bonusRule && Number.isFinite(baseRule?.convertedScore)
-        ? bonusRule.convertedScore - baseRule.convertedScore
-        : Number.NaN,
-  };
-}
-
-function withConductScoreConfig(
-  value: CriterionInput,
-  patch: Partial<ConductScoreConfig>,
-): CriterionInput {
-  const config = { ...getConductScoreConfig(value), ...patch };
-  const hasBonusMilestone =
-    Number.isFinite(config.bonusThreshold) || Number.isFinite(config.additionalBonus);
-  const maximumScore = hasBonusMilestone
-    ? config.bonusScore + config.additionalBonus
-    : config.bonusScore;
-  const baseRule: ScoringRuleInput = {
-    ruleType: "NUMERIC_RANGE",
-    metricCode: "CONDUCT_SCORE",
-    minValue: config.minimumScore,
-    minInclusive: true,
-    maxValue: hasBonusMilestone ? config.bonusThreshold : CONDUCT_SCORE_MAXIMUM,
-    maxInclusive: !hasBonusMilestone,
-    convertedScore: config.bonusScore,
-  };
-
-  return {
-    ...value,
-    maxScore: maximumScore,
-    fallbackScore: 0,
-    gpaConfig: undefined,
-    rules: hasBonusMilestone
-      ? [
-          baseRule,
-          {
-            ruleType: "NUMERIC_RANGE",
-            metricCode: "CONDUCT_SCORE",
-            minValue: config.bonusThreshold,
-            minInclusive: true,
-            maxValue: CONDUCT_SCORE_MAXIMUM,
-            maxInclusive: true,
-            convertedScore: maximumScore,
-          },
-        ]
-      : [baseRule],
-  };
-}
-
-function validateConductScoreConfig(value: CriterionInput): string[] {
-  const config = getConductScoreConfig(value);
-  const issues: string[] = [];
-  const hasBonusThreshold = Number.isFinite(config.bonusThreshold);
-  const hasAdditionalBonus = Number.isFinite(config.additionalBonus);
-
-  if (Number.isFinite(config.minimumScore) && (
-    config.minimumScore < 0 || config.minimumScore >= CONDUCT_SCORE_MAXIMUM
-  )) {
-    issues.push("Điểm rèn luyện tối thiểu phải từ 0 đến dưới 100.");
-  }
-  if (hasBonusThreshold !== hasAdditionalBonus) {
-    issues.push("Mốc đạt thưởng thêm và điểm rèn luyện thưởng thêm phải được nhập cùng nhau.");
-  }
-  if (hasBonusThreshold && Number.isFinite(config.minimumScore) && (
-    config.bonusThreshold <= config.minimumScore || config.bonusThreshold >= CONDUCT_SCORE_MAXIMUM
-  )) {
-    issues.push("Mốc đạt thưởng thêm phải lớn hơn điểm tối thiểu và nhỏ hơn 100.");
-  }
-  if (hasAdditionalBonus && config.additionalBonus < 0) {
-    issues.push("Điểm rèn luyện thưởng thêm không được là số âm.");
-  }
-  return issues;
-}
 
 function initialValue(criterion: EvaluationCriterion | null): CriterionInput {
   if (!criterion) {
@@ -219,6 +72,9 @@ function initialValue(criterion: EvaluationCriterion | null): CriterionInput {
           scale: criterion.gpaConfig.scale ?? (criterion.gpaConfig.maximumGpa > 4 ? 10 : 4),
         }
       : undefined,
+    creditConfig: criterion.creditConfig
+      ? { ...criterion.creditConfig }
+      : undefined,
     rules: criterion.rules.map((rule) => ({
       ruleType: rule.ruleType,
       metricCode: rule.metricCode,
@@ -230,36 +86,6 @@ function initialValue(criterion: EvaluationCriterion | null): CriterionInput {
       convertedScore: rule.convertedScore,
     })),
   };
-}
-
-function formatValue(value: number | undefined): string {
-  return value !== undefined && Number.isFinite(value) ? String(value) : "chưa nhập";
-}
-
-function describeRule(rule: ScoringRuleInput): string {
-  const metric = rule.metricCode.trim() || "Dữ liệu đầu vào";
-  const score = Number.isFinite(rule.convertedScore)
-    ? `${rule.convertedScore} điểm`
-    : "chưa nhập điểm";
-
-  if (rule.ruleType === "NUMERIC_RANGE") {
-    if (
-      rule.minValue === undefined ||
-      rule.maxValue === undefined ||
-      !Number.isFinite(rule.minValue) ||
-      !Number.isFinite(rule.maxValue)
-    ) {
-      return `${metric}: chưa nhập đủ khoảng giá trị.`;
-    }
-    const lower = rule.minInclusive ? `từ ${rule.minValue}` : `trên ${rule.minValue}`;
-    const upper = rule.maxInclusive ? `đến ${rule.maxValue}` : `đến dưới ${rule.maxValue}`;
-    return `${metric}: ${lower} ${upper} nhận ${score}.`;
-  }
-
-  const matchedValue = rule.categoryValue?.trim() || "chưa nhập giá trị";
-  return rule.ruleType === "EXACT_VALUE"
-    ? `${metric}: bằng “${matchedValue}” nhận ${score}.`
-    : `${metric}: thuộc danh mục “${matchedValue}” nhận ${score}.`;
 }
 
 export function CriterionForm({
@@ -297,11 +123,20 @@ export function CriterionForm({
   );
   const isGpaCriterion = selectedType?.code === "GPA";
   const isConductScoreCriterion = selectedType?.code === "CONDUCT_SCORE";
+  const isCreditRegulationCriterion = selectedType?.code === "CREDIT_REGULATION";
   const gpaCalculation = useMemo(
     () => calculateGpaConfig(value.gpaConfig),
     [value.gpaConfig],
   );
   const criterionForValidation = useMemo(() => {
+    if (isCreditRegulationCriterion) {
+      const config = value.creditConfig ?? emptyCreditConfig();
+      const additionalBonus = config.additionalBonusScore ?? 0;
+      const maxScore = Number.isFinite(config.baseBonusScore)
+        ? config.baseBonusScore + (Number.isFinite(additionalBonus) ? additionalBonus : 0)
+        : Number.NaN;
+      return { ...value, maxScore, fallbackScore: 0, rules: [] };
+    }
     if (!isGpaCriterion || "error" in gpaCalculation) return value;
     return {
       ...value,
@@ -309,7 +144,7 @@ export function CriterionForm({
       fallbackScore: 0,
       rules: [],
     };
-  }, [gpaCalculation, isGpaCriterion, value]);
+  }, [gpaCalculation, isCreditRegulationCriterion, isGpaCriterion, value]);
   const issues = useMemo(() => {
     const validationIssues = validateCriterion(criterionForValidation);
     if (isGpaCriterion && "error" in gpaCalculation) {
@@ -320,8 +155,13 @@ export function CriterionForm({
         validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
       });
     }
+    if (isCreditRegulationCriterion) {
+      validateCreditConfig(value.creditConfig).forEach((message) => {
+        validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
+      });
+    }
     return validationIssues;
-  }, [criterionForValidation, gpaCalculation, isConductScoreCriterion, isGpaCriterion, value]);
+  }, [criterionForValidation, gpaCalculation, isConductScoreCriterion, isCreditRegulationCriterion, isGpaCriterion, value]);
   const usedTypeCodes = useMemo(
     () => new Set(
       existingCriteria
@@ -356,6 +196,7 @@ export function CriterionForm({
       name: "",
       rules: [],
       gpaConfig: undefined,
+      creditConfig: undefined,
     }));
   }
 
@@ -372,17 +213,20 @@ export function CriterionForm({
       criterionTypeCode: definition.code,
       code: definition.code,
       name: definition.label,
-      maxScore: definition.code === "GPA" || definition.code === "CONDUCT_SCORE"
+      maxScore: definition.code === "GPA" || definition.code === "CONDUCT_SCORE" || definition.code === "CREDIT_REGULATION"
         ? Number.NaN
         : current.maxScore,
-      fallbackScore: definition.code === "GPA" || definition.code === "CONDUCT_SCORE"
+      fallbackScore: definition.code === "GPA" || definition.code === "CONDUCT_SCORE" || definition.code === "CREDIT_REGULATION"
         ? 0
         : current.fallbackScore,
       gpaConfig: definition.code === "GPA" ? emptyGpaConfig() : undefined,
+      creditConfig: definition.code === "CREDIT_REGULATION" ? emptyCreditConfig() : undefined,
       rules: definition.code === "GPA"
         ? []
         : definition.code === "CONDUCT_SCORE"
           ? [emptyRule("CONDUCT_SCORE")]
+          : definition.code === "CREDIT_REGULATION"
+            ? []
         : [emptyRule(firstMetric?.code ?? "", firstMetric?.defaultRuleType ?? definition.defaultRuleType)],
     }));
   }
@@ -409,7 +253,7 @@ export function CriterionForm({
       setSubmitError("Chưa có mã tiêu chí hợp lệ. Hãy nhập tên hoặc tạo lại mã.");
       return;
     }
-    if (submittedValue.criterionTypeCode !== "GPA" && submittedValue.criterionTypeCode && submittedValue.rules.length === 0) {
+    if (submittedValue.criterionTypeCode !== "GPA" && submittedValue.criterionTypeCode !== "CREDIT_REGULATION" && submittedValue.criterionTypeCode && submittedValue.rules.length === 0) {
       setSubmitError("Vui lòng thêm ít nhất một mức điểm quy đổi.");
       return;
     }
@@ -579,6 +423,8 @@ export function CriterionForm({
           />
         ) : isConductScoreCriterion ? (
           <ConductScoreConfiguration value={value} onChange={setValue} />
+        ) : isCreditRegulationCriterion ? (
+          <CreditRegulationConfiguration value={value} onChange={setValue} />
         ) : selectedType || (criterion && !criterion.criterionTypeCode) ? (
         <section
           aria-labelledby="criterion-score-title"
@@ -623,7 +469,7 @@ export function CriterionForm({
         </section>
         ) : null}
 
-        {!isGpaCriterion && !isConductScoreCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
+        {!isGpaCriterion && !isConductScoreCriterion && !isCreditRegulationCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
         <section
           aria-labelledby="criterion-rules-title"
           className="border-t border-[#e0e3e6] pt-5"
@@ -778,612 +624,5 @@ function HierarchyTrail({
         ))}
       </ol>
     </nav>
-  );
-}
-
-function WeightField({
-  onChange,
-  value,
-}: {
-  onChange: (weight: number) => void;
-  value: number;
-}) {
-  return (
-    <Field
-      label={<>TRỌNG SỐ <span className="font-normal normal-case tracking-normal">(Tuỳ chọn)</span></>}
-      explanation="Là đơn vị thể hiện độ quan trọng của tiêu chí và sẽ nhân với điểm quy đổi. Để trống, hệ thống dùng trọng số 1."
-      helper="Tổng điểm quy đổi x trọng số = ĐIỂM CUỐI CÙNG CỦA TIÊU CHÍ NÀY."
-    >
-      <NumberInput
-        id="criterion-weight"
-        value={value}
-        onChange={onChange}
-        placeholder="Để trống: 1"
-        step="0.1"
-      />
-    </Field>
-  );
-}
-
-function ConductScoreConfiguration({
-  onChange,
-  value,
-}: {
-  onChange: (value: CriterionInput) => void;
-  value: CriterionInput;
-}) {
-  const config = getConductScoreConfig(value);
-  const hasBonusMilestone =
-    Number.isFinite(config.bonusThreshold) || Number.isFinite(config.additionalBonus);
-  const hasCompleteBonusMilestone =
-    Number.isFinite(config.bonusThreshold) && Number.isFinite(config.additionalBonus);
-  const weight = Number.isFinite(value.weight) ? value.weight : 1;
-  const updateConfig = (patch: Partial<ConductScoreConfig>) => {
-    onChange(withConductScoreConfig(value, patch));
-  };
-
-  return (
-    <section aria-labelledby="conduct-score-configuration-title" className="border-t border-[#e0e3e6] pt-5">
-      <div>
-        <h3 id="conduct-score-configuration-title" className="font-semibold">2. Cấu hình điểm rèn luyện</h3>
-        <p className="mt-1 text-[13px] text-[#62656f]">
-          Xác định mốc điểm rèn luyện để nhận điểm thưởng; có thể thưởng thêm khi sinh viên đạt một mốc cao hơn.
-        </p>
-      </div>
-
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <Field
-          label="ĐIỂM RÈN LUYỆN TỐI THIỂU (Bắt buộc)"
-          explanation="Điểm rèn luyện thấp nhất mà sinh viên cần đạt để được nhận điểm thưởng."
-          helper="Điểm rèn luyện dùng thang 100."
-        >
-          <NumberInput
-            value={config.minimumScore}
-            onChange={(minimumScore) => updateConfig({ minimumScore })}
-            placeholder="Ví dụ: 80"
-          />
-        </Field>
-        <Field
-          label="ĐIỂM THƯỞNG (Bắt buộc)"
-          explanation="Điểm quy đổi được cộng khi sinh viên đạt điểm rèn luyện tối thiểu."
-          helper="Không áp dụng khi chưa đạt mốc tối thiểu."
-        >
-          <NumberInput
-            value={config.bonusScore}
-            onChange={(bonusScore) => updateConfig({ bonusScore })}
-            placeholder="Ví dụ: 20"
-          />
-        </Field>
-      </div>
-
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <Field
-          label={<>ĐIỂM RÈN LUYỆN THƯỞNG THÊM <span className="font-normal normal-case tracking-normal">(Tùy chọn)</span></>}
-          explanation="Mốc điểm rèn luyện cao hơn để sinh viên được nhận thêm điểm thưởng."
-          helper="Nhập cùng điểm thưởng thêm, hoặc để trống cả hai trường."
-        >
-          <NumberInput
-            value={config.bonusThreshold}
-            onChange={(bonusThreshold) => updateConfig({ bonusThreshold })}
-            placeholder="Ví dụ: 90"
-          />
-        </Field>
-        <Field
-          label={<>ĐIỂM THƯỞNG THÊM <span className="font-normal normal-case tracking-normal">(Tùy chọn)</span></>}
-          explanation="Điểm quy đổi được cộng thêm khi sinh viên đạt mốc thưởng thêm."
-          helper="Được cộng vào điểm thưởng ở mốc tối thiểu."
-        >
-          <NumberInput
-            value={config.additionalBonus}
-            onChange={(additionalBonus) => updateConfig({ additionalBonus })}
-            placeholder="Ví dụ: 5"
-          />
-        </Field>
-      </div>
-
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <WeightField
-          value={value.weight}
-          onChange={(weightValue) => onChange({ ...value, weight: weightValue })}
-        />
-      </div>
-
-      <aside aria-live="polite" className="mt-5 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4">
-        <h4 className="text-sm font-semibold text-[#002b6b]">Minh họa theo cấu hình hiện tại</h4>
-        {Number.isFinite(config.minimumScore) && Number.isFinite(config.bonusScore) ? (
-          <div className="mt-2 grid gap-1.5 text-[13px] leading-5 text-[#273142]">
-            <p>Từ {config.minimumScore} điểm rèn luyện: nhận {config.bonusScore} điểm thưởng.</p>
-            
-            {hasCompleteBonusMilestone ? (
-              <p>
-                Từ {config.bonusThreshold} điểm rèn luyện: thưởng thêm {config.additionalBonus} điểm,
-                tổng cộng {config.bonusScore + config.additionalBonus} điểm.
-              </p>
-            ) : hasBonusMilestone ? (
-              <p>Hãy nhập đủ mốc đạt thưởng thêm và điểm thưởng thêm để áp dụng mức thưởng này.</p>
-            ) : null}
-            
-            <p>
-              Điểm cuối cùng = điểm thưởng {"×"} trọng số. 
-            </p>
-          </div>
-        ) : (
-          <p className="mt-2 text-[13px] text-[#4f5665]">
-            Nhập điểm rèn luyện tối thiểu và điểm thưởng để xem cách quy đổi.
-          </p>
-        )}
-      </aside>
-    </section>
-  );
-}
-
-function GpaConfiguration({
-  calculation,
-  onChange,
-  value,
-}: {
-  calculation: ReturnType<typeof calculateGpaConfig>;
-  onChange: (value: CriterionInput) => void;
-  value: CriterionInput;
-}) {
-  const config = value.gpaConfig ?? emptyGpaConfig();
-  const weight = Number.isFinite(value.weight) ? value.weight : 1;
-  const updateConfig = (patch: Partial<GpaIncrementConfig>) => {
-    onChange({ ...value, gpaConfig: { ...config, ...patch } });
-  };
-  const isReady = !("error" in calculation);
-
-  return (
-    <section aria-labelledby="gpa-configuration-title" className="border-t border-[#e0e3e6] pt-5">
-      <div>
-        <h3 id="gpa-configuration-title" className="font-semibold">2. Cấu hình cách tính GPA</h3>
-        <p className="mt-1 text-[13px] text-[#62656f]">
-          Điểm được tính từ GPA tối thiểu, sau đó cộng thêm điểm theo từng đơn vị tăng GPA.
-        </p>
-      </div>
-
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Field
-          label="THANG ĐIỂM GPA (Bắt buộc)"
-          explanation="Chọn thang GPA mà chương trình sử dụng. Điểm GPA tối đa sẽ tự động bằng thang điểm đã chọn."
-          helper="Áp dụng thang 4 hoặc thang 10."
-        >
-          <select
-            value={config.scale ?? ""}
-            onChange={(event) => {
-              const scale = Number(event.target.value) as GpaIncrementConfig["scale"];
-              updateConfig({ scale, maximumGpa: scale });
-            }}
-            className={fieldClass}
-          >
-            <option value="" disabled>Chọn thang điểm GPA</option>
-            <option value={4}>Thang điểm 4</option>
-            <option value={10}>Thang điểm 10</option>
-          </select>
-        </Field>
-      </div>
-
-      {config.scale ? (
-        <>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Field
-              label="GPA TỐI THIỂU (Bắt buộc)"
-              explanation="Là mốc GPA thấp nhất mà sinh viên cần phải đạt."
-              helper={`Mốc bắt đầu xét điểm trên thang ${config.scale}.`}
-            >
-              <div className="flex h-10 overflow-hidden rounded-lg border border-[#c4c6d2] bg-white focus-within:border-[#002b6b] focus-within:ring-3 focus-within:ring-[#395ca5]/20">
-                <input
-                  type="number"
-                  step="0.01"
-                  value={Number.isFinite(config.minimumGpa) ? config.minimumGpa : ""}
-                  onChange={(event) =>
-                    updateConfig({
-                      minimumGpa: event.target.value === "" ? Number.NaN : Number(event.target.value),
-                    })
-                  }
-                  placeholder={config.scale === 10 ? "Ví dụ: 8.0" : "Ví dụ: 3.2"}
-                  className="min-w-0 flex-1 border-0 bg-transparent px-3 text-sm outline-none placeholder:text-[#9a9da7]"
-                />
-                <span className="flex w-12 shrink-0 items-center justify-center border-l border-[#c4c6d2] bg-[#f2f4f7] text-sm font-semibold text-[#434651]">
-                  /{config.scale}
-                </span>
-              </div>
-            </Field>
-            <Field label="ĐIỂM TẠI GPA TỐI THIỂU (Bắt buộc)" explanation="Là số điểm quy đổi được nhận đúng tại mốc GPA tối thiểu." helper="Điểm gốc tại mốc GPA tối thiểu.">
-              <NumberInput value={config.baseScore} onChange={(baseScore) => updateConfig({ baseScore })} placeholder="Ví dụ: 50" />
-            </Field>
-            <Field label="ĐƠN VỊ TĂNG GPA (Bắt buộc)" explanation="Là khoảng GPA dùng cho mỗi lần tăng điểm quy đổi sau mốc GPA tối thiểu." helper="Ví dụ: 0.01 hoặc 0.1.">
-              <NumberInput value={config.gpaIncrement} onChange={(gpaIncrement) => updateConfig({ gpaIncrement })} placeholder="Ví dụ: 0.01" step="0.01" />
-            </Field>
-            <Field label="ĐIỂM QUY ĐỔI MỖI ĐƠN VỊ (Bắt buộc)" explanation="Là số điểm được cộng thêm cho mỗi đơn vị tăng GPA đã khai báo." helper="Số điểm cộng cho mỗi đơn vị tăng.">
-              <NumberInput value={config.pointsPerIncrement} onChange={(pointsPerIncrement) => updateConfig({ pointsPerIncrement })} placeholder="Ví dụ: 1" />
-            </Field>
-          </div>
-
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <WeightField value={value.weight} onChange={(weightValue) => onChange({ ...value, weight: weightValue })} />
-          </div>
-
-          <aside aria-live="polite" className="mt-5 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4">
-            <h4 className="text-sm font-semibold text-[#002b6b]">Minh họa theo cấu hình hiện tại</h4>
-            {isReady ? (
-              <div className="mt-2 grid gap-1.5 text-[13px] leading-5 text-[#273142]">
-                <p>GPA {config.minimumGpa} nhận {config.baseScore} điểm quy đổi.</p>
-                <p>Mỗi tăng {config.gpaIncrement} GPA cộng thêm {config.pointsPerIncrement} điểm.</p>
-                <p>Với trọng số {weight},<strong>Điểm cuối cùng</strong> = <strong>(Điểm quy đổi) × {weight}</strong>.</p>
-                <p>Ví dụ GPA {calculation.nextGpa} nhận {calculation.nextScore} × {weight} = <strong>{calculation.nextScore * weight} điểm</strong>.</p>
-                <p>GPA {config.maximumGpa} nhận {calculation.maximumScore} × {weight} = <strong>{calculation.maximumScore * weight} điểm</strong>.</p>
-              </div>
-            ) : (
-              <p className="mt-2 text-[13px] text-[#4f5665]">{calculation.error}</p>
-            )}
-          </aside>
-        </>
-      ) : (
-        <p className="mt-3 text-[13px] text-[#62656f]">Chọn thang điểm GPA để tiếp tục cấu hình quy đổi.</p>
-      )}
-    </section>
-  );
-}
-
-function RuleRow({
-  definition,
-  index,
-  invalid,
-  rule,
-  onChange,
-  onDelete,
-}: {
-  definition?: CriterionTypeDefinition;
-  index: number;
-  invalid: boolean;
-  rule: ScoringRuleInput;
-  onChange: (patch: Partial<ScoringRuleInput>) => void;
-  onDelete: () => void;
-}) {
-  const boundary = `${rule.minInclusive ? "1" : "0"}${rule.maxInclusive ? "1" : "0"}`;
-  const selectedMetric = definition?.metrics.find(
-    (metric) => metric.code === rule.metricCode,
-  );
-  const allowedRuleTypes = selectedMetric?.allowedRuleTypes ?? definition?.allowedRuleTypes;
-  return (
-    <article
-      className={`rounded-xl border p-4 ${
-        invalid ? "border-[#ba1a1a] bg-[#fff8f7]" : "border-[#d5d8df] bg-[#f7f9fc]"
-      }`}
-    >
-      <header className="mb-3 flex items-center justify-between gap-3">
-        <div>
-          <h4 className="text-sm font-semibold">Mức điểm {index + 1}</h4>
-          <p className="mt-0.5 text-xs text-[#62656f]">{describeRule(rule)}</p>
-        </div>
-        <button
-          type="button"
-          aria-label={`Xóa mức điểm ${index + 1}`}
-          onClick={onDelete}
-          className="grid size-9 shrink-0 place-items-center rounded-lg text-[#93000a] hover:bg-[#ffdad6] focus-visible:ring-3 focus-visible:ring-[#ba1a1a]/30"
-        >
-          <Trash2 aria-hidden="true" className="size-4" />
-        </button>
-      </header>
-
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-12 xl:items-start">
-        <div className="xl:col-span-3">
-          <Field
-            label="ĐIỀU KIỆN ÁP DỤNG (Bắt buộc)"
-            explanation="Chọn dữ liệu đầu vào mà quy tắc này dùng để xác định điểm quy đổi."
-            helper={definition ? "Dữ liệu hợp lệ của loại tiêu chí đã chọn." : "Mã dữ liệu của tiêu chí cũ."}
-          >
-            {definition ? (
-              <select
-                value={rule.metricCode}
-                onChange={(event) => {
-                  const metric = definition.metrics.find(
-                    (item) => item.code === event.target.value,
-                  );
-                  const nextRuleType = metric && !metric.allowedRuleTypes.includes(rule.ruleType)
-                    ? metric.defaultRuleType
-                    : rule.ruleType;
-                  onChange({
-                    metricCode: event.target.value,
-                    ruleType: nextRuleType,
-                    minValue: nextRuleType === "NUMERIC_RANGE" ? rule.minValue : undefined,
-                    minInclusive: nextRuleType === "NUMERIC_RANGE" ? (rule.minInclusive ?? true) : undefined,
-                    maxValue: nextRuleType === "NUMERIC_RANGE" ? rule.maxValue : undefined,
-                    maxInclusive: nextRuleType === "NUMERIC_RANGE" ? (rule.maxInclusive ?? true) : undefined,
-                    categoryValue: nextRuleType === "NUMERIC_RANGE" ? undefined : (rule.categoryValue ?? ""),
-                  });
-                }}
-                className={fieldClass}
-              >
-                {definition.metrics.map((metric) => (
-                  <option key={metric.code} value={metric.code}>{metric.label}</option>
-                ))}
-              </select>
-            ) : (
-              <input
-                value={rule.metricCode}
-                onChange={(event) =>
-                  onChange({
-                    metricCode: event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ""),
-                  })
-                }
-                placeholder="Nhập mã dữ liệu"
-                className={fieldClass}
-              />
-            )}
-          </Field>
-        </div>
-
-        <div className="xl:col-span-3">
-          <Field
-            label="CÁCH SO KHỚP (Bắt buộc)"
-            explanation="Xác định quy tắc so sánh dữ liệu: theo khoảng, theo danh mục hoặc theo giá trị chính xác."
-          >
-            <select
-              value={rule.ruleType}
-              onChange={(event) => {
-                const ruleType = event.target.value as RuleType;
-                onChange(
-                  ruleType === "NUMERIC_RANGE"
-                    ? {
-                        ...emptyRule(rule.metricCode),
-                        convertedScore: rule.convertedScore,
-                      }
-                    : {
-                        ruleType,
-                        minValue: undefined,
-                        maxValue: undefined,
-                        minInclusive: undefined,
-                        maxInclusive: undefined,
-                        categoryValue: "",
-                        convertedScore: rule.convertedScore,
-                      },
-                );
-              }}
-              className={fieldClass}
-            >
-              {(!allowedRuleTypes || allowedRuleTypes.includes("NUMERIC_RANGE")) ? (
-                <option value="NUMERIC_RANGE">Khoảng giá trị</option>
-              ) : null}
-              {(!allowedRuleTypes || allowedRuleTypes.includes("CATEGORY_MATCH")) ? (
-                <option value="CATEGORY_MATCH">Khớp danh mục</option>
-              ) : null}
-              {(!allowedRuleTypes || allowedRuleTypes.includes("EXACT_VALUE")) ? (
-                <option value="EXACT_VALUE">Giá trị chính xác</option>
-              ) : null}
-            </select>
-          </Field>
-        </div>
-
-        {rule.ruleType === "NUMERIC_RANGE" ? (
-          <div className="grid gap-3 sm:grid-cols-3 md:col-span-2 xl:col-span-4">
-            <Field label="TỪ (Bắt buộc)" explanation="Cận dưới của khoảng dữ liệu được áp dụng cho mức điểm này.">
-              <NumberInput
-                value={rule.minValue}
-                onChange={(minValue) => onChange({ minValue })}
-              />
-            </Field>
-            <Field label="ĐẾN (Bắt buộc)" explanation="Cận trên của khoảng dữ liệu được áp dụng cho mức điểm này.">
-              <NumberInput
-                value={rule.maxValue}
-                onChange={(maxValue) => onChange({ maxValue })}
-              />
-            </Field>
-            <Field label="TÍNH BIÊN (Bắt buộc)" explanation="Chọn có hoặc không tính các giá trị đúng bằng cận dưới và cận trên.">
-              <select
-                value={boundary}
-                onChange={(event) =>
-                  onChange({
-                    minInclusive: event.target.value[0] === "1",
-                    maxInclusive: event.target.value[1] === "1",
-                  })
-                }
-                className={fieldClass}
-              >
-                <option value="10">Gồm cận dưới</option>
-                <option value="11">Gồm hai cận</option>
-                <option value="00">Không gồm hai cận</option>
-                <option value="01">Gồm cận trên</option>
-              </select>
-            </Field>
-          </div>
-        ) : (
-          <div className="md:col-span-2 xl:col-span-4">
-            <Field
-              label={rule.ruleType === "EXACT_VALUE" ? "GIÁ TRỊ CẦN KHỚP (Bắt buộc)" : "DANH MỤC CẦN KHỚP (Bắt buộc)"}
-              explanation={rule.ruleType === "EXACT_VALUE" ? "Giá trị dữ liệu phải trùng chính xác để nhận mức điểm này." : "Danh mục dữ liệu cần trùng khớp để nhận mức điểm này."}
-            >
-              <input
-                value={rule.categoryValue ?? ""}
-                onChange={(event) => onChange({ categoryValue: event.target.value })}
-                placeholder={selectedMetric?.valueHint ?? (rule.ruleType === "EXACT_VALUE" ? "Nhập giá trị chính xác" : "Nhập danh mục được công nhận")}
-                className={fieldClass}
-              />
-            </Field>
-          </div>
-        )}
-
-        <div className="xl:col-span-2">
-          <Field label="ĐIỂM NHẬN ĐƯỢC (Bắt buộc)" explanation="Số điểm quy đổi được trao khi dữ liệu đáp ứng điều kiện của quy tắc này.">
-            <NumberInput
-              value={rule.convertedScore}
-              onChange={(convertedScore) => onChange({ convertedScore })}
-            />
-          </Field>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function RulePreview({ value }: { value: CriterionInput }) {
-  return (
-    <aside
-      aria-labelledby="criterion-preview-title"
-      aria-live="polite"
-      className="rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4"
-    >
-      <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#d9e2ff] text-[#002b6b]">
-          <Eye aria-hidden="true" className="size-4" />
-        </span>
-        <div className="min-w-0">
-          <h3 id="criterion-preview-title" className="text-sm font-semibold text-[#002b6b]">
-            Xem trước cách chấm
-          </h3>
-          <p className="mt-1 text-xs text-[#4f5665]">
-            Diễn giải này giúp kiểm tra nhanh cấu hình trước khi lưu.
-          </p>
-        </div>
-      </div>
-
-      {value.rules.length > 0 ? (
-        <ol className="mt-3 grid gap-2 text-[13px] text-[#273142] sm:grid-cols-2">
-          {value.rules.map((rule, index) => (
-            <li key={index} className="rounded-lg bg-white px-3 py-2">
-              <span className="font-semibold text-[#002b6b]">{index + 1}.</span>{" "}
-              {describeRule(rule)}
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className="mt-3 rounded-lg bg-white px-3 py-2 text-[13px] text-[#62656f]">
-          Chưa có mức điểm. Mọi giá trị sẽ dùng điểm khi không khớp.
-        </p>
-      )}
-
-      <p className="mt-2 text-[13px] font-medium text-[#273142]">
-        Khi không có quy tắc phù hợp: {formatValue(value.fallbackScore)} điểm.
-      </p>
-    </aside>
-  );
-}
-
-function Field({
-  children,
-  explanation,
-  helper,
-  label,
-}: {
-  children: React.ReactNode;
-  explanation: string;
-  helper?: string;
-  label: React.ReactNode;
-}) {
-  return (
-    <label className="block">
-      <span className={labelRowClass}>
-        <span className={labelClass}>{label}</span>
-        <InfoTooltip description={explanation} />
-      </span>
-      {children}
-      {helper ? <span className={helperClass}>{helper}</span> : null}
-    </label>
-  );
-}
-
-function InfoTooltip({ description }: { description: string }) {
-  const tooltipId = useId();
-  const triggerRef = useRef<HTMLSpanElement>(null);
-  const [isOpen, setIsOpen] = useState(false);
-  const [position, setPosition] = useState({ left: 8, top: 8 });
-
-  const updatePosition = useCallback(() => {
-    const trigger = triggerRef.current;
-    if (!trigger) return;
-
-    const rect = trigger.getBoundingClientRect();
-    const tooltipWidth = 288;
-    const tooltipHeight = 112;
-    const gutter = 8;
-    const left = Math.min(
-      Math.max(gutter, rect.left),
-      window.innerWidth - tooltipWidth - gutter,
-    );
-    const top = rect.bottom + gutter + tooltipHeight > window.innerHeight
-      ? Math.max(gutter, rect.top - tooltipHeight - gutter)
-      : rect.bottom + gutter;
-
-    setPosition({ left, top });
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    updatePosition();
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
-
-    return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
-    };
-  }, [isOpen, updatePosition]);
-
-  return (
-    <>
-      <span
-        ref={triggerRef}
-      tabIndex={0}
-      role="img"
-      aria-label={`Giải thích: ${description}`}
-        aria-describedby={isOpen ? tooltipId : undefined}
-        onBlur={() => setIsOpen(false)}
-        onFocus={() => {
-          updatePosition();
-          setIsOpen(true);
-        }}
-        onPointerEnter={() => {
-          updatePosition();
-          setIsOpen(true);
-        }}
-        onPointerLeave={() => setIsOpen(false)}
-        className="inline-flex shrink-0 items-center rounded-full text-[#4f5665] outline-none hover:text-[#002b6b] focus-visible:ring-2 focus-visible:ring-[#395ca5]/35"
-      >
-        <Info aria-hidden="true" className="block size-4" />
-      </span>
-      {isOpen && typeof document !== "undefined"
-        ? createPortal(
-            <span
-              id={tooltipId}
-              role="tooltip"
-              style={{ left: position.left, top: position.top }}
-              className="pointer-events-none fixed z-[100] w-72 rounded-lg bg-[#1f2937] px-3 py-2 text-left text-xs font-normal leading-5 normal-case tracking-normal text-white shadow-lg"
-            >
-              {description}
-            </span>,
-            document.body,
-          )
-        : null}
-    </>
-  );
-}
-
-function NumberInput({
-  id,
-  onChange,
-  placeholder,
-  step,
-  value,
-}: {
-  id?: string;
-  onChange: (value: number) => void;
-  placeholder?: string;
-  step?: string;
-  value: number | undefined;
-}) {
-  return (
-    <input
-      id={id}
-      type="number"
-      step={step ?? "any"}
-      value={value !== undefined && Number.isFinite(value) ? value : ""}
-      onChange={(event) =>
-        onChange(event.target.value === "" ? Number.NaN : Number(event.target.value))
-      }
-      placeholder={placeholder}
-      className={fieldClass}
-    />
   );
 }

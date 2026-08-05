@@ -35,16 +35,18 @@ export interface CriterionInput {
   weight: number;
   fallbackScore: number;
   gpaConfig?: GpaIncrementConfig;
+  creditConfig?: CreditRegulationConfig;
   rules: ScoringRuleInput[];
 }
 
 export interface EvaluationCriterion
-  extends Omit<CriterionInput, "rules" | "categoryCode" | "criterionTypeCode" | "gpaConfig"> {
+  extends Omit<CriterionInput, "rules" | "categoryCode" | "criterionTypeCode" | "gpaConfig" | "creditConfig"> {
   id: string;
   versionId: string;
   categoryCode: string | null;
   criterionTypeCode: string | null;
   gpaConfig: GpaIncrementConfig | null;
+  creditConfig: CreditRegulationConfig | null;
   rules: ScoringRule[];
   createdAt: string;
   updatedAt: string;
@@ -57,6 +59,16 @@ export interface GpaIncrementConfig {
   gpaIncrement: number;
   baseScore: number;
   pointsPerIncrement: number;
+}
+
+export interface CreditRegulationConfig {
+  minimumPassedCredits: number;
+  baseBonusScore: number;
+  bonusCreditThreshold?: number;
+  additionalBonusScore?: number;
+  allowFailedCredits: boolean;
+  allowedFailedCredits?: number;
+  penaltyPerFailedCredit?: number;
 }
 
 export interface CriterionMetricDefinition {

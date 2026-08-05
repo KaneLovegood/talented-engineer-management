@@ -44,6 +44,17 @@ export class EvaluationCriterionEntity {
     pointsPerIncrement: number;
   } | null;
 
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  creditConfig!: {
+    minimumPassedCredits: number;
+    baseBonusScore: number;
+    bonusCreditThreshold?: number;
+    additionalBonusScore?: number;
+    allowFailedCredits: boolean;
+    allowedFailedCredits?: number;
+    penaltyPerFailedCredit?: number;
+  } | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }

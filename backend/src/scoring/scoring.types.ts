@@ -26,6 +26,7 @@ export interface EvaluationCriterionResponse {
   weight: number;
   fallbackScore: number;
   gpaConfig: GpaIncrementConfigResponse | null;
+  creditConfig: CreditRegulationConfigResponse | null;
   rules: ScoringRuleResponse[];
   createdAt: string;
   updatedAt: string;
@@ -38,6 +39,16 @@ export interface GpaIncrementConfigResponse {
   gpaIncrement: number;
   baseScore: number;
   pointsPerIncrement: number;
+}
+
+export interface CreditRegulationConfigResponse {
+  minimumPassedCredits: number;
+  baseBonusScore: number;
+  bonusCreditThreshold?: number;
+  additionalBonusScore?: number;
+  allowFailedCredits: boolean;
+  allowedFailedCredits?: number;
+  penaltyPerFailedCredit?: number;
 }
 
 export interface CriterionCatalogResponse {

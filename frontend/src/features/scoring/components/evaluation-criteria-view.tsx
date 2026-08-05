@@ -66,6 +66,7 @@ import {
 } from "@/features/scoring/hooks/scoring.queries";
 import type {
   CriterionInput,
+  CreditRegulationConfig,
   EvaluationCriterion,
   GpaIncrementConfig,
   RuleSetVersion,
@@ -101,6 +102,7 @@ function toSystemTemplateCriterion(
     weight: 1,
     fallbackScore: 0,
     gpaConfig: null,
+    creditConfig: null,
     rules: [],
     createdAt: "",
     updatedAt: "",
@@ -625,6 +627,11 @@ type InlineConductScoreDraft = {
   weight: number;
 };
 
+type InlineCreditDraft = {
+  config: CreditRegulationConfig;
+  weight: number;
+};
+
 type ConductScoreDisplayConfig = {
   additionalBonus: number | null;
   bonusScore: number;
@@ -659,6 +666,11 @@ function getInlineConductScoreDraft(
     },
     weight: criterion.weight,
   };
+}
+
+function getInlineCreditDraft(criterion: EvaluationCriterion): InlineCreditDraft | null {
+  if (!criterion.creditConfig) return null;
+  return { config: { ...criterion.creditConfig }, weight: criterion.weight };
 }
 
 function getConductScoreDisplayConfig(
@@ -718,6 +730,9 @@ function CriterionConfigurationCard({
   const [conductDraft, setConductDraft] = useState<InlineConductScoreDraft | null>(() =>
     getInlineConductScoreDraft(criterion),
   );
+  const [creditDraft, setCreditDraft] = useState<InlineCreditDraft | null>(() =>
+    getInlineCreditDraft(criterion),
+  );
   const [inlineError, setInlineError] = useState<string | null>(null);
   const normalizedName = criterion.name.trim().toLocaleLowerCase();
   const normalizedTypeLabel = criterionTypeLabel?.trim().toLocaleLowerCase();
@@ -728,15 +743,17 @@ function CriterionConfigurationCard({
   const conductScoreConfig = getConductScoreDisplayConfig(criterion);
   const isInlineGpaEditing = isEditing && Boolean(criterion.gpaConfig);
   const isInlineConductEditing = isEditing && Boolean(conductScoreConfig);
-  const isInlineEditing = isInlineGpaEditing || isInlineConductEditing;
+  const isInlineCreditEditing = isEditing && Boolean(criterion.creditConfig);
+  const isInlineEditing = isInlineGpaEditing || isInlineConductEditing || isInlineCreditEditing;
 
   useEffect(() => {
     if (isInlineEditing) {
       if (isInlineGpaEditing) setGpaDraft(getInlineGpaDraft(criterion));
       if (isInlineConductEditing) setConductDraft(getInlineConductScoreDraft(criterion));
+      if (isInlineCreditEditing) setCreditDraft(getInlineCreditDraft(criterion));
       setInlineError(null);
     }
-  }, [criterion, isInlineConductEditing, isInlineEditing, isInlineGpaEditing]);
+  }, [criterion, isInlineConductEditing, isInlineCreditEditing, isInlineEditing, isInlineGpaEditing]);
 
   function updateGpaDraft(patch: Partial<InlineGpaDraft["config"]>) {
     setGpaDraft((current) =>
@@ -748,6 +765,12 @@ function CriterionConfigurationCard({
     patch: Partial<InlineConductScoreDraft["config"]>,
   ) {
     setConductDraft((current) =>
+      current ? { ...current, config: { ...current.config, ...patch } } : current,
+    );
+  }
+
+  function updateCreditDraft(patch: Partial<CreditRegulationConfig>) {
+    setCreditDraft((current) =>
       current ? { ...current, config: { ...current.config, ...patch } } : current,
     );
   }
@@ -887,7 +910,60 @@ function CriterionConfigurationCard({
     }
   }
 
-  if (isEditing && !criterion.gpaConfig && !conductScoreConfig) {
+  async function saveInlineCredit() {
+    if (!creditDraft) return;
+    const { config } = creditDraft;
+    const hasBonusThreshold = Number.isFinite(config.bonusCreditThreshold);
+    const hasAdditionalBonus = Number.isFinite(config.additionalBonusScore);
+
+    if (!Number.isFinite(config.minimumPassedCredits) || config.minimumPassedCredits < 0 || !Number.isFinite(config.baseBonusScore) || config.baseBonusScore < 0) {
+      setInlineError("Vui lòng nhập số tín chỉ tối thiểu và điểm thưởng hợp lệ.");
+      return;
+    }
+    if (hasBonusThreshold !== hasAdditionalBonus) {
+      setInlineError("Tín chỉ thưởng thêm và điểm thưởng thêm phải được nhập cùng nhau.");
+      return;
+    }
+    if (hasBonusThreshold && config.bonusCreditThreshold! <= config.minimumPassedCredits) {
+      setInlineError("Mốc tín chỉ thưởng thêm phải lớn hơn số tín chỉ tối thiểu.");
+      return;
+    }
+    if (hasAdditionalBonus && config.additionalBonusScore! < 0) {
+      setInlineError("Điểm thưởng thêm không được là số âm.");
+      return;
+    }
+    if (config.allowFailedCredits && (
+      !Number.isFinite(config.allowedFailedCredits) || config.allowedFailedCredits! < 0 ||
+      !Number.isFinite(config.penaltyPerFailedCredit) || config.penaltyPerFailedCredit! < 0
+    )) {
+      setInlineError("Vui lòng nhập giới hạn tín chỉ rớt và điểm trừ theo mỗi tín chỉ.");
+      return;
+    }
+
+    const maximumScore = config.baseBonusScore + (hasAdditionalBonus ? config.additionalBonusScore! : 0);
+    setInlineError(null);
+    try {
+      await onSave(
+        {
+          categoryCode: criterion.categoryCode ?? undefined,
+          criterionTypeCode: criterion.criterionTypeCode ?? undefined,
+          code: criterion.code,
+          name: criterion.name,
+          description: criterion.description,
+          maxScore: maximumScore,
+          weight: Number.isFinite(creditDraft.weight) ? creditDraft.weight : 1,
+          fallbackScore: 0,
+          creditConfig: config,
+          rules: [],
+        },
+        criterion.id,
+      );
+    } catch (error) {
+      setInlineError(error instanceof Error ? error.message : "Không thể lưu tiêu chí.");
+    }
+  }
+
+  if (isEditing && !criterion.gpaConfig && !conductScoreConfig && !criterion.creditConfig) {
     return (
       <article aria-label={`Đang chỉnh sửa ${criterion.name}`}>
         <CriterionErrorBoundary>
@@ -904,7 +980,11 @@ function CriterionConfigurationCard({
     );
   }
 
-  const inlineWeight = isInlineGpaEditing ? gpaDraft?.weight : conductDraft?.weight;
+  const inlineWeight = isInlineGpaEditing
+    ? gpaDraft?.weight
+    : isInlineConductEditing
+      ? conductDraft?.weight
+      : creditDraft?.weight;
 
   return (
     <article className="overflow-hidden rounded-xl border border-[#c4c6d2] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
@@ -934,8 +1014,10 @@ function CriterionConfigurationCard({
                     const weight = event.target.value === "" ? Number.NaN : Number(event.target.value);
                     if (isInlineGpaEditing) {
                       setGpaDraft((current) => current ? { ...current, weight } : current);
-                    } else {
+                    } else if (isInlineConductEditing) {
                       setConductDraft((current) => current ? { ...current, weight } : current);
+                    } else {
+                      setCreditDraft((current) => current ? { ...current, weight } : current);
                     }
                   }}
                   className="h-5 w-10 border-0 bg-transparent p-0 text-center text-[11px] font-semibold outline-none"
@@ -981,7 +1063,7 @@ function CriterionConfigurationCard({
               <Button
                 type="button"
                 disabled={isBusy}
-                onClick={() => void (isInlineGpaEditing ? saveInlineGpa() : saveInlineConduct())}
+                onClick={() => void (isInlineGpaEditing ? saveInlineGpa() : isInlineConductEditing ? saveInlineConduct() : saveInlineCredit())}
                 className="h-9 bg-[#002b6b] px-3 text-white hover:bg-[#1a428a]"
               >
                 {isBusy ? (
@@ -1027,9 +1109,11 @@ function CriterionConfigurationCard({
         <CriterionConfigurationDetails
           criterion={criterion}
           conductDraft={isInlineConductEditing ? conductDraft : null}
+          creditDraft={isInlineCreditEditing ? creditDraft : null}
           gpaDraft={isInlineGpaEditing ? gpaDraft : null}
           inlineError={inlineError}
           onConductChange={updateConductDraft}
+          onCreditChange={updateCreditDraft}
           onGpaChange={updateGpaDraft}
         />
       </div>
@@ -1040,16 +1124,20 @@ function CriterionConfigurationCard({
 function CriterionConfigurationDetails({
   criterion,
   conductDraft,
+  creditDraft,
   gpaDraft,
   inlineError,
   onConductChange,
+  onCreditChange,
   onGpaChange,
 }: {
   criterion: EvaluationCriterion;
   conductDraft: InlineConductScoreDraft | null;
+  creditDraft: InlineCreditDraft | null;
   gpaDraft: InlineGpaDraft | null;
   inlineError: string | null;
   onConductChange: (patch: Partial<InlineConductScoreDraft["config"]>) => void;
+  onCreditChange: (patch: Partial<CreditRegulationConfig>) => void;
   onGpaChange: (patch: Partial<GpaIncrementConfig>) => void;
 }) {
   const conductScoreConfig = getConductScoreDisplayConfig(criterion);
@@ -1209,6 +1297,18 @@ function CriterionConfigurationDetails({
     );
   }
 
+  if (criterion.creditConfig) {
+    return (
+      <CreditRegulationDetails
+        config={creditDraft?.config ?? criterion.creditConfig}
+        criterion={criterion}
+        inlineError={creditDraft ? inlineError : null}
+        isEditing={Boolean(creditDraft)}
+        onChange={onCreditChange}
+      />
+    );
+  }
+
   if (criterion.rules.length) {
     return (
       <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
@@ -1301,6 +1401,129 @@ function CriterionConfigurationDetails({
         Tiêu chí này chưa có công thức hoặc quy tắc quy đổi cụ thể. Mọi dữ liệu đầu vào
         hiện áp dụng điểm khi không có quy tắc phù hợp.
       </p>
+    </section>
+  );
+}
+
+function CreditRegulationDetails({
+  config,
+  criterion,
+  inlineError,
+  isEditing,
+  onChange,
+}: {
+  config: CreditRegulationConfig;
+  criterion: EvaluationCriterion;
+  inlineError: string | null;
+  isEditing: boolean;
+  onChange: (patch: Partial<CreditRegulationConfig>) => void;
+}) {
+  const hasBonusMilestone =
+    Number.isFinite(config.bonusCreditThreshold) &&
+    Number.isFinite(config.additionalBonusScore);
+  const hasFailedCreditConfig =
+    config.allowFailedCredits &&
+    Number.isFinite(config.allowedFailedCredits) &&
+    Number.isFinite(config.penaltyPerFailedCredit);
+  const additionalBonusScore = config.additionalBonusScore ?? 0;
+
+  if (isEditing) {
+    return (
+      <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
+        <h4 className="text-sm font-semibold text-[#191c1e]">Cách quy đổi điểm</h4>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <EditableConfigurationField
+            label="TÍN CHỈ TỐI THIỂU"
+            value={config.minimumPassedCredits}
+            onChange={(minimumPassedCredits) => onChange({ minimumPassedCredits })}
+          />
+          <EditableConfigurationField
+            label="ĐIỂM THƯỞNG"
+            value={config.baseBonusScore}
+            onChange={(baseBonusScore) => onChange({ baseBonusScore })}
+          />
+          <EditableConfigurationField
+            label="MỐC TÍN CHỈ THƯỞNG THÊM"
+            value={config.bonusCreditThreshold ?? Number.NaN}
+            onChange={(bonusCreditThreshold) => onChange({ bonusCreditThreshold })}
+          />
+          <EditableConfigurationField
+            label="ĐIỂM THƯỞNG THÊM"
+            value={config.additionalBonusScore ?? Number.NaN}
+            onChange={(additionalBonusScore) => onChange({ additionalBonusScore })}
+          />
+        </dl>
+        <div className="mt-3 rounded-lg border border-[#e0e3e6] bg-white p-3 text-[13px] text-[#273142]">
+          <label className="flex cursor-pointer items-center gap-2 font-semibold text-[#191c1e]">
+            <input
+              type="checkbox"
+              checked={config.allowFailedCredits}
+              onChange={(event) => onChange({ allowFailedCredits: event.target.checked })}
+              className="size-4 accent-[#002b6b]"
+            />
+            Cho phép rớt môn
+          </label>
+          {config.allowFailedCredits ? (
+            <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+              <EditableConfigurationField
+                label="SỐ TÍN CHỈ CHO PHÉP RỚT"
+                value={config.allowedFailedCredits ?? Number.NaN}
+                onChange={(allowedFailedCredits) => onChange({ allowedFailedCredits })}
+              />
+              <EditableConfigurationField
+                label="ĐIỂM TRỪ MỖI TÍN CHỈ RỚT"
+                value={config.penaltyPerFailedCredit ?? Number.NaN}
+                onChange={(penaltyPerFailedCredit) => onChange({ penaltyPerFailedCredit })}
+              />
+            </dl>
+          ) : null}
+        </div>
+        {inlineError ? (
+          <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">{inlineError}</p>
+        ) : null}
+      </section>
+    );
+  }
+
+  return (
+    <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
+      <h4 className="text-sm font-semibold text-[#191c1e]">Cách quy đổi điểm</h4>
+      <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <ConfigurationField
+          label="TÍN CHỈ TỐI THIỂU"
+          value={`${config.minimumPassedCredits} tín chỉ`}
+        />
+        <ConfigurationField label="ĐIỂM THƯỞNG" value={`${config.baseBonusScore} điểm`} />
+        {hasBonusMilestone ? (
+          <>
+            <ConfigurationField
+              label="MỐC TÍN CHỈ THƯỞNG THÊM"
+              value={`${config.bonusCreditThreshold} tín chỉ`}
+            />
+            <ConfigurationField
+              label="ĐIỂM THƯỞNG THÊM"
+              value={`${additionalBonusScore} điểm`}
+            />
+          </>
+        ) : null}
+      </dl>
+      <p className="mt-3 rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] px-3 py-2.5 text-[13px] leading-[18px] text-[#273142]">
+        Sinh viên đạt từ {config.minimumPassedCredits} tín chỉ nhận {config.baseBonusScore} điểm quy đổi.
+        {hasBonusMilestone ? (
+          <> Từ {config.bonusCreditThreshold} tín chỉ nhận thêm {additionalBonusScore} điểm, tổng cộng {config.baseBonusScore + additionalBonusScore} điểm.</>
+        ) : null}
+      </p>
+      <div className="mt-3 rounded-lg border border-[#e0e3e6] bg-white px-3 py-2.5 text-[13px] leading-[18px] text-[#273142]">
+        <p className="font-semibold text-[#191c1e]">Điều kiện rớt môn</p>
+        {hasFailedCreditConfig ? (
+          <p className="mt-1">
+            Được rớt tối đa {config.allowedFailedCredits} tín chỉ; mỗi tín chỉ rớt trừ {config.penaltyPerFailedCredit} điểm.
+            Vượt giới hạn này, hồ sơ không đủ điều kiện xét.
+          </p>
+        ) : (
+          <p className="mt-1">Không cho phép rớt môn.</p>
+        )}
+      </div>
     </section>
   );
 }

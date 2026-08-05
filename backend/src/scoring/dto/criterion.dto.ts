@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsNumber,
   IsOptional,
@@ -9,6 +10,7 @@ import {
   Matches,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -43,6 +45,45 @@ export class GpaIncrementConfigDto {
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
   pointsPerIncrement!: number;
+}
+
+export class CreditRegulationConfigDto {
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  minimumPassedCredits!: number;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  baseBonusScore!: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  bonusCreditThreshold?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  additionalBonusScore?: number;
+
+  @IsBoolean()
+  allowFailedCredits!: boolean;
+
+  @ValidateIf((config: CreditRegulationConfigDto) => config.allowFailedCredits)
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  allowedFailedCredits?: number;
+
+  @ValidateIf((config: CreditRegulationConfigDto) => config.allowFailedCredits)
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  penaltyPerFailedCredit?: number;
 }
 
 export class CriterionDto {
@@ -88,6 +129,11 @@ export class CriterionDto {
   @ValidateNested()
   @Type(() => GpaIncrementConfigDto)
   gpaConfig?: GpaIncrementConfigDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CreditRegulationConfigDto)
+  creditConfig?: CreditRegulationConfigDto;
 
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 4 })
