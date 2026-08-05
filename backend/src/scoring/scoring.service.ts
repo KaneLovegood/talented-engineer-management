@@ -190,6 +190,7 @@ export class ScoringService {
               fallbackScore: sourceCriterion.fallbackScore,
               gpaConfig: sourceCriterion.gpaConfig ?? null,
               creditConfig: sourceCriterion.creditConfig ?? null,
+              professionalTrainingConfig: sourceCriterion.professionalTrainingConfig ?? null,
             }],
             { session },
           );
@@ -307,6 +308,7 @@ export class ScoringService {
               fallbackScore: criterion.fallbackScore,
               gpaConfig: criterion.gpaConfig ?? null,
               creditConfig: criterion.creditConfig ?? null,
+              professionalTrainingConfig: criterion.professionalTrainingConfig ?? null,
             }],
             { session },
           );
@@ -496,6 +498,7 @@ export class ScoringService {
               fallbackScore: sourceCriterion.fallbackScore,
               gpaConfig: sourceCriterion.gpaConfig ?? null,
               creditConfig: sourceCriterion.creditConfig ?? null,
+              professionalTrainingConfig: sourceCriterion.professionalTrainingConfig ?? null,
             }],
             { session },
           );
@@ -629,6 +632,7 @@ export class ScoringService {
         criterionTypeCode: criterion.criterionTypeCode ?? undefined,
         gpaConfig: criterion.gpaConfig ?? undefined,
         creditConfig: criterion.creditConfig ?? undefined,
+        professionalTrainingConfig: criterion.professionalTrainingConfig ?? undefined,
         rules: criterion.rules.map((rule) => ({
           ruleType: rule.ruleType,
           metricCode: rule.metricCode,
@@ -726,11 +730,16 @@ export class ScoringService {
   ): Record<string, unknown> {
     const gpaConfig = definition?.code === 'GPA' ? dto.gpaConfig! : null;
     const creditConfig = definition?.code === 'CREDIT_REGULATION' ? dto.creditConfig! : null;
+    const professionalTrainingConfig = definition?.code === 'PROFESSIONAL_TRAINING'
+      ? dto.professionalTrainingConfig!
+      : null;
     const maxScore = gpaConfig
       ? this.calculateGpaMaximumScore(gpaConfig)
       : creditConfig
         ? creditConfig.baseBonusScore + (creditConfig.additionalBonusScore ?? 0)
-      : dto.maxScore;
+        : professionalTrainingConfig
+          ? professionalTrainingConfig.baseBonusScore + (professionalTrainingConfig.additionalBonusScore ?? 0)
+          : dto.maxScore;
     return {
       code: definition?.code ?? dto.code!.trim().toUpperCase(),
       categoryCode: definition?.categoryCode ?? null,
@@ -739,9 +748,10 @@ export class ScoringService {
       description: dto.description.trim(),
       maxScore: Types.Decimal128.fromString(String(maxScore)),
       weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
-      fallbackScore: Types.Decimal128.fromString(String(gpaConfig || creditConfig ? 0 : dto.fallbackScore)),
+      fallbackScore: Types.Decimal128.fromString(String(gpaConfig || creditConfig || professionalTrainingConfig ? 0 : dto.fallbackScore)),
       gpaConfig,
       creditConfig,
+      professionalTrainingConfig,
     };
   }
 
@@ -792,6 +802,10 @@ export class ScoringService {
     }
     if (definition.code === 'CREDIT_REGULATION') {
       this.validateCreditConfig(dto.creditConfig);
+      return;
+    }
+    if (definition.code === 'PROFESSIONAL_TRAINING') {
+      this.validateProfessionalTrainingConfig(dto.professionalTrainingConfig);
       return;
     }
     if (dto.gpaConfig) {
@@ -860,6 +874,28 @@ export class ScoringService {
       !Number.isFinite(dto.penaltyPerFailedCredit)
     )) {
       throw new BadRequestException('Vui lòng nhập giới hạn tín chỉ rớt và điểm trừ theo mỗi tín chỉ.');
+    }
+  }
+
+  private validateProfessionalTrainingConfig(
+    dto: CriterionDto['professionalTrainingConfig'],
+  ): void {
+    if (!dto) {
+      throw new BadRequestException('Vui lòng cấu hình quy định bồi dưỡng chuyên môn.');
+    }
+    if (!dto.allowOnline && !dto.allowOffline) {
+      throw new BadRequestException('Chọn ít nhất một hình thức khóa học được chấp nhận.');
+    }
+    const hasAdditionalHours = Number.isFinite(dto.additionalBonusDurationHours);
+    const hasAdditionalBonus = Number.isFinite(dto.additionalBonusScore);
+    if (hasAdditionalHours !== hasAdditionalBonus) {
+      throw new BadRequestException('Số giờ thưởng thêm và điểm thưởng thêm phải được nhập cùng nhau.');
+    }
+    if (
+      hasAdditionalHours &&
+      dto.additionalBonusDurationHours! <= dto.minimumDurationHours
+    ) {
+      throw new BadRequestException('Số giờ thưởng thêm phải lớn hơn số giờ tối thiểu.');
     }
   }
 
@@ -988,6 +1024,7 @@ export class ScoringService {
       fallbackScore: Number(criterion.fallbackScore.toString()),
       gpaConfig: criterion.gpaConfig ?? null,
       creditConfig: criterion.creditConfig ?? null,
+      professionalTrainingConfig: criterion.professionalTrainingConfig ?? null,
       rules,
       createdAt: new Date(criterion.createdAt).toISOString(),
       updatedAt: new Date(criterion.updatedAt).toISOString(),

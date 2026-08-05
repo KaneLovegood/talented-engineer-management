@@ -36,17 +36,19 @@ export interface CriterionInput {
   fallbackScore: number;
   gpaConfig?: GpaIncrementConfig;
   creditConfig?: CreditRegulationConfig;
+  professionalTrainingConfig?: ProfessionalTrainingConfig;
   rules: ScoringRuleInput[];
 }
 
 export interface EvaluationCriterion
-  extends Omit<CriterionInput, "rules" | "categoryCode" | "criterionTypeCode" | "gpaConfig" | "creditConfig"> {
+  extends Omit<CriterionInput, "rules" | "categoryCode" | "criterionTypeCode" | "gpaConfig" | "creditConfig" | "professionalTrainingConfig"> {
   id: string;
   versionId: string;
   categoryCode: string | null;
   criterionTypeCode: string | null;
   gpaConfig: GpaIncrementConfig | null;
   creditConfig: CreditRegulationConfig | null;
+  professionalTrainingConfig: ProfessionalTrainingConfig | null;
   rules: ScoringRule[];
   createdAt: string;
   updatedAt: string;
@@ -69,6 +71,15 @@ export interface CreditRegulationConfig {
   allowFailedCredits: boolean;
   allowedFailedCredits?: number;
   penaltyPerFailedCredit?: number;
+}
+
+export interface ProfessionalTrainingConfig {
+  allowOnline: boolean;
+  allowOffline: boolean;
+  minimumDurationHours: number;
+  baseBonusScore: number;
+  additionalBonusDurationHours?: number;
+  additionalBonusScore?: number;
 }
 
 export interface CriterionMetricDefinition {

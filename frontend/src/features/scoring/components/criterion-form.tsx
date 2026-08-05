@@ -29,6 +29,11 @@ import {
   emptyGpaConfig,
 } from "@/features/scoring/components/criterion-form/gpa-configuration";
 import {
+  ProfessionalDevelopmentConfiguration,
+  emptyProfessionalTrainingConfig,
+  validateProfessionalTrainingConfig,
+} from "@/features/scoring/components/criterion-form/professional-development-configuration";
+import {
   RulePreview,
   RuleRow,
   emptyRule,
@@ -74,6 +79,9 @@ function initialValue(criterion: EvaluationCriterion | null): CriterionInput {
       : undefined,
     creditConfig: criterion.creditConfig
       ? { ...criterion.creditConfig }
+      : undefined,
+    professionalTrainingConfig: criterion.professionalTrainingConfig
+      ? { ...criterion.professionalTrainingConfig }
       : undefined,
     rules: criterion.rules.map((rule) => ({
       ruleType: rule.ruleType,
@@ -124,6 +132,7 @@ export function CriterionForm({
   const isGpaCriterion = selectedType?.code === "GPA";
   const isConductScoreCriterion = selectedType?.code === "CONDUCT_SCORE";
   const isCreditRegulationCriterion = selectedType?.code === "CREDIT_REGULATION";
+  const isProfessionalTrainingCriterion = selectedType?.code === "PROFESSIONAL_TRAINING";
   const gpaCalculation = useMemo(
     () => calculateGpaConfig(value.gpaConfig),
     [value.gpaConfig],
@@ -137,6 +146,14 @@ export function CriterionForm({
         : Number.NaN;
       return { ...value, maxScore, fallbackScore: 0, rules: [] };
     }
+    if (isProfessionalTrainingCriterion) {
+      const config = value.professionalTrainingConfig ?? emptyProfessionalTrainingConfig();
+      const additionalBonus = config.additionalBonusScore ?? 0;
+      const maxScore = Number.isFinite(config.baseBonusScore)
+        ? config.baseBonusScore + (Number.isFinite(additionalBonus) ? additionalBonus : 0)
+        : Number.NaN;
+      return { ...value, maxScore, fallbackScore: 0, rules: [] };
+    }
     if (!isGpaCriterion || "error" in gpaCalculation) return value;
     return {
       ...value,
@@ -144,7 +161,7 @@ export function CriterionForm({
       fallbackScore: 0,
       rules: [],
     };
-  }, [gpaCalculation, isCreditRegulationCriterion, isGpaCriterion, value]);
+  }, [gpaCalculation, isCreditRegulationCriterion, isGpaCriterion, isProfessionalTrainingCriterion, value]);
   const issues = useMemo(() => {
     const validationIssues = validateCriterion(criterionForValidation);
     if (isGpaCriterion && "error" in gpaCalculation) {
@@ -160,8 +177,13 @@ export function CriterionForm({
         validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
       });
     }
+    if (isProfessionalTrainingCriterion) {
+      validateProfessionalTrainingConfig(value.professionalTrainingConfig).forEach((message) => {
+        validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
+      });
+    }
     return validationIssues;
-  }, [criterionForValidation, gpaCalculation, isConductScoreCriterion, isCreditRegulationCriterion, isGpaCriterion, value]);
+  }, [criterionForValidation, gpaCalculation, isConductScoreCriterion, isCreditRegulationCriterion, isGpaCriterion, isProfessionalTrainingCriterion, value]);
   const usedTypeCodes = useMemo(
     () => new Set(
       existingCriteria
@@ -197,6 +219,7 @@ export function CriterionForm({
       rules: [],
       gpaConfig: undefined,
       creditConfig: undefined,
+      professionalTrainingConfig: undefined,
     }));
   }
 
@@ -213,19 +236,20 @@ export function CriterionForm({
       criterionTypeCode: definition.code,
       code: definition.code,
       name: definition.label,
-      maxScore: definition.code === "GPA" || definition.code === "CONDUCT_SCORE" || definition.code === "CREDIT_REGULATION"
+      maxScore: definition.code === "GPA" || definition.code === "CONDUCT_SCORE" || definition.code === "CREDIT_REGULATION" || definition.code === "PROFESSIONAL_TRAINING"
         ? Number.NaN
         : current.maxScore,
-      fallbackScore: definition.code === "GPA" || definition.code === "CONDUCT_SCORE" || definition.code === "CREDIT_REGULATION"
+      fallbackScore: definition.code === "GPA" || definition.code === "CONDUCT_SCORE" || definition.code === "CREDIT_REGULATION" || definition.code === "PROFESSIONAL_TRAINING"
         ? 0
         : current.fallbackScore,
       gpaConfig: definition.code === "GPA" ? emptyGpaConfig() : undefined,
       creditConfig: definition.code === "CREDIT_REGULATION" ? emptyCreditConfig() : undefined,
+      professionalTrainingConfig: definition.code === "PROFESSIONAL_TRAINING" ? emptyProfessionalTrainingConfig() : undefined,
       rules: definition.code === "GPA"
         ? []
         : definition.code === "CONDUCT_SCORE"
           ? [emptyRule("CONDUCT_SCORE")]
-          : definition.code === "CREDIT_REGULATION"
+          : definition.code === "CREDIT_REGULATION" || definition.code === "PROFESSIONAL_TRAINING"
             ? []
         : [emptyRule(firstMetric?.code ?? "", firstMetric?.defaultRuleType ?? definition.defaultRuleType)],
     }));
@@ -253,7 +277,7 @@ export function CriterionForm({
       setSubmitError("Chưa có mã tiêu chí hợp lệ. Hãy nhập tên hoặc tạo lại mã.");
       return;
     }
-    if (submittedValue.criterionTypeCode !== "GPA" && submittedValue.criterionTypeCode !== "CREDIT_REGULATION" && submittedValue.criterionTypeCode && submittedValue.rules.length === 0) {
+    if (submittedValue.criterionTypeCode !== "GPA" && submittedValue.criterionTypeCode !== "CREDIT_REGULATION" && submittedValue.criterionTypeCode !== "PROFESSIONAL_TRAINING" && submittedValue.rules.length === 0) {
       setSubmitError("Vui lòng thêm ít nhất một mức điểm quy đổi.");
       return;
     }
@@ -425,6 +449,8 @@ export function CriterionForm({
           <ConductScoreConfiguration value={value} onChange={setValue} />
         ) : isCreditRegulationCriterion ? (
           <CreditRegulationConfiguration value={value} onChange={setValue} />
+        ) : isProfessionalTrainingCriterion ? (
+          <ProfessionalDevelopmentConfiguration value={value} onChange={setValue} />
         ) : selectedType || (criterion && !criterion.criterionTypeCode) ? (
         <section
           aria-labelledby="criterion-score-title"
@@ -469,7 +495,7 @@ export function CriterionForm({
         </section>
         ) : null}
 
-        {!isGpaCriterion && !isConductScoreCriterion && !isCreditRegulationCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
+        {!isGpaCriterion && !isConductScoreCriterion && !isCreditRegulationCriterion && !isProfessionalTrainingCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
         <section
           aria-labelledby="criterion-rules-title"
           className="border-t border-[#e0e3e6] pt-5"
@@ -547,11 +573,11 @@ export function CriterionForm({
         </section>
         ) : null}
 
-        {!isGpaCriterion && !isConductScoreCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
+        {!isGpaCriterion && !isConductScoreCriterion && !isProfessionalTrainingCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
           <RulePreview value={value} />
         ) : null}
 
-        {(isGpaCriterion || isConductScoreCriterion) && showValidation && issues.length > 0 ? (
+        {(isGpaCriterion || isConductScoreCriterion || isProfessionalTrainingCriterion) && showValidation && issues.length > 0 ? (
           <div
             role="alert"
             className="rounded-lg border border-[#ffb4ab] bg-[#fff8f7] p-3 text-[13px] text-[#93000a]"

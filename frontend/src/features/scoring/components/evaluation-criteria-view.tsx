@@ -69,6 +69,7 @@ import type {
   CreditRegulationConfig,
   EvaluationCriterion,
   GpaIncrementConfig,
+  ProfessionalTrainingConfig,
   RuleSetVersion,
   ScoringRuleInput,
   ScoringRuleSet,
@@ -103,6 +104,7 @@ function toSystemTemplateCriterion(
     fallbackScore: 0,
     gpaConfig: null,
     creditConfig: null,
+    professionalTrainingConfig: null,
     rules: [],
     createdAt: "",
     updatedAt: "",
@@ -632,6 +634,12 @@ type InlineCreditDraft = {
   weight: number;
 };
 
+type InlineProfessionalTrainingDraft = {
+  config: ProfessionalTrainingConfig;
+  weight: number;
+};
+
+
 type ConductScoreDisplayConfig = {
   additionalBonus: number | null;
   bonusScore: number;
@@ -673,6 +681,25 @@ function getInlineCreditDraft(criterion: EvaluationCriterion): InlineCreditDraft
   return { config: { ...criterion.creditConfig }, weight: criterion.weight };
 }
 
+function getInlineProfessionalTrainingDraft(
+  criterion: EvaluationCriterion,
+): InlineProfessionalTrainingDraft | null {
+  const config = getProfessionalTrainingDisplayConfig(criterion);
+  if (!config) return null;
+
+  return {
+    config: {
+      allowOnline: config.allowOnline,
+      allowOffline: config.allowOffline,
+      minimumDurationHours: config.minimumDurationHours ?? Number.NaN,
+      baseBonusScore: config.baseBonusScore,
+      additionalBonusDurationHours: config.additionalBonusDurationHours ?? Number.NaN,
+      additionalBonusScore: config.additionalBonusScore ?? Number.NaN,
+    },
+    weight: criterion.weight,
+  };
+}
+
 function getConductScoreDisplayConfig(
   criterion: EvaluationCriterion,
 ): ConductScoreDisplayConfig | null {
@@ -694,6 +721,63 @@ function getConductScoreDisplayConfig(
     additionalBonus: bonusRule
       ? bonusRule.convertedScore - baseRule.convertedScore
       : null,
+  };
+}
+
+function getProfessionalTrainingDisplayConfig(
+  criterion: EvaluationCriterion,
+): {
+  allowOnline: boolean;
+  allowOffline: boolean;
+  minimumDurationHours: number | null;
+  baseBonusScore: number;
+  additionalBonusDurationHours: number | null;
+  additionalBonusScore: number | null;
+} | null {
+  if (criterion.professionalTrainingConfig) {
+    const config = criterion.professionalTrainingConfig;
+    return {
+      allowOnline: config.allowOnline ?? true,
+      allowOffline: config.allowOffline ?? true,
+      minimumDurationHours: Number.isFinite(config.minimumDurationHours) ? config.minimumDurationHours : null,
+      baseBonusScore: Number.isFinite(config.baseBonusScore) ? config.baseBonusScore : criterion.maxScore || 0,
+      additionalBonusDurationHours: Number.isFinite(config.additionalBonusDurationHours) ? config.additionalBonusDurationHours! : null,
+      additionalBonusScore: Number.isFinite(config.additionalBonusScore) ? config.additionalBonusScore! : null,
+    };
+  }
+
+  const isProfessionalType =
+    criterion.criterionTypeCode === "PROFESSIONAL_TRAINING" ||
+    criterion.code === "PROFESSIONAL_TRAINING" ||
+    criterion.name.toLowerCase().includes("bồi dưỡng");
+
+  if (!isProfessionalType) return null;
+
+  const trainingRules = criterion.rules;
+  if (trainingRules.length > 0) {
+    const baseRule =
+      trainingRules.find((rule) => rule.maxInclusive === false) ?? trainingRules[0];
+    const bonusRule = trainingRules.find((rule) => rule !== baseRule);
+
+    return {
+      allowOnline: true,
+      allowOffline: true,
+      minimumDurationHours: baseRule?.minValue ?? 0,
+      baseBonusScore: baseRule?.convertedScore ?? (criterion.maxScore || 0),
+      additionalBonusDurationHours: bonusRule?.minValue ?? null,
+      additionalBonusScore: bonusRule
+        ? bonusRule.convertedScore - (baseRule?.convertedScore ?? 0)
+        : null,
+    };
+  }
+
+  return {
+    allowOnline: true,
+    allowOffline: true,
+    minimumDurationHours: 0,
+    baseBonusScore: criterion.maxScore || 0,
+    additionalBonusDurationHours: null,
+    additionalBonusScore: null,
   };
 }
 
@@ -733,6 +817,9 @@ function CriterionConfigurationCard({
   const [creditDraft, setCreditDraft] = useState<InlineCreditDraft | null>(() =>
     getInlineCreditDraft(criterion),
   );
+  const [professionalTrainingDraft, setProfessionalTrainingDraft] = useState<InlineProfessionalTrainingDraft | null>(() =>
+    getInlineProfessionalTrainingDraft(criterion),
+  );
   const [inlineError, setInlineError] = useState<string | null>(null);
   const normalizedName = criterion.name.trim().toLocaleLowerCase();
   const normalizedTypeLabel = criterionTypeLabel?.trim().toLocaleLowerCase();
@@ -741,19 +828,22 @@ function CriterionConfigurationCard({
     normalizedTypeLabel && normalizedTypeLabel !== normalizedName,
   );
   const conductScoreConfig = getConductScoreDisplayConfig(criterion);
+  const professionalTrainingConfig = getProfessionalTrainingDisplayConfig(criterion);
   const isInlineGpaEditing = isEditing && Boolean(criterion.gpaConfig);
   const isInlineConductEditing = isEditing && Boolean(conductScoreConfig);
   const isInlineCreditEditing = isEditing && Boolean(criterion.creditConfig);
-  const isInlineEditing = isInlineGpaEditing || isInlineConductEditing || isInlineCreditEditing;
+  const isInlineProfessionalTrainingEditing = isEditing && Boolean(professionalTrainingConfig);
+  const isInlineEditing = isInlineGpaEditing || isInlineConductEditing || isInlineCreditEditing || isInlineProfessionalTrainingEditing;
 
   useEffect(() => {
     if (isInlineEditing) {
       if (isInlineGpaEditing) setGpaDraft(getInlineGpaDraft(criterion));
       if (isInlineConductEditing) setConductDraft(getInlineConductScoreDraft(criterion));
       if (isInlineCreditEditing) setCreditDraft(getInlineCreditDraft(criterion));
+      if (isInlineProfessionalTrainingEditing) setProfessionalTrainingDraft(getInlineProfessionalTrainingDraft(criterion));
       setInlineError(null);
     }
-  }, [criterion, isInlineConductEditing, isInlineCreditEditing, isInlineEditing, isInlineGpaEditing]);
+  }, [criterion, isInlineConductEditing, isInlineCreditEditing, isInlineEditing, isInlineGpaEditing, isInlineProfessionalTrainingEditing]);
 
   function updateGpaDraft(patch: Partial<InlineGpaDraft["config"]>) {
     setGpaDraft((current) =>
@@ -774,6 +864,13 @@ function CriterionConfigurationCard({
       current ? { ...current, config: { ...current.config, ...patch } } : current,
     );
   }
+
+  function updateProfessionalTrainingDraft(patch: Partial<ProfessionalTrainingConfig>) {
+    setProfessionalTrainingDraft((current) =>
+      current ? { ...current, config: { ...current.config, ...patch } } : current,
+    );
+  }
+
 
   async function saveInlineGpa() {
     if (!gpaDraft) return;
@@ -963,7 +1060,55 @@ function CriterionConfigurationCard({
     }
   }
 
-  if (isEditing && !criterion.gpaConfig && !conductScoreConfig && !criterion.creditConfig) {
+  async function saveInlineProfessionalTraining() {
+    if (!professionalTrainingDraft) return;
+    const { config } = professionalTrainingDraft;
+    const hasAdditionalHours = Number.isFinite(config.additionalBonusDurationHours);
+    const hasAdditionalBonus = Number.isFinite(config.additionalBonusScore);
+    if (!config.allowOnline && !config.allowOffline) {
+      setInlineError("Chọn ít nhất một hình thức khóa học được chấp nhận.");
+      return;
+    }
+    if (!Number.isFinite(config.minimumDurationHours) || config.minimumDurationHours < 0 || !Number.isFinite(config.baseBonusScore) || config.baseBonusScore < 0) {
+      setInlineError("Vui lòng nhập số giờ tối thiểu và điểm thưởng hợp lệ.");
+      return;
+    }
+    if (hasAdditionalHours !== hasAdditionalBonus) {
+      setInlineError("Số giờ thưởng thêm và điểm thưởng thêm phải được nhập cùng nhau.");
+      return;
+    }
+    if (hasAdditionalHours && config.additionalBonusDurationHours! <= config.minimumDurationHours) {
+      setInlineError("Số giờ thưởng thêm phải lớn hơn số giờ tối thiểu.");
+      return;
+    }
+    if (hasAdditionalBonus && config.additionalBonusScore! < 0) {
+      setInlineError("Điểm thưởng thêm không được là số âm.");
+      return;
+    }
+    const maxScore = config.baseBonusScore + (hasAdditionalBonus ? config.additionalBonusScore! : 0);
+    setInlineError(null);
+    try {
+      await onSave({
+        categoryCode: criterion.categoryCode ?? undefined,
+        criterionTypeCode: criterion.criterionTypeCode ?? undefined,
+        code: criterion.code,
+        name: criterion.name,
+        description: criterion.description,
+        maxScore,
+        weight: Number.isFinite(professionalTrainingDraft.weight) ? professionalTrainingDraft.weight : 1,
+        fallbackScore: 0,
+        professionalTrainingConfig: config,
+        rules: [],
+      }, criterion.id);
+    } catch (error) {
+      setInlineError(error instanceof Error ? error.message : "Không thể lưu tiêu chí.");
+    }
+  }
+
+  if (
+    isEditing &&
+    !criterion.gpaConfig && !conductScoreConfig && !criterion.creditConfig && !professionalTrainingConfig
+  ) {
     return (
       <article aria-label={`Đang chỉnh sửa ${criterion.name}`}>
         <CriterionErrorBoundary>
@@ -984,7 +1129,11 @@ function CriterionConfigurationCard({
     ? gpaDraft?.weight
     : isInlineConductEditing
       ? conductDraft?.weight
-      : creditDraft?.weight;
+      : isInlineCreditEditing
+        ? creditDraft?.weight
+        : isInlineProfessionalTrainingEditing
+          ? professionalTrainingDraft?.weight
+          : undefined;
 
   return (
     <article className="overflow-hidden rounded-xl border border-[#c4c6d2] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
@@ -1016,11 +1165,13 @@ function CriterionConfigurationCard({
                       setGpaDraft((current) => current ? { ...current, weight } : current);
                     } else if (isInlineConductEditing) {
                       setConductDraft((current) => current ? { ...current, weight } : current);
-                    } else {
+                    } else if (isInlineCreditEditing) {
                       setCreditDraft((current) => current ? { ...current, weight } : current);
+                    } else if (isInlineProfessionalTrainingEditing) {
+                      setProfessionalTrainingDraft((current) => current ? { ...current, weight } : current);
                     }
                   }}
-                  className="h-5 w-10 border-0 bg-transparent p-0 text-center text-[11px] font-semibold outline-none"
+                  className="h-5 w-10 border-0 bg-transparent p-0 text-center text-[11px] font-semibold outline-none focus:ring-0"
                 />
               </label>
             ) : (
@@ -1049,53 +1200,63 @@ function CriterionConfigurationCard({
             <Calculator aria-hidden="true" className="size-4" />
             Thử tính điểm
           </Button>
-          {isDraft ? isInlineEditing ? (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isBusy}
-                onClick={onCancelEdit}
-                className="h-9 bg-white px-3"
-              >
-                Hủy
-              </Button>
-              <Button
-                type="button"
-                disabled={isBusy}
-                onClick={() => void (isInlineGpaEditing ? saveInlineGpa() : isInlineConductEditing ? saveInlineConduct() : saveInlineCredit())}
-                className="h-9 bg-[#002b6b] px-3 text-white hover:bg-[#1a428a]"
-              >
-                {isBusy ? (
-                  <LoaderCircle aria-hidden="true" className="animate-spin" />
-                ) : (
-                  <Save aria-hidden="true" className="size-4" />
-                )}
-                {isBusy ? "Đang lưu..." : "Lưu"}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onEdit}
-                className="h-9 bg-white px-3"
-              >
-                <Pencil aria-hidden="true" className="size-4" />
-                Chỉnh sửa
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                disabled={isBusy}
-                onClick={onRemove}
-                className="h-9 px-3"
-              >
-                <Trash2 aria-hidden="true" className="size-4" />
-                Xóa
-              </Button>
-            </>
+          {isDraft ? (
+            isInlineEditing ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isBusy}
+                  onClick={onCancelEdit}
+                  className="h-9 bg-white px-3"
+                >
+                  Hủy
+                </Button>
+                <Button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() =>
+                    void (isInlineGpaEditing
+                      ? saveInlineGpa()
+                      : isInlineConductEditing
+                        ? saveInlineConduct()
+                        : isInlineCreditEditing
+                          ? saveInlineCredit()
+                          : saveInlineProfessionalTraining())
+                  }
+                  className="h-9 bg-[#002b6b] px-3 text-white hover:bg-[#1a428a]"
+                >
+                  {isBusy ? (
+                    <LoaderCircle aria-hidden="true" className="animate-spin" />
+                  ) : (
+                    <Save aria-hidden="true" className="size-4" />
+                  )}
+                  {isBusy ? "Đang lưu..." : "Lưu"}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onEdit}
+                  className="h-9 bg-white px-3"
+                >
+                  <Pencil aria-hidden="true" className="size-4" />
+                  Chỉnh sửa
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={isBusy}
+                  onClick={onRemove}
+                  className="h-9 px-3"
+                >
+                  <Trash2 aria-hidden="true" className="size-4" />
+                  Xóa
+                </Button>
+              </>
+            )
           ) : (
             <span className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2f4f7] px-3 text-[12px] font-semibold text-[#62656f]">
               <LockKeyhole aria-hidden="true" className="size-4" />
@@ -1111,10 +1272,14 @@ function CriterionConfigurationCard({
           conductDraft={isInlineConductEditing ? conductDraft : null}
           creditDraft={isInlineCreditEditing ? creditDraft : null}
           gpaDraft={isInlineGpaEditing ? gpaDraft : null}
+          professionalTrainingDraft={
+            isInlineProfessionalTrainingEditing ? professionalTrainingDraft : null
+          }
           inlineError={inlineError}
           onConductChange={updateConductDraft}
           onCreditChange={updateCreditDraft}
           onGpaChange={updateGpaDraft}
+          onProfessionalTrainingChange={updateProfessionalTrainingDraft}
         />
       </div>
     </article>
@@ -1126,21 +1291,26 @@ function CriterionConfigurationDetails({
   conductDraft,
   creditDraft,
   gpaDraft,
+  professionalTrainingDraft,
   inlineError,
   onConductChange,
   onCreditChange,
   onGpaChange,
+  onProfessionalTrainingChange,
 }: {
   criterion: EvaluationCriterion;
   conductDraft: InlineConductScoreDraft | null;
   creditDraft: InlineCreditDraft | null;
   gpaDraft: InlineGpaDraft | null;
+  professionalTrainingDraft: InlineProfessionalTrainingDraft | null;
   inlineError: string | null;
   onConductChange: (patch: Partial<InlineConductScoreDraft["config"]>) => void;
   onCreditChange: (patch: Partial<CreditRegulationConfig>) => void;
   onGpaChange: (patch: Partial<GpaIncrementConfig>) => void;
+  onProfessionalTrainingChange: (patch: Partial<ProfessionalTrainingConfig>) => void;
 }) {
   const conductScoreConfig = getConductScoreDisplayConfig(criterion);
+  const professionalTrainingConfig = getProfessionalTrainingDisplayConfig(criterion);
 
   if (criterion.gpaConfig) {
     const config = gpaDraft?.config ?? criterion.gpaConfig;
@@ -1305,6 +1475,19 @@ function CriterionConfigurationDetails({
         inlineError={creditDraft ? inlineError : null}
         isEditing={Boolean(creditDraft)}
         onChange={onCreditChange}
+      />
+    );
+  }
+
+  if (professionalTrainingConfig || professionalTrainingDraft) {
+    const config = professionalTrainingDraft?.config ?? professionalTrainingConfig!;
+    return (
+      <ProfessionalTrainingDetails
+        config={config}
+        criterion={criterion}
+        inlineError={professionalTrainingDraft ? inlineError : null}
+        isEditing={Boolean(professionalTrainingDraft)}
+        onChange={onProfessionalTrainingChange}
       />
     );
   }
@@ -1524,6 +1707,152 @@ function CreditRegulationDetails({
           <p className="mt-1">Không cho phép rớt môn.</p>
         )}
       </div>
+    </section>
+  );
+}
+
+function ProfessionalTrainingDetails({
+  config,
+  criterion,
+  inlineError,
+  isEditing,
+  onChange,
+}: {
+  config: ProfessionalTrainingConfig | {
+    allowOnline: boolean;
+    allowOffline: boolean;
+    minimumDurationHours: number | null;
+    baseBonusScore: number;
+    additionalBonusDurationHours: number | null;
+    additionalBonusScore: number | null;
+  };
+  criterion: EvaluationCriterion;
+  inlineError: string | null;
+  isEditing: boolean;
+  onChange: (patch: Partial<ProfessionalTrainingConfig>) => void;
+}) {
+  const courseFormats = [
+    config.allowOnline ? "online" : null,
+    config.allowOffline ? "offline" : null,
+  ].filter((format): format is string => Boolean(format));
+
+  const hasBonusMilestone =
+    Number.isFinite(config.additionalBonusDurationHours) &&
+    Number.isFinite(config.additionalBonusScore) &&
+    config.additionalBonusDurationHours !== null &&
+    config.additionalBonusScore !== null;
+  const additionalBonusScore = config.additionalBonusScore ?? 0;
+  const minimumDurationHours = Number.isFinite(config.minimumDurationHours) && config.minimumDurationHours !== null
+    ? config.minimumDurationHours
+    : 0;
+  const baseBonusScore = Number.isFinite(config.baseBonusScore) ? config.baseBonusScore : criterion.maxScore || 0;
+
+  if (isEditing) {
+    return (
+      <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
+        <h4 className="text-sm font-semibold text-[#191c1e]">Cách quy đổi điểm</h4>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <EditableConfigurationField
+            label="SỐ GIỜ TỐI THIỂU"
+            value={config.minimumDurationHours ?? Number.NaN}
+            onChange={(minimumDurationHours) => onChange({ minimumDurationHours })}
+          />
+          <EditableConfigurationField
+            label="ĐIỂM THƯỞNG"
+            value={config.baseBonusScore}
+            onChange={(baseBonusScore) => onChange({ baseBonusScore })}
+          />
+          <EditableConfigurationField
+            label="SỐ GIỜ THƯỞNG THÊM"
+            value={config.additionalBonusDurationHours ?? Number.NaN}
+            onChange={(additionalBonusDurationHours) => onChange({ additionalBonusDurationHours })}
+          />
+          <EditableConfigurationField
+            label="ĐIỂM THƯỞNG THÊM"
+            value={config.additionalBonusScore ?? Number.NaN}
+            onChange={(additionalBonusScore) => onChange({ additionalBonusScore })}
+          />
+        </dl>
+        <fieldset className="mt-3 rounded-lg border border-[#e0e3e6] bg-white p-3.5 text-[13px] text-[#273142]">
+          <legend className="text-[12px] font-semibold tracking-[0.04em] text-[#434651]">
+            HÌNH THỨC KHÓA HỌC ĐƯỢC CHẤP NHẬN
+          </legend>
+          <div className="mt-2 flex flex-wrap gap-4">
+            <label className="flex cursor-pointer items-center gap-2 font-medium text-[#191c1e]">
+              <input
+                type="checkbox"
+                checked={config.allowOnline}
+                onChange={(event) => onChange({ allowOnline: event.target.checked })}
+                className="size-4 accent-[#002b6b]"
+              />
+              Khóa học online
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 font-medium text-[#191c1e]">
+              <input
+                type="checkbox"
+                checked={config.allowOffline}
+                onChange={(event) => onChange({ allowOffline: event.target.checked })}
+                className="size-4 accent-[#002b6b]"
+              />
+              Khóa học offline
+            </label>
+          </div>
+        </fieldset>
+        {inlineError ? (
+          <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">
+            {inlineError}
+          </p>
+        ) : null}
+      </section>
+    );
+  }
+
+  return (
+    <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
+      <h4 className="text-sm font-semibold text-[#191c1e]">Cách quy đổi điểm</h4>
+      <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <ConfigurationField
+          label="SỐ GIỜ TỐI THIỂU"
+          value={`${minimumDurationHours} giờ`}
+        />
+        <ConfigurationField
+          label="ĐIỂM THƯỞNG"
+          value={`${baseBonusScore} điểm`}
+        />
+        {hasBonusMilestone ? (
+          <>
+            <ConfigurationField
+              label="SỐ GIỜ THƯỞNG THÊM"
+              value={`${config.additionalBonusDurationHours} giờ`}
+            />
+            <ConfigurationField
+              label="ĐIỂM THƯỞNG THÊM"
+              value={`${additionalBonusScore} điểm`}
+            />
+          </>
+        ) : (
+          <>
+            <ConfigurationField
+              label="SỐ GIỜ THƯỞNG THÊM"
+              value="chưa cấu hình"
+            />
+            <ConfigurationField
+              label="ĐIỂM THƯỞNG THÊM"
+              value="0 điểm"
+            />
+          </>
+        )}
+      </dl>
+      <p className="mt-3 rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] px-3 py-2.5 text-[13px] leading-[18px] text-[#273142]">
+        {hasBonusMilestone ? (
+          <>
+            Sinh viên hoàn thành khóa học {courseFormats.length ? courseFormats.join(" hoặc ") : "được chấp nhận"} từ {minimumDurationHours} đến dưới {config.additionalBonusDurationHours} giờ nhận {baseBonusScore} điểm quy đổi.
+            Từ {config.additionalBonusDurationHours} giờ trở lên nhận thêm {additionalBonusScore} điểm, tổng cộng {baseBonusScore + additionalBonusScore} điểm quy đổi.
+          </>
+        ) : (
+          <>Sinh viên hoàn thành khóa học {courseFormats.length ? courseFormats.join(" hoặc ") : "được chấp nhận"} từ {minimumDurationHours} giờ nhận {baseBonusScore} điểm quy đổi.</>
+        )}
+      </p>
     </section>
   );
 }

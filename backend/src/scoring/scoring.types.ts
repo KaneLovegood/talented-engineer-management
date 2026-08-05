@@ -27,6 +27,7 @@ export interface EvaluationCriterionResponse {
   fallbackScore: number;
   gpaConfig: GpaIncrementConfigResponse | null;
   creditConfig: CreditRegulationConfigResponse | null;
+  professionalTrainingConfig: ProfessionalTrainingConfigResponse | null;
   rules: ScoringRuleResponse[];
   createdAt: string;
   updatedAt: string;
@@ -49,6 +50,15 @@ export interface CreditRegulationConfigResponse {
   allowFailedCredits: boolean;
   allowedFailedCredits?: number;
   penaltyPerFailedCredit?: number;
+}
+
+export interface ProfessionalTrainingConfigResponse {
+  allowOnline: boolean;
+  allowOffline: boolean;
+  minimumDurationHours: number;
+  baseBonusScore: number;
+  additionalBonusDurationHours?: number;
+  additionalBonusScore?: number;
 }
 
 export interface CriterionCatalogResponse {

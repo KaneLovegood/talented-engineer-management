@@ -55,6 +55,16 @@ export class EvaluationCriterionEntity {
     penaltyPerFailedCredit?: number;
   } | null;
 
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  professionalTrainingConfig!: {
+    allowOnline: boolean;
+    allowOffline: boolean;
+    minimumDurationHours: number;
+    baseBonusScore: number;
+    additionalBonusDurationHours?: number;
+    additionalBonusScore?: number;
+  } | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }

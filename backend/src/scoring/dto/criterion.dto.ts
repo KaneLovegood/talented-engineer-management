@@ -86,6 +86,36 @@ export class CreditRegulationConfigDto {
   penaltyPerFailedCredit?: number;
 }
 
+export class ProfessionalTrainingConfigDto {
+  @IsBoolean()
+  allowOnline!: boolean;
+
+  @IsBoolean()
+  allowOffline!: boolean;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  minimumDurationHours!: number;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  baseBonusScore!: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  additionalBonusDurationHours?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  additionalBonusScore?: number;
+}
+
 export class CriterionDto {
   @IsOptional()
   @IsString()
@@ -134,6 +164,11 @@ export class CriterionDto {
   @ValidateNested()
   @Type(() => CreditRegulationConfigDto)
   creditConfig?: CreditRegulationConfigDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ProfessionalTrainingConfigDto)
+  professionalTrainingConfig?: ProfessionalTrainingConfigDto;
 
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 4 })
