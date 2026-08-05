@@ -104,10 +104,12 @@ interface ConductScoreConfig {
 
 function getConductScoreConfig(value: CriterionInput): ConductScoreConfig {
   const rules = value.rules
-    .filter((rule) => rule.metricCode === "CONDUCT_SCORE")
-    .sort((left, right) => (left.minValue ?? 0) - (right.minValue ?? 0));
-  const baseRule = rules[0];
-  const bonusRule = rules[1];
+    .filter((rule) => rule.metricCode === "CONDUCT_SCORE");
+  // The base rule is exclusive at its upper bound when a bonus milestone exists.
+  // Do not derive its role from the entered values: an incomplete bonus threshold
+  // can temporarily be lower than the minimum score while the user is typing.
+  const baseRule = rules.find((rule) => rule.maxInclusive === false) ?? rules[0];
+  const bonusRule = rules.find((rule) => rule !== baseRule);
 
   return {
     minimumScore: baseRule?.minValue ?? Number.NaN,
@@ -854,9 +856,9 @@ function ConductScoreConfiguration({
         </Field>
       </div>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field
-          label={<>MỐC ĐẠT THƯỞNG THÊM <span className="font-normal normal-case tracking-normal">(Tùy chọn)</span></>}
+          label={<>ĐIỂM RÈN LUYỆN THƯỞNG THÊM <span className="font-normal normal-case tracking-normal">(Tùy chọn)</span></>}
           explanation="Mốc điểm rèn luyện cao hơn để sinh viên được nhận thêm điểm thưởng."
           helper="Nhập cùng điểm thưởng thêm, hoặc để trống cả hai trường."
         >
@@ -867,7 +869,7 @@ function ConductScoreConfiguration({
           />
         </Field>
         <Field
-          label={<>ĐIỂM RÈN LUYỆN THƯỞNG THÊM <span className="font-normal normal-case tracking-normal">(Tùy chọn)</span></>}
+          label={<>ĐIỂM THƯỞNG THÊM <span className="font-normal normal-case tracking-normal">(Tùy chọn)</span></>}
           explanation="Điểm quy đổi được cộng thêm khi sinh viên đạt mốc thưởng thêm."
           helper="Được cộng vào điểm thưởng ở mốc tối thiểu."
         >
@@ -877,6 +879,9 @@ function ConductScoreConfiguration({
             placeholder="Ví dụ: 5"
           />
         </Field>
+      </div>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <WeightField
           value={value.weight}
           onChange={(weightValue) => onChange({ ...value, weight: weightValue })}
@@ -888,6 +893,7 @@ function ConductScoreConfiguration({
         {Number.isFinite(config.minimumScore) && Number.isFinite(config.bonusScore) ? (
           <div className="mt-2 grid gap-1.5 text-[13px] leading-5 text-[#273142]">
             <p>Từ {config.minimumScore} điểm rèn luyện: nhận {config.bonusScore} điểm thưởng.</p>
+            
             {hasCompleteBonusMilestone ? (
               <p>
                 Từ {config.bonusThreshold} điểm rèn luyện: thưởng thêm {config.additionalBonus} điểm,
@@ -896,8 +902,9 @@ function ConductScoreConfiguration({
             ) : hasBonusMilestone ? (
               <p>Hãy nhập đủ mốc đạt thưởng thêm và điểm thưởng thêm để áp dụng mức thưởng này.</p>
             ) : null}
+            
             <p>
-              Điểm cuối cùng = điểm thưởng {"×"} {weight} trọng số.
+              Điểm cuối cùng = điểm thưởng {"×"} trọng số. 
             </p>
           </div>
         ) : (

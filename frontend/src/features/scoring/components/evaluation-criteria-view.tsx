@@ -69,12 +69,22 @@ import type {
   EvaluationCriterion,
   GpaIncrementConfig,
   RuleSetVersion,
+  ScoringRuleInput,
   ScoringRuleSet,
 } from "@/features/scoring/types/scoring.types";
 import { useViewportActivation } from "@/hooks/use-viewport-activation";
 
 const fieldClass =
   "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
+
+const metricLabels: Record<string, string> = {
+  CONDUCT_SCORE: "Điểm rèn luyện",
+  GPA: "Điểm trung bình",
+};
+
+function metricLabel(metricCode: string): string {
+  return metricLabels[metricCode] ?? metricCode;
+}
 
 function toSystemTemplateCriterion(
   item: CriteriaProfileDetail["items"][number],
@@ -605,6 +615,23 @@ type InlineGpaDraft = {
   weight: number;
 };
 
+type InlineConductScoreDraft = {
+  config: {
+    additionalBonus: number;
+    bonusScore: number;
+    bonusThreshold: number;
+    minimumScore: number;
+  };
+  weight: number;
+};
+
+type ConductScoreDisplayConfig = {
+  additionalBonus: number | null;
+  bonusScore: number;
+  bonusThreshold: number | null;
+  minimumScore: number | null;
+};
+
 function getInlineGpaDraft(criterion: EvaluationCriterion): InlineGpaDraft | null {
   if (!criterion.gpaConfig) return null;
 
@@ -614,6 +641,47 @@ function getInlineGpaDraft(criterion: EvaluationCriterion): InlineGpaDraft | nul
       scale: criterion.gpaConfig.scale ?? (criterion.gpaConfig.maximumGpa > 4 ? 10 : 4),
     },
     weight: criterion.weight,
+  };
+}
+
+function getInlineConductScoreDraft(
+  criterion: EvaluationCriterion,
+): InlineConductScoreDraft | null {
+  const config = getConductScoreDisplayConfig(criterion);
+  if (!config) return null;
+
+  return {
+    config: {
+      minimumScore: config.minimumScore ?? Number.NaN,
+      bonusScore: config.bonusScore,
+      bonusThreshold: config.bonusThreshold ?? Number.NaN,
+      additionalBonus: config.additionalBonus ?? Number.NaN,
+    },
+    weight: criterion.weight,
+  };
+}
+
+function getConductScoreDisplayConfig(
+  criterion: EvaluationCriterion,
+): ConductScoreDisplayConfig | null {
+  const conductRules = criterion.rules.filter(
+    (rule) => rule.metricCode === "CONDUCT_SCORE",
+  );
+  if (conductRules.length === 0) return null;
+
+  // A bonus configuration makes the base rule exclusive at its upper bound.
+  // This identifies each role without depending on the order returned by the API.
+  const baseRule =
+    conductRules.find((rule) => rule.maxInclusive === false) ?? conductRules[0];
+  const bonusRule = conductRules.find((rule) => rule !== baseRule);
+
+  return {
+    minimumScore: baseRule.minValue,
+    bonusScore: baseRule.convertedScore,
+    bonusThreshold: bonusRule?.minValue ?? null,
+    additionalBonus: bonusRule
+      ? bonusRule.convertedScore - baseRule.convertedScore
+      : null,
   };
 }
 
@@ -647,6 +715,9 @@ function CriterionConfigurationCard({
   const [gpaDraft, setGpaDraft] = useState<InlineGpaDraft | null>(() =>
     getInlineGpaDraft(criterion),
   );
+  const [conductDraft, setConductDraft] = useState<InlineConductScoreDraft | null>(() =>
+    getInlineConductScoreDraft(criterion),
+  );
   const [inlineError, setInlineError] = useState<string | null>(null);
   const normalizedName = criterion.name.trim().toLocaleLowerCase();
   const normalizedTypeLabel = criterionTypeLabel?.trim().toLocaleLowerCase();
@@ -654,17 +725,29 @@ function CriterionConfigurationCard({
   const showTypeLabel = Boolean(
     normalizedTypeLabel && normalizedTypeLabel !== normalizedName,
   );
+  const conductScoreConfig = getConductScoreDisplayConfig(criterion);
   const isInlineGpaEditing = isEditing && Boolean(criterion.gpaConfig);
+  const isInlineConductEditing = isEditing && Boolean(conductScoreConfig);
+  const isInlineEditing = isInlineGpaEditing || isInlineConductEditing;
 
   useEffect(() => {
-    if (isInlineGpaEditing) {
-      setGpaDraft(getInlineGpaDraft(criterion));
+    if (isInlineEditing) {
+      if (isInlineGpaEditing) setGpaDraft(getInlineGpaDraft(criterion));
+      if (isInlineConductEditing) setConductDraft(getInlineConductScoreDraft(criterion));
       setInlineError(null);
     }
-  }, [criterion, isInlineGpaEditing]);
+  }, [criterion, isInlineConductEditing, isInlineEditing, isInlineGpaEditing]);
 
   function updateGpaDraft(patch: Partial<InlineGpaDraft["config"]>) {
     setGpaDraft((current) =>
+      current ? { ...current, config: { ...current.config, ...patch } } : current,
+    );
+  }
+
+  function updateConductDraft(
+    patch: Partial<InlineConductScoreDraft["config"]>,
+  ) {
+    setConductDraft((current) =>
       current ? { ...current, config: { ...current.config, ...patch } } : current,
     );
   }
@@ -724,7 +807,87 @@ function CriterionConfigurationCard({
     }
   }
 
-  if (isEditing && !criterion.gpaConfig) {
+  async function saveInlineConduct() {
+    if (!conductDraft) return;
+    const { config } = conductDraft;
+    const hasBonusThreshold = Number.isFinite(config.bonusThreshold);
+    const hasAdditionalBonus = Number.isFinite(config.additionalBonus);
+
+    if (!Number.isFinite(config.minimumScore) || !Number.isFinite(config.bonusScore)) {
+      setInlineError("Vui lòng nhập điểm rèn luyện tối thiểu và điểm thưởng.");
+      return;
+    }
+    if (config.minimumScore < 0 || config.minimumScore >= 100) {
+      setInlineError("Điểm rèn luyện tối thiểu phải từ 0 đến dưới 100.");
+      return;
+    }
+    if (config.bonusScore < 0) {
+      setInlineError("Điểm thưởng không được là số âm.");
+      return;
+    }
+    if (hasBonusThreshold !== hasAdditionalBonus) {
+      setInlineError("Mốc đạt thưởng thêm và điểm thưởng thêm phải được nhập cùng nhau.");
+      return;
+    }
+    if (hasBonusThreshold && (config.bonusThreshold <= config.minimumScore || config.bonusThreshold >= 100)) {
+      setInlineError("Mốc đạt thưởng thêm phải lớn hơn điểm tối thiểu và nhỏ hơn 100.");
+      return;
+    }
+    if (hasAdditionalBonus && config.additionalBonus < 0) {
+      setInlineError("Điểm thưởng thêm không được là số âm.");
+      return;
+    }
+
+    const hasBonusMilestone = hasBonusThreshold && hasAdditionalBonus;
+    const maximumScore = hasBonusMilestone
+      ? config.bonusScore + config.additionalBonus
+      : config.bonusScore;
+    const baseRule: ScoringRuleInput = {
+      ruleType: "NUMERIC_RANGE",
+      metricCode: "CONDUCT_SCORE",
+      minValue: config.minimumScore,
+      minInclusive: true,
+      maxValue: hasBonusMilestone ? config.bonusThreshold : 100,
+      maxInclusive: !hasBonusMilestone,
+      convertedScore: config.bonusScore,
+    };
+
+    setInlineError(null);
+    try {
+      await onSave(
+        {
+          categoryCode: criterion.categoryCode ?? undefined,
+          criterionTypeCode: criterion.criterionTypeCode ?? undefined,
+          code: criterion.code,
+          name: criterion.name,
+          description: criterion.description,
+          maxScore: maximumScore,
+          weight: Number.isFinite(conductDraft.weight) ? conductDraft.weight : 1,
+          fallbackScore: 0,
+          gpaConfig: undefined,
+          rules: hasBonusMilestone
+            ? [
+                baseRule,
+                {
+                  ruleType: "NUMERIC_RANGE",
+                  metricCode: "CONDUCT_SCORE",
+                  minValue: config.bonusThreshold,
+                  minInclusive: true,
+                  maxValue: 100,
+                  maxInclusive: true,
+                  convertedScore: maximumScore,
+                },
+              ]
+            : [baseRule],
+        },
+        criterion.id,
+      );
+    } catch (error) {
+      setInlineError(error instanceof Error ? error.message : "Không thể lưu tiêu chí.");
+    }
+  }
+
+  if (isEditing && !criterion.gpaConfig && !conductScoreConfig) {
     return (
       <article aria-label={`Đang chỉnh sửa ${criterion.name}`}>
         <CriterionErrorBoundary>
@@ -741,6 +904,8 @@ function CriterionConfigurationCard({
     );
   }
 
+  const inlineWeight = isInlineGpaEditing ? gpaDraft?.weight : conductDraft?.weight;
+
   return (
     <article className="overflow-hidden rounded-xl border border-[#c4c6d2] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
       <header className="flex flex-col gap-4 border-b border-[#e0e3e6] px-5 py-4 sm:px-6 lg:flex-row lg:items-start lg:justify-between">
@@ -756,7 +921,7 @@ function CriterionConfigurationCard({
                 Loại {criterionTypeLabel}
               </span>
             ) : null}
-            {isInlineGpaEditing && gpaDraft ? (
+            {isInlineEditing && inlineWeight !== undefined ? (
               <label className="flex h-7 items-center gap-1 rounded-full bg-[#f2f4f7] px-2.5 text-[11px] font-medium text-[#434651]">
                 <span>Trọng số</span>
                 <input
@@ -764,20 +929,15 @@ function CriterionConfigurationCard({
                   type="number"
                   step="0.1"
                   min="0"
-                  value={Number.isFinite(gpaDraft.weight) ? gpaDraft.weight : ""}
-                  onChange={(event) =>
-                    setGpaDraft((current) =>
-                      current
-                        ? {
-                            ...current,
-                            weight:
-                              event.target.value === ""
-                                ? Number.NaN
-                                : Number(event.target.value),
-                          }
-                        : current,
-                    )
-                  }
+                  value={Number.isFinite(inlineWeight) ? inlineWeight : ""}
+                  onChange={(event) => {
+                    const weight = event.target.value === "" ? Number.NaN : Number(event.target.value);
+                    if (isInlineGpaEditing) {
+                      setGpaDraft((current) => current ? { ...current, weight } : current);
+                    } else {
+                      setConductDraft((current) => current ? { ...current, weight } : current);
+                    }
+                  }}
                   className="h-5 w-10 border-0 bg-transparent p-0 text-center text-[11px] font-semibold outline-none"
                 />
               </label>
@@ -807,7 +967,7 @@ function CriterionConfigurationCard({
             <Calculator aria-hidden="true" className="size-4" />
             Thử tính điểm
           </Button>
-          {isDraft ? isInlineGpaEditing ? (
+          {isDraft ? isInlineEditing ? (
             <>
               <Button
                 type="button"
@@ -821,7 +981,7 @@ function CriterionConfigurationCard({
               <Button
                 type="button"
                 disabled={isBusy}
-                onClick={() => void saveInlineGpa()}
+                onClick={() => void (isInlineGpaEditing ? saveInlineGpa() : saveInlineConduct())}
                 className="h-9 bg-[#002b6b] px-3 text-white hover:bg-[#1a428a]"
               >
                 {isBusy ? (
@@ -866,8 +1026,10 @@ function CriterionConfigurationCard({
       <div className="p-5 sm:p-6">
         <CriterionConfigurationDetails
           criterion={criterion}
+          conductDraft={isInlineConductEditing ? conductDraft : null}
           gpaDraft={isInlineGpaEditing ? gpaDraft : null}
           inlineError={inlineError}
+          onConductChange={updateConductDraft}
           onGpaChange={updateGpaDraft}
         />
       </div>
@@ -877,15 +1039,21 @@ function CriterionConfigurationCard({
 
 function CriterionConfigurationDetails({
   criterion,
+  conductDraft,
   gpaDraft,
   inlineError,
+  onConductChange,
   onGpaChange,
 }: {
   criterion: EvaluationCriterion;
+  conductDraft: InlineConductScoreDraft | null;
   gpaDraft: InlineGpaDraft | null;
   inlineError: string | null;
+  onConductChange: (patch: Partial<InlineConductScoreDraft["config"]>) => void;
   onGpaChange: (patch: Partial<GpaIncrementConfig>) => void;
 }) {
+  const conductScoreConfig = getConductScoreDisplayConfig(criterion);
+
   if (criterion.gpaConfig) {
     const config = gpaDraft?.config ?? criterion.gpaConfig;
     const { baseScore, gpaIncrement, maximumGpa, minimumGpa, pointsPerIncrement } = config;
@@ -949,6 +1117,98 @@ function CriterionConfigurationDetails({
     );
   }
 
+  if (conductDraft) {
+    const { config } = conductDraft;
+    const hasBonusMilestone =
+      Number.isFinite(config.bonusThreshold) && Number.isFinite(config.additionalBonus);
+
+    return (
+      <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
+        <h4 className="text-sm font-semibold text-[#191c1e]">Cách quy đổi điểm</h4>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <EditableConfigurationField
+            label="ĐIỂM RÈN LUYỆN TỐI THIỂU"
+            value={config.minimumScore}
+            onChange={(minimumScore) => onConductChange({ minimumScore })}
+          />
+          <EditableConfigurationField
+            label="ĐIỂM THƯỞNG"
+            value={config.bonusScore}
+            onChange={(bonusScore) => onConductChange({ bonusScore })}
+          />
+          <EditableConfigurationField
+            label="MỐC ĐẠT THƯỞNG THÊM"
+            value={config.bonusThreshold}
+            onChange={(bonusThreshold) => onConductChange({ bonusThreshold })}
+          />
+          <EditableConfigurationField
+            label="ĐIỂM THƯỞNG THÊM"
+            value={config.additionalBonus}
+            onChange={(additionalBonus) => onConductChange({ additionalBonus })}
+          />
+        </dl>
+        <p className="mt-3 rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] px-3 py-2.5 text-[13px] leading-[18px] text-[#273142]">
+          {hasBonusMilestone ? (
+            <>
+              Sinh viên đạt từ {config.minimumScore} đến dưới {config.bonusThreshold} điểm rèn luyện nhận {config.bonusScore} điểm quy đổi.
+              Từ {config.bonusThreshold} điểm trở lên nhận thêm {config.additionalBonus} điểm, tổng cộng {config.bonusScore + config.additionalBonus} điểm quy đổi.
+            </>
+          ) : (
+            <>Nhập cả mốc đạt thưởng thêm và điểm thưởng thêm để áp dụng mức thưởng này.</>
+          )}
+        </p>
+        {inlineError ? (
+          <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">
+            {inlineError}
+          </p>
+        ) : null}
+      </section>
+    );
+  }
+
+  if (conductScoreConfig) {
+    const {
+      additionalBonus,
+      bonusScore,
+      bonusThreshold,
+      minimumScore,
+    } = conductScoreConfig;
+    const hasBonusMilestone = bonusThreshold !== null && additionalBonus !== null;
+    const minimumRange = minimumScore === null ? "chưa cấu hình" : `${minimumScore} /100`;
+
+    return (
+      <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
+        <h4 className="text-sm font-semibold text-[#191c1e]">Cách quy đổi điểm</h4>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <ConfigurationField label="ĐIỂM RÈN LUYỆN TỐI THIỂU" value={minimumRange} />
+          <ConfigurationField label="ĐIỂM THƯỞNG" value={`${bonusScore} điểm`} />
+          {hasBonusMilestone ? (
+            <>
+              <ConfigurationField
+                label="MỐC ĐẠT THƯỞNG THÊM"
+                value={`${bonusThreshold} /100`}
+              />
+              <ConfigurationField
+                label="ĐIỂM THƯỞNG THÊM"
+                value={`${additionalBonus} điểm`}
+              />
+            </>
+          ) : null}
+        </dl>
+        <p className="mt-3 rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] px-3 py-2.5 text-[13px] leading-[18px] text-[#273142]">
+          {hasBonusMilestone ? (
+            <>
+              Sinh viên đạt từ {minimumScore} đến dưới {bonusThreshold} điểm rèn luyện nhận {bonusScore} điểm quy đổi.
+              Từ {bonusThreshold} điểm trở lên nhận thêm {additionalBonus} điểm, tổng cộng {bonusScore + additionalBonus} điểm quy đổi.
+            </>
+          ) : (
+            <>Sinh viên đạt từ {minimumScore} điểm rèn luyện nhận {bonusScore} điểm quy đổi.</>
+          )}
+        </p>
+      </section>
+    );
+  }
+
   if (criterion.rules.length) {
     return (
       <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
@@ -993,7 +1253,7 @@ function CriterionConfigurationDetails({
                   label="Loại quy tắc"
                   value={ruleTypeLabel(rule.ruleType)}
                 />
-                <ConfigurationField label="Dữ liệu đầu vào" value={rule.metricCode} />
+                <ConfigurationField label="Dữ liệu đầu vào" value={metricLabel(rule.metricCode)} />
                 {rule.ruleType === "NUMERIC_RANGE" ? (
                   <>
                     <ConfigurationField label="Cận dưới" value={rule.minValue ?? "Không giới hạn"} />
@@ -1168,7 +1428,7 @@ function CriterionScoreExampleDialog({
         <header className="sticky top-0 flex items-start justify-between gap-4 border-b border-[#e0e3e6] bg-white p-5">
           <div>
             <p className="text-[12px] font-semibold tracking-[0.06em] text-[#395ca5] uppercase">
-              {criterion.code}
+              {criterion.name}
             </p>
             <h2 id="criterion-example-title" className="mt-1 text-xl font-bold">
               Ví dụ tính điểm: {criterion.name}
@@ -1220,7 +1480,7 @@ function CriterionScoreExample({
               className={fieldClass}
             >
               {metricCodes.map((code) => (
-                <option key={code} value={code}>{code}</option>
+                <option key={code} value={code}>{metricLabel(code)}</option>
               ))}
             </select>
           </label>
@@ -1376,7 +1636,7 @@ function ruleCondition(rule: EvaluationCriterion["rules"][number]): string {
   }
   const lowerOperator = rule.minInclusive ? "≤" : "<";
   const upperOperator = rule.maxInclusive ? "≤" : "<";
-  return `${rule.minValue ?? "−∞"} ${lowerOperator} ${rule.metricCode} ${upperOperator} ${rule.maxValue ?? "+∞"}`;
+  return `${rule.minValue ?? "−∞"} ${lowerOperator} ${metricLabel(rule.metricCode)} ${upperOperator} ${rule.maxValue ?? "+∞"}`;
 }
 
 function CopyCriteriaDialog({
