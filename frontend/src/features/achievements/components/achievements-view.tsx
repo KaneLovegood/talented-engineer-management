@@ -1,11 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, LoaderCircle, Plus, RefreshCw } from "lucide-react";
+import { AlertCircle, Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { ApplicationSkeleton, CardGridSkeleton } from "@/components/ui/skeleton";
 import { AchievementErrorBoundary } from "@/features/achievements/components/achievement-error-boundary";
 import { AchievementForm } from "@/features/achievements/components/achievement-form";
 import { AchievementsList } from "@/features/achievements/components/achievements-list";
@@ -24,6 +25,7 @@ import {
   myAchievementsQueryOptions,
 } from "@/features/achievements/hooks/achievements.queries";
 import type { AchievementInput, StudentAchievement } from "@/features/achievements/types/achievement.types";
+import { useViewportActivation } from "@/hooks/use-viewport-activation";
 
 export function AchievementsView() {
   const { user } = useAuthSession();
@@ -34,6 +36,7 @@ export function AchievementsView() {
   const achievements = achievementsQuery.data ?? [];
   const [editing, setEditing] = useState<StudentAchievement | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const applicationSection = useViewportActivation<HTMLDivElement>();
 
   const saveMutation = useMutation({
     mutationFn: ({ id, input }: { id?: string; input: AchievementInput }) =>
@@ -168,15 +171,19 @@ export function AchievementsView() {
           ))}
         </section>
 
-        <div className="mt-6">
-          <StudentApplicationStepper
-            achievements={achievements}
-            onApplicationChanged={() =>
-              queryClient.invalidateQueries({
-                queryKey: achievementQueryKeys.mine(),
-              })
-            }
-          />
+        <div ref={applicationSection.targetRef} className="mt-6">
+          {applicationSection.isActivated ? (
+            <StudentApplicationStepper
+              achievements={achievements}
+              onApplicationChanged={() =>
+                queryClient.invalidateQueries({
+                  queryKey: achievementQueryKeys.mine(),
+                })
+              }
+            />
+          ) : (
+            <ApplicationSkeleton />
+          )}
         </div>
 
         {showForm && (
@@ -212,12 +219,7 @@ export function AchievementsView() {
             </Button>
           </div>
           {isLoading ? (
-            <div className="grid min-h-48 place-items-center rounded-xl border border-[#c4c6d2] bg-white">
-              <div className="text-center text-sm text-[#434651]">
-                <LoaderCircle aria-hidden="true" className="mx-auto mb-2 size-6 animate-spin text-[#395ca5]" />
-                Đang tải thành tích...
-              </div>
-            </div>
+            <CardGridSkeleton count={3} label="Đang tải thành tích" />
           ) : loadError ? (
             <div role="alert" className="rounded-xl border border-[#ffb4ab] bg-[#ffdad6] p-5 text-[#93000a]">
               <p className="font-semibold">Không thể tải dữ liệu</p>

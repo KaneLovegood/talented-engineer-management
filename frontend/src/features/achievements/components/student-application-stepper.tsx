@@ -12,6 +12,7 @@ import {
 import { useEffect, useMemo, useReducer, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ApplicationSkeleton } from "@/components/ui/skeleton";
 
 import {
   getAchievementErrorMessage,
@@ -206,14 +207,7 @@ export function StudentApplicationStepper({
   const queryError = cycleQuery.error ?? applicationQuery.error;
 
   if (loading) {
-    return (
-      <div className="grid min-h-52 place-items-center rounded-xl border border-[#c4c6d2] bg-white">
-        <span role="status" className="flex items-center gap-2 text-sm text-[#434651]">
-          <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-          Đang tải đợt xét tuyển...
-        </span>
-      </div>
-    );
+    return <ApplicationSkeleton />;
   }
   if (!cycle) {
     return (

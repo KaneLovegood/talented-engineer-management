@@ -189,6 +189,8 @@ export class ScoringService {
               weight: sourceCriterion.weight,
               fallbackScore: sourceCriterion.fallbackScore,
               gpaConfig: sourceCriterion.gpaConfig ?? null,
+              creditConfig: sourceCriterion.creditConfig ?? null,
+              professionalTrainingConfig: sourceCriterion.professionalTrainingConfig ?? null,
             }],
             { session },
           );
@@ -305,6 +307,8 @@ export class ScoringService {
               weight: criterion.weight,
               fallbackScore: criterion.fallbackScore,
               gpaConfig: criterion.gpaConfig ?? null,
+              creditConfig: criterion.creditConfig ?? null,
+              professionalTrainingConfig: criterion.professionalTrainingConfig ?? null,
             }],
             { session },
           );
@@ -493,6 +497,8 @@ export class ScoringService {
               weight: sourceCriterion.weight,
               fallbackScore: sourceCriterion.fallbackScore,
               gpaConfig: sourceCriterion.gpaConfig ?? null,
+              creditConfig: sourceCriterion.creditConfig ?? null,
+              professionalTrainingConfig: sourceCriterion.professionalTrainingConfig ?? null,
             }],
             { session },
           );
@@ -625,6 +631,8 @@ export class ScoringService {
         categoryCode: criterion.categoryCode ?? undefined,
         criterionTypeCode: criterion.criterionTypeCode ?? undefined,
         gpaConfig: criterion.gpaConfig ?? undefined,
+        creditConfig: criterion.creditConfig ?? undefined,
+        professionalTrainingConfig: criterion.professionalTrainingConfig ?? undefined,
         rules: criterion.rules.map((rule) => ({
           ruleType: rule.ruleType,
           metricCode: rule.metricCode,
@@ -721,9 +729,17 @@ export class ScoringService {
     definition?: CriterionTypeDefinition,
   ): Record<string, unknown> {
     const gpaConfig = definition?.code === 'GPA' ? dto.gpaConfig! : null;
+    const creditConfig = definition?.code === 'CREDIT_REGULATION' ? dto.creditConfig! : null;
+    const professionalTrainingConfig = definition?.code === 'PROFESSIONAL_TRAINING'
+      ? dto.professionalTrainingConfig!
+      : null;
     const maxScore = gpaConfig
       ? this.calculateGpaMaximumScore(gpaConfig)
-      : dto.maxScore;
+      : creditConfig
+        ? creditConfig.baseBonusScore + (creditConfig.additionalBonusScore ?? 0)
+        : professionalTrainingConfig
+          ? professionalTrainingConfig.baseBonusScore + (professionalTrainingConfig.additionalBonusScore ?? 0)
+          : dto.maxScore;
     return {
       code: definition?.code ?? dto.code!.trim().toUpperCase(),
       categoryCode: definition?.categoryCode ?? null,
@@ -732,8 +748,10 @@ export class ScoringService {
       description: dto.description.trim(),
       maxScore: Types.Decimal128.fromString(String(maxScore)),
       weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
-      fallbackScore: Types.Decimal128.fromString(String(gpaConfig ? 0 : dto.fallbackScore)),
+      fallbackScore: Types.Decimal128.fromString(String(gpaConfig || creditConfig || professionalTrainingConfig ? 0 : dto.fallbackScore)),
       gpaConfig,
+      creditConfig,
+      professionalTrainingConfig,
     };
   }
 
@@ -782,6 +800,14 @@ export class ScoringService {
       this.validateGpaConfig(dto.gpaConfig);
       return;
     }
+    if (definition.code === 'CREDIT_REGULATION') {
+      this.validateCreditConfig(dto.creditConfig);
+      return;
+    }
+    if (definition.code === 'PROFESSIONAL_TRAINING') {
+      this.validateProfessionalTrainingConfig(dto.professionalTrainingConfig);
+      return;
+    }
     if (dto.gpaConfig) {
       throw new BadRequestException('Cấu hình tăng GPA chỉ áp dụng cho loại tiêu chí GPA.');
     }
@@ -828,6 +854,48 @@ export class ScoringService {
     const steps = (dto.maximumGpa - dto.minimumGpa) / dto.gpaIncrement;
     if (Math.abs(steps - Math.round(steps)) > 0.0000001) {
       throw new BadRequestException('Khoảng từ GPA tối thiểu đến GPA tối đa phải chia hết cho đơn vị tăng GPA.');
+    }
+  }
+
+  private validateCreditConfig(dto: CriterionDto['creditConfig']): void {
+    if (!dto) {
+      throw new BadRequestException('Vui lòng cấu hình quy định về tín chỉ.');
+    }
+    const hasBonusThreshold = Number.isFinite(dto.bonusCreditThreshold);
+    const hasAdditionalBonus = Number.isFinite(dto.additionalBonusScore);
+    if (hasBonusThreshold !== hasAdditionalBonus) {
+      throw new BadRequestException('Tín chỉ thưởng thêm và điểm thưởng thêm phải được nhập cùng nhau.');
+    }
+    if (hasBonusThreshold && dto.bonusCreditThreshold! <= dto.minimumPassedCredits) {
+      throw new BadRequestException('Tín chỉ thưởng thêm phải lớn hơn số tín chỉ tối thiểu.');
+    }
+    if (dto.allowFailedCredits && (
+      !Number.isFinite(dto.allowedFailedCredits) ||
+      !Number.isFinite(dto.penaltyPerFailedCredit)
+    )) {
+      throw new BadRequestException('Vui lòng nhập giới hạn tín chỉ rớt và điểm trừ theo mỗi tín chỉ.');
+    }
+  }
+
+  private validateProfessionalTrainingConfig(
+    dto: CriterionDto['professionalTrainingConfig'],
+  ): void {
+    if (!dto) {
+      throw new BadRequestException('Vui lòng cấu hình quy định bồi dưỡng chuyên môn.');
+    }
+    if (!dto.allowOnline && !dto.allowOffline) {
+      throw new BadRequestException('Chọn ít nhất một hình thức khóa học được chấp nhận.');
+    }
+    const hasAdditionalHours = Number.isFinite(dto.additionalBonusDurationHours);
+    const hasAdditionalBonus = Number.isFinite(dto.additionalBonusScore);
+    if (hasAdditionalHours !== hasAdditionalBonus) {
+      throw new BadRequestException('Số giờ thưởng thêm và điểm thưởng thêm phải được nhập cùng nhau.');
+    }
+    if (
+      hasAdditionalHours &&
+      dto.additionalBonusDurationHours! <= dto.minimumDurationHours
+    ) {
+      throw new BadRequestException('Số giờ thưởng thêm phải lớn hơn số giờ tối thiểu.');
     }
   }
 
@@ -955,6 +1023,8 @@ export class ScoringService {
       weight: Number(criterion.weight.toString()),
       fallbackScore: Number(criterion.fallbackScore.toString()),
       gpaConfig: criterion.gpaConfig ?? null,
+      creditConfig: criterion.creditConfig ?? null,
+      professionalTrainingConfig: criterion.professionalTrainingConfig ?? null,
       rules,
       createdAt: new Date(criterion.createdAt).toISOString(),
       updatedAt: new Date(criterion.updatedAt).toISOString(),

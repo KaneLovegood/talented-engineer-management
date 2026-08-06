@@ -6,7 +6,6 @@ import {
   BookOpenCheck,
   CalendarDays,
   GraduationCap,
-  LoaderCircle,
   Plus,
   Search,
 } from "lucide-react";
@@ -15,6 +14,7 @@ import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import { getApiErrorMessage } from "@/features/auth/api/auth.api";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import { programsQueryOptions } from "@/features/programs/hooks/programs.queries";
@@ -160,12 +160,7 @@ export function ProgramsView() {
         ) : null}
 
         {isLoading ? (
-          <div className="mt-6 flex min-h-64 items-center justify-center rounded-xl border border-[#c4c6d2]/40 bg-white">
-            <span role="status" className="flex items-center gap-2 text-sm text-[#434651]">
-              <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-              Đang tải chương trình
-            </span>
-          </div>
+          <TableSkeleton className="mt-6" label="Đang tải chương trình" />
         ) : visiblePrograms.length ? (
           <div className="mt-6 overflow-hidden rounded-xl border border-[#c4c6d2]/40 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
             <div className="hidden overflow-x-auto md:block">
