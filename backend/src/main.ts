@@ -3,9 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
-
 import { AppModule } from './app.module';
 import * as dns from 'node:dns';
+
 dns.setServers(['8.8.8.8', '1.1.1.1']);
 
 async function bootstrap() {

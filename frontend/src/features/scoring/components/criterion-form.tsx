@@ -13,6 +13,10 @@ import {
   validateConductScoreConfig,
 } from "@/features/scoring/components/criterion-form/conduct-score-configuration";
 import {
+  CompetitionAwardConfiguration,
+  validateCompetitionAwardConfig,
+} from "@/features/scoring/components/criterion-form/competition-award-configuration";
+import {
   CreditRegulationConfiguration,
   emptyCreditConfig,
   validateCreditConfig,
@@ -133,6 +137,7 @@ export function CriterionForm({
   const isConductScoreCriterion = selectedType?.code === "CONDUCT_SCORE";
   const isCreditRegulationCriterion = selectedType?.code === "CREDIT_REGULATION";
   const isProfessionalTrainingCriterion = selectedType?.code === "PROFESSIONAL_TRAINING";
+  const isCompetitionAwardCriterion = selectedType?.code === "COMPETITION_AWARD";
   const gpaCalculation = useMemo(
     () => calculateGpaConfig(value.gpaConfig),
     [value.gpaConfig],
@@ -182,8 +187,13 @@ export function CriterionForm({
         validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
       });
     }
+    if (isCompetitionAwardCriterion) {
+      validateCompetitionAwardConfig(value).forEach((message) => {
+        validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
+      });
+    }
     return validationIssues;
-  }, [criterionForValidation, gpaCalculation, isConductScoreCriterion, isCreditRegulationCriterion, isGpaCriterion, isProfessionalTrainingCriterion, value]);
+  }, [criterionForValidation, gpaCalculation, isConductScoreCriterion, isCreditRegulationCriterion, isGpaCriterion, isProfessionalTrainingCriterion, isCompetitionAwardCriterion, value]);
   const usedTypeCodes = useMemo(
     () => new Set(
       existingCriteria
@@ -249,7 +259,7 @@ export function CriterionForm({
         ? []
         : definition.code === "CONDUCT_SCORE"
           ? [emptyRule("CONDUCT_SCORE")]
-          : definition.code === "CREDIT_REGULATION" || definition.code === "PROFESSIONAL_TRAINING"
+          : definition.code === "CREDIT_REGULATION" || definition.code === "PROFESSIONAL_TRAINING" || definition.code === "COMPETITION_AWARD"
             ? []
         : [emptyRule(firstMetric?.code ?? "", firstMetric?.defaultRuleType ?? definition.defaultRuleType)],
     }));
@@ -451,6 +461,8 @@ export function CriterionForm({
           <CreditRegulationConfiguration value={value} onChange={setValue} />
         ) : isProfessionalTrainingCriterion ? (
           <ProfessionalDevelopmentConfiguration value={value} onChange={setValue} />
+        ) : isCompetitionAwardCriterion ? (
+          <CompetitionAwardConfiguration value={value} onChange={setValue} />
         ) : selectedType || (criterion && !criterion.criterionTypeCode) ? (
         <section
           aria-labelledby="criterion-score-title"
@@ -495,7 +507,7 @@ export function CriterionForm({
         </section>
         ) : null}
 
-        {!isGpaCriterion && !isConductScoreCriterion && !isCreditRegulationCriterion && !isProfessionalTrainingCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
+        {!isGpaCriterion && !isConductScoreCriterion && !isCreditRegulationCriterion && !isProfessionalTrainingCriterion && !isCompetitionAwardCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
         <section
           aria-labelledby="criterion-rules-title"
           className="border-t border-[#e0e3e6] pt-5"
@@ -573,11 +585,11 @@ export function CriterionForm({
         </section>
         ) : null}
 
-        {!isGpaCriterion && !isConductScoreCriterion && !isProfessionalTrainingCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
+        {!isGpaCriterion && !isConductScoreCriterion && !isProfessionalTrainingCriterion && !isCompetitionAwardCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
           <RulePreview value={value} />
         ) : null}
 
-        {(isGpaCriterion || isConductScoreCriterion || isProfessionalTrainingCriterion) && showValidation && issues.length > 0 ? (
+        {(isGpaCriterion || isConductScoreCriterion || isProfessionalTrainingCriterion || isCompetitionAwardCriterion) && showValidation && issues.length > 0 ? (
           <div
             role="alert"
             className="rounded-lg border border-[#ffb4ab] bg-[#fff8f7] p-3 text-[13px] text-[#93000a]"

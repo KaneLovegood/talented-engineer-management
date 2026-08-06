@@ -21,6 +21,9 @@ import {
   Eye,
   FileQuestion,
   RefreshCw,
+  Award,
+  Medal,
+  Trophy,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -57,6 +60,13 @@ import {
 } from "@/features/scoring/api/scoring.api";
 import { CriterionErrorBoundary } from "@/features/scoring/components/criterion-error-boundary";
 import { CriterionForm } from "@/features/scoring/components/criterion-form";
+import {
+  AWARD_LEVELS,
+  AWARD_RANKS,
+  validateCompetitionAwardConfig,
+  getCompetitionAwardScores,
+  withCompetitionAwardConfig,
+} from "@/features/scoring/components/criterion-form/competition-award-configuration";
 import {
   criterionCatalogQueryOptions,
   criteriaQueryOptions,
@@ -639,6 +649,10 @@ type InlineProfessionalTrainingDraft = {
   weight: number;
 };
 
+type InlineCompetitionAwardDraft = {
+  value: CriterionInput;
+};
+
 
 type ConductScoreDisplayConfig = {
   additionalBonus: number | null;
@@ -697,6 +711,38 @@ function getInlineProfessionalTrainingDraft(
       additionalBonusScore: config.additionalBonusScore ?? Number.NaN,
     },
     weight: criterion.weight,
+  };
+}
+
+function getInlineCompetitionAwardDraft(
+  criterion: EvaluationCriterion,
+): InlineCompetitionAwardDraft | null {
+  const isCompetitionAward =
+    criterion.criterionTypeCode === "COMPETITION_AWARD" ||
+    criterion.code === "COMPETITION_AWARD";
+  if (!isCompetitionAward) return null;
+
+  return {
+    value: {
+      categoryCode: criterion.categoryCode ?? undefined,
+      criterionTypeCode: criterion.criterionTypeCode ?? undefined,
+      code: criterion.code,
+      name: criterion.name,
+      description: criterion.description,
+      maxScore: criterion.maxScore,
+      weight: criterion.weight,
+      fallbackScore: criterion.fallbackScore,
+      rules: criterion.rules.map((rule) => ({
+        ruleType: rule.ruleType,
+        metricCode: rule.metricCode,
+        minValue: rule.minValue ?? undefined,
+        minInclusive: rule.minInclusive ?? undefined,
+        maxValue: rule.maxValue ?? undefined,
+        maxInclusive: rule.maxInclusive ?? undefined,
+        categoryValue: rule.categoryValue ?? undefined,
+        convertedScore: rule.convertedScore,
+      })),
+    },
   };
 }
 
@@ -820,6 +866,9 @@ function CriterionConfigurationCard({
   const [professionalTrainingDraft, setProfessionalTrainingDraft] = useState<InlineProfessionalTrainingDraft | null>(() =>
     getInlineProfessionalTrainingDraft(criterion),
   );
+  const [competitionAwardDraft, setCompetitionAwardDraft] = useState<InlineCompetitionAwardDraft | null>(() =>
+    getInlineCompetitionAwardDraft(criterion),
+  );
   const [inlineError, setInlineError] = useState<string | null>(null);
   const normalizedName = criterion.name.trim().toLocaleLowerCase();
   const normalizedTypeLabel = criterionTypeLabel?.trim().toLocaleLowerCase();
@@ -829,11 +878,20 @@ function CriterionConfigurationCard({
   );
   const conductScoreConfig = getConductScoreDisplayConfig(criterion);
   const professionalTrainingConfig = getProfessionalTrainingDisplayConfig(criterion);
+  const isCompetitionAward =
+    criterion.criterionTypeCode === "COMPETITION_AWARD" ||
+    criterion.code === "COMPETITION_AWARD";
   const isInlineGpaEditing = isEditing && Boolean(criterion.gpaConfig);
   const isInlineConductEditing = isEditing && Boolean(conductScoreConfig);
   const isInlineCreditEditing = isEditing && Boolean(criterion.creditConfig);
   const isInlineProfessionalTrainingEditing = isEditing && Boolean(professionalTrainingConfig);
-  const isInlineEditing = isInlineGpaEditing || isInlineConductEditing || isInlineCreditEditing || isInlineProfessionalTrainingEditing;
+  const isInlineCompetitionAwardEditing = isEditing && isCompetitionAward;
+  const isInlineEditing =
+    isInlineGpaEditing ||
+    isInlineConductEditing ||
+    isInlineCreditEditing ||
+    isInlineProfessionalTrainingEditing ||
+    isInlineCompetitionAwardEditing;
 
   useEffect(() => {
     if (isInlineEditing) {
@@ -841,9 +899,10 @@ function CriterionConfigurationCard({
       if (isInlineConductEditing) setConductDraft(getInlineConductScoreDraft(criterion));
       if (isInlineCreditEditing) setCreditDraft(getInlineCreditDraft(criterion));
       if (isInlineProfessionalTrainingEditing) setProfessionalTrainingDraft(getInlineProfessionalTrainingDraft(criterion));
+      if (isInlineCompetitionAwardEditing) setCompetitionAwardDraft(getInlineCompetitionAwardDraft(criterion));
       setInlineError(null);
     }
-  }, [criterion, isInlineConductEditing, isInlineCreditEditing, isInlineEditing, isInlineGpaEditing, isInlineProfessionalTrainingEditing]);
+  }, [criterion, isInlineConductEditing, isInlineCreditEditing, isInlineEditing, isInlineGpaEditing, isInlineProfessionalTrainingEditing, isInlineCompetitionAwardEditing]);
 
   function updateGpaDraft(patch: Partial<InlineGpaDraft["config"]>) {
     setGpaDraft((current) =>
@@ -1105,9 +1164,30 @@ function CriterionConfigurationCard({
     }
   }
 
+  async function saveInlineCompetitionAward() {
+    if (!competitionAwardDraft) return;
+    const { value: draftValue } = competitionAwardDraft;
+
+    const validationIssues = validateCompetitionAwardConfig(draftValue);
+    if (validationIssues.length > 0) {
+      setInlineError(validationIssues[0]);
+      return;
+    }
+
+    setInlineError(null);
+    try {
+      await onSave(
+        draftValue,
+        criterion.id,
+      );
+    } catch (error) {
+      setInlineError(error instanceof Error ? error.message : "Không thể lưu tiêu chí.");
+    }
+  }
+
   if (
     isEditing &&
-    !criterion.gpaConfig && !conductScoreConfig && !criterion.creditConfig && !professionalTrainingConfig
+    !criterion.gpaConfig && !conductScoreConfig && !criterion.creditConfig && !professionalTrainingConfig && !isCompetitionAward
   ) {
     return (
       <article aria-label={`Đang chỉnh sửa ${criterion.name}`}>
@@ -1133,7 +1213,9 @@ function CriterionConfigurationCard({
         ? creditDraft?.weight
         : isInlineProfessionalTrainingEditing
           ? professionalTrainingDraft?.weight
-          : undefined;
+          : isInlineCompetitionAwardEditing
+            ? competitionAwardDraft?.value.weight
+            : undefined;
 
   return (
     <article className="overflow-hidden rounded-xl border border-[#c4c6d2] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
@@ -1169,6 +1251,8 @@ function CriterionConfigurationCard({
                       setCreditDraft((current) => current ? { ...current, weight } : current);
                     } else if (isInlineProfessionalTrainingEditing) {
                       setProfessionalTrainingDraft((current) => current ? { ...current, weight } : current);
+                    } else if (isInlineCompetitionAwardEditing) {
+                      setCompetitionAwardDraft((current) => current ? { ...current, value: { ...current.value, weight } } : current);
                     }
                   }}
                   className="h-5 w-10 border-0 bg-transparent p-0 text-center text-[11px] font-semibold outline-none focus:ring-0"
@@ -1222,7 +1306,9 @@ function CriterionConfigurationCard({
                         ? saveInlineConduct()
                         : isInlineCreditEditing
                           ? saveInlineCredit()
-                          : saveInlineProfessionalTraining())
+                          : isInlineProfessionalTrainingEditing
+                            ? saveInlineProfessionalTraining()
+                            : saveInlineCompetitionAward())
                   }
                   className="h-9 bg-[#002b6b] px-3 text-white hover:bg-[#1a428a]"
                 >
@@ -1275,11 +1361,15 @@ function CriterionConfigurationCard({
           professionalTrainingDraft={
             isInlineProfessionalTrainingEditing ? professionalTrainingDraft : null
           }
+          competitionAwardDraft={
+            isInlineCompetitionAwardEditing ? competitionAwardDraft : null
+          }
           inlineError={inlineError}
           onConductChange={updateConductDraft}
           onCreditChange={updateCreditDraft}
           onGpaChange={updateGpaDraft}
           onProfessionalTrainingChange={updateProfessionalTrainingDraft}
+          onCompetitionAwardChange={(val) => setCompetitionAwardDraft({ value: val })}
         />
       </div>
     </article>
@@ -1292,25 +1382,44 @@ function CriterionConfigurationDetails({
   creditDraft,
   gpaDraft,
   professionalTrainingDraft,
+  competitionAwardDraft,
   inlineError,
   onConductChange,
   onCreditChange,
   onGpaChange,
   onProfessionalTrainingChange,
+  onCompetitionAwardChange,
 }: {
   criterion: EvaluationCriterion;
   conductDraft: InlineConductScoreDraft | null;
   creditDraft: InlineCreditDraft | null;
   gpaDraft: InlineGpaDraft | null;
   professionalTrainingDraft: InlineProfessionalTrainingDraft | null;
+  competitionAwardDraft: InlineCompetitionAwardDraft | null;
   inlineError: string | null;
   onConductChange: (patch: Partial<InlineConductScoreDraft["config"]>) => void;
   onCreditChange: (patch: Partial<CreditRegulationConfig>) => void;
   onGpaChange: (patch: Partial<GpaIncrementConfig>) => void;
   onProfessionalTrainingChange: (patch: Partial<ProfessionalTrainingConfig>) => void;
+  onCompetitionAwardChange: (val: CriterionInput) => void;
 }) {
   const conductScoreConfig = getConductScoreDisplayConfig(criterion);
   const professionalTrainingConfig = getProfessionalTrainingDisplayConfig(criterion);
+
+  const isCompetitionAward =
+    criterion.criterionTypeCode === "COMPETITION_AWARD" ||
+    criterion.code === "COMPETITION_AWARD";
+
+  if (isCompetitionAward) {
+    return (
+      <CompetitionAwardDetails
+        criterion={criterion}
+        draftValue={competitionAwardDraft?.value ?? null}
+        onChange={onCompetitionAwardChange}
+        inlineError={inlineError}
+      />
+    );
+  }
 
   if (criterion.gpaConfig) {
     const config = gpaDraft?.config ?? criterion.gpaConfig;
@@ -2011,44 +2120,161 @@ function CriterionScoreExample({
   criterion: EvaluationCriterion;
 }) {
   const isGpa = Boolean(criterion.gpaConfig);
+  const isCompetitionAward =
+    criterion.criterionTypeCode === "COMPETITION_AWARD" ||
+    criterion.code === "COMPETITION_AWARD";
+
   const metricCodes = [...new Set(criterion.rules.map((rule) => rule.metricCode))];
   const [metricCode, setMetricCode] = useState(metricCodes[0] ?? "");
   const [value, setValue] = useState(() => initialExampleValue(criterion));
+
+  const [awardLevelCode, setAwardLevelCode] = useState(() => {
+    const firstRule = criterion.rules[0];
+    if (firstRule?.categoryValue) {
+      const foundLevel = AWARD_LEVELS.find((l) =>
+        firstRule.categoryValue?.toLowerCase().includes(l.label.toLowerCase()),
+      );
+      if (foundLevel) return foundLevel.code;
+    }
+    return AWARD_LEVELS[0].code;
+  });
+
+  const [awardRankId, setAwardRankId] = useState(() => {
+    const firstRule = criterion.rules[0];
+    if (firstRule?.categoryValue) {
+      const foundRank = AWARD_RANKS.find((r) =>
+        firstRule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
+      );
+      if (foundRank) return foundRank.id;
+    }
+    return AWARD_RANKS[0].id;
+  });
+
+  const activeLevel = AWARD_LEVELS.find((l) => l.code === awardLevelCode) ?? AWARD_LEVELS[0];
+  const activeRank = AWARD_RANKS.find((r) => r.id === awardRankId) ?? AWARD_RANKS[0];
+  const competitionAwardValue = `${activeLevel.label} - ${activeRank.label}`;
+
+  const valueToCalculate = isCompetitionAward ? competitionAwardValue : value;
+
   const result = isGpa
-    ? calculateGpaExample(criterion, value)
-    : calculateRuleExample(criterion, metricCode, value);
+    ? calculateGpaExample(criterion, valueToCalculate)
+    : calculateRuleExample(criterion, metricCode, valueToCalculate);
+
+  const categoryOptions = useMemo(() => {
+    const options: string[] = [];
+    criterion.rules.forEach((rule) => {
+      if (rule.categoryValue && rule.categoryValue.trim() !== "") {
+        const trimmed = rule.categoryValue.trim();
+        if (!options.includes(trimmed)) {
+          options.push(trimmed);
+        }
+      }
+    });
+    return options;
+  }, [criterion.rules]);
+
+  const isNumericInput = isGpa || criterion.rules.some((rule) => rule.ruleType === "NUMERIC_RANGE");
 
   return (
     <div className="p-5">
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        {metricCodes.length > 1 ? (
-          <label className="block">
-            <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651]">
-              DỮ LIỆU ĐẦU VÀO
-            </span>
-            <select
-              value={metricCode}
-              onChange={(event) => setMetricCode(event.target.value)}
-              className={fieldClass}
-            >
-              {metricCodes.map((code) => (
-                <option key={code} value={code}>{metricLabel(code)}</option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        <label className={`block ${metricCodes.length > 1 ? "" : "sm:col-span-2"}`}>
-          <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651]">
-            {isGpa ? "GPA THỰC TẾ" : "GIÁ TRỊ CẦN KIỂM TRA"}
-          </span>
-          <input
-            type={isGpa || criterion.rules.some((rule) => rule.ruleType === "NUMERIC_RANGE") ? "number" : "text"}
-            step={isGpa ? "0.01" : "any"}
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            className={fieldClass}
-          />
-        </label>
+      <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
+        {isCompetitionAward ? (
+          <>
+            <label className="block">
+              <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651]">
+                CẤP CUỘC THI
+              </span>
+              <select
+                value={awardLevelCode}
+                onChange={(event) => setAwardLevelCode(event.target.value)}
+                className={fieldClass}
+              >
+                {AWARD_LEVELS.map((level) => (
+                  <option key={level.code} value={level.code}>
+                    {level.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651]">
+                HẠNG GIẢI / HUY CHƯƠNG
+              </span>
+              <select
+                value={awardRankId}
+                onChange={(event) => setAwardRankId(event.target.value)}
+                className={fieldClass}
+              >
+                <optgroup label="Hạng giải">
+                  {AWARD_RANKS.filter((r) => r.group === "PRIZE").map((rank) => (
+                    <option key={rank.id} value={rank.id}>
+                      {rank.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Huy chương">
+                  {AWARD_RANKS.filter((r) => r.group === "MEDAL").map((rank) => (
+                    <option key={rank.id} value={rank.id}>
+                      {rank.label}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            </label>
+          </>
+        ) : (
+          <>
+            {metricCodes.length > 1 ? (
+              <label className="block">
+                <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651]">
+                  DỮ LIỆU ĐẦU VÀO
+                </span>
+                <select
+                  value={metricCode}
+                  onChange={(event) => setMetricCode(event.target.value)}
+                  className={fieldClass}
+                >
+                  {metricCodes.map((code) => (
+                    <option key={code} value={code}>{metricLabel(code)}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <label className={`block ${metricCodes.length > 1 ? "" : "sm:col-span-2"}`}>
+              <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651]">
+                {isGpa ? "GPA THỰC TẾ" : "GIÁ TRỊ CẦN KIỂM TRA"}
+              </span>
+              {isNumericInput ? (
+                <input
+                  type="number"
+                  step={isGpa ? "0.01" : "any"}
+                  value={value}
+                  onChange={(event) => setValue(event.target.value)}
+                  className={fieldClass}
+                />
+              ) : categoryOptions.length > 0 ? (
+                <select
+                  value={value}
+                  onChange={(event) => setValue(event.target.value)}
+                  className={fieldClass}
+                >
+                  {categoryOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={value}
+                  onChange={(event) => setValue(event.target.value)}
+                  className={fieldClass}
+                />
+              )}
+            </label>
+          </>
+        )}
       </div>
 
       <aside aria-live="polite" className="mt-5 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4">
@@ -3367,5 +3593,235 @@ export function EvaluationCriteriaView() {
         setRoute({ mode: "manage", ruleSetId, openReuseLibrary: true })
       }
     />
+  );
+}
+
+function CompetitionAwardDetails({
+  criterion,
+  draftValue = null,
+  onChange,
+  inlineError,
+}: {
+  criterion: EvaluationCriterion;
+  draftValue?: CriterionInput | null;
+  onChange?: (val: CriterionInput) => void;
+  inlineError?: string | null;
+}) {
+  const [selectedLevel, setSelectedLevel] = useState("school");
+
+  const levels = [
+    { code: "school", label: "Cấp trường" },
+    { code: "provincial", label: "Cấp tỉnh/TP" },
+    { code: "national", label: "Cấp quốc gia" },
+    { code: "international", label: "Cấp quốc tế" },
+  ];
+
+  const currentLevel = levels.find((lvl) => lvl.code === selectedLevel) ?? levels[0];
+
+  const currentRules: (ScoringRuleInput & { id?: string })[] = (
+    draftValue ? draftValue.rules : criterion.rules
+  ).map((rule, idx) => ({
+    id: "id" in rule ? (rule.id as string) : `draft-${idx}`,
+    ruleType: rule.ruleType,
+    metricCode: rule.metricCode,
+    minValue: rule.minValue ?? undefined,
+    minInclusive: rule.minInclusive ?? undefined,
+    maxValue: rule.maxValue ?? undefined,
+    maxInclusive: rule.maxInclusive ?? undefined,
+    categoryValue: rule.categoryValue ?? undefined,
+    convertedScore: rule.convertedScore,
+  }));
+  const weight = draftValue ? (Number.isFinite(draftValue.weight) ? draftValue.weight : 1) : (Number.isFinite(criterion.weight) ? criterion.weight : 1);
+
+  const isEditing = Boolean(draftValue);
+
+  const scores = getCompetitionAwardScores(currentRules);
+
+  const handleScoreChange = (levelCode: string, rankId: string, score: number) => {
+    if (!onChange || !draftValue) return;
+    const nextScores = {
+      ...scores,
+      [levelCode]: {
+        ...scores[levelCode],
+        [rankId]: score,
+      },
+    };
+    onChange(withCompetitionAwardConfig(draftValue, nextScores));
+  };
+
+  const filteredRules = currentRules.filter((rule) => {
+    if (!rule.categoryValue) return false;
+    const prefix = `${currentLevel.label} -`;
+    const suffix = `(${currentLevel.label})`;
+    const val = rule.categoryValue.trim().toLowerCase();
+    return val.startsWith(prefix.toLowerCase()) || val.endsWith(suffix.toLowerCase());
+  });
+
+  const prizeRules = filteredRules.filter((rule) => {
+    const matchingRank = AWARD_RANKS.find(
+      (r) => r.group === "PRIZE" && rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
+    );
+    return !!matchingRank;
+  });
+
+  const medalRules = filteredRules.filter((rule) => {
+    const matchingRank = AWARD_RANKS.find(
+      (r) => r.group === "MEDAL" && rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
+    );
+    return !!matchingRank;
+  });
+
+  const prizeRanks = AWARD_RANKS.filter((r) => r.group === "PRIZE");
+  const medalRanks = AWARD_RANKS.filter((r) => r.group === "MEDAL");
+
+  return (
+    <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#cbd5e1]/40 pb-3">
+        <div>
+          <h4 className="text-sm font-semibold text-[#191c1e] flex items-center gap-2">
+            <Trophy className="size-4 text-amber-500" />
+            Quy định điểm giải thưởng — {currentLevel.label}
+          </h4>
+          <p className="text-xs text-[#747782] mt-0.5">Chọn cấp cuộc thi bên phải để xem hoặc chỉnh sửa chi tiết điểm quy đổi.</p>
+        </div>
+        <div className="w-full sm:w-60">
+          <select
+            value={selectedLevel}
+            onChange={(e) => setSelectedLevel(e.target.value)}
+            className="h-9 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-xs font-semibold text-[#344054] outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]"
+          >
+            {levels.map((lvl) => {
+              const count = currentRules.filter((rule) => {
+                if (!rule.categoryValue) return false;
+                const prefix = `${lvl.label} -`;
+                const suffix = `(${lvl.label})`;
+                const val = rule.categoryValue.trim().toLowerCase();
+                return val.startsWith(prefix.toLowerCase()) || val.endsWith(suffix.toLowerCase());
+              }).length;
+              return (
+                <option key={lvl.code} value={lvl.code}>
+                  {lvl.label} ({count} giải đã cấu hình)
+                </option>
+              );
+            })}
+          </select>
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 bg-[#f8fafc] border border-[#cbd5e1] rounded-xl p-4 shadow-sm">
+        {/* Cột Giải thưởng */}
+        <div className="space-y-3">
+          <h5 className="text-xs font-bold text-[#2563eb] uppercase tracking-wide border-b border-[#e2e8f0] pb-1.5 flex items-center gap-1.5">
+            <Award className="size-4" />
+            Giải thưởng {isEditing ? "" : `(${prizeRules.length})`}
+          </h5>
+          {isEditing ? (
+            <div className="grid gap-2">
+              {prizeRanks.map((rank) => {
+                const scoreVal = scores[currentLevel.code]?.[rank.id] ?? Number.NaN;
+                return (
+                  <div key={rank.id} className="flex justify-between items-center rounded-lg bg-white px-3 py-2 border border-[#cbd5e1] text-xs shadow-sm min-h-12">
+                    <span className="font-medium text-[#334155]">{rank.label}</span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        aria-label={rank.label}
+                        type="number"
+                        min="0"
+                        value={Number.isFinite(scoreVal) ? scoreVal : ""}
+                        onChange={(e) => {
+                          const val = e.target.value === "" ? Number.NaN : Number(e.target.value);
+                          handleScoreChange(currentLevel.code, rank.id, val);
+                        }}
+                        className="h-8 w-20 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-semibold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]"
+                        placeholder="Trống"
+                      />
+                      <span className="font-semibold text-[#002b6b]">đ</span>
+                      {Number.isFinite(scoreVal) && Number.isFinite(weight) ? (
+                        <span className="text-[10px] font-normal text-[#64748b] shrink-0">
+                          (×{weight} = {scoreVal * weight}đ)
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : prizeRules.length > 0 ? (
+            <div className="grid gap-2">
+              {prizeRules.map((rule, idx) => (
+                <div key={rule.id ?? idx} className="flex justify-between items-center rounded-lg bg-white px-3 py-2 border border-[#cbd5e1] text-xs shadow-sm">
+                  <span className="font-medium text-[#334155]">
+                    {rule.categoryValue?.includes(" - ") ? rule.categoryValue.split(" - ")[1] : rule.categoryValue}
+                  </span>
+                  <span className="font-bold text-[#002b6b] shrink-0 ml-2">
+                    {rule.convertedScore}đ <span className="text-[10px] font-normal text-[#64748b]">(×{weight} = {rule.convertedScore * weight}đ)</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[#94a3b8] italic pl-1">Chưa có giải thưởng nào được cấu hình cho cấp này.</p>
+          )}
+        </div>
+
+        {/* Cột Huy chương */}
+        <div className="space-y-3">
+          <h5 className="text-xs font-bold text-[#d97706] uppercase tracking-wide border-b border-[#e2e8f0] pb-1.5 flex items-center gap-1.5">
+            <Medal className="size-4" />
+            Huy chương {isEditing ? "" : `(${medalRules.length})`}
+          </h5>
+          {isEditing ? (
+            <div className="grid gap-2">
+              {medalRanks.map((rank) => {
+                const scoreVal = scores[currentLevel.code]?.[rank.id] ?? Number.NaN;
+                return (
+                  <div key={rank.id} className="flex justify-between items-center rounded-lg bg-white px-3 py-2 border border-[#cbd5e1] text-xs shadow-sm min-h-12">
+                    <span className="font-medium text-[#334155]">{rank.label}</span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        aria-label={rank.label}
+                        type="number"
+                        min="0"
+                        value={Number.isFinite(scoreVal) ? scoreVal : ""}
+                        onChange={(e) => {
+                          const val = e.target.value === "" ? Number.NaN : Number(e.target.value);
+                          handleScoreChange(currentLevel.code, rank.id, val);
+                        }}
+                        className="h-8 w-20 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-semibold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]"
+                        placeholder="Trống"
+                      />
+                      <span className="font-semibold text-[#002b6b]">đ</span>
+                      {Number.isFinite(scoreVal) && Number.isFinite(weight) ? (
+                        <span className="text-[10px] font-normal text-[#64748b] shrink-0">
+                          (×{weight} = {scoreVal * weight}đ)
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : medalRules.length > 0 ? (
+            <div className="grid gap-2">
+              {medalRules.map((rule, idx) => (
+                <div key={rule.id ?? idx} className="flex justify-between items-center rounded-lg bg-white px-3 py-2 border border-[#cbd5e1] text-xs shadow-sm">
+                  <span className="font-medium text-[#334155]">
+                    {rule.categoryValue?.includes(" - ") ? rule.categoryValue.split(" - ")[1] : rule.categoryValue}
+                  </span>
+                  <span className="font-bold text-[#002b6b] shrink-0 ml-2">
+                    {rule.convertedScore}đ <span className="text-[10px] font-normal text-[#64748b]">(×{weight} = {rule.convertedScore * weight}đ)</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[#94a3b8] italic pl-1">Chưa có huy chương nào được cấu hình cho cấp này.</p>
+          )}
+        </div>
+      </div>
+      {inlineError ? (
+        <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">{inlineError}</p>
+      ) : null}
+    </section>
   );
 }
