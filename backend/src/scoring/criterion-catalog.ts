@@ -80,6 +80,7 @@ export const CRITERION_CATALOG: CriterionCategoryDefinition[] = [
         metrics: [
           { code: 'LANGUAGE_CERTIFICATE_LEVEL', label: 'Cấp độ chứng chỉ', valueHint: 'Ví dụ: B1, B2, C1', allowedRuleTypes: ['CATEGORY_MATCH', 'EXACT_VALUE'], defaultRuleType: 'CATEGORY_MATCH' },
           { code: 'LANGUAGE_CERTIFICATE_SCORE', label: 'Điểm chứng chỉ', valueHint: 'Điểm trên thang chứng chỉ', allowedRuleTypes: ['NUMERIC_RANGE'], defaultRuleType: 'NUMERIC_RANGE' },
+          { code: 'LANGUAGE_CERTIFICATE_BONUS', label: 'Điểm thưởng thêm chứng chỉ', valueHint: 'Mốc điểm hoặc trình độ cao được thưởng thêm', allowedRuleTypes: ['CATEGORY_MATCH', 'EXACT_VALUE'], defaultRuleType: 'CATEGORY_MATCH' },
         ],
       },
       {

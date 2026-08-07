@@ -181,14 +181,14 @@ export function RuleSetSetup({
         const validProfiles = profiles.filter(
           (profile) => profile.validationStatus === "VALID",
         );
-        setSourceRuleSets(ruleSets);
+        setSourceRuleSets(ruleSets.filter((ruleSet) => ruleSet.isActive));
         setSystemProfiles(validProfiles);
         if (validProfiles[0]) {
           setSourceKind("SYSTEM");
           setSourceRuleSetId(validProfiles[0].id);
         } else {
           setSourceKind("RULE_SET");
-          setSourceRuleSetId(ruleSets[0]?.id ?? "");
+          setSourceRuleSetId(ruleSets.find((ruleSet) => ruleSet.isActive)?.id ?? "");
         }
       })
       .catch((cause) => setError(scoringErrorMessage(cause)))
@@ -451,7 +451,7 @@ export function RuleSetSetup({
                       <option key={version.id} value={version.id}>
                         Phiên bản {version.versionNumber} ·{" "}
                         {version.status === "PUBLISHED"
-                          ? "Đã công bố"
+                          ? "Hoạt động"
                           : "Bản nháp"}
                       </option>
                     ))}
@@ -540,5 +540,3 @@ export function RuleSetSetup({
     </form>
   );
 }
-
-

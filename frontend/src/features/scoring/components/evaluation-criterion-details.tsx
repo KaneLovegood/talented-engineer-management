@@ -31,8 +31,9 @@ import {
   BookOpen,
   Dumbbell,
   Activity,
+  Globe,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -82,10 +83,25 @@ import {
   EXTRACURRICULAR_ACTIVITIES,
 } from "@/features/scoring/components/criterion-form/extracurricular-activity-configuration";
 import {
-  ScientificPublicationConfiguration,
+  CERTIFICATE_OPTIONS,
+  formatLanguageRuleCondition,
+  LanguageMinimumScoreField,
+  parseRulesToLanguageBonusRows,
+  parseRulesToLanguageRows,
+  withForeignLanguageConfig,
+  type LanguageBonusRowState,
+  type LanguageRuleRowState,
+} from "@/features/scoring/components/criterion-form/foreign-language-configuration";
+import {
+  AUTHOR_ROLE_SUGGESTIONS,
+  PUBLICATION_STATUS_SUGGESTIONS,
+  PUBLICATION_TYPE_SUGGESTIONS,
+  type AuthorRoleRow,
+  type BaseScoreRow,
   getPublicationAuthorRoleRows,
   getPublicationBaseRows,
   validateScientificPublicationConfig,
+  withScientificPublicationConfig,
 } from "@/features/scoring/components/criterion-form/scientific-publication-configuration";
 import {
   criterionCatalogQueryOptions,
@@ -115,7 +131,10 @@ import {
   type InlineGpaDraft,
   type InlineProfessionalTrainingDraft,
   type InlineScientificPublicationDraft,
+  type InlineForeignLanguageDraft,
+  type InlineStandardDraft,
 } from "./evaluation-criterion-card";
+import { RuleRow, emptyRule } from "@/features/scoring/components/criterion-form/rule-configuration";
 import { ruleTypeLabel } from "./evaluation-criterion-score-example";
 
 const fieldClass =
@@ -170,6 +189,10 @@ export function CriterionConfigurationDetails({
   onScientificPublicationChange,
   professionalTrainingDraft,
   scientificPublicationDraft,
+  foreignLanguageDraft,
+  onForeignLanguageChange,
+  standardDraft,
+  onStandardChange,
 }: {
   competitionAwardDraft: InlineCompetitionAwardDraft | null;
   conductDraft: InlineConductScoreDraft | null;
@@ -187,6 +210,10 @@ export function CriterionConfigurationDetails({
   onScientificPublicationChange: (val: CriterionInput) => void;
   professionalTrainingDraft: InlineProfessionalTrainingDraft | null;
   scientificPublicationDraft: InlineScientificPublicationDraft | null;
+  foreignLanguageDraft: InlineForeignLanguageDraft | null;
+  onForeignLanguageChange: (val: CriterionInput) => void;
+  standardDraft: InlineStandardDraft | null;
+  onStandardChange: (val: CriterionInput) => void;
 }) {
   const conductScoreConfig = getConductScoreDisplayConfig(criterion);
   const professionalTrainingConfig = getProfessionalTrainingDisplayConfig(criterion);
@@ -199,10 +226,51 @@ export function CriterionConfigurationDetails({
     criterion.criterionTypeCode === "EXTRACURRICULAR_ACTIVITY" ||
     criterion.code === "EXTRACURRICULAR_ACTIVITY";
 
+  const isForeignLanguage =
+    criterion.criterionTypeCode === "FOREIGN_LANGUAGE_CERTIFICATE" ||
+    criterion.code === "FOREIGN_LANGUAGE_CERTIFICATE" ||
+    criterion.rules.some((r) =>
+      r.metricCode === "LANGUAGE_CERTIFICATE_LEVEL" ||
+      r.metricCode === "LANGUAGE_CERTIFICATE_SCORE" ||
+      r.metricCode === "LANGUAGE_CERTIFICATE_BONUS",
+    );
+
+  if (isForeignLanguage) {
+    return (
+      <ForeignLanguageDetails
+        criterion={criterion}
+        draftValue={foreignLanguageDraft?.value ?? null}
+        onChange={onForeignLanguageChange}
+        inlineError={inlineError}
+      />
+    );
+  }
+
   const isScientificPublication =
     criterion.criterionTypeCode === "SCIENTIFIC_PUBLICATION" ||
     criterion.code === "SCIENTIFIC_PUBLICATION" ||
     criterion.rules.some((r) => r.metricCode === "PUBLICATION_TYPE_STATUS" || r.metricCode === "AUTHOR_ROLE");
+
+  const isSpecial =
+    Boolean(criterion.gpaConfig) ||
+    Boolean(conductScoreConfig) ||
+    Boolean(criterion.creditConfig) ||
+    Boolean(professionalTrainingConfig) ||
+    isCompetitionAward ||
+    isExtracurricularActivity ||
+    isScientificPublication ||
+    isForeignLanguage;
+
+  if (!isSpecial && standardDraft) {
+    return (
+      <StandardDetails
+        criterion={criterion}
+        draftValue={standardDraft.value}
+        onChange={onStandardChange}
+        inlineError={inlineError}
+      />
+    );
+  }
 
   if (isScientificPublication) {
     return (
@@ -478,7 +546,7 @@ export function CriterionConfigurationDetails({
                 ) : (
                   <ConfigurationField
                     label="Giá trị so khớp"
-                    value={rule.categoryValue || "Chưa cấu hình"}
+                    value={formatLanguageRuleCondition(rule.categoryValue ?? undefined)}
                   />
                 )}
               </dl>
@@ -872,6 +940,115 @@ function EditableConfigurationField({
         />
       </dd>
     </div>
+  );
+}
+
+function StandardDetails({
+  criterion,
+  draftValue,
+  onChange,
+  inlineError,
+}: {
+  criterion: EvaluationCriterion;
+  draftValue: CriterionInput;
+  onChange: (val: CriterionInput) => void;
+  inlineError: string | null;
+}) {
+  const catalogQuery = useQuery(criterionCatalogQueryOptions());
+  const catalog = catalogQuery.data ?? [];
+  const selectedCategory = catalog.find(
+    (category) => category.code === (draftValue.categoryCode ?? criterion.categoryCode),
+  );
+  const selectedType = selectedCategory?.criterionTypes.find(
+    (criterionType) => criterionType.code === (draftValue.criterionTypeCode ?? criterion.criterionTypeCode),
+  );
+
+  return (
+    <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-6">
+      <div>
+        <h4 className="text-sm font-semibold text-[#191c1e]">
+          Giới hạn và cách tổng hợp điểm
+        </h4>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+          <EditableConfigurationField
+            label="ĐIỂM QUY ĐỔI TỐI ĐA"
+            value={draftValue.maxScore}
+            onChange={(maxScore) => onChange({ ...draftValue, maxScore })}
+          />
+          <EditableConfigurationField
+            label="ĐIỂM KHI KHÔNG KHỚP QUY TẮC"
+            value={draftValue.fallbackScore}
+            onChange={(fallbackScore) => onChange({ ...draftValue, fallbackScore })}
+          />
+        </dl>
+      </div>
+
+      <div className="mt-5 border-t border-[#e0e3e6] pt-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h4 className="text-sm font-semibold text-[#191c1e]">
+              Điều kiện quy đổi ({draftValue.rules.length} quy tắc)
+            </h4>
+            <p className="mt-1 text-[13px] text-[#62656f]">
+              Mỗi quy tắc xác định một giá trị hoặc khoảng dữ liệu và số điểm tương ứng.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              const lastMetricCode = draftValue.rules.at(-1)?.metricCode
+                ?? selectedType?.metrics[0]?.code
+                ?? "";
+              const metricDefinition = selectedType?.metrics.find(
+                (metric) => metric.code === lastMetricCode,
+              );
+              onChange({
+                ...draftValue,
+                rules: [
+                  ...draftValue.rules,
+                  emptyRule(
+                    lastMetricCode,
+                    metricDefinition?.defaultRuleType ?? selectedType?.defaultRuleType,
+                  ),
+                ],
+              });
+            }}
+            className="shrink-0 h-9"
+          >
+            <Plus aria-hidden="true" className="mr-2 size-4" /> Thêm mức điểm
+          </Button>
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-3">
+        {draftValue.rules.map((rule, index) => (
+          <RuleRow
+            key={index}
+            index={index}
+            invalid={false}
+            rule={rule}
+            definition={selectedType}
+            onChange={(patch) => {
+              const nextRules = draftValue.rules.map((r, i) =>
+                i === index ? { ...r, ...patch } : r,
+              );
+              onChange({ ...draftValue, rules: nextRules });
+            }}
+            onDelete={() => {
+              const nextRules = draftValue.rules.filter((_, i) => i !== index);
+              onChange({ ...draftValue, rules: nextRules });
+            }}
+          />
+        ))}
+      </div>
+
+      {inlineError ? (
+        <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">
+          {inlineError}
+        </p>
+      ) : null}
+    </section>
   );
 }
 
@@ -1358,38 +1535,251 @@ function ScientificPublicationDetails({
   const maxBase = Math.max(0, ...baseRows.map((r) => (Number.isFinite(r.score) ? r.score : 0)));
   const maxRole = Math.max(0, ...authorRoleRows.map((r) => (Number.isFinite(r.score) ? r.score : 0)));
   const calculatedMax = maxBase + maxRole;
+  const publicationTypeListId = useId();
+  const publicationStatusListId = useId();
+  const authorRoleListId = useId();
+
+  const updateBaseRows = (nextRows: BaseScoreRow[]) => {
+    if (!draftValue) return;
+    onChange(withScientificPublicationConfig(draftValue, nextRows, authorRoleRows));
+  };
+
+  const updateAuthorRoleRows = (nextRows: AuthorRoleRow[]) => {
+    if (!draftValue) return;
+    onChange(withScientificPublicationConfig(draftValue, baseRows, nextRows));
+  };
 
   if (isEditing && draftValue) {
     return (
-      <ScientificPublicationConfiguration
-        value={draftValue}
-        onChange={onChange}
-      />
+      <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
+        <datalist id={publicationTypeListId}>
+          {PUBLICATION_TYPE_SUGGESTIONS.map((suggestion) => (
+            <option key={suggestion} value={suggestion} />
+          ))}
+        </datalist>
+        <datalist id={publicationStatusListId}>
+          {PUBLICATION_STATUS_SUGGESTIONS.map((suggestion) => (
+            <option key={suggestion} value={suggestion} />
+          ))}
+        </datalist>
+        <datalist id={authorRoleListId}>
+          {AUTHOR_ROLE_SUGGESTIONS.map((suggestion) => (
+            <option key={suggestion} value={suggestion} />
+          ))}
+        </datalist>
+
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-4 py-2 text-xs text-[#475569]">
+          <div className="flex items-center gap-1.5">
+            <span className="font-medium text-[#64748b]">Điểm quy đổi tối đa:</span>
+            <strong className="text-[#0f172a]">{calculatedMax} điểm</strong>
+          </div>
+          <div className="hidden sm:block h-3 w-px bg-slate-300" />
+          <div className="flex items-center gap-1.5">
+            <span className="font-medium text-[#64748b]">Hệ số trọng số:</span>
+            <strong className="text-[#0f172a]">{weight || 1}</strong>
+          </div>
+          <div className="hidden sm:block h-3 w-px bg-slate-300" />
+          <div className="flex items-center gap-1.5">
+            <span className="font-medium text-[#64748b]">Điểm khi không khớp:</span>
+            <strong className="text-[#0f172a]">0 điểm</strong>
+          </div>
+        </div>
+
+        <div className="space-y-3 rounded-xl border border-[#cbd5e1] bg-white p-4 shadow-xs">
+          <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2">
+            <h5 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#002b6b]">
+              <BookOpen className="size-4 text-[#002b6b]" />
+              A. Điểm cơ bản theo loại & trạng thái công bố ({baseRows.length} quy tắc)
+            </h5>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => updateBaseRows([
+                ...baseRows,
+                { publicationType: "", publicationStatus: "", score: Number.NaN },
+              ])}
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              Thêm mức điểm
+            </Button>
+          </div>
+
+          {baseRows.length === 0 ? (
+            <p className="py-3 text-center text-xs italic text-[#94a3b8]">
+              Chưa có quy tắc điểm cơ bản nào.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-xs">
+                <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] font-semibold text-[#475467]">
+                  <tr>
+                    <th className="px-3 py-2.5">Loại công bố</th>
+                    <th className="px-3 py-2.5">Trạng thái công bố</th>
+                    <th className="px-3 py-2.5 text-right">Điểm cơ bản</th>
+                    <th className="w-12 px-2 py-2.5"><span className="sr-only">Thao tác</span></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#f1f5f9]">
+                  {baseRows.map((row, index) => (
+                    <tr key={index} className="align-top transition-colors hover:bg-[#f8fafc]/50">
+                      <td className="px-3 py-2.5">
+                        <input
+                          aria-label={`Loại công bố quy tắc ${index + 1}`}
+                          list={publicationTypeListId}
+                          value={row.publicationType}
+                          onChange={(event) => updateBaseRows(baseRows.map((item, rowIndex) =>
+                            rowIndex === index ? { ...item, publicationType: event.target.value } : item,
+                          ))}
+                          placeholder="Nhập hoặc chọn loại công bố"
+                          className="h-9 min-w-56 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-medium text-[#1e293b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                        />
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <input
+                          aria-label={`Trạng thái công bố quy tắc ${index + 1}`}
+                          list={publicationStatusListId}
+                          value={row.publicationStatus}
+                          onChange={(event) => updateBaseRows(baseRows.map((item, rowIndex) =>
+                            rowIndex === index ? { ...item, publicationStatus: event.target.value } : item,
+                          ))}
+                          placeholder="Nhập hoặc chọn trạng thái"
+                          className="h-9 min-w-48 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-medium text-[#3538cd] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                        />
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <input
+                          aria-label={`Điểm cơ bản quy tắc ${index + 1}`}
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={Number.isFinite(row.score) ? row.score : ""}
+                          onChange={(event) => updateBaseRows(baseRows.map((item, rowIndex) => ({
+                            ...item,
+                            ...(rowIndex === index
+                              ? { score: event.target.value === "" ? Number.NaN : Number(event.target.value) }
+                              : {}),
+                          })))}
+                          placeholder="0"
+                          className="h-9 w-20 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-bold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                        />
+                      </td>
+                      <td className="px-2 py-2.5 text-center">
+                        <button
+                          type="button"
+                          aria-label={`Xóa mức công bố ${index + 1}`}
+                          onClick={() => updateBaseRows(baseRows.filter((_, rowIndex) => rowIndex !== index))}
+                          className="rounded-md p-1.5 text-[#dc2626] transition-colors hover:bg-red-50 hover:text-[#b91c1c]"
+                        >
+                          <Trash2 aria-hidden="true" className="size-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3 rounded-xl border border-[#cbd5e1] bg-white p-4 shadow-xs">
+          <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2">
+            <h5 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#002b6b]">
+              <Users className="size-4 text-[#002b6b]" />
+              B. Điểm cộng theo vai trò tác giả ({authorRoleRows.length} quy tắc)
+            </h5>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => updateAuthorRoleRows([
+                ...authorRoleRows,
+                { authorRole: "", score: Number.NaN },
+              ])}
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              Thêm mức điểm
+            </Button>
+          </div>
+
+          {authorRoleRows.length === 0 ? (
+            <p className="py-3 text-center text-xs italic text-[#94a3b8]">
+              Chưa có quy tắc điểm cộng vai trò tác giả nào.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-left text-xs">
+                <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] font-semibold text-[#475467]">
+                  <tr>
+                    <th className="px-3 py-2.5">Vai trò tác giả</th>
+                    <th className="px-3 py-2.5 text-right">Điểm cộng thêm</th>
+                    <th className="w-12 px-2 py-2.5"><span className="sr-only">Thao tác</span></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#f1f5f9]">
+                  {authorRoleRows.map((row, index) => (
+                    <tr key={index} className="align-top transition-colors hover:bg-[#f8fafc]/50">
+                      <td className="px-3 py-2.5">
+                        <input
+                          aria-label={`Vai trò tác giả quy tắc ${index + 1}`}
+                          list={authorRoleListId}
+                          value={row.authorRole}
+                          onChange={(event) => updateAuthorRoleRows(authorRoleRows.map((item, rowIndex) =>
+                            rowIndex === index ? { ...item, authorRole: event.target.value } : item,
+                          ))}
+                          placeholder="Nhập hoặc chọn vai trò tác giả"
+                          className="h-9 min-w-72 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-medium text-[#1e293b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                        />
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <input
+                          aria-label={`Điểm cộng vai trò tác giả ${index + 1}`}
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={Number.isFinite(row.score) ? row.score : ""}
+                          onChange={(event) => updateAuthorRoleRows(authorRoleRows.map((item, rowIndex) => ({
+                            ...item,
+                            ...(rowIndex === index
+                              ? { score: event.target.value === "" ? Number.NaN : Number(event.target.value) }
+                              : {}),
+                          })))}
+                          placeholder="0"
+                          className="h-9 w-20 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-bold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                        />
+                      </td>
+                      <td className="px-2 py-2.5 text-center">
+                        <button
+                          type="button"
+                          aria-label={`Xóa vai trò tác giả ${index + 1}`}
+                          onClick={() => updateAuthorRoleRows(authorRoleRows.filter((_, rowIndex) => rowIndex !== index))}
+                          className="rounded-md p-1.5 text-[#dc2626] transition-colors hover:bg-red-50 hover:text-[#b91c1c]"
+                        >
+                          <Trash2 aria-hidden="true" className="size-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <p className="text-xs text-[#64748b]">
+          Chỉnh sửa trực tiếp các ô trong bảng, sau đó bấm “Lưu” để áp dụng thay đổi.
+        </p>
+
+        {inlineError ? (
+          <p role="alert" className="text-[13px] text-[#ba1a1a]">{inlineError}</p>
+        ) : null}
+      </section>
     );
   }
 
   return (
     <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
-      <div>
-        <h4 className="text-sm font-semibold text-[#191c1e] flex items-center gap-2 mb-2">
-          <BookOpenCheck className="size-4 text-[#002b6b]" />
-          Giới hạn và cách tổng hợp điểm bài báo
-        </h4>
-        <dl className="grid gap-3 sm:grid-cols-3">
-          <ConfigurationField
-            label="Điểm quy đổi tối đa"
-            value={`${criterion.maxScore || calculatedMax} điểm`}
-          />
-          <ConfigurationField
-            label="Hệ số trọng số"
-            value={weight || 1}
-          />
-          <ConfigurationField
-            label="Điểm khi không khớp quy tắc"
-            value={`${criterion.fallbackScore || 0} điểm`}
-          />
-        </dl>
-      </div>
+
 
       {/* A. Điểm cơ bản theo loại & trạng thái công bố */}
       <div className="rounded-xl border border-[#cbd5e1] bg-white p-4 space-y-3 shadow-xs">
@@ -1493,3 +1883,478 @@ function ScientificPublicationDetails({
     </section>
   );
 }
+
+function ForeignLanguageDetails({
+  criterion,
+  draftValue = null,
+  onChange,
+  inlineError,
+}: {
+  criterion: EvaluationCriterion;
+  draftValue?: CriterionInput | null;
+  onChange?: (val: CriterionInput) => void;
+  inlineError?: string | null;
+}) {
+  const rulesInput: ScoringRuleInput[] = (draftValue ? draftValue.rules : criterion.rules).map((rule) => ({
+    ruleType: rule.ruleType,
+    metricCode: rule.metricCode,
+    minValue: rule.minValue ?? undefined,
+    minInclusive: rule.minInclusive ?? undefined,
+    maxValue: rule.maxValue ?? undefined,
+    maxInclusive: rule.maxInclusive ?? undefined,
+    categoryValue: rule.categoryValue ?? undefined,
+    convertedScore: rule.convertedScore,
+  }));
+  const rows = parseRulesToLanguageRows(rulesInput);
+  const bonusRows = parseRulesToLanguageBonusRows(rulesInput);
+  const weight = draftValue
+    ? (Number.isFinite(draftValue.weight) ? draftValue.weight : 1)
+    : (Number.isFinite(criterion.weight) ? criterion.weight : 1);
+
+  const isEditing = Boolean(draftValue && onChange);
+  const editableValue = draftValue ?? null;
+
+  const updateRows = (nextRows: LanguageRuleRowState[]) => {
+    if (!editableValue || !onChange) return;
+    onChange(withForeignLanguageConfig(editableValue, nextRows, bonusRows));
+  };
+
+  const updateBonusRows = (nextRows: LanguageBonusRowState[]) => {
+    if (!editableValue || !onChange) return;
+    onChange(withForeignLanguageConfig(editableValue, rows, nextRows));
+  };
+
+  const updateRow = (rowIndex: number, patch: Partial<LanguageRuleRowState>) => {
+    const nextRows = rows.map((row, index) => {
+      if (index !== rowIndex) return row;
+
+      const next = { ...row, ...patch };
+      if (patch.certTypeId && patch.certTypeId !== row.certTypeId) {
+        const certificate = CERTIFICATE_OPTIONS.find((option) => option.id === patch.certTypeId);
+        const defaultLevel = certificate?.presetLevels[0];
+
+        if (defaultLevel) {
+          next.minScoreText = defaultLevel.minScoreText;
+          next.levelBadge = defaultLevel.level;
+          next.convertedScore = defaultLevel.defaultScore;
+        } else if (patch.certTypeId === "CUSTOM") {
+          next.customCertName = "";
+          next.minScoreText = "";
+          next.levelBadge = "";
+          next.convertedScore = 0;
+        }
+      }
+      return next;
+    });
+    updateRows(nextRows);
+  };
+
+  const addRow = () => {
+    updateRows([
+      ...rows,
+      {
+        id: `rule-${Date.now()}`,
+        certTypeId: "IELTS",
+        minScoreText: "5.5",
+        convertedScore: 8,
+        levelBadge: "B2 (Bậc 4)",
+      },
+    ]);
+  };
+
+  const removeRow = (rowIndex: number) => {
+    updateRows(rows.filter((_, index) => index !== rowIndex));
+  };
+
+  const updateBonusRow = (
+    rowIndex: number,
+    patch: Partial<LanguageBonusRowState>,
+  ) => {
+    updateBonusRows(bonusRows.map((row, index) =>
+      index === rowIndex ? { ...row, ...patch } : row,
+    ));
+  };
+
+  const addBonusRow = () => {
+    updateBonusRows([
+      ...bonusRows,
+      {
+        id: `bonus-${Date.now()}`,
+        certTypeId: "IELTS",
+        minScoreText: "7.5",
+        levelBadge: "C2 (Bậc 6)",
+        convertedScore: 2,
+      },
+    ]);
+  };
+
+  const removeBonusRow = (rowIndex: number) => {
+    updateBonusRows(bonusRows.filter((_, index) => index !== rowIndex));
+  };
+
+  if (isEditing) {
+    return (
+      <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-4 py-2 text-xs text-[#475569]">
+          <div className="flex items-center gap-1.5">
+            <span className="font-medium text-[#64748b]">Điểm quy đổi tối đa:</span>
+            <strong className="text-[#0f172a]">{editableValue?.maxScore} điểm</strong>
+          </div>
+          <div className="hidden sm:block h-3 w-px bg-slate-300" />
+          <div className="flex items-center gap-1.5">
+            <span className="font-medium text-[#64748b]">Hệ số trọng số:</span>
+            <strong className="text-[#0f172a]">{weight}</strong>
+          </div>
+          <div className="hidden sm:block h-3 w-px bg-slate-300" />
+          <div className="flex items-center gap-1.5">
+            <span className="font-medium text-[#64748b]">Điểm khi không khớp:</span>
+            <strong className="text-[#0f172a]">{editableValue?.fallbackScore} điểm</strong>
+          </div>
+        </div>
+
+        <div className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-white">
+          {rows.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 p-5 text-center text-xs text-[#94a3b8]">
+              <span>Chưa cấu hình loại chứng chỉ nào.</span>
+              <Button type="button" variant="outline" size="sm" onClick={addRow}>
+                <Plus aria-hidden="true" className="size-4" />
+                Thêm loại chứng chỉ
+              </Button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[780px] text-left text-xs border-collapse">
+                <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] font-semibold text-[#475467]">
+                  <tr>
+                    <th className="px-3.5 py-2.5">Loại chứng chỉ</th>
+                    <th className="px-3.5 py-2.5">Mức đạt</th>
+                    <th className="px-3.5 py-2.5">Yêu cầu tối thiểu</th>
+                    <th className="px-3.5 py-2.5 text-right">Điểm quy đổi</th>
+                    {weight !== 1 ? <th className="px-3.5 py-2.5 text-right text-[#2563eb]">Sau trọng số</th> : null}
+                    <th className="w-12 px-2 py-2.5"><span className="sr-only">Thao tác</span></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#f1f5f9]">
+                  {rows.map((row, rowIndex) => (
+                    <tr key={rowIndex} className="align-top transition-colors hover:bg-[#f8fafc]/50">
+                      <td className="px-3.5 py-2.5">
+                        <div className="min-w-40 space-y-1.5">
+                          <select
+                            aria-label={`Loại chứng chỉ quy tắc ${rowIndex + 1}`}
+                            value={row.certTypeId}
+                            onChange={(event) => updateRow(rowIndex, { certTypeId: event.target.value })}
+                            className="h-9 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-semibold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                          >
+                            {CERTIFICATE_OPTIONS.map((option) => (
+                              <option key={option.id} value={option.id}>{option.label}</option>
+                            ))}
+                          </select>
+                          {row.certTypeId === "CUSTOM" ? (
+                            <input
+                              aria-label={`Tên chứng chỉ tự nhập quy tắc ${rowIndex + 1}`}
+                              type="text"
+                              value={row.customCertName ?? ""}
+                              onChange={(event) => updateRow(rowIndex, { customCertName: event.target.value })}
+                              placeholder="Tên chứng chỉ"
+                              className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-medium text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                            />
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <input
+                          aria-label={`Mức đạt quy tắc ${rowIndex + 1}`}
+                          type="text"
+                          value={row.levelBadge ?? ""}
+                          onChange={(event) => updateRow(rowIndex, { levelBadge: event.target.value })}
+                          placeholder="Ví dụ: B1 (Bậc 3)"
+                          className="h-9 min-w-28 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-medium text-[#1d4ed8] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                        />
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <LanguageMinimumScoreField
+                          ariaLabel={`Yêu cầu tối thiểu quy tắc ${rowIndex + 1}`}
+                          certTypeId={row.certTypeId}
+                          value={row.minScoreText}
+                          onChange={(minScoreText) => updateRow(rowIndex, { minScoreText })}
+                        />
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right">
+                        <input
+                          aria-label={`Điểm quy đổi quy tắc ${rowIndex + 1}`}
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={Number.isFinite(row.convertedScore) ? row.convertedScore : ""}
+                          onChange={(event) => updateRow(rowIndex, {
+                            convertedScore: event.target.value === "" ? Number.NaN : Number(event.target.value),
+                          })}
+                          placeholder="0"
+                          className="h-9 w-20 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-bold text-[#475569] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                        />
+                      </td>
+                      {weight !== 1 ? (
+                        <td className="px-3.5 py-2.5 text-right font-bold text-[#2563eb]">
+                          {(row.convertedScore * weight).toFixed(2)}đ
+                        </td>
+                      ) : null}
+                      <td className="px-2 py-2.5 text-center">
+                        <button
+                          type="button"
+                          aria-label={`Xóa quy tắc ${rowIndex + 1}`}
+                          onClick={() => removeRow(rowIndex)}
+                          className="rounded-md p-1.5 text-[#dc2626] transition-colors hover:bg-red-50 hover:text-[#b91c1c]"
+                        >
+                          <Trash2 aria-hidden="true" className="size-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <div className="overflow-hidden rounded-lg border border-[#c7d2fe] bg-[#fafaff]">
+          <div className="flex items-center justify-between border-b border-[#dbe4ff] px-3.5 py-2.5">
+            <div>
+              <h5 className="text-xs font-bold text-[#3730a3]">Mốc thưởng thêm khi đạt trình độ cao</h5>
+              <p className="mt-0.5 text-[11px] text-[#64748b]">Áp dụng mốc thưởng cao nhất phù hợp.</p>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={addBonusRow}>
+              <Plus aria-hidden="true" className="size-4" />
+              Thêm mốc thưởng
+            </Button>
+          </div>
+
+          {bonusRows.length === 0 ? (
+            <p className="p-4 text-center text-xs italic text-[#94a3b8]">Chưa có mốc thưởng thêm.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[780px] text-left text-xs">
+                <thead className="border-b border-[#e2e8f0] bg-[#f5f3ff] font-semibold text-[#475467]">
+                  <tr>
+                    <th className="px-3.5 py-2.5">Loại chứng chỉ</th>
+                    <th className="px-3.5 py-2.5">Mức đạt</th>
+                    <th className="px-3.5 py-2.5">Mốc thưởng</th>
+                    <th className="px-3.5 py-2.5 text-right">Điểm thưởng</th>
+                    <th className="w-12 px-2 py-2.5"><span className="sr-only">Thao tác</span></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#eeeafe]">
+                  {bonusRows.map((row, rowIndex) => (
+                    <tr key={rowIndex} className="align-top hover:bg-[#f8f7ff]">
+                      <td className="px-3.5 py-2.5">
+                        <div className="min-w-40 space-y-1.5">
+                          <select
+                            aria-label={`Loại chứng chỉ mốc thưởng ${rowIndex + 1}`}
+                            value={row.certTypeId}
+                            onChange={(event) => updateBonusRow(rowIndex, { certTypeId: event.target.value })}
+                            className="h-9 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-semibold text-[#3730a3] outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/20"
+                          >
+                            {CERTIFICATE_OPTIONS.map((option) => (
+                              <option key={option.id} value={option.id}>{option.label}</option>
+                            ))}
+                          </select>
+                          {row.certTypeId === "CUSTOM" ? (
+                            <input
+                              aria-label={`Tên chứng chỉ tự nhập mốc thưởng ${rowIndex + 1}`}
+                              type="text"
+                              value={row.customCertName ?? ""}
+                              onChange={(event) => updateBonusRow(rowIndex, { customCertName: event.target.value })}
+                              placeholder="Tên chứng chỉ"
+                              className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/20"
+                            />
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <input
+                          aria-label={`Mức đạt mốc thưởng ${rowIndex + 1}`}
+                          type="text"
+                          value={row.levelBadge ?? ""}
+                          onChange={(event) => updateBonusRow(rowIndex, { levelBadge: event.target.value })}
+                          placeholder="Ví dụ: C2 (Bậc 6)"
+                          className="h-9 min-w-28 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs text-[#4338ca] outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/20"
+                        />
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <LanguageMinimumScoreField
+                          ariaLabel={`Mốc điểm thưởng ${rowIndex + 1}`}
+                          certTypeId={row.certTypeId}
+                          value={row.minScoreText}
+                          onChange={(minScoreText) => updateBonusRow(rowIndex, { minScoreText })}
+                        />
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right">
+                        <input
+                          aria-label={`Điểm thưởng thêm ${rowIndex + 1}`}
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={Number.isFinite(row.convertedScore) ? row.convertedScore : ""}
+                          onChange={(event) => updateBonusRow(rowIndex, {
+                            convertedScore: event.target.value === "" ? Number.NaN : Number(event.target.value),
+                          })}
+                          placeholder="0"
+                          className="h-9 w-20 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-bold text-[#4f46e5] outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/20"
+                        />
+                      </td>
+                      <td className="px-2 py-2.5 text-center">
+                        <button
+                          type="button"
+                          aria-label={`Xóa mốc thưởng ${rowIndex + 1}`}
+                          onClick={() => removeBonusRow(rowIndex)}
+                          className="rounded-md p-1.5 text-[#dc2626] transition-colors hover:bg-red-50"
+                        >
+                          <Trash2 aria-hidden="true" className="size-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {rows.length > 0 ? (
+          <Button type="button" variant="outline" size="sm" onClick={addRow}>
+            <Plus aria-hidden="true" className="size-4" />
+            Thêm loại chứng chỉ
+          </Button>
+        ) : null}
+
+        <p className="text-xs text-[#64748b]">
+          Chỉnh sửa trực tiếp các ô trong bảng, sau đó bấm “Lưu” để áp dụng thay đổi.
+        </p>
+
+        {inlineError ? (
+          <p role="alert" className="text-[13px] text-[#ba1a1a]">{inlineError}</p>
+        ) : null}
+      </section>
+    );
+  }
+
+  return (
+    <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
+      {/* Summary parameters row */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-4 py-2 text-xs text-[#475569]">
+        <div className="flex items-center gap-1.5">
+          <span className="font-medium text-[#64748b]">Điểm quy đổi tối đa:</span>
+          <strong className="text-[#0f172a]">{criterion.maxScore} điểm</strong>
+        </div>
+        <div className="hidden sm:block h-3 w-px bg-slate-300" />
+        <div className="flex items-center gap-1.5">
+          <span className="font-medium text-[#64748b]">Hệ số trọng số:</span>
+          <strong className="text-[#0f172a]">{criterion.weight}</strong>
+        </div>
+        <div className="hidden sm:block h-3 w-px bg-slate-300" />
+        <div className="flex items-center gap-1.5">
+          <span className="font-medium text-[#64748b]">Điểm khi không khớp:</span>
+          <strong className="text-[#0f172a]">{criterion.fallbackScore} điểm</strong>
+        </div>
+      </div>
+
+      {/* Accepted Certificates Table */}
+      <div className="rounded-lg border border-[#cbd5e1] overflow-hidden bg-white">
+        {rows.length === 0 ? (
+          <div className="p-3 text-center text-xs text-[#94a3b8] italic bg-white">
+            Chưa cấu hình loại chứng chỉ nào.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-[#f8fafc] text-[#475467] font-semibold border-b border-[#e2e8f0]">
+                <tr>
+                  <th className="py-2.5 px-3.5">Loại chứng chỉ</th>
+                  <th className="py-2.5 px-3.5">Mức đạt</th>
+                  <th className="py-2.5 px-3.5">Yêu cầu tối thiểu</th>
+                  <th className="py-2.5 px-3.5 text-right">Điểm quy đổi</th>
+                  {weight !== 1 && <th className="py-2.5 px-3.5 text-right text-[#2563eb]">Sau trọng số</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f1f5f9]">
+                {rows.map((row) => {
+                  const certOpt = CERTIFICATE_OPTIONS.find((c) => c.id === row.certTypeId);
+                  const certName =
+                    row.certTypeId === "CUSTOM"
+                      ? row.customCertName || "Chứng chỉ tự nhập"
+                      : certOpt?.label || "Chứng chỉ";
+
+                  return (
+                    <tr key={row.id} className="hover:bg-[#f8fafc]/50 transition-colors">
+                      <td className="py-2.5 px-3.5 font-bold text-[#002b6b]">
+                        {certName}
+                      </td>
+                      <td className="py-2.5 px-3.5">
+                        {row.levelBadge ? (
+                          <span className="inline-flex rounded bg-[#eff6ff] px-2 py-0.5 text-[10px] font-semibold text-[#1d4ed8] border border-[#bfdbfe]">
+                            {row.levelBadge}
+                          </span>
+                        ) : (
+                          <span className="text-[#94a3b8]">—</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3.5 font-medium text-[#334155] max-w-xs truncate" title={row.minScoreText}>
+                        {row.minScoreText || "Không yêu cầu"}
+                      </td>
+                      <td className="py-2.5 px-3.5 text-right font-bold text-[#475569]">
+                        {row.convertedScore}đ
+                      </td>
+                      {weight !== 1 && (
+                        <td className="py-2.5 px-3.5 text-right font-bold text-[#2563eb]">
+                          {(row.convertedScore * weight).toFixed(2)}đ
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {bonusRows.length > 0 ? (
+        <div className="overflow-hidden rounded-lg border border-[#c7d2fe] bg-white">
+          <div className="border-b border-[#dbe4ff] bg-[#fafaff] px-3.5 py-2.5">
+            <h5 className="text-xs font-bold text-[#3730a3]">Mốc thưởng thêm khi đạt trình độ cao</h5>
+            <p className="mt-0.5 text-[11px] text-[#64748b]">Áp dụng mốc thưởng cao nhất phù hợp.</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-xs">
+              <thead className="border-b border-[#e2e8f0] bg-[#f5f3ff] font-semibold text-[#475467]">
+                <tr>
+                  <th className="px-3.5 py-2.5">Loại chứng chỉ</th>
+                  <th className="px-3.5 py-2.5">Mức đạt</th>
+                  <th className="px-3.5 py-2.5">Mốc thưởng</th>
+                  <th className="px-3.5 py-2.5 text-right">Điểm thưởng</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#eeeafe]">
+                {bonusRows.map((row) => {
+                  const certificateName = row.certTypeId === "CUSTOM"
+                    ? row.customCertName || "Chứng chỉ tự nhập"
+                    : CERTIFICATE_OPTIONS.find((option) => option.id === row.certTypeId)?.label || "Chứng chỉ";
+                  return (
+                    <tr key={row.id} className="hover:bg-[#f8f7ff]">
+                      <td className="px-3.5 py-2.5 font-bold text-[#3730a3]">{certificateName}</td>
+                      <td className="px-3.5 py-2.5">
+                        {row.levelBadge ? (
+                          <span className="inline-flex rounded border border-[#ddd6fe] bg-[#f5f3ff] px-2 py-0.5 text-[10px] font-semibold text-[#5b21b6]">{row.levelBadge}</span>
+                        ) : <span className="text-[#94a3b8]">—</span>}
+                      </td>
+                      <td className="px-3.5 py-2.5 font-medium text-[#334155]">{row.minScoreText}</td>
+                      <td className="px-3.5 py-2.5 text-right font-bold text-[#4f46e5]">+{row.convertedScore}đ</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );}

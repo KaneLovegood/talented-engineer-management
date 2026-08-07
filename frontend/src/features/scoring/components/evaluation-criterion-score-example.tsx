@@ -81,6 +81,7 @@ import {
   withExtracurricularConfig,
   EXTRACURRICULAR_ACTIVITIES,
 } from "@/features/scoring/components/criterion-form/extracurricular-activity-configuration";
+import { formatLanguageRuleCondition } from "@/features/scoring/components/criterion-form/foreign-language-configuration";
 import {
   ScientificPublicationConfiguration,
   getPublicationAuthorRoleRows,
@@ -243,12 +244,15 @@ function CriterionScoreExample({
     : calculateRuleExample(criterion, metricCode, valueToCalculate);
 
   const categoryOptions = useMemo(() => {
-    const options: string[] = [];
+    const options: Array<{ label: string; value: string }> = [];
     criterion.rules.forEach((rule) => {
       if (rule.categoryValue && rule.categoryValue.trim() !== "") {
         const trimmed = rule.categoryValue.trim();
-        if (!options.includes(trimmed)) {
-          options.push(trimmed);
+        if (!options.some((option) => option.value === trimmed)) {
+          options.push({
+            label: formatLanguageRuleCondition(trimmed),
+            value: trimmed,
+          });
         }
       }
     });
@@ -341,8 +345,8 @@ function CriterionScoreExample({
                   className={fieldClass}
                 >
                   {categoryOptions.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
+                    <option key={option.value} value={option.value}>
+                      {option.label}
                     </option>
                   ))}
                 </select>
@@ -473,10 +477,11 @@ function calculateRuleExample(
   });
   const convertedScore = matchedRule?.convertedScore ?? criterion.fallbackScore;
   const finalScore = Number((convertedScore * criterion.weight).toFixed(4));
+  const displayValue = formatLanguageRuleCondition(value);
   return {
     explanation: matchedRule
-      ? `Giá trị “${value}” khớp quy tắc ${ruleCondition(matchedRule)} và nhận ${convertedScore} điểm quy đổi; nhân trọng số ${criterion.weight}.`
-      : `Không có quy tắc phù hợp cho giá trị “${value}”; áp dụng điểm mặc định ${criterion.fallbackScore}, rồi nhân trọng số ${criterion.weight}.`,
+      ? `Giá trị “${displayValue}” khớp quy tắc ${ruleCondition(matchedRule)} và nhận ${convertedScore} điểm quy đổi; nhân trọng số ${criterion.weight}.`
+      : `Không có quy tắc phù hợp cho giá trị “${displayValue}”; áp dụng điểm mặc định ${criterion.fallbackScore}, rồi nhân trọng số ${criterion.weight}.`,
     finalScore,
     convertedScore: undefined,
   };
@@ -492,10 +497,9 @@ export function ruleTypeLabel(
 
 function ruleCondition(rule: EvaluationCriterion["rules"][number]): string {
   if (rule.ruleType !== "NUMERIC_RANGE") {
-    return rule.categoryValue || "Chưa cấu hình giá trị";
+    return formatLanguageRuleCondition(rule.categoryValue ?? undefined);
   }
   const lowerOperator = rule.minInclusive ? "≤" : "<";
   const upperOperator = rule.maxInclusive ? "≤" : "<";
   return `${rule.minValue ?? "−∞"} ${lowerOperator} ${metricLabel(rule.metricCode)} ${upperOperator} ${rule.maxValue ?? "+∞"}`;
 }
-

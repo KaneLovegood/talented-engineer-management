@@ -54,10 +54,13 @@ import type {
   CriteriaProfileOption,
 } from "@/features/programs/types/programs.types";
 import {
+  activateRuleSet,
   cloneVersion,
   copyCriteria,
   createRuleSet,
   deleteCriterion,
+  deactivateRuleSet,
+  deleteRuleSet,
   listCriteria,
   listRuleSets,
   listVersions,
@@ -116,6 +119,35 @@ const metricLabels: Record<string, string> = {
 
 function metricLabel(metricCode: string): string {
   return metricLabels[metricCode] ?? metricCode;
+}
+
+type RuleSetCardStatus = "DRAFT" | "PUBLISHED" | "INACTIVE";
+
+function getRuleSetCardStatus(ruleSet: ScoringRuleSet): RuleSetCardStatus {
+  if (!ruleSet.isActive) return "INACTIVE";
+  return ruleSet.latestVersion?.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT";
+}
+
+function ruleSetStatusLabel(status: RuleSetCardStatus): string {
+  switch (status) {
+    case "PUBLISHED":
+      return "Hoạt động";
+    case "INACTIVE":
+      return "Dừng hoạt động";
+    default:
+      return "Bản nháp";
+  }
+}
+
+function ruleSetStatusClassName(status: RuleSetCardStatus): string {
+  switch (status) {
+    case "PUBLISHED":
+      return "bg-[#e4f4e8] text-[#0b6b3e]";
+    case "INACTIVE":
+      return "bg-[#f2f4f7] text-[#5d5f68]";
+    default:
+      return "bg-[#fff3e0] text-[#735a00]";
+  }
 }
 
 function toSystemTemplateCriterion(
@@ -222,16 +254,29 @@ export function EvaluationCriteriaCreateView({
 }
 
 export function EvaluationCriteriaManagerList({
+  canCreate,
+  canDeactivate,
+  canDelete,
+  canManage,
   onCreate,
   onManage,
   onReuse,
 }: {
+  canCreate: boolean;
+  canDeactivate: boolean;
+  canDelete: boolean;
+  canManage: boolean;
   onCreate: () => void;
   onManage: (ruleSetId: string) => void;
   onReuse: (ruleSetId: string) => void;
 }) {
   const [selectedSampleId, setSelectedSampleId] = useState<string | null>(null);
+  const [pendingStatusChange, setPendingStatusChange] = useState<{
+    ruleSet: ScoringRuleSet;
+    nextStatus: RuleSetCardStatus;
+  } | null>(null);
   const sampleSection = useViewportActivation<HTMLElement>();
+  const queryClient = useQueryClient();
   const ruleSetsQuery = useQuery(ruleSetsQueryOptions());
   const sampleProfilesQuery = useQuery(
     criteriaProfilesQueryOptions(sampleSection.isActivated),
@@ -241,6 +286,61 @@ export function EvaluationCriteriaManagerList({
   const isLoading = ruleSetsQuery.isPending;
   const queryError = ruleSetsQuery.error ?? sampleProfilesQuery.error;
   const error = queryError ? scoringErrorMessage(queryError) : null;
+  const deactivateMutation = useMutation({
+    mutationFn: deactivateRuleSet,
+    onSuccess: (ruleSet) => {
+      queryClient.setQueryData<ScoringRuleSet[]>(
+        scoringQueryKeys.ruleSets(),
+        (current = []) => current.map((item) => (item.id === ruleSet.id ? ruleSet : item)),
+      );
+    },
+  });
+  const activateMutation = useMutation({
+    mutationFn: activateRuleSet,
+    onSuccess: (ruleSet) => {
+      queryClient.setQueryData<ScoringRuleSet[]>(
+        scoringQueryKeys.ruleSets(),
+        (current = []) => current.map((item) => (item.id === ruleSet.id ? ruleSet : item)),
+      );
+    },
+  });
+  const deleteMutation = useMutation({
+    mutationFn: deleteRuleSet,
+    onSuccess: (_, ruleSetId) => {
+      queryClient.setQueryData<ScoringRuleSet[]>(
+        scoringQueryKeys.ruleSets(),
+        (current = []) => current.filter((item) => item.id !== ruleSetId),
+      );
+    },
+  });
+
+  function requestStatusChange(ruleSet: ScoringRuleSet, nextStatus: RuleSetCardStatus) {
+    if (getRuleSetCardStatus(ruleSet) === nextStatus) return;
+    setPendingStatusChange({ ruleSet, nextStatus });
+  }
+
+  async function confirmStatusChange() {
+    if (!pendingStatusChange) return;
+    try {
+      if (pendingStatusChange.nextStatus === "INACTIVE") {
+        await deactivateMutation.mutateAsync(pendingStatusChange.ruleSet.id);
+      } else {
+        await activateMutation.mutateAsync(pendingStatusChange.ruleSet.id);
+      }
+      setPendingStatusChange(null);
+    } catch (cause) {
+      window.alert(scoringErrorMessage(cause));
+    }
+  }
+
+  async function remove(ruleSetId: string) {
+    if (!window.confirm("Xóa bộ tiêu chí này cùng các phiên bản nháp và tiêu chí bên trong? Thao tác không thể hoàn tác.")) return;
+    try {
+      await deleteMutation.mutateAsync(ruleSetId);
+    } catch (cause) {
+      window.alert(scoringErrorMessage(cause));
+    }
+  }
 
   return (
     <Page>
@@ -257,14 +357,14 @@ export function EvaluationCriteriaManagerList({
             bản gần nhất.
           </p>
         </div>
-        <Button
+        {canCreate ? <Button
           type="button"
           onClick={onCreate}
           className="h-10 shrink-0 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
         >
           <Plus aria-hidden="true" />
           Tạo bộ tiêu chí mới
-        </Button>
+        </Button> : null}
       </div>
 
       {error ? (
@@ -302,6 +402,10 @@ export function EvaluationCriteriaManagerList({
         >
           {ruleSets.map((ruleSet) => {
             const latestVersion = ruleSet.latestVersion;
+            const status = getRuleSetCardStatus(ruleSet);
+            const activeStatus = latestVersion?.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT";
+            const isStatusChangePending =
+              deactivateMutation.isPending || activateMutation.isPending;
             return (
               <article
                 key={ruleSet.id}
@@ -311,13 +415,26 @@ export function EvaluationCriteriaManagerList({
                   <span className="grid size-11 place-items-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
                     <BookOpenCheck aria-hidden="true" className="size-5" />
                   </span>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${latestVersion?.status === "PUBLISHED" ? "bg-[#e4f4e8] text-[#0b6b3e]" : "bg-[#fff3e0] text-[#735a00]"}`}
+                  <select
+                    aria-label={`Trạng thái bộ tiêu chí ${ruleSet.name}`}
+                    value={status}
+                    disabled={!canDeactivate || isStatusChangePending}
+                    onChange={(event) =>
+                      requestStatusChange(
+                        ruleSet,
+                        event.target.value as RuleSetCardStatus,
+                      )
+                    }
+                    className={`cursor-pointer rounded-full px-2.5 py-1 pr-7 text-[11px] font-semibold outline-none transition focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 disabled:cursor-not-allowed disabled:opacity-80 ${ruleSetStatusClassName(status)}`}
                   >
-                    {latestVersion?.status === "PUBLISHED"
-                      ? "Đã công bố"
-                      : "Bản nháp"}
-                  </span>
+                    <option value="DRAFT" disabled={activeStatus !== "DRAFT"}>
+                      Bản nháp
+                    </option>
+                    <option value="PUBLISHED" disabled={activeStatus !== "PUBLISHED"}>
+                      Hoạt động
+                    </option>
+                    <option value="INACTIVE">Dừng hoạt động</option>
+                  </select>
                 </div>
                 <p className="mt-4 text-[11px] font-semibold tracking-[0.06em] text-[#747782] uppercase">
                   {ruleSet.programId} · Phiên bản{" "}
@@ -330,15 +447,15 @@ export function EvaluationCriteriaManagerList({
                   {ruleSet.description || "Chưa có mô tả cho bộ tiêu chí này."}
                 </p>
                 <div className="mt-auto grid gap-2 pt-5">
-                  <Button
+                  {canManage ? <Button
                     type="button"
                     onClick={() => onManage(ruleSet.id)}
                     className="h-10 bg-[#002b6b] text-white hover:bg-[#1a428a]"
                   >
                     <Pencil aria-hidden="true" />
                     Quản lý và thêm tiêu chí
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {canManage ? <Button
                     type="button"
                     variant="outline"
                     onClick={() => onReuse(ruleSet.id)}
@@ -346,7 +463,17 @@ export function EvaluationCriteriaManagerList({
                   >
                     <Copy aria-hidden="true" />
                     Bổ sung từ tiêu chí cũ
-                  </Button>
+                  </Button> : null}
+                  {canDelete ? <Button
+                    type="button"
+                    variant="outline"
+                    disabled={deleteMutation.isPending}
+                    onClick={() => void remove(ruleSet.id)}
+                    className="h-10 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
+                  >
+                    <Trash2 aria-hidden="true" />
+                    Xóa bộ tiêu chí
+                  </Button> : null}
                 </div>
               </article>
             );
@@ -359,14 +486,14 @@ export function EvaluationCriteriaManagerList({
           <p className="mt-2 text-sm text-[#434651]">
             Hãy tạo bộ đầu tiên để bắt đầu thêm tiêu chí và quy tắc quy đổi.
           </p>
-          <Button
+          {canCreate ? <Button
             type="button"
             onClick={onCreate}
             className="mt-5 h-10 bg-[#002b6b] text-white hover:bg-[#1a428a]"
           >
             <Plus aria-hidden="true" />
             Tạo bộ tiêu chí mới
-          </Button>
+          </Button> : null}
         </section>
       )}
 
@@ -446,6 +573,54 @@ export function EvaluationCriteriaManagerList({
           criteriaProfileId={selectedSampleId}
           onClose={() => setSelectedSampleId(null)}
         />
+      ) : null}
+      {pendingStatusChange ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="rule-set-status-dialog-title"
+          className="fixed inset-0 z-50 grid place-items-center bg-[#191c1e]/45 p-4"
+        >
+          <section className="w-full max-w-md rounded-xl bg-white p-6 shadow-[0_16px_40px_rgba(0,0,0,0.2)]">
+            <div className="flex items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#fff3e0] text-[#735a00]">
+                <AlertTriangle aria-hidden="true" className="size-5" />
+              </span>
+              <div>
+                <h2 id="rule-set-status-dialog-title" className="text-lg font-bold">
+                  Xác nhận thay đổi trạng thái
+                </h2>
+                <p className="mt-2 text-sm leading-5 text-[#434651]">
+                  {pendingStatusChange.nextStatus === "INACTIVE"
+                    ? `Dừng hoạt động “${pendingStatusChange.ruleSet.name}”? Bộ tiêu chí sẽ không được dùng cho cấu hình chương trình mới; các phiên bản nháp vẫn có thể chỉnh sửa.`
+                    : `Kích hoạt lại “${pendingStatusChange.ruleSet.name}”? Bộ tiêu chí sẽ trở lại trạng thái ${ruleSetStatusLabel(getRuleSetCardStatus({ ...pendingStatusChange.ruleSet, isActive: true }))} và có thể được dùng cho cấu hình chương trình mới.`}
+                </p>
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={deactivateMutation.isPending || activateMutation.isPending}
+                onClick={() => setPendingStatusChange(null)}
+              >
+                Hủy
+              </Button>
+              <Button
+                type="button"
+                disabled={deactivateMutation.isPending || activateMutation.isPending}
+                onClick={() => void confirmStatusChange()}
+                className={pendingStatusChange.nextStatus === "INACTIVE"
+                  ? "bg-[#ba1a1a] text-white hover:bg-[#93000a]"
+                  : "bg-[#002b6b] text-white hover:bg-[#1a428a]"}
+              >
+                {deactivateMutation.isPending || activateMutation.isPending
+                  ? "Đang cập nhật..."
+                  : "Xác nhận"}
+              </Button>
+            </div>
+          </section>
+        </div>
       ) : null}
     </Page>
   );
@@ -645,4 +820,3 @@ export function EvaluationCriteriaReadOnlyView({
     </main>
   );
 }
-

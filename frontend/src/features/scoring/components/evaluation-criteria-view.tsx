@@ -130,6 +130,14 @@ function metricLabel(metricCode: string): string {
   return metricLabels[metricCode] ?? metricCode;
 }
 
+function versionStatusLabel(
+  version: RuleSetVersion,
+  ruleSet: ScoringRuleSet | null,
+): string {
+  if (version.status === "DRAFT") return "Bản nháp";
+  return ruleSet?.isActive === false ? "Dừng hoạt động" : "Hoạt động";
+}
+
 function toSystemTemplateCriterion(
   item: CriteriaProfileDetail["items"][number],
 ): EvaluationCriterion {
@@ -401,26 +409,29 @@ function EvaluationCriteriaManageView({
             Quản lý bộ quy tắc có phiên bản, kiểm tra biên và công bố an toàn.
           </p>
         </div>
-        {onExit ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onExit}
-            className="h-10 border-[#002b6b]/35 text-[#002b6b] bg-white hover:bg-[#002b6b]/5 hover:border-[#002b6b]/60 hover:text-[#002b6b] transition-all shadow-xs"
-          >
-            <ArrowLeft aria-hidden="true" className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1" /> Quay lại danh sách
-          </Button>
-        ) : selectedRuleSet ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isBusy}
-            onClick={() => void clone()}
-            className="h-10"
-          >
-            <Copy aria-hidden="true" /> Nhân bản phiên bản
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {selectedRuleSet ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isBusy}
+              onClick={() => void clone()}
+              className="h-10"
+            >
+              <Copy aria-hidden="true" /> Tạo phiên bản nháp
+            </Button>
+          ) : null}
+          {onExit ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onExit}
+              className="h-10 border-[#002b6b]/35 text-[#002b6b] bg-white hover:bg-[#002b6b]/5 hover:border-[#002b6b]/60 hover:text-[#002b6b] transition-all shadow-xs"
+            >
+              <ArrowLeft aria-hidden="true" className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1" /> Quay lại danh sách
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {visibleMessage && (
@@ -490,7 +501,7 @@ function EvaluationCriteriaManageView({
                   {versions.map((item) => (
                     <option key={item.id} value={item.id}>
                       Phiên bản {item.versionNumber} ·{" "}
-                      {item.status === "DRAFT" ? "Bản nháp" : "Đã công bố"}
+                      {versionStatusLabel(item, selectedRuleSet)}
                     </option>
                   ))}
                 </select>
@@ -572,11 +583,7 @@ function EvaluationCriteriaManageView({
               </div>
             )}
             {isDraft && (
-              <footer className="flex flex-col gap-4 border-t border-[#e0e3e6] bg-[#f7f9fc] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                <p className="text-[13px] text-[#434651]">
-                  Công bố sẽ kiểm tra lại toàn bộ overlap, gap và giá trị trùng
-                  trên server.
-                </p>
+              <footer className="flex flex-col items-end gap-4 border-t border-[#e0e3e6] bg-[#f7f9fc] px-5 py-5 sm:flex-row sm:items-center sm:justify-end sm:px-6">
                 <Button
                   type="button"
                   disabled={isBusy || criteria.length === 0}
@@ -650,11 +657,15 @@ export function EvaluationCriteriaView() {
     | { mode: "create" }
     | { mode: "manage"; ruleSetId: string; openReuseLibrary: boolean }
   >({ mode: "list" });
-  const canCreate = user.roleCodes.some((roleCode) =>
+  const canManage = user.roleCodes.some((roleCode) =>
     ["MAJOR_HEAD", "FACULTY_ADMINISTRATOR"].includes(roleCode),
   );
+  const canDeactivate = user.roleCodes.some((roleCode) =>
+    ["MAJOR_HEAD", "KSTN_PROGRAM_COORDINATOR"].includes(roleCode),
+  );
+  const canDelete = user.roleCodes.includes("MAJOR_HEAD");
 
-  if (!canCreate) {
+  if (!canManage && !canDeactivate) {
     return (
       <EvaluationCriteriaReadOnlyView
         canCreate={false}
@@ -689,7 +700,11 @@ export function EvaluationCriteriaView() {
   }
 
   return (
-    <EvaluationCriteriaManagerList
+      <EvaluationCriteriaManagerList
+      canCreate={canManage}
+      canDeactivate={canDeactivate}
+      canDelete={canDelete}
+      canManage={canManage}
       onCreate={() => setRoute({ mode: "create" })}
       onManage={(ruleSetId) =>
         setRoute({ mode: "manage", ruleSetId, openReuseLibrary: false })
@@ -700,4 +715,3 @@ export function EvaluationCriteriaView() {
     />
   );
 }
-

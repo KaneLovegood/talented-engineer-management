@@ -87,6 +87,8 @@ import {
   getPublicationBaseRows,
   validateScientificPublicationConfig,
 } from "@/features/scoring/components/criterion-form/scientific-publication-configuration";
+import { validateForeignLanguageConfig } from "@/features/scoring/components/criterion-form/foreign-language-configuration";
+import { validateCriterion } from "@/features/scoring/utils/scoring-validator";
 import {
   criterionCatalogQueryOptions,
   criteriaQueryOptions,
@@ -177,6 +179,14 @@ export type InlineExtracurricularActivityDraft = {
 };
 
 export type InlineScientificPublicationDraft = {
+  value: CriterionInput;
+};
+
+export type InlineForeignLanguageDraft = {
+  value: CriterionInput;
+};
+
+export type InlineStandardDraft = {
   value: CriterionInput;
 };
 
@@ -340,6 +350,103 @@ function getInlineScientificPublicationDraft(
   };
 }
 
+function getInlineForeignLanguageDraft(
+  criterion: EvaluationCriterion,
+): InlineForeignLanguageDraft | null {
+  const isForeignLanguage =
+    criterion.criterionTypeCode === "FOREIGN_LANGUAGE_CERTIFICATE" ||
+    criterion.code === "FOREIGN_LANGUAGE_CERTIFICATE" ||
+    criterion.rules.some((r) =>
+      r.metricCode === "LANGUAGE_CERTIFICATE_LEVEL" ||
+      r.metricCode === "LANGUAGE_CERTIFICATE_SCORE" ||
+      r.metricCode === "LANGUAGE_CERTIFICATE_BONUS",
+    );
+  if (!isForeignLanguage) return null;
+
+  return {
+    value: {
+      categoryCode: criterion.categoryCode ?? undefined,
+      criterionTypeCode: criterion.criterionTypeCode ?? undefined,
+      code: criterion.code,
+      name: criterion.name,
+      description: criterion.description,
+      maxScore: criterion.maxScore,
+      weight: criterion.weight,
+      fallbackScore: criterion.fallbackScore,
+      rules: criterion.rules.map((rule) => ({
+        ruleType: rule.ruleType,
+        metricCode: rule.metricCode,
+        minValue: rule.minValue ?? undefined,
+        minInclusive: rule.minInclusive ?? undefined,
+        maxValue: rule.maxValue ?? undefined,
+        maxInclusive: rule.maxInclusive ?? undefined,
+        categoryValue: rule.categoryValue ?? undefined,
+        convertedScore: rule.convertedScore,
+      })),
+    },
+  };
+}
+
+function getInlineStandardDraft(
+  criterion: EvaluationCriterion,
+): InlineStandardDraft | null {
+  const isCompetitionAward =
+    criterion.criterionTypeCode === "COMPETITION_AWARD" ||
+    criterion.code === "COMPETITION_AWARD";
+  const isExtracurricularActivity =
+    criterion.criterionTypeCode === "EXTRACURRICULAR_ACTIVITY" ||
+    criterion.code === "EXTRACURRICULAR_ACTIVITY";
+  const isScientificPublication =
+    criterion.criterionTypeCode === "SCIENTIFIC_PUBLICATION" ||
+    criterion.code === "SCIENTIFIC_PUBLICATION" ||
+    criterion.rules.some((r) => r.metricCode === "PUBLICATION_TYPE_STATUS" || r.metricCode === "AUTHOR_ROLE");
+  const isForeignLanguage =
+    criterion.criterionTypeCode === "FOREIGN_LANGUAGE_CERTIFICATE" ||
+    criterion.code === "FOREIGN_LANGUAGE_CERTIFICATE" ||
+    criterion.rules.some((r) =>
+      r.metricCode === "LANGUAGE_CERTIFICATE_LEVEL" ||
+      r.metricCode === "LANGUAGE_CERTIFICATE_SCORE" ||
+      r.metricCode === "LANGUAGE_CERTIFICATE_BONUS",
+    );
+  const conductScoreConfig = getConductScoreDisplayConfig(criterion);
+  const professionalTrainingConfig = getProfessionalTrainingDisplayConfig(criterion);
+
+  const isSpecial =
+    Boolean(criterion.gpaConfig) ||
+    Boolean(conductScoreConfig) ||
+    Boolean(criterion.creditConfig) ||
+    Boolean(professionalTrainingConfig) ||
+    isCompetitionAward ||
+    isExtracurricularActivity ||
+    isScientificPublication ||
+    isForeignLanguage;
+
+  if (isSpecial) return null;
+
+  return {
+    value: {
+      categoryCode: criterion.categoryCode ?? undefined,
+      criterionTypeCode: criterion.criterionTypeCode ?? undefined,
+      code: criterion.code,
+      name: criterion.name,
+      description: criterion.description,
+      maxScore: criterion.maxScore,
+      weight: criterion.weight,
+      fallbackScore: criterion.fallbackScore,
+      rules: criterion.rules.map((rule) => ({
+        ruleType: rule.ruleType,
+        metricCode: rule.metricCode,
+        minValue: rule.minValue ?? undefined,
+        minInclusive: rule.minInclusive ?? undefined,
+        maxValue: rule.maxValue ?? undefined,
+        maxInclusive: rule.maxInclusive ?? undefined,
+        categoryValue: rule.categoryValue ?? undefined,
+        convertedScore: rule.convertedScore,
+      })),
+    },
+  };
+}
+
 export function getConductScoreDisplayConfig(
   criterion: EvaluationCriterion,
 ): ConductScoreDisplayConfig | null {
@@ -469,6 +576,12 @@ export function CriterionConfigurationCard({
   const [scientificPublicationDraft, setScientificPublicationDraft] = useState<InlineScientificPublicationDraft | null>(() =>
     getInlineScientificPublicationDraft(criterion),
   );
+  const [foreignLanguageDraft, setForeignLanguageDraft] = useState<InlineForeignLanguageDraft | null>(() =>
+    getInlineForeignLanguageDraft(criterion),
+  );
+  const [standardDraft, setStandardDraft] = useState<InlineStandardDraft | null>(() =>
+    getInlineStandardDraft(criterion),
+  );
   const [inlineError, setInlineError] = useState<string | null>(null);
   const normalizedName = criterion.name.trim().toLocaleLowerCase();
   const normalizedTypeLabel = criterionTypeLabel?.trim().toLocaleLowerCase();
@@ -488,6 +601,14 @@ export function CriterionConfigurationCard({
     criterion.criterionTypeCode === "SCIENTIFIC_PUBLICATION" ||
     criterion.code === "SCIENTIFIC_PUBLICATION" ||
     criterion.rules.some((r) => r.metricCode === "PUBLICATION_TYPE_STATUS" || r.metricCode === "AUTHOR_ROLE");
+  const isForeignLanguage =
+    criterion.criterionTypeCode === "FOREIGN_LANGUAGE_CERTIFICATE" ||
+    criterion.code === "FOREIGN_LANGUAGE_CERTIFICATE" ||
+    criterion.rules.some((r) =>
+      r.metricCode === "LANGUAGE_CERTIFICATE_LEVEL" ||
+      r.metricCode === "LANGUAGE_CERTIFICATE_SCORE" ||
+      r.metricCode === "LANGUAGE_CERTIFICATE_BONUS",
+    );
   const isInlineGpaEditing = isEditing && Boolean(criterion.gpaConfig);
   const isInlineConductEditing = isEditing && Boolean(conductScoreConfig);
   const isInlineCreditEditing = isEditing && Boolean(criterion.creditConfig);
@@ -495,6 +616,17 @@ export function CriterionConfigurationCard({
   const isInlineCompetitionAwardEditing = isEditing && isCompetitionAward;
   const isInlineExtracurricularActivityEditing = isEditing && isExtracurricularActivity;
   const isInlineScientificPublicationEditing = isEditing && isScientificPublication;
+  const isInlineForeignLanguageEditing = isEditing && isForeignLanguage;
+  const isSpecial =
+    Boolean(criterion.gpaConfig) ||
+    Boolean(conductScoreConfig) ||
+    Boolean(criterion.creditConfig) ||
+    Boolean(professionalTrainingConfig) ||
+    isCompetitionAward ||
+    isExtracurricularActivity ||
+    isScientificPublication ||
+    isForeignLanguage;
+  const isInlineStandardEditing = isEditing && !isSpecial;
   const isInlineEditing =
     isInlineGpaEditing ||
     isInlineConductEditing ||
@@ -502,7 +634,9 @@ export function CriterionConfigurationCard({
     isInlineProfessionalTrainingEditing ||
     isInlineCompetitionAwardEditing ||
     isInlineExtracurricularActivityEditing ||
-    isInlineScientificPublicationEditing;
+    isInlineScientificPublicationEditing ||
+    isInlineForeignLanguageEditing ||
+    isInlineStandardEditing;
 
   useEffect(() => {
     if (isInlineEditing) {
@@ -513,9 +647,11 @@ export function CriterionConfigurationCard({
       if (isInlineCompetitionAwardEditing) setCompetitionAwardDraft(getInlineCompetitionAwardDraft(criterion));
       if (isInlineExtracurricularActivityEditing) setExtracurricularActivityDraft(getInlineExtracurricularActivityDraft(criterion));
       if (isInlineScientificPublicationEditing) setScientificPublicationDraft(getInlineScientificPublicationDraft(criterion));
+      if (isInlineForeignLanguageEditing) setForeignLanguageDraft(getInlineForeignLanguageDraft(criterion));
+      if (isInlineStandardEditing) setStandardDraft(getInlineStandardDraft(criterion));
       setInlineError(null);
     }
-  }, [criterion, isInlineConductEditing, isInlineCreditEditing, isInlineEditing, isInlineGpaEditing, isInlineProfessionalTrainingEditing, isInlineCompetitionAwardEditing, isInlineExtracurricularActivityEditing, isInlineScientificPublicationEditing]);
+  }, [criterion, isInlineConductEditing, isInlineCreditEditing, isInlineEditing, isInlineGpaEditing, isInlineProfessionalTrainingEditing, isInlineCompetitionAwardEditing, isInlineExtracurricularActivityEditing, isInlineScientificPublicationEditing, isInlineForeignLanguageEditing, isInlineStandardEditing]);
 
   function updateGpaDraft(patch: Partial<InlineGpaDraft["config"]>) {
     setGpaDraft((current) =>
@@ -840,24 +976,46 @@ export function CriterionConfigurationCard({
     }
   }
 
-  if (
-    isEditing &&
-    !criterion.gpaConfig && !conductScoreConfig && !criterion.creditConfig && !professionalTrainingConfig && !isCompetitionAward && !isExtracurricularActivity && !isScientificPublication
-  ) {
-    return (
-      <article aria-label={`Đang chỉnh sửa ${criterion.name}`}>
-        <CriterionErrorBoundary>
-          <CriterionForm
-            key={criterion.id}
-            embedded
-            criterion={criterion}
-            existingCriteria={existingCriteria}
-            onCancel={onCancelEdit}
-            onSave={onSave}
-          />
-        </CriterionErrorBoundary>
-      </article>
-    );
+  async function saveInlineForeignLanguage() {
+    if (!foreignLanguageDraft) return;
+    const { value: draftValue } = foreignLanguageDraft;
+
+    const validationIssues = validateForeignLanguageConfig(draftValue);
+    if (validationIssues.length > 0) {
+      setInlineError(validationIssues[0]);
+      return;
+    }
+
+    setInlineError(null);
+    try {
+      await onSave(
+        draftValue,
+        criterion.id,
+      );
+    } catch (error) {
+      setInlineError(error instanceof Error ? error.message : "Không thể lưu tiêu chí.");
+    }
+  }
+
+  async function saveInlineStandard() {
+    if (!standardDraft) return;
+    const { value: draftValue } = standardDraft;
+
+    const validationIssues = validateCriterion(draftValue);
+    if (validationIssues.length > 0) {
+      setInlineError(validationIssues[0].message);
+      return;
+    }
+
+    setInlineError(null);
+    try {
+      await onSave(
+        draftValue,
+        criterion.id,
+      );
+    } catch (error) {
+      setInlineError(error instanceof Error ? error.message : "Không thể lưu tiêu chí.");
+    }
   }
 
   const inlineWeight = isInlineGpaEditing
@@ -874,7 +1032,11 @@ export function CriterionConfigurationCard({
               ? extracurricularActivityDraft?.value.weight
               : isInlineScientificPublicationEditing
                 ? scientificPublicationDraft?.value.weight
-                : undefined;
+                : isInlineForeignLanguageEditing
+                  ? foreignLanguageDraft?.value.weight
+                  : isInlineStandardEditing
+                    ? standardDraft?.value.weight
+                    : undefined;
 
   return (
     <article className="overflow-hidden rounded-xl border border-[#c4c6d2] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
@@ -916,6 +1078,10 @@ export function CriterionConfigurationCard({
                       setExtracurricularActivityDraft((current) => current ? { ...current, value: { ...current.value, weight } } : current);
                     } else if (isInlineScientificPublicationEditing) {
                       setScientificPublicationDraft((current) => current ? { ...current, value: { ...current.value, weight } } : current);
+                    } else if (isInlineForeignLanguageEditing) {
+                      setForeignLanguageDraft((current) => current ? { ...current, value: { ...current.value, weight } } : current);
+                    } else if (isInlineStandardEditing) {
+                      setStandardDraft((current) => current ? { ...current, value: { ...current.value, weight } } : current);
                     }
                   }}
                   className="h-5 w-10 border-0 bg-transparent p-0 text-center text-[11px] font-semibold outline-none focus:ring-0"
@@ -926,6 +1092,9 @@ export function CriterionConfigurationCard({
                 Trọng số {criterion.weight}
               </span>
             )}
+            <span className="rounded-full bg-[#eff6ff] px-2.5 py-1 text-[11px] font-semibold text-[#1d4ed8] border border-[#bfdbfe]">
+              Điểm quy đổi tối đa: {criterion.maxScore} điểm
+            </span>
           </div>
           <h3 className="mt-3 font-[family-name:var(--font-hanken)] text-xl font-semibold leading-6 text-[#191c1e]">
             {criterion.name}
@@ -975,7 +1144,11 @@ export function CriterionConfigurationCard({
                               ? saveInlineCompetitionAward()
                               : isInlineExtracurricularActivityEditing
                                 ? saveInlineExtracurricularActivity()
-                                : saveInlineScientificPublication())
+                                : isInlineScientificPublicationEditing
+                                  ? saveInlineScientificPublication()
+                                  : isInlineForeignLanguageEditing
+                                    ? saveInlineForeignLanguage()
+                                    : saveInlineStandard())
                   }
                   className="h-9 bg-[#002b6b] px-3 text-white hover:bg-[#1a428a]"
                 >
@@ -1037,6 +1210,10 @@ export function CriterionConfigurationCard({
           scientificPublicationDraft={
             isInlineScientificPublicationEditing ? scientificPublicationDraft : null
           }
+          foreignLanguageDraft={
+            isInlineForeignLanguageEditing ? foreignLanguageDraft : null
+          }
+          standardDraft={isInlineStandardEditing ? standardDraft : null}
           inlineError={inlineError}
           onConductChange={updateConductDraft}
           onCreditChange={updateCreditDraft}
@@ -1045,9 +1222,10 @@ export function CriterionConfigurationCard({
           onCompetitionAwardChange={(val) => setCompetitionAwardDraft({ value: val })}
           onExtracurricularActivityChange={(val) => setExtracurricularActivityDraft({ value: val })}
           onScientificPublicationChange={(val) => setScientificPublicationDraft({ value: val })}
+          onForeignLanguageChange={(val) => setForeignLanguageDraft({ value: val })}
+          onStandardChange={(val) => setStandardDraft({ value: val })}
         />
       </div>
     </article>
   );
 }
-

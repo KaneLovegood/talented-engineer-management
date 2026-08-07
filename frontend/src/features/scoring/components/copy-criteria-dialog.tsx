@@ -156,6 +156,7 @@ export function CopyCriteriaDialog({
   const [error, setError] = useState<string | null>(null);
   const ruleSetsQuery = useQuery(ruleSetsQueryOptions());
   const ruleSets = ruleSetsQuery.data ?? [];
+  const sourceRuleSet = ruleSets.find((ruleSet) => ruleSet.id === sourceRuleSetId);
   const versionsQuery = useQuery(versionsQueryOptions(sourceRuleSetId));
   const versions = useMemo(
     () =>
@@ -277,7 +278,11 @@ export function CopyCriteriaDialog({
                 {versions.map((version) => (
                   <option key={version.id} value={version.id}>
                     Phiên bản {version.versionNumber} ·{" "}
-                    {version.status === "PUBLISHED" ? "Đã công bố" : "Bản nháp"}
+                    {version.status === "DRAFT"
+                      ? "Bản nháp"
+                      : sourceRuleSet?.isActive === false
+                        ? "Dừng hoạt động"
+                        : "Hoạt động"}
                   </option>
                 ))}
               </select>
@@ -389,5 +394,4 @@ export function CopyCriteriaDialog({
     </div>
   );
 }
-
 

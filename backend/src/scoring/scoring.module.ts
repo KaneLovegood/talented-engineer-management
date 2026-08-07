@@ -19,6 +19,11 @@ import {
   CriteriaProfileEntity,
   CriteriaProfileSchema,
 } from '../programs/schemas/criteria-profile.schema';
+import {
+  ProgramVersionEntity,
+  ProgramVersionSchema,
+} from '../programs/schemas/program-version.schema';
+import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 
 @Module({
   imports: [
@@ -29,6 +34,8 @@ import {
       { name: ScoringRuleEntity.name, schema: ScoringRuleSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
       { name: CriteriaProfileEntity.name, schema: CriteriaProfileSchema },
+      { name: ProgramVersionEntity.name, schema: ProgramVersionSchema },
+      { name: ProgramEntity.name, schema: ProgramSchema },
     ]),
   ],
   controllers: [ScoringController],

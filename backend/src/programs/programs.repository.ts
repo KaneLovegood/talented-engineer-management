@@ -118,7 +118,7 @@ export class ProgramsRepository {
 
   async findPublishedScoringRuleSetVersionsByOwner(userId: string) {
     const ruleSets = await this.scoringRuleSetModel
-      .find({ ownerMajorHeadId: userId })
+      .find({ ownerMajorHeadId: userId, isActive: { $ne: false } })
       .select({ _id: 1, description: 1, name: 1, programId: 1 })
       .lean()
       .exec();
