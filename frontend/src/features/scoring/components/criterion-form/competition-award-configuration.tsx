@@ -24,6 +24,14 @@ export const AWARD_RANKS: AwardRankDefinition[] = [
   { id: "bronze_medal", label: "Huy chương Đồng", group: "MEDAL" },
 ];
 
+export function getAwardRankIndex(categoryValue?: string): number {
+  if (!categoryValue) return 999;
+  const val = categoryValue.toLowerCase();
+  const index = AWARD_RANKS.findIndex((r) => val.includes(r.label.toLowerCase()));
+  return index !== -1 ? index : 999;
+}
+
+
 export interface AwardLevelDefinition {
   code: string;
   label: string;
@@ -291,19 +299,31 @@ export function CompetitionAwardConfiguration({
           return val.startsWith(prefix.toLowerCase()) || val.endsWith(suffix.toLowerCase());
         });
 
-        const prizeRules = filteredRules.filter((rule) => {
-          const matchingRank = AWARD_RANKS.find(
-            (r) => r.group === "PRIZE" && rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
-          );
-          return !!matchingRank;
-        });
+        const prizeRules = filteredRules
+          .filter((rule) => {
+            const matchingRank = AWARD_RANKS.find(
+              (r) => r.group === "PRIZE" && rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
+            );
+            return !!matchingRank;
+          })
+          .sort((a, b) => {
+            const rankDiff = getAwardRankIndex(a.categoryValue) - getAwardRankIndex(b.categoryValue);
+            if (rankDiff !== 0) return rankDiff;
+            return b.convertedScore - a.convertedScore;
+          });
 
-        const medalRules = filteredRules.filter((rule) => {
-          const matchingRank = AWARD_RANKS.find(
-            (r) => r.group === "MEDAL" && rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
-          );
-          return !!matchingRank;
-        });
+        const medalRules = filteredRules
+          .filter((rule) => {
+            const matchingRank = AWARD_RANKS.find(
+              (r) => r.group === "MEDAL" && rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
+            );
+            return !!matchingRank;
+          })
+          .sort((a, b) => {
+            const rankDiff = getAwardRankIndex(a.categoryValue) - getAwardRankIndex(b.categoryValue);
+            if (rankDiff !== 0) return rankDiff;
+            return b.convertedScore - a.convertedScore;
+          });
 
         return (
           <aside aria-live="polite" className="mt-5 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4">

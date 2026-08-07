@@ -40,6 +40,30 @@ export class ScoringController {
     return this.scoringService.createRuleSet(user, dto);
   }
 
+  @Post('rule-sets/:id/deactivate')
+  deactivateRuleSet(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+  ): Promise<ScoringRuleSetResponse> {
+    return this.scoringService.deactivateRuleSet(user, id);
+  }
+
+  @Post('rule-sets/:id/activate')
+  activateRuleSet(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+  ): Promise<ScoringRuleSetResponse> {
+    return this.scoringService.activateRuleSet(user, id);
+  }
+
+  @Delete('rule-sets/:id')
+  deleteRuleSet(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+  ): Promise<null> {
+    return this.scoringService.deleteRuleSet(user, id);
+  }
+
   @Get('rule-sets/:id/versions')
   listVersions(
     @CurrentUser() user: AuthUser,

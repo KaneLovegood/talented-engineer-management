@@ -19,6 +19,9 @@ export class ScoringRuleSetEntity {
   @Prop({ default: '', trim: true })
   description!: string;
 
+  @Prop({ default: true, index: true, required: true, type: Boolean })
+  isActive!: boolean;
+
   createdAt!: Date;
   updatedAt!: Date;
 }

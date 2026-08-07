@@ -414,7 +414,11 @@ async function seedMongo(): Promise<void> {
 
     const typeDefinitions = [
       ['GPA', 'Điểm trung bình tích lũy', []],
-      ['SCIENTIFIC_PUBLICATION', 'Công bố khoa học', [{ key: 'publicationTier', label: 'Hạng công bố', type: 'select', required: true, options: ['SCOPUS_Q1', 'INTERNATIONAL_CONFERENCE', 'NATIONAL_PUBLICATION'] }]],
+      ['SCIENTIFIC_PUBLICATION', 'Công bố khoa học', [
+        { key: 'publicationType', label: 'Loại công bố', type: 'select', required: true, options: ['Bài báo tạp chí quốc tế có phản biện', 'Bài toàn văn tại hội nghị quốc tế', 'Bài báo tạp chí trong nước có phản biện', 'Bài toàn văn tại hội nghị trong nước', 'Bài trong kỷ yếu cấp trường hoặc cấp khoa', 'Poster hoặc extended abstract'] },
+        { key: 'publicationStatus', label: 'Trạng thái công bố', type: 'select', required: true, options: ['Đã xuất bản', 'Đã có thư chấp nhận', 'Mới gửi bài'] },
+        { key: 'authorRole', label: 'Vai trò của sinh viên', type: 'select', required: true, options: ['Tác giả chính / tác giả thứ nhất', 'Tác giả liên hệ', 'Đồng tác giả', 'Không xác định được vai trò'] },
+      ]],
       ['RESEARCH_PROJECT', 'Đề tài nghiên cứu', [{ key: 'projectLevel', label: 'Cấp đề tài', type: 'select', required: true, options: ['SCHOOL_LEVEL', 'FACULTY_LEVEL'] }]],
       ['FOREIGN_LANGUAGE_CERTIFICATE', 'Chứng chỉ ngoại ngữ', [{ key: 'certificateType', label: 'Loại chứng chỉ', type: 'text', required: true }]],
       ['ACADEMIC_AWARD', 'Giải thưởng học thuật', []],
@@ -453,7 +457,7 @@ async function seedMongo(): Promise<void> {
         status: 'DRAFT',
       }),
       achievement(achievementIds.student12Gpa, student12Id, achievementTypeIds.GPA, 'GPA năm 1', { numericValue: 3.6, reviewerId: coordinatorId, reviewerComment: 'Đã đối chiếu dữ liệu học tập.' }),
-      achievement(achievementIds.student12Publication, student12Id, achievementTypeIds.SCIENTIFIC_PUBLICATION, 'Bài báo hội nghị quốc tế về AI', { issuer: 'International Conference on AI', level: 'INTERNATIONAL_CONFERENCE', attributes: { publicationTier: 'INTERNATIONAL_CONFERENCE' }, reviewerId: coordinatorId }),
+      achievement(achievementIds.student12Publication, student12Id, achievementTypeIds.SCIENTIFIC_PUBLICATION, 'Bài báo hội nghị quốc tế về AI', { issuer: 'International Conference on AI', level: 'INTERNATIONAL_CONFERENCE', attributes: { publicationType: 'Bài toàn văn tại hội nghị quốc tế', publicationStatus: 'Đã xuất bản', authorRole: 'Tác giả chính / tác giả thứ nhất' }, reviewerId: coordinatorId }),
       achievement(achievementIds.student13Gpa, student13Id, achievementTypeIds.GPA, 'GPA năm 1', { numericValue: 3.7, reviewerId: coordinatorId }),
       achievement(achievementIds.student13Research, student13Id, achievementTypeIds.RESEARCH_PROJECT, 'Đề tài IoT thông minh', { level: 'SCHOOL_LEVEL', attributes: { projectLevel: 'SCHOOL_LEVEL' }, reviewerId: coordinatorId }),
       achievement(achievementIds.student14Gpa, student14Id, achievementTypeIds.GPA, 'GPA năm 1', { numericValue: 3.25, status: 'NEEDS_SUPPLEMENT', reviewerId: coordinatorId, reviewerComment: 'Cần bổ sung bảng điểm có xác nhận.' }),

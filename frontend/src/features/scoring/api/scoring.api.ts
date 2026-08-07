@@ -31,6 +31,22 @@ export async function createRuleSet(input: {
   return (await apiClient.post<ScoringRuleSet>("/scoring/rule-sets", input)).data;
 }
 
+export async function deactivateRuleSet(ruleSetId: string): Promise<ScoringRuleSet> {
+  return (
+    await apiClient.post<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}/deactivate`)
+  ).data;
+}
+
+export async function activateRuleSet(ruleSetId: string): Promise<ScoringRuleSet> {
+  return (
+    await apiClient.post<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}/activate`)
+  ).data;
+}
+
+export async function deleteRuleSet(ruleSetId: string): Promise<void> {
+  await apiClient.delete(`/scoring/rule-sets/${ruleSetId}`);
+}
+
 export async function listVersions(ruleSetId: string): Promise<RuleSetVersion[]> {
   return (
     await apiClient.get<RuleSetVersion[]>(`/scoring/rule-sets/${ruleSetId}/versions`)

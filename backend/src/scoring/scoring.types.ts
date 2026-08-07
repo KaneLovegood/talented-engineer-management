@@ -96,6 +96,7 @@ export interface ScoringRuleSetResponse {
   programId: string;
   name: string;
   description: string;
+  isActive: boolean;
   createdAt: string;
   updatedAt: string;
   latestVersion: RuleSetVersionResponse | null;

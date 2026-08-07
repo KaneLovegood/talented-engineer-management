@@ -330,9 +330,16 @@ function ConfirmationDialog({
             variant="outline"
             disabled={isSubmitting}
             onClick={isFinal ? onBack : onClose}
-            className="h-10 border-[#c4c6d2] px-4"
+            className="h-10 border-[#002b6b]/35 text-[#002b6b] bg-white hover:bg-[#002b6b]/5 hover:border-[#002b6b]/60 hover:text-[#002b6b] transition-all px-4"
           >
-            {isFinal ? "Quay lại" : "Chỉnh sửa"}
+            {isFinal ? (
+              <span className="flex items-center gap-1.5">
+                <ArrowLeft aria-hidden="true" className="size-4 transition-transform duration-200 group-hover/button:-translate-x-1" />
+                Quay lại
+              </span>
+            ) : (
+              "Chỉnh sửa"
+            )}
           </Button>
           <Button
             ref={primaryButtonRef}
@@ -373,6 +380,24 @@ export function ProgramCreateView() {
   const [detailCriteriaProfileId, setDetailCriteriaProfileId] = useState<string | null>(
     null,
   );
+  const [isScrollable, setIsScrollable] = useState(false);
+  useEffect(() => {
+    const checkScrollable = () => {
+      setIsScrollable(
+        document.documentElement.scrollHeight >
+          document.documentElement.clientHeight + 100,
+      );
+    };
+    checkScrollable();
+    window.addEventListener("resize", checkScrollable);
+    const observer = new MutationObserver(checkScrollable);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      window.removeEventListener("resize", checkScrollable);
+      observer.disconnect();
+    };
+  }, []);
+
   const isSystemAdministrator = user.roleCodes.includes("SYSTEM_ADMINISTRATOR");
   const {
     clearErrors,
@@ -494,10 +519,10 @@ export function ProgramCreateView() {
       <div className="mx-auto max-w-[1440px] px-4 pt-24 sm:px-6 lg:px-8">
         <Link
           href="/dashboard/programs"
-          className="inline-flex items-center gap-2 rounded-lg text-sm font-semibold text-[#002b6b] outline-none hover:underline focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
+          className="group/link inline-flex items-center gap-2 rounded-lg border border-[#002b6b]/20 bg-white px-3 py-2 text-sm font-semibold text-[#002b6b] transition-all hover:bg-[#002b6b]/5 hover:border-[#002b6b]/40 hover:shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
         >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          Danh sách chương trình
+          <ArrowLeft aria-hidden="true" className="size-4 transition-transform duration-200 group-hover/link:-translate-x-1" />
+          Quay lại danh sách chương trình
         </Link>
 
         <section aria-labelledby="program-create-title" className="mt-5">
@@ -878,6 +903,18 @@ export function ProgramCreateView() {
           criteriaProfileId={detailCriteriaProfileId}
           onClose={() => setDetailCriteriaProfileId(null)}
         />
+      ) : null}
+
+      {isScrollable ? (
+        <div className="mt-8 flex justify-end border-t border-[#c4c6d2]/40 pt-6 mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+          <Link
+            href="/dashboard/programs"
+            className="group/link inline-flex items-center gap-2 rounded-lg border border-[#002b6b]/20 bg-white px-4 py-2 text-sm font-semibold text-[#002b6b] transition-all hover:bg-[#002b6b]/5 hover:border-[#002b6b]/40 hover:shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4 transition-transform duration-200 group-hover/link:-translate-x-1" />
+            Quay lại danh sách chương trình
+          </Link>
+        </div>
       ) : null}
     </main>
   );

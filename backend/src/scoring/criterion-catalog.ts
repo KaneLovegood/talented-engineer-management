@@ -80,17 +80,19 @@ export const CRITERION_CATALOG: CriterionCategoryDefinition[] = [
         metrics: [
           { code: 'LANGUAGE_CERTIFICATE_LEVEL', label: 'Cấp độ chứng chỉ', valueHint: 'Ví dụ: B1, B2, C1', allowedRuleTypes: ['CATEGORY_MATCH', 'EXACT_VALUE'], defaultRuleType: 'CATEGORY_MATCH' },
           { code: 'LANGUAGE_CERTIFICATE_SCORE', label: 'Điểm chứng chỉ', valueHint: 'Điểm trên thang chứng chỉ', allowedRuleTypes: ['NUMERIC_RANGE'], defaultRuleType: 'NUMERIC_RANGE' },
+          { code: 'LANGUAGE_CERTIFICATE_BONUS', label: 'Điểm thưởng thêm chứng chỉ', valueHint: 'Mốc điểm hoặc trình độ cao được thưởng thêm', allowedRuleTypes: ['CATEGORY_MATCH', 'EXACT_VALUE'], defaultRuleType: 'CATEGORY_MATCH' },
         ],
       },
       {
         code: 'SCIENTIFIC_PUBLICATION',
         categoryCode: 'PERSONAL_ACHIEVEMENT',
         label: 'Bài báo khoa học',
-        description: 'Cấu hình loại hoặc cấp công bố khoa học và điểm quy đổi.',
-        allowedRuleTypes: ['CATEGORY_MATCH', 'EXACT_VALUE'],
+        description: 'Cấu hình điểm cơ bản theo loại và trạng thái công bố, sau đó cộng điểm theo vai trò tác giả.',
+        allowedRuleTypes: ['CATEGORY_MATCH'],
         defaultRuleType: 'CATEGORY_MATCH',
         metrics: [
-          { code: 'PUBLICATION_TYPE', label: 'Loại công bố', valueHint: 'Ví dụ: hội nghị, tạp chí', allowedRuleTypes: ['CATEGORY_MATCH', 'EXACT_VALUE'], defaultRuleType: 'CATEGORY_MATCH' },
+          { code: 'PUBLICATION_TYPE_STATUS', label: 'Loại và trạng thái công bố', valueHint: 'Loại công bố và trạng thái', allowedRuleTypes: ['CATEGORY_MATCH'], defaultRuleType: 'CATEGORY_MATCH' },
+          { code: 'AUTHOR_ROLE', label: 'Vai trò tác giả', valueHint: 'Ví dụ: tác giả thứ nhất', allowedRuleTypes: ['CATEGORY_MATCH'], defaultRuleType: 'CATEGORY_MATCH' },
         ],
       },
       {
