@@ -164,6 +164,25 @@ function EvaluationCriteriaManageView({
     error: boolean;
     text: string;
   } | null>(null);
+
+  const [isScrollable, setIsScrollable] = useState(false);
+  useEffect(() => {
+    const checkScrollable = () => {
+      setIsScrollable(
+        document.documentElement.scrollHeight >
+          document.documentElement.clientHeight + 100,
+      );
+    };
+    checkScrollable();
+    window.addEventListener("resize", checkScrollable);
+    const observer = new MutationObserver(checkScrollable);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      window.removeEventListener("resize", checkScrollable);
+      observer.disconnect();
+    };
+  }, []);
+
   const canManage = user.roleCodes.some((roleCode) =>
     ["MAJOR_HEAD", "FACULTY_ADMINISTRATOR"].includes(roleCode),
   );
@@ -375,9 +394,9 @@ function EvaluationCriteriaManageView({
             type="button"
             variant="outline"
             onClick={onExit}
-            className="h-10"
+            className="h-10 border-[#002b6b]/35 text-[#002b6b] bg-white hover:bg-[#002b6b]/5 hover:border-[#002b6b]/60 hover:text-[#002b6b] transition-all shadow-xs"
           >
-            <ArrowLeft aria-hidden="true" /> Quay lại danh sách
+            <ArrowLeft aria-hidden="true" className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1" /> Quay lại danh sách
           </Button>
         ) : selectedRuleSet ? (
           <Button
@@ -594,6 +613,19 @@ function EvaluationCriteriaManageView({
             });
           }}
         />
+      ) : null}
+      {isScrollable && onExit ? (
+        <div className="mt-8 flex justify-end border-t border-[#e0e3e6]/60 pt-6">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onExit}
+            className="h-10 border-[#002b6b]/35 text-[#002b6b] bg-white hover:bg-[#002b6b]/5 hover:border-[#002b6b]/60 hover:text-[#002b6b] transition-all shadow-xs"
+          >
+            <ArrowLeft aria-hidden="true" className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1" />
+            Quay lại danh sách
+          </Button>
+        </div>
       ) : null}
     </Page>
   );
@@ -3298,6 +3330,24 @@ function EvaluationCriteriaCreateView({
   onCancel: () => void;
   onCreated: (ruleSet: ScoringRuleSet) => Promise<void>;
 }) {
+  const [isScrollable, setIsScrollable] = useState(false);
+  useEffect(() => {
+    const checkScrollable = () => {
+      setIsScrollable(
+        document.documentElement.scrollHeight >
+          document.documentElement.clientHeight + 100,
+      );
+    };
+    checkScrollable();
+    window.addEventListener("resize", checkScrollable);
+    const observer = new MutationObserver(checkScrollable);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      window.removeEventListener("resize", checkScrollable);
+      observer.disconnect();
+    };
+  }, []);
+
   return (
     <Page>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -3317,13 +3367,26 @@ function EvaluationCriteriaCreateView({
           type="button"
           variant="outline"
           onClick={onCancel}
-          className="h-10"
+          className="h-10 border-[#002b6b]/35 text-[#002b6b] bg-white hover:bg-[#002b6b]/5 hover:border-[#002b6b]/60 hover:text-[#002b6b] transition-all shadow-xs"
         >
-          <ArrowLeft aria-hidden="true" />
+          <ArrowLeft aria-hidden="true" className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1" />
           Quay lại danh sách
         </Button>
       </div>
       <RuleSetSetup onCancel={onCancel} onCreated={onCreated} />
+      {isScrollable ? (
+        <div className="mt-8 flex justify-end border-t border-[#e0e3e6]/60 pt-6">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onCancel}
+            className="h-10 border-[#002b6b]/35 text-[#002b6b] bg-white hover:bg-[#002b6b]/5 hover:border-[#002b6b]/60 hover:text-[#002b6b] transition-all shadow-xs"
+          >
+            <ArrowLeft aria-hidden="true" className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1" />
+            Quay lại danh sách
+          </Button>
+        </div>
+      ) : null}
     </Page>
   );
 }

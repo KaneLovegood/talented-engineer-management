@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  ArrowLeft,
   Check,
   Clock3,
   LoaderCircle,
@@ -314,7 +315,14 @@ export function StudentApplicationStepper({
       </div>
 
       <footer className="mt-5 flex flex-col gap-3 border-t border-[#e0e3e6] pt-4 sm:flex-row sm:items-center">
-        <Button type="button" variant="outline" disabled={step === 1} onClick={() => dispatch({ step: step - 1, type: "step" })}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={step === 1}
+          onClick={() => dispatch({ step: step - 1, type: "step" })}
+          className="border-[#002b6b]/35 text-[#002b6b] bg-white hover:bg-[#002b6b]/5 hover:border-[#002b6b]/60 hover:text-[#002b6b] transition-all"
+        >
+          <ArrowLeft aria-hidden="true" className="mr-1.5 size-4 transition-transform duration-200 group-hover/button:-translate-x-1" />
           Quay lại
         </Button>
         {!readOnly && (
