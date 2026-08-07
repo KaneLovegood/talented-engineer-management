@@ -384,8 +384,9 @@ export class ScoringService {
     const version = await this.requireEditableVersion(user, versionId);
     const definition = this.requireCriterionDefinition(dto);
     await this.assertCriterionTypeAvailable(versionId, definition.code);
-    this.validator.validateCriterion(dto);
-    this.validateRulesForDefinition(dto, definition);
+    const normalizedDto = this.normalizeCriterionForDefinition(dto, definition);
+    this.validator.validateCriterion(normalizedDto);
+    this.validateRulesForDefinition(normalizedDto, definition);
     const criterionId = uuidv7();
     const session = await this.connection.startSession();
     try {
@@ -394,11 +395,11 @@ export class ScoringService {
           [{
             _id: criterionId,
             scoringRuleSetVersionId: versionId,
-            ...this.criterionFields(dto, definition),
+            ...this.criterionFields(normalizedDto, definition),
           }],
           { session },
         );
-        await this.insertRules(criterionId, dto, session);
+        await this.insertRules(criterionId, normalizedDto, session);
         await this.touchVersion(version._id, session);
         await this.createAudit(
           user,
@@ -561,18 +562,19 @@ export class ScoringService {
         criterionId,
       );
     }
-    this.validator.validateCriterion(dto);
-    if (definition) this.validateRulesForDefinition(dto, definition);
+    const normalizedDto = this.normalizeCriterionForDefinition(dto, definition);
+    this.validator.validateCriterion(normalizedDto);
+    if (definition) this.validateRulesForDefinition(normalizedDto, definition);
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
         await this.criterionModel.updateOne(
           { _id: criterionId },
-          { $set: this.criterionFields(dto, definition) },
+          { $set: this.criterionFields(normalizedDto, definition) },
           { session },
         );
         await this.ruleModel.deleteMany({ evaluationCriterionId: criterionId }, { session });
-        await this.insertRules(criterionId, dto, session);
+        await this.insertRules(criterionId, normalizedDto, session);
         await this.touchVersion(criterion.scoringRuleSetVersionId, session);
         await this.createAudit(
           user,
@@ -808,6 +810,10 @@ export class ScoringService {
       this.validateProfessionalTrainingConfig(dto.professionalTrainingConfig);
       return;
     }
+    if (definition.code === 'SCIENTIFIC_PUBLICATION') {
+      this.validateScientificPublicationConfig(dto);
+      return;
+    }
     if (dto.gpaConfig) {
       throw new BadRequestException('Cấu hình tăng GPA chỉ áp dụng cho loại tiêu chí GPA.');
     }
@@ -896,6 +902,72 @@ export class ScoringService {
       dto.additionalBonusDurationHours! <= dto.minimumDurationHours
     ) {
       throw new BadRequestException('Số giờ thưởng thêm phải lớn hơn số giờ tối thiểu.');
+    }
+  }
+
+  private normalizeCriterionForDefinition(
+    dto: CriterionDto,
+    definition?: CriterionTypeDefinition,
+  ): CriterionDto {
+    if (definition?.code !== 'SCIENTIFIC_PUBLICATION') return dto;
+
+    const maximumBaseScore = Math.max(
+      0,
+      ...dto.rules
+        .filter((rule) => rule.metricCode.trim().toUpperCase() === 'PUBLICATION_TYPE_STATUS')
+        .map((rule) => Number.isFinite(rule.convertedScore) ? rule.convertedScore : 0),
+    );
+    const maximumAuthorRoleScore = Math.max(
+      0,
+      ...dto.rules
+        .filter((rule) => rule.metricCode.trim().toUpperCase() === 'AUTHOR_ROLE')
+        .map((rule) => Number.isFinite(rule.convertedScore) ? rule.convertedScore : 0),
+    );
+
+    return {
+      ...dto,
+      maxScore: Number((maximumBaseScore + maximumAuthorRoleScore).toFixed(4)),
+      fallbackScore: 0,
+    };
+  }
+
+  private validateScientificPublicationConfig(dto: CriterionDto): void {
+    const baseRules = dto.rules.filter(
+      (rule) => rule.metricCode.trim().toUpperCase() === 'PUBLICATION_TYPE_STATUS',
+    );
+    const authorRoleRules = dto.rules.filter(
+      (rule) => rule.metricCode.trim().toUpperCase() === 'AUTHOR_ROLE',
+    );
+    if (!baseRules.length) {
+      throw new BadRequestException('Vui lòng cấu hình ít nhất một mức điểm theo loại và trạng thái công bố.');
+    }
+    if (!authorRoleRules.length) {
+      throw new BadRequestException('Vui lòng cấu hình ít nhất một mức điểm cộng theo vai trò tác giả.');
+    }
+
+    for (const [index, rule] of baseRules.entries()) {
+      if (rule.ruleType !== 'CATEGORY_MATCH') {
+        throw new BadRequestException(`Mức công bố ${index + 1} phải dùng cách so khớp danh mục.`);
+      }
+      try {
+        const [publicationType, publicationStatus] = JSON.parse(rule.categoryValue ?? '');
+        if (
+          !Array.isArray([publicationType, publicationStatus]) ||
+          typeof publicationType !== 'string' ||
+          !publicationType.trim() ||
+          typeof publicationStatus !== 'string' ||
+          !publicationStatus.trim()
+        ) {
+          throw new Error('invalid publication rule');
+        }
+      } catch {
+        throw new BadRequestException(`Mức công bố ${index + 1} chưa có loại hoặc trạng thái hợp lệ.`);
+      }
+    }
+    for (const [index, rule] of authorRoleRules.entries()) {
+      if (rule.ruleType !== 'CATEGORY_MATCH' || !rule.categoryValue?.trim()) {
+        throw new BadRequestException(`Mức vai trò tác giả ${index + 1} chưa hợp lệ.`);
+      }
     }
   }
 

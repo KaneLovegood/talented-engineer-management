@@ -86,11 +86,12 @@ export const CRITERION_CATALOG: CriterionCategoryDefinition[] = [
         code: 'SCIENTIFIC_PUBLICATION',
         categoryCode: 'PERSONAL_ACHIEVEMENT',
         label: 'Bài báo khoa học',
-        description: 'Cấu hình loại hoặc cấp công bố khoa học và điểm quy đổi.',
-        allowedRuleTypes: ['CATEGORY_MATCH', 'EXACT_VALUE'],
+        description: 'Cấu hình điểm cơ bản theo loại và trạng thái công bố, sau đó cộng điểm theo vai trò tác giả.',
+        allowedRuleTypes: ['CATEGORY_MATCH'],
         defaultRuleType: 'CATEGORY_MATCH',
         metrics: [
-          { code: 'PUBLICATION_TYPE', label: 'Loại công bố', valueHint: 'Ví dụ: hội nghị, tạp chí', allowedRuleTypes: ['CATEGORY_MATCH', 'EXACT_VALUE'], defaultRuleType: 'CATEGORY_MATCH' },
+          { code: 'PUBLICATION_TYPE_STATUS', label: 'Loại và trạng thái công bố', valueHint: 'Loại công bố và trạng thái', allowedRuleTypes: ['CATEGORY_MATCH'], defaultRuleType: 'CATEGORY_MATCH' },
+          { code: 'AUTHOR_ROLE', label: 'Vai trò tác giả', valueHint: 'Ví dụ: tác giả thứ nhất', allowedRuleTypes: ['CATEGORY_MATCH'], defaultRuleType: 'CATEGORY_MATCH' },
         ],
       },
       {

@@ -82,6 +82,12 @@ import {
   EXTRACURRICULAR_ACTIVITIES,
 } from "@/features/scoring/components/criterion-form/extracurricular-activity-configuration";
 import {
+  ScientificPublicationConfiguration,
+  getPublicationAuthorRoleRows,
+  getPublicationBaseRows,
+  validateScientificPublicationConfig,
+} from "@/features/scoring/components/criterion-form/scientific-publication-configuration";
+import {
   criterionCatalogQueryOptions,
   criteriaQueryOptions,
   ruleSetsQueryOptions,
@@ -671,6 +677,10 @@ type InlineExtracurricularActivityDraft = {
   value: CriterionInput;
 };
 
+type InlineScientificPublicationDraft = {
+  value: CriterionInput;
+};
+
 
 type ConductScoreDisplayConfig = {
   additionalBonus: number | null;
@@ -771,6 +781,41 @@ function getInlineExtracurricularActivityDraft(
     criterion.criterionTypeCode === "EXTRACURRICULAR_ACTIVITY" ||
     criterion.code === "EXTRACURRICULAR_ACTIVITY";
   if (!isExtracurricularActivity) return null;
+
+  return {
+    value: {
+      categoryCode: criterion.categoryCode ?? undefined,
+      criterionTypeCode: criterion.criterionTypeCode ?? undefined,
+      code: criterion.code,
+      name: criterion.name,
+      description: criterion.description,
+      maxScore: criterion.maxScore,
+      weight: criterion.weight,
+      fallbackScore: criterion.fallbackScore,
+      rules: criterion.rules.map((rule) => ({
+        ruleType: rule.ruleType,
+        metricCode: rule.metricCode,
+        minValue: rule.minValue ?? undefined,
+        minInclusive: rule.minInclusive ?? undefined,
+        maxValue: rule.maxValue ?? undefined,
+        maxInclusive: rule.maxInclusive ?? undefined,
+        categoryValue: rule.categoryValue ?? undefined,
+        convertedScore: rule.convertedScore,
+      })),
+    },
+  };
+}
+
+function getInlineScientificPublicationDraft(
+  criterion: EvaluationCriterion,
+): InlineScientificPublicationDraft | null {
+  const isScientificPub =
+    criterion.criterionTypeCode === "SCIENTIFIC_PUBLICATION" ||
+    criterion.code === "SCIENTIFIC_PUBLICATION" ||
+    criterion.rules.some(
+      (r) => r.metricCode === "PUBLICATION_TYPE_STATUS" || r.metricCode === "AUTHOR_ROLE",
+    );
+  if (!isScientificPub) return null;
 
   return {
     value: {
@@ -922,6 +967,9 @@ function CriterionConfigurationCard({
   const [extracurricularActivityDraft, setExtracurricularActivityDraft] = useState<InlineExtracurricularActivityDraft | null>(() =>
     getInlineExtracurricularActivityDraft(criterion),
   );
+  const [scientificPublicationDraft, setScientificPublicationDraft] = useState<InlineScientificPublicationDraft | null>(() =>
+    getInlineScientificPublicationDraft(criterion),
+  );
   const [inlineError, setInlineError] = useState<string | null>(null);
   const normalizedName = criterion.name.trim().toLocaleLowerCase();
   const normalizedTypeLabel = criterionTypeLabel?.trim().toLocaleLowerCase();
@@ -937,19 +985,25 @@ function CriterionConfigurationCard({
   const isExtracurricularActivity =
     criterion.criterionTypeCode === "EXTRACURRICULAR_ACTIVITY" ||
     criterion.code === "EXTRACURRICULAR_ACTIVITY";
+  const isScientificPublication =
+    criterion.criterionTypeCode === "SCIENTIFIC_PUBLICATION" ||
+    criterion.code === "SCIENTIFIC_PUBLICATION" ||
+    criterion.rules.some((r) => r.metricCode === "PUBLICATION_TYPE_STATUS" || r.metricCode === "AUTHOR_ROLE");
   const isInlineGpaEditing = isEditing && Boolean(criterion.gpaConfig);
   const isInlineConductEditing = isEditing && Boolean(conductScoreConfig);
   const isInlineCreditEditing = isEditing && Boolean(criterion.creditConfig);
   const isInlineProfessionalTrainingEditing = isEditing && Boolean(professionalTrainingConfig);
   const isInlineCompetitionAwardEditing = isEditing && isCompetitionAward;
   const isInlineExtracurricularActivityEditing = isEditing && isExtracurricularActivity;
+  const isInlineScientificPublicationEditing = isEditing && isScientificPublication;
   const isInlineEditing =
     isInlineGpaEditing ||
     isInlineConductEditing ||
     isInlineCreditEditing ||
     isInlineProfessionalTrainingEditing ||
     isInlineCompetitionAwardEditing ||
-    isInlineExtracurricularActivityEditing;
+    isInlineExtracurricularActivityEditing ||
+    isInlineScientificPublicationEditing;
 
   useEffect(() => {
     if (isInlineEditing) {
@@ -959,9 +1013,10 @@ function CriterionConfigurationCard({
       if (isInlineProfessionalTrainingEditing) setProfessionalTrainingDraft(getInlineProfessionalTrainingDraft(criterion));
       if (isInlineCompetitionAwardEditing) setCompetitionAwardDraft(getInlineCompetitionAwardDraft(criterion));
       if (isInlineExtracurricularActivityEditing) setExtracurricularActivityDraft(getInlineExtracurricularActivityDraft(criterion));
+      if (isInlineScientificPublicationEditing) setScientificPublicationDraft(getInlineScientificPublicationDraft(criterion));
       setInlineError(null);
     }
-  }, [criterion, isInlineConductEditing, isInlineCreditEditing, isInlineEditing, isInlineGpaEditing, isInlineProfessionalTrainingEditing, isInlineCompetitionAwardEditing, isInlineExtracurricularActivityEditing]);
+  }, [criterion, isInlineConductEditing, isInlineCreditEditing, isInlineEditing, isInlineGpaEditing, isInlineProfessionalTrainingEditing, isInlineCompetitionAwardEditing, isInlineExtracurricularActivityEditing, isInlineScientificPublicationEditing]);
 
   function updateGpaDraft(patch: Partial<InlineGpaDraft["config"]>) {
     setGpaDraft((current) =>
@@ -1265,9 +1320,30 @@ function CriterionConfigurationCard({
     }
   }
 
+  async function saveInlineScientificPublication() {
+    if (!scientificPublicationDraft) return;
+    const { value: draftValue } = scientificPublicationDraft;
+
+    const validationIssues = validateScientificPublicationConfig(draftValue);
+    if (validationIssues.length > 0) {
+      setInlineError(validationIssues[0]);
+      return;
+    }
+
+    setInlineError(null);
+    try {
+      await onSave(
+        draftValue,
+        criterion.id,
+      );
+    } catch (error) {
+      setInlineError(error instanceof Error ? error.message : "Không thể lưu tiêu chí.");
+    }
+  }
+
   if (
     isEditing &&
-    !criterion.gpaConfig && !conductScoreConfig && !criterion.creditConfig && !professionalTrainingConfig && !isCompetitionAward && !isExtracurricularActivity
+    !criterion.gpaConfig && !conductScoreConfig && !criterion.creditConfig && !professionalTrainingConfig && !isCompetitionAward && !isExtracurricularActivity && !isScientificPublication
   ) {
     return (
       <article aria-label={`Đang chỉnh sửa ${criterion.name}`}>
@@ -1297,7 +1373,9 @@ function CriterionConfigurationCard({
             ? competitionAwardDraft?.value.weight
             : isInlineExtracurricularActivityEditing
               ? extracurricularActivityDraft?.value.weight
-              : undefined;
+              : isInlineScientificPublicationEditing
+                ? scientificPublicationDraft?.value.weight
+                : undefined;
 
   return (
     <article className="overflow-hidden rounded-xl border border-[#c4c6d2] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
@@ -1337,6 +1415,8 @@ function CriterionConfigurationCard({
                       setCompetitionAwardDraft((current) => current ? { ...current, value: { ...current.value, weight } } : current);
                     } else if (isInlineExtracurricularActivityEditing) {
                       setExtracurricularActivityDraft((current) => current ? { ...current, value: { ...current.value, weight } } : current);
+                    } else if (isInlineScientificPublicationEditing) {
+                      setScientificPublicationDraft((current) => current ? { ...current, value: { ...current.value, weight } } : current);
                     }
                   }}
                   className="h-5 w-10 border-0 bg-transparent p-0 text-center text-[11px] font-semibold outline-none focus:ring-0"
@@ -1394,7 +1474,9 @@ function CriterionConfigurationCard({
                             ? saveInlineProfessionalTraining()
                             : isInlineCompetitionAwardEditing
                               ? saveInlineCompetitionAward()
-                              : saveInlineExtracurricularActivity())
+                              : isInlineExtracurricularActivityEditing
+                                ? saveInlineExtracurricularActivity()
+                                : saveInlineScientificPublication())
                   }
                   className="h-9 bg-[#002b6b] px-3 text-white hover:bg-[#1a428a]"
                 >
@@ -1453,6 +1535,9 @@ function CriterionConfigurationCard({
           extracurricularActivityDraft={
             isInlineExtracurricularActivityEditing ? extracurricularActivityDraft : null
           }
+          scientificPublicationDraft={
+            isInlineScientificPublicationEditing ? scientificPublicationDraft : null
+          }
           inlineError={inlineError}
           onConductChange={updateConductDraft}
           onCreditChange={updateCreditDraft}
@@ -1460,6 +1545,7 @@ function CriterionConfigurationCard({
           onProfessionalTrainingChange={updateProfessionalTrainingDraft}
           onCompetitionAwardChange={(val) => setCompetitionAwardDraft({ value: val })}
           onExtracurricularActivityChange={(val) => setExtracurricularActivityDraft({ value: val })}
+          onScientificPublicationChange={(val) => setScientificPublicationDraft({ value: val })}
         />
       </div>
     </article>
@@ -1467,35 +1553,39 @@ function CriterionConfigurationCard({
 }
 
 function CriterionConfigurationDetails({
-  criterion,
+  competitionAwardDraft,
   conductDraft,
   creditDraft,
-  gpaDraft,
-  professionalTrainingDraft,
-  competitionAwardDraft,
+  criterion,
   extracurricularActivityDraft,
+  gpaDraft,
   inlineError,
+  onCompetitionAwardChange,
   onConductChange,
   onCreditChange,
+  onExtracurricularActivityChange,
   onGpaChange,
   onProfessionalTrainingChange,
-  onCompetitionAwardChange,
-  onExtracurricularActivityChange,
+  onScientificPublicationChange,
+  professionalTrainingDraft,
+  scientificPublicationDraft,
 }: {
-  criterion: EvaluationCriterion;
+  competitionAwardDraft: InlineCompetitionAwardDraft | null;
   conductDraft: InlineConductScoreDraft | null;
   creditDraft: InlineCreditDraft | null;
+  criterion: EvaluationCriterion;
+  extracurricularActivityDraft: InlineExtracurricularActivityDraft | null;
   gpaDraft: InlineGpaDraft | null;
-  professionalTrainingDraft: InlineProfessionalTrainingDraft | null;
-  competitionAwardDraft: InlineCompetitionAwardDraft | null;
   inlineError: string | null;
+  onCompetitionAwardChange: (val: CriterionInput) => void;
   onConductChange: (patch: Partial<InlineConductScoreDraft["config"]>) => void;
   onCreditChange: (patch: Partial<CreditRegulationConfig>) => void;
+  onExtracurricularActivityChange: (val: CriterionInput) => void;
   onGpaChange: (patch: Partial<GpaIncrementConfig>) => void;
   onProfessionalTrainingChange: (patch: Partial<ProfessionalTrainingConfig>) => void;
-  onCompetitionAwardChange: (val: CriterionInput) => void;
-  onExtracurricularActivityChange: (val: CriterionInput) => void;
-  extracurricularActivityDraft: InlineExtracurricularActivityDraft | null;
+  onScientificPublicationChange: (val: CriterionInput) => void;
+  professionalTrainingDraft: InlineProfessionalTrainingDraft | null;
+  scientificPublicationDraft: InlineScientificPublicationDraft | null;
 }) {
   const conductScoreConfig = getConductScoreDisplayConfig(criterion);
   const professionalTrainingConfig = getProfessionalTrainingDisplayConfig(criterion);
@@ -1507,6 +1597,22 @@ function CriterionConfigurationDetails({
   const isExtracurricularActivity =
     criterion.criterionTypeCode === "EXTRACURRICULAR_ACTIVITY" ||
     criterion.code === "EXTRACURRICULAR_ACTIVITY";
+
+  const isScientificPublication =
+    criterion.criterionTypeCode === "SCIENTIFIC_PUBLICATION" ||
+    criterion.code === "SCIENTIFIC_PUBLICATION" ||
+    criterion.rules.some((r) => r.metricCode === "PUBLICATION_TYPE_STATUS" || r.metricCode === "AUTHOR_ROLE");
+
+  if (isScientificPublication) {
+    return (
+      <ScientificPublicationDetails
+        criterion={criterion}
+        draftValue={scientificPublicationDraft?.value ?? null}
+        onChange={onScientificPublicationChange}
+        inlineError={inlineError}
+      />
+    );
+  }
 
   if (isExtracurricularActivity) {
     return (
@@ -4157,6 +4263,163 @@ function ExtracurricularActivityDetails({
             </span>
           </div>
         </div>
+      </div>
+
+      {inlineError ? (
+        <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">{inlineError}</p>
+      ) : null}
+    </section>
+  );
+}
+
+function ScientificPublicationDetails({
+  criterion,
+  draftValue,
+  inlineError,
+  onChange,
+}: {
+  criterion: EvaluationCriterion;
+  draftValue: CriterionInput | null;
+  inlineError: string | null;
+  onChange: (value: CriterionInput) => void;
+}) {
+  const isEditing = Boolean(draftValue);
+  const rules = draftValue ? draftValue.rules : criterion.rules;
+  const weight = draftValue ? draftValue.weight : criterion.weight;
+
+  const baseRows = getPublicationBaseRows(rules as any[]);
+  const authorRoleRows = getPublicationAuthorRoleRows(rules as any[]);
+
+  const maxBase = Math.max(0, ...baseRows.map((r) => (Number.isFinite(r.score) ? r.score : 0)));
+  const maxRole = Math.max(0, ...authorRoleRows.map((r) => (Number.isFinite(r.score) ? r.score : 0)));
+  const calculatedMax = maxBase + maxRole;
+
+  if (isEditing && draftValue) {
+    return (
+      <ScientificPublicationConfiguration
+        value={draftValue}
+        onChange={onChange}
+      />
+    );
+  }
+
+  return (
+    <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
+      <div>
+        <h4 className="text-sm font-semibold text-[#191c1e] flex items-center gap-2 mb-2">
+          <BookOpenCheck className="size-4 text-[#002b6b]" />
+          Giới hạn và cách tổng hợp điểm bài báo
+        </h4>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <ConfigurationField
+            label="Điểm quy đổi tối đa"
+            value={`${criterion.maxScore || calculatedMax} điểm`}
+          />
+          <ConfigurationField
+            label="Hệ số trọng số"
+            value={weight || 1}
+          />
+          <ConfigurationField
+            label="Điểm khi không khớp quy tắc"
+            value={`${criterion.fallbackScore || 0} điểm`}
+          />
+        </dl>
+      </div>
+
+      {/* A. Điểm cơ bản theo loại & trạng thái công bố */}
+      <div className="rounded-xl border border-[#cbd5e1] bg-white p-4 space-y-3 shadow-xs">
+        <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2">
+          <h5 className="text-xs font-bold text-[#002b6b] uppercase tracking-wide flex items-center gap-1.5">
+            <BookOpen className="size-4 text-[#002b6b]" />
+            A. Điểm cơ bản theo loại & trạng thái công bố ({baseRows.length} quy tắc)
+          </h5>
+        </div>
+
+        {baseRows.length === 0 ? (
+          <p className="text-xs text-[#94a3b8] italic">Chưa có quy tắc điểm cơ bản nào được cấu hình.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#f8fafc] text-[#475467] font-semibold border-b border-[#e2e8f0]">
+                <tr>
+                  <th className="py-2.5 px-3">Loại công bố</th>
+                  <th className="py-2.5 px-3">Trạng thái công bố</th>
+                  <th className="py-2.5 px-3 text-right">Điểm cơ bản</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f1f5f9]">
+                {baseRows.map((row, idx) => (
+                  <tr key={idx} className="hover:bg-[#f8fafc] transition-colors">
+                    <td className="py-2.5 px-3 font-medium text-[#1e293b]">
+                      {row.publicationType || <span className="italic text-gray-400">(Trống)</span>}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <span className="inline-flex items-center rounded-md bg-[#eef2ff] px-2.5 py-0.5 text-[11px] font-medium text-[#3538cd] border border-[#c7d2fe]">
+                        {row.publicationStatus || <span className="italic text-gray-400">(Trống)</span>}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-bold text-[#002b6b]">
+                      {row.score ?? 0}đ
+                      {Number.isFinite(weight) && weight !== 1 ? (
+                        <span className="text-[10px] font-normal text-[#64748b] ml-1">
+                          (×{weight} = {(row.score ?? 0) * weight}đ)
+                        </span>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* B. Điểm cộng theo vai trò tác giả */}
+      <div className="rounded-xl border border-[#cbd5e1] bg-white p-4 space-y-3 shadow-xs">
+        <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2">
+          <h5 className="text-xs font-bold text-[#002b6b] uppercase tracking-wide flex items-center gap-1.5">
+            <Users className="size-4 text-[#002b6b]" />
+            B. Điểm cộng theo vai trò tác giả ({authorRoleRows.length} quy tắc)
+          </h5>
+        </div>
+
+        {authorRoleRows.length === 0 ? (
+          <p className="text-xs text-[#94a3b8] italic">Chưa có quy tắc điểm cộng vai trò tác giả nào.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#f8fafc] text-[#475467] font-semibold border-b border-[#e2e8f0]">
+                <tr>
+                  <th className="py-2.5 px-3">Vai trò tác giả</th>
+                  <th className="py-2.5 px-3 text-right">Điểm cộng thêm</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f1f5f9]">
+                {authorRoleRows.map((row, idx) => (
+                  <tr key={idx} className="hover:bg-[#f8fafc] transition-colors">
+                    <td className="py-2.5 px-3 font-medium text-[#1e293b]">
+                      {row.authorRole || <span className="italic text-gray-400">(Trống)</span>}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-bold text-[#002b6b]">
+                      +{row.score ?? 0}đ
+                      {Number.isFinite(weight) && weight !== 1 ? (
+                        <span className="text-[10px] font-normal text-[#64748b] ml-1">
+                          (×{weight} = +{(row.score ?? 0) * weight}đ)
+                        </span>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] p-3 text-xs text-[#173a75] leading-relaxed">
+        <strong>Tổng hợp điểm bài báo: </strong>
+        Điểm = [Điểm cơ bản theo loại công bố & trạng thái] + [Điểm cộng vai trò tác giả].
+        {weight && weight !== 1 ? ` Điểm cuối cùng = Tổng điểm x Trọng số (${weight}).` : ""}
       </div>
 
       {inlineError ? (
