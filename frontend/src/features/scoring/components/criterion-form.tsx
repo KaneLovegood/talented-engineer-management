@@ -38,6 +38,10 @@ import {
   validateProfessionalTrainingConfig,
 } from "@/features/scoring/components/criterion-form/professional-development-configuration";
 import {
+  ExtracurricularActivityConfiguration,
+  validateExtracurricularConfig,
+} from "@/features/scoring/components/criterion-form/extracurricular-activity-configuration";
+import {
   RulePreview,
   RuleRow,
   emptyRule,
@@ -138,6 +142,7 @@ export function CriterionForm({
   const isCreditRegulationCriterion = selectedType?.code === "CREDIT_REGULATION";
   const isProfessionalTrainingCriterion = selectedType?.code === "PROFESSIONAL_TRAINING";
   const isCompetitionAwardCriterion = selectedType?.code === "COMPETITION_AWARD";
+  const isExtracurricularActivityCriterion = selectedType?.code === "EXTRACURRICULAR_ACTIVITY";
   const gpaCalculation = useMemo(
     () => calculateGpaConfig(value.gpaConfig),
     [value.gpaConfig],
@@ -192,8 +197,13 @@ export function CriterionForm({
         validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
       });
     }
+    if (isExtracurricularActivityCriterion) {
+      validateExtracurricularConfig(value).forEach((message) => {
+        validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
+      });
+    }
     return validationIssues;
-  }, [criterionForValidation, gpaCalculation, isConductScoreCriterion, isCreditRegulationCriterion, isGpaCriterion, isProfessionalTrainingCriterion, isCompetitionAwardCriterion, value]);
+  }, [criterionForValidation, gpaCalculation, isConductScoreCriterion, isCreditRegulationCriterion, isGpaCriterion, isProfessionalTrainingCriterion, isCompetitionAwardCriterion, isExtracurricularActivityCriterion, value]);
   const usedTypeCodes = useMemo(
     () => new Set(
       existingCriteria
@@ -246,10 +256,10 @@ export function CriterionForm({
       criterionTypeCode: definition.code,
       code: definition.code,
       name: definition.label,
-      maxScore: definition.code === "GPA" || definition.code === "CONDUCT_SCORE" || definition.code === "CREDIT_REGULATION" || definition.code === "PROFESSIONAL_TRAINING"
+      maxScore: definition.code === "GPA" || definition.code === "CONDUCT_SCORE" || definition.code === "CREDIT_REGULATION" || definition.code === "PROFESSIONAL_TRAINING" || definition.code === "EXTRACURRICULAR_ACTIVITY"
         ? Number.NaN
         : current.maxScore,
-      fallbackScore: definition.code === "GPA" || definition.code === "CONDUCT_SCORE" || definition.code === "CREDIT_REGULATION" || definition.code === "PROFESSIONAL_TRAINING"
+      fallbackScore: definition.code === "GPA" || definition.code === "CONDUCT_SCORE" || definition.code === "CREDIT_REGULATION" || definition.code === "PROFESSIONAL_TRAINING" || definition.code === "EXTRACURRICULAR_ACTIVITY"
         ? 0
         : current.fallbackScore,
       gpaConfig: definition.code === "GPA" ? emptyGpaConfig() : undefined,
@@ -259,7 +269,7 @@ export function CriterionForm({
         ? []
         : definition.code === "CONDUCT_SCORE"
           ? [emptyRule("CONDUCT_SCORE")]
-          : definition.code === "CREDIT_REGULATION" || definition.code === "PROFESSIONAL_TRAINING" || definition.code === "COMPETITION_AWARD"
+          : definition.code === "CREDIT_REGULATION" || definition.code === "PROFESSIONAL_TRAINING" || definition.code === "COMPETITION_AWARD" || definition.code === "EXTRACURRICULAR_ACTIVITY"
             ? []
         : [emptyRule(firstMetric?.code ?? "", firstMetric?.defaultRuleType ?? definition.defaultRuleType)],
     }));
@@ -287,7 +297,7 @@ export function CriterionForm({
       setSubmitError("Chưa có mã tiêu chí hợp lệ. Hãy nhập tên hoặc tạo lại mã.");
       return;
     }
-    if (submittedValue.criterionTypeCode !== "GPA" && submittedValue.criterionTypeCode !== "CREDIT_REGULATION" && submittedValue.criterionTypeCode !== "PROFESSIONAL_TRAINING" && submittedValue.rules.length === 0) {
+    if (submittedValue.criterionTypeCode !== "GPA" && submittedValue.criterionTypeCode !== "CREDIT_REGULATION" && submittedValue.criterionTypeCode !== "PROFESSIONAL_TRAINING" && submittedValue.criterionTypeCode !== "EXTRACURRICULAR_ACTIVITY" && submittedValue.rules.length === 0) {
       setSubmitError("Vui lòng thêm ít nhất một mức điểm quy đổi.");
       return;
     }
@@ -463,6 +473,8 @@ export function CriterionForm({
           <ProfessionalDevelopmentConfiguration value={value} onChange={setValue} />
         ) : isCompetitionAwardCriterion ? (
           <CompetitionAwardConfiguration value={value} onChange={setValue} />
+        ) : isExtracurricularActivityCriterion ? (
+          <ExtracurricularActivityConfiguration value={value} onChange={setValue} />
         ) : selectedType || (criterion && !criterion.criterionTypeCode) ? (
         <section
           aria-labelledby="criterion-score-title"
@@ -507,7 +519,7 @@ export function CriterionForm({
         </section>
         ) : null}
 
-        {!isGpaCriterion && !isConductScoreCriterion && !isCreditRegulationCriterion && !isProfessionalTrainingCriterion && !isCompetitionAwardCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
+        {!isGpaCriterion && !isConductScoreCriterion && !isCreditRegulationCriterion && !isProfessionalTrainingCriterion && !isCompetitionAwardCriterion && !isExtracurricularActivityCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
         <section
           aria-labelledby="criterion-rules-title"
           className="border-t border-[#e0e3e6] pt-5"
@@ -585,11 +597,11 @@ export function CriterionForm({
         </section>
         ) : null}
 
-        {!isGpaCriterion && !isConductScoreCriterion && !isProfessionalTrainingCriterion && !isCompetitionAwardCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
+        {!isGpaCriterion && !isConductScoreCriterion && !isProfessionalTrainingCriterion && !isCompetitionAwardCriterion && !isExtracurricularActivityCriterion && (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
           <RulePreview value={value} />
         ) : null}
 
-        {(isGpaCriterion || isConductScoreCriterion || isProfessionalTrainingCriterion || isCompetitionAwardCriterion) && showValidation && issues.length > 0 ? (
+        {(isGpaCriterion || isConductScoreCriterion || isProfessionalTrainingCriterion || isCompetitionAwardCriterion || isExtracurricularActivityCriterion) && showValidation && issues.length > 0 ? (
           <div
             role="alert"
             className="rounded-lg border border-[#ffb4ab] bg-[#fff8f7] p-3 text-[13px] text-[#93000a]"

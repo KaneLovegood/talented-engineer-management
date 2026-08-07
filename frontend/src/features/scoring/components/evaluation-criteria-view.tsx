@@ -24,6 +24,13 @@ import {
   Award,
   Medal,
   Trophy,
+  CheckSquare,
+  Square,
+  HeartHandshake,
+  Users,
+  BookOpen,
+  Dumbbell,
+  Activity,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -63,10 +70,17 @@ import { CriterionForm } from "@/features/scoring/components/criterion-form";
 import {
   AWARD_LEVELS,
   AWARD_RANKS,
+  getAwardRankIndex,
   validateCompetitionAwardConfig,
   getCompetitionAwardScores,
   withCompetitionAwardConfig,
 } from "@/features/scoring/components/criterion-form/competition-award-configuration";
+import {
+  validateExtracurricularConfig,
+  getExtracurricularScores,
+  withExtracurricularConfig,
+  EXTRACURRICULAR_ACTIVITIES,
+} from "@/features/scoring/components/criterion-form/extracurricular-activity-configuration";
 import {
   criterionCatalogQueryOptions,
   criteriaQueryOptions,
@@ -653,6 +667,10 @@ type InlineCompetitionAwardDraft = {
   value: CriterionInput;
 };
 
+type InlineExtracurricularActivityDraft = {
+  value: CriterionInput;
+};
+
 
 type ConductScoreDisplayConfig = {
   additionalBonus: number | null;
@@ -721,6 +739,38 @@ function getInlineCompetitionAwardDraft(
     criterion.criterionTypeCode === "COMPETITION_AWARD" ||
     criterion.code === "COMPETITION_AWARD";
   if (!isCompetitionAward) return null;
+
+  return {
+    value: {
+      categoryCode: criterion.categoryCode ?? undefined,
+      criterionTypeCode: criterion.criterionTypeCode ?? undefined,
+      code: criterion.code,
+      name: criterion.name,
+      description: criterion.description,
+      maxScore: criterion.maxScore,
+      weight: criterion.weight,
+      fallbackScore: criterion.fallbackScore,
+      rules: criterion.rules.map((rule) => ({
+        ruleType: rule.ruleType,
+        metricCode: rule.metricCode,
+        minValue: rule.minValue ?? undefined,
+        minInclusive: rule.minInclusive ?? undefined,
+        maxValue: rule.maxValue ?? undefined,
+        maxInclusive: rule.maxInclusive ?? undefined,
+        categoryValue: rule.categoryValue ?? undefined,
+        convertedScore: rule.convertedScore,
+      })),
+    },
+  };
+}
+
+function getInlineExtracurricularActivityDraft(
+  criterion: EvaluationCriterion,
+): InlineExtracurricularActivityDraft | null {
+  const isExtracurricularActivity =
+    criterion.criterionTypeCode === "EXTRACURRICULAR_ACTIVITY" ||
+    criterion.code === "EXTRACURRICULAR_ACTIVITY";
+  if (!isExtracurricularActivity) return null;
 
   return {
     value: {
@@ -869,6 +919,9 @@ function CriterionConfigurationCard({
   const [competitionAwardDraft, setCompetitionAwardDraft] = useState<InlineCompetitionAwardDraft | null>(() =>
     getInlineCompetitionAwardDraft(criterion),
   );
+  const [extracurricularActivityDraft, setExtracurricularActivityDraft] = useState<InlineExtracurricularActivityDraft | null>(() =>
+    getInlineExtracurricularActivityDraft(criterion),
+  );
   const [inlineError, setInlineError] = useState<string | null>(null);
   const normalizedName = criterion.name.trim().toLocaleLowerCase();
   const normalizedTypeLabel = criterionTypeLabel?.trim().toLocaleLowerCase();
@@ -881,17 +934,22 @@ function CriterionConfigurationCard({
   const isCompetitionAward =
     criterion.criterionTypeCode === "COMPETITION_AWARD" ||
     criterion.code === "COMPETITION_AWARD";
+  const isExtracurricularActivity =
+    criterion.criterionTypeCode === "EXTRACURRICULAR_ACTIVITY" ||
+    criterion.code === "EXTRACURRICULAR_ACTIVITY";
   const isInlineGpaEditing = isEditing && Boolean(criterion.gpaConfig);
   const isInlineConductEditing = isEditing && Boolean(conductScoreConfig);
   const isInlineCreditEditing = isEditing && Boolean(criterion.creditConfig);
   const isInlineProfessionalTrainingEditing = isEditing && Boolean(professionalTrainingConfig);
   const isInlineCompetitionAwardEditing = isEditing && isCompetitionAward;
+  const isInlineExtracurricularActivityEditing = isEditing && isExtracurricularActivity;
   const isInlineEditing =
     isInlineGpaEditing ||
     isInlineConductEditing ||
     isInlineCreditEditing ||
     isInlineProfessionalTrainingEditing ||
-    isInlineCompetitionAwardEditing;
+    isInlineCompetitionAwardEditing ||
+    isInlineExtracurricularActivityEditing;
 
   useEffect(() => {
     if (isInlineEditing) {
@@ -900,9 +958,10 @@ function CriterionConfigurationCard({
       if (isInlineCreditEditing) setCreditDraft(getInlineCreditDraft(criterion));
       if (isInlineProfessionalTrainingEditing) setProfessionalTrainingDraft(getInlineProfessionalTrainingDraft(criterion));
       if (isInlineCompetitionAwardEditing) setCompetitionAwardDraft(getInlineCompetitionAwardDraft(criterion));
+      if (isInlineExtracurricularActivityEditing) setExtracurricularActivityDraft(getInlineExtracurricularActivityDraft(criterion));
       setInlineError(null);
     }
-  }, [criterion, isInlineConductEditing, isInlineCreditEditing, isInlineEditing, isInlineGpaEditing, isInlineProfessionalTrainingEditing, isInlineCompetitionAwardEditing]);
+  }, [criterion, isInlineConductEditing, isInlineCreditEditing, isInlineEditing, isInlineGpaEditing, isInlineProfessionalTrainingEditing, isInlineCompetitionAwardEditing, isInlineExtracurricularActivityEditing]);
 
   function updateGpaDraft(patch: Partial<InlineGpaDraft["config"]>) {
     setGpaDraft((current) =>
@@ -1185,9 +1244,30 @@ function CriterionConfigurationCard({
     }
   }
 
+  async function saveInlineExtracurricularActivity() {
+    if (!extracurricularActivityDraft) return;
+    const { value: draftValue } = extracurricularActivityDraft;
+
+    const validationIssues = validateExtracurricularConfig(draftValue);
+    if (validationIssues.length > 0) {
+      setInlineError(validationIssues[0]);
+      return;
+    }
+
+    setInlineError(null);
+    try {
+      await onSave(
+        draftValue,
+        criterion.id,
+      );
+    } catch (error) {
+      setInlineError(error instanceof Error ? error.message : "Không thể lưu tiêu chí.");
+    }
+  }
+
   if (
     isEditing &&
-    !criterion.gpaConfig && !conductScoreConfig && !criterion.creditConfig && !professionalTrainingConfig && !isCompetitionAward
+    !criterion.gpaConfig && !conductScoreConfig && !criterion.creditConfig && !professionalTrainingConfig && !isCompetitionAward && !isExtracurricularActivity
   ) {
     return (
       <article aria-label={`Đang chỉnh sửa ${criterion.name}`}>
@@ -1215,7 +1295,9 @@ function CriterionConfigurationCard({
           ? professionalTrainingDraft?.weight
           : isInlineCompetitionAwardEditing
             ? competitionAwardDraft?.value.weight
-            : undefined;
+            : isInlineExtracurricularActivityEditing
+              ? extracurricularActivityDraft?.value.weight
+              : undefined;
 
   return (
     <article className="overflow-hidden rounded-xl border border-[#c4c6d2] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
@@ -1253,6 +1335,8 @@ function CriterionConfigurationCard({
                       setProfessionalTrainingDraft((current) => current ? { ...current, weight } : current);
                     } else if (isInlineCompetitionAwardEditing) {
                       setCompetitionAwardDraft((current) => current ? { ...current, value: { ...current.value, weight } } : current);
+                    } else if (isInlineExtracurricularActivityEditing) {
+                      setExtracurricularActivityDraft((current) => current ? { ...current, value: { ...current.value, weight } } : current);
                     }
                   }}
                   className="h-5 w-10 border-0 bg-transparent p-0 text-center text-[11px] font-semibold outline-none focus:ring-0"
@@ -1308,7 +1392,9 @@ function CriterionConfigurationCard({
                           ? saveInlineCredit()
                           : isInlineProfessionalTrainingEditing
                             ? saveInlineProfessionalTraining()
-                            : saveInlineCompetitionAward())
+                            : isInlineCompetitionAwardEditing
+                              ? saveInlineCompetitionAward()
+                              : saveInlineExtracurricularActivity())
                   }
                   className="h-9 bg-[#002b6b] px-3 text-white hover:bg-[#1a428a]"
                 >
@@ -1364,12 +1450,16 @@ function CriterionConfigurationCard({
           competitionAwardDraft={
             isInlineCompetitionAwardEditing ? competitionAwardDraft : null
           }
+          extracurricularActivityDraft={
+            isInlineExtracurricularActivityEditing ? extracurricularActivityDraft : null
+          }
           inlineError={inlineError}
           onConductChange={updateConductDraft}
           onCreditChange={updateCreditDraft}
           onGpaChange={updateGpaDraft}
           onProfessionalTrainingChange={updateProfessionalTrainingDraft}
           onCompetitionAwardChange={(val) => setCompetitionAwardDraft({ value: val })}
+          onExtracurricularActivityChange={(val) => setExtracurricularActivityDraft({ value: val })}
         />
       </div>
     </article>
@@ -1383,12 +1473,14 @@ function CriterionConfigurationDetails({
   gpaDraft,
   professionalTrainingDraft,
   competitionAwardDraft,
+  extracurricularActivityDraft,
   inlineError,
   onConductChange,
   onCreditChange,
   onGpaChange,
   onProfessionalTrainingChange,
   onCompetitionAwardChange,
+  onExtracurricularActivityChange,
 }: {
   criterion: EvaluationCriterion;
   conductDraft: InlineConductScoreDraft | null;
@@ -1402,6 +1494,8 @@ function CriterionConfigurationDetails({
   onGpaChange: (patch: Partial<GpaIncrementConfig>) => void;
   onProfessionalTrainingChange: (patch: Partial<ProfessionalTrainingConfig>) => void;
   onCompetitionAwardChange: (val: CriterionInput) => void;
+  onExtracurricularActivityChange: (val: CriterionInput) => void;
+  extracurricularActivityDraft: InlineExtracurricularActivityDraft | null;
 }) {
   const conductScoreConfig = getConductScoreDisplayConfig(criterion);
   const professionalTrainingConfig = getProfessionalTrainingDisplayConfig(criterion);
@@ -1409,6 +1503,21 @@ function CriterionConfigurationDetails({
   const isCompetitionAward =
     criterion.criterionTypeCode === "COMPETITION_AWARD" ||
     criterion.code === "COMPETITION_AWARD";
+
+  const isExtracurricularActivity =
+    criterion.criterionTypeCode === "EXTRACURRICULAR_ACTIVITY" ||
+    criterion.code === "EXTRACURRICULAR_ACTIVITY";
+
+  if (isExtracurricularActivity) {
+    return (
+      <ExtracurricularActivityDetails
+        criterion={criterion}
+        draftValue={extracurricularActivityDraft?.value ?? null}
+        onChange={onExtracurricularActivityChange}
+        inlineError={inlineError}
+      />
+    );
+  }
 
   if (isCompetitionAward) {
     return (
@@ -3657,19 +3766,31 @@ function CompetitionAwardDetails({
     return val.startsWith(prefix.toLowerCase()) || val.endsWith(suffix.toLowerCase());
   });
 
-  const prizeRules = filteredRules.filter((rule) => {
-    const matchingRank = AWARD_RANKS.find(
-      (r) => r.group === "PRIZE" && rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
-    );
-    return !!matchingRank;
-  });
+  const prizeRules = filteredRules
+    .filter((rule) => {
+      const matchingRank = AWARD_RANKS.find(
+        (r) => r.group === "PRIZE" && rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
+      );
+      return !!matchingRank;
+    })
+    .sort((a, b) => {
+      const rankDiff = getAwardRankIndex(a.categoryValue) - getAwardRankIndex(b.categoryValue);
+      if (rankDiff !== 0) return rankDiff;
+      return b.convertedScore - a.convertedScore;
+    });
 
-  const medalRules = filteredRules.filter((rule) => {
-    const matchingRank = AWARD_RANKS.find(
-      (r) => r.group === "MEDAL" && rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
-    );
-    return !!matchingRank;
-  });
+  const medalRules = filteredRules
+    .filter((rule) => {
+      const matchingRank = AWARD_RANKS.find(
+        (r) => r.group === "MEDAL" && rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
+      );
+      return !!matchingRank;
+    })
+    .sort((a, b) => {
+      const rankDiff = getAwardRankIndex(a.categoryValue) - getAwardRankIndex(b.categoryValue);
+      if (rankDiff !== 0) return rankDiff;
+      return b.convertedScore - a.convertedScore;
+    });
 
   const prizeRanks = AWARD_RANKS.filter((r) => r.group === "PRIZE");
   const medalRanks = AWARD_RANKS.filter((r) => r.group === "MEDAL");
@@ -3819,6 +3940,225 @@ function CompetitionAwardDetails({
           )}
         </div>
       </div>
+      {inlineError ? (
+        <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">{inlineError}</p>
+      ) : null}
+    </section>
+  );
+}
+
+function ExtracurricularActivityDetails({
+  criterion,
+  draftValue,
+  onChange,
+  inlineError,
+}: {
+  criterion: EvaluationCriterion;
+  draftValue: CriterionInput | null;
+  onChange: (value: CriterionInput) => void;
+  inlineError: string | null;
+}) {
+  const isEditing = !!draftValue;
+  const currentRules = draftValue ? draftValue.rules : criterion.rules;
+  const weight = draftValue ? draftValue.weight : criterion.weight;
+
+  const scores = getExtracurricularScores(currentRules as any[]);
+
+  const handleToggleActivity = (activityId: string, checked: boolean) => {
+    if (!onChange || !draftValue) return;
+    const nextScores = { ...scores };
+    if (checked) {
+      nextScores[activityId] = scores[activityId] ?? 5;
+    } else {
+      delete nextScores[activityId];
+    }
+
+    let newSum = 0;
+    Object.values(nextScores).forEach((val) => {
+      if (Number.isFinite(val)) newSum += val;
+    });
+
+    onChange(withExtracurricularConfig(draftValue, nextScores, draftValue.maxScore));
+  };
+
+  const handleScoreChange = (activityId: string, score: number) => {
+    if (!onChange || !draftValue) return;
+    const nextScores = {
+      ...scores,
+      [activityId]: score,
+    };
+    onChange(withExtracurricularConfig(draftValue, nextScores, draftValue.maxScore));
+  };
+
+  const handleMaxScoreChange = (val: number) => {
+    if (!onChange || !draftValue) return;
+    onChange(withExtracurricularConfig(draftValue, scores, val));
+  };
+
+  let currentSum = 0;
+  Object.values(scores).forEach((val) => {
+    if (Number.isFinite(val)) currentSum += val;
+  });
+
+  const isAllSelected = EXTRACURRICULAR_ACTIVITIES.every(
+    (activity) => scores[activity.id] !== undefined
+  );
+
+  const handleSelectAll = () => {
+    if (!onChange || !draftValue) return;
+    const nextScores: Record<string, number> = {};
+    if (!isAllSelected) {
+      EXTRACURRICULAR_ACTIVITIES.forEach((activity) => {
+        nextScores[activity.id] = scores[activity.id] ?? 5;
+      });
+    }
+
+    let newSum = 0;
+    Object.values(nextScores).forEach((val) => {
+      if (Number.isFinite(val)) newSum += val;
+    });
+
+    onChange(withExtracurricularConfig(draftValue, nextScores, draftValue.maxScore));
+  };
+
+  return (
+    <section aria-label="Chi tiết cấu hình ngoại khóa" className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#cbd5e1]/40 pb-3">
+        <div>
+          <h4 className="text-sm font-semibold text-[#191c1e] flex items-center gap-2">
+            <Activity className="size-4 text-emerald-500" />
+            Quy định hoạt động ngoại khóa
+          </h4>
+          <p className="text-xs text-[#747782] mt-0.5">
+            {isEditing
+              ? "Tick chọn các hoạt động ngoại khóa được chấp nhận và nhập điểm."
+              : "Danh sách hoạt động ngoại khóa được tính điểm quy đổi."}
+          </p>
+        </div>
+        {isEditing && (
+          <button
+            type="button"
+            onClick={handleSelectAll}
+            className="text-[11px] font-semibold text-[#395ca5] hover:text-[#002b6b] px-2.5 py-1.5 rounded-lg bg-[#f0f4fc] hover:bg-[#e1ecfa] transition-colors shrink-0 self-start sm:self-center"
+          >
+            {isAllSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}
+          </button>
+        )}
+      </div>
+
+      <div className="grid gap-3">
+        {EXTRACURRICULAR_ACTIVITIES.map((activity) => {
+          const isChecked = scores[activity.id] !== undefined;
+          const scoreVal = scores[activity.id] ?? Number.NaN;
+          const Icon = activity.icon;
+
+          if (!isEditing && !isChecked) return null;
+
+          return (
+            <div
+              key={activity.id}
+              className={`flex justify-between items-center rounded-lg bg-white px-3 py-2.5 border text-xs shadow-xs min-h-12 ${
+                isChecked ? "border-[#cbd5e1]" : "border-[#e2e8f0] opacity-60"
+              }`}
+            >
+              <div
+                className={`flex items-center gap-2.5 ${isEditing ? "cursor-pointer select-none" : ""}`}
+                onClick={() => isEditing && handleToggleActivity(activity.id, !isChecked)}
+              >
+                {isEditing && (
+                  <div className="shrink-0">
+                    {isChecked ? (
+                      <CheckSquare className="size-4 text-[#395ca5]" />
+                    ) : (
+                      <Square className="size-4 text-[#94a3b8]" />
+                    )}
+                  </div>
+                )}
+                <div className={`p-1.5 rounded-md ${isChecked ? "bg-[#f4f7ff] text-[#395ca5]" : "bg-[#f8fafc] text-[#64748b]"}`}>
+                  <Icon className="size-4" />
+                </div>
+                <div>
+                  <span className="font-semibold text-[#334155] block">{activity.label}</span>
+                  <span className="text-[10px] text-[#64748b]">{activity.description}</span>
+                </div>
+              </div>
+
+              {isChecked && (
+                <div className="flex items-center gap-2 shrink-0 ml-4">
+                  {isEditing ? (
+                    <>
+                      <input
+                        aria-label={activity.label}
+                        type="number"
+                        min="0"
+                        value={Number.isFinite(scoreVal) ? scoreVal : ""}
+                        onChange={(e) => {
+                          const val = e.target.value === "" ? Number.NaN : Number(e.target.value);
+                          handleScoreChange(activity.id, val);
+                        }}
+                        className="h-8 w-20 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-semibold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]"
+                        placeholder="Trống"
+                      />
+                      <span className="font-semibold text-[#002b6b]">đ</span>
+                    </>
+                  ) : (
+                    <span className="font-bold text-[#002b6b] shrink-0">
+                      {scoreVal}đ
+                    </span>
+                  )}
+                  {Number.isFinite(scoreVal) && (
+                    <span className="text-[10px] font-normal text-[#64748b]">
+                      (×{weight} = {scoreVal * weight}đ)
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {!isEditing && currentSum === 0 && (
+          <p className="text-xs text-[#94a3b8] italic pl-1">Chưa có hoạt động ngoại khóa nào được cấu hình.</p>
+        )}
+      </div>
+
+      <div className="bg-[#f8fafc] border border-[#cbd5e1] rounded-xl p-4 mt-2">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <span className="text-[10px] font-bold text-[#64748b] uppercase tracking-wide">Điểm tối đa quy đổi</span>
+            {isEditing ? (
+              <div className="mt-1 flex items-center gap-2">
+                <input
+                  aria-label="Điểm tối đa"
+                  type="number"
+                  min="0"
+                  value={Number.isFinite(draftValue.maxScore) ? draftValue.maxScore : ""}
+                  onChange={(e) => {
+                    const val = e.target.value === "" ? Number.NaN : Number(e.target.value);
+                    handleMaxScoreChange(val);
+                  }}
+                  className="h-8 w-24 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-semibold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]"
+                  placeholder="Điểm tối đa"
+                />
+                <span className="text-xs font-semibold text-[#002b6b]">đ</span>
+              </div>
+            ) : (
+              <span className="block text-sm font-semibold text-[#002b6b] mt-1">{criterion.maxScore}đ</span>
+            )}
+          </div>
+          <div>
+            <span className="text-[10px] font-bold text-[#64748b] uppercase tracking-wide">Hệ số trọng số</span>
+            <span className="block text-sm font-semibold text-[#334155] mt-1">{weight}</span>
+          </div>
+          <div>
+            <span className="text-[10px] font-bold text-[#64748b] uppercase tracking-wide">Tổng điểm tối đa sau trọng số</span>
+            <span className="block text-sm font-bold text-[#002b6b] mt-1">
+              {(isEditing ? draftValue.maxScore : criterion.maxScore) * weight}đ
+            </span>
+          </div>
+        </div>
+      </div>
+
       {inlineError ? (
         <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">{inlineError}</p>
       ) : null}
