@@ -200,7 +200,7 @@ function EvaluationCriteriaManageView({
   }, []);
 
   const canManage = user.roleCodes.some((roleCode) =>
-    ["MAJOR_HEAD", "FACULTY_ADMINISTRATOR"].includes(roleCode),
+    ["MAJOR_HEAD", "KSTN_PROGRAM_COORDINATOR", "SYSTEM_ADMINISTRATOR"].includes(roleCode),
   );
   const ruleSetsQuery = useQuery(ruleSetsQueryOptions(canManage));
   const ruleSets = ruleSetsQuery.data ?? [];
@@ -657,12 +657,14 @@ export function EvaluationCriteriaView() {
     | { mode: "manage"; ruleSetId: string; openReuseLibrary: boolean }
   >({ mode: "list" });
   const canManage = user.roleCodes.some((roleCode) =>
-    ["MAJOR_HEAD", "FACULTY_ADMINISTRATOR"].includes(roleCode),
+    ["MAJOR_HEAD", "KSTN_PROGRAM_COORDINATOR", "SYSTEM_ADMINISTRATOR"].includes(roleCode),
   );
   const canDeactivate = user.roleCodes.some((roleCode) =>
-    ["MAJOR_HEAD", "KSTN_PROGRAM_COORDINATOR"].includes(roleCode),
+    ["MAJOR_HEAD", "KSTN_PROGRAM_COORDINATOR", "SYSTEM_ADMINISTRATOR"].includes(roleCode),
   );
-  const canDelete = user.roleCodes.includes("MAJOR_HEAD");
+  const canDelete = user.roleCodes.some((roleCode) =>
+    ["MAJOR_HEAD", "SYSTEM_ADMINISTRATOR"].includes(roleCode),
+  );
 
   if (!canManage && !canDeactivate) {
     return (

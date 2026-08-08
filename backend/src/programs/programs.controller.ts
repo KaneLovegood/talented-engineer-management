@@ -14,7 +14,7 @@ export class ProgramsController {
   constructor(private readonly programsService: ProgramsService) {}
 
   @Get('creation-options')
-  @Roles('FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD', 'FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR')
   getCreationOptions(@CurrentUser() user: AuthUser) {
     return this.programsService.getCreationOptions(user);
   }
@@ -38,7 +38,7 @@ export class ProgramsController {
   }
 
   @Post()
-  @Roles('FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   createProgram(@Body() dto: CreateProgramDto, @CurrentUser() user: AuthUser) {
     return this.programsService.createProgram(dto, user);
   }

@@ -59,7 +59,7 @@ export function ProgramsView() {
     : null;
   const isLoading = programsQuery.isPending;
   const canCreate = user.roleCodes.some((role) =>
-    ["FACULTY_ADMINISTRATOR", "SYSTEM_ADMINISTRATOR"].includes(role),
+    ["MAJOR_HEAD", "SYSTEM_ADMINISTRATOR"].includes(role),
   );
 
   const visiblePrograms = useMemo(() => {

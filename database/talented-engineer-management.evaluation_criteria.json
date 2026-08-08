@@ -1,476 +1,510 @@
-[{
-  "_id": "019fe0f1-92bd-755e-8b6b-9cdcdf940c5a",
-  "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
-  "code": "GPA",
-  "categoryCode": "ACADEMIC",
-  "criterionTypeCode": "GPA",
-  "name": "GPA",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "130"
+[
+  {
+    "_id": "019fe0f1-92bd-755e-8b6b-9cdcdf940c5a",
+    "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
+    "code": "GPA",
+    "categoryCode": "ACADEMIC",
+    "criterionTypeCode": "GPA",
+    "name": "GPA",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "130"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": {
+      "scale": 4,
+      "minimumGpa": 3.2,
+      "maximumGpa": 4,
+      "gpaIncrement": 0.01,
+      "baseScore": 50,
+      "pointsPerIncrement": 1
+    },
+    "creditConfig": null,
+    "professionalTrainingConfig": null,
+    "createdAt": {
+      "$date": "2026-08-08T10:35:55.968Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T10:35:55.968Z"
+    },
+    "rulesContentHash": null,
+    "rulesSourceCriterionId": null
   },
-  "weight": {
-    "$numberDecimal": "1"
+  {
+    "_id": "019fe0f2-d7d4-7447-8905-9666af25277f",
+    "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
+    "code": "CREDIT_REGULATION",
+    "categoryCode": "ACADEMIC",
+    "criterionTypeCode": "CREDIT_REGULATION",
+    "name": "Quy định về tín chỉ",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "15"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": null,
+    "creditConfig": {
+      "minimumPassedCredits": 38,
+      "baseBonusScore": 10,
+      "bonusCreditThreshold": 45,
+      "additionalBonusScore": 5,
+      "allowFailedCredits": true,
+      "allowedFailedCredits": 3,
+      "penaltyPerFailedCredit": 1
+    },
+    "professionalTrainingConfig": null,
+    "createdAt": {
+      "$date": "2026-08-08T10:37:19.189Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T10:37:19.189Z"
+    },
+    "rulesContentHash": null,
+    "rulesSourceCriterionId": null
   },
-  "fallbackScore": {
-    "$numberDecimal": "0"
+  {
+    "_id": "019fe0f3-469c-719c-9eda-e07b04b537c5",
+    "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
+    "code": "CONDUCT_SCORE",
+    "categoryCode": "ACADEMIC",
+    "criterionTypeCode": "CONDUCT_SCORE",
+    "name": "Điểm rèn luyện",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "15"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": null,
+    "creditConfig": null,
+    "professionalTrainingConfig": null,
+    "createdAt": {
+      "$date": "2026-08-08T10:37:47.549Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T10:37:47.549Z"
+    },
+    "rulesContentHash": "12e1594223030c2143b48d9f69ff27d2fc387711d7e0eaa02d51dce3a8f94624",
+    "rulesSourceCriterionId": null
   },
-  "gpaConfig": {
-    "scale": 4,
-    "minimumGpa": 3.2,
-    "maximumGpa": 4,
-    "gpaIncrement": 0.01,
-    "baseScore": 50,
-    "pointsPerIncrement": 1
+  {
+    "_id": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+    "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
+    "code": "FOREIGN_LANGUAGE_CERTIFICATE",
+    "categoryCode": "PERSONAL_ACHIEVEMENT",
+    "criterionTypeCode": "FOREIGN_LANGUAGE_CERTIFICATE",
+    "name": "Chứng chỉ ngoại ngữ",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "12"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": null,
+    "creditConfig": null,
+    "professionalTrainingConfig": null,
+    "createdAt": {
+      "$date": "2026-08-08T10:38:05.857Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T10:38:05.857Z"
+    },
+    "rulesContentHash": "1527c418ad0bd53379d1b39796cf9cd231164ae0fdde08c10e93a2c2750e182c",
+    "rulesSourceCriterionId": null
   },
-  "creditConfig": null,
-  "professionalTrainingConfig": null,
-  "createdAt": {
-    "$date": "2026-08-08T10:35:55.968Z"
+  {
+    "_id": "019fe0f4-221a-7121-9b9d-03c531fa4719",
+    "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
+    "code": "SCIENTIFIC_PUBLICATION",
+    "categoryCode": "PERSONAL_ACHIEVEMENT",
+    "criterionTypeCode": "SCIENTIFIC_PUBLICATION",
+    "name": "Bài báo khoa học",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "12"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": null,
+    "creditConfig": null,
+    "professionalTrainingConfig": null,
+    "createdAt": {
+      "$date": "2026-08-08T10:38:43.738Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T10:38:43.738Z"
+    },
+    "rulesContentHash": "f483404a81fc9e484e36552ceefe5319f9406fd6cce53bfd0a150714bf29a426",
+    "rulesSourceCriterionId": null
   },
-  "updatedAt": {
-    "$date": "2026-08-08T10:35:55.968Z"
+  {
+    "_id": "019fe0f4-7029-7102-acbe-e818ecb8d49b",
+    "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
+    "code": "PROFESSIONAL_TRAINING",
+    "categoryCode": "PERSONAL_ACHIEVEMENT",
+    "criterionTypeCode": "PROFESSIONAL_TRAINING",
+    "name": "Bồi dưỡng chuyên môn",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "15"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": null,
+    "creditConfig": null,
+    "professionalTrainingConfig": {
+      "allowOnline": true,
+      "allowOffline": true,
+      "minimumDurationHours": 3,
+      "baseBonusScore": 10,
+      "additionalBonusDurationHours": 4,
+      "additionalBonusScore": 5
+    },
+    "createdAt": {
+      "$date": "2026-08-08T10:39:03.722Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T10:39:03.722Z"
+    },
+    "rulesContentHash": null,
+    "rulesSourceCriterionId": null
+  },
+  {
+    "_id": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+    "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
+    "code": "COMPETITION_AWARD",
+    "categoryCode": "PERSONAL_ACHIEVEMENT",
+    "criterionTypeCode": "COMPETITION_AWARD",
+    "name": "Giải thưởng cuộc thi",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "25"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": null,
+    "creditConfig": null,
+    "professionalTrainingConfig": null,
+    "createdAt": {
+      "$date": "2026-08-08T10:40:41.074Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T10:40:41.074Z"
+    },
+    "rulesContentHash": "c8c47eb63d5957c458706b2fe62e81f18cfd13fb0a2eee988118d4eb4a82abb0",
+    "rulesSourceCriterionId": null
+  },
+  {
+    "_id": "019fe0f6-67ac-771b-903d-eb24687b2981",
+    "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
+    "code": "EXTRACURRICULAR_ACTIVITY",
+    "categoryCode": "PERSONAL_ACHIEVEMENT",
+    "criterionTypeCode": "EXTRACURRICULAR_ACTIVITY",
+    "name": "Hoạt động ngoại khóa",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "10"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": null,
+    "creditConfig": null,
+    "professionalTrainingConfig": null,
+    "createdAt": {
+      "$date": "2026-08-08T10:41:12.621Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T10:41:12.621Z"
+    },
+    "rulesContentHash": "18b226e16f1f9c17fd1d2bf192b3ada746f0bdbbcd278a2f76d1e11e7b7c7c1b",
+    "rulesSourceCriterionId": null
+  },
+  {
+    "_id": "019fe127-f3b2-752b-89c2-bdc4b6ba5a5f",
+    "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
+    "code": "GPA",
+    "categoryCode": "ACADEMIC",
+    "criterionTypeCode": "GPA",
+    "name": "GPA",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "130"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": {
+      "scale": 4,
+      "minimumGpa": 3.2,
+      "maximumGpa": 4,
+      "gpaIncrement": 0.01,
+      "baseScore": 50,
+      "pointsPerIncrement": 1
+    },
+    "creditConfig": null,
+    "professionalTrainingConfig": null,
+    "createdAt": {
+      "$date": "2026-08-08T11:35:19.732Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T11:35:19.732Z"
+    },
+    "rulesContentHash": null,
+    "rulesSourceCriterionId": null
+  },
+  {
+    "_id": "019fe127-f3eb-732b-8e06-cfd7a95d2897",
+    "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
+    "code": "CREDIT_REGULATION",
+    "categoryCode": "ACADEMIC",
+    "criterionTypeCode": "CREDIT_REGULATION",
+    "name": "Quy định về tín chỉ",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "15"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": null,
+    "creditConfig": {
+      "minimumPassedCredits": 38,
+      "baseBonusScore": 10,
+      "bonusCreditThreshold": 45,
+      "additionalBonusScore": 5,
+      "allowFailedCredits": true,
+      "allowedFailedCredits": 3,
+      "penaltyPerFailedCredit": 1
+    },
+    "professionalTrainingConfig": null,
+    "createdAt": {
+      "$date": "2026-08-08T11:35:19.788Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T11:35:19.788Z"
+    },
+    "rulesContentHash": null,
+    "rulesSourceCriterionId": null
+  },
+  {
+    "_id": "019fe127-f422-742c-b2b0-726e673fd854",
+    "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
+    "code": "CONDUCT_SCORE",
+    "categoryCode": "ACADEMIC",
+    "criterionTypeCode": "CONDUCT_SCORE",
+    "name": "Điểm rèn luyện",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "15"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": null,
+    "creditConfig": null,
+    "professionalTrainingConfig": null,
+    "createdAt": {
+      "$date": "2026-08-08T11:35:19.843Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T11:35:19.843Z"
+    },
+    "rulesContentHash": "12e1594223030c2143b48d9f69ff27d2fc387711d7e0eaa02d51dce3a8f94624",
+    "rulesSourceCriterionId": "019fe0f3-469c-719c-9eda-e07b04b537c5"
+  },
+  {
+    "_id": "019fe127-f492-72bf-984d-475e709b53ab",
+    "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
+    "code": "FOREIGN_LANGUAGE_CERTIFICATE",
+    "categoryCode": "PERSONAL_ACHIEVEMENT",
+    "criterionTypeCode": "FOREIGN_LANGUAGE_CERTIFICATE",
+    "name": "Chứng chỉ ngoại ngữ",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "12"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": null,
+    "creditConfig": null,
+    "professionalTrainingConfig": null,
+    "createdAt": {
+      "$date": "2026-08-08T11:35:19.954Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T11:35:19.954Z"
+    },
+    "rulesContentHash": "1527c418ad0bd53379d1b39796cf9cd231164ae0fdde08c10e93a2c2750e182c",
+    "rulesSourceCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e"
+  },
+  {
+    "_id": "019fe127-f506-741b-b408-83a5bafc611b",
+    "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
+    "code": "SCIENTIFIC_PUBLICATION",
+    "categoryCode": "PERSONAL_ACHIEVEMENT",
+    "criterionTypeCode": "SCIENTIFIC_PUBLICATION",
+    "name": "Bài báo khoa học",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "12"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": null,
+    "creditConfig": null,
+    "professionalTrainingConfig": null,
+    "createdAt": {
+      "$date": "2026-08-08T11:35:20.071Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T11:35:20.071Z"
+    },
+    "rulesContentHash": "f483404a81fc9e484e36552ceefe5319f9406fd6cce53bfd0a150714bf29a426",
+    "rulesSourceCriterionId": "019fe0f4-221a-7121-9b9d-03c531fa4719"
+  },
+  {
+    "_id": "019fe127-f576-72a9-9094-f5cf30c0db4a",
+    "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
+    "code": "PROFESSIONAL_TRAINING",
+    "categoryCode": "PERSONAL_ACHIEVEMENT",
+    "criterionTypeCode": "PROFESSIONAL_TRAINING",
+    "name": "Bồi dưỡng chuyên môn",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "15"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": null,
+    "creditConfig": null,
+    "professionalTrainingConfig": {
+      "allowOnline": true,
+      "allowOffline": true,
+      "minimumDurationHours": 3,
+      "baseBonusScore": 10,
+      "additionalBonusDurationHours": 4,
+      "additionalBonusScore": 5
+    },
+    "createdAt": {
+      "$date": "2026-08-08T11:35:20.182Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T11:35:20.182Z"
+    },
+    "rulesContentHash": null,
+    "rulesSourceCriterionId": null
+  },
+  {
+    "_id": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+    "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
+    "code": "COMPETITION_AWARD",
+    "categoryCode": "PERSONAL_ACHIEVEMENT",
+    "criterionTypeCode": "COMPETITION_AWARD",
+    "name": "Giải thưởng cuộc thi",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "25"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": null,
+    "creditConfig": null,
+    "professionalTrainingConfig": null,
+    "createdAt": {
+      "$date": "2026-08-08T11:35:20.237Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T11:35:20.237Z"
+    },
+    "rulesContentHash": "c8c47eb63d5957c458706b2fe62e81f18cfd13fb0a2eee988118d4eb4a82abb0",
+    "rulesSourceCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7"
+  },
+  {
+    "_id": "019fe127-f622-72cb-b676-72a23760f87d",
+    "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
+    "code": "EXTRACURRICULAR_ACTIVITY",
+    "categoryCode": "PERSONAL_ACHIEVEMENT",
+    "criterionTypeCode": "EXTRACURRICULAR_ACTIVITY",
+    "name": "Hoạt động ngoại khóa",
+    "description": "",
+    "maxScore": {
+      "$numberDecimal": "10"
+    },
+    "weight": {
+      "$numberDecimal": "1"
+    },
+    "fallbackScore": {
+      "$numberDecimal": "0"
+    },
+    "gpaConfig": null,
+    "creditConfig": null,
+    "professionalTrainingConfig": null,
+    "createdAt": {
+      "$date": "2026-08-08T11:35:20.354Z"
+    },
+    "updatedAt": {
+      "$date": "2026-08-08T11:35:20.354Z"
+    },
+    "rulesContentHash": "18b226e16f1f9c17fd1d2bf192b3ada746f0bdbbcd278a2f76d1e11e7b7c7c1b",
+    "rulesSourceCriterionId": "019fe0f6-67ac-771b-903d-eb24687b2981"
   }
-},
-{
-  "_id": "019fe0f2-d7d4-7447-8905-9666af25277f",
-  "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
-  "code": "CREDIT_REGULATION",
-  "categoryCode": "ACADEMIC",
-  "criterionTypeCode": "CREDIT_REGULATION",
-  "name": "Quy định về tín chỉ",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "15"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": null,
-  "creditConfig": {
-    "minimumPassedCredits": 38,
-    "baseBonusScore": 10,
-    "bonusCreditThreshold": 45,
-    "additionalBonusScore": 5,
-    "allowFailedCredits": true,
-    "allowedFailedCredits": 3,
-    "penaltyPerFailedCredit": 1
-  },
-  "professionalTrainingConfig": null,
-  "createdAt": {
-    "$date": "2026-08-08T10:37:19.189Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T10:37:19.189Z"
-  }
-},
-{
-  "_id": "019fe0f3-469c-719c-9eda-e07b04b537c5",
-  "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
-  "code": "CONDUCT_SCORE",
-  "categoryCode": "ACADEMIC",
-  "criterionTypeCode": "CONDUCT_SCORE",
-  "name": "Điểm rèn luyện",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "15"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": null,
-  "creditConfig": null,
-  "professionalTrainingConfig": null,
-  "createdAt": {
-    "$date": "2026-08-08T10:37:47.549Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T10:37:47.549Z"
-  }
-},
-{
-  "_id": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
-  "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
-  "code": "FOREIGN_LANGUAGE_CERTIFICATE",
-  "categoryCode": "PERSONAL_ACHIEVEMENT",
-  "criterionTypeCode": "FOREIGN_LANGUAGE_CERTIFICATE",
-  "name": "Chứng chỉ ngoại ngữ",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "12"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": null,
-  "creditConfig": null,
-  "professionalTrainingConfig": null,
-  "createdAt": {
-    "$date": "2026-08-08T10:38:05.857Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T10:38:05.857Z"
-  }
-},
-{
-  "_id": "019fe0f4-221a-7121-9b9d-03c531fa4719",
-  "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
-  "code": "SCIENTIFIC_PUBLICATION",
-  "categoryCode": "PERSONAL_ACHIEVEMENT",
-  "criterionTypeCode": "SCIENTIFIC_PUBLICATION",
-  "name": "Bài báo khoa học",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "12"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": null,
-  "creditConfig": null,
-  "professionalTrainingConfig": null,
-  "createdAt": {
-    "$date": "2026-08-08T10:38:43.738Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T10:38:43.738Z"
-  }
-},
-{
-  "_id": "019fe0f4-7029-7102-acbe-e818ecb8d49b",
-  "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
-  "code": "PROFESSIONAL_TRAINING",
-  "categoryCode": "PERSONAL_ACHIEVEMENT",
-  "criterionTypeCode": "PROFESSIONAL_TRAINING",
-  "name": "Bồi dưỡng chuyên môn",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "15"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": null,
-  "creditConfig": null,
-  "professionalTrainingConfig": {
-    "allowOnline": true,
-    "allowOffline": true,
-    "minimumDurationHours": 3,
-    "baseBonusScore": 10,
-    "additionalBonusDurationHours": 4,
-    "additionalBonusScore": 5
-  },
-  "createdAt": {
-    "$date": "2026-08-08T10:39:03.722Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T10:39:03.722Z"
-  }
-},
-{
-  "_id": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
-  "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
-  "code": "COMPETITION_AWARD",
-  "categoryCode": "PERSONAL_ACHIEVEMENT",
-  "criterionTypeCode": "COMPETITION_AWARD",
-  "name": "Giải thưởng cuộc thi",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "25"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": null,
-  "creditConfig": null,
-  "professionalTrainingConfig": null,
-  "createdAt": {
-    "$date": "2026-08-08T10:40:41.074Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T10:40:41.074Z"
-  }
-},
-{
-  "_id": "019fe0f6-67ac-771b-903d-eb24687b2981",
-  "scoringRuleSetVersionId": "019fe0f1-4392-75ee-b262-65bce871eaec",
-  "code": "EXTRACURRICULAR_ACTIVITY",
-  "categoryCode": "PERSONAL_ACHIEVEMENT",
-  "criterionTypeCode": "EXTRACURRICULAR_ACTIVITY",
-  "name": "Hoạt động ngoại khóa",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "10"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": null,
-  "creditConfig": null,
-  "professionalTrainingConfig": null,
-  "createdAt": {
-    "$date": "2026-08-08T10:41:12.621Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T10:41:12.621Z"
-  }
-},
-{
-  "_id": "019fe127-f3b2-752b-89c2-bdc4b6ba5a5f",
-  "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
-  "code": "GPA",
-  "categoryCode": "ACADEMIC",
-  "criterionTypeCode": "GPA",
-  "name": "GPA",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "130"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": {
-    "scale": 4,
-    "minimumGpa": 3.2,
-    "maximumGpa": 4,
-    "gpaIncrement": 0.01,
-    "baseScore": 50,
-    "pointsPerIncrement": 1
-  },
-  "creditConfig": null,
-  "professionalTrainingConfig": null,
-  "createdAt": {
-    "$date": "2026-08-08T11:35:19.732Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T11:35:19.732Z"
-  }
-},
-{
-  "_id": "019fe127-f3eb-732b-8e06-cfd7a95d2897",
-  "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
-  "code": "CREDIT_REGULATION",
-  "categoryCode": "ACADEMIC",
-  "criterionTypeCode": "CREDIT_REGULATION",
-  "name": "Quy định về tín chỉ",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "15"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": null,
-  "creditConfig": {
-    "minimumPassedCredits": 38,
-    "baseBonusScore": 10,
-    "bonusCreditThreshold": 45,
-    "additionalBonusScore": 5,
-    "allowFailedCredits": true,
-    "allowedFailedCredits": 3,
-    "penaltyPerFailedCredit": 1
-  },
-  "professionalTrainingConfig": null,
-  "createdAt": {
-    "$date": "2026-08-08T11:35:19.788Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T11:35:19.788Z"
-  }
-},
-{
-  "_id": "019fe127-f422-742c-b2b0-726e673fd854",
-  "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
-  "code": "CONDUCT_SCORE",
-  "categoryCode": "ACADEMIC",
-  "criterionTypeCode": "CONDUCT_SCORE",
-  "name": "Điểm rèn luyện",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "15"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": null,
-  "creditConfig": null,
-  "professionalTrainingConfig": null,
-  "createdAt": {
-    "$date": "2026-08-08T11:35:19.843Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T11:35:19.843Z"
-  }
-},
-{
-  "_id": "019fe127-f492-72bf-984d-475e709b53ab",
-  "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
-  "code": "FOREIGN_LANGUAGE_CERTIFICATE",
-  "categoryCode": "PERSONAL_ACHIEVEMENT",
-  "criterionTypeCode": "FOREIGN_LANGUAGE_CERTIFICATE",
-  "name": "Chứng chỉ ngoại ngữ",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "12"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": null,
-  "creditConfig": null,
-  "professionalTrainingConfig": null,
-  "createdAt": {
-    "$date": "2026-08-08T11:35:19.954Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T11:35:19.954Z"
-  }
-},
-{
-  "_id": "019fe127-f506-741b-b408-83a5bafc611b",
-  "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
-  "code": "SCIENTIFIC_PUBLICATION",
-  "categoryCode": "PERSONAL_ACHIEVEMENT",
-  "criterionTypeCode": "SCIENTIFIC_PUBLICATION",
-  "name": "Bài báo khoa học",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "12"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": null,
-  "creditConfig": null,
-  "professionalTrainingConfig": null,
-  "createdAt": {
-    "$date": "2026-08-08T11:35:20.071Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T11:35:20.071Z"
-  }
-},
-{
-  "_id": "019fe127-f576-72a9-9094-f5cf30c0db4a",
-  "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
-  "code": "PROFESSIONAL_TRAINING",
-  "categoryCode": "PERSONAL_ACHIEVEMENT",
-  "criterionTypeCode": "PROFESSIONAL_TRAINING",
-  "name": "Bồi dưỡng chuyên môn",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "15"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": null,
-  "creditConfig": null,
-  "professionalTrainingConfig": {
-    "allowOnline": true,
-    "allowOffline": true,
-    "minimumDurationHours": 3,
-    "baseBonusScore": 10,
-    "additionalBonusDurationHours": 4,
-    "additionalBonusScore": 5
-  },
-  "createdAt": {
-    "$date": "2026-08-08T11:35:20.182Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T11:35:20.182Z"
-  }
-},
-{
-  "_id": "019fe127-f5ad-7196-898c-e4fd3bd00238",
-  "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
-  "code": "COMPETITION_AWARD",
-  "categoryCode": "PERSONAL_ACHIEVEMENT",
-  "criterionTypeCode": "COMPETITION_AWARD",
-  "name": "Giải thưởng cuộc thi",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "25"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": null,
-  "creditConfig": null,
-  "professionalTrainingConfig": null,
-  "createdAt": {
-    "$date": "2026-08-08T11:35:20.237Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T11:35:20.237Z"
-  }
-},
-{
-  "_id": "019fe127-f622-72cb-b676-72a23760f87d",
-  "scoringRuleSetVersionId": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
-  "code": "EXTRACURRICULAR_ACTIVITY",
-  "categoryCode": "PERSONAL_ACHIEVEMENT",
-  "criterionTypeCode": "EXTRACURRICULAR_ACTIVITY",
-  "name": "Hoạt động ngoại khóa",
-  "description": "",
-  "maxScore": {
-    "$numberDecimal": "10"
-  },
-  "weight": {
-    "$numberDecimal": "1"
-  },
-  "fallbackScore": {
-    "$numberDecimal": "0"
-  },
-  "gpaConfig": null,
-  "creditConfig": null,
-  "professionalTrainingConfig": null,
-  "createdAt": {
-    "$date": "2026-08-08T11:35:20.354Z"
-  },
-  "updatedAt": {
-    "$date": "2026-08-08T11:35:20.354Z"
-  }
-}]
+]

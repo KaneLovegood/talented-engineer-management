@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Post, Put, UseGuards } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { RolesGuard } from '../auth/guards/roles.guard';
 import type {
   ActiveCycleResponse,
   StudentApplicationResponse,
@@ -10,6 +12,8 @@ import { AchievementsService } from './achievements.service';
 import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
 
 @Controller('student')
+@UseGuards(RolesGuard)
+@Roles('STUDENT')
 export class StudentApplicationsController {
   constructor(private readonly achievementsService: AchievementsService) {}
 
