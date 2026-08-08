@@ -217,3 +217,35 @@ export function ApplicationSkeleton({
     </div>
   );
 }
+
+export function SearchLoadingSkeleton({
+  className,
+  count = 3,
+  label = "Đang tìm kiếm dữ liệu...",
+  layout = "grid",
+}: {
+  className?: string;
+  count?: number;
+  label?: string;
+  layout?: "grid" | "table" | "detail";
+}) {
+  if (layout === "table") {
+    return <TableSkeleton className={className} label={label} rows={count} />;
+  }
+
+  if (layout === "detail") {
+    return <DetailSkeleton className={className} label={label} />;
+  }
+
+  return (
+    <div role="status" aria-live="polite" className={cn("space-y-4", className)}>
+      <LoadingStatus label={label} />
+      <div className="flex items-center gap-2 text-xs font-semibold text-[#002b6b] uppercase tracking-[0.05em] px-1">
+        <span className="size-2 rounded-full bg-[#002b6b] animate-ping" />
+        <span>{label}</span>
+      </div>
+      <CardGridSkeleton count={count} label={label} />
+    </div>
+  );
+}
+

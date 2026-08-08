@@ -17,10 +17,6 @@ interface RetryableRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
 }
 
-interface ApiErrorBody {
-  message?: string | string[];
-}
-
 type CrossTabEventType =
   | "login"
   | "logout"
@@ -386,31 +382,4 @@ export function parseRetryAfterSeconds(
   return Math.max(0, Math.ceil((retryAt - now) / 1_000));
 }
 
-export function getApiErrorMessage(error: unknown): string {
-  if (!axios.isAxiosError<ApiErrorBody>(error)) {
-    return "Đã xảy ra lỗi. Vui lòng thử lại.";
-  }
-
-  if (error.response?.status === 429) {
-    const retryAfter = parseRetryAfterSeconds(error.response.headers["retry-after"]);
-    return retryAfter === null
-      ? "Bạn thao tác quá thường xuyên. Vui lòng thử lại sau ít phút."
-      : `Bạn thao tác quá thường xuyên. Vui lòng thử lại sau ${retryAfter} giây.`;
-  }
-
-  const message = error.response?.data?.message;
-
-  if (Array.isArray(message)) {
-    return message[0] ?? "Dữ liệu không hợp lệ.";
-  }
-
-  if (typeof message === "string") {
-    return message;
-  }
-
-  if (error.code === AxiosError.ERR_NETWORK) {
-    return "Không thể kết nối đến máy chủ.";
-  }
-
-  return "Đã xảy ra lỗi. Vui lòng thử lại.";
-}
+export { getApiErrorMessage } from "@/lib/api-error";

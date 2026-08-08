@@ -112,6 +112,7 @@ Sinh viên có thể:
 Ban lãnh đạo nhà trường (Hiệu trưởng, Phó Hiệu trưởng và các vị trí tương đương) có thể:
 
 - Xem tổng quan thông tin chương trình kỹ sư tài năng của tất cả các khoa trong trường.
+- Xem thông tin Chủ nhiệm ngành phụ trách các ngành có chương trình KSTN.
 - Xem thông tin quản trị viên khoa đang phụ trách các chương trình KSTN.
 - Xem thông tin quản trị viên bộ môn tham gia vào các chương trình KSTN.
 - Theo dõi số lượng sinh viên tham gia và kết quả xét tuyển ở mức độ tổng quan.
@@ -149,6 +150,8 @@ Người phụ trách chương trình kỹ sư tài năng (được Quản trị
 
 - Đăng nhập vào hệ thống.
 - Xem và cập nhật thông tin cá nhân của mình.
+- CRUD chương trình và bộ tiêu chí thuộc chương trình được phân công; việc công bố
+  phiên bản bộ tiêu chí vẫn thuộc thẩm quyền của Chủ nhiệm ngành.
 - Xem danh sách sinh viên đã trúng tuyển vào chương trình KSTN thuộc phạm vi phụ trách.
 - Xem chi tiết hồ sơ của từng sinh viên trong phạm vi được giao.
 - Duyệt hồ sơ xét tuyển đầu vào trong phạm vi được ủy quyền bởi Chủ nhiệm ngành:
@@ -163,7 +166,6 @@ Người phụ trách chương trình kỹ sư tài năng (được Quản trị
 Người phụ trách chương trình KSTN **không có quyền**:
 
 - Tạo hoặc cấu hình đợt xét.
-- Định nghĩa tiêu chí và quy tắc quy đổi điểm.
 - Ra quyết định công bố kết quả cuối cùng (quyền này thuộc Chủ nhiệm ngành).
 - Phân công nhân sự.
 - Thay đổi kết quả đã công bố.
@@ -219,7 +221,6 @@ Quản trị khoa (người quản lý hành chính của khoa trong hệ thốn
 
 - Đăng nhập vào hệ thống.
 - Quản trị thông tin khoa chủ quản (tên, mô tả, cơ cấu tổ chức).
-- Tạo và quản lý chương trình kỹ sư tài năng cho từng ngành trong khoa.
 - Phân công Chủ nhiệm ngành cho từng ngành.
 - Phân công Người phụ trách chương trình kỹ sư tài năng cho từng chương trình.
 - Xem danh sách tài khoản và vai trò trong phạm vi khoa.
@@ -228,8 +229,21 @@ Quản trị khoa (người quản lý hành chính của khoa trong hệ thốn
 Quản trị khoa **không có quyền**:
 
 - Phê duyệt hồ sơ sinh viên.
+- CRUD chương trình hoặc bộ tiêu chí.
 - Thay đổi tiêu chí xét tuyển hoặc quy tắc chấm điểm.
 - Quản lý cấu hình kỹ thuật hệ thống.
+
+Chủ nhiệm ngành là chủ sở hữu nghiệp vụ của các chương trình và bộ tiêu chí thuộc
+ngành mình, có quyền CRUD, tạo phiên bản và công bố bộ tiêu chí. Người phụ trách
+chương trình có thể CRUD chương trình và bộ tiêu chí của chương trình được giao
+trong phạm vi ủy quyền; không được công bố kết quả cuối cùng hoặc thao tác ngoài
+chương trình đó.
+
+Một bộ tiêu chí được tạo riêng cho ngành nguồn. Trước khi Chủ nhiệm ngành công bố
+một phiên bản, chỉ các chương trình thuộc ngành nguồn được sử dụng. Sau khi công
+bố, mọi ngành và chương trình thuộc cùng khoa có thể kế thừa đúng phiên bản đã
+công bố. Không cho phép kế thừa hoặc chia sẻ bộ tiêu chí giữa các khoa; chương
+trình/đợt xét đã dùng tiêu chí phải giữ liên kết tới phiên bản bất biến.
 
 ---
 
@@ -374,6 +388,10 @@ Chủ nhiệm ngành phải có thể cấu hình quy tắc theo:
 - Loại đợt xét.
 - Năm KSTN.
 - Loại thành tích.
+
+Người phụ trách chương trình chỉ được cấu hình hoặc chỉnh sửa trong phạm vi
+chương trình được giao và các thao tác này phải chịu sự phân quyền/ủy quyền của
+Chủ nhiệm ngành. Quản trị khoa không cấu hình tiêu chí hoặc quy tắc chấm điểm.
 
 Mỗi đợt xét phải sử dụng một phiên bản quy tắc cụ thể. Khi quy tắc mới được tạo, kết quả của đợt xét cũ không được tự động thay đổi.
 

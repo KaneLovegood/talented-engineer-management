@@ -19,6 +19,7 @@ import type {
   RuleSetVersionResponse,
   ScoringRuleResponse,
   ScoringRuleSetResponse,
+  SystemScoringTemplateResponse,
 } from './scoring.types';
 import {
   CRITERION_CATALOG,
@@ -88,7 +89,7 @@ export class ScoringService {
     this.assertRuleSetViewer(user);
     const filter = await this.getRuleSetScopeFilter(user);
     const ruleSets = await this.ruleSetModel
-      .find(filter)
+      .find({ ...filter, isSystemTemplate: { $ne: true } })
       .sort({ updatedAt: -1 })
       .lean()
       .exec();
@@ -115,6 +116,80 @@ export class ScoringService {
         ? this.mapVersion(latestBySet.get(ruleSet._id)!)
         : null,
     }));
+  }
+
+  async listSystemTemplates(user: AuthUser): Promise<SystemScoringTemplateResponse[]> {
+    this.assertRuleSetViewer(user);
+    const templates = await this.ruleSetModel
+      .find({ isActive: true, isSystemTemplate: true })
+      .sort({ templateKind: 1, name: 1 })
+      .lean()
+      .exec();
+    if (!templates.length) return [];
+
+    const versions = await this.versionModel
+      .find({
+        scoringRuleSetId: { $in: templates.map((template) => template._id) },
+        status: 'PUBLISHED',
+      })
+      .sort({ versionNumber: -1 })
+      .lean()
+      .exec();
+    const latestBySet = new Map<string, (typeof versions)[number]>();
+    for (const version of versions) {
+      if (!latestBySet.has(version.scoringRuleSetId)) {
+        latestBySet.set(version.scoringRuleSetId, version);
+      }
+    }
+    const latestVersionIds = [...latestBySet.values()].map((version) => version._id);
+    const counts = latestVersionIds.length
+      ? await this.criterionModel.aggregate<{ _id: string; count: number }>([
+        { $match: { scoringRuleSetVersionId: { $in: latestVersionIds } } },
+        { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
+      ]).exec()
+      : [];
+    const countByVersion = new Map(counts.map((item) => [item._id, item.count]));
+
+    return templates.flatMap((template) => {
+      const latestVersion = latestBySet.get(template._id);
+      if (!latestVersion || !template.templateCode || !template.templateKind) return [];
+      return [{
+        id: template._id,
+        programId: template.programId,
+        name: template.name,
+        description: template.description,
+        isActive: true,
+        createdAt: template.createdAt.toISOString(),
+        updatedAt: template.updatedAt.toISOString(),
+        latestVersion: this.mapVersion(latestVersion),
+        criterionCount: countByVersion.get(latestVersion._id) ?? 0,
+        templateCode: template.templateCode,
+        templateKind: template.templateKind,
+      }];
+    });
+  }
+
+  async listSystemTemplateCriteria(
+    user: AuthUser,
+    templateId: string,
+  ): Promise<EvaluationCriterionResponse[]> {
+    this.assertRuleSetViewer(user);
+    const template = await this.ruleSetModel
+      .findOne({ _id: templateId, isActive: true, isSystemTemplate: true })
+      .lean()
+      .exec();
+    if (!template) {
+      throw new NotFoundException('Không tìm thấy bộ tiêu chí mẫu của hệ thống.');
+    }
+    const version = await this.versionModel
+      .findOne({ scoringRuleSetId: templateId, status: 'PUBLISHED' })
+      .sort({ versionNumber: -1 })
+      .lean()
+      .exec();
+    if (!version) {
+      throw new NotFoundException('Bộ tiêu chí mẫu chưa có phiên bản đã công bố.');
+    }
+    return this.loadCriteria(version._id);
   }
 
   async deactivateRuleSet(user: AuthUser, ruleSetId: string): Promise<ScoringRuleSetResponse> {
@@ -260,7 +335,7 @@ export class ScoringService {
       );
     }
     for (const criterion of sourceCriteria) {
-      await this.requireActiveOwnedVersion(user, criterion.scoringRuleSetVersionId);
+      await this.requireReusableSourceVersion(user, criterion.scoringRuleSetVersionId);
     }
     const systemProfile = dto.systemCriteriaProfileId
       ? await this.criteriaProfileModel
@@ -483,6 +558,10 @@ export class ScoringService {
 
   async listCriteria(user: AuthUser, versionId: string): Promise<EvaluationCriterionResponse[]> {
     await this.requireOwnedVersion(user, versionId);
+    return this.loadCriteria(versionId);
+  }
+
+  private async loadCriteria(versionId: string): Promise<EvaluationCriterionResponse[]> {
     const criteria = await this.criterionModel
       .find({ scoringRuleSetVersionId: versionId })
       .sort({ createdAt: 1 })
@@ -567,7 +646,7 @@ export class ScoringService {
       throw new NotFoundException('Một hoặc nhiều tiêu chí nguồn không còn tồn tại.');
     }
     for (const criterion of sourceCriteria) {
-      await this.requireOwnedVersion(user, criterion.scoringRuleSetVersionId);
+      await this.requireReusableSourceVersion(user, criterion.scoringRuleSetVersionId);
     }
 
     const existingCodes = await this.criterionModel
@@ -860,6 +939,29 @@ export class ScoringService {
     const version = await this.requireOwnedVersion(user, versionId);
     const ruleSet = await this.requireOwnedRuleSet(user, version.scoringRuleSetId);
     this.assertRuleSetIsActive(ruleSet);
+    return version;
+  }
+
+  private async requireReusableSourceVersion(
+    user: AuthUser,
+    versionId: string,
+  ): Promise<ScoringRuleSetVersionDocument> {
+    this.assertCriteriaManager(user);
+    const version = await this.versionModel.findById(versionId).exec();
+    if (!version) throw new NotFoundException('Không tìm thấy phiên bản tiêu chí nguồn.');
+    const ruleSet = await this.ruleSetModel.findById(version.scoringRuleSetId).exec();
+    if (!ruleSet || ruleSet.isActive === false) {
+      throw new NotFoundException('Bộ tiêu chí nguồn không còn khả dụng.');
+    }
+    if (ruleSet.isSystemTemplate) {
+      if (version.status !== 'PUBLISHED') {
+        throw new ConflictException('Chỉ có thể dùng phiên bản mẫu hệ thống đã công bố.');
+      }
+      return version;
+    }
+    if (ruleSet.ownerMajorHeadId !== user.id) {
+      throw new NotFoundException('Không tìm thấy bộ tiêu chí nguồn trong phạm vi của bạn.');
+    }
     return version;
   }
 

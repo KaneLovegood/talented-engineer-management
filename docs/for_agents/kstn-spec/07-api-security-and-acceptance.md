@@ -198,10 +198,12 @@ not change a program version or evaluation cycle that already selected that vers
 
 ### AC-023 â€” Faculty Administrator business boundary
 
-Within the assigned faculty, a Faculty Administrator can CRUD programs and
-criteria-profile versions and assign Major Heads or Program Coordinators. The same
-operations outside the faculty, application review, final decision, and result
-publication return 403.
+Within the assigned faculty, a Faculty Administrator can manage faculty information
+and assign Major Heads or Program Coordinators. CRUD program/criteria operations belong to the Major Head
+within its major and to a Program Coordinator only within its assigned program;
+criteria publication remains the Major Head's authority. Faculty Administrator attempts to CRUD programs or criteria, operate
+outside the faculty, review applications, make final decisions, or publish results
+return 403.
 
 ---
 

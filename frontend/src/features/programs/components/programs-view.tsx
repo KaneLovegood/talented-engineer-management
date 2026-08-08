@@ -15,7 +15,7 @@ import { useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
 import { TableSkeleton } from "@/components/ui/skeleton";
-import { getApiErrorMessage } from "@/features/auth/api/auth.api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import { programsQueryOptions } from "@/features/programs/hooks/programs.queries";
 import type {

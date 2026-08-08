@@ -12,7 +12,7 @@ import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DetailSkeleton } from "@/components/ui/skeleton";
-import { getApiErrorMessage } from "@/features/auth/api/auth.api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { criteriaProfileQueryOptions } from "@/features/programs/hooks/programs.queries";
 
 export function CriteriaProfileDetailDialog({

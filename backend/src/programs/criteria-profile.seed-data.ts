@@ -45,7 +45,7 @@ const COMMON_POLICIES = [
 export const YEAR_1_CRITERIA_PROFILE: CriteriaProfileSeed = {
   code: 'KSTN-Y1',
   criterionCount: 10,
-  isActive: true,
+  isActive: false,
   items: [
     {
       code: 'Y1_CREDITS_PASSED',
@@ -168,7 +168,7 @@ export const YEAR_1_CRITERIA_PROFILE: CriteriaProfileSeed = {
 export const YEAR_2_CRITERIA_PROFILE: CriteriaProfileSeed = {
   code: 'KSTN-Y2',
   criterionCount: 12,
-  isActive: true,
+  isActive: false,
   items: [
     {
       code: 'Y2_CREDITS_PASSED',
@@ -309,4 +309,19 @@ export const YEAR_2_CRITERIA_PROFILE: CriteriaProfileSeed = {
   ],
   validationStatus: 'BLOCKED',
   versionCode: '1.2',
+};
+
+/**
+ * Reference data for the K18 admission cohort. Keep this separate from the
+ * generic Year-1 profile because profiles may already be pinned to programs
+ * and evaluation cycles.
+ */
+export const K18_ADMISSION_CRITERIA_PROFILE: CriteriaProfileSeed = {
+  ...YEAR_1_CRITERIA_PROFILE,
+  code: 'KSTN-K18',
+  isActive: true,
+  summary:
+    'Bộ tiêu chí mẫu cho đợt xét tuyển đầu vào KSTN K18, áp dụng sau khi sinh viên hoàn thành năm đại học thứ nhất.',
+  title: 'Bộ tiêu chí cho KSTN K18',
+  versionCode: '1.0',
 };

@@ -41,7 +41,6 @@ import {
   Skeleton,
   TableSkeleton,
 } from "@/components/ui/skeleton";
-import { getApiErrorMessage } from "@/features/auth/api/auth.api";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import {
   getCriteriaProfile,
@@ -105,6 +104,8 @@ import type {
   ScoringRuleSet,
 } from "@/features/scoring/types/scoring.types";
 import { useViewportActivation } from "@/hooks/use-viewport-activation";
+import { getApiErrorMessage } from "@/lib/api-error";
+import { notification, notifyApiError } from "@/lib/notification";
 
 import { CriterionConfigurationCard } from "./evaluation-criterion-card";
 import { CriterionFormDialog } from "./evaluation-criterion-form-dialog";
@@ -180,11 +181,6 @@ function EvaluationCriteriaManageView({
   const [previewing, setPreviewing] = useState<EvaluationCriterion | null>(null);
   const [showReuseLibrary, setShowReuseLibrary] = useState(openReuseLibrary);
   const [showForm, setShowForm] = useState(false);
-  const [message, setMessage] = useState<{
-    error: boolean;
-    text: string;
-  } | null>(null);
-
   const [isScrollable, setIsScrollable] = useState(false);
   useEffect(() => {
     const checkScrollable = () => {
@@ -287,11 +283,9 @@ function EvaluationCriteriaManageView({
   const isLoading = canManage && ruleSetsQuery.isPending;
   const queryError =
     ruleSetsQuery.error ?? versionsQuery.error ?? criteriaQuery.error;
-  const visibleMessage =
-    message ??
-    (queryError
-      ? { error: true, text: scoringErrorMessage(queryError) }
-      : null);
+  const visibleMessage = queryError
+    ? { error: true, text: scoringErrorMessage(queryError) }
+    : null;
 
   async function refreshSelection() {
     await Promise.all([
@@ -309,10 +303,9 @@ function EvaluationCriteriaManageView({
       await saveMutation.mutateAsync({ id, input });
       setEditing(null);
       setShowForm(false);
-      setMessage({
-        error: false,
-        text: id ? "Đã cập nhật tiêu chí." : "Đã thêm tiêu chí.",
-      });
+      notification.success(
+        id ? "Đã cập nhật tiêu chí." : "Đã thêm tiêu chí.",
+      );
       await queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.versions(selectedRuleSetId),
       });
@@ -325,12 +318,15 @@ function EvaluationCriteriaManageView({
     if (!window.confirm("Xóa tiêu chí và toàn bộ quy tắc đi kèm?")) return;
     try {
       await deleteMutation.mutateAsync(id);
-      setMessage({ error: false, text: "Đã xóa tiêu chí." });
+      notification.success("Đã xóa tiêu chí.");
       await queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.versions(selectedRuleSetId),
       });
     } catch (error) {
-      setMessage({ error: true, text: scoringErrorMessage(error) });
+      notifyApiError(error, {
+        fallback: "Không thể xóa tiêu chí. Vui lòng thử lại.",
+        id: "delete-criterion-error",
+      });
     }
   }
 
@@ -341,12 +337,14 @@ function EvaluationCriteriaManageView({
         queryKey: scoringQueryKeys.versions(selectedRuleSetId),
       });
       setSelectedVersionId(version.id);
-      setMessage({
-        error: false,
-        text: `Đã tạo bản nháp phiên bản ${version.versionNumber}.`,
-      });
+      notification.success(
+        `Đã tạo bản nháp phiên bản ${version.versionNumber}.`,
+      );
     } catch (error) {
-      setMessage({ error: true, text: scoringErrorMessage(error) });
+      notifyApiError(error, {
+        fallback: "Không thể tạo phiên bản nháp. Vui lòng thử lại.",
+        id: "clone-scoring-version-error",
+      });
     }
   }
 
@@ -365,12 +363,14 @@ function EvaluationCriteriaManageView({
         (current = []) =>
           current.map((item) => (item.id === published.id ? published : item)),
       );
-      setMessage({
-        error: false,
-        text: `Đã công bố phiên bản ${published.versionNumber}.`,
-      });
+      notification.success(
+        `Đã công bố phiên bản ${published.versionNumber}.`,
+      );
     } catch (error) {
-      setMessage({ error: true, text: scoringErrorMessage(error) });
+      notifyApiError(error, {
+        fallback: "Không thể công bố phiên bản. Vui lòng thử lại.",
+        id: "publish-scoring-version-error",
+      });
       await refreshSelection();
     }
   }
@@ -626,10 +626,9 @@ function EvaluationCriteriaManageView({
           onCopied={async (copiedCount) => {
             await refreshSelection();
             setShowReuseLibrary(false);
-            setMessage({
-              error: false,
-              text: `Đã sao chép ${copiedCount} tiêu chí vào phiên bản nháp.`,
-            });
+            notification.success(
+              `Đã sao chép ${copiedCount} tiêu chí vào phiên bản nháp.`,
+            );
           }}
         />
       ) : null}
@@ -654,7 +653,7 @@ export function EvaluationCriteriaView() {
   const { user } = useAuthSession();
   const [route, setRoute] = useState<
     | { mode: "list" }
-    | { mode: "create" }
+    | { mode: "create"; systemTemplateId?: string }
     | { mode: "manage"; ruleSetId: string; openReuseLibrary: boolean }
   >({ mode: "list" });
   const canManage = user.roleCodes.some((roleCode) =>
@@ -677,6 +676,7 @@ export function EvaluationCriteriaView() {
   if (route.mode === "create") {
     return (
       <EvaluationCriteriaCreateView
+        initialSystemTemplateId={route.systemTemplateId}
         onCancel={() => setRoute({ mode: "list" })}
         onCreated={async (ruleSet) => {
           setRoute({
@@ -705,7 +705,7 @@ export function EvaluationCriteriaView() {
       canDeactivate={canDeactivate}
       canDelete={canDelete}
       canManage={canManage}
-      onCreate={() => setRoute({ mode: "create" })}
+      onCreate={(systemTemplateId) => setRoute({ mode: "create", systemTemplateId })}
       onManage={(ruleSetId) =>
         setRoute({ mode: "manage", ruleSetId, openReuseLibrary: false })
       }

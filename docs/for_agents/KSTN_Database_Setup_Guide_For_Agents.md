@@ -1,6 +1,6 @@
 # KSTN DATABASE SETUP GUIDE FOR AGENTS
 
-**Version:** 1.0  
+**Version:** 1.1
 **Target environment:** MongoDB for development  
 **Future migration target:** MySQL  
 **Audience:** AI coding agents, backend agents, database agents, DevOps agents, QA agents  
@@ -13,6 +13,11 @@
 This document instructs agents how to set up the KSTN database for development.
 
 The approved data model is assumed to already exist in a separate Mermaid ERD file.
+
+For faculty/major/program scope, role codes, criteria ownership, and criteria
+inheritance, this guide must follow the normative
+[KSTN Agent Specification](KSTN_Agent_Spec_EN.md), especially Parts 1, 6, and 7.
+That specification supersedes legacy names or relationships in an older ERD.
 
 Agents must:
 
@@ -196,6 +201,8 @@ academic_terms
 student_term_results
 programs
 program_versions
+criteria_profiles
+criteria_profile_versions
 courses
 program_courses
 achievement_types
@@ -483,6 +490,8 @@ academic_terms
 student_term_results
 programs
 program_versions
+criteria_profiles
+criteria_profile_versions
 courses
 program_courses
 ```
@@ -689,6 +698,22 @@ db.program_versions.createIndex(
   }
 );
 
+db.criteria_profiles.createIndex(
+  { origin_major_id: 1, code: 1 },
+  {
+    unique: true,
+    name: "uq_criteria_profiles_origin_major_code"
+  }
+);
+
+db.criteria_profile_versions.createIndex(
+  { criteria_profile_id: 1, version_number: 1 },
+  {
+    unique: true,
+    name: "uq_criteria_profile_versions_profile_version"
+  }
+);
+
 db.courses.createIndex(
   { code: 1 },
   {
@@ -710,10 +735,10 @@ db.program_courses.createIndex(
 
 ```javascript
 db.scoring_rule_sets.createIndex(
-  { program_id: 1, code: 1 },
+  { criteria_profile_id: 1, code: 1 },
   {
     unique: true,
-    name: "uq_scoring_rule_sets_program_code"
+    name: "uq_scoring_rule_sets_criteria_profile_code"
   }
 );
 
@@ -933,12 +958,13 @@ database/
 Seed at least:
 
 ```text
-SYSTEM_ADMIN
-FACULTY_ADMIN
-SCHOOL_BOARD
-TRAINING_OFFICE_REPRESENTATIVE
+SYSTEM_ADMINISTRATOR
+FACULTY_ADMINISTRATOR
+SCHOOL_LEADERSHIP
+ACADEMIC_AFFAIRS_REPRESENTATIVE
 MAJOR_HEAD
-PROGRAM_MANAGER
+KSTN_PROGRAM_COORDINATOR
+FACULTY_LEADERSHIP_REPRESENTATIVE
 STUDENT
 ```
 

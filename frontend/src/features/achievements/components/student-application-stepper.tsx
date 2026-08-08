@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { ApplicationSkeleton } from "@/components/ui/skeleton";
 
 import {
-  getAchievementErrorMessage,
   saveApplicationDraft,
   submitActiveApplication,
 } from "@/features/achievements/api/achievements.api";
@@ -29,6 +28,7 @@ import type {
   StudentAchievement,
   StudentApplication,
 } from "@/features/achievements/types/achievement.types";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { AchievementSelector } from "./achievement-selector";
 
 interface ApplicationScreenState {
@@ -169,7 +169,12 @@ export function StudentApplicationStepper({
       await onApplicationChanged();
     } catch (error) {
       dispatch({
-        message: { error: true, text: getAchievementErrorMessage(error) },
+        message: {
+          error: true,
+          text: getApiErrorMessage(error, {
+            fallback: "Không thể lưu hồ sơ nháp. Vui lòng thử lại.",
+          }),
+        },
         type: "message",
       });
     }
@@ -197,7 +202,12 @@ export function StudentApplicationStepper({
       await onApplicationChanged();
     } catch (error) {
       dispatch({
-        message: { error: true, text: getAchievementErrorMessage(error) },
+        message: {
+          error: true,
+          text: getApiErrorMessage(error, {
+            fallback: "Không thể nộp hồ sơ. Vui lòng thử lại.",
+          }),
+        },
         type: "message",
       });
     }
@@ -215,7 +225,9 @@ export function StudentApplicationStepper({
       <div role="alert" className="rounded-xl border border-[#ffb4ab] bg-[#ffdad6] p-5 text-[#93000a]">
         {message?.text ??
           (queryError
-            ? getAchievementErrorMessage(queryError)
+            ? getApiErrorMessage(queryError, {
+                fallback: "Không thể tải hồ sơ đang hoạt động.",
+              })
             : "Hiện chưa có đợt xét tuyển đang mở.")}
       </div>
     );

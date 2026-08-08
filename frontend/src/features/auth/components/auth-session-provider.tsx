@@ -5,12 +5,12 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { CardGridSkeleton, Skeleton } from "@/components/ui/skeleton";
 import {
-  getApiErrorMessage,
   getAuthSessionSnapshot,
   getCurrentUser,
   subscribeToAuthSession,
 } from "@/features/auth/api/auth.api";
 import type { AuthUser } from "@/features/auth/types/auth.types";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { useAuthSessionStore } from "@/stores/auth.store";
 
 interface AuthSessionContextValue {

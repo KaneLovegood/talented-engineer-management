@@ -1,5 +1,3 @@
-import axios from "axios";
-
 import { apiClient } from "@/features/auth/api/auth.api";
 
 import type {
@@ -38,10 +36,6 @@ export async function submitActiveApplication(): Promise<StudentApplication> {
       "/student/applications/active/submit",
     )
   ).data;
-}
-
-interface ApiErrorBody {
-  message?: string | string[];
 }
 
 export async function getAchievementTypes(): Promise<AchievementType[]> {
@@ -106,11 +100,3 @@ export async function uploadAchievementEvidence(
   return response.data;
 }
 
-export function getAchievementErrorMessage(error: unknown): string {
-  if (!axios.isAxiosError<ApiErrorBody>(error)) {
-    return "Đã xảy ra lỗi. Vui lòng thử lại.";
-  }
-  const message = error.response?.data?.message;
-  if (Array.isArray(message)) return message.join(" ");
-  return message || "Không thể kết nối đến máy chủ.";
-}

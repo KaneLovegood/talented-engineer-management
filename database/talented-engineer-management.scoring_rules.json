@@ -1,0 +1,2456 @@
+[{
+  "_id": "019fe0f3-46dd-76ed-9889-d3c097316e78",
+  "evaluationCriterionId": "019fe0f3-469c-719c-9eda-e07b04b537c5",
+  "ruleType": "NUMERIC_RANGE",
+  "metricCode": "CONDUCT_SCORE",
+  "minValue": {
+    "$numberDecimal": "80"
+  },
+  "minInclusive": true,
+  "maxValue": {
+    "$numberDecimal": "90"
+  },
+  "maxInclusive": false,
+  "categoryValue": null,
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:37:47.615Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:37:47.615Z"
+  }
+},
+{
+  "_id": "019fe0f3-46de-745c-8b6e-df324d95c894",
+  "evaluationCriterionId": "019fe0f3-469c-719c-9eda-e07b04b537c5",
+  "ruleType": "NUMERIC_RANGE",
+  "metricCode": "CONDUCT_SCORE",
+  "minValue": {
+    "$numberDecimal": "90"
+  },
+  "minInclusive": true,
+  "maxValue": {
+    "$numberDecimal": "100"
+  },
+  "maxInclusive": true,
+  "categoryValue": null,
+  "convertedScore": {
+    "$numberDecimal": "15"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:37:47.615Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:37:47.615Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-32619297d960",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"IELTS\",\"\",\"4.0\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.913Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.913Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-36fbc61c2067",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"TOEIC_4K\",\"\",\"Nghe 275, Đọc 275, Nói 120, Viết 120\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.913Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.913Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-39cd7bac6b87",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"TOEIC_2K\",\"\",\"550\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.913Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.913Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-3ea895b08450",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"TOEFL_IBT\",\"\",\"30\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.913Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.913Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-408a030a7b14",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"TOEFL_ITP\",\"\",\"450\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-451c96caadc9",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"VSTEP\",\"\",\"4.0\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-4bc1c2554c08",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"CAMBRIDGE\",\"\",\"B1 Preliminary / B1 Business (140)\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-4de1bfab9a2a",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"CEFR_NNVN\",\"\",\"Bậc 3 / B1\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-5159eee009fa",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_BONUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"IELTS\",\"\",\"5.5\",\"B2 (Bậc 4)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-55fa1d0b4e3d",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_BONUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"TOEIC_4K\",\"\",\"Nghe 400, Đọc 385, Nói 160, Viết 150\",\"B2 (Bậc 4)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-5bda33766b96",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_BONUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"TOEIC_2K\",\"\",\"785\",\"B2 (Bậc 4)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-5cb776265593",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_BONUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"TOEFL_IBT\",\"\",\"46\",\"B2 (Bậc 4)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-60e4ff736b7a",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_BONUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"VSTEP\",\"\",\"6.0\",\"B2 (Bậc 4)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-64f32bd2f5f0",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_BONUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"CAMBRIDGE\",\"\",\"B2 First / B2 Business Vantage (160)\",\"B2 (Bậc 4)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  }
+},
+{
+  "_id": "019fe0f3-8e58-7520-8bc2-68f3d8d5518a",
+  "evaluationCriterionId": "019fe0f3-8e20-721d-988f-c6b9e4fdf78e",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_BONUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"CEFR_NNVN\",\"\",\"Bậc 4 / B2\",\"B2 (Bậc 4)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:05.914Z"
+  }
+},
+{
+  "_id": "019fe0f4-2250-777c-8319-7991023e268b",
+  "evaluationCriterionId": "019fe0f4-221a-7121-9b9d-03c531fa4719",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "PUBLICATION_TYPE_STATUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"Tạp chí Quốc tế uy tín (ISI/Scopus Q1)\",\"Đã xuất bản (Published)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  }
+},
+{
+  "_id": "019fe0f4-2250-777c-8319-7d7b3a29a883",
+  "evaluationCriterionId": "019fe0f4-221a-7121-9b9d-03c531fa4719",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "PUBLICATION_TYPE_STATUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"Tạp chí Quốc tế uy tín (ISI/Scopus Q2)\",\"Đã xuất bản (Published)\"]",
+  "convertedScore": {
+    "$numberDecimal": "8"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  }
+},
+{
+  "_id": "019fe0f4-2250-777c-8319-823870d4eac4",
+  "evaluationCriterionId": "019fe0f4-221a-7121-9b9d-03c531fa4719",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "PUBLICATION_TYPE_STATUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"Tạp chí Quốc tế uy tín (ISI/Scopus Q3/Q4)\",\"Đã xuất bản (Published)\"]",
+  "convertedScore": {
+    "$numberDecimal": "6"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  }
+},
+{
+  "_id": "019fe0f4-2250-777c-8319-863d67fd5471",
+  "evaluationCriterionId": "019fe0f4-221a-7121-9b9d-03c531fa4719",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "PUBLICATION_TYPE_STATUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"Tạp chí Quốc tế khác\",\"Đã xuất bản (Published)\"]",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  }
+},
+{
+  "_id": "019fe0f4-2250-777c-8319-880f07252c77",
+  "evaluationCriterionId": "019fe0f4-221a-7121-9b9d-03c531fa4719",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "PUBLICATION_TYPE_STATUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"Tạp chí Trong nước (HĐGSCD)\",\"Đã xuất bản (Published)\"]",
+  "convertedScore": {
+    "$numberDecimal": "4"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  }
+},
+{
+  "_id": "019fe0f4-2250-777c-8319-8c8dd54cb9a9",
+  "evaluationCriterionId": "019fe0f4-221a-7121-9b9d-03c531fa4719",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "PUBLICATION_TYPE_STATUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"Hội thảo Quốc tế (Scopus/IEEE)\",\"Đã xuất bản (Published)\"]",
+  "convertedScore": {
+    "$numberDecimal": "4"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  }
+},
+{
+  "_id": "019fe0f4-2250-777c-8319-932fbc447e15",
+  "evaluationCriterionId": "019fe0f4-221a-7121-9b9d-03c531fa4719",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "PUBLICATION_TYPE_STATUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"Hội thảo Quốc gia / Chuyên ngành\",\"Đã xuất bản (Published)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  }
+},
+{
+  "_id": "019fe0f4-2250-777c-8319-950571e67b7b",
+  "evaluationCriterionId": "019fe0f4-221a-7121-9b9d-03c531fa4719",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "AUTHOR_ROLE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Tác giả chính (First Author)",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  }
+},
+{
+  "_id": "019fe0f4-2250-777c-8319-992036e9a655",
+  "evaluationCriterionId": "019fe0f4-221a-7121-9b9d-03c531fa4719",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "AUTHOR_ROLE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Tác giả liên hệ (Corresponding Author)",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  }
+},
+{
+  "_id": "019fe0f4-2250-777c-8319-9ee1a2e7e754",
+  "evaluationCriterionId": "019fe0f4-221a-7121-9b9d-03c531fa4719",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "AUTHOR_ROLE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Đồng tác giả (Co-Author)",
+  "convertedScore": {
+    "$numberDecimal": "1"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  }
+},
+{
+  "_id": "019fe0f4-2250-777c-8319-a1c7be985bd0",
+  "evaluationCriterionId": "019fe0f4-221a-7121-9b9d-03c531fa4719",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "AUTHOR_ROLE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Thành viên nhóm nghiên cứu",
+  "convertedScore": {
+    "$numberDecimal": "0.5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:38:43.794Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb0-721c-83b1-f0e0248958c8",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp trường - Giải Nhất",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.140Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.140Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb0-721c-83b1-f42d9343f4c7",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp trường - Giải Nhì",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.140Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.140Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb0-721c-83b1-f9aaa0cb4cc9",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp trường - Giải Ba",
+  "convertedScore": {
+    "$numberDecimal": "3"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb0-721c-83b1-ff1a4c64f557",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp trường - Giải Khuyến khích",
+  "convertedScore": {
+    "$numberDecimal": "1"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-67d7963e2fc9",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp trường - Huy chương Vàng",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-69cd130def73",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp trường - Huy chương Bạc",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-6de81920cdf1",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp trường - Huy chương Đồng",
+  "convertedScore": {
+    "$numberDecimal": "3"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-738557941963",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp tỉnh/TP - Giải Nhất",
+  "convertedScore": {
+    "$numberDecimal": "15"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-7478ed37ee8a",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp tỉnh/TP - Giải Nhì",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-7be25ea3f357",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp tỉnh/TP - Giải Ba",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-7d685eedf7aa",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp tỉnh/TP - Giải Khuyến khích",
+  "convertedScore": {
+    "$numberDecimal": "3"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-83f0890b3340",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp tỉnh/TP - Huy chương Vàng",
+  "convertedScore": {
+    "$numberDecimal": "15"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-8448bc8dfc5d",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp tỉnh/TP - Huy chương Bạc",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-894a146669d9",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp tỉnh/TP - Huy chương Đồng",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-8c8bbd0be38b",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc gia - Giải Nhất",
+  "convertedScore": {
+    "$numberDecimal": "20"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-93542bbc4078",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc gia - Giải Nhì",
+  "convertedScore": {
+    "$numberDecimal": "15"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-950ff008b67d",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc gia - Giải Ba",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-9a455b927458",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc gia - Giải Khuyến khích",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-9c5bbd7feb1f",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc gia - Huy chương Vàng",
+  "convertedScore": {
+    "$numberDecimal": "20"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-a0a34e9821e3",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc gia - Huy chương Bạc",
+  "convertedScore": {
+    "$numberDecimal": "15"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-a62ff5813f99",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc gia - Huy chương Đồng",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-a923d87e8653",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc tế - Giải Nhất",
+  "convertedScore": {
+    "$numberDecimal": "25"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-add876ee1e80",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc tế - Giải Nhì",
+  "convertedScore": {
+    "$numberDecimal": "20"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-b3823e4e8fe4",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc tế - Giải Ba",
+  "convertedScore": {
+    "$numberDecimal": "15"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-b72c1f4bf080",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc tế - Giải Khuyến khích",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-b9fa0ea68d35",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc tế - Huy chương Vàng",
+  "convertedScore": {
+    "$numberDecimal": "25"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-bcee46ebae98",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc tế - Huy chương Bạc",
+  "convertedScore": {
+    "$numberDecimal": "20"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f5-ecb1-7137-ab2e-c1439a4a946c",
+  "evaluationCriterionId": "019fe0f5-ec71-752d-b8c4-e259b4a63bb7",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc tế - Huy chương Đồng",
+  "convertedScore": {
+    "$numberDecimal": "15"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:40:41.141Z"
+  }
+},
+{
+  "_id": "019fe0f6-67e3-73bc-8566-22f9f06eb637",
+  "evaluationCriterionId": "019fe0f6-67ac-771b-903d-eb24687b2981",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "EXTRACURRICULAR_ACTIVITY_TYPE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Hoạt động Tình nguyện / Công tác xã hội",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:41:12.676Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:41:12.676Z"
+  }
+},
+{
+  "_id": "019fe0f6-67e3-73bc-8566-2446fa986aea",
+  "evaluationCriterionId": "019fe0f6-67ac-771b-903d-eb24687b2981",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "EXTRACURRICULAR_ACTIVITY_TYPE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cán bộ Đoàn / Hội Sinh viên / Lớp",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:41:12.676Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:41:12.676Z"
+  }
+},
+{
+  "_id": "019fe0f6-67e3-73bc-8566-280b35e8a5f3",
+  "evaluationCriterionId": "019fe0f6-67ac-771b-903d-eb24687b2981",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "EXTRACURRICULAR_ACTIVITY_TYPE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Hoạt động Câu lạc bộ học thuật",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:41:12.676Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:41:12.676Z"
+  }
+},
+{
+  "_id": "019fe0f6-67e3-73bc-8566-2dba48dfbbe3",
+  "evaluationCriterionId": "019fe0f6-67ac-771b-903d-eb24687b2981",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "EXTRACURRICULAR_ACTIVITY_TYPE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Hoạt động Văn thể mỹ / Thể thao",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:41:12.676Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:41:12.676Z"
+  }
+},
+{
+  "_id": "019fe0f6-67e3-73bc-8566-317e5b9a9c78",
+  "evaluationCriterionId": "019fe0f6-67ac-771b-903d-eb24687b2981",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "EXTRACURRICULAR_ACTIVITY_TYPE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Đóng góp cộng đồng / Thiện nguyện khác",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:41:12.676Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:41:12.676Z"
+  }
+},
+{
+  "_id": "019fe127-f459-7319-b2e8-dea36d0ccc28",
+  "evaluationCriterionId": "019fe127-f422-742c-b2b0-726e673fd854",
+  "ruleType": "NUMERIC_RANGE",
+  "metricCode": "CONDUCT_SCORE",
+  "minValue": {
+    "$numberDecimal": "80"
+  },
+  "minInclusive": true,
+  "maxValue": {
+    "$numberDecimal": "90"
+  },
+  "maxInclusive": false,
+  "categoryValue": null,
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:19.899Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:19.899Z"
+  }
+},
+{
+  "_id": "019fe127-f459-7319-b2e8-e1267dc630c4",
+  "evaluationCriterionId": "019fe127-f422-742c-b2b0-726e673fd854",
+  "ruleType": "NUMERIC_RANGE",
+  "metricCode": "CONDUCT_SCORE",
+  "minValue": {
+    "$numberDecimal": "90"
+  },
+  "minInclusive": true,
+  "maxValue": {
+    "$numberDecimal": "100"
+  },
+  "maxInclusive": true,
+  "categoryValue": null,
+  "convertedScore": {
+    "$numberDecimal": "15"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:19.899Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:19.899Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92e-d1e6142f4943",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"IELTS\",\"\",\"4.0\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92e-d7a0331f530d",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"TOEIC_4K\",\"\",\"Nghe 275, Đọc 275, Nói 120, Viết 120\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92e-dad8033d0a99",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"TOEIC_2K\",\"\",\"550\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92e-def3fcb83443",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"TOEFL_IBT\",\"\",\"30\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92e-e22b42871c9f",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"TOEFL_ITP\",\"\",\"450\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92e-e71aee4dc9b1",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"VSTEP\",\"\",\"4.0\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92e-e82f246fc608",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"CAMBRIDGE\",\"\",\"B1 Preliminary / B1 Business (140)\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92e-edee5722dff7",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"CEFR_NNVN\",\"\",\"Bậc 3 / B1\",\"B1 (Bậc 3)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92e-f27852179a20",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_BONUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"IELTS\",\"\",\"5.5\",\"B2 (Bậc 4)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92e-f6f083d9a53b",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_BONUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"TOEIC_4K\",\"\",\"Nghe 400, Đọc 385, Nói 160, Viết 150\",\"B2 (Bậc 4)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92e-f8fe738e9a08",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_BONUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"TOEIC_2K\",\"\",\"785\",\"B2 (Bậc 4)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92e-fe8254f96463",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_BONUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"TOEFL_IBT\",\"\",\"46\",\"B2 (Bậc 4)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92f-01e634215f2a",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_BONUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"VSTEP\",\"\",\"6.0\",\"B2 (Bậc 4)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92f-0587719de493",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_BONUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"CAMBRIDGE\",\"\",\"B2 First / B2 Business Vantage (160)\",\"B2 (Bậc 4)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f4cb-74b0-a92f-0bc54c37055d",
+  "evaluationCriterionId": "019fe127-f492-72bf-984d-475e709b53ab",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "LANGUAGE_CERTIFICATE_BONUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"CEFR_NNVN\",\"\",\"Bậc 4 / B2\",\"B2 (Bậc 4)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.013Z"
+  }
+},
+{
+  "_id": "019fe127-f53d-701e-a2b7-8eaaa5e3197e",
+  "evaluationCriterionId": "019fe127-f506-741b-b408-83a5bafc611b",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "PUBLICATION_TYPE_STATUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"Tạp chí Quốc tế uy tín (ISI/Scopus Q1)\",\"Đã xuất bản (Published)\"]",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  }
+},
+{
+  "_id": "019fe127-f53d-701e-a2b7-921dc3a2adf5",
+  "evaluationCriterionId": "019fe127-f506-741b-b408-83a5bafc611b",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "PUBLICATION_TYPE_STATUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"Tạp chí Quốc tế uy tín (ISI/Scopus Q2)\",\"Đã xuất bản (Published)\"]",
+  "convertedScore": {
+    "$numberDecimal": "8"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  }
+},
+{
+  "_id": "019fe127-f53d-701e-a2b7-95935865ed20",
+  "evaluationCriterionId": "019fe127-f506-741b-b408-83a5bafc611b",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "PUBLICATION_TYPE_STATUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"Tạp chí Quốc tế uy tín (ISI/Scopus Q3/Q4)\",\"Đã xuất bản (Published)\"]",
+  "convertedScore": {
+    "$numberDecimal": "6"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  }
+},
+{
+  "_id": "019fe127-f53d-701e-a2b7-9ba6db41e3aa",
+  "evaluationCriterionId": "019fe127-f506-741b-b408-83a5bafc611b",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "PUBLICATION_TYPE_STATUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"Tạp chí Quốc tế khác\",\"Đã xuất bản (Published)\"]",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  }
+},
+{
+  "_id": "019fe127-f53d-701e-a2b7-9f55b19be683",
+  "evaluationCriterionId": "019fe127-f506-741b-b408-83a5bafc611b",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "PUBLICATION_TYPE_STATUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"Tạp chí Trong nước (HĐGSCD)\",\"Đã xuất bản (Published)\"]",
+  "convertedScore": {
+    "$numberDecimal": "4"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  }
+},
+{
+  "_id": "019fe127-f53d-701e-a2b7-a166cace2ec4",
+  "evaluationCriterionId": "019fe127-f506-741b-b408-83a5bafc611b",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "PUBLICATION_TYPE_STATUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"Hội thảo Quốc tế (Scopus/IEEE)\",\"Đã xuất bản (Published)\"]",
+  "convertedScore": {
+    "$numberDecimal": "4"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  }
+},
+{
+  "_id": "019fe127-f53d-701e-a2b7-a653a2ad8488",
+  "evaluationCriterionId": "019fe127-f506-741b-b408-83a5bafc611b",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "PUBLICATION_TYPE_STATUS",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "[\"Hội thảo Quốc gia / Chuyên ngành\",\"Đã xuất bản (Published)\"]",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  }
+},
+{
+  "_id": "019fe127-f53d-701e-a2b7-abc1479bd410",
+  "evaluationCriterionId": "019fe127-f506-741b-b408-83a5bafc611b",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "AUTHOR_ROLE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Tác giả chính (First Author)",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  }
+},
+{
+  "_id": "019fe127-f53d-701e-a2b7-ac3207aeabab",
+  "evaluationCriterionId": "019fe127-f506-741b-b408-83a5bafc611b",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "AUTHOR_ROLE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Tác giả liên hệ (Corresponding Author)",
+  "convertedScore": {
+    "$numberDecimal": "2"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  }
+},
+{
+  "_id": "019fe127-f53d-701e-a2b7-b0ea45402ddd",
+  "evaluationCriterionId": "019fe127-f506-741b-b408-83a5bafc611b",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "AUTHOR_ROLE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Đồng tác giả (Co-Author)",
+  "convertedScore": {
+    "$numberDecimal": "1"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  }
+},
+{
+  "_id": "019fe127-f53d-701e-a2b7-b7c962f28860",
+  "evaluationCriterionId": "019fe127-f506-741b-b408-83a5bafc611b",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "AUTHOR_ROLE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Thành viên nhóm nghiên cứu",
+  "convertedScore": {
+    "$numberDecimal": "0.5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.127Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-2d4e3dc5dbe1",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp trường - Giải Nhất",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-318d2bcc3aac",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp trường - Giải Nhì",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-3460f16c46ff",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp trường - Giải Ba",
+  "convertedScore": {
+    "$numberDecimal": "3"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-3aa54a6bd030",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp trường - Giải Khuyến khích",
+  "convertedScore": {
+    "$numberDecimal": "1"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-3e55e9c8929e",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp trường - Huy chương Vàng",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-40bf7290a3a5",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp trường - Huy chương Bạc",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-465318baf64f",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp trường - Huy chương Đồng",
+  "convertedScore": {
+    "$numberDecimal": "3"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-4978fba67c44",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp tỉnh/TP - Giải Nhất",
+  "convertedScore": {
+    "$numberDecimal": "15"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-4d0854c88022",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp tỉnh/TP - Giải Nhì",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-52dd2de7a809",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp tỉnh/TP - Giải Ba",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-5613dd7134d0",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp tỉnh/TP - Giải Khuyến khích",
+  "convertedScore": {
+    "$numberDecimal": "3"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-59b99f7979b6",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp tỉnh/TP - Huy chương Vàng",
+  "convertedScore": {
+    "$numberDecimal": "15"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-5d396c87aac2",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp tỉnh/TP - Huy chương Bạc",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-63041f62a873",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp tỉnh/TP - Huy chương Đồng",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-662fcddab681",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc gia - Giải Nhất",
+  "convertedScore": {
+    "$numberDecimal": "20"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-6b3a08062959",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc gia - Giải Nhì",
+  "convertedScore": {
+    "$numberDecimal": "15"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-6e82f510b67d",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc gia - Giải Ba",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-7250b0cb7a93",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc gia - Giải Khuyến khích",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-74ffa9033ef9",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc gia - Huy chương Vàng",
+  "convertedScore": {
+    "$numberDecimal": "20"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-796b67574bc7",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc gia - Huy chương Bạc",
+  "convertedScore": {
+    "$numberDecimal": "15"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-7ed0943a1aab",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc gia - Huy chương Đồng",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-8197d7c1f402",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc tế - Giải Nhất",
+  "convertedScore": {
+    "$numberDecimal": "25"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-8601b37b7d25",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc tế - Giải Nhì",
+  "convertedScore": {
+    "$numberDecimal": "20"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-8804702d1857",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc tế - Giải Ba",
+  "convertedScore": {
+    "$numberDecimal": "15"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.297Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-8cb9fb269384",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc tế - Giải Khuyến khích",
+  "convertedScore": {
+    "$numberDecimal": "10"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.298Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.298Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-91b23ed4a6cc",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc tế - Huy chương Vàng",
+  "convertedScore": {
+    "$numberDecimal": "25"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.298Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.298Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-974bd87f689a",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc tế - Huy chương Bạc",
+  "convertedScore": {
+    "$numberDecimal": "20"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.298Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.298Z"
+  }
+},
+{
+  "_id": "019fe127-f5e5-7680-afa9-99197b893d8e",
+  "evaluationCriterionId": "019fe127-f5ad-7196-898c-e4fd3bd00238",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "COMPETITION_AWARD_LEVEL",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cấp quốc tế - Huy chương Đồng",
+  "convertedScore": {
+    "$numberDecimal": "15"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.298Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.298Z"
+  }
+},
+{
+  "_id": "019fe127-f664-70ae-bc84-b28508707069",
+  "evaluationCriterionId": "019fe127-f622-72cb-b676-72a23760f87d",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "EXTRACURRICULAR_ACTIVITY_TYPE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Hoạt động Tình nguyện / Công tác xã hội",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.420Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.420Z"
+  }
+},
+{
+  "_id": "019fe127-f664-70ae-bc84-b42bc887af8c",
+  "evaluationCriterionId": "019fe127-f622-72cb-b676-72a23760f87d",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "EXTRACURRICULAR_ACTIVITY_TYPE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Cán bộ Đoàn / Hội Sinh viên / Lớp",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.420Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.420Z"
+  }
+},
+{
+  "_id": "019fe127-f664-70ae-bc84-ba405173f993",
+  "evaluationCriterionId": "019fe127-f622-72cb-b676-72a23760f87d",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "EXTRACURRICULAR_ACTIVITY_TYPE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Hoạt động Câu lạc bộ học thuật",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.420Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.420Z"
+  }
+},
+{
+  "_id": "019fe127-f664-70ae-bc84-bd49ae70a992",
+  "evaluationCriterionId": "019fe127-f622-72cb-b676-72a23760f87d",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "EXTRACURRICULAR_ACTIVITY_TYPE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Hoạt động Văn thể mỹ / Thể thao",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.420Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.420Z"
+  }
+},
+{
+  "_id": "019fe127-f664-70ae-bc84-c3ccd969d1f2",
+  "evaluationCriterionId": "019fe127-f622-72cb-b676-72a23760f87d",
+  "ruleType": "CATEGORY_MATCH",
+  "metricCode": "EXTRACURRICULAR_ACTIVITY_TYPE",
+  "minValue": null,
+  "minInclusive": null,
+  "maxValue": null,
+  "maxInclusive": null,
+  "categoryValue": "Đóng góp cộng đồng / Thiện nguyện khác",
+  "convertedScore": {
+    "$numberDecimal": "5"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T11:35:20.420Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:20.420Z"
+  }
+}]

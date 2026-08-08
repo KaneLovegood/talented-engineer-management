@@ -12,6 +12,7 @@ import type {
   CriterionCatalogResponse,
   RuleSetVersionResponse,
   ScoringRuleSetResponse,
+  SystemScoringTemplateResponse,
 } from './scoring.types';
 
 const UUID_V7_PIPE = new ParseUUIDPipe({ version: '7' });
@@ -38,6 +39,21 @@ export class ScoringController {
     @Body() dto: CreateRuleSetDto,
   ): Promise<ScoringRuleSetResponse> {
     return this.scoringService.createRuleSet(user, dto);
+  }
+
+  @Get('system-templates')
+  listSystemTemplates(
+    @CurrentUser() user: AuthUser,
+  ): Promise<SystemScoringTemplateResponse[]> {
+    return this.scoringService.listSystemTemplates(user);
+  }
+
+  @Get('system-templates/:id/criteria')
+  listSystemTemplateCriteria(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+  ): Promise<EvaluationCriterionResponse[]> {
+    return this.scoringService.listSystemTemplateCriteria(user, id);
   }
 
   @Post('rule-sets/:id/deactivate')

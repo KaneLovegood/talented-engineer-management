@@ -3,8 +3,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode } from "react";
 
-import { getApiErrorMessage, logout } from "@/features/auth/api/auth.api";
+import { logout } from "@/features/auth/api/auth.api";
 import type { AuthUser } from "@/features/auth/types/auth.types";
+import { notifyApiError } from "@/lib/notification";
 import { useAuthSession } from "./auth-session-provider";
 
 interface DashboardSessionProps {
@@ -23,6 +24,11 @@ export function DashboardSession({ children }: DashboardSessionProps) {
     onSuccess: () => {
       queryClient.clear();
     },
+    onError: (error) =>
+      notifyApiError(error, {
+        fallback: "Không thể đăng xuất. Vui lòng thử lại.",
+        id: "logout-error",
+      }),
   });
 
   return (
@@ -34,14 +40,6 @@ export function DashboardSession({ children }: DashboardSessionProps) {
           await logoutMutation.mutateAsync();
         },
       })}
-      {logoutMutation.error ? (
-        <p
-          role="alert"
-          className="fixed inset-x-4 bottom-4 z-50 rounded-lg bg-[#ffdad6] px-3 py-2 text-[13px] leading-[18px] text-[#93000a] shadow-[0_8px_30px_rgba(26,66,138,0.12)] sm:right-6 sm:left-auto sm:w-[360px]"
-        >
-          {getApiErrorMessage(logoutMutation.error)}
-        </p>
-      ) : null}
     </>
   );
 }

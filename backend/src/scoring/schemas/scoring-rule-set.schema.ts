@@ -22,6 +22,20 @@ export class ScoringRuleSetEntity {
   @Prop({ default: true, index: true, required: true, type: Boolean })
   isActive!: boolean;
 
+  @Prop({ default: false, index: true, required: true, type: Boolean })
+  isSystemTemplate!: boolean;
+
+  @Prop({ default: null, index: true, trim: true, type: String, uppercase: true })
+  templateCode!: string | null;
+
+  @Prop({
+    default: null,
+    enum: ['ADMISSION', 'PROMOTION', 'COMPLETION'],
+    index: true,
+    type: String,
+  })
+  templateKind!: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }
@@ -29,3 +43,7 @@ export class ScoringRuleSetEntity {
 export type ScoringRuleSetDocument = HydratedDocument<ScoringRuleSetEntity>;
 export const ScoringRuleSetSchema = SchemaFactory.createForClass(ScoringRuleSetEntity);
 ScoringRuleSetSchema.index({ ownerMajorHeadId: 1, programId: 1, name: 1 }, { unique: true });
+ScoringRuleSetSchema.index(
+  { templateCode: 1 },
+  { unique: true, partialFilterExpression: { isSystemTemplate: true } },
+);

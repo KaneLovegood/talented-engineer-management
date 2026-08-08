@@ -41,7 +41,7 @@ import {
   Skeleton,
   TableSkeleton,
 } from "@/components/ui/skeleton";
-import { getApiErrorMessage } from "@/features/auth/api/auth.api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import {
   getCriteriaProfile,
@@ -92,6 +92,8 @@ import {
   criteriaQueryOptions,
   ruleSetsQueryOptions,
   scoringQueryKeys,
+  systemTemplateCriteriaQueryOptions,
+  systemTemplatesQueryOptions,
   versionsQueryOptions,
 } from "@/features/scoring/hooks/scoring.queries";
 import type {
@@ -151,13 +153,20 @@ export function CopyCriteriaDialog({
   onCopied: (copiedCount: number) => Promise<void>;
 }) {
   const [sourceRuleSetId, setSourceRuleSetId] = useState("");
+  const [sourceKind, setSourceKind] = useState<"RULE_SET" | "SYSTEM">("SYSTEM");
   const [sourceVersionId, setSourceVersionId] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const ruleSetsQuery = useQuery(ruleSetsQueryOptions());
+  const systemTemplatesQuery = useQuery(systemTemplatesQueryOptions());
   const ruleSets = ruleSetsQuery.data ?? [];
+  const systemTemplates = systemTemplatesQuery.data ?? [];
+  const systemTemplate = systemTemplates.find((item) => item.id === sourceRuleSetId);
   const sourceRuleSet = ruleSets.find((ruleSet) => ruleSet.id === sourceRuleSetId);
-  const versionsQuery = useQuery(versionsQueryOptions(sourceRuleSetId));
+  const versionsQuery = useQuery({
+    ...versionsQueryOptions(sourceRuleSetId),
+    enabled: sourceKind === "RULE_SET" && Boolean(sourceRuleSetId),
+  });
   const versions = useMemo(
     () =>
       (versionsQuery.data ?? []).filter(
@@ -165,8 +174,19 @@ export function CopyCriteriaDialog({
       ),
     [targetVersionId, versionsQuery.data],
   );
-  const sourceCriteriaQuery = useQuery(criteriaQueryOptions(sourceVersionId));
-  const sourceCriteria = sourceCriteriaQuery.data ?? [];
+  const sourceCriteriaQuery = useQuery({
+    ...criteriaQueryOptions(sourceVersionId),
+    enabled: sourceKind === "RULE_SET" && Boolean(sourceVersionId),
+  });
+  const templateCriteriaQuery = useQuery(
+    systemTemplateCriteriaQueryOptions(
+      sourceRuleSetId,
+      sourceKind === "SYSTEM",
+    ),
+  );
+  const sourceCriteria = sourceKind === "SYSTEM"
+    ? (templateCriteriaQuery.data ?? [])
+    : (sourceCriteriaQuery.data ?? []);
   const copyMutation = useMutation({
     mutationFn: (criterionIds: string[]) =>
       copyCriteria(targetVersionId, criterionIds),
@@ -174,29 +194,41 @@ export function CopyCriteriaDialog({
   const isCopying = copyMutation.isPending;
   const isLoading =
     ruleSetsQuery.isPending ||
-    versionsQuery.isPending ||
-    sourceCriteriaQuery.isPending;
+    systemTemplatesQuery.isPending ||
+    (sourceKind === "SYSTEM"
+      ? templateCriteriaQuery.isPending
+      : versionsQuery.isPending || sourceCriteriaQuery.isPending);
   const queryError =
-    ruleSetsQuery.error ?? versionsQuery.error ?? sourceCriteriaQuery.error;
+    ruleSetsQuery.error ?? systemTemplatesQuery.error ??
+    (sourceKind === "SYSTEM"
+      ? templateCriteriaQuery.error
+      : versionsQuery.error ?? sourceCriteriaQuery.error);
   const visibleError =
     error ?? (queryError ? scoringErrorMessage(queryError) : null);
 
   useEffect(() => {
-    setSourceRuleSetId((current) =>
-      ruleSets.some((item) => item.id === current)
-        ? current
-        : (ruleSets[0]?.id ?? ""),
-    );
-  }, [ruleSets]);
+    if (sourceRuleSetId) return;
+    if (systemTemplates[0]) {
+      setSourceKind("SYSTEM");
+      setSourceRuleSetId(systemTemplates[0].id);
+      setSourceVersionId(systemTemplates[0].latestVersion?.id ?? "");
+      return;
+    }
+    if (ruleSets[0]) {
+      setSourceKind("RULE_SET");
+      setSourceRuleSetId(ruleSets[0].id);
+    }
+  }, [ruleSets, sourceRuleSetId, systemTemplates]);
 
   useEffect(() => {
+    if (sourceKind === "SYSTEM") return;
     setSelectedIds([]);
     setSourceVersionId((current) =>
       versions.some((item) => item.id === current)
         ? current
         : (versions[0]?.id ?? ""),
     );
-  }, [versions]);
+  }, [sourceKind, versions]);
 
   useEffect(() => {
     setSelectedIds([]);
@@ -255,15 +287,39 @@ export function CopyCriteriaDialog({
                 BỘ TIÊU CHÍ NGUỒN
               </span>
               <select
-                value={sourceRuleSetId}
-                onChange={(event) => setSourceRuleSetId(event.target.value)}
+                value={sourceRuleSetId ? `${sourceKind}:${sourceRuleSetId}` : ""}
+                onChange={(event) => {
+                  const [kind, id] = event.target.value.split(":", 2);
+                  const nextKind = kind === "SYSTEM" ? "SYSTEM" : "RULE_SET";
+                  setSourceKind(nextKind);
+                  setSourceRuleSetId(id ?? "");
+                  setSourceVersionId(
+                    nextKind === "SYSTEM"
+                      ? systemTemplates.find((item) => item.id === id)?.latestVersion?.id ?? ""
+                      : "",
+                  );
+                  setSelectedIds([]);
+                }}
                 className={fieldClass}
               >
-                {ruleSets.map((ruleSet) => (
-                  <option key={ruleSet.id} value={ruleSet.id}>
-                    {ruleSet.name} · {ruleSet.programId}
-                  </option>
-                ))}
+                {systemTemplates.length ? (
+                  <optgroup label="Gợi ý từ hệ thống">
+                    {systemTemplates.map((template) => (
+                      <option key={template.id} value={`SYSTEM:${template.id}`}>
+                        {template.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null}
+                {ruleSets.length ? (
+                  <optgroup label="Bộ tiêu chí của bạn">
+                    {ruleSets.map((ruleSet) => (
+                      <option key={ruleSet.id} value={`RULE_SET:${ruleSet.id}`}>
+                        {ruleSet.name} · {ruleSet.programId}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null}
               </select>
             </label>
             <label>
@@ -272,10 +328,15 @@ export function CopyCriteriaDialog({
               </span>
               <select
                 value={sourceVersionId}
+                disabled={sourceKind === "SYSTEM"}
                 onChange={(event) => setSourceVersionId(event.target.value)}
                 className={fieldClass}
               >
-                {versions.map((version) => (
+                {sourceKind === "SYSTEM" ? (
+                  <option value={sourceVersionId}>
+                    Phiên bản {systemTemplate?.latestVersion?.versionNumber ?? 1} · Mẫu hệ thống
+                  </option>
+                ) : versions.map((version) => (
                   <option key={version.id} value={version.id}>
                     Phiên bản {version.versionNumber} ·{" "}
                     {version.status === "DRAFT"
@@ -394,4 +455,3 @@ export function CopyCriteriaDialog({
     </div>
   );
 }
-

@@ -1,6 +1,8 @@
 import 'dotenv/config';
 
 import { hash } from 'bcrypt';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   Decimal128,
   type Document,
@@ -12,6 +14,7 @@ import {
 
 import { BCRYPT_COST, DEMO_PASSWORD, DEMO_USERS } from '../auth/demo-users.data';
 import {
+  K18_ADMISSION_CRITERIA_PROFILE,
   YEAR_1_CRITERIA_PROFILE,
   YEAR_2_CRITERIA_PROFILE,
 } from '../programs/criteria-profile.seed-data';
@@ -24,6 +27,7 @@ const ids = {
   programVersion: new ObjectId('67b000000000000000000002'),
   year1CriteriaProfile: new ObjectId('67b000000000000000000003'),
   year2CriteriaProfile: new ObjectId('67b000000000000000000004'),
+  k18AdmissionCriteriaProfile: new ObjectId('67b000000000000000000005'),
   scoringRuleSet: '00000000-0000-7000-8000-000000000001',
   scoringRuleSetVersion: '00000000-0000-7000-8000-000000000002',
   languageCriterion: '00000000-0000-7000-8000-000000000003',
@@ -31,7 +35,111 @@ const ids = {
   languageRuleIelts: '00000000-0000-7000-8000-000000000005',
   publishedCycle: '00000000-0000-7000-8000-000000000010',
   openCycle: '00000000-0000-7000-8000-000000000011',
+  admissionSystemTemplate: '00000000-0000-7000-8000-000000000020',
+  admissionSystemTemplateVersion: '00000000-0000-7000-8000-000000000021',
 } as const;
+
+const admissionTemplateCriteria = [
+  {
+    sourceId: '019fe0f3-469c-719c-9eda-e07b04b537c5',
+    id: '00000000-0000-7000-8000-000000000022',
+    code: 'CONDUCT_SCORE',
+    categoryCode: 'ACADEMIC',
+    criterionTypeCode: 'CONDUCT_SCORE',
+    name: 'Điểm rèn luyện',
+    description: 'Mẫu quy đổi điểm rèn luyện dùng cho xét tuyển đầu vào KSTN.',
+    maxScore: '15',
+  },
+  {
+    sourceId: '019fe0f3-8e20-721d-988f-c6b9e4fdf78e',
+    id: '00000000-0000-7000-8000-000000000023',
+    code: 'FOREIGN_LANGUAGE_CERTIFICATE',
+    categoryCode: 'PERSONAL_ACHIEVEMENT',
+    criterionTypeCode: 'FOREIGN_LANGUAGE_CERTIFICATE',
+    name: 'Chứng chỉ ngoại ngữ',
+    description: 'Mẫu quy đổi chứng chỉ ngoại ngữ và điểm thưởng theo cấp độ.',
+    maxScore: '12',
+  },
+  {
+    sourceId: '019fe0f4-221a-7121-9b9d-03c531fa4719',
+    id: '00000000-0000-7000-8000-000000000024',
+    code: 'SCIENTIFIC_PUBLICATION',
+    categoryCode: 'PERSONAL_ACHIEVEMENT',
+    criterionTypeCode: 'SCIENTIFIC_PUBLICATION',
+    name: 'Bài báo khoa học',
+    description: 'Mẫu tính điểm theo loại công bố, trạng thái xuất bản và vai trò tác giả.',
+    maxScore: '12',
+  },
+  {
+    sourceId: '019fe0f5-ec71-752d-b8c4-e259b4a63bb7',
+    id: '00000000-0000-7000-8000-000000000025',
+    code: 'COMPETITION_AWARD',
+    categoryCode: 'PERSONAL_ACHIEVEMENT',
+    criterionTypeCode: 'COMPETITION_AWARD',
+    name: 'Giải thưởng cuộc thi',
+    description: 'Mẫu quy đổi giải thưởng theo cấp tổ chức và hạng giải hoặc huy chương.',
+    maxScore: '25',
+  },
+  {
+    sourceId: '019fe0f6-67ac-771b-903d-eb24687b2981',
+    id: '00000000-0000-7000-8000-000000000026',
+    code: 'EXTRACURRICULAR_ACTIVITY',
+    categoryCode: 'PERSONAL_ACHIEVEMENT',
+    criterionTypeCode: 'EXTRACURRICULAR_ACTIVITY',
+    name: 'Hoạt động ngoại khóa',
+    description: 'Mẫu cộng điểm cho các nhóm hoạt động ngoại khóa được công nhận.',
+    maxScore: '25',
+  },
+] as const;
+
+interface ExportedScoringRule {
+  _id: string;
+  evaluationCriterionId: string;
+  ruleType: 'NUMERIC_RANGE' | 'CATEGORY_MATCH' | 'EXACT_VALUE';
+  metricCode: string;
+  minValue: { $numberDecimal: string } | null;
+  minInclusive: boolean | null;
+  maxValue: { $numberDecimal: string } | null;
+  maxInclusive: boolean | null;
+  categoryValue: string | null;
+  convertedScore: { $numberDecimal: string };
+}
+
+function loadAdmissionTemplateRules(): SeedDocument[] {
+  const exportPath = resolve(
+    process.cwd(),
+    '..',
+    'database',
+    'talented-engineer-management.scoring_rules.json',
+  );
+  const exported = JSON.parse(readFileSync(exportPath, 'utf8')) as ExportedScoringRule[];
+  const targetCriterionIds = new Map<string, string>(
+    admissionTemplateCriteria.map((criterion) => [criterion.sourceId, criterion.id]),
+  );
+
+  return exported.flatMap((rule, index) => {
+    const evaluationCriterionId = targetCriterionIds.get(rule.evaluationCriterionId);
+    if (!evaluationCriterionId) return [];
+    return [{
+      _id: `kstn-admission-template-v1-rule-${String(index + 1).padStart(3, '0')}`,
+      evaluationCriterionId,
+      ruleType: rule.ruleType,
+      metricCode: rule.metricCode,
+      minValue: rule.minValue
+        ? Decimal128.fromString(rule.minValue.$numberDecimal)
+        : null,
+      minInclusive: rule.minInclusive,
+      maxValue: rule.maxValue
+        ? Decimal128.fromString(rule.maxValue.$numberDecimal)
+        : null,
+      maxInclusive: rule.maxInclusive,
+      categoryValue: rule.categoryValue,
+      convertedScore: Decimal128.fromString(rule.convertedScore.$numberDecimal),
+      createdAt: SEEDED_AT,
+      updatedAt: SEEDED_AT,
+    }];
+  });
+}
 
 const achievementTypeIds = {
   GPA: '00000000-0000-7000-8000-000000000101',
@@ -262,6 +370,12 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: SEEDED_AT,
       },
+      {
+        _id: ids.k18AdmissionCriteriaProfile,
+        ...K18_ADMISSION_CRITERIA_PROFILE,
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
     ], ['code', 'versionCode']);
 
     await upsertDocuments(database, 'programs', [
@@ -287,7 +401,11 @@ async function seedMongo(): Promise<void> {
         versionCode: '1.0',
         cohortYear: 2024,
         totalKstnYears: 3,
-        criteriaProfileIds: [ids.year1CriteriaProfile, ids.year2CriteriaProfile],
+        criteriaProfileIds: [
+          ids.year1CriteriaProfile,
+          ids.year2CriteriaProfile,
+          ids.k18AdmissionCriteriaProfile,
+        ],
         scoringRuleSetVersionIds: [ids.scoringRuleSetVersion],
         status: 'PUBLISHED',
         createdByUserId: adminId,
@@ -306,12 +424,35 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: SEEDED_AT,
       },
+      {
+        _id: ids.admissionSystemTemplate,
+        programId: 'SYSTEM',
+        ownerMajorHeadId: 'SYSTEM',
+        name: 'Bộ tiêu chí mẫu xét tuyển đầu vào KSTN',
+        description:
+          'Mẫu hệ thống được tổng hợp từ bộ tiêu chí xét tuyển K18 đã cấu hình; người dùng có thể tham khảo hoặc sao chép vào bản nháp.',
+        isActive: true,
+        isSystemTemplate: true,
+        templateCode: 'KSTN_ADMISSION_DEFAULT',
+        templateKind: 'ADMISSION',
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
     ]);
 
     await upsertDocuments(database, 'scoring_rule_set_versions', [
       {
         _id: ids.scoringRuleSetVersion,
         scoringRuleSetId: ids.scoringRuleSet,
+        versionNumber: 1,
+        status: 'PUBLISHED',
+        publishedAt: SEEDED_AT,
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      },
+      {
+        _id: ids.admissionSystemTemplateVersion,
+        scoringRuleSetId: ids.admissionSystemTemplate,
         versionNumber: 1,
         status: 'PUBLISHED',
         publishedAt: SEEDED_AT,
@@ -333,6 +474,23 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: SEEDED_AT,
       },
+      ...admissionTemplateCriteria.map((criterion) => ({
+        _id: criterion.id,
+        scoringRuleSetVersionId: ids.admissionSystemTemplateVersion,
+        code: criterion.code,
+        categoryCode: criterion.categoryCode,
+        criterionTypeCode: criterion.criterionTypeCode,
+        name: criterion.name,
+        description: criterion.description,
+        maxScore: Decimal128.fromString(criterion.maxScore),
+        weight: Decimal128.fromString('1'),
+        fallbackScore: Decimal128.fromString('0'),
+        gpaConfig: null,
+        creditConfig: null,
+        professionalTrainingConfig: null,
+        createdAt: SEEDED_AT,
+        updatedAt: SEEDED_AT,
+      })),
     ], ['scoringRuleSetVersionId', 'code']);
 
     await upsertDocuments(database, 'scoring_rules', [
@@ -364,6 +522,7 @@ async function seedMongo(): Promise<void> {
         createdAt: SEEDED_AT,
         updatedAt: SEEDED_AT,
       },
+      ...loadAdmissionTemplateRules(),
     ]);
 
     const now = new Date();
@@ -395,7 +554,7 @@ async function seedMongo(): Promise<void> {
         academicYear: '2026-2027',
         name: 'Xét tuyển KSTN 2026-2027',
         type: 'ADMISSION',
-        criteriaProfileId: ids.year1CriteriaProfile,
+        criteriaProfileId: ids.k18AdmissionCriteriaProfile,
         scoringRuleSetVersionId: ids.scoringRuleSetVersion,
         eligibleUniversityYear: 2,
         sourceKstnYear: null,
@@ -599,6 +758,10 @@ async function seedMongo(): Promise<void> {
       database.collection('program_versions').createIndex({ programId: 1, versionCode: 1 }, { unique: true }),
       database.collection('criteria_profiles').createIndex({ code: 1, versionCode: 1 }, { unique: true }),
       database.collection('scoring_rule_sets').createIndex({ ownerMajorHeadId: 1, programId: 1, name: 1 }, { unique: true }),
+      database.collection('scoring_rule_sets').createIndex(
+        { templateCode: 1 },
+        { unique: true, partialFilterExpression: { isSystemTemplate: true } },
+      ),
       database.collection('scoring_rule_set_versions').createIndex({ scoringRuleSetId: 1, versionNumber: 1 }, { unique: true }),
       database.collection('evaluation_criteria').createIndex({ scoringRuleSetVersionId: 1, code: 1 }, { unique: true }),
       database.collection('achievement_types').createIndex({ code: 1 }, { unique: true }),
