@@ -6,6 +6,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # Frontend design rules
 
+
 `DESIGN.md` is the normative design system for this frontend, not optional reference material.
 
 - Read `DESIGN.md` before creating or changing any frontend UI.
@@ -40,3 +41,14 @@ Before creating any new component:
 3. Create a new component only if no existing component can reasonably be adapted.
 4. Any new component must strictly follow `DESIGN.md` and match the project's existing component architecture, styling conventions, naming, accessibility, and behavior.
 5. Never introduce a new visual pattern when an equivalent project pattern already exists.
+
+<!-- CODEGRAPH_START -->
+## CodeGraph
+
+In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the repo root), reach for it BEFORE grep/find or reading files when you need to understand or locate code:
+
+- **MCP tool** (when available): `codegraph_explore` answers most code questions in one call — the relevant symbols' verbatim source plus the call paths between them, including dynamic-dispatch hops grep can't follow. Name a file or symbol in the query to read its current line-numbered source. If it's listed but deferred, load it by name via tool search.
+- **Shell** (always works): `codegraph explore "<symbol names or question>"` prints the same output.
+
+If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is the user's decision.
+<!-- CODEGRAPH_END -->

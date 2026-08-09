@@ -68,7 +68,9 @@ export class ProgramsService {
       this.programsRepository.findActiveFaculties(facultyCodes),
       this.programsRepository.findActiveMajors(facultyCodes),
       this.programsRepository.findActiveCriteriaProfiles(),
-      this.programsRepository.findPublishedScoringRuleSetVersionsByOwner(user.id),
+      this.programsRepository.findPublishedScoringRuleSetVersionsByOwner(
+        isSystemAdministrator ? undefined : user.id,
+      ),
     ]);
 
     return {
@@ -129,8 +131,8 @@ export class ProgramsService {
   }
 
   async createProgram(dto: CreateProgramDto, user: AuthUser) {
-    const role = user.roleCodes[0];
-    const isSystemAdministrator = role === 'SYSTEM_ADMINISTRATOR';
+    const isSystemAdministrator = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const role = isSystemAdministrator ? 'SYSTEM_ADMINISTRATOR' : (user.roleCodes[0] ?? 'MAJOR_HEAD');
 
     if (isSystemAdministrator && !dto.adminReason?.trim()) {
       throw new BadRequestException(
@@ -138,14 +140,20 @@ export class ProgramsService {
       );
     }
 
-    const major = await this.programsRepository.findMajorByCode(dto.majorCode);
+    const major = await this.programsRepository.findActiveMajorInScope(
+      dto.majorCode,
+      isSystemAdministrator
+        ? undefined
+        : {
+            facultyCodes: user.facultyCodes,
+            majorCodes: user.majorCodes,
+          },
+    );
 
     if (!major) {
-      throw new BadRequestException('Ngành áp dụng không tồn tại hoặc đã ngừng hoạt động.');
-    }
-
-    if (!isSystemAdministrator && !user.facultyCodes.includes(major.facultyCode)) {
-      throw new ForbiddenException('Bạn không được tạo chương trình ngoài phạm vi khoa.');
+      throw new NotFoundException(
+        'Ngành áp dụng không tồn tại hoặc không thuộc phạm vi của bạn.',
+      );
     }
 
     const uniqueCriteriaIds = [...new Set(dto.criteriaProfileIds)];
@@ -169,7 +177,9 @@ export class ProgramsService {
       throw new BadRequestException('Không được chọn trùng phiên bản bộ tiêu chí đánh giá.');
     }
     const availableScoringRuleSetVersions =
-      await this.programsRepository.findPublishedScoringRuleSetVersionsByOwner(user.id);
+      await this.programsRepository.findPublishedScoringRuleSetVersionsByOwner(
+        isSystemAdministrator ? undefined : user.id,
+      );
     const availableScoringRuleSetVersionIds = new Set(
       availableScoringRuleSetVersions.map((version) => version.id),
     );
@@ -225,21 +235,21 @@ export class ProgramsService {
   }
 
   private buildScopeFilter(user: AuthUser): ProgramScopeFilter {
-    const role = user.roleCodes[0];
+    const roles = user.roleCodes;
 
-    if (GLOBAL_READ_ROLES.has(role)) {
+    if (roles.some((r) => GLOBAL_READ_ROLES.has(r))) {
       return {};
     }
 
-    if (role === 'FACULTY_ADMINISTRATOR' || role === 'FACULTY_LEADERSHIP_REPRESENTATIVE') {
+    if (roles.some((r) => r === 'FACULTY_ADMINISTRATOR' || r === 'FACULTY_LEADERSHIP_REPRESENTATIVE')) {
       return { facultyCode: { $in: user.facultyCodes.length ? user.facultyCodes : ['__NONE__'] } };
     }
 
-    if (role === 'MAJOR_HEAD') {
+    if (roles.includes('MAJOR_HEAD')) {
       return { majorCode: { $in: user.majorCodes.length ? user.majorCodes : ['__NONE__'] } };
     }
 
-    if (role === 'KSTN_PROGRAM_COORDINATOR') {
+    if (roles.includes('KSTN_PROGRAM_COORDINATOR')) {
       return { code: { $in: user.programCodes.length ? user.programCodes : ['__NONE__'] } };
     }
 

@@ -72,7 +72,7 @@ function NavigationLink({ item, mobile = false }: { item: NavigationItem; mobile
 export function DashboardSidebar({ isLoggingOut, onLogout }: DashboardSidebarProps) {
   return (
     <>
-      <aside className="fixed inset-y-16 left-0 z-30 hidden w-16 border-r border-[#c4c6d2]/70 bg-[#f2f4f7] lg:flex lg:flex-col lg:items-center lg:justify-between lg:py-6">
+      <aside className="fixed top-16 bottom-0 left-0 z-30 hidden w-16 border-r border-[#c4c6d2]/70 bg-[#f2f4f7] lg:flex lg:flex-col lg:items-center lg:justify-between lg:py-6">
         <nav aria-label="Điều hướng chính" className="flex flex-col items-center gap-4">
           {navigationItems.map((item) => (
             <NavigationLink key={item.href} item={item} />

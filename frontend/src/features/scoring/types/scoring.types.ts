@@ -127,6 +127,12 @@ export interface ScoringRuleSet {
   latestVersion: RuleSetVersion | null;
 }
 
+export interface SystemScoringTemplate extends ScoringRuleSet {
+  criterionCount: number;
+  templateCode: string;
+  templateKind: "ADMISSION" | "PROMOTION" | "COMPLETION";
+}
+
 export interface RuleValidationIssue {
   ruleIndexes: number[];
   type: "DUPLICATE" | "GAP" | "INVALID" | "OVERLAP";

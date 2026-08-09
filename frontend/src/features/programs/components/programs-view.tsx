@@ -15,7 +15,7 @@ import { useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
 import { TableSkeleton } from "@/components/ui/skeleton";
-import { getApiErrorMessage } from "@/features/auth/api/auth.api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import { programsQueryOptions } from "@/features/programs/hooks/programs.queries";
 import type {
@@ -59,7 +59,7 @@ export function ProgramsView() {
     : null;
   const isLoading = programsQuery.isPending;
   const canCreate = user.roleCodes.some((role) =>
-    ["FACULTY_ADMINISTRATOR", "SYSTEM_ADMINISTRATOR"].includes(role),
+    ["MAJOR_HEAD", "SYSTEM_ADMINISTRATOR"].includes(role),
   );
 
   const visiblePrograms = useMemo(() => {

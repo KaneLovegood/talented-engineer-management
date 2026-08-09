@@ -244,7 +244,12 @@ export class AchievementsService implements OnModuleInit {
             { session },
           );
         }
-        await this.replaceApplicationSelections(applicationId, selections, session);
+        await this.replaceApplicationSelections(
+          applicationId,
+          user.id,
+          selections,
+          session,
+        );
         await this.applicationModel.updateOne(
           { _id: applicationId },
           { $set: { updatedAt: new Date() } },
@@ -761,13 +766,14 @@ export class AchievementsService implements OnModuleInit {
       status: { $in: ['DRAFT', 'APPROVED', 'NEEDS_SUPPLEMENT'] },
     });
     if (ownedCount !== achievementIds.length) {
-      throw new ForbiddenException('Có thành tích không thuộc sở hữu hoặc không còn khả dụng.');
+      throw new NotFoundException('Không tìm thấy một hoặc nhiều thành tích khả dụng.');
     }
     return { profile, selections };
   }
 
   private async replaceApplicationSelections(
     applicationId: string,
+    studentId: string,
     selections: Array<{ criterionCode: string; achievementIds: string[] }>,
     session: ClientSession,
   ): Promise<void> {
@@ -776,7 +782,7 @@ export class AchievementsService implements OnModuleInit {
     for (const selection of selections) {
       for (const achievementId of selection.achievementIds) {
         const achievement = await this.studentAchievementModel
-          .findById(achievementId)
+          .findOne({ _id: achievementId, studentId })
           .session(session)
           .lean()
           .exec();

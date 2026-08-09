@@ -101,3 +101,9 @@ export interface ScoringRuleSetResponse {
   updatedAt: string;
   latestVersion: RuleSetVersionResponse | null;
 }
+
+export interface SystemScoringTemplateResponse extends ScoringRuleSetResponse {
+  criterionCount: number;
+  templateCode: string;
+  templateKind: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+}

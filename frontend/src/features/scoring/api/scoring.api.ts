@@ -8,6 +8,7 @@ import type {
   EvaluationCriterion,
   RuleSetVersion,
   ScoringRuleSet,
+  SystemScoringTemplate,
 } from "@/features/scoring/types/scoring.types";
 
 export async function getCriterionCatalog(): Promise<CriterionCategoryDefinition[]> {
@@ -29,6 +30,38 @@ export async function createRuleSet(input: {
   systemCriterionCodes?: string[];
 }): Promise<ScoringRuleSet> {
   return (await apiClient.post<ScoringRuleSet>("/scoring/rule-sets", input)).data;
+}
+
+export async function listSystemTemplates(): Promise<SystemScoringTemplate[]> {
+  return (
+    await apiClient.get<SystemScoringTemplate[]>("/scoring/system-templates")
+  ).data;
+}
+
+export async function listSystemTemplatesForManagement(): Promise<SystemScoringTemplate[]> {
+  return (
+    await apiClient.get<SystemScoringTemplate[]>('/scoring/system-templates/manage')
+  ).data;
+}
+
+export async function createSystemTemplate(input: {
+  templateKind: SystemScoringTemplate['templateKind'];
+  name: string;
+  description: string;
+}): Promise<SystemScoringTemplate> {
+  return (
+    await apiClient.post<SystemScoringTemplate>('/scoring/system-templates', input)
+  ).data;
+}
+
+export async function listSystemTemplateCriteria(
+  templateId: string,
+): Promise<EvaluationCriterion[]> {
+  return (
+    await apiClient.get<EvaluationCriterion[]>(
+      `/scoring/system-templates/${templateId}/criteria`,
+    )
+  ).data;
 }
 
 export async function deactivateRuleSet(ruleSetId: string): Promise<ScoringRuleSet> {
@@ -63,6 +96,10 @@ export async function listCriteria(versionId: string): Promise<EvaluationCriteri
   return (
     await apiClient.get<EvaluationCriterion[]>(`/scoring/versions/${versionId}/criteria`)
   ).data;
+}
+
+export async function deleteVersion(versionId: string): Promise<void> {
+  await apiClient.delete(`/scoring/versions/${versionId}`);
 }
 
 export async function saveCriterion(

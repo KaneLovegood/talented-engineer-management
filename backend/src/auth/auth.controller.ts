@@ -13,9 +13,10 @@ import type { Response } from 'express';
 
 import { RATE_LIMIT_POLICY } from '../config/rate-limit-policy';
 import { AuthService } from './auth.service';
-import type { AuthUser } from './auth.types';
+import { ROLE_CODES, type AuthUser } from './auth.types';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
+import { Roles } from './decorators/roles.decorator';
 import { LoginDto } from './dto/login.dto';
 
 function readCookie(cookieHeader: string | undefined, name: string): string | undefined {
@@ -71,6 +72,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @Roles(...ROLE_CODES)
   me(@CurrentUser() user: AuthUser): AuthUser {
     return user;
   }

@@ -26,7 +26,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { FormSkeleton } from "@/components/ui/skeleton";
-import { getApiErrorMessage } from "@/features/auth/api/auth.api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import { createProgram } from "@/features/programs/api/programs.api";
 import { CriteriaProfileDetailDialog } from "@/features/programs/components/criteria-profile-detail-dialog";

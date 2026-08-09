@@ -92,8 +92,21 @@ export class ProgramsRepository {
       .exec();
   }
 
-  findMajorByCode(code: string): Promise<MajorDocument | null> {
-    return this.majorModel.findOne({ code, isActive: true }).exec();
+  findActiveMajorInScope(
+    code: string,
+    scope?: { facultyCodes: string[]; majorCodes: string[] },
+  ): Promise<MajorDocument | null> {
+    return this.majorModel
+      .findOne({
+        code: scope ? { $eq: code, $in: scope.majorCodes } : code,
+        isActive: true,
+        ...(scope
+          ? {
+              facultyCode: { $in: scope.facultyCodes },
+            }
+          : {}),
+      })
+      .exec();
   }
 
   findActiveCriteriaProfiles(): Promise<CriteriaProfileDocument[]> {
@@ -116,9 +129,9 @@ export class ProgramsRepository {
       .exec();
   }
 
-  async findPublishedScoringRuleSetVersionsByOwner(userId: string) {
+  async findPublishedScoringRuleSetVersionsByOwner(userId?: string) {
     const ruleSets = await this.scoringRuleSetModel
-      .find({ ownerMajorHeadId: userId, isActive: { $ne: false } })
+      .find({ ...(userId ? { ownerMajorHeadId: userId } : {}), isActive: { $ne: false } })
       .select({ _id: 1, description: 1, name: 1, programId: 1 })
       .lean()
       .exec();

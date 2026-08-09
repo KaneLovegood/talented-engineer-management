@@ -203,12 +203,14 @@ AuditModule
 ### 16.5 OrganizationsModule responsibilities
 
 - Faculty and major management.
-- In-faculty program CRUD and versioning.
-- In-faculty criteria-profile CRUD, versioning, publishing, archival, and
+- Faculty-scoped faculty-information management and role assignment: a Faculty
+  Administrator manages the assigned faculty and assigns Major Heads and Program
+  Coordinators within it.
+- Major-scoped program and criteria CRUD, versioning, publishing, archival, and
   attachment to programs.
-- Role assignment and delegation: a Faculty Administrator assigns Major Heads or
-  Program Coordinators within the faculty; a Major Head assigns Program
-  Coordinators only within that Major Head's major.
+- Program Coordinator CRUD for an assigned program and its criteria; only the
+  Major Head may publish a criteria-profile version.
+- A Major Head assigns Program Coordinators only within that Major Head's major.
 - Scope validation for criteria inheritance and all Faculty Administrator or Major
   Head operations.
 

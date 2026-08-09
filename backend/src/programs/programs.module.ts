@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import { ProgramsController } from './programs.controller';
 import { ProgramsRepository } from './programs.repository';
@@ -40,6 +39,6 @@ import {
     ]),
   ],
   controllers: [ProgramsController],
-  providers: [ProgramsRepository, ProgramsService, RolesGuard],
+  providers: [ProgramsRepository, ProgramsService],
 })
 export class ProgramsModule {}

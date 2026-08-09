@@ -1,0 +1,28 @@
+[{
+  "_id": "019fe0f1-4392-75ee-b262-65bce871eaec",
+  "scoringRuleSetId": "019fe0f1-4392-75ee-b262-60af7360115b",
+  "versionNumber": 1,
+  "status": "PUBLISHED",
+  "publishedAt": {
+    "$date": "2026-08-08T10:51:11.730Z"
+  },
+  "createdAt": {
+    "$date": "2026-08-08T10:35:35.761Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:51:11.730Z"
+  }
+},
+{
+  "_id": "019fe127-f342-75dc-a69f-65d1a35bcb6d",
+  "scoringRuleSetId": "019fe127-f342-75dc-a69f-62d522e51bd2",
+  "versionNumber": 1,
+  "status": "DRAFT",
+  "publishedAt": null,
+  "createdAt": {
+    "$date": "2026-08-08T11:35:19.675Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:19.675Z"
+  }
+}]

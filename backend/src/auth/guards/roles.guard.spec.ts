@@ -1,0 +1,60 @@
+import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
+import type { Reflector } from '@nestjs/core';
+
+import type { AuthUser, RoleCode } from '../auth.types';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { REQUIRED_ROLES_KEY } from '../decorators/roles.decorator';
+import { RolesGuard } from './roles.guard';
+
+function context(user?: AuthUser): ExecutionContext {
+  return {
+    getClass: () => class TestController {},
+    getHandler: () => function handler() {},
+    switchToHttp: () => ({ getRequest: () => ({ user }) }),
+  } as unknown as ExecutionContext;
+}
+
+function guard(options: { isPublic?: boolean; roles?: RoleCode[] }): RolesGuard {
+  const reflector = {
+    getAllAndOverride: jest.fn((key: string) => {
+      if (key === IS_PUBLIC_KEY) return options.isPublic;
+      if (key === REQUIRED_ROLES_KEY) return options.roles;
+      return undefined;
+    }),
+  };
+  return new RolesGuard(reflector as unknown as Reflector);
+}
+
+const student: AuthUser = {
+  createdAt: null,
+  email: 'student@iuh.edu.vn',
+  facultyCodes: [],
+  id: 'student-id',
+  institutionalCode: 'student',
+  majorCodes: [],
+  name: 'Student',
+  programCodes: [],
+  roleCodes: ['STUDENT'],
+};
+
+describe('RolesGuard', () => {
+  it('allows explicitly public endpoints', () => {
+    expect(guard({ isPublic: true }).canActivate(context())).toBe(true);
+  });
+
+  it('fails closed when a protected endpoint has no role policy', () => {
+    expect(() => guard({}).canActivate(context(student))).toThrow(ForbiddenException);
+  });
+
+  it('allows exactly one matching database role', () => {
+    expect(guard({ roles: ['STUDENT'] }).canActivate(context(student))).toBe(true);
+  });
+
+  it('rejects a request context containing multiple roles', () => {
+    expect(() =>
+      guard({ roles: ['STUDENT', 'MAJOR_HEAD'] }).canActivate(
+        context({ ...student, roleCodes: ['STUDENT', 'MAJOR_HEAD'] }),
+      ),
+    ).toThrow(ForbiddenException);
+  });
+});

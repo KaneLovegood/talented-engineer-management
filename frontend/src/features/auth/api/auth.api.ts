@@ -9,16 +9,14 @@ import {
   useAuthSessionStore,
 } from "@/stores/auth.store";
 import type { AuthResponse, AuthUser, LoginInput } from "@/features/auth/types/auth.types";
+import { assertAuthUser } from "@/features/auth/types/auth.types";
+import { authorizeApiRequest } from "@/features/auth/api/request-authorization";
 
 export type { AuthSessionSnapshot } from "@/stores/auth.store";
 export { getAuthSessionSnapshot };
 
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
-}
-
-interface ApiErrorBody {
-  message?: string | string[];
 }
 
 type CrossTabEventType =
@@ -76,6 +74,8 @@ let refreshTokenRequest: Promise<void> | null = null;
 let broadcastChannel: BroadcastChannel | null = null;
 let crossTabInitialized = false;
 const refreshEventListeners = new Set<(event: CrossTabEvent) => void>();
+
+apiClient.interceptors.request.use(authorizeApiRequest);
 
 function setAuthenticated(user: AuthUser, broadcast = false): void {
   useAuthSessionStore.getState().setAuthenticated(user);
@@ -271,12 +271,16 @@ async function refreshAuthentication(): Promise<void> {
 
   try {
     const response = await refreshClient.post<AuthResponse>("/auth/refresh-token");
+    assertAuthUser(response.data.user);
     setAuthenticated(response.data.user);
     publishCrossTabEvent("refresh-succeeded");
   } catch (error) {
     publishCrossTabEvent("refresh-failed");
 
-    if (axios.isAxiosError(error) && error.response?.status === 401) {
+    if (
+      !axios.isAxiosError(error) ||
+      error.response?.status === 401
+    ) {
       setUnauthenticated("session-expired", true);
     }
 
@@ -315,6 +319,7 @@ apiClient.interceptors.response.use(
 
 export async function login(input: LoginInput): Promise<AuthUser> {
   const response = await apiClient.post<AuthResponse>("/auth/login", input);
+  assertAuthUser(response.data.user);
   setAuthenticated(response.data.user, true);
   return response.data.user;
 }
@@ -345,6 +350,8 @@ export function getCurrentUser(): Promise<AuthUser> {
   currentUserRequest = apiClient
     .get<AuthUser>("/auth/me")
     .then((response) => {
+      assertAuthUser(response.data);
+
       if (requestRevision === useAuthSessionStore.getState().revision) {
         setAuthenticated(response.data);
       }
@@ -386,31 +393,4 @@ export function parseRetryAfterSeconds(
   return Math.max(0, Math.ceil((retryAt - now) / 1_000));
 }
 
-export function getApiErrorMessage(error: unknown): string {
-  if (!axios.isAxiosError<ApiErrorBody>(error)) {
-    return "Đã xảy ra lỗi. Vui lòng thử lại.";
-  }
-
-  if (error.response?.status === 429) {
-    const retryAfter = parseRetryAfterSeconds(error.response.headers["retry-after"]);
-    return retryAfter === null
-      ? "Bạn thao tác quá thường xuyên. Vui lòng thử lại sau ít phút."
-      : `Bạn thao tác quá thường xuyên. Vui lòng thử lại sau ${retryAfter} giây.`;
-  }
-
-  const message = error.response?.data?.message;
-
-  if (Array.isArray(message)) {
-    return message[0] ?? "Dữ liệu không hợp lệ.";
-  }
-
-  if (typeof message === "string") {
-    return message;
-  }
-
-  if (error.code === AxiosError.ERR_NETWORK) {
-    return "Không thể kết nối đến máy chủ.";
-  }
-
-  return "Đã xảy ra lỗi. Vui lòng thử lại.";
-}
+export { getApiErrorMessage } from "@/lib/api-error";

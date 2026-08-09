@@ -3,7 +3,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ApplicationSkeleton, CardGridSkeleton } from "@/components/ui/skeleton";
@@ -15,7 +14,6 @@ import { useAuthSession } from "@/features/auth/components/auth-session-provider
 import {
   createAchievement,
   deleteAchievement,
-  getAchievementErrorMessage,
   updateAchievement,
   uploadAchievementEvidence,
 } from "@/features/achievements/api/achievements.api";
@@ -26,12 +24,15 @@ import {
 } from "@/features/achievements/hooks/achievements.queries";
 import type { AchievementInput, StudentAchievement } from "@/features/achievements/types/achievement.types";
 import { useViewportActivation } from "@/hooks/use-viewport-activation";
+import { getApiErrorMessage } from "@/lib/api-error";
+import { notification, notifyApiError } from "@/lib/notification";
 
 export function AchievementsView() {
   const { user } = useAuthSession();
   const queryClient = useQueryClient();
-  const achievementTypesQuery = useQuery(achievementTypesQueryOptions());
-  const achievementsQuery = useQuery(myAchievementsQueryOptions());
+  const isStudent = user.roleCodes.includes("STUDENT");
+  const achievementTypesQuery = useQuery(achievementTypesQueryOptions(isStudent));
+  const achievementsQuery = useQuery(myAchievementsQueryOptions(isStudent));
   const achievementTypes = achievementTypesQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
   const [editing, setEditing] = useState<StudentAchievement | null>(null);
@@ -51,7 +52,7 @@ export function AchievementsView() {
       );
       setShowForm(false);
       setEditing(null);
-      toast.success(
+      notification.success(
         variables.id ? "Đã cập nhật bản nháp." : "Đã tạo bản nháp thành tích.",
       );
     },
@@ -69,18 +70,22 @@ export function AchievementsView() {
               : item,
           ),
       );
-      toast.success("Đã tải minh chứng lên.");
+      notification.success("Đã tải minh chứng lên.");
     },
   });
   const deleteMutation = useMutation({
     mutationFn: deleteAchievement,
-    onError: (error) => toast.error(getAchievementErrorMessage(error)),
+    onError: (error) =>
+      notifyApiError(error, {
+        fallback: "Không thể xóa bản nháp. Vui lòng thử lại.",
+        id: "delete-achievement-error",
+      }),
     onSuccess: (_, id) => {
       queryClient.setQueryData<StudentAchievement[]>(
         achievementQueryKeys.mine(),
         (current = []) => current.filter((item) => item.id !== id),
       );
-      toast.success("Đã xóa bản nháp.");
+      notification.success("Đã xóa bản nháp.");
     },
   });
 
@@ -90,7 +95,9 @@ export function AchievementsView() {
     achievementTypesQuery.isFetching || achievementsQuery.isFetching;
   const loadErrorValue = achievementTypesQuery.error ?? achievementsQuery.error;
   const loadError = loadErrorValue
-    ? getAchievementErrorMessage(loadErrorValue)
+    ? getApiErrorMessage(loadErrorValue, {
+        fallback: "Không thể tải danh sách thành tích.",
+      })
     : null;
   const busyId = uploadMutation.isPending
     ? uploadMutation.variables?.id ?? null
@@ -117,7 +124,7 @@ export function AchievementsView() {
     ]);
   }
 
-  if (!user?.roleCodes.includes("STUDENT")) {
+  if (!isStudent) {
     return (
       <main className="min-h-dvh bg-[#f7f9fc] pb-24 pt-24 lg:pl-16">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">

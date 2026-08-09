@@ -65,6 +65,12 @@ export class EvaluationCriterionEntity {
     additionalBonusScore?: number;
   } | null;
 
+  @Prop({ default: null, index: true, type: String })
+  rulesContentHash!: string | null;
+
+  @Prop({ default: null, index: true, ref: 'EvaluationCriterionEntity', type: String })
+  rulesSourceCriterionId!: string | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }

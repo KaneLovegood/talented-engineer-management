@@ -161,12 +161,14 @@ A KSTN program must have at least one assigned Major Head and one assigned Progr
 
 ### BR-024 â€” Faculty management and assignment scope isolation
 
-A Faculty Administrator may CRUD programs and criteria profiles/versions, and
-assign Major Heads or KSTN Program Coordinators only within the administrator's
-authorized faculty. A Major Head may assign, replace, or revoke KSTN Program
-Coordinators only for programs in that Major Head's assigned major. Cross-faculty
-access is not permitted. Faculty Administrators cannot directly approve or reject
-student applications.
+A Faculty Administrator may manage the assigned faculty's information and may
+assign, replace, or revoke Major Heads and KSTN Program Coordinators within that
+faculty. A Major Head
+may CRUD programs and criteria for their assigned major and may assign, replace,
+or revoke coordinators only for programs in that major. A Program Coordinator may
+CRUD only the assigned program and its criteria; criteria publication remains the
+Major Head's authority. Cross-faculty access is not permitted. Faculty Administrators cannot CRUD programs or
+criteria and cannot directly approve or reject student applications.
 
 ### BR-026 â€” Major-originated criteria publishing
 

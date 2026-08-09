@@ -1,0 +1,31 @@
+[{
+  "_id": "019fe0f1-4392-75ee-b262-60af7360115b",
+  "programId": "K18",
+  "ownerMajorHeadId": "6a7705dc32c412318aa25b83",
+  "name": "Bộ tiêu chí xét tuyển KSTN K18",
+  "description": "",
+  "isActive": true,
+  "createdAt": {
+    "$date": "2026-08-08T10:35:35.699Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T10:35:35.699Z"
+  }
+},
+{
+  "_id": "019fe127-f342-75dc-a69f-62d522e51bd2",
+  "programId": "K19",
+  "ownerMajorHeadId": "6a7705dc32c412318aa25b83",
+  "name": "19",
+  "description": "",
+  "isActive": true,
+  "isSystemTemplate": false,
+  "templateCode": null,
+  "templateKind": null,
+  "createdAt": {
+    "$date": "2026-08-08T11:35:19.620Z"
+  },
+  "updatedAt": {
+    "$date": "2026-08-08T11:35:19.620Z"
+  }
+}]

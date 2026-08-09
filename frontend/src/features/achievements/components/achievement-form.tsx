@@ -4,12 +4,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { LoaderCircle, Save, X } from "lucide-react";
 import { useEffect } from "react";
 import { useForm, type Resolver } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 
-import { getAchievementErrorMessage } from "@/features/achievements/api/achievements.api";
+import { notifyApiError } from "@/lib/notification";
 import type {
   AchievementAttributeField,
   AchievementInput,
@@ -166,7 +165,12 @@ export function AchievementForm({
         achievement?.id,
       );
     } catch (error) {
-      toast.error(getAchievementErrorMessage(error));
+      notifyApiError(error, {
+        fallback: achievement
+          ? "Không thể cập nhật thành tích. Vui lòng thử lại."
+          : "Không thể tạo thành tích. Vui lòng thử lại.",
+        id: "save-achievement-error",
+      });
     }
   }
 

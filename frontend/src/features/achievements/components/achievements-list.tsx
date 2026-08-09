@@ -2,12 +2,11 @@
 
 import { FileCheck2, FileText, LockKeyhole, Pencil, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 
-import { getAchievementErrorMessage } from "@/features/achievements/api/achievements.api";
 import type { AchievementStatus, StudentAchievement } from "@/features/achievements/types/achievement.types";
+import { notification, notifyApiError } from "@/lib/notification";
 
 const statusLabels: Record<AchievementStatus, string> = {
   DRAFT: "Bản nháp",
@@ -75,14 +74,19 @@ function AchievementCard({
   async function chooseFile(file?: File) {
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) {
-      toast.error("Tệp minh chứng không được vượt quá 10 MB.");
+      notification.error("Tệp minh chứng không được vượt quá 10 MB.", {
+        id: "achievement-file-too-large",
+      });
       return;
     }
     try {
       await onUpload(achievement.id, file);
       if (inputRef.current) inputRef.current.value = "";
     } catch (error) {
-      toast.error(getAchievementErrorMessage(error));
+      notifyApiError(error, {
+        fallback: "Không thể tải minh chứng lên. Vui lòng thử lại.",
+        id: "upload-achievement-evidence-error",
+      });
     }
   }
 

@@ -1,6 +1,14 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { getCriterionCatalog, listCriteria, listRuleSets, listVersions } from "@/features/scoring/api/scoring.api";
+import {
+  getCriterionCatalog,
+  listCriteria,
+  listRuleSets,
+  listSystemTemplateCriteria,
+  listSystemTemplates,
+  listSystemTemplatesForManagement,
+  listVersions,
+} from "@/features/scoring/api/scoring.api";
 
 export const scoringQueryKeys = {
   all: ["scoring"] as const,
@@ -8,6 +16,10 @@ export const scoringQueryKeys = {
   criteria: (versionId: string) =>
     ["scoring", "criteria", versionId] as const,
   ruleSets: () => ["scoring", "rule-sets"] as const,
+  systemTemplateCriteria: (templateId: string) =>
+    ["scoring", "system-templates", templateId, "criteria"] as const,
+  systemTemplates: () => ["scoring", "system-templates"] as const,
+  systemTemplatesManagement: () => ["scoring", "system-templates", "manage"] as const,
   versions: (ruleSetId: string) =>
     ["scoring", "versions", ruleSetId] as const,
 };
@@ -24,6 +36,32 @@ export const ruleSetsQueryOptions = (enabled = true) =>
     enabled,
     queryFn: listRuleSets,
     queryKey: scoringQueryKeys.ruleSets(),
+  });
+
+export const systemTemplatesQueryOptions = (enabled = true) =>
+  queryOptions({
+    enabled,
+    queryFn: listSystemTemplates,
+    queryKey: scoringQueryKeys.systemTemplates(),
+    staleTime: 5 * 60_000,
+  });
+
+export const systemTemplatesManagementQueryOptions = (enabled = true) =>
+  queryOptions({
+    enabled,
+    queryFn: listSystemTemplatesForManagement,
+    queryKey: scoringQueryKeys.systemTemplatesManagement(),
+  });
+
+export const systemTemplateCriteriaQueryOptions = (
+  templateId: string,
+  enabled = true,
+) =>
+  queryOptions({
+    enabled: enabled && Boolean(templateId),
+    queryFn: () => listSystemTemplateCriteria(templateId),
+    queryKey: scoringQueryKeys.systemTemplateCriteria(templateId),
+    staleTime: 5 * 60_000,
   });
 
 export const versionsQueryOptions = (ruleSetId: string) =>

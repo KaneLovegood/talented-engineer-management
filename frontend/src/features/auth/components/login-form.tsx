@@ -9,7 +9,8 @@ import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 
-import { getApiErrorMessage, login } from "@/features/auth/api/auth.api";
+import { login } from "@/features/auth/api/auth.api";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 const demoAccounts = [
   { label: "Quản trị hệ thống", identifier: "admin.demo" },

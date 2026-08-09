@@ -81,3 +81,16 @@ Thumbs.db
 # Optional
 # ======================================================
 *.tgz
+
+.claudecode/
+.mcp.json
+.gemini/
+.claude/
+.claudecode
+.mcp
+.gemini
+.claude
+.cursor
+.codegraph
+GEMINI.md 
+.codex

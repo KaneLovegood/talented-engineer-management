@@ -117,13 +117,16 @@ change that program version or a published evaluation cycle.
 
 ### 2.9 Faculty-to-program responsibility hierarchy
 
-A Faculty Administrator manages and assigns multiple Major Heads within the same
-faculty. A Major Head is the higher business authority for their assigned major;
-they oversee the KSTN Program Coordinators assigned to programs of that major.
+A Faculty Administrator manages the assigned faculty's information and assigns or
+revokes multiple Major Heads and KSTN Program Coordinators within the same faculty.
+A Major Head is the higher business
+authority for their assigned major; they own CRUD and publication of programs and
+criteria for that major and oversee the KSTN Program Coordinators assigned to its
+programs.
 
 A KSTN Program Coordinator is subordinate in business authority to the relevant
-Major Head. The coordinator performs operational review and other explicitly
-delegated work for an assigned program, but cannot make a final business decision,
+Major Head. The coordinator performs CRUD and operational review explicitly
+delegated for an assigned program, but cannot make a final business decision,
 override a Major Head, publish results, or act outside the assigned program. The
 Major Head remains the final decision-maker for the major.
 
@@ -179,6 +182,7 @@ A student may:
 The School Leadership (Rector, Vice Rector, or equivalent senior institutional officers) may:
 
 - View high-level program information for all KSTN programs across the institution.
+- View information about Major Heads responsible for majors with KSTN programs.
 - View information about the Faculty Administrators responsible for KSTN programs.
 - View information about department administrators participating in KSTN programs.
 - Monitor aggregate enrollment counts and cycle outcomes at an institutional summary level.
@@ -221,6 +225,8 @@ relevant Major Head to a specific program) may:
 
 - Log in to the system.
 - View and update their own personal profile.
+- CRUD the assigned program, its criteria, and scoring rules. Publishing a
+  criteria-profile version remains the Major Head's authority.
 - View the list of students admitted to their assigned KSTN program.
 - View individual student application details within their assigned scope.
 - Review student applications within the scope delegated by the Major Head:
@@ -236,7 +242,6 @@ relevant Major Head to a specific program) may:
 The KSTN Program Coordinator may **not**:
 
 - Create or configure evaluation cycles.
-- Define scoring criteria or scoring rules.
 - Publish final cycle results (this authority belongs to the Major Head).
 - Assign personnel.
 - Override or alter published results.
@@ -252,6 +257,8 @@ The Major Head (the business decision authority for the major, assigned by the F
 - Log in to the system.
 - View and update their own personal profile.
 - Manage their assigned major information.
+- Create, read, update, version, publish, archive, and attach programs and criteria
+  profiles for their assigned major.
 - Create and configure evaluation cycles for both admission and promotion.
 - Configure quota, eligibility rules, dates, scoring criteria, and scoring rules.
 - Assign or revoke KSTN Program Coordinators for programs belonging to their
@@ -293,10 +300,7 @@ The Faculty Leadership Representative may **not**:
 The Faculty Administrator (the administrative manager of a faculty within the system, distinct from the System Administrator) may:
 
 - Log in to the system.
-- Create, read, update, and archive KSTN programs for majors within their faculty.
-- Create, read, update, version, publish, archive, and attach criteria profiles
-  for programs within their faculty. The administrator may use a published profile
-  from any major in the same faculty, but never from another faculty.
+- Manage the assigned faculty's information and organizational structure.
 - Assign Major Heads to majors within their faculty.
 - Assign KSTN Program Coordinators to programs within their faculty.
 
@@ -305,6 +309,7 @@ These are the Faculty Administrator's only normal business-management powers.
 The Faculty Administrator may **not**:
 
 - Directly approve or reject student applications.
+- CRUD programs or criteria profiles.
 - Assign business roles outside their own faculty.
 - Manage system-level technical configuration.
 - Access data or users outside their authorized faculty scope.

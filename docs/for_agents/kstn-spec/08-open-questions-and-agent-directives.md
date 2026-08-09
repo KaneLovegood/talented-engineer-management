@@ -94,10 +94,12 @@ All AI agents working on this system must follow these directives:
     the normal business workflow.
 26. Treat criteria profiles as major-originated and faculty-scoped. Before
     publication they are private to the origin major; after publication, permit
-    inheritance only by programs in the same faculty.
-27. Allow a Faculty Administrator to assign Program Coordinators in the faculty,
-    and a Major Head to assign Program Coordinators only in that Major Head's major.
-    Audit every assignment, replacement, and revocation.
+    inheritance only by programs in the same faculty. Faculty Administrators manage
+    faculty information and assign roles; Major Heads own major-scoped program/criteria CRUD and publication;
+    Coordinators may CRUD only explicitly delegated programs.
+27. Allow a Faculty Administrator to assign Major Heads and Program Coordinators in
+    the faculty, and a Major Head to assign Program Coordinators only in that Major
+    Head's major. Audit every assignment, replacement, and revocation.
 ```
 
 ---

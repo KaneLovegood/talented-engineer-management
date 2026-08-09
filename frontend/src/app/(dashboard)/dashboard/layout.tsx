@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Toaster } from "sonner";
 
 import { AuthSessionProvider } from "@/features/auth/components/auth-session-provider";
 import { DashboardPageShell } from "@/features/dashboard/components/page-shell";
@@ -10,7 +9,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     <DashboardProviders>
       <AuthSessionProvider>
         <DashboardPageShell>{children}</DashboardPageShell>
-        <Toaster richColors position="top-right" />
       </AuthSessionProvider>
     </DashboardProviders>
   );

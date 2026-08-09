@@ -9,8 +9,8 @@ import type { CookieOptions, Response } from 'express';
 import {
   type AuthUser,
   type AuthUserRecord,
+  isRoleCode,
   type JwtPayload,
-  ROLE_CODES,
   type RoleCode,
 } from './auth.types';
 import type { LoginDto } from './dto/login.dto';
@@ -22,7 +22,8 @@ const ACCESS_COOKIE = 'access_token';
 const REFRESH_COOKIE = 'refresh_token';
 const REFRESH_COOKIE_PATH = '/api/auth';
 const LEGACY_REFRESH_COOKIE_PATH = '/api/auth/refresh-token';
-const AUTH_VERSION = 0;
+// Reject tokens issued before identity and role were cryptographically bound together.
+const AUTH_VERSION = 1;
 const DUMMY_PASSWORD_HASH = '$2b$12$C6UzMDM.H6dfI/f/IKcEe.7dWNFOg3M.pXJ4F0vvf7Ux24s0CWR9i';
 
 interface SessionTokens {
@@ -69,13 +70,7 @@ export class AuthService {
       throw new UnauthorizedException('Phiên đăng nhập không còn hợp lệ.');
     }
 
-    const record = await this.usersRepository.findById(payload.sub);
-
-    if (!record) {
-      throw new UnauthorizedException('Phiên đăng nhập không còn hợp lệ.');
-    }
-
-    const user = this.sanitizeUser(record);
+    const user = await this.loadTokenDatabaseUser(payload);
     const tokens = await this.createTokens(user, payload.sessionId);
     const rotationResult = await this.authSessionsRepository.rotate(
       payload.sessionId,
@@ -99,13 +94,7 @@ export class AuthService {
       throw new UnauthorizedException('Access token không còn hợp lệ hoặc đã hết hạn.');
     }
 
-    const record = await this.usersRepository.findById(payload.sub);
-
-    if (record?.status !== 'ACTIVE') {
-      throw new UnauthorizedException('Access token không hợp lệ hoặc đã hết hạn.');
-    }
-
-    return this.sanitizeUser(record);
+    return this.loadTokenDatabaseUser(payload);
   }
 
   async logout(refreshToken: string | undefined, response: Response): Promise<null> {
@@ -150,6 +139,7 @@ export class AuthService {
   private async createTokens(user: AuthUser, sessionId: string): Promise<SessionTokens> {
     const commonPayload = {
       authVersion: AUTH_VERSION,
+      role: this.requireSingleRole(user),
       sessionId,
       sub: user.id,
     };
@@ -206,6 +196,7 @@ export class AuthService {
       if (
         payload.tokenType !== tokenType ||
         payload.authVersion !== AUTH_VERSION ||
+        !isRoleCode(payload.role) ||
         !payload.sessionId ||
         !payload.sub
       ) {
@@ -239,9 +230,53 @@ export class AuthService {
   private resolveRole(role: string | undefined): RoleCode {
     const configuredRole = role?.trim();
 
-    return configuredRole && ROLE_CODES.includes(configuredRole as RoleCode)
-      ? (configuredRole as RoleCode)
-      : 'STUDENT';
+    if (!isRoleCode(configuredRole)) {
+      throw new UnauthorizedException('Tài khoản không có vai trò hợp lệ.');
+    }
+
+    return configuredRole;
+  }
+
+  private requireSingleRole(user: AuthUser): RoleCode {
+    if (user.roleCodes.length !== 1 || !isRoleCode(user.roleCodes[0])) {
+      throw new UnauthorizedException('Tài khoản không có vai trò hợp lệ.');
+    }
+
+    return user.roleCodes[0];
+  }
+
+  private async assertTokenMatchesDatabaseUser(
+    payload: JwtPayload,
+    user: AuthUser,
+  ): Promise<void> {
+    const databaseRole = this.requireSingleRole(user);
+
+    if (payload.sub === user.id && payload.role === databaseRole) {
+      return;
+    }
+
+    await this.authSessionsRepository.revoke(payload.sessionId);
+    throw new UnauthorizedException(
+      'Danh tính hoặc vai trò trong token không còn khớp với cơ sở dữ liệu.',
+    );
+  }
+
+  private async loadTokenDatabaseUser(payload: JwtPayload): Promise<AuthUser> {
+    const record = await this.usersRepository.findActiveByIdAndRole(
+      payload.sub,
+      payload.role,
+    );
+
+    if (!record) {
+      await this.authSessionsRepository.revoke(payload.sessionId);
+      throw new UnauthorizedException(
+        'Danh tính hoặc vai trò trong token không còn khớp với cơ sở dữ liệu.',
+      );
+    }
+
+    const user = this.sanitizeUser(record);
+    await this.assertTokenMatchesDatabaseUser(payload, user);
+    return user;
   }
 
   private passwordMatches(actual: string, expectedHash: string): Promise<boolean> {
