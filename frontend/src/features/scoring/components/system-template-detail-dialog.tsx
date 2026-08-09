@@ -5,8 +5,9 @@ import { AlertTriangle, ArrowLeft, BookOpenCheck, RefreshCw } from "lucide-react
 
 import { Button } from "@/components/ui/button";
 import { DetailSkeleton } from "@/components/ui/skeleton";
+import { CriterionConfigurationDetails } from "@/features/scoring/components/evaluation-criterion-details";
 import { systemTemplateCriteriaQueryOptions } from "@/features/scoring/hooks/scoring.queries";
-import type { ScoringRule, SystemScoringTemplate } from "@/features/scoring/types/scoring.types";
+import type { EvaluationCriterion, ScoringRule, SystemScoringTemplate } from "@/features/scoring/types/scoring.types";
 import { getApiErrorMessage } from "@/lib/api-error";
 
 function ruleCondition(rule: ScoringRule): string {
@@ -31,6 +32,14 @@ function ruleCondition(rule: ScoringRule): string {
     ? null
     : `${rule.maxInclusive ? "≤" : "<"} ${rule.maxValue}`;
   return [lower, upper].filter(Boolean).join(" và ") || rule.metricCode;
+}
+
+function hasDedicatedConfiguration(criterion: EvaluationCriterion): boolean {
+  return Boolean(
+    criterion.gpaConfig ||
+      criterion.creditConfig ||
+      criterion.professionalTrainingConfig,
+  );
 }
 
 export function SystemTemplateCriteriaDetail({
@@ -104,17 +113,46 @@ export function SystemTemplateCriteriaDetail({
                     <p className="mt-1 text-[13px] text-[#5d5f68]">{criterion.description}</p>
                   </div>
                   <span className="rounded-full bg-[#eef3ff] px-2.5 py-1 text-[11px] font-semibold text-[#002b6b]">
-                    {criterion.rules.length} quy tắc · tối đa {criterion.maxScore} điểm
+                    {hasDedicatedConfiguration(criterion)
+                      ? `Cấu hình quy đổi · tối đa ${criterion.maxScore} điểm`
+                      : `${criterion.rules.length} quy tắc · tối đa ${criterion.maxScore} điểm`}
                   </span>
                 </div>
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  {criterion.rules.map((rule) => (
-                    <div key={rule.id} className="flex items-start justify-between gap-3 rounded-lg bg-[#f7f9fc] px-3 py-2.5 text-[12px]">
-                      <span className="min-w-0 text-[#434651]">{ruleCondition(rule)}</span>
-                      <strong className="shrink-0 text-[#002b6b]">{rule.convertedScore} điểm</strong>
-                    </div>
-                  ))}
-                </div>
+                {hasDedicatedConfiguration(criterion) ? (
+                  <div className="mt-4">
+                    <CriterionConfigurationDetails
+                      criterion={criterion}
+                      competitionAwardDraft={null}
+                      conductDraft={null}
+                      creditDraft={null}
+                      extracurricularActivityDraft={null}
+                      foreignLanguageDraft={null}
+                      gpaDraft={null}
+                      inlineError={null}
+                      professionalTrainingDraft={null}
+                      scientificPublicationDraft={null}
+                      standardDraft={null}
+                      onCompetitionAwardChange={() => undefined}
+                      onConductChange={() => undefined}
+                      onCreditChange={() => undefined}
+                      onExtracurricularActivityChange={() => undefined}
+                      onForeignLanguageChange={() => undefined}
+                      onGpaChange={() => undefined}
+                      onProfessionalTrainingChange={() => undefined}
+                      onScientificPublicationChange={() => undefined}
+                      onStandardChange={() => undefined}
+                    />
+                  </div>
+                ) : (
+                  <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                    {criterion.rules.map((rule) => (
+                      <div key={rule.id} className="flex items-start justify-between gap-3 rounded-lg bg-[#f7f9fc] px-3 py-2.5 text-[12px]">
+                        <span className="min-w-0 text-[#434651]">{ruleCondition(rule)}</span>
+                        <strong className="shrink-0 text-[#002b6b]">{rule.convertedScore} điểm</strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </article>
             ))}
           </div>
