@@ -6,6 +6,7 @@ import {
   listRuleSets,
   listSystemTemplateCriteria,
   listSystemTemplates,
+  listSystemTemplatesForManagement,
   listVersions,
 } from "@/features/scoring/api/scoring.api";
 
@@ -18,6 +19,7 @@ export const scoringQueryKeys = {
   systemTemplateCriteria: (templateId: string) =>
     ["scoring", "system-templates", templateId, "criteria"] as const,
   systemTemplates: () => ["scoring", "system-templates"] as const,
+  systemTemplatesManagement: () => ["scoring", "system-templates", "manage"] as const,
   versions: (ruleSetId: string) =>
     ["scoring", "versions", ruleSetId] as const,
 };
@@ -42,6 +44,13 @@ export const systemTemplatesQueryOptions = (enabled = true) =>
     queryFn: listSystemTemplates,
     queryKey: scoringQueryKeys.systemTemplates(),
     staleTime: 5 * 60_000,
+  });
+
+export const systemTemplatesManagementQueryOptions = (enabled = true) =>
+  queryOptions({
+    enabled,
+    queryFn: listSystemTemplatesForManagement,
+    queryKey: scoringQueryKeys.systemTemplatesManagement(),
   });
 
 export const systemTemplateCriteriaQueryOptions = (

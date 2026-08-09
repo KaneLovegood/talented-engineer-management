@@ -11,6 +11,7 @@ import { Types, type ClientSession, type Connection, type Model } from 'mongoose
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
+import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
 import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
 import { CriterionDto } from './dto/criterion.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
@@ -170,6 +171,102 @@ export class ScoringService {
     });
   }
 
+  async listSystemTemplatesForManagement(
+    user: AuthUser,
+  ): Promise<SystemScoringTemplateResponse[]> {
+    this.assertSystemAdministrator(user);
+    const templates = await this.ruleSetModel
+      .find({ isSystemTemplate: true })
+      .sort({ templateKind: 1, name: 1 })
+      .lean()
+      .exec();
+    if (!templates.length) return [];
+
+    const versions = await this.versionModel
+      .find({ scoringRuleSetId: { $in: templates.map((template) => template._id) } })
+      .sort({ versionNumber: -1 })
+      .lean()
+      .exec();
+    const latestBySet = new Map<string, (typeof versions)[number]>();
+    for (const version of versions) {
+      if (!latestBySet.has(version.scoringRuleSetId)) {
+        latestBySet.set(version.scoringRuleSetId, version);
+      }
+    }
+    const latestVersionIds = [...latestBySet.values()].map((version) => version._id);
+    const counts = latestVersionIds.length
+      ? await this.criterionModel.aggregate<{ _id: string; count: number }>([
+        { $match: { scoringRuleSetVersionId: { $in: latestVersionIds } } },
+        { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
+      ]).exec()
+      : [];
+    const countByVersion = new Map(counts.map((item) => [item._id, item.count]));
+
+    return templates.flatMap((template) => {
+      const latestVersion = latestBySet.get(template._id);
+      if (!latestVersion || !template.templateCode || !template.templateKind) return [];
+      return [{
+        id: template._id,
+        programId: template.programId,
+        name: template.name,
+        description: template.description,
+        isActive: template.isActive !== false,
+        createdAt: template.createdAt.toISOString(),
+        updatedAt: template.updatedAt.toISOString(),
+        latestVersion: this.mapVersion(latestVersion),
+        criterionCount: countByVersion.get(latestVersion._id) ?? 0,
+        templateCode: template.templateCode,
+        templateKind: template.templateKind,
+      }];
+    });
+  }
+
+  async createSystemTemplate(
+    user: AuthUser,
+    dto: CreateSystemTemplateDto,
+  ): Promise<SystemScoringTemplateResponse> {
+    this.assertSystemAdministrator(user);
+    const ruleSetId = uuidv7();
+    const versionId = uuidv7();
+    const templateCode = `KSTN_${dto.templateKind}_${uuidv7().slice(-8).toUpperCase()}`;
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.ruleSetModel.create([{
+          _id: ruleSetId,
+          programId: `SYSTEM_${dto.templateKind}`,
+          ownerMajorHeadId: user.id,
+          name: dto.name.trim(),
+          description: dto.description.trim(),
+          isSystemTemplate: true,
+          templateCode,
+          templateKind: dto.templateKind,
+        }], { session });
+        await this.versionModel.create([{
+          _id: versionId,
+          scoringRuleSetId: ruleSetId,
+          versionNumber: 1,
+          status: 'DRAFT',
+        }], { session });
+        await this.createAudit(user, 'CREATE', 'SystemScoringTemplate', ruleSetId, {
+          templateCode,
+          templateKind: dto.templateKind,
+        }, session);
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        throw new ConflictException('Mã mẫu hệ thống đã tồn tại.');
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+    const template = (await this.listSystemTemplatesForManagement(user))
+      .find((item) => item.id === ruleSetId);
+    if (!template) throw new ConflictException('Không thể tải lại mẫu hệ thống vừa tạo.');
+    return template;
+  }
+
   async listSystemTemplateCriteria(
     user: AuthUser,
     templateId: string,
@@ -220,7 +317,11 @@ export class ScoringService {
     } finally {
       await session.endSession();
     }
-    const deactivated = (await this.listRuleSets(user)).find((item) => item.id === ruleSetId);
+    const deactivated = (
+      ruleSet.isSystemTemplate
+        ? await this.listSystemTemplatesForManagement(user)
+        : await this.listRuleSets(user)
+    ).find((item) => item.id === ruleSetId);
     if (!deactivated) throw new ConflictException('KhÃ´ng thá»ƒ tải lại bộ tiêu chí vừa dừng.');
     return deactivated;
   }
@@ -252,7 +353,11 @@ export class ScoringService {
     } finally {
       await session.endSession();
     }
-    const activated = (await this.listRuleSets(user)).find((item) => item.id === ruleSetId);
+    const activated = (
+      ruleSet.isSystemTemplate
+        ? await this.listSystemTemplatesForManagement(user)
+        : await this.listRuleSets(user)
+    ).find((item) => item.id === ruleSetId);
     if (!activated) throw new ConflictException('Không thể tải lại bộ tiêu chí vừa kích hoạt.');
     return activated;
   }
@@ -478,11 +583,12 @@ export class ScoringService {
           .exec();
         if (!source) throw new NotFoundException('Bộ quy tắc chưa có phiên bản.');
         newVersionId = uuidv7();
+        const nextVersionNumber = (Math.round(source.versionNumber * 10) + 1) / 10;
         await this.versionModel.create(
           [{
             _id: newVersionId,
             scoringRuleSetId: ruleSetId,
-            versionNumber: source.versionNumber + 1,
+            versionNumber: nextVersionNumber,
             status: 'DRAFT',
           }],
           { session },
@@ -536,6 +642,43 @@ export class ScoringService {
   async listCriteria(user: AuthUser, versionId: string): Promise<EvaluationCriterionResponse[]> {
     await this.requireOwnedVersion(user, versionId);
     return this.loadCriteria(versionId);
+  }
+
+  async deleteVersion(user: AuthUser, versionId: string): Promise<null> {
+    const version = await this.requireOwnedVersion(user, versionId);
+    const ruleSet = await this.requireOwnedRuleSet(user, version.scoringRuleSetId);
+    if (ruleSet.isActive !== false) {
+      throw new ConflictException('Chỉ có thể xóa phiên bản khi bộ tiêu chí đã dừng hoạt động.');
+    }
+    const isAttached = await this.programVersionModel.exists({
+      scoringRuleSetVersionIds: versionId,
+    }).exec();
+    if (isAttached) {
+      throw new ConflictException('Không thể xóa phiên bản đã được gắn vào chương trình.');
+    }
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const criteria = await this.criterionModel
+          .find({ scoringRuleSetVersionId: versionId })
+          .select({ _id: 1 })
+          .session(session)
+          .lean()
+          .exec();
+        await this.deleteCriteriaWithOwnershipTransfer(
+          criteria.map((criterion) => criterion._id),
+          session,
+        );
+        await this.versionModel.deleteOne({ _id: versionId }, { session });
+        await this.createAudit(user, 'DELETE', 'ScoringRuleSetVersion', versionId, {
+          status: version.status,
+        }, session);
+      });
+    } finally {
+      await session.endSession();
+    }
+    return null;
   }
 
   private async loadCriteria(versionId: string): Promise<EvaluationCriterionResponse[]> {
@@ -1156,27 +1299,38 @@ export class ScoringService {
 
   private assertRuleSetViewer(user: AuthUser): void {
     const canView = user.roleCodes.some((roleCode) =>
-      ['MAJOR_HEAD', 'FACULTY_ADMINISTRATOR', 'KSTN_PROGRAM_COORDINATOR'].includes(roleCode),
+      [
+        'MAJOR_HEAD',
+        'FACULTY_ADMINISTRATOR',
+        'KSTN_PROGRAM_COORDINATOR',
+        'SYSTEM_ADMINISTRATOR',
+      ].includes(roleCode),
     );
     if (!canView) {
-      throw new ForbiddenException('Báº¡n khÃ´ng cÃ³ quyá»n xem bá»™ tiÃªu chÃ­ Ä‘Ã¡nh giÃ¡.');
+      throw new ForbiddenException('Bạn không có quyền xem bộ tiêu chí đánh giá.');
     }
   }
 
   private assertCanDeactivateRuleSet(user: AuthUser): void {
     const canDeactivate = user.roleCodes.some((roleCode) =>
-      ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR'].includes(roleCode),
+      ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR'].includes(roleCode),
     );
     if (!canDeactivate) {
       throw new ForbiddenException(
-        'Chá»‰ Chá»§ nhiá»‡m ngÃ nh hoáº·c NgÆ°á»i phá»¥ trÃ¡ch KSTN Ä‘Æ°á»£c dá»«ng hoáº¡t Ä‘á»™ng bá»™ tiÃªu chÃ­.',
+        'Chỉ Chủ nhiệm ngành hoặc Người phụ trách KSTN được dừng hoạt động bộ tiêu chí.',
       );
     }
   }
 
   private assertMajorHead(user: AuthUser): void {
-    if (!user.roleCodes.includes('MAJOR_HEAD')) {
-      throw new ForbiddenException('Chá»‰ Chá»§ nhiá»‡m ngÃ nh Ä‘Æ°á»£c xÃ³a bá»™ tiÃªu chÃ­.');
+    if (!user.roleCodes.some((roleCode) => ['MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR'].includes(roleCode))) {
+      throw new ForbiddenException('Bạn không có quyền xóa bộ tiêu chí.');
+    }
+  }
+
+  private assertSystemAdministrator(user: AuthUser): void {
+    if (!user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      throw new ForbiddenException('Chỉ Quản trị hệ thống được quản lý mẫu tiêu chí hệ thống.');
     }
   }
 

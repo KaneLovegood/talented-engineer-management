@@ -7,6 +7,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CriterionDto } from './dto/criterion.dto';
 import { CopyCriteriaDto } from './dto/copy-criteria.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
+import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
 import { PublishVersionDto } from './dto/publish-version.dto';
 import { ScoringService } from './scoring.service';
 import type {
@@ -52,6 +53,23 @@ export class ScoringController {
     @CurrentUser() user: AuthUser,
   ): Promise<SystemScoringTemplateResponse[]> {
     return this.scoringService.listSystemTemplates(user);
+  }
+
+  @Get('system-templates/manage')
+  @Roles('SYSTEM_ADMINISTRATOR')
+  listSystemTemplatesForManagement(
+    @CurrentUser() user: AuthUser,
+  ): Promise<SystemScoringTemplateResponse[]> {
+    return this.scoringService.listSystemTemplatesForManagement(user);
+  }
+
+  @Post('system-templates')
+  @Roles('SYSTEM_ADMINISTRATOR')
+  createSystemTemplate(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateSystemTemplateDto,
+  ): Promise<SystemScoringTemplateResponse> {
+    return this.scoringService.createSystemTemplate(user, dto);
   }
 
   @Get('system-templates/:id/criteria')
@@ -115,6 +133,15 @@ export class ScoringController {
     @Param('versionId', UUID_V7_PIPE) versionId: string,
   ): Promise<EvaluationCriterionResponse[]> {
     return this.scoringService.listCriteria(user, versionId);
+  }
+
+  @Delete('versions/:versionId')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  deleteVersion(
+    @CurrentUser() user: AuthUser,
+    @Param('versionId', UUID_V7_PIPE) versionId: string,
+  ): Promise<null> {
+    return this.scoringService.deleteVersion(user, versionId);
   }
 
   @Post('versions/:versionId/criteria')

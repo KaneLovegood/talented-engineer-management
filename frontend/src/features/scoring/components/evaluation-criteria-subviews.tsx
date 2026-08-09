@@ -14,7 +14,6 @@ import {
   Save,
   Send,
   Trash2,
-  X,
   AlertTriangle,
   BookOpenCheck,
   CircleCheck,
@@ -96,6 +95,7 @@ import {
   criteriaQueryOptions,
   ruleSetsQueryOptions,
   scoringQueryKeys,
+  systemTemplatesManagementQueryOptions,
   systemTemplatesQueryOptions,
   versionsQueryOptions,
 } from "@/features/scoring/hooks/scoring.queries";
@@ -187,7 +187,7 @@ function getRuleSetCohort(ruleSet: ScoringRuleSet): number | null {
 }
 
 import { RuleSetSetup } from "./rule-set-setup";
-import { SystemTemplateDetailDialog } from "./system-template-detail-dialog";
+import { SystemTemplateCriteriaDetail } from "./system-template-detail-dialog";
 
 export function Page({ children }: { children: React.ReactNode }) {
   return (
@@ -281,6 +281,9 @@ export function EvaluationCriteriaManagerList({
   onCreate,
   onManage,
   onReuse,
+  canManageSystemTemplates,
+  onCreateSystemTemplate,
+  onManageSystemTemplate,
 }: {
   canCreate: boolean;
   canDeactivate: boolean;
@@ -289,6 +292,9 @@ export function EvaluationCriteriaManagerList({
   onCreate: (systemTemplateId?: string) => void;
   onManage: (ruleSetId: string) => void;
   onReuse: (ruleSetId: string) => void;
+  canManageSystemTemplates: boolean;
+  onCreateSystemTemplate: () => void;
+  onManageSystemTemplate: (templateId: string) => void;
 }) {
   const [selectedSample, setSelectedSample] = useState<SystemScoringTemplate | null>(null);
   const [criteriaCohort, setCriteriaCohort] = useState("");
@@ -300,7 +306,12 @@ export function EvaluationCriteriaManagerList({
   } | null>(null);
   const queryClient = useQueryClient();
   const ruleSetsQuery = useQuery(ruleSetsQueryOptions(Boolean(debouncedCriteriaCohort)));
-  const systemTemplatesQuery = useQuery(systemTemplatesQueryOptions(showSamples));
+  const systemTemplatesQuery = useQuery(
+    systemTemplatesQueryOptions(showSamples && !canManageSystemTemplates),
+  );
+  const systemTemplatesManagementQuery = useQuery(
+    systemTemplatesManagementQueryOptions(showSamples && canManageSystemTemplates),
+  );
   const ruleSets = ruleSetsQuery.data ?? [];
   const matchingRuleSets = useMemo(() => {
     const cohort = Number(debouncedCriteriaCohort);
@@ -356,12 +367,17 @@ export function EvaluationCriteriaManagerList({
       },
     ].filter((group) => group.items.length > 0);
   }, [matchingRuleSets]);
-  const systemTemplates = systemTemplatesQuery.data ?? [];
+  const systemTemplates = canManageSystemTemplates
+    ? (systemTemplatesManagementQuery.data ?? [])
+    : (systemTemplatesQuery.data ?? []);
   const hasCriteriaCohort = Boolean(criteriaCohort);
   const isDebouncing = criteriaCohort !== debouncedCriteriaCohort;
   const isSearching = (hasCriteriaCohort && isDebouncing) || (Boolean(debouncedCriteriaCohort) && ruleSetsQuery.isFetching);
   const isLoading = ruleSetsQuery.isPending || isSearching;
-  const queryError = ruleSetsQuery.error ?? systemTemplatesQuery.error;
+  const queryError = ruleSetsQuery.error ??
+    (canManageSystemTemplates
+      ? systemTemplatesManagementQuery.error
+      : systemTemplatesQuery.error);
   const error = queryError ? scoringErrorMessage(queryError) : null;
   const deactivateMutation = useMutation({
     mutationFn: deactivateRuleSet,
@@ -369,6 +385,10 @@ export function EvaluationCriteriaManagerList({
       queryClient.setQueryData<ScoringRuleSet[]>(
         scoringQueryKeys.ruleSets(),
         (current = []) => current.map((item) => (item.id === ruleSet.id ? ruleSet : item)),
+      );
+      queryClient.setQueryData<SystemScoringTemplate[]>(
+        scoringQueryKeys.systemTemplatesManagement(),
+        (current = []) => current.map((item) => item.id === ruleSet.id ? { ...item, ...ruleSet } : item),
       );
     },
   });
@@ -379,6 +399,10 @@ export function EvaluationCriteriaManagerList({
         scoringQueryKeys.ruleSets(),
         (current = []) => current.map((item) => (item.id === ruleSet.id ? ruleSet : item)),
       );
+      queryClient.setQueryData<SystemScoringTemplate[]>(
+        scoringQueryKeys.systemTemplatesManagement(),
+        (current = []) => current.map((item) => item.id === ruleSet.id ? { ...item, ...ruleSet } : item),
+      );
     },
   });
   const deleteMutation = useMutation({
@@ -386,6 +410,10 @@ export function EvaluationCriteriaManagerList({
     onSuccess: (_, ruleSetId) => {
       queryClient.setQueryData<ScoringRuleSet[]>(
         scoringQueryKeys.ruleSets(),
+        (current = []) => current.filter((item) => item.id !== ruleSetId),
+      );
+      queryClient.setQueryData<SystemScoringTemplate[]>(
+        scoringQueryKeys.systemTemplatesManagement(),
         (current = []) => current.filter((item) => item.id !== ruleSetId),
       );
     },
@@ -497,6 +525,17 @@ export function EvaluationCriteriaManagerList({
               </>
             )}
           </Button>
+          {canManageSystemTemplates ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onCreateSystemTemplate}
+              className="h-10 shrink-0 border-[#002b6b] text-[#002b6b] hover:bg-[#e9efff]"
+            >
+              <Plus aria-hidden="true" className="mr-2" />
+              Tạo mẫu hệ thống
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -516,6 +555,7 @@ export function EvaluationCriteriaManagerList({
               void Promise.all([
                 ruleSetsQuery.refetch(),
                 systemTemplatesQuery.refetch(),
+                systemTemplatesManagementQuery.refetch(),
               ])
             }
             className="h-9 bg-white"
@@ -694,7 +734,14 @@ export function EvaluationCriteriaManagerList({
             </p>
           </div>
 
-          {systemTemplatesQuery.isPending ? (
+          {selectedSample ? (
+            <SystemTemplateCriteriaDetail
+              template={selectedSample}
+              onBack={() => setSelectedSample(null)}
+            />
+          ) : (canManageSystemTemplates
+            ? systemTemplatesManagementQuery.isPending
+            : systemTemplatesQuery.isPending) ? (
             <CardGridSkeleton
               className="mt-4"
               count={1}
@@ -712,11 +759,13 @@ export function EvaluationCriteriaManagerList({
                       <BookOpenCheck aria-hidden="true" className="size-5" />
                     </span>
                     <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1a428a]">
-                      Mẫu hệ thống
+                      {canManageSystemTemplates && template.latestVersion?.status === "DRAFT"
+                        ? "Bản nháp"
+                        : "Mẫu hệ thống"}
                     </span>
                   </div>
                   <p className="mt-4 text-[11px] font-semibold tracking-[0.06em] text-[#747782] uppercase">
-                    {template.templateCode} · Phiên bản {template.latestVersion?.versionNumber ?? 1}
+                    Phiên bản {template.latestVersion?.versionNumber ?? 1}
                   </p>
                   <h3 className="mt-1 text-xl font-bold leading-6">
                     {template.name}
@@ -730,12 +779,38 @@ export function EvaluationCriteriaManagerList({
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setSelectedSample(template)}
+                    onClick={() => canManageSystemTemplates
+                      ? onManageSystemTemplate(template.id)
+                      : setSelectedSample(template)}
                     className="mt-auto h-10 border-[#395ca5] bg-white text-[#002b6b] hover:bg-[#e9efff]"
                   >
                     <Eye aria-hidden="true" />
-                    Xem bộ tiêu chí mẫu
+                    {canManageSystemTemplates ? "Quản lý mẫu" : "Xem bộ tiêu chí mẫu"}
                   </Button>
+                  {canManageSystemTemplates ? (
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => requestStatusChange(
+                          template,
+                          template.isActive ? "INACTIVE" : "PUBLISHED",
+                        )}
+                        className="h-9 border-[#735a00]/45 text-[#735a00] hover:bg-[#fff3e0]"
+                      >
+                        {template.isActive ? "Dừng mẫu" : "Kích hoạt"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={deleteMutation.isPending}
+                        onClick={() => void remove(template.id)}
+                        className="h-9 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
+                      >
+                        Xóa mẫu
+                      </Button>
+                    </div>
+                  ) : null}
                   {canCreate ? (
                     <Button
                       type="button"
@@ -757,12 +832,6 @@ export function EvaluationCriteriaManagerList({
         </section>
       ) : null}
 
-      {selectedSample ? (
-        <SystemTemplateDetailDialog
-          template={selectedSample}
-          onClose={() => setSelectedSample(null)}
-        />
-      ) : null}
       {pendingStatusChange ? (
         <div
           role="dialog"

@@ -57,6 +57,7 @@ import {
   copyCriteria,
   createRuleSet,
   deleteCriterion,
+  deleteVersion,
   listCriteria,
   listRuleSets,
   listVersions,
@@ -91,6 +92,7 @@ import {
   criteriaQueryOptions,
   ruleSetsQueryOptions,
   scoringQueryKeys,
+  systemTemplatesManagementQueryOptions,
   versionsQueryOptions,
 } from "@/features/scoring/hooks/scoring.queries";
 import type {
@@ -112,6 +114,7 @@ import { CriterionFormDialog } from "./evaluation-criterion-form-dialog";
 import { CriterionScoreExampleDialog } from "./evaluation-criterion-score-example";
 import { CopyCriteriaDialog } from "./copy-criteria-dialog";
 import { RuleSetSetup } from "./rule-set-setup";
+import { SystemTemplateSetup } from "./system-template-setup";
 import {
   EvaluationCriteriaCreateView,
   EvaluationCriteriaManagerList,
@@ -166,10 +169,12 @@ function EvaluationCriteriaManageView({
   initialRuleSetId,
   onExit,
   openReuseLibrary = false,
+  isSystemTemplate = false,
 }: {
   initialRuleSetId?: string;
   onExit?: () => void;
   openReuseLibrary?: boolean;
+  isSystemTemplate?: boolean;
 }) {
   const { user } = useAuthSession();
   const queryClient = useQueryClient();
@@ -202,8 +207,13 @@ function EvaluationCriteriaManageView({
   const canManage = user.roleCodes.some((roleCode) =>
     ["MAJOR_HEAD", "KSTN_PROGRAM_COORDINATOR", "SYSTEM_ADMINISTRATOR"].includes(roleCode),
   );
-  const ruleSetsQuery = useQuery(ruleSetsQueryOptions(canManage));
-  const ruleSets = ruleSetsQuery.data ?? [];
+  const ruleSetsQuery = useQuery(ruleSetsQueryOptions(canManage && !isSystemTemplate));
+  const systemTemplatesQuery = useQuery(
+    systemTemplatesManagementQueryOptions(canManage && isSystemTemplate),
+  );
+  const ruleSets = isSystemTemplate
+    ? (systemTemplatesQuery.data ?? [])
+    : (ruleSetsQuery.data ?? []);
   const criterionCatalogQuery = useQuery(criterionCatalogQueryOptions());
   const criterionCatalog = criterionCatalogQuery.data ?? [];
   const versionsQuery = useQuery(versionsQueryOptions(selectedRuleSetId));
@@ -224,8 +234,12 @@ function EvaluationCriteriaManageView({
     [criterionCatalog],
   );
 
+  const loadedRuleSets = isSystemTemplate
+    ? systemTemplatesQuery.data
+    : ruleSetsQuery.data;
+
   useEffect(() => {
-    if (!ruleSetsQuery.data) return;
+    if (!loadedRuleSets) return;
 
     setSelectedRuleSetId((current) =>
       ruleSets.some((item) => item.id === current)
@@ -234,7 +248,7 @@ function EvaluationCriteriaManageView({
           ? (initialRuleSetId ?? "")
           : (ruleSets[0]?.id ?? ""),
     );
-  }, [initialRuleSetId, ruleSets, ruleSetsQuery.data]);
+  }, [initialRuleSetId, loadedRuleSets, ruleSets]);
 
   useEffect(() => {
     if (!versionsQuery.data) return;
@@ -273,16 +287,21 @@ function EvaluationCriteriaManageView({
       );
     },
   });
+  const deleteVersionMutation = useMutation({ mutationFn: deleteVersion });
   const cloneMutation = useMutation({ mutationFn: cloneVersion });
   const publishMutation = useMutation({ mutationFn: publishVersion });
   const isBusy =
     saveMutation.isPending ||
     deleteMutation.isPending ||
+    deleteVersionMutation.isPending ||
     cloneMutation.isPending ||
     publishMutation.isPending;
-  const isLoading = canManage && ruleSetsQuery.isPending;
+  const isLoading = canManage && (isSystemTemplate
+    ? systemTemplatesQuery.isPending
+    : ruleSetsQuery.isPending);
   const queryError =
-    ruleSetsQuery.error ?? versionsQuery.error ?? criteriaQuery.error;
+    (isSystemTemplate ? systemTemplatesQuery.error : ruleSetsQuery.error) ??
+    versionsQuery.error ?? criteriaQuery.error;
   const visibleMessage = queryError
     ? { error: true, text: scoringErrorMessage(queryError) }
     : null;
@@ -338,12 +357,29 @@ function EvaluationCriteriaManageView({
       });
       setSelectedVersionId(version.id);
       notification.success(
-        `Đã tạo bản nháp phiên bản ${version.versionNumber}.`,
+        `Đã tạo phiên bản chỉnh sửa ${version.versionNumber}.`,
       );
     } catch (error) {
       notifyApiError(error, {
         fallback: "Không thể tạo phiên bản nháp. Vui lòng thử lại.",
         id: "clone-scoring-version-error",
+      });
+    }
+  }
+
+  async function removeSelectedVersion() {
+    if (!selectedVersion || !selectedRuleSet) return;
+    if (!window.confirm(`Xóa phiên bản ${selectedVersion.versionNumber}? Thao tác không thể hoàn tác.`)) return;
+    try {
+      await deleteVersionMutation.mutateAsync(selectedVersion.id);
+      await queryClient.invalidateQueries({
+        queryKey: scoringQueryKeys.versions(selectedRuleSetId),
+      });
+      notification.success(`Đã xóa phiên bản ${selectedVersion.versionNumber}.`);
+    } catch (error) {
+      notifyApiError(error, {
+        fallback: "Không thể xóa phiên bản này.",
+        id: "delete-scoring-version-error",
       });
     }
   }
@@ -357,12 +393,27 @@ function EvaluationCriteriaManageView({
     )
       return;
     try {
-      const published = await publishMutation.mutateAsync(selectedVersion);
+      const currentVersions = await queryClient.fetchQuery(
+        versionsQueryOptions(selectedRuleSetId),
+      );
+      const currentVersion = currentVersions.find(
+        (version) => version.id === selectedVersion.id,
+      );
+      if (!currentVersion || currentVersion.status !== "DRAFT") {
+        await refreshSelection();
+        notification.error("Phiên bản đã thay đổi. Vui lòng kiểm tra lại trước khi công bố.");
+        return;
+      }
+      const published = await publishMutation.mutateAsync(currentVersion);
       queryClient.setQueryData<RuleSetVersion[]>(
         scoringQueryKeys.versions(selectedRuleSetId),
         (current = []) =>
           current.map((item) => (item.id === published.id ? published : item)),
       );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: scoringQueryKeys.systemTemplates() }),
+        queryClient.invalidateQueries({ queryKey: scoringQueryKeys.systemTemplatesManagement() }),
+      ]);
       notification.success(
         `Đã công bố phiên bản ${published.versionNumber}.`,
       );
@@ -403,14 +454,16 @@ function EvaluationCriteriaManageView({
             CẤU HÌNH CHẤM ĐIỂM
           </p>
           <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] font-bold leading-8 sm:text-[32px] sm:leading-10">
-            Tiêu chí đánh giá động
+            {isSystemTemplate ? "Quản lý mẫu tiêu chí hệ thống" : "Tiêu chí đánh giá động"}
           </h1>
           <p className="mt-1 text-sm text-[#434651]">
-            Quản lý bộ quy tắc có phiên bản, kiểm tra biên và công bố an toàn.
+            {isSystemTemplate
+              ? "Tạo, cấu hình và công bố các mẫu dùng chung trong toàn hệ thống."
+              : "Quản lý bộ quy tắc có phiên bản, kiểm tra biên và công bố an toàn."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {selectedRuleSet ? (
+          {selectedRuleSet && selectedVersion?.status === "PUBLISHED" ? (
             <Button
               type="button"
               variant="outline"
@@ -418,7 +471,7 @@ function EvaluationCriteriaManageView({
               onClick={() => void clone()}
               className="h-10"
             >
-              <Copy aria-hidden="true" /> Tạo phiên bản nháp
+              <Pencil aria-hidden="true" /> Chỉnh sửa bộ tiêu chí
             </Button>
           ) : null}
           {onExit ? (
@@ -450,7 +503,7 @@ function EvaluationCriteriaManageView({
 
       {isLoading ? (
         <TableSkeleton className="mt-6" label="Đang tải tiêu chí đánh giá" rows={4} />
-      ) : ruleSets.length === 0 ? (
+      ) : ruleSets.length === 0 && !isSystemTemplate ? (
         <RuleSetSetup
           onCreated={async () => {
             await queryClient.invalidateQueries({
@@ -458,6 +511,10 @@ function EvaluationCriteriaManageView({
             });
           }}
         />
+      ) : ruleSets.length === 0 ? (
+        <div className="mt-6 rounded-xl border border-dashed border-[#c4c6d2] bg-white px-6 py-14 text-center text-sm text-[#434651]">
+          Chưa có mẫu hệ thống. Hãy tạo mẫu đầu tiên.
+        </div>
       ) : (
         <>
           <section
@@ -475,7 +532,7 @@ function EvaluationCriteriaManageView({
               >
                 {ruleSets.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.name} · {item.programId}
+                    {item.name}{isSystemTemplate ? "" : ` · ${item.programId}`}
                   </option>
                 ))}
               </select>
@@ -506,6 +563,17 @@ function EvaluationCriteriaManageView({
                   ))}
                 </select>
               )}
+              {!selectedRuleSet?.isActive ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isBusy || !selectedVersion}
+                  onClick={() => void removeSelectedVersion()}
+                  className="mt-3 h-9 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
+                >
+                  <Trash2 aria-hidden="true" /> Xóa phiên bản này
+                </Button>
+              ) : null}
             </label>
           </section>
 
@@ -655,6 +723,8 @@ export function EvaluationCriteriaView() {
     | { mode: "list" }
     | { mode: "create"; systemTemplateId?: string }
     | { mode: "manage"; ruleSetId: string; openReuseLibrary: boolean }
+    | { mode: "system-template-create" }
+    | { mode: "system-template-manage"; ruleSetId: string }
   >({ mode: "list" });
   const canManage = user.roleCodes.some((roleCode) =>
     ["MAJOR_HEAD", "KSTN_PROGRAM_COORDINATOR", "SYSTEM_ADMINISTRATOR"].includes(roleCode),
@@ -665,6 +735,7 @@ export function EvaluationCriteriaView() {
   const canDelete = user.roleCodes.some((roleCode) =>
     ["MAJOR_HEAD", "SYSTEM_ADMINISTRATOR"].includes(roleCode),
   );
+  const canManageSystemTemplates = user.roleCodes.includes("SYSTEM_ADMINISTRATOR");
 
   if (!canManage && !canDeactivate) {
     return (
@@ -701,6 +772,28 @@ export function EvaluationCriteriaView() {
     );
   }
 
+  if (route.mode === "system-template-create") {
+    return (
+      <SystemTemplateSetup
+        onCancel={() => setRoute({ mode: "list" })}
+        onCreated={(template) => setRoute({
+          mode: "system-template-manage",
+          ruleSetId: template.id,
+        })}
+      />
+    );
+  }
+
+  if (route.mode === "system-template-manage") {
+    return (
+      <EvaluationCriteriaManageView
+        initialRuleSetId={route.ruleSetId}
+        isSystemTemplate
+        onExit={() => setRoute({ mode: "list" })}
+      />
+    );
+  }
+
   return (
       <EvaluationCriteriaManagerList
       canCreate={canManage}
@@ -713,6 +806,11 @@ export function EvaluationCriteriaView() {
       }
       onReuse={(ruleSetId) =>
         setRoute({ mode: "manage", ruleSetId, openReuseLibrary: true })
+      }
+      canManageSystemTemplates={canManageSystemTemplates}
+      onCreateSystemTemplate={() => setRoute({ mode: "system-template-create" })}
+      onManageSystemTemplate={(ruleSetId) =>
+        setRoute({ mode: "system-template-manage", ruleSetId })
       }
     />
   );

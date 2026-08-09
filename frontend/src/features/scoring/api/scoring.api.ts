@@ -38,6 +38,22 @@ export async function listSystemTemplates(): Promise<SystemScoringTemplate[]> {
   ).data;
 }
 
+export async function listSystemTemplatesForManagement(): Promise<SystemScoringTemplate[]> {
+  return (
+    await apiClient.get<SystemScoringTemplate[]>('/scoring/system-templates/manage')
+  ).data;
+}
+
+export async function createSystemTemplate(input: {
+  templateKind: SystemScoringTemplate['templateKind'];
+  name: string;
+  description: string;
+}): Promise<SystemScoringTemplate> {
+  return (
+    await apiClient.post<SystemScoringTemplate>('/scoring/system-templates', input)
+  ).data;
+}
+
 export async function listSystemTemplateCriteria(
   templateId: string,
 ): Promise<EvaluationCriterion[]> {
@@ -80,6 +96,10 @@ export async function listCriteria(versionId: string): Promise<EvaluationCriteri
   return (
     await apiClient.get<EvaluationCriterion[]>(`/scoring/versions/${versionId}/criteria`)
   ).data;
+}
+
+export async function deleteVersion(versionId: string): Promise<void> {
+  await apiClient.delete(`/scoring/versions/${versionId}`);
 }
 
 export async function saveCriterion(

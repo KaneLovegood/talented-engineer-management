@@ -57,6 +57,16 @@ const REQUEST_POLICIES: readonly RequestPolicy[] = [
     roles: ALL_ROLES,
   },
   {
+    methods: ["GET"],
+    path: /^\/scoring\/system-templates\/manage$/,
+    roles: ["SYSTEM_ADMINISTRATOR"],
+  },
+  {
+    methods: ["POST"],
+    path: /^\/scoring\/system-templates$/,
+    roles: ["SYSTEM_ADMINISTRATOR"],
+  },
+  {
     methods: ["POST"],
     path: /^\/scoring\/(?:rule-sets|rule-sets\/[^/]+\/(?:activate|deactivate|versions)|versions\/[^/]+\/(?:criteria|criteria\/copy|publish))$/,
     roles: CRITERIA_MANAGERS,
@@ -69,6 +79,11 @@ const REQUEST_POLICIES: readonly RequestPolicy[] = [
   {
     methods: ["DELETE"],
     path: /^\/scoring\/criteria\/[^/]+$/,
+    roles: CRITERIA_MANAGERS,
+  },
+  {
+    methods: ["DELETE"],
+    path: /^\/scoring\/versions\/[^/]+$/,
     roles: CRITERIA_MANAGERS,
   },
   {
