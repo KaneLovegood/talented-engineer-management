@@ -11,6 +11,10 @@ export const ROLE_CODES = [
 
 export type RoleCode = (typeof ROLE_CODES)[number];
 
+export function isRoleCode(value: unknown): value is RoleCode {
+  return typeof value === 'string' && ROLE_CODES.some((role) => role === value);
+}
+
 export interface AuthUserRecord {
   createdAt?: string;
   email: string;
@@ -19,7 +23,7 @@ export interface AuthUserRecord {
   institutionalCode: string;
   majorCodes?: string[];
   name: string;
-  passwordHash: string;
+  passwordHash?: string;
   programCodes?: string[];
   role?: string;
   status: 'ACTIVE' | 'DISABLED';
@@ -39,6 +43,7 @@ export interface AuthUser {
 
 export interface JwtPayload {
   authVersion: number;
+  role: RoleCode;
   sessionId: string;
   sub: string;
   tokenType: 'access' | 'refresh';

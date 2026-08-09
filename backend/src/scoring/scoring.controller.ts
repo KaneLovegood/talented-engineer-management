@@ -1,10 +1,9 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import { ROLE_CODES } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { CriterionDto } from './dto/criterion.dto';
 import { CopyCriteriaDto } from './dto/copy-criteria.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
@@ -21,7 +20,6 @@ import type {
 const UUID_V7_PIPE = new ParseUUIDPipe({ version: '7' });
 
 @Controller('scoring')
-@UseGuards(RolesGuard)
 export class ScoringController {
   constructor(private readonly scoringService: ScoringService) {}
 

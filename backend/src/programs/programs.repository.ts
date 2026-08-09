@@ -92,8 +92,21 @@ export class ProgramsRepository {
       .exec();
   }
 
-  findMajorByCode(code: string): Promise<MajorDocument | null> {
-    return this.majorModel.findOne({ code, isActive: true }).exec();
+  findActiveMajorInScope(
+    code: string,
+    scope?: { facultyCodes: string[]; majorCodes: string[] },
+  ): Promise<MajorDocument | null> {
+    return this.majorModel
+      .findOne({
+        code: scope ? { $eq: code, $in: scope.majorCodes } : code,
+        isActive: true,
+        ...(scope
+          ? {
+              facultyCode: { $in: scope.facultyCodes },
+            }
+          : {}),
+      })
+      .exec();
   }
 
   findActiveCriteriaProfiles(): Promise<CriteriaProfileDocument[]> {

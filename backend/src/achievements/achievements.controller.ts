@@ -8,7 +8,6 @@ import {
   Post,
   Put,
   UploadedFile,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -20,7 +19,6 @@ import { v7 as uuidv7 } from 'uuid';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import type {
   AchievementEvidenceResponse,
   AchievementTypeResponse,
@@ -39,7 +37,6 @@ interface EvidenceUpload {
 }
 
 @Controller('achievements')
-@UseGuards(RolesGuard)
 @Roles('STUDENT')
 export class AchievementsController {
   constructor(private readonly achievementsService: AchievementsService) {}

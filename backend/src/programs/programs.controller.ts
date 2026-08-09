@@ -1,15 +1,13 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import { ROLE_CODES } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { CreateProgramDto } from './dto/create-program.dto';
 import { ProgramsService } from './programs.service';
 
 @Controller('programs')
-@UseGuards(RolesGuard)
 export class ProgramsController {
   constructor(private readonly programsService: ProgramsService) {}
 

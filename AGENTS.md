@@ -1,4 +1,6 @@
 # Project instructions
+Always use CodeGraph first to understand the codebase. 
+If not have CodeGraph, skip CodeGraph. Do not try to use CodeGraph if not have it.
 
 ## Verification rules
 

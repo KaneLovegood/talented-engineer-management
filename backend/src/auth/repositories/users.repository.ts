@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 
-import type { AuthUserRecord } from '../auth.types';
+import type { AuthUserRecord, RoleCode } from '../auth.types';
 import { AuthUserEntity, type AuthUserDocument } from '../schemas/auth-user.schema';
 
 @Injectable()
@@ -27,8 +27,13 @@ export class UsersRepository {
     return user ? this.toRecord(user) : null;
   }
 
-  async findById(id: string): Promise<AuthUserRecord | null> {
-    const user = await this.authUserModel.findById(id).select('+passwordHash').exec();
+  async findActiveByIdAndRole(
+    id: string,
+    role: RoleCode,
+  ): Promise<AuthUserRecord | null> {
+    const user = await this.authUserModel
+      .findOne({ _id: id, role, status: 'ACTIVE' })
+      .exec();
     return user ? this.toRecord(user) : null;
   }
 

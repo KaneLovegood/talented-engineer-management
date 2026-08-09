@@ -30,8 +30,9 @@ import { notification, notifyApiError } from "@/lib/notification";
 export function AchievementsView() {
   const { user } = useAuthSession();
   const queryClient = useQueryClient();
-  const achievementTypesQuery = useQuery(achievementTypesQueryOptions());
-  const achievementsQuery = useQuery(myAchievementsQueryOptions());
+  const isStudent = user.roleCodes.includes("STUDENT");
+  const achievementTypesQuery = useQuery(achievementTypesQueryOptions(isStudent));
+  const achievementsQuery = useQuery(myAchievementsQueryOptions(isStudent));
   const achievementTypes = achievementTypesQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
   const [editing, setEditing] = useState<StudentAchievement | null>(null);
@@ -123,7 +124,7 @@ export function AchievementsView() {
     ]);
   }
 
-  if (!user?.roleCodes.includes("STUDENT")) {
+  if (!isStudent) {
     return (
       <main className="min-h-dvh bg-[#f7f9fc] pb-24 pt-24 lg:pl-16">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">

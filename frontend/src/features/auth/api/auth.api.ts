@@ -9,6 +9,8 @@ import {
   useAuthSessionStore,
 } from "@/stores/auth.store";
 import type { AuthResponse, AuthUser, LoginInput } from "@/features/auth/types/auth.types";
+import { assertAuthUser } from "@/features/auth/types/auth.types";
+import { authorizeApiRequest } from "@/features/auth/api/request-authorization";
 
 export type { AuthSessionSnapshot } from "@/stores/auth.store";
 export { getAuthSessionSnapshot };
@@ -72,6 +74,8 @@ let refreshTokenRequest: Promise<void> | null = null;
 let broadcastChannel: BroadcastChannel | null = null;
 let crossTabInitialized = false;
 const refreshEventListeners = new Set<(event: CrossTabEvent) => void>();
+
+apiClient.interceptors.request.use(authorizeApiRequest);
 
 function setAuthenticated(user: AuthUser, broadcast = false): void {
   useAuthSessionStore.getState().setAuthenticated(user);
@@ -267,12 +271,16 @@ async function refreshAuthentication(): Promise<void> {
 
   try {
     const response = await refreshClient.post<AuthResponse>("/auth/refresh-token");
+    assertAuthUser(response.data.user);
     setAuthenticated(response.data.user);
     publishCrossTabEvent("refresh-succeeded");
   } catch (error) {
     publishCrossTabEvent("refresh-failed");
 
-    if (axios.isAxiosError(error) && error.response?.status === 401) {
+    if (
+      !axios.isAxiosError(error) ||
+      error.response?.status === 401
+    ) {
       setUnauthenticated("session-expired", true);
     }
 
@@ -311,6 +319,7 @@ apiClient.interceptors.response.use(
 
 export async function login(input: LoginInput): Promise<AuthUser> {
   const response = await apiClient.post<AuthResponse>("/auth/login", input);
+  assertAuthUser(response.data.user);
   setAuthenticated(response.data.user, true);
   return response.data.user;
 }
@@ -341,6 +350,8 @@ export function getCurrentUser(): Promise<AuthUser> {
   currentUserRequest = apiClient
     .get<AuthUser>("/auth/me")
     .then((response) => {
+      assertAuthUser(response.data);
+
       if (requestRevision === useAuthSessionStore.getState().revision) {
         setAuthenticated(response.data);
       }

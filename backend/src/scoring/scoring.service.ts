@@ -195,9 +195,7 @@ export class ScoringService {
 
   async deactivateRuleSet(user: AuthUser, ruleSetId: string): Promise<ScoringRuleSetResponse> {
     this.assertCanDeactivateRuleSet(user);
-    const ruleSet = await this.ruleSetModel.findById(ruleSetId).exec();
-    if (!ruleSet) throw new NotFoundException('KhÃ´ng tÃ¬m tháº¥y bá»™ tiÃªu chÃ­.');
-    await this.assertCanAccessRuleSet(user, ruleSetId);
+    const ruleSet = await this.requireOwnedRuleSet(user, ruleSetId);
     if (ruleSet.isActive === false) {
       throw new ConflictException('Bá»™ tiÃªu chÃ­ Ä‘Ã£ ngá»«ng hoáº¡t Ä‘á»™ng.');
     }
@@ -229,9 +227,7 @@ export class ScoringService {
 
   async activateRuleSet(user: AuthUser, ruleSetId: string): Promise<ScoringRuleSetResponse> {
     this.assertCanDeactivateRuleSet(user);
-    const ruleSet = await this.ruleSetModel.findById(ruleSetId).exec();
-    if (!ruleSet) throw new NotFoundException('Không tìm thấy bộ tiêu chí.');
-    await this.assertCanAccessRuleSet(user, ruleSetId);
+    const ruleSet = await this.requireOwnedRuleSet(user, ruleSetId);
     if (ruleSet.isActive !== false) {
       throw new ConflictException('Bộ tiêu chí đang hoạt động.');
     }
@@ -1208,14 +1204,6 @@ export class ScoringService {
       .lean()
       .exec();
     return { _id: { $in: versions.map((version) => version.scoringRuleSetId) } };
-  }
-
-  private async assertCanAccessRuleSet(user: AuthUser, ruleSetId: string): Promise<void> {
-    const filter = await this.getRuleSetScopeFilter(user);
-    const exists = await this.ruleSetModel.exists({ _id: ruleSetId, ...filter }).exec();
-    if (!exists) {
-      throw new ForbiddenException('Báº¡n khÃ´ng cÃ³ quyá»n thao tÃ¡c vá»›i bá»™ tiÃªu chÃ­ nÃ y.');
-    }
   }
 
   private validateCreditConfig(dto: CriterionDto['creditConfig']): void {

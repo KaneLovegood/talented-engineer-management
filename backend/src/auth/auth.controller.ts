@@ -7,7 +7,6 @@ import {
   Post,
   Res,
   UnauthorizedException,
-  UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
@@ -18,7 +17,6 @@ import { ROLE_CODES, type AuthUser } from './auth.types';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
 import { Roles } from './decorators/roles.decorator';
-import { RolesGuard } from './guards/roles.guard';
 import { LoginDto } from './dto/login.dto';
 
 function readCookie(cookieHeader: string | undefined, name: string): string | undefined {
@@ -42,7 +40,6 @@ function readCookie(cookieHeader: string | undefined, name: string): string | un
 }
 
 @Controller('auth')
-@UseGuards(RolesGuard)
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 

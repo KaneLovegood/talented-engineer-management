@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 
 import type { AuthUser, RoleCode } from '../auth.types';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { REQUIRED_ROLES_KEY } from '../decorators/roles.decorator';
 
 interface AuthenticatedRequest extends Request {
@@ -14,17 +15,27 @@ export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+
+    if (isPublic) {
+      return true;
+    }
+
     const requiredRoles = this.reflector.getAllAndOverride<RoleCode[]>(REQUIRED_ROLES_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
 
     if (!requiredRoles?.length) {
-      return true;
+      throw new ForbiddenException('API này chưa khai báo chính sách vai trò.');
     }
 
     const user = context.switchToHttp().getRequest<AuthenticatedRequest>().user;
-    const isAllowed = user?.roleCodes.some((role) => requiredRoles.includes(role));
+    const isAllowed =
+      user?.roleCodes.length === 1 && requiredRoles.includes(user.roleCodes[0]);
 
     if (!isAllowed) {
       throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này.');

@@ -140,14 +140,20 @@ export class ProgramsService {
       );
     }
 
-    const major = await this.programsRepository.findMajorByCode(dto.majorCode);
+    const major = await this.programsRepository.findActiveMajorInScope(
+      dto.majorCode,
+      isSystemAdministrator
+        ? undefined
+        : {
+            facultyCodes: user.facultyCodes,
+            majorCodes: user.majorCodes,
+          },
+    );
 
     if (!major) {
-      throw new BadRequestException('Ngành áp dụng không tồn tại hoặc đã ngừng hoạt động.');
-    }
-
-    if (!isSystemAdministrator && !user.facultyCodes.includes(major.facultyCode)) {
-      throw new ForbiddenException('Bạn không được tạo chương trình ngoài phạm vi khoa.');
+      throw new NotFoundException(
+        'Ngành áp dụng không tồn tại hoặc không thuộc phạm vi của bạn.',
+      );
     }
 
     const uniqueCriteriaIds = [...new Set(dto.criteriaProfileIds)];

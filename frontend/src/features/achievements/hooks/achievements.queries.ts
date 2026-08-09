@@ -15,15 +15,17 @@ export const achievementQueryKeys = {
   types: () => ["achievements", "types"] as const,
 };
 
-export const achievementTypesQueryOptions = () =>
+export const achievementTypesQueryOptions = (enabled = true) =>
   queryOptions({
+    enabled,
     queryFn: getAchievementTypes,
     queryKey: achievementQueryKeys.types(),
     staleTime: 5 * 60_000,
   });
 
-export const myAchievementsQueryOptions = () =>
+export const myAchievementsQueryOptions = (enabled = true) =>
   queryOptions({
+    enabled,
     queryFn: getMyAchievements,
     queryKey: achievementQueryKeys.mine(),
   });
