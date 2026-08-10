@@ -134,6 +134,7 @@ function toSystemTemplateCriterion(
     maxScore: 0,
     weight: 1,
     fallbackScore: 0,
+    isMandatory: false,
     gpaConfig: null,
     creditConfig: null,
     professionalTrainingConfig: null,
@@ -582,6 +583,7 @@ export function CriterionConfigurationCard({
   const [standardDraft, setStandardDraft] = useState<InlineStandardDraft | null>(() =>
     getInlineStandardDraft(criterion),
   );
+  const [isMandatoryDraft, setIsMandatoryDraft] = useState(criterion.isMandatory);
   const [inlineError, setInlineError] = useState<string | null>(null);
   const normalizedName = criterion.name.trim().toLocaleLowerCase();
   const normalizedTypeLabel = criterionTypeLabel?.trim().toLocaleLowerCase();
@@ -649,6 +651,7 @@ export function CriterionConfigurationCard({
       if (isInlineScientificPublicationEditing) setScientificPublicationDraft(getInlineScientificPublicationDraft(criterion));
       if (isInlineForeignLanguageEditing) setForeignLanguageDraft(getInlineForeignLanguageDraft(criterion));
       if (isInlineStandardEditing) setStandardDraft(getInlineStandardDraft(criterion));
+      setIsMandatoryDraft(criterion.isMandatory);
       setInlineError(null);
     }
   }, [criterion, isInlineConductEditing, isInlineCreditEditing, isInlineEditing, isInlineGpaEditing, isInlineProfessionalTrainingEditing, isInlineCompetitionAwardEditing, isInlineExtracurricularActivityEditing, isInlineScientificPublicationEditing, isInlineForeignLanguageEditing, isInlineStandardEditing]);
@@ -725,6 +728,7 @@ export function CriterionConfigurationCard({
           maxScore,
           weight: Number.isFinite(gpaDraft.weight) ? gpaDraft.weight : 1,
           fallbackScore: 0,
+          isMandatory: isMandatoryDraft,
           gpaConfig: normalizedConfig,
           rules: [],
         },
@@ -792,6 +796,7 @@ export function CriterionConfigurationCard({
           maxScore: maximumScore,
           weight: Number.isFinite(conductDraft.weight) ? conductDraft.weight : 1,
           fallbackScore: 0,
+          isMandatory: isMandatoryDraft,
           gpaConfig: undefined,
           rules: hasBonusMilestone
             ? [
@@ -858,6 +863,7 @@ export function CriterionConfigurationCard({
           maxScore: maximumScore,
           weight: Number.isFinite(creditDraft.weight) ? creditDraft.weight : 1,
           fallbackScore: 0,
+          isMandatory: isMandatoryDraft,
           creditConfig: config,
           rules: [],
         },
@@ -905,6 +911,7 @@ export function CriterionConfigurationCard({
         maxScore,
         weight: Number.isFinite(professionalTrainingDraft.weight) ? professionalTrainingDraft.weight : 1,
         fallbackScore: 0,
+        isMandatory: isMandatoryDraft,
         professionalTrainingConfig: config,
         rules: [],
       }, criterion.id);
@@ -926,7 +933,7 @@ export function CriterionConfigurationCard({
     setInlineError(null);
     try {
       await onSave(
-        draftValue,
+        { ...draftValue, isMandatory: isMandatoryDraft },
         criterion.id,
       );
     } catch (error) {
@@ -947,7 +954,7 @@ export function CriterionConfigurationCard({
     setInlineError(null);
     try {
       await onSave(
-        draftValue,
+        { ...draftValue, isMandatory: isMandatoryDraft },
         criterion.id,
       );
     } catch (error) {
@@ -968,7 +975,7 @@ export function CriterionConfigurationCard({
     setInlineError(null);
     try {
       await onSave(
-        draftValue,
+        { ...draftValue, isMandatory: isMandatoryDraft },
         criterion.id,
       );
     } catch (error) {
@@ -989,7 +996,7 @@ export function CriterionConfigurationCard({
     setInlineError(null);
     try {
       await onSave(
-        draftValue,
+        { ...draftValue, isMandatory: isMandatoryDraft },
         criterion.id,
       );
     } catch (error) {
@@ -1010,7 +1017,7 @@ export function CriterionConfigurationCard({
     setInlineError(null);
     try {
       await onSave(
-        draftValue,
+        { ...draftValue, isMandatory: isMandatoryDraft },
         criterion.id,
       );
     } catch (error) {
@@ -1051,6 +1058,21 @@ export function CriterionConfigurationCard({
             {showTypeLabel ? (
               <span className="rounded-full bg-[#f2f4f7] px-2.5 py-1 text-[11px] font-medium text-[#434651]">
                 Loại {criterionTypeLabel}
+              </span>
+            ) : null}
+            {isInlineEditing ? (
+              <label className="flex h-7 cursor-pointer items-center gap-1.5 rounded-full bg-[#d9e2ff] px-2.5 text-[11px] font-semibold text-[#1c448c] focus-within:ring-2 focus-within:ring-[#395ca5]/35">
+                <input
+                  type="checkbox"
+                  checked={isMandatoryDraft}
+                  onChange={(event) => setIsMandatoryDraft(event.target.checked)}
+                  className="size-3.5 rounded border-[#395ca5] text-[#002b6b] focus:ring-[#395ca5]"
+                />
+                Bắt buộc
+              </label>
+            ) : criterion.isMandatory ? (
+              <span className="rounded-full border border-[#b0c6ff] bg-[#d9e2ff] px-2.5 py-1 text-[11px] font-semibold text-[#1c448c]">
+                Bắt buộc · Dừng đánh giá nếu không đạt
               </span>
             ) : null}
             {isInlineEditing && inlineWeight !== undefined ? (

@@ -2,45 +2,18 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, BookOpenCheck, RefreshCw } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DetailSkeleton } from "@/components/ui/skeleton";
-import { CriterionConfigurationDetails } from "@/features/scoring/components/evaluation-criterion-details";
-import { systemTemplateCriteriaQueryOptions } from "@/features/scoring/hooks/scoring.queries";
-import type { EvaluationCriterion, ScoringRule, SystemScoringTemplate } from "@/features/scoring/types/scoring.types";
+import { CriterionConfigurationCard } from "@/features/scoring/components/evaluation-criterion-card";
+import { CriterionScoreExampleDialog } from "@/features/scoring/components/evaluation-criterion-score-example";
+import {
+  criterionCatalogQueryOptions,
+  systemTemplateCriteriaQueryOptions,
+} from "@/features/scoring/hooks/scoring.queries";
+import type { EvaluationCriterion, SystemScoringTemplate } from "@/features/scoring/types/scoring.types";
 import { getApiErrorMessage } from "@/lib/api-error";
-
-function ruleCondition(rule: ScoringRule): string {
-  if (rule.categoryValue) {
-    try {
-      const values = JSON.parse(rule.categoryValue) as unknown;
-      if (Array.isArray(values)) return values.filter(Boolean).join(" · ");
-    } catch {
-      // Plain category values are displayed as-is.
-    }
-    return rule.categoryValue;
-  }
-
-  if (rule.ruleType === "EXACT_VALUE") {
-    return `Bằng ${rule.minValue ?? rule.maxValue ?? "—"}`;
-  }
-
-  const lower = rule.minValue === null
-    ? null
-    : `${rule.minInclusive ? "≥" : ">"} ${rule.minValue}`;
-  const upper = rule.maxValue === null
-    ? null
-    : `${rule.maxInclusive ? "≤" : "<"} ${rule.maxValue}`;
-  return [lower, upper].filter(Boolean).join(" và ") || rule.metricCode;
-}
-
-function hasDedicatedConfiguration(criterion: EvaluationCriterion): boolean {
-  return Boolean(
-    criterion.gpaConfig ||
-      criterion.creditConfig ||
-      criterion.professionalTrainingConfig,
-  );
-}
 
 export function SystemTemplateCriteriaDetail({
   onBack,
@@ -52,6 +25,22 @@ export function SystemTemplateCriteriaDetail({
   const criteriaQuery = useQuery(systemTemplateCriteriaQueryOptions(template.id));
   const criteria = criteriaQuery.data ?? [];
   const error = criteriaQuery.error ? getApiErrorMessage(criteriaQuery.error) : null;
+
+  const criterionCatalogQuery = useQuery(criterionCatalogQueryOptions());
+  const criterionCatalog = criterionCatalogQuery.data ?? [];
+
+  const [previewing, setPreviewing] = useState<EvaluationCriterion | null>(null);
+
+  const criterionLabels = useMemo(() => {
+    const labels = new Map<string, string>();
+    criterionCatalog.forEach((category) => {
+      labels.set(category.code, category.label);
+      category.criterionTypes.forEach((criterionType) => {
+        labels.set(criterionType.code, criterionType.label);
+      });
+    });
+    return labels;
+  }, [criterionCatalog]);
 
   return (
     <section
@@ -71,7 +60,7 @@ export function SystemTemplateCriteriaDetail({
               {template.name}
             </h2>
             <p className="mt-1 text-[12px] text-[#747782]">
-              Phiên bản {template.latestVersion?.versionNumber ?? 1}
+              Phiên bản {template.latestVersion?.versionNumber ?? 1} · {criteria.length} tiêu chí
             </p>
           </div>
         </div>
@@ -87,7 +76,7 @@ export function SystemTemplateCriteriaDetail({
       </header>
 
       <div className="p-4 sm:p-5">
-        {criteriaQuery.isPending ? (
+        {criteriaQuery.isPending || criterionCatalogQuery.isPending ? (
           <DetailSkeleton className="min-h-72" label="Đang tải cấu hình mẫu hệ thống" />
         ) : error ? (
           <div className="flex min-h-72 flex-col items-center justify-center text-center">
@@ -102,62 +91,43 @@ export function SystemTemplateCriteriaDetail({
             <p className="rounded-lg bg-[#f4f7ff] p-4 text-sm leading-5 text-[#273142]">
               {template.description}
             </p>
-            {criteria.map((criterion) => (
-              <article key={criterion.id} className="rounded-xl border border-[#d5d8df] bg-white p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-semibold tracking-[0.05em] text-[#395ca5] uppercase">
-                      {criterion.categoryCode === "ACADEMIC" ? "Học lực" : "Thành tích cá nhân"}
-                    </p>
-                    <h3 className="mt-1 text-base font-bold">{criterion.name}</h3>
-                    <p className="mt-1 text-[13px] text-[#5d5f68]">{criterion.description}</p>
-                  </div>
-                  <span className="rounded-full bg-[#eef3ff] px-2.5 py-1 text-[11px] font-semibold text-[#002b6b]">
-                    {hasDedicatedConfiguration(criterion)
-                      ? `Cấu hình quy đổi · tối đa ${criterion.maxScore} điểm`
-                      : `${criterion.rules.length} quy tắc · tối đa ${criterion.maxScore} điểm`}
-                  </span>
-                </div>
-                {hasDedicatedConfiguration(criterion) ? (
-                  <div className="mt-4">
-                    <CriterionConfigurationDetails
-                      criterion={criterion}
-                      competitionAwardDraft={null}
-                      conductDraft={null}
-                      creditDraft={null}
-                      extracurricularActivityDraft={null}
-                      foreignLanguageDraft={null}
-                      gpaDraft={null}
-                      inlineError={null}
-                      professionalTrainingDraft={null}
-                      scientificPublicationDraft={null}
-                      standardDraft={null}
-                      onCompetitionAwardChange={() => undefined}
-                      onConductChange={() => undefined}
-                      onCreditChange={() => undefined}
-                      onExtracurricularActivityChange={() => undefined}
-                      onForeignLanguageChange={() => undefined}
-                      onGpaChange={() => undefined}
-                      onProfessionalTrainingChange={() => undefined}
-                      onScientificPublicationChange={() => undefined}
-                      onStandardChange={() => undefined}
-                    />
-                  </div>
-                ) : (
-                  <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                    {criterion.rules.map((rule) => (
-                      <div key={rule.id} className="flex items-start justify-between gap-3 rounded-lg bg-[#f7f9fc] px-3 py-2.5 text-[12px]">
-                        <span className="min-w-0 text-[#434651]">{ruleCondition(rule)}</span>
-                        <strong className="shrink-0 text-[#002b6b]">{rule.convertedScore} điểm</strong>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </article>
-            ))}
+            <div className="grid gap-4">
+              {criteria.map((criterion) => (
+                <CriterionConfigurationCard
+                  key={criterion.id}
+                  criterion={criterion}
+                  categoryLabel={
+                    criterion.categoryCode
+                      ? criterionLabels.get(criterion.categoryCode)
+                      : undefined
+                  }
+                  criterionTypeLabel={
+                    criterion.criterionTypeCode
+                      ? criterionLabels.get(criterion.criterionTypeCode)
+                      : undefined
+                  }
+                  existingCriteria={criteria}
+                  isBusy={false}
+                  isDraft={false}
+                  isEditing={false}
+                  onCancelEdit={() => undefined}
+                  onEdit={() => undefined}
+                  onPreview={() => setPreviewing(criterion)}
+                  onRemove={() => undefined}
+                  onSave={async () => undefined}
+                />
+              ))}
+            </div>
           </div>
         )}
       </div>
+
+      {previewing ? (
+        <CriterionScoreExampleDialog
+          criterion={previewing}
+          onClose={() => setPreviewing(null)}
+        />
+      ) : null}
     </section>
   );
 }

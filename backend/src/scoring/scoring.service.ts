@@ -491,6 +491,7 @@ export class ScoringService {
               maxScore: sourceCriterion.maxScore,
               weight: sourceCriterion.weight,
               fallbackScore: sourceCriterion.fallbackScore,
+              isMandatory: sourceCriterion.isMandatory ?? false,
               gpaConfig: sourceCriterion.gpaConfig ?? null,
               creditConfig: sourceCriterion.creditConfig ?? null,
               professionalTrainingConfig: sourceCriterion.professionalTrainingConfig ?? null,
@@ -613,6 +614,7 @@ export class ScoringService {
               maxScore: criterion.maxScore,
               weight: criterion.weight,
               fallbackScore: criterion.fallbackScore,
+              isMandatory: criterion.isMandatory ?? false,
               gpaConfig: criterion.gpaConfig ?? null,
               creditConfig: criterion.creditConfig ?? null,
               professionalTrainingConfig: criterion.professionalTrainingConfig ?? null,
@@ -746,6 +748,7 @@ export class ScoringService {
           {
             categoryCode: definition.categoryCode,
             criterionTypeCode: definition.code,
+            isMandatory: normalizedDto.isMandatory ?? false,
           },
           session,
         );
@@ -831,6 +834,7 @@ export class ScoringService {
               maxScore: sourceCriterion.maxScore,
               weight: sourceCriterion.weight,
               fallbackScore: sourceCriterion.fallbackScore,
+              isMandatory: sourceCriterion.isMandatory ?? false,
               gpaConfig: sourceCriterion.gpaConfig ?? null,
               creditConfig: sourceCriterion.creditConfig ?? null,
               professionalTrainingConfig: sourceCriterion.professionalTrainingConfig ?? null,
@@ -888,7 +892,7 @@ export class ScoringService {
         if (newHash === criterion.rulesContentHash) {
           await this.criterionModel.updateOne(
             { _id: criterionId },
-            { $set: this.criterionFields(normalizedDto, definition) },
+            { $set: this.criterionFields(normalizedDto, definition, criterion.isMandatory) },
             { session },
           );
         } else {
@@ -931,7 +935,7 @@ export class ScoringService {
               { _id: criterionId },
               {
                 $set: {
-                  ...this.criterionFields(normalizedDto, definition),
+                  ...this.criterionFields(normalizedDto, definition, criterion.isMandatory),
                   rulesContentHash: newHash,
                   rulesSourceCriterionId: newSourceId,
                 },
@@ -943,7 +947,7 @@ export class ScoringService {
               { _id: criterionId },
               {
                 $set: {
-                  ...this.criterionFields(normalizedDto, definition),
+                  ...this.criterionFields(normalizedDto, definition, criterion.isMandatory),
                   rulesContentHash: newHash,
                   rulesSourceCriterionId: null,
                 },
@@ -964,6 +968,7 @@ export class ScoringService {
           {
             categoryCode: definition?.categoryCode ?? null,
             criterionTypeCode: definition?.code ?? null,
+            isMandatory: normalizedDto.isMandatory ?? criterion.isMandatory,
           },
           session,
         );
@@ -1159,6 +1164,7 @@ export class ScoringService {
   private criterionFields(
     dto: CriterionDto,
     definition?: CriterionTypeDefinition,
+    existingIsMandatory = false,
   ): Record<string, unknown> {
     const gpaConfig = definition?.code === 'GPA' ? dto.gpaConfig! : null;
     const creditConfig = definition?.code === 'CREDIT_REGULATION' ? dto.creditConfig! : null;
@@ -1181,6 +1187,7 @@ export class ScoringService {
       maxScore: Types.Decimal128.fromString(String(maxScore)),
       weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
       fallbackScore: Types.Decimal128.fromString(String(gpaConfig || creditConfig || professionalTrainingConfig ? 0 : dto.fallbackScore)),
+      isMandatory: dto.isMandatory ?? existingIsMandatory,
       gpaConfig,
       creditConfig,
       professionalTrainingConfig,
@@ -1839,6 +1846,7 @@ export class ScoringService {
       maxScore: Number(criterion.maxScore.toString()),
       weight: Number(criterion.weight.toString()),
       fallbackScore: Number(criterion.fallbackScore.toString()),
+      isMandatory: criterion.isMandatory ?? false,
       gpaConfig: criterion.gpaConfig ?? null,
       creditConfig: criterion.creditConfig ?? null,
       professionalTrainingConfig: criterion.professionalTrainingConfig ?? null,

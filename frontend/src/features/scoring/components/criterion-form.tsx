@@ -75,6 +75,7 @@ function initialValue(criterion: EvaluationCriterion | null): CriterionInput {
       maxScore: Number.NaN,
       weight: Number.NaN,
       fallbackScore: Number.NaN,
+      isMandatory: false,
       gpaConfig: undefined,
       rules: [],
     };
@@ -88,6 +89,7 @@ function initialValue(criterion: EvaluationCriterion | null): CriterionInput {
     maxScore: criterion.maxScore,
     weight: criterion.weight,
     fallbackScore: criterion.fallbackScore,
+    isMandatory: criterion.isMandatory,
     gpaConfig: criterion.gpaConfig
       ? {
           ...criterion.gpaConfig,
@@ -466,7 +468,7 @@ export function CriterionForm({
           ) : null}
 
           {selectedType || (criterion && !criterion.criterionTypeCode) ? (
-            <div className="mt-4">
+            <div className="mt-4 space-y-4">
               <Field
                 label="GHI CHÚ ÁP DỤNG (Tuỳ chọn)"
                 explanation="Ghi rõ phạm vi, giới hạn hoặc quy định riêng khi áp dụng tiêu chí này."
@@ -479,6 +481,20 @@ export function CriterionForm({
                 className={`${fieldClass} h-auto py-2`}
               />
               </Field>
+              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#c4c6d2] bg-[#f7f9fc] p-4 transition-colors hover:bg-[#f2f4f7] focus-within:border-[#002b6b] focus-within:ring-3 focus-within:ring-[#395ca5]/20">
+                <input
+                  type="checkbox"
+                  checked={value.isMandatory ?? false}
+                  onChange={(event) => setValue({ ...value, isMandatory: event.target.checked })}
+                  className="mt-0.5 size-4 rounded border-[#747782] text-[#002b6b] focus:ring-[#395ca5]"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-[#191c1e]">Tiêu chí bắt buộc</span>
+                  <span className="mt-1 block text-[13px] leading-[18px] text-[#62656f]">
+                    Sinh viên không đáp ứng điều kiện của tiêu chí này sẽ trượt và không tiếp tục được đánh giá ở các tiêu chí sau.
+                  </span>
+                </span>
+              </label>
             </div>
           ) : null}
         </section>

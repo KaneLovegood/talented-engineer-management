@@ -34,6 +34,7 @@ export interface CriterionInput {
   maxScore: number;
   weight: number;
   fallbackScore: number;
+  isMandatory?: boolean;
   gpaConfig?: GpaIncrementConfig;
   creditConfig?: CreditRegulationConfig;
   professionalTrainingConfig?: ProfessionalTrainingConfig;
@@ -46,6 +47,7 @@ export interface EvaluationCriterion
   versionId: string;
   categoryCode: string | null;
   criterionTypeCode: string | null;
+  isMandatory: boolean;
   gpaConfig: GpaIncrementConfig | null;
   creditConfig: CreditRegulationConfig | null;
   professionalTrainingConfig: ProfessionalTrainingConfig | null;

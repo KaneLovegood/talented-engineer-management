@@ -25,6 +25,7 @@ export interface EvaluationCriterionResponse {
   maxScore: number;
   weight: number;
   fallbackScore: number;
+  isMandatory: boolean;
   gpaConfig: GpaIncrementConfigResponse | null;
   creditConfig: CreditRegulationConfigResponse | null;
   professionalTrainingConfig: ProfessionalTrainingConfigResponse | null;

@@ -34,6 +34,9 @@ export class EvaluationCriterionEntity {
   @Prop({ default: '0.0', required: true, type: SchemaTypes.Decimal128 })
   fallbackScore!: Types.Decimal128;
 
+  @Prop({ default: false, index: true, required: true, type: Boolean })
+  isMandatory!: boolean;
+
   @Prop({ default: null, type: SchemaTypes.Mixed })
   gpaConfig!: {
     scale: 4 | 10;

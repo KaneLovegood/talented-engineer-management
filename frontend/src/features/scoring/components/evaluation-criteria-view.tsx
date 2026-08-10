@@ -156,6 +156,7 @@ function toSystemTemplateCriterion(
     maxScore: 0,
     weight: 1,
     fallbackScore: 0,
+    isMandatory: false,
     gpaConfig: null,
     creditConfig: null,
     professionalTrainingConfig: null,

@@ -1,146 +1,313 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  AlertCircle,
-  ArrowLeft,
-  Calculator,
-  CheckCircle2,
-  Copy,
-  LoaderCircle,
-  LockKeyhole,
-  Pencil,
-  Plus,
-  Save,
-  Send,
-  Trash2,
-  X,
   AlertTriangle,
   BookOpenCheck,
-  CircleCheck,
-  Eye,
-  FileQuestion,
-  RefreshCw,
-  Award,
-  Medal,
-  Trophy,
-  CheckSquare,
-  Square,
-  HeartHandshake,
-  Users,
-  BookOpen,
-  Dumbbell,
-  Activity,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  LoaderCircle,
+  X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { DetailSkeleton } from "@/components/ui/skeleton";
 import {
-  CardGridSkeleton,
-  DetailSkeleton,
-  Skeleton,
-  TableSkeleton,
-} from "@/components/ui/skeleton";
-import { getApiErrorMessage } from "@/lib/api-error";
-import { useAuthSession } from "@/features/auth/components/auth-session-provider";
-import {
-  getCriteriaProfile,
-  getCriteriaProfiles,
-} from "@/features/programs/api/programs.api";
-import { CriteriaProfileDetailDialog } from "@/features/programs/components/criteria-profile-detail-dialog";
-import { criteriaProfilesQueryOptions } from "@/features/programs/hooks/programs.queries";
-import type {
-  CriteriaProfileDetail,
-  CriteriaProfileOption,
-} from "@/features/programs/types/programs.types";
-import {
-  cloneVersion,
   copyCriteria,
-  createRuleSet,
-  deleteCriterion,
-  listCriteria,
-  listRuleSets,
-  listVersions,
-  publishVersion,
-  saveCriterion,
   scoringErrorMessage,
 } from "@/features/scoring/api/scoring.api";
-import { CriterionErrorBoundary } from "@/features/scoring/components/criterion-error-boundary";
-import { CriterionForm } from "@/features/scoring/components/criterion-form";
+import { CriterionConfigurationDetails } from "@/features/scoring/components/evaluation-criterion-details";
 import {
-  AWARD_LEVELS,
-  AWARD_RANKS,
-  getAwardRankIndex,
-  validateCompetitionAwardConfig,
-  getCompetitionAwardScores,
-  withCompetitionAwardConfig,
-} from "@/features/scoring/components/criterion-form/competition-award-configuration";
-import {
-  validateExtracurricularConfig,
-  getExtracurricularScores,
-  withExtracurricularConfig,
-  EXTRACURRICULAR_ACTIVITIES,
-} from "@/features/scoring/components/criterion-form/extracurricular-activity-configuration";
-import {
-  ScientificPublicationConfiguration,
-  getPublicationAuthorRoleRows,
-  getPublicationBaseRows,
-  validateScientificPublicationConfig,
-} from "@/features/scoring/components/criterion-form/scientific-publication-configuration";
-import {
-  criterionCatalogQueryOptions,
   criteriaQueryOptions,
+  criterionCatalogQueryOptions,
   ruleSetsQueryOptions,
-  scoringQueryKeys,
   systemTemplateCriteriaQueryOptions,
   systemTemplatesQueryOptions,
   versionsQueryOptions,
 } from "@/features/scoring/hooks/scoring.queries";
 import type {
-  CriterionInput,
-  CreditRegulationConfig,
   EvaluationCriterion,
-  GpaIncrementConfig,
-  ProfessionalTrainingConfig,
-  RuleSetVersion,
-  ScoringRuleInput,
-  ScoringRuleSet,
+  ScoringRule,
 } from "@/features/scoring/types/scoring.types";
-import { useViewportActivation } from "@/hooks/use-viewport-activation";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 const fieldClass =
   "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
 
-const metricLabels: Record<string, string> = {
-  CONDUCT_SCORE: "Điểm rèn luyện",
-  GPA: "Điểm trung bình",
-};
+function formatRuleCondition(rule: ScoringRule): string {
+  if (rule.categoryValue) {
+    try {
+      const values = JSON.parse(rule.categoryValue) as unknown;
+      if (Array.isArray(values)) return values.filter(Boolean).join(" · ");
+    } catch {
+      // Plain text
+    }
+    return rule.categoryValue;
+  }
 
-function metricLabel(metricCode: string): string {
-  return metricLabels[metricCode] ?? metricCode;
+  if (rule.ruleType === "EXACT_VALUE") {
+    return `Bằng ${rule.minValue ?? rule.maxValue ?? "—"}`;
+  }
+
+  const lower =
+    rule.minValue === null
+      ? null
+      : `${rule.minInclusive ? "≥" : ">"} ${rule.minValue}`;
+  const upper =
+    rule.maxValue === null
+      ? null
+      : `${rule.maxInclusive ? "≤" : "<"} ${rule.maxValue}`;
+  return [lower, upper].filter(Boolean).join(" và ") || rule.metricCode;
 }
 
-function toSystemTemplateCriterion(
-  item: CriteriaProfileDetail["items"][number],
-): EvaluationCriterion {
+function formatCriterionConfigSummary(criterion: EvaluationCriterion): {
+  badgeLabel: string;
+  summaryText: string;
+  rulePills: Array<{ label: string; score: number }>;
+  totalRulesCount: number;
+} {
+  if (criterion.gpaConfig) {
+    const scale =
+      criterion.gpaConfig.scale ?? (criterion.gpaConfig.maximumGpa > 4 ? 10 : 4);
+    return {
+      badgeLabel: "Cấu hình quy đổi GPA",
+      summaryText: `GPA tối thiểu ${criterion.gpaConfig.minimumGpa}/${scale} (${criterion.gpaConfig.baseScore} điểm). Tăng mỗi +${criterion.gpaConfig.gpaIncrement} GPA được +${criterion.gpaConfig.pointsPerIncrement} điểm.`,
+      rulePills: [],
+      totalRulesCount: 0,
+    };
+  }
+
+  if (criterion.creditConfig) {
+    const {
+      minimumPassedCredits,
+      baseBonusScore,
+      bonusCreditThreshold,
+      additionalBonusScore,
+      allowFailedCredits,
+      allowedFailedCredits,
+      penaltyPerFailedCredit,
+    } = criterion.creditConfig;
+    const parts = [
+      `Đạt tối thiểu ${minimumPassedCredits} tín chỉ (+${baseBonusScore} điểm)`,
+    ];
+    if (bonusCreditThreshold && additionalBonusScore) {
+      parts.push(
+        `trên ${bonusCreditThreshold} tín chỉ thưởng +${additionalBonusScore} điểm`,
+      );
+    }
+    if (allowFailedCredits && allowedFailedCredits && penaltyPerFailedCredit) {
+      parts.push(
+        `nợ tối đa ${allowedFailedCredits} tín chỉ (-${penaltyPerFailedCredit} điểm/tín chỉ)`,
+      );
+    }
+    return {
+      badgeLabel: "Cấu hình quy định tín chỉ",
+      summaryText: parts.join(" · "),
+      rulePills: [],
+      totalRulesCount: 0,
+    };
+  }
+
+  if (criterion.professionalTrainingConfig) {
+    const {
+      minimumDurationHours,
+      baseBonusScore,
+      additionalBonusDurationHours,
+      additionalBonusScore,
+    } = criterion.professionalTrainingConfig;
+    const parts = [
+      `Tối thiểu ${minimumDurationHours} giờ (+${baseBonusScore} điểm)`,
+    ];
+    if (additionalBonusDurationHours && additionalBonusScore) {
+      parts.push(
+        `từ ${additionalBonusDurationHours} giờ thưởng +${additionalBonusScore} điểm`,
+      );
+    }
+    return {
+      badgeLabel: "Cấu hình bồi dưỡng",
+      summaryText: parts.join(" · "),
+      rulePills: [],
+      totalRulesCount: 0,
+    };
+  }
+
+  if (criterion.rules && criterion.rules.length > 0) {
+    const pills = criterion.rules.map((rule) => ({
+      label: formatRuleCondition(rule),
+      score: rule.convertedScore,
+    }));
+    return {
+      badgeLabel: `${criterion.rules.length} quy tắc quy đổi`,
+      summaryText: "",
+      rulePills: pills,
+      totalRulesCount: criterion.rules.length,
+    };
+  }
+
   return {
-    id: item.code,
-    versionId: "SYSTEM",
-    code: item.code,
-    categoryCode: null,
-    criterionTypeCode: null,
-    name: item.name,
-    description: `Điều kiện: ${item.condition}. Điểm: ${item.pointsDescription}.`,
-    maxScore: 0,
-    weight: 1,
-    fallbackScore: 0,
-    gpaConfig: null,
-    creditConfig: null,
-    professionalTrainingConfig: null,
-    rules: [],
-    createdAt: "",
-    updatedAt: "",
+    badgeLabel: "Chưa có quy tắc",
+    summaryText: "Tiêu chí này chưa thiết lập quy tắc quy đổi.",
+    rulePills: [],
+    totalRulesCount: 0,
   };
+}
+
+function CriterionCopyItemCard({
+  criterion,
+  checked,
+  categoryLabel,
+  criterionTypeLabel,
+  onToggleSelect,
+}: {
+  criterion: EvaluationCriterion;
+  checked: boolean;
+  categoryLabel?: string;
+  criterionTypeLabel?: string;
+  onToggleSelect: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const configSummary = formatCriterionConfigSummary(criterion);
+
+  return (
+    <article
+      className={`overflow-hidden rounded-xl border transition-all ${
+        checked
+          ? "border-[#395ca5] bg-[#f4f7ff] shadow-[0_2px_12px_rgba(57,92,165,0.1)]"
+          : "border-[#c4c6d2] bg-white hover:border-[#8c909b]"
+      }`}
+    >
+      <div className="flex items-start gap-3.5 p-4">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={onToggleSelect}
+          aria-label={`Chọn tiêu chí ${criterion.name}`}
+          className="mt-1 size-4.5 shrink-0 accent-[#002b6b] cursor-pointer"
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            {categoryLabel ? (
+              <span className="rounded-full bg-[#e8eefc] px-2.5 py-0.5 font-semibold text-[#002b6b]">
+                {categoryLabel}
+              </span>
+            ) : null}
+            {criterionTypeLabel ? (
+              <span className="rounded-full bg-[#f2f4f7] px-2.5 py-0.5 font-medium text-[#434651]">
+                {criterionTypeLabel}
+              </span>
+            ) : null}
+            
+          </div>
+
+          <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2">
+            <h4
+              onClick={onToggleSelect}
+              className="cursor-pointer text-base font-bold text-[#191c1e] hover:text-[#002b6b]"
+            >
+              {criterion.name}
+            </h4>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-semibold text-[#002b6b]">
+                Điểm tối đa: {criterion.maxScore} điểm
+              </span>
+              <span className="text-[#747782]">· Trọng số {criterion.weight}</span>
+            </div>
+          </div>
+
+          {criterion.description ? (
+            <p className="mt-1 text-[13px] leading-4 text-[#5d5f68]">
+              {criterion.description}
+            </p>
+          ) : null}
+
+          <div className="mt-3 rounded-lg bg-white/80 p-3 border border-[#e0e3e6]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#395ca5]">
+                <BookOpenCheck aria-hidden="true" className="size-4" />
+                {configSummary.badgeLabel}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setExpanded((prev) => !prev);
+                }}
+                className="h-7 px-2 text-xs text-[#002b6b] hover:bg-[#e9efff]"
+              >
+                {expanded ? (
+                  <>
+                    Thu gọn <ChevronUp className="ml-1 size-3.5" />
+                  </>
+                ) : (
+                  <>
+                    Chi tiết quy tắc <ChevronDown className="ml-1 size-3.5" />
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {configSummary.summaryText ? (
+              <p className="mt-1.5 text-[12px] leading-5 text-[#273142]">
+                {configSummary.summaryText}
+              </p>
+            ) : null}
+
+            {configSummary.rulePills.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {(expanded
+                  ? configSummary.rulePills
+                  : configSummary.rulePills.slice(0, 4)
+                ).map((pill, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#f7f9fc] px-2.5 py-1 text-[11px] border border-[#d5d8df]"
+                  >
+                    <span className="text-[#434651]">{pill.label}</span>
+                    <strong className="text-[#002b6b]">{pill.score}đ</strong>
+                  </span>
+                ))}
+                {!expanded && configSummary.rulePills.length > 4 ? (
+                  <span className="inline-flex items-center rounded-md bg-[#eef3ff] px-2 py-1 text-[11px] font-medium text-[#002b6b]">
+                    +{configSummary.rulePills.length - 4} quy tắc khác...
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          {expanded ? (
+            <div className="mt-3 border-t border-[#e0e3e6] pt-3">
+              <CriterionConfigurationDetails
+                criterion={criterion}
+                competitionAwardDraft={null}
+                conductDraft={null}
+                creditDraft={null}
+                extracurricularActivityDraft={null}
+                foreignLanguageDraft={null}
+                gpaDraft={null}
+                inlineError={null}
+                professionalTrainingDraft={null}
+                scientificPublicationDraft={null}
+                standardDraft={null}
+                onCompetitionAwardChange={() => undefined}
+                onConductChange={() => undefined}
+                onCreditChange={() => undefined}
+                onExtracurricularActivityChange={() => undefined}
+                onForeignLanguageChange={() => undefined}
+                onGpaChange={() => undefined}
+                onProfessionalTrainingChange={() => undefined}
+                onScientificPublicationChange={() => undefined}
+                onStandardChange={() => undefined}
+              />
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </article>
+  );
 }
 
 export function CopyCriteriaDialog({
@@ -159,10 +326,24 @@ export function CopyCriteriaDialog({
   const [error, setError] = useState<string | null>(null);
   const ruleSetsQuery = useQuery(ruleSetsQueryOptions());
   const systemTemplatesQuery = useQuery(systemTemplatesQueryOptions());
+  const criterionCatalogQuery = useQuery(criterionCatalogQueryOptions());
+  const criterionCatalog = criterionCatalogQuery.data ?? [];
   const ruleSets = ruleSetsQuery.data ?? [];
   const systemTemplates = systemTemplatesQuery.data ?? [];
   const systemTemplate = systemTemplates.find((item) => item.id === sourceRuleSetId);
   const sourceRuleSet = ruleSets.find((ruleSet) => ruleSet.id === sourceRuleSetId);
+
+  const criterionLabels = useMemo(() => {
+    const labels = new Map<string, string>();
+    criterionCatalog.forEach((category) => {
+      labels.set(category.code, category.label);
+      category.criterionTypes.forEach((criterionType) => {
+        labels.set(criterionType.code, criterionType.label);
+      });
+    });
+    return labels;
+  }, [criterionCatalog]);
+
   const versionsQuery = useQuery({
     ...versionsQueryOptions(sourceRuleSetId),
     enabled: sourceKind === "RULE_SET" && Boolean(sourceRuleSetId),
@@ -195,11 +376,12 @@ export function CopyCriteriaDialog({
   const isLoading =
     ruleSetsQuery.isPending ||
     systemTemplatesQuery.isPending ||
+    criterionCatalogQuery.isPending ||
     (sourceKind === "SYSTEM"
       ? templateCriteriaQuery.isPending
       : versionsQuery.isPending || sourceCriteriaQuery.isPending);
   const queryError =
-    ruleSetsQuery.error ?? systemTemplatesQuery.error ??
+    ruleSetsQuery.error ?? systemTemplatesQuery.error ?? criterionCatalogQuery.error ??
     (sourceKind === "SYSTEM"
       ? templateCriteriaQuery.error
       : versionsQuery.error ?? sourceCriteriaQuery.error);
@@ -388,35 +570,28 @@ export function CopyCriteriaDialog({
               {sourceCriteria.map((criterion) => {
                 const checked = selectedIds.includes(criterion.id);
                 return (
-                  <label
+                  <CriterionCopyItemCard
                     key={criterion.id}
-                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${checked ? "border-[#395ca5] bg-[#f4f7ff]" : "border-[#c4c6d2] bg-white"}`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() =>
-                        setSelectedIds((current) =>
-                          checked
-                            ? current.filter((id) => id !== criterion.id)
-                            : [...current, criterion.id],
-                        )
-                      }
-                      className="mt-1 size-4 accent-[#002b6b]"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold">
-                        {criterion.code} · {criterion.name}
-                      </span>
-                      <span className="mt-1 block text-[13px] text-[#434651]">
-                        {criterion.description || "Không có mô tả."}
-                      </span>
-                      <span className="mt-2 block text-[12px] text-[#747782]">
-                        {criterion.rules.length} quy tắc · Điểm tối đa{" "}
-                        {criterion.maxScore} · Trọng số {criterion.weight}
-                      </span>
-                    </span>
-                  </label>
+                    criterion={criterion}
+                    checked={checked}
+                    categoryLabel={
+                      criterion.categoryCode
+                        ? criterionLabels.get(criterion.categoryCode)
+                        : undefined
+                    }
+                    criterionTypeLabel={
+                      criterion.criterionTypeCode
+                        ? criterionLabels.get(criterion.criterionTypeCode)
+                        : undefined
+                    }
+                    onToggleSelect={() =>
+                      setSelectedIds((current) =>
+                        checked
+                          ? current.filter((id) => id !== criterion.id)
+                          : [...current, criterion.id],
+                      )
+                    }
+                  />
                 );
               })}
             </div>
