@@ -131,8 +131,25 @@ export class ProgramsRepository {
 
   async findPublishedScoringRuleSetVersionsByOwner(userId?: string) {
     const ruleSets = await this.scoringRuleSetModel
-      .find({ ...(userId ? { ownerMajorHeadId: userId } : {}), isActive: { $ne: false } })
-      .select({ _id: 1, description: 1, name: 1, programId: 1 })
+      .find({
+        isActive: { $ne: false },
+        ...(userId
+          ? {
+              $or: [
+                { ownerMajorHeadId: userId },
+                { isSystemTemplate: true },
+              ],
+            }
+          : {}),
+      })
+      .select({
+        _id: 1,
+        description: 1,
+        isSystemTemplate: 1,
+        name: 1,
+        programId: 1,
+        templateKind: 1,
+      })
       .lean()
       .exec();
     if (!ruleSets.length) return [];
@@ -147,14 +164,36 @@ export class ProgramsRepository {
       .lean()
       .exec();
 
-    return versions.flatMap((version) => {
+    const latestVersionsByRuleSetId = new Map<string, (typeof versions)[0]>();
+    for (const version of versions) {
+      if (!latestVersionsByRuleSetId.has(version.scoringRuleSetId)) {
+        latestVersionsByRuleSetId.set(version.scoringRuleSetId, version);
+      }
+    }
+    const latestVersions = Array.from(latestVersionsByRuleSetId.values());
+
+    const criterionCounts = await this.connection
+      .collection('evaluation_criteria')
+      .aggregate<{ _id: string; count: number }>([
+        { $match: { scoringRuleSetVersionId: { $in: latestVersions.map((version) => version._id) } } },
+        { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
+      ])
+      .toArray();
+    const criterionCountByVersionId = new Map(
+      criterionCounts.map((item) => [item._id, item.count]),
+    );
+
+    return latestVersions.flatMap((version) => {
       const ruleSet = ruleSetById.get(version.scoringRuleSetId);
       if (!ruleSet) return [];
       return [{
         description: ruleSet.description,
+        criterionCount: criterionCountByVersionId.get(version._id) ?? 0,
         id: version._id,
+        isSystemTemplate: ruleSet.isSystemTemplate === true,
         name: ruleSet.name,
         programId: ruleSet.programId,
+        templateKind: ruleSet.templateKind ?? null,
         versionNumber: version.versionNumber,
       }];
     });

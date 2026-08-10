@@ -10,6 +10,7 @@ import {
   CircleCheck,
   Eye,
   LoaderCircle,
+  Search,
   Send,
   ShieldAlert,
 } from "lucide-react";
@@ -43,15 +44,37 @@ import type {
 const fieldClassName =
   "h-10 w-full rounded-lg border border-[#c4c6d2] bg-[#f7f9fc] px-3 text-sm text-[#191c1e] outline-none transition-colors placeholder:text-[#747782] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 disabled:cursor-not-allowed disabled:bg-[#eceef1] disabled:text-[#747782]";
 
+export const FACULTIES_AND_INSTITUTES = [
+  "Khoa Công nghệ Cơ khí",
+  "Khoa Công nghệ thông tin",
+  "Khoa Công nghệ Điện",
+  "Khoa Công nghệ Điện tử",
+  "Khoa Công nghệ Động lực",
+  "Khoa Công nghệ Nhiệt - Lạnh",
+  "Khoa Công nghệ May - Thời trang",
+  "Khoa Công nghệ Hóa học",
+  "Khoa Khoa học Cơ bản",
+  "Khoa Luật và Khoa học chính trị",
+  "Khoa Ngoại ngữ",
+  "Khoa Quản trị Kinh doanh",
+  "Khoa Thương mại - Du lịch",
+  "Khoa Kỹ thuật Xây dựng",
+  "Khoa Khoa học Sức khỏe",
+  "Viện Tài chính – Kế toán",
+  "Viện Công nghệ Sinh học và Thực phẩm",
+  "Viện Khoa học Công nghệ và Quản lý Môi trường",
+] as const;
+
 interface ProgramForm {
   adminReason: string;
   code: string;
   cohortYear: string;
   criteriaProfileIds: string[];
   description: string;
+  facultyName: string;
+  majorInput: string;
   majorCode: string;
   name: string;
-  totalKstnYears: string;
   scoringRuleSetVersionIds: string[];
 }
 
@@ -60,14 +83,26 @@ type ConfirmationStep = "review" | "final" | "success" | null;
 const initialForm: ProgramForm = {
   adminReason: "",
   code: "",
-  cohortYear: String(new Date().getFullYear()),
+  cohortYear: "18",
   criteriaProfileIds: [],
   description: "",
+  facultyName: "",
+  majorInput: "",
   majorCode: "",
   name: "",
-  totalKstnYears: "3",
   scoringRuleSetVersionIds: [],
 };
+
+function generateProgramCode(name: string, majorInput: string): string {
+  const cleanStr = (name + " " + majorInput)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase();
+  const prefix = cleanStr.slice(0, 6) || "KSTN";
+  const uniqueId = Math.random().toString(36).substring(2, 6).toUpperCase();
+  return `${prefix}-${uniqueId}`;
+}
 
 function FormField({
   children,
@@ -103,6 +138,107 @@ function SectionTitle({ children }: { children: ReactNode }) {
     <h2 className="border-b border-[#c4c6d2]/70 pb-2 font-[family-name:var(--font-hanken)] text-lg font-semibold leading-6 text-[#002b6b]">
       {children}
     </h2>
+  );
+}
+
+function SearchableFacultySelect({
+  value,
+  onChange,
+  error,
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  error?: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const filteredItems = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return FACULTIES_AND_INSTITUTES;
+    return FACULTIES_AND_INSTITUTES.filter((item) =>
+      item.toLowerCase().includes(term),
+    );
+  }, [search]);
+
+  return (
+    <div ref={containerRef} className="relative w-full">
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className={`${fieldClassName} flex items-center justify-between text-left cursor-pointer ${
+          error ? "border-[#ba1a1a]" : ""
+        }`}
+      >
+        <span className={value ? "text-[#191c1e] font-medium truncate" : "text-[#747782] truncate"}>
+          {value || "Chọn Khoa / Viện quản lý..."}
+        </span>
+        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[#747782]" />
+      </button>
+
+      {isOpen && (
+        <div className="absolute left-0 right-0 z-50 mt-1 max-h-64 overflow-hidden rounded-lg border border-[#c4c6d2] bg-white shadow-lg">
+          <div className="border-b border-[#e0e3e6] p-2 bg-[#f7f9fc]">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#747782]" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm kiếm khoa / viện..."
+                autoFocus
+                className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white pl-8 pr-2.5 text-xs text-[#191c1e] outline-none focus:border-[#002b6b]"
+              />
+            </div>
+          </div>
+          <ul className="max-h-48 overflow-y-auto py-1 text-xs">
+            {filteredItems.length > 0 ? (
+              filteredItems.map((item) => {
+                const isSelected = item === value;
+                return (
+                  <li key={item}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChange(item);
+                        setIsOpen(false);
+                        setSearch("");
+                      }}
+                      className={`flex w-full items-center justify-between px-3 py-2 text-left hover:bg-[#e9efff] ${
+                        isSelected
+                          ? "bg-[#e9efff] font-semibold text-[#002b6b]"
+                          : "text-[#191c1e]"
+                      }`}
+                    >
+                      <span>{item}</span>
+                      {isSelected ? <Check className="size-3.5 text-[#002b6b]" /> : null}
+                    </button>
+                  </li>
+                );
+              })
+            ) : (
+              <li className="px-3 py-3 text-center text-[#747782]">
+                Không tìm thấy khoa / viện phù hợp
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -167,8 +303,7 @@ function ConfirmationDialog({
             Đã thêm chương trình
           </h2>
           <p className="mt-2 text-sm leading-5 text-[#434651]">
-            {createdProgram?.name} ({createdProgram?.code}) đã được tạo ở trạng thái bản
-            nháp với phiên bản cấu hình 1.0.
+            {createdProgram?.name} đã được tạo ở trạng thái bản nháp với phiên bản cấu hình 1.0.
           </p>
           {createdProgram?.warnings.length ? (
             <div className="mt-4 rounded-lg border border-[#e8c36a] bg-[#fff8e7] p-3 text-[13px] leading-[18px] text-[#5d4600]">
@@ -242,10 +377,9 @@ function ConfirmationDialog({
           <dl className="grid gap-4 rounded-lg bg-[#f7f9fc] p-4 sm:grid-cols-2">
             {[
               ["Tên chương trình", form.name],
-              ["Mã chương trình", form.code],
-              ["Ngành áp dụng", majorLabel],
-              ["Khóa áp dụng", form.cohortYear],
-              ["Thời lượng KSTN", `${form.totalKstnYears} năm`],
+              ["Khoa / Viện quản lý", form.facultyName],
+              ["Ngành áp dụng", form.majorInput],
+              ["Khóa áp dụng", form.cohortYear ? `K${form.cohortYear}` : "—"],
               ["Trạng thái ban đầu", "Bản nháp"],
             ].map(([label, value]) => (
               <div key={label}>
@@ -301,7 +435,7 @@ function ConfirmationDialog({
                     <div>
                       <p className="text-sm font-semibold text-[#191c1e]">{version.name}</p>
                       <p className="mt-0.5 text-[12px] text-[#747782]">
-                        Phiên bản {version.versionNumber} · {version.programId}
+                        Phiên bản {version.versionNumber} · {version.criterionCount} tiêu chí 
                       </p>
                     </div>
                     <span className="shrink-0 rounded-full bg-[#e4f4e8] px-2 py-1 text-[11px] font-semibold text-[#0b6b3e]">
@@ -425,19 +559,26 @@ export function ProgramCreateView() {
   useEffect(() => {
     if (!options) return;
 
-    if (form.majorCode) return;
+    if (form.majorInput) return;
 
     setValue(
       "criteriaProfileIds",
       options.criteriaProfiles.map((profile) => profile.id),
     );
-    setValue("majorCode", options.majors[0]?.code ?? "");
-  }, [form.majorCode, options, setValue]);
+    if (options.majors[0]) {
+      setValue("majorInput", options.majors[0].name);
+      setValue("majorCode", options.majors[0].code);
+      const faculty = options.faculties.find(
+        (f) => f.code === options.majors[0].facultyCode,
+      );
+      if (faculty) {
+        setValue("facultyName", faculty.name);
+      } else {
+        setValue("facultyName", FACULTIES_AND_INSTITUTES[0]);
+      }
+    }
+  }, [form.majorInput, options, setValue]);
 
-  const selectedMajor = options?.majors.find((major) => major.code === form.majorCode);
-  const selectedFaculty = options?.faculties.find(
-    (faculty) => faculty.code === selectedMajor?.facultyCode,
-  );
   const selectedCriteria = useMemo(
     () =>
       options?.criteriaProfiles.filter((profile) =>
@@ -461,15 +602,10 @@ export function ProgramCreateView() {
   function validate(): boolean {
     const nextErrors: Partial<Record<keyof ProgramForm, string>> = {};
     if (form.name.trim().length < 5) nextErrors.name = "Tên phải có ít nhất 5 ký tự.";
-    if (!/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(form.code.trim().toUpperCase())) {
-      nextErrors.code = "Dùng chữ in hoa, số và dấu gạch nối.";
-    }
-    if (!form.majorCode) nextErrors.majorCode = "Vui lòng chọn ngành.";
-    if (+form.cohortYear < 2000 || +form.cohortYear > 2100) {
-      nextErrors.cohortYear = "Năm áp dụng phải từ 2000 đến 2100.";
-    }
-    if (+form.totalKstnYears < 1 || +form.totalKstnYears > 10) {
-      nextErrors.totalKstnYears = "Thời lượng phải từ 1 đến 10 năm.";
+    if (!form.majorInput.trim()) nextErrors.majorInput = "Vui lòng nhập ngành áp dụng.";
+    if (!form.facultyName.trim()) nextErrors.facultyName = "Vui lòng chọn Khoa / Viện quản lý.";
+    if (+form.cohortYear < 1 || +form.cohortYear > 200) {
+      nextErrors.cohortYear = "Khóa áp dụng phải là số khóa hợp lệ (ví dụ: 18).";
     }
     if (form.description.trim().length < 20) {
       nextErrors.description = "Mô tả phải có ít nhất 20 ký tự.";
@@ -495,17 +631,26 @@ export function ProgramCreateView() {
   async function handleCreate() {
     setPageError(null);
 
+    const matchedMajor = options?.majors.find(
+      (m) =>
+        m.name.toLowerCase() === form.majorInput.trim().toLowerCase() ||
+        m.code.toLowerCase() === form.majorInput.trim().toLowerCase() ||
+        form.majorInput.trim().toLowerCase().includes(m.name.toLowerCase()),
+    );
+    const effectiveMajorCode = matchedMajor?.code || options?.majors[0]?.code || "SE";
+    const effectiveCode = form.code || generateProgramCode(form.name, form.majorInput);
+
     try {
       await createMutation.mutateAsync({
         ...(isSystemAdministrator ? { adminReason: form.adminReason.trim() } : {}),
-        code: form.code.trim().toUpperCase(),
+        code: effectiveCode,
         cohortYear: Number(form.cohortYear),
         criteriaProfileIds: form.criteriaProfileIds,
         description: form.description.trim(),
-        majorCode: form.majorCode,
+        majorCode: effectiveMajorCode,
         name: form.name.trim(),
         scoringRuleSetVersionIds: form.scoringRuleSetVersionIds,
-        totalKstnYears: Number(form.totalKstnYears),
+        totalKstnYears: 3,
       });
       setConfirmationStep("success");
     } catch (error) {
@@ -569,75 +714,50 @@ export function ProgramCreateView() {
                           />
                         </FormField>
                       </div>
-                      <FormField
-                        label="Mã chương trình"
-                        required
-                        error={errors.code?.message}
-                        hint="Mã duy nhất, ví dụ KSTN-SE."
-                      >
+                      <FormField label="Khoa / Viện quản lý" required error={errors.facultyName?.message}>
+                        <SearchableFacultySelect
+                          value={form.facultyName}
+                          onChange={(val) => updateField("facultyName", val)}
+                          error={errors.facultyName?.message}
+                        />
+                      </FormField>
+                      <FormField label="Ngành áp dụng" required error={errors.majorInput?.message}>
                         <input
-                          value={form.code}
-                          onChange={(event) =>
-                            updateField("code", event.target.value.toUpperCase())
-                          }
+                          value={form.majorInput}
+                          onChange={(event) => updateField("majorInput", event.target.value)}
                           className={fieldClassName}
-                          placeholder="KSTN-SE"
+                          placeholder="Nhập chuyên ngành (ví dụ: Kỹ thuật phần mềm)"
                           autoComplete="off"
                         />
                       </FormField>
-                      <FormField label="Ngành áp dụng" required error={errors.majorCode?.message}>
-                        <span className="relative block">
-                          <select
-                            value={form.majorCode}
-                            onChange={(event) => updateField("majorCode", event.target.value)}
-                            className={`${fieldClassName} appearance-none pr-9`}
-                          >
-                            {options.majors.map((major) => (
-                              <option key={major.code} value={major.code}>
-                                {major.name}
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown
-                            aria-hidden="true"
-                            className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#747782]"
-                          />
-                        </span>
-                      </FormField>
-                      <FormField label="Khoa quản lý">
-                        <input
-                          readOnly
-                          value={selectedFaculty?.name ?? ""}
-                          className={fieldClassName}
-                        />
-                      </FormField>
-                      <FormField label="Khóa áp dụng" required error={errors.cohortYear?.message}>
-                        <input
-                          type="number"
-                          min={2000}
-                          max={2100}
-                          value={form.cohortYear}
-                          onChange={(event) => updateField("cohortYear", event.target.value)}
-                          className={fieldClassName}
-                        />
-                      </FormField>
-                      <FormField
-                        label="Số năm đào tạo KSTN"
-                        required
-                        error={errors.totalKstnYears?.message}
-                        hint="Không viết cố định trong hệ thống; cấu hình từ 1–10 năm."
-                      >
-                        <input
-                          type="number"
-                          min={1}
-                          max={10}
-                          value={form.totalKstnYears}
-                          onChange={(event) =>
-                            updateField("totalKstnYears", event.target.value)
-                          }
-                          className={fieldClassName}
-                        />
-                      </FormField>
+                      
+                      <div className="md:col-span-2">
+                        <FormField
+                          label="KHÓA ÁP DỤNG"
+                          required
+                          error={errors.cohortYear?.message}
+                          hint="Nhập số khóa, ví dụ 18 tương ứng K18."
+                        >
+                          <span className="relative flex h-10 w-full overflow-hidden rounded-lg border border-[#aeb8ca] bg-white shadow-[0_1px_2px_rgba(25,28,30,0.05)] transition focus-within:border-[#002b6b] focus-within:ring-3 focus-within:ring-[#395ca5]/20">
+                            <span
+                              aria-hidden="true"
+                              className="flex px-3 shrink-0 items-center justify-center border-r border-[#aeb8ca] bg-[#f7f9fc] text-sm font-medium text-[#002b6b]"
+                            >
+                              K
+                            </span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={200}
+                              value={form.cohortYear}
+                              onChange={(event) => updateField("cohortYear", event.target.value)}
+                              placeholder="18"
+                              className="min-w-0 flex-1 bg-transparent px-2.5 text-sm text-[#191c1e] outline-none placeholder:text-[#8c909b]"
+                            />
+                          </span>
+                        </FormField>
+                      </div>
+
                       <div className="md:col-span-2">
                         <FormField label="Mô tả chương trình" required error={errors.description?.message}>
                           <textarea
@@ -699,7 +819,7 @@ export function ProgramCreateView() {
                                   {version.description || "Không có mô tả."}
                                 </span>
                                 <span className="mt-1 block text-[12px] text-[#747782]">
-                                  Phiên bản {version.versionNumber} · Nguồn: {version.programId}
+                                  Phiên bản {version.versionNumber} · {version.criterionCount} tiêu chí
                                 </span>
                               </span>
                             </label>
@@ -823,9 +943,21 @@ export function ProgramCreateView() {
                         </dd>
                       </div>
                       <div className="flex justify-between gap-4 py-3">
-                        <dt className="text-sm text-[#434651]">Ngành</dt>
+                        <dt className="text-sm text-[#434651]">Khoa / Viện quản lý</dt>
+                        <dd className="text-right text-sm font-semibold max-w-48 truncate">
+                          {form.facultyName || "Chưa chọn"}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-4 py-3">
+                        <dt className="text-sm text-[#434651]">Ngành áp dụng</dt>
                         <dd className="text-right text-sm font-semibold">
-                          {selectedMajor?.name ?? "Chưa chọn"}
+                          {form.majorInput || "Chưa nhập"}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-4 py-3">
+                        <dt className="text-sm text-[#434651]">Khóa áp dụng</dt>
+                        <dd className="text-right text-sm font-semibold">
+                          {form.cohortYear ? `K${form.cohortYear}` : "Chưa nhập"}
                         </dd>
                       </div>
                       <div className="flex justify-between gap-4 py-3">
@@ -880,7 +1012,7 @@ export function ProgramCreateView() {
           createdProgram={createdProgram}
           form={form}
           isSubmitting={isSubmitting}
-          majorLabel={selectedMajor?.name ?? form.majorCode}
+          majorLabel={form.majorInput}
           onBack={() => setConfirmationStep("review")}
           onClose={() => setConfirmationStep(null)}
           onConfirm={() =>

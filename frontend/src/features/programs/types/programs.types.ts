@@ -49,10 +49,13 @@ export interface ProgramCreationOptions {
 }
 
 export interface ScoringRuleSetVersionOption {
+  criterionCount: number;
   description: string;
   id: string;
+  isSystemTemplate: boolean;
   name: string;
   programId: string;
+  templateKind: "ADMISSION" | "PROMOTION" | "COMPLETION" | null;
   versionNumber: number;
 }
 
