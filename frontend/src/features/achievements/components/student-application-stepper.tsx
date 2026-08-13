@@ -238,7 +238,7 @@ export function StudentApplicationStepper({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5]">
-            {cycle.criteriaProfile.code} · PHIÊN BẢN {cycle.criteriaProfile.versionCode}
+            {cycle.scoringRuleSet.code} · PHIÊN BẢN {cycle.scoringRuleSet.versionCode}
           </p>
           <h2 id="application-stepper-title" className="mt-1 text-xl font-semibold">
             {cycle.name}
@@ -290,7 +290,7 @@ export function StudentApplicationStepper({
       <div className="mt-5">
         {step === 1 && (
           <div className="rounded-lg bg-white p-4 text-sm text-[#434651]">
-            <p className="font-semibold text-[#191c1e]">{cycle.criteriaProfile.title}</p>
+            <p className="font-semibold text-[#191c1e]">{cycle.scoringRuleSet.title}</p>
             <p className="mt-2">
               Có {cycle.criteria.length} tiêu chí, gồm{" "}
               {cycle.criteria.filter((item) => item.isMandatory).length} tiêu chí bắt buộc.

@@ -1,5 +1,5 @@
 export type RuleType = "NUMERIC_RANGE" | "CATEGORY_MATCH" | "EXACT_VALUE";
-export type VersionStatus = "DRAFT" | "PUBLISHED";
+export type VersionStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 export type PublicationScope = "SECTOR" | "DEPARTMENT" | "SCHOOL_WIDE";
 
 export interface CreateRuleSetInput {
@@ -131,6 +131,7 @@ export interface RuleSetVersion {
   createdAt: string;
   updatedAt: string;
   publishedAt: string | null;
+  archivedAt: string | null;
 }
 
 export interface ScoringRuleSet {

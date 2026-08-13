@@ -26,9 +26,17 @@ import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
 import {
-  CriteriaProfileEntity,
-  type CriteriaProfileDocument,
-} from '../programs/schemas/criteria-profile.schema';
+  EvaluationCriterionEntity,
+  type EvaluationCriterionDocument,
+} from '../scoring/schemas/evaluation-criterion.schema';
+import {
+  ScoringRuleSetEntity,
+  type ScoringRuleSetDocument,
+} from '../scoring/schemas/scoring-rule-set.schema';
+import {
+  ScoringRuleSetVersionEntity,
+  type ScoringRuleSetVersionDocument,
+} from '../scoring/schemas/scoring-rule-set-version.schema';
 import type {
   ActiveCycleResponse,
   AchievementAttributeField,
@@ -149,8 +157,12 @@ export class AchievementsService implements OnModuleInit {
     private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
-    @InjectModel(CriteriaProfileEntity.name)
-    private readonly criteriaProfileModel: Model<CriteriaProfileDocument>,
+    @InjectModel(EvaluationCriterionEntity.name)
+    private readonly criterionModel: Model<EvaluationCriterionDocument>,
+    @InjectModel(ScoringRuleSetEntity.name)
+    private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
+    @InjectModel(ScoringRuleSetVersionEntity.name)
+    private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
     configService: ConfigService,
   ) {
     this.uploadDirectory = configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ?? join(process.cwd(), 'uploads', 'achievements');
@@ -188,7 +200,7 @@ export class AchievementsService implements OnModuleInit {
   async getActiveCycle(user: AuthUser): Promise<ActiveCycleResponse> {
     this.assertStudent(user);
     const cycle = await this.ensureActiveCycle();
-    const profile = await this.criteriaProfileModel.findById(cycle.criteriaProfileId).lean().exec();
+    const profile = await this.getCycleCriteria(cycle);
     if (!profile) throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
     return this.mapActiveCycle(cycle, profile);
   }
@@ -267,7 +279,7 @@ export class AchievementsService implements OnModuleInit {
     this.assertStudent(user);
     const cycle = await this.ensureActiveCycle();
     this.assertCycleAcceptsApplications(cycle);
-    const profile = await this.criteriaProfileModel.findById(cycle.criteriaProfileId).lean().exec();
+    const profile = await this.getCycleCriteria(cycle);
     if (!profile) throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
     const application = await this.applicationModel.findOne({
       evaluationCycleId: cycle._id,
@@ -282,10 +294,9 @@ export class AchievementsService implements OnModuleInit {
       .lean()
       .exec();
     const selectedCodes = new Set(links.map((link) => link.criterionCode));
-    const missing = profile.items.filter(
+    const missing = profile.filter(
       (item) =>
-        item.group === 'MANDATORY' &&
-        this.requiresStudentSelection(item.evidence) &&
+        item.isMandatory &&
         !selectedCodes.has(item.code),
     );
     if (missing.length) {
@@ -693,9 +704,13 @@ export class AchievementsService implements OnModuleInit {
       .sort({ applicationEndAt: 1 })
       .exec();
     if (existing) return existing;
-    const profile = await this.criteriaProfileModel
-      .findOne({ isActive: true, validationStatus: 'VALID' })
-      .sort({ universityYear: 1, versionCode: -1 })
+    const activeRuleSetIds = await this.ruleSetModel
+      .find({ deletedAt: null, isActive: { $ne: false } })
+      .distinct('_id')
+      .exec();
+    const profile: any = await this.ruleSetVersionModel
+      .findOne({ scoringRuleSetId: { $in: activeRuleSetIds }, status: 'PUBLISHED' })
+      .sort({ publishedAt: -1, versionNumber: -1 })
       .exec();
     if (!profile) {
       throw new NotFoundException('Hiện chưa có đợt xét tuyển đang mở.');
@@ -707,7 +722,10 @@ export class AchievementsService implements OnModuleInit {
         $setOnInsert: {
           _id: uuidv7(),
           type: 'ADMISSION',
-          criteriaProfileId: profile._id,
+          scoringRuleSetVersionId: profile._id,
+          programId: profile.scoringRuleSetId,
+          academicYear: String(new Date().getFullYear()),
+          eligibleUniversityYear: 1,
           applicationStartAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
           applicationEndAt: new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000),
           status: 'OPEN',
@@ -715,6 +733,18 @@ export class AchievementsService implements OnModuleInit {
       },
       { new: true, upsert: true },
     ).exec();
+  }
+
+  private async getCycleCriteria(cycle: EvaluationCycleDocument) {
+    const criteria = await this.criterionModel
+      .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
+      .sort({ code: 1 })
+      .lean()
+      .exec();
+    if (!criteria.length) {
+      throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
+    }
+    return criteria;
   }
 
   private assertCycleAcceptsApplications(cycle: EvaluationCycleDocument): void {
@@ -733,12 +763,12 @@ export class AchievementsService implements OnModuleInit {
     cycle: EvaluationCycleDocument,
     dto: SaveApplicationDraftDto,
   ): Promise<{
-    profile: CriteriaProfileDocument;
+    profile: EvaluationCriterionDocument[];
     selections: Array<{ criterionCode: string; achievementIds: string[] }>;
   }> {
-    const profile = await this.criteriaProfileModel.findById(cycle.criteriaProfileId).exec();
+    const profile = await this.getCycleCriteria(cycle);
     if (!profile) throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
-    const allowedCodes = new Set(profile.items.map((item) => item.code));
+    const allowedCodes = new Set(profile.map((item) => item.code));
     const seenCodes = new Set<string>();
     const seenPairs = new Set<string>();
     const selections = dto.selections.map((selection) => ({
@@ -865,20 +895,20 @@ export class AchievementsService implements OnModuleInit {
       applicationStartAt: cycle.applicationStartAt.toISOString(),
       applicationEndAt: cycle.applicationEndAt.toISOString(),
       isExpired: Date.now() > cycle.applicationEndAt.getTime(),
-      criteriaProfile: {
-        id: String(profile._id),
-        code: profile.code,
-        versionCode: profile.versionCode,
-        title: profile.title,
+      scoringRuleSet: {
+        id: cycle.scoringRuleSetVersionId,
+        code: cycle.scoringRuleSetVersionId,
+        versionCode: cycle.scoringRuleSetVersionId,
+        title: cycle.name,
       },
-      criteria: profile.items.map((item: Record<string, any>) => ({
+      criteria: profile.map((item: Record<string, any>) => ({
         code: item.code,
         name: item.name,
-        condition: item.condition,
-        evidence: item.evidence,
-        isMandatory: item.group === 'MANDATORY',
-        requiresStudentSelection: this.requiresStudentSelection(item.evidence),
-        pointsDescription: item.pointsDescription,
+        condition: item.description,
+        evidence: '',
+        isMandatory: item.isMandatory,
+        requiresStudentSelection: true,
+        pointsDescription: String(item.maxScore),
       })),
     };
   }

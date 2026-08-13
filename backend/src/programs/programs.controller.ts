@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import { ROLE_CODES } from '../auth/auth.types';
@@ -15,18 +15,6 @@ export class ProgramsController {
   @Roles('MAJOR_HEAD', 'FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR')
   getCreationOptions(@CurrentUser() user: AuthUser) {
     return this.programsService.getCreationOptions(user);
-  }
-
-  @Get('criteria-profiles')
-  @Roles(...ROLE_CODES)
-  listCriteriaProfiles() {
-    return this.programsService.listCriteriaProfiles();
-  }
-
-  @Get('criteria-profiles/:criteriaProfileId')
-  @Roles(...ROLE_CODES)
-  getCriteriaProfile(@Param('criteriaProfileId') criteriaProfileId: string) {
-    return this.programsService.getCriteriaProfile(criteriaProfileId);
   }
 
   @Get()

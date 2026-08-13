@@ -74,7 +74,7 @@ export interface ActiveCycle {
   applicationStartAt: string;
   applicationEndAt: string;
   isExpired: boolean;
-  criteriaProfile: {
+  scoringRuleSet: {
     id: string;
     code: string;
     versionCode: string;

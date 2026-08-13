@@ -2,6 +2,12 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
+export enum PublicationScope {
+  SECTOR = 'SECTOR',
+  DEPARTMENT = 'DEPARTMENT',
+  SCHOOL_WIDE = 'SCHOOL_WIDE',
+}
+
 @Schema({ collection: 'scoring_rule_sets', timestamps: true, versionKey: false })
 export class ScoringRuleSetEntity {
   @Prop({ default: uuidv7, type: String })
@@ -19,8 +25,29 @@ export class ScoringRuleSetEntity {
   @Prop({ default: '', trim: true })
   description!: string;
 
+  @Prop({
+    default: PublicationScope.DEPARTMENT,
+    enum: Object.values(PublicationScope),
+    index: true,
+    required: true,
+    type: String,
+  })
+  publicationScope!: PublicationScope;
+
+  @Prop({ index: true, trim: true, type: String })
+  managingDepartment?: string;
+
+  @Prop({ index: true, trim: true, type: String })
+  majorName?: string;
+
+  @Prop({ index: true, trim: true, uppercase: true, type: String })
+  majorCode?: string;
+
   @Prop({ default: true, index: true, required: true, type: Boolean })
   isActive!: boolean;
+
+  @Prop({ default: null, index: true, type: Date })
+  deletedAt!: Date | null;
 
   @Prop({ default: false, index: true, required: true, type: Boolean })
   isSystemTemplate!: boolean;
@@ -47,3 +74,4 @@ ScoringRuleSetSchema.index(
   { templateCode: 1 },
   { unique: true, partialFilterExpression: { isSystemTemplate: true } },
 );
+ScoringRuleSetSchema.index({ publicationScope: 1, managingDepartment: 1, majorCode: 1 });

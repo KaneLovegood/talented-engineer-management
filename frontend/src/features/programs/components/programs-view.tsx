@@ -195,7 +195,7 @@ export function ProgramsView() {
                         {program.totalKstnYears ? `${program.totalKstnYears} năm` : "—"}
                       </td>
                       <td className="px-5 py-4 text-sm font-semibold">
-                        {program.criteriaProfileCount}
+                        {program.scoringRuleSetCount}
                       </td>
                       <td className="px-5 py-4">
                         <StatusBadge status={program.status} />
@@ -248,7 +248,7 @@ export function ProgramsView() {
                         className="mx-auto size-4 text-[#747782]"
                       />
                       <p className="mt-1 text-[12px] font-semibold">
-                        {program.criteriaProfileCount} bộ
+                        {program.scoringRuleSetCount} bộ
                       </p>
                     </div>
                   </div>

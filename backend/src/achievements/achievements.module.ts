@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import {
-  CriteriaProfileEntity,
-  CriteriaProfileSchema,
-} from '../programs/schemas/criteria-profile.schema';
+import { EvaluationCriterionEntity, EvaluationCriterionSchema } from '../scoring/schemas/evaluation-criterion.schema';
+import { ScoringRuleSetEntity, ScoringRuleSetSchema } from '../scoring/schemas/scoring-rule-set.schema';
+import { ScoringRuleSetVersionEntity, ScoringRuleSetVersionSchema } from '../scoring/schemas/scoring-rule-set-version.schema';
 
 import { AchievementsController } from './achievements.controller';
 import { AchievementsService } from './achievements.service';
@@ -43,7 +42,9 @@ import { EvaluationCycleEntity, EvaluationCycleSchema } from './schemas/evaluati
       { name: ApplicationEntity.name, schema: ApplicationSchema },
       { name: ApplicationAchievementEntity.name, schema: ApplicationAchievementSchema },
       { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
-      { name: CriteriaProfileEntity.name, schema: CriteriaProfileSchema },
+      { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
+      { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
+      { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
     ]),
   ],
   controllers: [AchievementsController, StudentApplicationsController],

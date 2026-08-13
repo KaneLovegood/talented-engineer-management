@@ -1,5 +1,4 @@
 import { apiClient } from "@/features/auth/api/auth.api";
-
 import type {
   CriteriaProfileDetail,
   CriteriaProfileOption,
@@ -9,33 +8,21 @@ import type {
   ProgramSummary,
 } from "@/features/programs/types/programs.types";
 
+/** @deprecated `criteria_profiles` has been removed; use scoring rule sets. */
+export async function getCriteriaProfiles(): Promise<CriteriaProfileOption[]> { return []; }
+/** @deprecated `criteria_profiles` has been removed; use scoring rule sets. */
+export async function getCriteriaProfile(_id: string): Promise<CriteriaProfileDetail> {
+  throw new Error("Criteria profiles have been removed. Use scoring rule sets.");
+}
+
 export async function getProgramCreationOptions(): Promise<ProgramCreationOptions> {
-  const response = await apiClient.get<ProgramCreationOptions>("/programs/creation-options");
-  return response.data;
-}
-
-export async function getCriteriaProfiles(): Promise<CriteriaProfileOption[]> {
-  const response = await apiClient.get<CriteriaProfileOption[]>(
-    "/programs/criteria-profiles",
-  );
-  return response.data;
-}
-
-export async function getCriteriaProfile(
-  criteriaProfileId: string,
-): Promise<CriteriaProfileDetail> {
-  const response = await apiClient.get<CriteriaProfileDetail>(
-    `/programs/criteria-profiles/${criteriaProfileId}`,
-  );
-  return response.data;
+  return (await apiClient.get<ProgramCreationOptions>("/programs/creation-options")).data;
 }
 
 export async function getPrograms(): Promise<ProgramSummary[]> {
-  const response = await apiClient.get<ProgramSummary[]>("/programs");
-  return response.data;
+  return (await apiClient.get<ProgramSummary[]>("/programs")).data;
 }
 
 export async function createProgram(input: CreateProgramInput): Promise<CreatedProgram> {
-  const response = await apiClient.post<CreatedProgram>("/programs", input);
-  return response.data;
+  return (await apiClient.post<CreatedProgram>("/programs", input)).data;
 }

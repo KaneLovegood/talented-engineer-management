@@ -3,10 +3,6 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 
 import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
-import {
-  CriteriaProfileDocument,
-  CriteriaProfileEntity,
-} from './schemas/criteria-profile.schema';
 import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
 import { MajorDocument, MajorEntity } from './schemas/major.schema';
 import {
@@ -33,7 +29,6 @@ export interface CreateProgramPersistenceInput {
   adminReason?: string;
   cohortYear: number;
   code: string;
-  criteriaProfileIds: string[];
   description: string;
   facultyCode: string;
   majorCode: string;
@@ -54,8 +49,6 @@ export class ProgramsRepository {
   constructor(
     @InjectConnection()
     private readonly connection: Connection,
-    @InjectModel(CriteriaProfileEntity.name)
-    private readonly criteriaProfileModel: Model<CriteriaProfileDocument>,
     @InjectModel(FacultyEntity.name)
     private readonly facultyModel: Model<FacultyDocument>,
     @InjectModel(MajorEntity.name)
@@ -109,29 +102,10 @@ export class ProgramsRepository {
       .exec();
   }
 
-  findActiveCriteriaProfiles(): Promise<CriteriaProfileDocument[]> {
-    return this.criteriaProfileModel
-      .find({ isActive: true })
-      .sort({ universityYear: 1, versionCode: -1 })
-      .exec();
-  }
-
-  findActiveCriteriaProfileById(id: string): Promise<CriteriaProfileDocument | null> {
-    return this.criteriaProfileModel.findOne({ _id: id, isActive: true }).exec();
-  }
-
-  findActiveCriteriaProfilesByIds(ids: string[]): Promise<CriteriaProfileDocument[]> {
-    return this.criteriaProfileModel
-      .find({
-        _id: { $in: ids.map((id) => new Types.ObjectId(id)) },
-        isActive: true,
-      })
-      .exec();
-  }
-
   async findPublishedScoringRuleSetVersionsByOwner(userId?: string) {
     const ruleSets = await this.scoringRuleSetModel
       .find({
+        deletedAt: null,
         isActive: { $ne: false },
         ...(userId
           ? {
@@ -237,9 +211,6 @@ export class ProgramsRepository {
             {
               cohortYear: input.cohortYear,
               createdByUserId: input.actorUserId,
-              criteriaProfileIds: input.criteriaProfileIds.map(
-                (id) => new Types.ObjectId(id),
-              ),
               programId: program._id,
               scoringRuleSetVersionIds: input.scoringRuleSetVersionIds,
               status: 'DRAFT',
@@ -260,7 +231,6 @@ export class ProgramsRepository {
               actorUserId: input.actorUserId,
               afterState: {
                 code: program.code,
-                criteriaProfileIds: input.criteriaProfileIds,
                 facultyCode: program.facultyCode,
                 majorCode: program.majorCode,
                 status: program.status,

@@ -67,8 +67,8 @@ export function SystemTemplateSetup({
               <input required value={name} onChange={(event) => setName(event.target.value)} className={fieldClass} />
             </label>
             <label className="sm:col-span-2">
-              <span className="mb-1.5 block text-[12px] font-semibold">MÔ TẢ <span className="text-[#ba1a1a]">*</span></span>
-              <textarea required rows={4} value={description} onChange={(event) => setDescription(event.target.value)} className={`${fieldClass} h-auto py-2`} />
+              <span className="mb-1.5 block text-[12px] font-semibold">MÔ TẢ </span>
+              <textarea rows={4} value={description} onChange={(event) => setDescription(event.target.value)} className={`${fieldClass} h-auto py-2`} />
             </label>
           </div>
 

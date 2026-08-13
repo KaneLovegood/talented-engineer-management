@@ -1,6 +1,8 @@
+import type { PublicationScope } from './schemas/scoring-rule-set.schema';
+
 export const RULE_TYPES = ['NUMERIC_RANGE', 'CATEGORY_MATCH', 'EXACT_VALUE'] as const;
 export type RuleType = (typeof RULE_TYPES)[number];
-export type RuleSetVersionStatus = 'DRAFT' | 'PUBLISHED';
+export type RuleSetVersionStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
 export interface ScoringRuleResponse {
   id: string;
@@ -90,6 +92,7 @@ export interface RuleSetVersionResponse {
   createdAt: string;
   updatedAt: string;
   publishedAt: string | null;
+  archivedAt: string | null;
 }
 
 export interface ScoringRuleSetResponse {
@@ -98,6 +101,10 @@ export interface ScoringRuleSetResponse {
   name: string;
   description: string;
   isActive: boolean;
+  publicationScope: PublicationScope;
+  managingDepartment?: string;
+  majorName?: string;
+  majorCode?: string;
   createdAt: string;
   updatedAt: string;
   latestVersion: RuleSetVersionResponse | null;

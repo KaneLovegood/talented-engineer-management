@@ -16,14 +16,12 @@ import {
 } from './schemas/scoring-rule-set-version.schema';
 import { ScoringRuleEntity, ScoringRuleSchema } from './schemas/scoring-rule.schema';
 import {
-  CriteriaProfileEntity,
-  CriteriaProfileSchema,
-} from '../programs/schemas/criteria-profile.schema';
-import {
   ProgramVersionEntity,
   ProgramVersionSchema,
 } from '../programs/schemas/program-version.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
+import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
+import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 
 @Module({
   imports: [
@@ -33,9 +31,10 @@ import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema
       { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
       { name: ScoringRuleEntity.name, schema: ScoringRuleSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
-      { name: CriteriaProfileEntity.name, schema: CriteriaProfileSchema },
       { name: ProgramVersionEntity.name, schema: ProgramVersionSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
+      { name: FacultyEntity.name, schema: FacultySchema },
+      { name: MajorEntity.name, schema: MajorSchema },
     ]),
   ],
   controllers: [ScoringController],

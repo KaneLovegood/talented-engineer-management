@@ -138,6 +138,7 @@ function versionStatusLabel(
   version: RuleSetVersion,
   ruleSet: ScoringRuleSet | null,
 ): string {
+  if (version.status === "ARCHIVED") return "Đã lưu trữ";
   if (version.status === "DRAFT") return "Bản nháp";
   return ruleSet?.isActive === false ? "Dừng hoạt động" : "Hoạt động";
 }
@@ -370,16 +371,16 @@ function EvaluationCriteriaManageView({
 
   async function removeSelectedVersion() {
     if (!selectedVersion || !selectedRuleSet) return;
-    if (!window.confirm(`Xóa phiên bản ${selectedVersion.versionNumber}? Thao tác không thể hoàn tác.`)) return;
+    if (!window.confirm(`Lưu trữ phiên bản ${selectedVersion.versionNumber}? Phiên bản sẽ ẩn khỏi danh sách nhưng dữ liệu lịch sử vẫn được giữ nguyên.`)) return;
     try {
       await deleteVersionMutation.mutateAsync(selectedVersion.id);
       await queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.versions(selectedRuleSetId),
       });
-      notification.success(`Đã xóa phiên bản ${selectedVersion.versionNumber}.`);
+      notification.success(`Đã lưu trữ phiên bản ${selectedVersion.versionNumber}.`);
     } catch (error) {
       notifyApiError(error, {
-        fallback: "Không thể xóa phiên bản này.",
+        fallback: "Không thể lưu trữ phiên bản này.",
         id: "delete-scoring-version-error",
       });
     }
@@ -592,7 +593,7 @@ function EvaluationCriteriaManageView({
                   ))}
                 </select>
               )}
-              {!selectedRuleSet?.isActive ? (
+              {versions.length > 1 ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -600,7 +601,7 @@ function EvaluationCriteriaManageView({
                   onClick={() => void removeSelectedVersion()}
                   className="mt-3 h-9 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
                 >
-                  <Trash2 aria-hidden="true" /> Xóa phiên bản này
+                  <Trash2 aria-hidden="true" /> Lưu trữ phiên bản này
                 </Button>
               ) : null}
             </label>

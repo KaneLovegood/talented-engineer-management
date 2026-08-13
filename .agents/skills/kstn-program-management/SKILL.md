@@ -1,11 +1,11 @@
 ---
 name: kstn-program-management
-description: Implement, review, test, or design features for the KSTN Talented Engineer Program Management System. Use when working on student registration and verification, achievements and evidence, admission or promotion evaluation cycles, configurable scoring, ranking and quotas, enrollment progression, auditability, or related backend/frontend/database/API changes.
+description: Implement, review, test, or design features for the KSTN Talented Engineer Program Management System. Use when working on student registration and verification, achievements and evidence, KSTN program/course management, evaluation cycles, criteria publication scopes, configurable scoring, ranking and quotas, enrollment progression, auditability, or related backend/frontend/database/API changes.
 ---
 
 # KSTN Program Management
 
-Use the repository's normative specification index at `docs/for_agents/KSTN_Agent_Spec_EN.md` as the source of truth. Before making domain changes, read the index, Part 1 (`kstn-spec/01-foundations-and-roles.md`), and every linked part relevant to the affected bounded context. Consult the confirmed business inputs in `docs/for_humans/` whenever an implementation depends on a business decision, and treat a confirmed human requirement as superseding an older conflicting statement in the agent specification.
+Use the repository's normative specification index at `docs/for_agents/KSTN_Agent_Spec_EN.md` as the source of truth. Before making domain changes, read the index, Part 1 (`kstn-spec/01-foundations-and-roles.md`), and every linked part relevant to the affected bounded context. Consult confirmed business inputs in `docs/for_humans/`; a newer confirmed human requirement or an explicit user instruction supersedes an older conflicting statement in the agent specification.
 
 ## Execution workflow
 
@@ -17,6 +17,30 @@ Use the repository's normative specification index at `docs/for_agents/KSTN_Agen
 6. Use transactions for application submission and result publication.
 7. Add or update tests for the changed flow, including negative paths and authorization checks.
 8. Verify that published cycles, application snapshots, score breakdowns, decisions, and progression history remain immutable.
+
+## Current authority model
+
+Apply this model when it conflicts with older role tables or governance documents:
+
+- **Faculty Administrator** may assign, replace, or revoke Major Heads and KSTN Program Coordinators only within the assigned faculty. The role is read-only for programs/courses and criteria; it must not create, edit, publish, archive, attach, or delete either resource.
+- **Major Head** may CRUD programs/courses and criteria for the assigned major, and may assign, replace, or revoke KSTN Program Coordinators within that major. The Major Head controls criteria publication scope and is the only business role that may publish a criteria version.
+- **KSTN Program Coordinator** may CRUD only the programs/courses and criteria explicitly assigned to that coordinator. The role may not assign staff or publish criteria, cycle results, or other final business outcomes.
+- **System Administrator** retains technical administration but must not bypass business authorization or publication rules; privileged mutations require a reason and audit record.
+- **School Leadership, Academic Affairs, Faculty Leadership, and Students** remain read-only within their authorized data scope. Do not grant mutation access through UI-only checks.
+
+Enforce this authority model at controller/guard and service layers. Derive faculty, major, program/course, and assignment scope from authenticated server-side records; never trust client-provided scope, role, publication level, or assignment identifiers. Audit every role assignment, revocation, criteria mutation, program/course mutation, and criteria publication.
+
+## Criteria publication scopes
+
+The Major Head selects the publication scope for a criteria set or immutable published criteria version:
+
+- `SECTOR`: visible and reusable only by the target major/sector.
+- `DEPARTMENT`: visible and reusable by every major/sector in the managing faculty/department.
+- `SCHOOL_WIDE`: visible and reusable across the institution.
+
+Persist the normalized managing faculty/department and target major identifiers with the criteria set. Resolve them from server-side organizational records and validate that a non-system actor owns the relevant faculty, major, or assigned program/course. A `SECTOR` publication requires a target major; a `DEPARTMENT` publication requires a managing faculty/department. School-wide visibility never grants edit, assignment, or publication authority.
+
+Only the Major Head may publish a criteria version and choose or change its publication scope before publication. Published versions, their scope, source owner, and source timestamp are immutable. Reuse only published versions unless the requester is authorized to manage the source draft.
 
 ## Non-negotiable domain rules
 
@@ -31,6 +55,7 @@ Use the repository's normative specification index at `docs/for_agents/KSTN_Agen
 - Require a reason and audit record for manual score or result overrides.
 - Do not trust client-provided roles, scores, ranks, or decisions.
 - Apply role-and-scope authorization to every privileged operation.
+- Keep criteria authoring, criteria publication, and criteria reuse as separate permissions.
 - Preserve historical records; do not overwrite or delete published outcomes during normal operations.
 
 ## Domain-specific implementation guidance
@@ -46,6 +71,8 @@ Scoring rules must validate overlaps, gaps, boundary inclusivity, duplicates, in
 Ranking must be deterministic only according to confirmed business rules. Quota recommendations are recommendations until the Major Head approves and publishes the final result. Manual deviations require the original recommendation, final decision, actor, timestamp, reason, and audit event.
 
 Admission publication creates exactly one active enrollment at KSTN year 1. Promotion publication advances the active enrollment and appends progression history; it must not overwrite prior progression events. All publication side effects belong in one transaction.
+
+For program/course and criteria operations, return 403 for any Faculty Administrator mutation attempt, coordinator action outside an explicit assignment, or Major Head action outside the assigned major. Do not reveal out-of-scope records through list, detail, reuse, version, or attachment endpoints.
 
 ## Handling ambiguity
 
