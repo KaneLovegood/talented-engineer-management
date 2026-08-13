@@ -540,6 +540,34 @@ function EvaluationCriteriaManageView({
               <span className="mt-1 block text-xs text-[#747782]">
                 {selectedRuleSet?.description}
               </span>
+              {selectedRuleSet ? (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="rounded bg-[#f2f4f7] px-2 py-0.5 font-medium text-[#434651]">
+                    {selectedRuleSet.managingDepartment || "Khoa Công nghệ thông tin"}
+                  </span>
+                  {selectedRuleSet.majorName ? (
+                    <span className="rounded bg-[#f2f4f7] px-2 py-0.5 font-medium text-[#434651]">
+                      Ngành: {selectedRuleSet.majorName}
+                    </span>
+                  ) : null}
+                  <span
+                    className={`rounded px-2 py-0.5 font-semibold ${
+                      selectedRuleSet.publicationScope === "SCHOOL_WIDE"
+                        ? "bg-[#d9e2ff] text-[#001944]"
+                        : selectedRuleSet.publicationScope === "SECTOR"
+                          ? "bg-[#fff3e0] text-[#735a00]"
+                          : "bg-[#e8edf5] text-[#395ca5]"
+                    }`}
+                  >
+                    Phạm vi:{" "}
+                    {selectedRuleSet.publicationScope === "SCHOOL_WIDE"
+                      ? "Toàn trường"
+                      : selectedRuleSet.publicationScope === "SECTOR"
+                        ? "Cấp Ngành"
+                        : "Cấp Khoa"}
+                  </span>
+                </div>
+              ) : null}
             </label>
             <label>
               <span className="mb-1.5 block text-[12px] font-semibold text-[#434651]">

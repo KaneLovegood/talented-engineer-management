@@ -404,7 +404,7 @@ export function CriterionForm({
             <div className="mt-4 rounded-lg border border-[#e7c76b] bg-[#fff9e8] p-4">
               <p className="text-sm font-semibold text-[#604600]">Tiêu chí dữ liệu cũ</p>
               <p className="mt-1 text-[13px] text-[#66572d]">
-                {criterion.name} ({criterion.code}) chưa được liên kết với danh mục hệ thống. Bạn vẫn có thể chỉnh sửa quy định hiện có.
+                {criterion.name} chưa được liên kết với danh mục hệ thống. Bạn vẫn có thể chỉnh sửa quy định hiện có.
               </p>
             </div>
           ) : (

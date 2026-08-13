@@ -644,13 +644,32 @@ export function EvaluationCriteriaManagerList({
                             <option value="INACTIVE">Dừng hoạt động</option>
                           </select>
                         </div>
-                        <p className="mt-4 text-[11px] font-semibold tracking-[0.06em] text-[#747782] uppercase">
-                          {ruleSet.programId} · Phiên bản{" "}
-                          {latestVersion?.versionNumber ?? 1}
-                        </p>
+                        <div className="mt-4 flex flex-wrap items-center gap-2">
+                          <span className="text-[11px] font-semibold tracking-[0.06em] text-[#747782] uppercase">
+                            {ruleSet.programId} · Phiên bản{" "}
+                            {latestVersion?.versionNumber ?? 1}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                              ruleSet.publicationScope === "SCHOOL_WIDE"
+                                ? "bg-[#d9e2ff] text-[#001944]"
+                                : ruleSet.publicationScope === "SECTOR"
+                                  ? "bg-[#fff3e0] text-[#735a00]"
+                                  : "bg-[#e8edf5] text-[#395ca5]"
+                            }`}
+                          >
+                            {ruleSet.publicationScope === "SCHOOL_WIDE"
+                              ? "Toàn trường"
+                              : "Cấp Khoa"}
+                          </span>
+                        </div>
                         <h3 className="mt-1 text-xl font-bold leading-6">
                           {ruleSet.name}
                         </h3>
+                        <p className="mt-1 text-xs font-medium text-[#395ca5]">
+                          {ruleSet.managingDepartment || "Khoa Công nghệ thông tin"}
+                          {ruleSet.majorName ? ` · Ngành: ${ruleSet.majorName}` : ""}
+                        </p>
                         <p className="mt-2 text-[13px] leading-[18px] text-[#434651]">
                           {ruleSet.description || "Chưa có mô tả cho bộ tiêu chí này."}
                         </p>

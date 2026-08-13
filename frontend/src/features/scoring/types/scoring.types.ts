@@ -1,5 +1,17 @@
 export type RuleType = "NUMERIC_RANGE" | "CATEGORY_MATCH" | "EXACT_VALUE";
 export type VersionStatus = "DRAFT" | "PUBLISHED";
+export type PublicationScope = "SECTOR" | "DEPARTMENT" | "SCHOOL_WIDE";
+
+export interface CreateRuleSetInput {
+  programId: string;
+  name: string;
+  description?: string;
+  publicationScope?: PublicationScope;
+  managingDepartment?: string;
+  majorName?: string;
+  majorCode?: string;
+  reuseCriterionIds?: string[];
+}
 
 export interface ScoringRuleInput {
   ruleType: RuleType;
@@ -42,7 +54,10 @@ export interface CriterionInput {
 }
 
 export interface EvaluationCriterion
-  extends Omit<CriterionInput, "rules" | "categoryCode" | "criterionTypeCode" | "gpaConfig" | "creditConfig" | "professionalTrainingConfig"> {
+  extends Omit<
+    CriterionInput,
+    "rules" | "categoryCode" | "criterionTypeCode" | "gpaConfig" | "creditConfig" | "professionalTrainingConfig"
+  > {
   id: string;
   versionId: string;
   categoryCode: string | null;
@@ -124,6 +139,10 @@ export interface ScoringRuleSet {
   name: string;
   description: string;
   isActive: boolean;
+  publicationScope?: PublicationScope;
+  managingDepartment?: string;
+  majorName?: string;
+  majorCode?: string;
   createdAt: string;
   updatedAt: string;
   latestVersion: RuleSetVersion | null;
