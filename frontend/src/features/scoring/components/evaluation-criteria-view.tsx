@@ -795,6 +795,7 @@ export function EvaluationCriteriaView() {
   if (route.mode === "manage") {
     return (
       <EvaluationCriteriaManageView
+        key={route.ruleSetId}
         initialRuleSetId={route.ruleSetId}
         openReuseLibrary={route.openReuseLibrary}
         onExit={() => setRoute({ mode: "list" })}
@@ -817,6 +818,7 @@ export function EvaluationCriteriaView() {
   if (route.mode === "system-template-manage") {
     return (
       <EvaluationCriteriaManageView
+        key={route.ruleSetId}
         initialRuleSetId={route.ruleSetId}
         isSystemTemplate
         onExit={() => setRoute({ mode: "list" })}

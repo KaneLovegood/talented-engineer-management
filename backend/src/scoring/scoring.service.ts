@@ -274,6 +274,28 @@ export class ScoringService {
     dto: CreateSystemTemplateDto,
   ): Promise<SystemScoringTemplateResponse> {
     this.assertSystemAdministrator(user);
+    const name = dto.name.trim();
+    const description = dto.description.trim();
+    const programId = `SYSTEM_${dto.templateKind}`;
+    const deletedTemplate = await this.ruleSetModel
+      .findOne({
+        ownerMajorHeadId: user.id,
+        programId,
+        name,
+        isSystemTemplate: true,
+        deletedAt: { $ne: null },
+      })
+      .sort({ deletedAt: -1 })
+      .exec();
+
+    if (deletedTemplate) {
+      return this.restoreDeletedSystemTemplate(
+        user,
+        deletedTemplate,
+        { name, description, templateKind: dto.templateKind, programId },
+      );
+    }
+
     const ruleSetId = uuidv7();
     const versionId = uuidv7();
     const templateCode = `KSTN_${dto.templateKind}_${uuidv7().slice(-8).toUpperCase()}`;
@@ -282,10 +304,10 @@ export class ScoringService {
       await session.withTransaction(async () => {
         await this.ruleSetModel.create([{
           _id: ruleSetId,
-          programId: `SYSTEM_${dto.templateKind}`,
+          programId,
           ownerMajorHeadId: user.id,
-          name: dto.name.trim(),
-          description: dto.description.trim(),
+          name,
+          description,
           publicationScope: PublicationScope.SCHOOL_WIDE,
           isSystemTemplate: true,
           templateCode,
@@ -304,7 +326,11 @@ export class ScoringService {
       });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {
-        throw new ConflictException('Mã mẫu hệ thống đã tồn tại.');
+        const keyPattern = (error as { keyPattern?: Record<string, unknown> }).keyPattern;
+        if (keyPattern?.templateCode) {
+          throw new ConflictException('Mã mẫu hệ thống vừa tạo bị trùng. Vui lòng thử lại.');
+        }
+        throw new ConflictException('Tên mẫu hệ thống đã tồn tại cho loại mẫu này.');
       }
       throw error;
     } finally {
@@ -314,6 +340,83 @@ export class ScoringService {
       .find((item) => item.id === ruleSetId);
     if (!template) throw new ConflictException('Không thể tải lại mẫu hệ thống vừa tạo.');
     return template;
+  }
+
+  private async restoreDeletedSystemTemplate(
+    user: AuthUser,
+    template: ScoringRuleSetDocument,
+    input: {
+      name: string;
+      description: string;
+      templateKind: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+      programId: string;
+    },
+  ): Promise<SystemScoringTemplateResponse> {
+    const session = await this.connection.startSession();
+    let draftVersionId = '';
+    let archivedVersionIds: string[] = [];
+
+    try {
+      await session.withTransaction(async () => {
+        const versions = await this.versionModel
+          .find({ scoringRuleSetId: template._id })
+          .sort({ versionNumber: -1 })
+          .session(session)
+          .lean()
+          .exec();
+        const now = new Date();
+        archivedVersionIds = versions
+          .filter((version) => version.status !== 'ARCHIVED')
+          .map((version) => version._id);
+        const latestVersionNumber = versions[0]?.versionNumber ?? 0;
+        const nextVersionNumber = latestVersionNumber
+          ? (Math.round(latestVersionNumber * 10) + 1) / 10
+          : 1;
+        draftVersionId = uuidv7();
+
+        if (archivedVersionIds.length) {
+          await this.versionModel.updateMany(
+            { _id: { $in: archivedVersionIds } },
+            { $set: { archivedAt: now, status: 'ARCHIVED' } },
+            { session },
+          );
+        }
+        await this.ruleSetModel.updateOne(
+          { _id: template._id, deletedAt: { $ne: null } },
+          {
+            $set: {
+              deletedAt: null,
+              isActive: true,
+              name: input.name,
+              description: input.description,
+              programId: input.programId,
+              templateKind: input.templateKind,
+            },
+          },
+          { session },
+        );
+        await this.versionModel.create([{
+          _id: draftVersionId,
+          scoringRuleSetId: template._id,
+          versionNumber: nextVersionNumber,
+          status: 'DRAFT',
+        }], { session });
+        await this.createAudit(user, 'RESTORE', 'SystemScoringTemplate', template._id, {
+          archivedVersionIds,
+          newDraftVersionId: draftVersionId,
+          restoredFromDeletedAt: template.deletedAt?.toISOString() ?? null,
+        }, session);
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    const restored = (await this.listSystemTemplatesForManagement(user))
+      .find((item) => item.id === template._id);
+    if (!restored) {
+      throw new ConflictException('Không thể tải lại mẫu hệ thống vừa khôi phục.');
+    }
+    return restored;
   }
 
   async listSystemTemplateCriteria(

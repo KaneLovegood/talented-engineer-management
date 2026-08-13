@@ -13,6 +13,7 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "migrate:scoring-rule-snapshots": "tsx src/database/migrate-scoring-rules-dedup.ts",
+    "migrate:scoring-rule-set-soft-delete-index": "tsx src/database/migrate-scoring-rule-set-soft-delete-index.ts",
     "seed:kstn-demo": "tsx src/database/seed-kstn-demo.cli.ts",
     "seed:demo-accounts": "tsx src/database/seed-demo-accounts.cli.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",

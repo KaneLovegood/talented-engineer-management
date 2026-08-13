@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Award, Medal, Trophy } from "lucide-react";
+import { Award, Medal, Sparkles, Trophy } from "lucide-react";
 
 import type {
   CriterionInput,
@@ -44,6 +44,27 @@ export const AWARD_LEVELS: AwardLevelDefinition[] = [
   { code: "national", label: "Cấp quốc gia", description: "Cuộc thi toàn quốc hoặc bộ/ngành cấp quốc gia" },
   { code: "international", label: "Cấp quốc tế", description: "Cuộc thi quốc tế được công nhận" },
 ];
+
+const QUICK_FILL_BASE_SCORES: Record<string, number> = {
+  first_prize: 10,
+  second_prize: 5,
+  third_prize: 3,
+  consolation_prize: 1,
+  gold_medal: 10,
+  silver_medal: 5,
+  bronze_medal: 3,
+};
+
+function getQuickFillCompetitionAwardScores(): Record<string, Record<string, number>> {
+  return Object.fromEntries(
+    AWARD_LEVELS.map((level, levelIndex) => [
+      level.code,
+      Object.fromEntries(
+        AWARD_RANKS.map((rank) => [rank.id, QUICK_FILL_BASE_SCORES[rank.id] + levelIndex * 5]),
+      ),
+    ]),
+  );
+}
 
 /**
  * Parses existing rules into a level -> rankId -> score mapping
@@ -147,6 +168,10 @@ export function CompetitionAwardConfiguration({
     onChange(withCompetitionAwardConfig(value, nextScores));
   };
 
+  const handleQuickFill = () => {
+    onChange(withCompetitionAwardConfig(value, getQuickFillCompetitionAwardScores()));
+  };
+
   const currentLevel = AWARD_LEVELS.find((lvl) => lvl.code === activeLevelCode) ?? AWARD_LEVELS[0];
   const currentScores = scores[currentLevel.code] || {};
   const weight = Number.isFinite(value.weight) ? value.weight : 1;
@@ -165,38 +190,49 @@ export function CompetitionAwardConfiguration({
         </p>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2 border-b border-[#e0e3e6] pb-3">
-        {AWARD_LEVELS.map((level) => {
-          const active = level.code === activeLevelCode;
-          const levelConfiguredCount = Object.values(scores[level.code] || {}).filter(
-            (val) => Number.isFinite(val) && val >= 0,
-          ).length;
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-b border-[#e0e3e6] pb-3">
+        <div className="flex flex-wrap gap-2">
+          {AWARD_LEVELS.map((level) => {
+            const active = level.code === activeLevelCode;
+            const levelConfiguredCount = Object.values(scores[level.code] || {}).filter(
+              (val) => Number.isFinite(val) && val >= 0,
+            ).length;
 
-          return (
-            <button
-              key={level.code}
-              type="button"
-              onClick={() => setActiveLevelCode(level.code)}
-              className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-                active
-                  ? "bg-[#002b6b] text-white shadow-sm"
-                  : "bg-[#f2f4f7] text-[#434651] hover:bg-[#e4e7ec]"
-              }`}
-            >
-              <Trophy className={`size-3.5 ${active ? "text-yellow-300" : "text-[#62656f]"}`} />
-              <span>{level.label}</span>
-              {levelConfiguredCount > 0 ? (
-                <span
-                  className={`ml-1 rounded-full px-1.5 py-0.2 text-[10px] ${
-                    active ? "bg-white/20 text-white" : "bg-[#d0d5dd] text-[#344054]"
-                  }`}
-                >
-                  {levelConfiguredCount}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
+            return (
+              <button
+                key={level.code}
+                type="button"
+                onClick={() => setActiveLevelCode(level.code)}
+                className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  active
+                    ? "bg-[#002b6b] text-white shadow-sm"
+                    : "bg-[#f2f4f7] text-[#434651] hover:bg-[#e4e7ec]"
+                }`}
+              >
+                <Trophy className={`size-3.5 ${active ? "text-yellow-300" : "text-[#62656f]"}`} />
+                <span>{level.label}</span>
+                {levelConfiguredCount > 0 ? (
+                  <span
+                    className={`ml-1 rounded-full px-1.5 py-0.2 text-[10px] ${
+                      active ? "bg-white/20 text-white" : "bg-[#d0d5dd] text-[#344054]"
+                    }`}
+                  >
+                    {levelConfiguredCount}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={handleQuickFill}
+          className="ml-auto flex items-center gap-1.5 rounded-lg border border-[#b9cdf6] bg-[#f4f7ff] px-3 py-2 text-xs font-semibold text-[#002b6b] transition-colors hover:bg-[#e8efff]"
+          title="Điền điểm cho tất cả cấp: cấp trường 10–5–3–1, mỗi cấp tiếp theo tăng 5 điểm"
+        >
+          <Sparkles className="size-3.5" />
+          Điền nhanh
+        </button>
       </div>
 
       <div className="mt-4 rounded-xl border border-[#d5d8df] bg-[#f8fafc] p-4">

@@ -69,7 +69,10 @@ export class ScoringRuleSetEntity {
 
 export type ScoringRuleSetDocument = HydratedDocument<ScoringRuleSetEntity>;
 export const ScoringRuleSetSchema = SchemaFactory.createForClass(ScoringRuleSetEntity);
-ScoringRuleSetSchema.index({ ownerMajorHeadId: 1, programId: 1, name: 1 }, { unique: true });
+ScoringRuleSetSchema.index(
+  { ownerMajorHeadId: 1, programId: 1, name: 1 },
+  { unique: true, partialFilterExpression: { deletedAt: null } },
+);
 ScoringRuleSetSchema.index(
   { templateCode: 1 },
   { unique: true, partialFilterExpression: { isSystemTemplate: true } },
