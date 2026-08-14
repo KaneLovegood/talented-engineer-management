@@ -6,6 +6,7 @@ import type {
   CriterionCategoryDefinition,
   CriterionInput,
   EvaluationCriterion,
+  RuleSetLifecycle,
   RuleSetVersion,
   ScoringRuleSet,
   SystemScoringTemplate,
@@ -17,8 +18,14 @@ export async function getCriterionCatalog(): Promise<CriterionCategoryDefinition
   ).data;
 }
 
-export async function listRuleSets(): Promise<ScoringRuleSet[]> {
-  return (await apiClient.get<ScoringRuleSet[]>("/scoring/rule-sets")).data;
+export async function listRuleSets(
+  lifecycle: RuleSetLifecycle = "ACTIVE",
+): Promise<ScoringRuleSet[]> {
+  return (
+    await apiClient.get<ScoringRuleSet[]>("/scoring/rule-sets", {
+      params: { lifecycle },
+    })
+  ).data;
 }
 
 export async function createRuleSet(input: CreateRuleSetInput & {
@@ -69,6 +76,12 @@ export async function deactivateRuleSet(ruleSetId: string): Promise<ScoringRuleS
 export async function activateRuleSet(ruleSetId: string): Promise<ScoringRuleSet> {
   return (
     await apiClient.post<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}/activate`)
+  ).data;
+}
+
+export async function archiveRuleSet(ruleSetId: string): Promise<ScoringRuleSet> {
+  return (
+    await apiClient.post<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}/archive`)
   ).data;
 }
 

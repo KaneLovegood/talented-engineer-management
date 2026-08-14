@@ -22,6 +22,14 @@ import {
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
+import {
+  EvaluationCycleEntity,
+  EvaluationCycleSchema,
+} from '../achievements/schemas/evaluation-cycle.schema';
+import {
+  ApplicationEntity,
+  ApplicationSchema,
+} from '../achievements/schemas/application.schema';
 
 @Module({
   imports: [
@@ -35,6 +43,8 @@ import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
       { name: ProgramEntity.name, schema: ProgramSchema },
       { name: FacultyEntity.name, schema: FacultySchema },
       { name: MajorEntity.name, schema: MajorSchema },
+      { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
+      { name: ApplicationEntity.name, schema: ApplicationSchema },
     ]),
   ],
   controllers: [ScoringController],
