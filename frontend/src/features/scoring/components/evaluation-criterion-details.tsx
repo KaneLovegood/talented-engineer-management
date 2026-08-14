@@ -1,126 +1,71 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
-  AlertCircle,
-  ArrowLeft,
-  Calculator,
-  CheckCircle2,
-  Copy,
-  LoaderCircle,
-  LockKeyhole,
-  Pencil,
-  Plus,
-  Save,
-  Send,
-  Trash2,
-  X,
-  AlertTriangle,
-  BookOpenCheck,
-  CircleCheck,
-  Eye,
-  FileQuestion,
-  RefreshCw,
-  Award,
-  Medal,
-  Trophy,
-  CheckSquare,
-  Square,
-  HeartHandshake,
-  Users,
-  BookOpen,
-  Dumbbell,
   Activity,
-  Globe,
+  Award,
+  BookOpen,
+  CheckSquare,
+  Medal,
+  Plus,
+  Square,
+  Trash2,
+  Trophy,
+  Users,
 } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import {
-  CardGridSkeleton,
-  DetailSkeleton,
-  Skeleton,
-  TableSkeleton,
-} from "@/components/ui/skeleton";
-import { getApiErrorMessage } from "@/lib/api-error";
-import { useAuthSession } from "@/features/auth/components/auth-session-provider";
-import {
-  getCriteriaProfile,
-  getCriteriaProfiles,
-} from "@/features/programs/api/programs.api";
-import { CriteriaProfileDetailDialog } from "@/features/programs/components/criteria-profile-detail-dialog";
-import { criteriaProfilesQueryOptions } from "@/features/programs/hooks/programs.queries";
 import type {
   CriteriaProfileDetail,
-  CriteriaProfileOption,
 } from "@/features/programs/types/programs.types";
 import {
-  cloneVersion,
-  copyCriteria,
-  createRuleSet,
-  deleteCriterion,
-  listCriteria,
-  listRuleSets,
-  listVersions,
-  publishVersion,
-  saveCriterion,
-  scoringErrorMessage,
-} from "@/features/scoring/api/scoring.api";
-import { CriterionErrorBoundary } from "@/features/scoring/components/criterion-error-boundary";
-import { CriterionForm } from "@/features/scoring/components/criterion-form";
-import {
-  AWARD_LEVELS,
   AWARD_RANKS,
   getAwardRankIndex,
-  validateCompetitionAwardConfig,
   getCompetitionAwardScores,
   withCompetitionAwardConfig,
 } from "@/features/scoring/components/criterion-form/competition-award-configuration";
 import {
-  validateExtracurricularConfig,
+  EXTRACURRICULAR_ACTIVITIES,
   getExtracurricularScores,
   withExtracurricularConfig,
-  EXTRACURRICULAR_ACTIVITIES,
 } from "@/features/scoring/components/criterion-form/extracurricular-activity-configuration";
 import {
   CERTIFICATE_OPTIONS,
   formatLanguageRuleCondition,
+  type LanguageBonusRowState,
   LanguageMinimumScoreField,
+  type LanguageRuleRowState,
   parseRulesToLanguageBonusRows,
   parseRulesToLanguageRows,
   withForeignLanguageConfig,
-  type LanguageBonusRowState,
-  type LanguageRuleRowState,
 } from "@/features/scoring/components/criterion-form/foreign-language-configuration";
 import {
+  emptyRule,
+  RuleRow,
+} from "@/features/scoring/components/criterion-form/rule-configuration";
+import {
   AUTHOR_ROLE_SUGGESTIONS,
-  PUBLICATION_STATUS_SUGGESTIONS,
-  PUBLICATION_TYPE_SUGGESTIONS,
   type AuthorRoleRow,
   type BaseScoreRow,
   getPublicationAuthorRoleRows,
   getPublicationBaseRows,
-  validateScientificPublicationConfig,
+  PUBLICATION_STATUS_SUGGESTIONS,
+  PUBLICATION_TYPE_SUGGESTIONS,
   withScientificPublicationConfig,
 } from "@/features/scoring/components/criterion-form/scientific-publication-configuration";
 import {
   criterionCatalogQueryOptions,
-  criteriaQueryOptions,
-  ruleSetsQueryOptions,
-  scoringQueryKeys,
-  versionsQueryOptions,
 } from "@/features/scoring/hooks/scoring.queries";
 import type {
-  CriterionInput,
   CreditRegulationConfig,
+  CriterionInput,
   EvaluationCriterion,
   GpaIncrementConfig,
   ProfessionalTrainingConfig,
-  RuleSetVersion,
   ScoringRuleInput,
-  ScoringRuleSet,
 } from "@/features/scoring/types/scoring.types";
-import { useViewportActivation } from "@/hooks/use-viewport-activation";
+
 import {
   getConductScoreDisplayConfig,
   getProfessionalTrainingDisplayConfig,
@@ -128,13 +73,12 @@ import {
   type InlineConductScoreDraft,
   type InlineCreditDraft,
   type InlineExtracurricularActivityDraft,
+  type InlineForeignLanguageDraft,
   type InlineGpaDraft,
   type InlineProfessionalTrainingDraft,
   type InlineScientificPublicationDraft,
-  type InlineForeignLanguageDraft,
   type InlineStandardDraft,
 } from "./evaluation-criterion-card";
-import { RuleRow, emptyRule } from "@/features/scoring/components/criterion-form/rule-configuration";
 import { ruleTypeLabel } from "./evaluation-criterion-score-example";
 
 const fieldClass =
@@ -207,7 +151,9 @@ export function CriterionConfigurationDetails({
   onCreditChange: (patch: Partial<CreditRegulationConfig>) => void;
   onExtracurricularActivityChange: (val: CriterionInput) => void;
   onGpaChange: (patch: Partial<GpaIncrementConfig>) => void;
-  onProfessionalTrainingChange: (patch: Partial<ProfessionalTrainingConfig>) => void;
+  onProfessionalTrainingChange: (
+    patch: Partial<ProfessionalTrainingConfig>,
+  ) => void;
   onScientificPublicationChange: (val: CriterionInput) => void;
   professionalTrainingDraft: InlineProfessionalTrainingDraft | null;
   scientificPublicationDraft: InlineScientificPublicationDraft | null;
@@ -217,7 +163,8 @@ export function CriterionConfigurationDetails({
   onStandardChange: (val: CriterionInput) => void;
 }) {
   const conductScoreConfig = getConductScoreDisplayConfig(criterion);
-  const professionalTrainingConfig = getProfessionalTrainingDisplayConfig(criterion);
+  const professionalTrainingConfig =
+    getProfessionalTrainingDisplayConfig(criterion);
 
   const isCompetitionAward =
     criterion.criterionTypeCode === "COMPETITION_AWARD" ||
@@ -230,10 +177,11 @@ export function CriterionConfigurationDetails({
   const isForeignLanguage =
     criterion.criterionTypeCode === "FOREIGN_LANGUAGE_CERTIFICATE" ||
     criterion.code === "FOREIGN_LANGUAGE_CERTIFICATE" ||
-    criterion.rules.some((r) =>
-      r.metricCode === "LANGUAGE_CERTIFICATE_LEVEL" ||
-      r.metricCode === "LANGUAGE_CERTIFICATE_SCORE" ||
-      r.metricCode === "LANGUAGE_CERTIFICATE_BONUS",
+    criterion.rules.some(
+      (r) =>
+        r.metricCode === "LANGUAGE_CERTIFICATE_LEVEL" ||
+        r.metricCode === "LANGUAGE_CERTIFICATE_SCORE" ||
+        r.metricCode === "LANGUAGE_CERTIFICATE_BONUS",
     );
 
   if (isForeignLanguage) {
@@ -250,7 +198,11 @@ export function CriterionConfigurationDetails({
   const isScientificPublication =
     criterion.criterionTypeCode === "SCIENTIFIC_PUBLICATION" ||
     criterion.code === "SCIENTIFIC_PUBLICATION" ||
-    criterion.rules.some((r) => r.metricCode === "PUBLICATION_TYPE_STATUS" || r.metricCode === "AUTHOR_ROLE");
+    criterion.rules.some(
+      (r) =>
+        r.metricCode === "PUBLICATION_TYPE_STATUS" ||
+        r.metricCode === "AUTHOR_ROLE",
+    );
 
   const isSpecial =
     Boolean(criterion.gpaConfig) ||
@@ -308,13 +260,20 @@ export function CriterionConfigurationDetails({
 
   if (criterion.gpaConfig) {
     const config = gpaDraft?.config ?? criterion.gpaConfig;
-    const { baseScore, gpaIncrement, maximumGpa, minimumGpa, pointsPerIncrement } = config;
-    const scale =
-      config.scale ?? (maximumGpa > 4 ? 10 : 4);
+    const {
+      baseScore,
+      gpaIncrement,
+      maximumGpa,
+      minimumGpa,
+      pointsPerIncrement,
+    } = config;
+    const scale = config.scale ?? (maximumGpa > 4 ? 10 : 4);
 
     return (
       <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
-        <h4 className="text-sm font-semibold text-[#191c1e]">Cách quy đổi điểm</h4>
+        <h4 className="text-sm font-semibold text-[#191c1e]">
+          Cách quy đổi điểm
+        </h4>
         <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {gpaDraft ? (
             <>
@@ -342,12 +301,18 @@ export function CriterionConfigurationDetails({
             </>
           ) : (
             <>
-              <ConfigurationField label="GPA TỐI THIỂU" value={`${minimumGpa} /${scale}`} />
+              <ConfigurationField
+                label="GPA TỐI THIỂU"
+                value={`${minimumGpa} /${scale}`}
+              />
               <ConfigurationField
                 label="ĐIỂM TẠI GPA TỐI THIỂU"
                 value={`${baseScore} điểm`}
               />
-              <ConfigurationField label="ĐƠN VỊ TĂNG GPA" value={gpaIncrement} />
+              <ConfigurationField
+                label="ĐƠN VỊ TĂNG GPA"
+                value={gpaIncrement}
+              />
               <ConfigurationField
                 label="ĐIỂM QUY ĐỔI MỖI ĐƠN VỊ"
                 value={`${pointsPerIncrement} điểm`}
@@ -357,8 +322,8 @@ export function CriterionConfigurationDetails({
         </dl>
         <p className="mt-3 rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] px-3 py-2.5 text-[13px] leading-[18px] text-[#273142]">
           Sinh viên đạt GPA {minimumGpa} nhận {baseScore} điểm quy đổi. Sau đó,
-          cứ mỗi {gpaIncrement} GPA tăng thêm sẽ được cộng {pointsPerIncrement} điểm,
-          áp dụng đến GPA {maximumGpa}.
+          cứ mỗi {gpaIncrement} GPA tăng thêm sẽ được cộng {pointsPerIncrement}{" "}
+          điểm, áp dụng đến GPA {maximumGpa}.
         </p>
         {inlineError ? (
           <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">
@@ -372,11 +337,14 @@ export function CriterionConfigurationDetails({
   if (conductDraft) {
     const { config } = conductDraft;
     const hasBonusMilestone =
-      Number.isFinite(config.bonusThreshold) && Number.isFinite(config.additionalBonus);
+      Number.isFinite(config.bonusThreshold) &&
+      Number.isFinite(config.additionalBonus);
 
     return (
       <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
-        <h4 className="text-sm font-semibold text-[#191c1e]">Cách quy đổi điểm</h4>
+        <h4 className="text-sm font-semibold text-[#191c1e]">
+          Cách quy đổi điểm
+        </h4>
         <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <EditableConfigurationField
             label="ĐIỂM RÈN LUYỆN TỐI THIỂU"
@@ -402,11 +370,17 @@ export function CriterionConfigurationDetails({
         <p className="mt-3 rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] px-3 py-2.5 text-[13px] leading-[18px] text-[#273142]">
           {hasBonusMilestone ? (
             <>
-              Sinh viên đạt từ {config.minimumScore} đến dưới {config.bonusThreshold} điểm rèn luyện nhận {config.bonusScore} điểm quy đổi.
-              Từ {config.bonusThreshold} điểm trở lên nhận thêm {config.additionalBonus} điểm, tổng cộng {config.bonusScore + config.additionalBonus} điểm quy đổi.
+              Sinh viên đạt từ {config.minimumScore} đến dưới{" "}
+              {config.bonusThreshold} điểm rèn luyện nhận {config.bonusScore}{" "}
+              điểm quy đổi. Từ {config.bonusThreshold} điểm trở lên nhận thêm{" "}
+              {config.additionalBonus} điểm, tổng cộng{" "}
+              {config.bonusScore + config.additionalBonus} điểm quy đổi.
             </>
           ) : (
-            <>Nhập cả mốc đạt thưởng thêm và điểm thưởng thêm để áp dụng mức thưởng này.</>
+            <>
+              Nhập cả mốc đạt thưởng thêm và điểm thưởng thêm để áp dụng mức
+              thưởng này.
+            </>
           )}
         </p>
         {inlineError ? (
@@ -419,21 +393,27 @@ export function CriterionConfigurationDetails({
   }
 
   if (conductScoreConfig) {
-    const {
-      additionalBonus,
-      bonusScore,
-      bonusThreshold,
-      minimumScore,
-    } = conductScoreConfig;
-    const hasBonusMilestone = bonusThreshold !== null && additionalBonus !== null;
-    const minimumRange = minimumScore === null ? "chưa cấu hình" : `${minimumScore} /100`;
+    const { additionalBonus, bonusScore, bonusThreshold, minimumScore } =
+      conductScoreConfig;
+    const hasBonusMilestone =
+      bonusThreshold !== null && additionalBonus !== null;
+    const minimumRange =
+      minimumScore === null ? "chưa cấu hình" : `${minimumScore} /100`;
 
     return (
       <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
-        <h4 className="text-sm font-semibold text-[#191c1e]">Cách quy đổi điểm</h4>
+        <h4 className="text-sm font-semibold text-[#191c1e]">
+          Cách quy đổi điểm
+        </h4>
         <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <ConfigurationField label="ĐIỂM RÈN LUYỆN TỐI THIỂU" value={minimumRange} />
-          <ConfigurationField label="ĐIỂM THƯỞNG" value={`${bonusScore} điểm`} />
+          <ConfigurationField
+            label="ĐIỂM RÈN LUYỆN TỐI THIỂU"
+            value={minimumRange}
+          />
+          <ConfigurationField
+            label="ĐIỂM THƯỞNG"
+            value={`${bonusScore} điểm`}
+          />
           {hasBonusMilestone ? (
             <>
               <ConfigurationField
@@ -450,11 +430,16 @@ export function CriterionConfigurationDetails({
         <p className="mt-3 rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] px-3 py-2.5 text-[13px] leading-[18px] text-[#273142]">
           {hasBonusMilestone ? (
             <>
-              Sinh viên đạt từ {minimumScore} đến dưới {bonusThreshold} điểm rèn luyện nhận {bonusScore} điểm quy đổi.
-              Từ {bonusThreshold} điểm trở lên nhận thêm {additionalBonus} điểm, tổng cộng {bonusScore + additionalBonus} điểm quy đổi.
+              Sinh viên đạt từ {minimumScore} đến dưới {bonusThreshold} điểm rèn
+              luyện nhận {bonusScore} điểm quy đổi. Từ {bonusThreshold} điểm trở
+              lên nhận thêm {additionalBonus} điểm, tổng cộng{" "}
+              {bonusScore + additionalBonus} điểm quy đổi.
             </>
           ) : (
-            <>Sinh viên đạt từ {minimumScore} điểm rèn luyện nhận {bonusScore} điểm quy đổi.</>
+            <>
+              Sinh viên đạt từ {minimumScore} điểm rèn luyện nhận {bonusScore}{" "}
+              điểm quy đổi.
+            </>
           )}
         </p>
       </section>
@@ -474,7 +459,8 @@ export function CriterionConfigurationDetails({
   }
 
   if (professionalTrainingConfig || professionalTrainingDraft) {
-    const config = professionalTrainingDraft?.config ?? professionalTrainingConfig!;
+    const config =
+      professionalTrainingDraft?.config ?? professionalTrainingConfig!;
     return (
       <ProfessionalTrainingDetails
         config={config}
@@ -498,7 +484,10 @@ export function CriterionConfigurationDetails({
               label="Điểm quy đổi tối đa"
               value={`${criterion.maxScore} điểm`}
             />
-            <ConfigurationField label="Hệ số trọng số" value={criterion.weight} />
+            <ConfigurationField
+              label="Hệ số trọng số"
+              value={criterion.weight}
+            />
             <ConfigurationField
               label="Điểm khi không khớp quy tắc"
               value={`${criterion.fallbackScore} điểm`}
@@ -530,15 +519,24 @@ export function CriterionConfigurationDetails({
                   label="Loại quy tắc"
                   value={ruleTypeLabel(rule.ruleType)}
                 />
-                <ConfigurationField label="Dữ liệu đầu vào" value={metricLabel(rule.metricCode)} />
+                <ConfigurationField
+                  label="Dữ liệu đầu vào"
+                  value={metricLabel(rule.metricCode)}
+                />
                 {rule.ruleType === "NUMERIC_RANGE" ? (
                   <>
-                    <ConfigurationField label="Cận dưới" value={rule.minValue ?? "Không giới hạn"} />
+                    <ConfigurationField
+                      label="Cận dưới"
+                      value={rule.minValue ?? "Không giới hạn"}
+                    />
                     <ConfigurationField
                       label="Tính cận dưới"
                       value={rule.minInclusive ? "Có" : "Không"}
                     />
-                    <ConfigurationField label="Cận trên" value={rule.maxValue ?? "Không giới hạn"} />
+                    <ConfigurationField
+                      label="Cận trên"
+                      value={rule.maxValue ?? "Không giới hạn"}
+                    />
                     <ConfigurationField
                       label="Tính cận trên"
                       value={rule.maxInclusive ? "Có" : "Không"}
@@ -547,7 +545,9 @@ export function CriterionConfigurationDetails({
                 ) : (
                   <ConfigurationField
                     label="Giá trị so khớp"
-                    value={formatLanguageRuleCondition(rule.categoryValue ?? undefined)}
+                    value={formatLanguageRuleCondition(
+                      rule.categoryValue ?? undefined,
+                    )}
                   />
                 )}
               </dl>
@@ -575,8 +575,8 @@ export function CriterionConfigurationDetails({
         />
       </dl>
       <p className="mt-3 rounded-lg border border-[#e7c76b] bg-[#fff9e8] px-3 py-2.5 text-[13px] leading-[18px] text-[#66572d]">
-        Tiêu chí này chưa có công thức hoặc quy tắc quy đổi cụ thể. Mọi dữ liệu đầu vào
-        hiện áp dụng điểm khi không có quy tắc phù hợp.
+        Tiêu chí này chưa có công thức hoặc quy tắc quy đổi cụ thể. Mọi dữ liệu
+        đầu vào hiện áp dụng điểm khi không có quy tắc phù hợp.
       </p>
     </section>
   );
@@ -607,12 +607,16 @@ function CreditRegulationDetails({
   if (isEditing) {
     return (
       <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
-        <h4 className="text-sm font-semibold text-[#191c1e]">Cách quy đổi điểm</h4>
+        <h4 className="text-sm font-semibold text-[#191c1e]">
+          Cách quy đổi điểm
+        </h4>
         <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <EditableConfigurationField
             label="TÍN CHỈ TỐI THIỂU"
             value={config.minimumPassedCredits}
-            onChange={(minimumPassedCredits) => onChange({ minimumPassedCredits })}
+            onChange={(minimumPassedCredits) =>
+              onChange({ minimumPassedCredits })
+            }
           />
           <EditableConfigurationField
             label="ĐIỂM THƯỞNG"
@@ -622,12 +626,16 @@ function CreditRegulationDetails({
           <EditableConfigurationField
             label="MỐC TÍN CHỈ THƯỞNG THÊM"
             value={config.bonusCreditThreshold ?? Number.NaN}
-            onChange={(bonusCreditThreshold) => onChange({ bonusCreditThreshold })}
+            onChange={(bonusCreditThreshold) =>
+              onChange({ bonusCreditThreshold })
+            }
           />
           <EditableConfigurationField
             label="ĐIỂM THƯỞNG THÊM"
             value={config.additionalBonusScore ?? Number.NaN}
-            onChange={(additionalBonusScore) => onChange({ additionalBonusScore })}
+            onChange={(additionalBonusScore) =>
+              onChange({ additionalBonusScore })
+            }
           />
         </dl>
         <div className="mt-3 rounded-lg border border-[#e0e3e6] bg-white p-3 text-[13px] text-[#273142]">
@@ -635,7 +643,9 @@ function CreditRegulationDetails({
             <input
               type="checkbox"
               checked={config.allowFailedCredits}
-              onChange={(event) => onChange({ allowFailedCredits: event.target.checked })}
+              onChange={(event) =>
+                onChange({ allowFailedCredits: event.target.checked })
+              }
               className="size-4 accent-[#002b6b]"
             />
             Cho phép rớt môn
@@ -645,18 +655,24 @@ function CreditRegulationDetails({
               <EditableConfigurationField
                 label="SỐ TÍN CHỈ CHO PHÉP RỚT"
                 value={config.allowedFailedCredits ?? Number.NaN}
-                onChange={(allowedFailedCredits) => onChange({ allowedFailedCredits })}
+                onChange={(allowedFailedCredits) =>
+                  onChange({ allowedFailedCredits })
+                }
               />
               <EditableConfigurationField
                 label="ĐIỂM TRỪ MỖI TÍN CHỈ RỚT"
                 value={config.penaltyPerFailedCredit ?? Number.NaN}
-                onChange={(penaltyPerFailedCredit) => onChange({ penaltyPerFailedCredit })}
+                onChange={(penaltyPerFailedCredit) =>
+                  onChange({ penaltyPerFailedCredit })
+                }
               />
             </dl>
           ) : null}
         </div>
         {inlineError ? (
-          <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">{inlineError}</p>
+          <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">
+            {inlineError}
+          </p>
         ) : null}
       </section>
     );
@@ -664,13 +680,18 @@ function CreditRegulationDetails({
 
   return (
     <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
-      <h4 className="text-sm font-semibold text-[#191c1e]">Cách quy đổi điểm</h4>
+      <h4 className="text-sm font-semibold text-[#191c1e]">
+        Cách quy đổi điểm
+      </h4>
       <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <ConfigurationField
           label="TÍN CHỈ TỐI THIỂU"
           value={`${config.minimumPassedCredits} tín chỉ`}
         />
-        <ConfigurationField label="ĐIỂM THƯỞNG" value={`${config.baseBonusScore} điểm`} />
+        <ConfigurationField
+          label="ĐIỂM THƯỞNG"
+          value={`${config.baseBonusScore} điểm`}
+        />
         {hasBonusMilestone ? (
           <>
             <ConfigurationField
@@ -685,17 +706,24 @@ function CreditRegulationDetails({
         ) : null}
       </dl>
       <p className="mt-3 rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] px-3 py-2.5 text-[13px] leading-[18px] text-[#273142]">
-        Sinh viên đạt từ {config.minimumPassedCredits} tín chỉ nhận {config.baseBonusScore} điểm quy đổi.
+        Sinh viên đạt từ {config.minimumPassedCredits} tín chỉ nhận{" "}
+        {config.baseBonusScore} điểm quy đổi.
         {hasBonusMilestone ? (
-          <> Từ {config.bonusCreditThreshold} tín chỉ nhận thêm {additionalBonusScore} điểm, tổng cộng {config.baseBonusScore + additionalBonusScore} điểm.</>
+          <>
+            {" "}
+            Từ {config.bonusCreditThreshold} tín chỉ nhận thêm{" "}
+            {additionalBonusScore} điểm, tổng cộng{" "}
+            {config.baseBonusScore + additionalBonusScore} điểm.
+          </>
         ) : null}
       </p>
       <div className="mt-3 rounded-lg border border-[#e0e3e6] bg-white px-3 py-2.5 text-[13px] leading-[18px] text-[#273142]">
         <p className="font-semibold text-[#191c1e]">Điều kiện rớt môn</p>
         {hasFailedCreditConfig ? (
           <p className="mt-1">
-            Được rớt tối đa {config.allowedFailedCredits} tín chỉ; mỗi tín chỉ rớt trừ {config.penaltyPerFailedCredit} điểm.
-            Vượt giới hạn này, hồ sơ không đủ điều kiện xét.
+            Được rớt tối đa {config.allowedFailedCredits} tín chỉ; mỗi tín chỉ
+            rớt trừ {config.penaltyPerFailedCredit} điểm. Vượt giới hạn này, hồ
+            sơ không đủ điều kiện xét.
           </p>
         ) : (
           <p className="mt-1">Không cho phép rớt môn.</p>
@@ -712,14 +740,16 @@ function ProfessionalTrainingDetails({
   isEditing,
   onChange,
 }: {
-  config: ProfessionalTrainingConfig | {
-    allowOnline: boolean;
-    allowOffline: boolean;
-    minimumDurationHours: number | null;
-    baseBonusScore: number;
-    additionalBonusDurationHours: number | null;
-    additionalBonusScore: number | null;
-  };
+  config:
+    | ProfessionalTrainingConfig
+    | {
+        allowOnline: boolean;
+        allowOffline: boolean;
+        minimumDurationHours: number | null;
+        baseBonusScore: number;
+        additionalBonusDurationHours: number | null;
+        additionalBonusScore: number | null;
+      };
   criterion: EvaluationCriterion;
   inlineError: string | null;
   isEditing: boolean;
@@ -736,20 +766,28 @@ function ProfessionalTrainingDetails({
     config.additionalBonusDurationHours !== null &&
     config.additionalBonusScore !== null;
   const additionalBonusScore = config.additionalBonusScore ?? 0;
-  const minimumDurationHours = Number.isFinite(config.minimumDurationHours) && config.minimumDurationHours !== null
-    ? config.minimumDurationHours
-    : 0;
-  const baseBonusScore = Number.isFinite(config.baseBonusScore) ? config.baseBonusScore : criterion.maxScore || 0;
+  const minimumDurationHours =
+    Number.isFinite(config.minimumDurationHours) &&
+    config.minimumDurationHours !== null
+      ? config.minimumDurationHours
+      : 0;
+  const baseBonusScore = Number.isFinite(config.baseBonusScore)
+    ? config.baseBonusScore
+    : criterion.maxScore || 0;
 
   if (isEditing) {
     return (
       <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
-        <h4 className="text-sm font-semibold text-[#191c1e]">Cách quy đổi điểm</h4>
+        <h4 className="text-sm font-semibold text-[#191c1e]">
+          Cách quy đổi điểm
+        </h4>
         <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <EditableConfigurationField
             label="SỐ GIỜ TỐI THIỂU"
             value={config.minimumDurationHours ?? Number.NaN}
-            onChange={(minimumDurationHours) => onChange({ minimumDurationHours })}
+            onChange={(minimumDurationHours) =>
+              onChange({ minimumDurationHours })
+            }
           />
           <EditableConfigurationField
             label="ĐIỂM THƯỞNG"
@@ -759,12 +797,16 @@ function ProfessionalTrainingDetails({
           <EditableConfigurationField
             label="SỐ GIỜ THƯỞNG THÊM"
             value={config.additionalBonusDurationHours ?? Number.NaN}
-            onChange={(additionalBonusDurationHours) => onChange({ additionalBonusDurationHours })}
+            onChange={(additionalBonusDurationHours) =>
+              onChange({ additionalBonusDurationHours })
+            }
           />
           <EditableConfigurationField
             label="ĐIỂM THƯỞNG THÊM"
             value={config.additionalBonusScore ?? Number.NaN}
-            onChange={(additionalBonusScore) => onChange({ additionalBonusScore })}
+            onChange={(additionalBonusScore) =>
+              onChange({ additionalBonusScore })
+            }
           />
         </dl>
         <fieldset className="mt-3 rounded-lg border border-[#e0e3e6] bg-white p-3.5 text-[13px] text-[#273142]">
@@ -776,7 +818,9 @@ function ProfessionalTrainingDetails({
               <input
                 type="checkbox"
                 checked={config.allowOnline}
-                onChange={(event) => onChange({ allowOnline: event.target.checked })}
+                onChange={(event) =>
+                  onChange({ allowOnline: event.target.checked })
+                }
                 className="size-4 accent-[#002b6b]"
               />
               Khóa học online
@@ -785,7 +829,9 @@ function ProfessionalTrainingDetails({
               <input
                 type="checkbox"
                 checked={config.allowOffline}
-                onChange={(event) => onChange({ allowOffline: event.target.checked })}
+                onChange={(event) =>
+                  onChange({ allowOffline: event.target.checked })
+                }
                 className="size-4 accent-[#002b6b]"
               />
               Khóa học offline
@@ -803,7 +849,9 @@ function ProfessionalTrainingDetails({
 
   return (
     <section aria-label={`Cấu hình chi tiết ${criterion.name}`}>
-      <h4 className="text-sm font-semibold text-[#191c1e]">Cách quy đổi điểm</h4>
+      <h4 className="text-sm font-semibold text-[#191c1e]">
+        Cách quy đổi điểm
+      </h4>
       <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <ConfigurationField
           label="SỐ GIỜ TỐI THIỂU"
@@ -830,21 +878,31 @@ function ProfessionalTrainingDetails({
               label="SỐ GIỜ THƯỞNG THÊM"
               value="chưa cấu hình"
             />
-            <ConfigurationField
-              label="ĐIỂM THƯỞNG THÊM"
-              value="0 điểm"
-            />
+            <ConfigurationField label="ĐIỂM THƯỞNG THÊM" value="0 điểm" />
           </>
         )}
       </dl>
       <p className="mt-3 rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] px-3 py-2.5 text-[13px] leading-[18px] text-[#273142]">
         {hasBonusMilestone ? (
           <>
-            Sinh viên hoàn thành khóa học {courseFormats.length ? courseFormats.join(" hoặc ") : "được chấp nhận"} từ {minimumDurationHours} đến dưới {config.additionalBonusDurationHours} giờ nhận {baseBonusScore} điểm quy đổi.
-            Từ {config.additionalBonusDurationHours} giờ trở lên nhận thêm {additionalBonusScore} điểm, tổng cộng {baseBonusScore + additionalBonusScore} điểm quy đổi.
+            Sinh viên hoàn thành khóa học{" "}
+            {courseFormats.length
+              ? courseFormats.join(" hoặc ")
+              : "được chấp nhận"}{" "}
+            từ {minimumDurationHours} đến dưới{" "}
+            {config.additionalBonusDurationHours} giờ nhận {baseBonusScore} điểm
+            quy đổi. Từ {config.additionalBonusDurationHours} giờ trở lên nhận
+            thêm {additionalBonusScore} điểm, tổng cộng{" "}
+            {baseBonusScore + additionalBonusScore} điểm quy đổi.
           </>
         ) : (
-          <>Sinh viên hoàn thành khóa học {courseFormats.length ? courseFormats.join(" hoặc ") : "được chấp nhận"} từ {minimumDurationHours} giờ nhận {baseBonusScore} điểm quy đổi.</>
+          <>
+            Sinh viên hoàn thành khóa học{" "}
+            {courseFormats.length
+              ? courseFormats.join(" hoặc ")
+              : "được chấp nhận"}{" "}
+            từ {minimumDurationHours} giờ nhận {baseBonusScore} điểm quy đổi.
+          </>
         )}
       </p>
     </section>
@@ -860,8 +918,10 @@ function ConfigurationField({
 }) {
   return (
     <div className="min-w-0 rounded-lg border border-[#e0e3e6] bg-white px-3 py-2.5">
-      <dt className="text-[11px] font-medium leading-4 text-[#747782]">{label}</dt>
-      <dd className="mt-1 break-words text-[13px] font-semibold leading-4 text-[#191c1e]">
+      <dt className="text-[11px] leading-4 font-medium text-[#747782]">
+        {label}
+      </dt>
+      <dd className="mt-1 text-[13px] leading-4 font-semibold break-words text-[#191c1e]">
         {value}
       </dd>
     </div>
@@ -879,7 +939,9 @@ function EditableGpaMinimumField({
 }) {
   return (
     <div className="min-w-0 rounded-lg border border-[#e0e3e6] bg-white px-3 py-2.5">
-      <dt className="text-[11px] font-medium leading-4 text-[#747782]">GPA TỐI THIỂU</dt>
+      <dt className="text-[11px] leading-4 font-medium text-[#747782]">
+        GPA TỐI THIỂU
+      </dt>
       <dd className="mt-1 flex h-8 overflow-hidden rounded-md border border-[#c4c6d2] bg-white focus-within:border-[#002b6b] focus-within:ring-3 focus-within:ring-[#395ca5]/20">
         <input
           aria-label="GPA tối thiểu"
@@ -890,12 +952,16 @@ function EditableGpaMinimumField({
           onChange={(event) =>
             onChange({
               minimumGpa:
-                event.target.value === "" ? Number.NaN : Number(event.target.value),
+                event.target.value === ""
+                  ? Number.NaN
+                  : Number(event.target.value),
             })
           }
           className="min-w-0 flex-1 border-0 bg-transparent px-2 text-[13px] font-semibold outline-none"
         />
-        <span className="flex items-center px-1 text-[13px] font-semibold text-[#434651]">/</span>
+        <span className="flex items-center px-1 text-[13px] font-semibold text-[#434651]">
+          /
+        </span>
         <select
           aria-label="Thang điểm GPA"
           value={scale}
@@ -926,7 +992,9 @@ function EditableConfigurationField({
 }) {
   return (
     <div className="min-w-0 rounded-lg border border-[#e0e3e6] bg-white px-3 py-2.5">
-      <dt className="text-[11px] font-medium leading-4 text-[#747782]">{label}</dt>
+      <dt className="text-[11px] leading-4 font-medium text-[#747782]">
+        {label}
+      </dt>
       <dd className="mt-1">
         <input
           aria-label={label}
@@ -935,7 +1003,11 @@ function EditableConfigurationField({
           step={step}
           value={Number.isFinite(value) ? value : ""}
           onChange={(event) =>
-            onChange(event.target.value === "" ? Number.NaN : Number(event.target.value))
+            onChange(
+              event.target.value === ""
+                ? Number.NaN
+                : Number(event.target.value),
+            )
           }
           className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-[13px] font-semibold outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
         />
@@ -958,14 +1030,20 @@ function StandardDetails({
   const catalogQuery = useQuery(criterionCatalogQueryOptions());
   const catalog = catalogQuery.data ?? [];
   const selectedCategory = catalog.find(
-    (category) => category.code === (draftValue.categoryCode ?? criterion.categoryCode),
+    (category) =>
+      category.code === (draftValue.categoryCode ?? criterion.categoryCode),
   );
   const selectedType = selectedCategory?.criterionTypes.find(
-    (criterionType) => criterionType.code === (draftValue.criterionTypeCode ?? criterion.criterionTypeCode),
+    (criterionType) =>
+      criterionType.code ===
+      (draftValue.criterionTypeCode ?? criterion.criterionTypeCode),
   );
 
   return (
-    <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-6">
+    <section
+      aria-label={`Cấu hình chi tiết ${criterion.name}`}
+      className="space-y-6"
+    >
       <div>
         <h4 className="text-sm font-semibold text-[#191c1e]">
           Giới hạn và cách tổng hợp điểm
@@ -979,7 +1057,9 @@ function StandardDetails({
           <EditableConfigurationField
             label="ĐIỂM KHI KHÔNG KHỚP QUY TẮC"
             value={draftValue.fallbackScore}
-            onChange={(fallbackScore) => onChange({ ...draftValue, fallbackScore })}
+            onChange={(fallbackScore) =>
+              onChange({ ...draftValue, fallbackScore })
+            }
           />
         </dl>
       </div>
@@ -991,16 +1071,18 @@ function StandardDetails({
               Điều kiện quy đổi ({draftValue.rules.length} quy tắc)
             </h4>
             <p className="mt-1 text-[13px] text-[#62656f]">
-              Mỗi quy tắc xác định một giá trị hoặc khoảng dữ liệu và số điểm tương ứng.
+              Mỗi quy tắc xác định một giá trị hoặc khoảng dữ liệu và số điểm
+              tương ứng.
             </p>
           </div>
           <Button
             type="button"
             variant="outline"
             onClick={() => {
-              const lastMetricCode = draftValue.rules.at(-1)?.metricCode
-                ?? selectedType?.metrics[0]?.code
-                ?? "";
+              const lastMetricCode =
+                draftValue.rules.at(-1)?.metricCode ??
+                selectedType?.metrics[0]?.code ??
+                "";
               const metricDefinition = selectedType?.metrics.find(
                 (metric) => metric.code === lastMetricCode,
               );
@@ -1010,12 +1092,13 @@ function StandardDetails({
                   ...draftValue.rules,
                   emptyRule(
                     lastMetricCode,
-                    metricDefinition?.defaultRuleType ?? selectedType?.defaultRuleType,
+                    metricDefinition?.defaultRuleType ??
+                      selectedType?.defaultRuleType,
                   ),
                 ],
               });
             }}
-            className="shrink-0 h-9"
+            className="h-9 shrink-0"
           >
             <Plus aria-hidden="true" className="mr-2 size-4" /> Thêm mức điểm
           </Button>
@@ -1053,7 +1136,6 @@ function StandardDetails({
   );
 }
 
-
 function CompetitionAwardDetails({
   criterion,
   draftValue = null,
@@ -1074,9 +1156,10 @@ function CompetitionAwardDetails({
     { code: "international", label: "Cấp quốc tế" },
   ];
 
-  const currentLevel = levels.find((lvl) => lvl.code === selectedLevel) ?? levels[0];
+  const currentLevel =
+    levels.find((lvl) => lvl.code === selectedLevel) ?? levels[0];
 
-  const currentRules: (ScoringRuleInput & { id?: string })[] = (
+  const currentRules: Array<ScoringRuleInput & { id?: string }> = (
     draftValue ? draftValue.rules : criterion.rules
   ).map((rule, idx) => ({
     id: "id" in rule ? (rule.id as string) : `draft-${idx}`,
@@ -1089,14 +1172,24 @@ function CompetitionAwardDetails({
     categoryValue: rule.categoryValue ?? undefined,
     convertedScore: rule.convertedScore,
   }));
-  const weight = draftValue ? (Number.isFinite(draftValue.weight) ? draftValue.weight : 1) : (Number.isFinite(criterion.weight) ? criterion.weight : 1);
+  const weight = draftValue
+    ? Number.isFinite(draftValue.weight)
+      ? draftValue.weight
+      : 1
+    : Number.isFinite(criterion.weight)
+      ? criterion.weight
+      : 1;
 
   const isEditing = Boolean(draftValue);
 
   const scores = getCompetitionAwardScores(currentRules);
 
-  const handleScoreChange = (levelCode: string, rankId: string, score: number) => {
-    if (!onChange || !draftValue) return;
+  const handleScoreChange = (
+    levelCode: string,
+    rankId: string,
+    score: number,
+  ) => {
+    if (!onChange || !draftValue) {return;}
     const nextScores = {
       ...scores,
       [levelCode]: {
@@ -1108,36 +1201,44 @@ function CompetitionAwardDetails({
   };
 
   const filteredRules = currentRules.filter((rule) => {
-    if (!rule.categoryValue) return false;
+    if (!rule.categoryValue) {return false;}
     const prefix = `${currentLevel.label} -`;
     const suffix = `(${currentLevel.label})`;
     const val = rule.categoryValue.trim().toLowerCase();
-    return val.startsWith(prefix.toLowerCase()) || val.endsWith(suffix.toLowerCase());
+    return (
+      val.startsWith(prefix.toLowerCase()) || val.endsWith(suffix.toLowerCase())
+    );
   });
 
   const prizeRules = filteredRules
     .filter((rule) => {
       const matchingRank = AWARD_RANKS.find(
-        (r) => r.group === "PRIZE" && rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
+        (r) =>
+          r.group === "PRIZE" &&
+          rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
       );
       return !!matchingRank;
     })
     .sort((a, b) => {
-      const rankDiff = getAwardRankIndex(a.categoryValue) - getAwardRankIndex(b.categoryValue);
-      if (rankDiff !== 0) return rankDiff;
+      const rankDiff =
+        getAwardRankIndex(a.categoryValue) - getAwardRankIndex(b.categoryValue);
+      if (rankDiff !== 0) {return rankDiff;}
       return b.convertedScore - a.convertedScore;
     });
 
   const medalRules = filteredRules
     .filter((rule) => {
       const matchingRank = AWARD_RANKS.find(
-        (r) => r.group === "MEDAL" && rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
+        (r) =>
+          r.group === "MEDAL" &&
+          rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
       );
       return !!matchingRank;
     })
     .sort((a, b) => {
-      const rankDiff = getAwardRankIndex(a.categoryValue) - getAwardRankIndex(b.categoryValue);
-      if (rankDiff !== 0) return rankDiff;
+      const rankDiff =
+        getAwardRankIndex(a.categoryValue) - getAwardRankIndex(b.categoryValue);
+      if (rankDiff !== 0) {return rankDiff;}
       return b.convertedScore - a.convertedScore;
     });
 
@@ -1145,14 +1246,20 @@ function CompetitionAwardDetails({
   const medalRanks = AWARD_RANKS.filter((r) => r.group === "MEDAL");
 
   return (
-    <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#cbd5e1]/40 pb-3">
+    <section
+      aria-label={`Cấu hình chi tiết ${criterion.name}`}
+      className="space-y-4"
+    >
+      <div className="flex flex-col gap-4 border-b border-[#cbd5e1]/40 pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h4 className="text-sm font-semibold text-[#191c1e] flex items-center gap-2">
+          <h4 className="flex items-center gap-2 text-sm font-semibold text-[#191c1e]">
             <Trophy className="size-4 text-amber-500" />
             Quy định điểm giải thưởng — {currentLevel.label}
           </h4>
-          <p className="text-xs text-[#747782] mt-0.5">Chọn cấp cuộc thi bên phải để xem hoặc chỉnh sửa chi tiết điểm quy đổi.</p>
+          <p className="mt-0.5 text-xs text-[#747782]">
+            Chọn cấp cuộc thi bên phải để xem hoặc chỉnh sửa chi tiết điểm quy
+            đổi.
+          </p>
         </div>
         <div className="w-full sm:w-60">
           <select
@@ -1162,11 +1269,14 @@ function CompetitionAwardDetails({
           >
             {levels.map((lvl) => {
               const count = currentRules.filter((rule) => {
-                if (!rule.categoryValue) return false;
+                if (!rule.categoryValue) {return false;}
                 const prefix = `${lvl.label} -`;
                 const suffix = `(${lvl.label})`;
                 const val = rule.categoryValue.trim().toLowerCase();
-                return val.startsWith(prefix.toLowerCase()) || val.endsWith(suffix.toLowerCase());
+                return (
+                  val.startsWith(prefix.toLowerCase()) ||
+                  val.endsWith(suffix.toLowerCase())
+                );
               }).length;
               return (
                 <option key={lvl.code} value={lvl.code}>
@@ -1178,20 +1288,26 @@ function CompetitionAwardDetails({
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 bg-[#f8fafc] border border-[#cbd5e1] rounded-xl p-4 shadow-sm">
+      <div className="grid gap-4 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] p-4 shadow-sm md:grid-cols-2">
         {/* Cột Giải thưởng */}
         <div className="space-y-3">
-          <h5 className="text-xs font-bold text-[#2563eb] uppercase tracking-wide border-b border-[#e2e8f0] pb-1.5 flex items-center gap-1.5">
+          <h5 className="flex items-center gap-1.5 border-b border-[#e2e8f0] pb-1.5 text-xs font-bold tracking-wide text-[#2563eb] uppercase">
             <Award className="size-4" />
             Giải thưởng {isEditing ? "" : `(${prizeRules.length})`}
           </h5>
           {isEditing ? (
             <div className="grid gap-2">
               {prizeRanks.map((rank) => {
-                const scoreVal = scores[currentLevel.code]?.[rank.id] ?? Number.NaN;
+                const scoreVal =
+                  scores[currentLevel.code]?.[rank.id] ?? Number.NaN;
                 return (
-                  <div key={rank.id} className="flex justify-between items-center rounded-lg bg-white px-3 py-2 border border-[#cbd5e1] text-xs shadow-sm min-h-12">
-                    <span className="font-medium text-[#334155]">{rank.label}</span>
+                  <div
+                    key={rank.id}
+                    className="flex min-h-12 items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs shadow-sm"
+                  >
+                    <span className="font-medium text-[#334155]">
+                      {rank.label}
+                    </span>
                     <div className="flex items-center gap-2">
                       <input
                         aria-label={rank.label}
@@ -1199,7 +1315,10 @@ function CompetitionAwardDetails({
                         min="0"
                         value={Number.isFinite(scoreVal) ? scoreVal : ""}
                         onChange={(e) => {
-                          const val = e.target.value === "" ? Number.NaN : Number(e.target.value);
+                          const val =
+                            e.target.value === ""
+                              ? Number.NaN
+                              : Number(e.target.value);
                           handleScoreChange(currentLevel.code, rank.id, val);
                         }}
                         className="h-8 w-20 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-semibold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]"
@@ -1207,7 +1326,7 @@ function CompetitionAwardDetails({
                       />
                       <span className="font-semibold text-[#002b6b]">đ</span>
                       {Number.isFinite(scoreVal) && Number.isFinite(weight) ? (
-                        <span className="text-[10px] font-normal text-[#64748b] shrink-0">
+                        <span className="shrink-0 text-[10px] font-normal text-[#64748b]">
                           (×{weight} = {scoreVal * weight}đ)
                         </span>
                       ) : null}
@@ -1219,34 +1338,50 @@ function CompetitionAwardDetails({
           ) : prizeRules.length > 0 ? (
             <div className="grid gap-2">
               {prizeRules.map((rule, idx) => (
-                <div key={rule.id ?? idx} className="flex justify-between items-center rounded-lg bg-white px-3 py-2 border border-[#cbd5e1] text-xs shadow-sm">
+                <div
+                  key={rule.id ?? idx}
+                  className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs shadow-sm"
+                >
                   <span className="font-medium text-[#334155]">
-                    {rule.categoryValue?.includes(" - ") ? rule.categoryValue.split(" - ")[1] : rule.categoryValue}
+                    {rule.categoryValue?.includes(" - ")
+                      ? rule.categoryValue.split(" - ")[1]
+                      : rule.categoryValue}
                   </span>
-                  <span className="font-bold text-[#002b6b] shrink-0 ml-2">
-                    {rule.convertedScore}đ <span className="text-[10px] font-normal text-[#64748b]">(×{weight} = {rule.convertedScore * weight}đ)</span>
+                  <span className="ml-2 shrink-0 font-bold text-[#002b6b]">
+                    {rule.convertedScore}đ{" "}
+                    <span className="text-[10px] font-normal text-[#64748b]">
+                      (×{weight} = {rule.convertedScore * weight}đ)
+                    </span>
                   </span>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-xs text-[#94a3b8] italic pl-1">Chưa có giải thưởng nào được cấu hình cho cấp này.</p>
+            <p className="pl-1 text-xs text-[#94a3b8] italic">
+              Chưa có giải thưởng nào được cấu hình cho cấp này.
+            </p>
           )}
         </div>
 
         {/* Cột Huy chương */}
         <div className="space-y-3">
-          <h5 className="text-xs font-bold text-[#d97706] uppercase tracking-wide border-b border-[#e2e8f0] pb-1.5 flex items-center gap-1.5">
+          <h5 className="flex items-center gap-1.5 border-b border-[#e2e8f0] pb-1.5 text-xs font-bold tracking-wide text-[#d97706] uppercase">
             <Medal className="size-4" />
             Huy chương {isEditing ? "" : `(${medalRules.length})`}
           </h5>
           {isEditing ? (
             <div className="grid gap-2">
               {medalRanks.map((rank) => {
-                const scoreVal = scores[currentLevel.code]?.[rank.id] ?? Number.NaN;
+                const scoreVal =
+                  scores[currentLevel.code]?.[rank.id] ?? Number.NaN;
                 return (
-                  <div key={rank.id} className="flex justify-between items-center rounded-lg bg-white px-3 py-2 border border-[#cbd5e1] text-xs shadow-sm min-h-12">
-                    <span className="font-medium text-[#334155]">{rank.label}</span>
+                  <div
+                    key={rank.id}
+                    className="flex min-h-12 items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs shadow-sm"
+                  >
+                    <span className="font-medium text-[#334155]">
+                      {rank.label}
+                    </span>
                     <div className="flex items-center gap-2">
                       <input
                         aria-label={rank.label}
@@ -1254,7 +1389,10 @@ function CompetitionAwardDetails({
                         min="0"
                         value={Number.isFinite(scoreVal) ? scoreVal : ""}
                         onChange={(e) => {
-                          const val = e.target.value === "" ? Number.NaN : Number(e.target.value);
+                          const val =
+                            e.target.value === ""
+                              ? Number.NaN
+                              : Number(e.target.value);
                           handleScoreChange(currentLevel.code, rank.id, val);
                         }}
                         className="h-8 w-20 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-semibold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]"
@@ -1262,7 +1400,7 @@ function CompetitionAwardDetails({
                       />
                       <span className="font-semibold text-[#002b6b]">đ</span>
                       {Number.isFinite(scoreVal) && Number.isFinite(weight) ? (
-                        <span className="text-[10px] font-normal text-[#64748b] shrink-0">
+                        <span className="shrink-0 text-[10px] font-normal text-[#64748b]">
                           (×{weight} = {scoreVal * weight}đ)
                         </span>
                       ) : null}
@@ -1274,23 +1412,35 @@ function CompetitionAwardDetails({
           ) : medalRules.length > 0 ? (
             <div className="grid gap-2">
               {medalRules.map((rule, idx) => (
-                <div key={rule.id ?? idx} className="flex justify-between items-center rounded-lg bg-white px-3 py-2 border border-[#cbd5e1] text-xs shadow-sm">
+                <div
+                  key={rule.id ?? idx}
+                  className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs shadow-sm"
+                >
                   <span className="font-medium text-[#334155]">
-                    {rule.categoryValue?.includes(" - ") ? rule.categoryValue.split(" - ")[1] : rule.categoryValue}
+                    {rule.categoryValue?.includes(" - ")
+                      ? rule.categoryValue.split(" - ")[1]
+                      : rule.categoryValue}
                   </span>
-                  <span className="font-bold text-[#002b6b] shrink-0 ml-2">
-                    {rule.convertedScore}đ <span className="text-[10px] font-normal text-[#64748b]">(×{weight} = {rule.convertedScore * weight}đ)</span>
+                  <span className="ml-2 shrink-0 font-bold text-[#002b6b]">
+                    {rule.convertedScore}đ{" "}
+                    <span className="text-[10px] font-normal text-[#64748b]">
+                      (×{weight} = {rule.convertedScore * weight}đ)
+                    </span>
                   </span>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-xs text-[#94a3b8] italic pl-1">Chưa có huy chương nào được cấu hình cho cấp này.</p>
+            <p className="pl-1 text-xs text-[#94a3b8] italic">
+              Chưa có huy chương nào được cấu hình cho cấp này.
+            </p>
           )}
         </div>
       </div>
       {inlineError ? (
-        <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">{inlineError}</p>
+        <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">
+          {inlineError}
+        </p>
       ) : null}
     </section>
   );
@@ -1314,7 +1464,7 @@ function ExtracurricularActivityDetails({
   const scores = getExtracurricularScores(currentRules as any[]);
 
   const handleToggleActivity = (activityId: string, checked: boolean) => {
-    if (!onChange || !draftValue) return;
+    if (!onChange || !draftValue) {return;}
     const nextScores = { ...scores };
     if (checked) {
       nextScores[activityId] = scores[activityId] ?? 5;
@@ -1324,37 +1474,41 @@ function ExtracurricularActivityDetails({
 
     let newSum = 0;
     Object.values(nextScores).forEach((val) => {
-      if (Number.isFinite(val)) newSum += val;
+      if (Number.isFinite(val)) {newSum += val;}
     });
 
-    onChange(withExtracurricularConfig(draftValue, nextScores, draftValue.maxScore));
+    onChange(
+      withExtracurricularConfig(draftValue, nextScores, draftValue.maxScore),
+    );
   };
 
   const handleScoreChange = (activityId: string, score: number) => {
-    if (!onChange || !draftValue) return;
+    if (!onChange || !draftValue) {return;}
     const nextScores = {
       ...scores,
       [activityId]: score,
     };
-    onChange(withExtracurricularConfig(draftValue, nextScores, draftValue.maxScore));
+    onChange(
+      withExtracurricularConfig(draftValue, nextScores, draftValue.maxScore),
+    );
   };
 
   const handleMaxScoreChange = (val: number) => {
-    if (!onChange || !draftValue) return;
+    if (!onChange || !draftValue) {return;}
     onChange(withExtracurricularConfig(draftValue, scores, val));
   };
 
   let currentSum = 0;
   Object.values(scores).forEach((val) => {
-    if (Number.isFinite(val)) currentSum += val;
+    if (Number.isFinite(val)) {currentSum += val;}
   });
 
   const isAllSelected = EXTRACURRICULAR_ACTIVITIES.every(
-    (activity) => scores[activity.id] !== undefined
+    (activity) => scores[activity.id] !== undefined,
   );
 
   const handleSelectAll = () => {
-    if (!onChange || !draftValue) return;
+    if (!onChange || !draftValue) {return;}
     const nextScores: Record<string, number> = {};
     if (!isAllSelected) {
       EXTRACURRICULAR_ACTIVITIES.forEach((activity) => {
@@ -1364,21 +1518,23 @@ function ExtracurricularActivityDetails({
 
     let newSum = 0;
     Object.values(nextScores).forEach((val) => {
-      if (Number.isFinite(val)) newSum += val;
+      if (Number.isFinite(val)) {newSum += val;}
     });
 
-    onChange(withExtracurricularConfig(draftValue, nextScores, draftValue.maxScore));
+    onChange(
+      withExtracurricularConfig(draftValue, nextScores, draftValue.maxScore),
+    );
   };
 
   return (
     <section aria-label="Chi tiết cấu hình ngoại khóa" className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#cbd5e1]/40 pb-3">
+      <div className="flex flex-col gap-4 border-b border-[#cbd5e1]/40 pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h4 className="text-sm font-semibold text-[#191c1e] flex items-center gap-2">
+          <h4 className="flex items-center gap-2 text-sm font-semibold text-[#191c1e]">
             <Activity className="size-4 text-emerald-500" />
             Quy định hoạt động ngoại khóa
           </h4>
-          <p className="text-xs text-[#747782] mt-0.5">
+          <p className="mt-0.5 text-xs text-[#747782]">
             {isEditing
               ? "Tick chọn các hoạt động ngoại khóa được chấp nhận và nhập điểm."
               : "Danh sách hoạt động ngoại khóa được tính điểm quy đổi."}
@@ -1388,7 +1544,7 @@ function ExtracurricularActivityDetails({
           <button
             type="button"
             onClick={handleSelectAll}
-            className="text-[11px] font-semibold text-[#395ca5] hover:text-[#002b6b] px-2.5 py-1.5 rounded-lg bg-[#f0f4fc] hover:bg-[#e1ecfa] transition-colors shrink-0 self-start sm:self-center"
+            className="shrink-0 self-start rounded-lg bg-[#f0f4fc] px-2.5 py-1.5 text-[11px] font-semibold text-[#395ca5] transition-colors hover:bg-[#e1ecfa] hover:text-[#002b6b] sm:self-center"
           >
             {isAllSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}
           </button>
@@ -1401,18 +1557,20 @@ function ExtracurricularActivityDetails({
           const scoreVal = scores[activity.id] ?? Number.NaN;
           const Icon = activity.icon;
 
-          if (!isEditing && !isChecked) return null;
+          if (!isEditing && !isChecked) {return null;}
 
           return (
             <div
               key={activity.id}
-              className={`flex justify-between items-center rounded-lg bg-white px-3 py-2.5 border text-xs shadow-xs min-h-12 ${
+              className={`flex min-h-12 items-center justify-between rounded-lg border bg-white px-3 py-2.5 text-xs shadow-xs ${
                 isChecked ? "border-[#cbd5e1]" : "border-[#e2e8f0] opacity-60"
               }`}
             >
               <div
                 className={`flex items-center gap-2.5 ${isEditing ? "cursor-pointer select-none" : ""}`}
-                onClick={() => isEditing && handleToggleActivity(activity.id, !isChecked)}
+                onClick={() =>
+                  isEditing && handleToggleActivity(activity.id, !isChecked)
+                }
               >
                 {isEditing && (
                   <div className="shrink-0">
@@ -1423,17 +1581,23 @@ function ExtracurricularActivityDetails({
                     )}
                   </div>
                 )}
-                <div className={`p-1.5 rounded-md ${isChecked ? "bg-[#f4f7ff] text-[#395ca5]" : "bg-[#f8fafc] text-[#64748b]"}`}>
+                <div
+                  className={`rounded-md p-1.5 ${isChecked ? "bg-[#f4f7ff] text-[#395ca5]" : "bg-[#f8fafc] text-[#64748b]"}`}
+                >
                   <Icon className="size-4" />
                 </div>
                 <div>
-                  <span className="font-semibold text-[#334155] block">{activity.label}</span>
-                  <span className="text-[10px] text-[#64748b]">{activity.description}</span>
+                  <span className="block font-semibold text-[#334155]">
+                    {activity.label}
+                  </span>
+                  <span className="text-[10px] text-[#64748b]">
+                    {activity.description}
+                  </span>
                 </div>
               </div>
 
               {isChecked && (
-                <div className="flex items-center gap-2 shrink-0 ml-4">
+                <div className="ml-4 flex shrink-0 items-center gap-2">
                   {isEditing ? (
                     <>
                       <input
@@ -1442,7 +1606,10 @@ function ExtracurricularActivityDetails({
                         min="0"
                         value={Number.isFinite(scoreVal) ? scoreVal : ""}
                         onChange={(e) => {
-                          const val = e.target.value === "" ? Number.NaN : Number(e.target.value);
+                          const val =
+                            e.target.value === ""
+                              ? Number.NaN
+                              : Number(e.target.value);
                           handleScoreChange(activity.id, val);
                         }}
                         className="h-8 w-20 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-semibold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]"
@@ -1451,7 +1618,7 @@ function ExtracurricularActivityDetails({
                       <span className="font-semibold text-[#002b6b]">đ</span>
                     </>
                   ) : (
-                    <span className="font-bold text-[#002b6b] shrink-0">
+                    <span className="shrink-0 font-bold text-[#002b6b]">
                       {scoreVal}đ
                     </span>
                   )}
@@ -1467,23 +1634,34 @@ function ExtracurricularActivityDetails({
         })}
 
         {!isEditing && currentSum === 0 && (
-          <p className="text-xs text-[#94a3b8] italic pl-1">Chưa có hoạt động ngoại khóa nào được cấu hình.</p>
+          <p className="pl-1 text-xs text-[#94a3b8] italic">
+            Chưa có hoạt động ngoại khóa nào được cấu hình.
+          </p>
         )}
       </div>
 
-      <div className="bg-[#f8fafc] border border-[#cbd5e1] rounded-xl p-4 mt-2">
+      <div className="mt-2 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] p-4">
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <span className="text-[10px] font-bold text-[#64748b] uppercase tracking-wide">Điểm tối đa quy đổi</span>
+            <span className="text-[10px] font-bold tracking-wide text-[#64748b] uppercase">
+              Điểm tối đa quy đổi
+            </span>
             {isEditing ? (
               <div className="mt-1 flex items-center gap-2">
                 <input
                   aria-label="Điểm tối đa"
                   type="number"
                   min="0"
-                  value={Number.isFinite(draftValue.maxScore) ? draftValue.maxScore : ""}
+                  value={
+                    Number.isFinite(draftValue.maxScore)
+                      ? draftValue.maxScore
+                      : ""
+                  }
                   onChange={(e) => {
-                    const val = e.target.value === "" ? Number.NaN : Number(e.target.value);
+                    const val =
+                      e.target.value === ""
+                        ? Number.NaN
+                        : Number(e.target.value);
                     handleMaxScoreChange(val);
                   }}
                   className="h-8 w-24 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-semibold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]"
@@ -1492,16 +1670,24 @@ function ExtracurricularActivityDetails({
                 <span className="text-xs font-semibold text-[#002b6b]">đ</span>
               </div>
             ) : (
-              <span className="block text-sm font-semibold text-[#002b6b] mt-1">{criterion.maxScore}đ</span>
+              <span className="mt-1 block text-sm font-semibold text-[#002b6b]">
+                {criterion.maxScore}đ
+              </span>
             )}
           </div>
           <div>
-            <span className="text-[10px] font-bold text-[#64748b] uppercase tracking-wide">Hệ số trọng số</span>
-            <span className="block text-sm font-semibold text-[#334155] mt-1">{weight}</span>
+            <span className="text-[10px] font-bold tracking-wide text-[#64748b] uppercase">
+              Hệ số trọng số
+            </span>
+            <span className="mt-1 block text-sm font-semibold text-[#334155]">
+              {weight}
+            </span>
           </div>
           <div>
-            <span className="text-[10px] font-bold text-[#64748b] uppercase tracking-wide">Tổng điểm tối đa sau trọng số</span>
-            <span className="block text-sm font-bold text-[#002b6b] mt-1">
+            <span className="text-[10px] font-bold tracking-wide text-[#64748b] uppercase">
+              Tổng điểm tối đa sau trọng số
+            </span>
+            <span className="mt-1 block text-sm font-bold text-[#002b6b]">
               {(isEditing ? draftValue.maxScore : criterion.maxScore) * weight}đ
             </span>
           </div>
@@ -1509,7 +1695,9 @@ function ExtracurricularActivityDetails({
       </div>
 
       {inlineError ? (
-        <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">{inlineError}</p>
+        <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">
+          {inlineError}
+        </p>
       ) : null}
     </section>
   );
@@ -1533,26 +1721,37 @@ function ScientificPublicationDetails({
   const baseRows = getPublicationBaseRows(rules as any[]);
   const authorRoleRows = getPublicationAuthorRoleRows(rules as any[]);
 
-  const maxBase = Math.max(0, ...baseRows.map((r) => (Number.isFinite(r.score) ? r.score : 0)));
-  const maxRole = Math.max(0, ...authorRoleRows.map((r) => (Number.isFinite(r.score) ? r.score : 0)));
+  const maxBase = Math.max(
+    0,
+    ...baseRows.map((r) => (Number.isFinite(r.score) ? r.score : 0)),
+  );
+  const maxRole = Math.max(
+    0,
+    ...authorRoleRows.map((r) => (Number.isFinite(r.score) ? r.score : 0)),
+  );
   const calculatedMax = maxBase + maxRole;
   const publicationTypeListId = useId();
   const publicationStatusListId = useId();
   const authorRoleListId = useId();
 
   const updateBaseRows = (nextRows: BaseScoreRow[]) => {
-    if (!draftValue) return;
-    onChange(withScientificPublicationConfig(draftValue, nextRows, authorRoleRows));
+    if (!draftValue) {return;}
+    onChange(
+      withScientificPublicationConfig(draftValue, nextRows, authorRoleRows),
+    );
   };
 
   const updateAuthorRoleRows = (nextRows: AuthorRoleRow[]) => {
-    if (!draftValue) return;
+    if (!draftValue) {return;}
     onChange(withScientificPublicationConfig(draftValue, baseRows, nextRows));
   };
 
   if (isEditing && draftValue) {
     return (
-      <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
+      <section
+        aria-label={`Cấu hình chi tiết ${criterion.name}`}
+        className="space-y-4"
+      >
         <datalist id={publicationTypeListId}>
           {PUBLICATION_TYPE_SUGGESTIONS.map((suggestion) => (
             <option key={suggestion} value={suggestion} />
@@ -1571,35 +1770,48 @@ function ScientificPublicationDetails({
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-4 py-2 text-xs text-[#475569]">
           <div className="flex items-center gap-1.5">
-            <span className="font-medium text-[#64748b]">Điểm quy đổi tối đa:</span>
+            <span className="font-medium text-[#64748b]">
+              Điểm quy đổi tối đa:
+            </span>
             <strong className="text-[#0f172a]">{calculatedMax} điểm</strong>
           </div>
-          <div className="hidden sm:block h-3 w-px bg-slate-300" />
+          <div className="hidden h-3 w-px bg-slate-300 sm:block" />
           <div className="flex items-center gap-1.5">
             <span className="font-medium text-[#64748b]">Hệ số trọng số:</span>
             <strong className="text-[#0f172a]">{weight || 1}</strong>
           </div>
-          <div className="hidden sm:block h-3 w-px bg-slate-300" />
+          <div className="hidden h-3 w-px bg-slate-300 sm:block" />
           <div className="flex items-center gap-1.5">
-            <span className="font-medium text-[#64748b]">Điểm khi không khớp:</span>
+            <span className="font-medium text-[#64748b]">
+              Điểm khi không khớp:
+            </span>
             <strong className="text-[#0f172a]">0 điểm</strong>
           </div>
         </div>
 
         <div className="space-y-3 rounded-xl border border-[#cbd5e1] bg-white p-4 shadow-xs">
           <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2">
-            <h5 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#002b6b]">
+            <h5 className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#002b6b] uppercase">
               <BookOpen className="size-4 text-[#002b6b]" />
-              A. Điểm cơ bản theo loại & trạng thái công bố ({baseRows.length} quy tắc)
+              A. Điểm cơ bản theo loại & trạng thái công bố ({
+                baseRows.length
+              }{" "}
+              quy tắc)
             </h5>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => updateBaseRows([
-                ...baseRows,
-                { publicationType: "", publicationStatus: "", score: Number.NaN },
-              ])}
+              onClick={() =>
+                updateBaseRows([
+                  ...baseRows,
+                  {
+                    publicationType: "",
+                    publicationStatus: "",
+                    score: Number.NaN,
+                  },
+                ])
+              }
             >
               <Plus aria-hidden="true" className="size-4" />
               Thêm mức điểm
@@ -1607,7 +1819,7 @@ function ScientificPublicationDetails({
           </div>
 
           {baseRows.length === 0 ? (
-            <p className="py-3 text-center text-xs italic text-[#94a3b8]">
+            <p className="py-3 text-center text-xs text-[#94a3b8] italic">
               Chưa có quy tắc điểm cơ bản nào.
             </p>
           ) : (
@@ -1618,22 +1830,36 @@ function ScientificPublicationDetails({
                     <th className="px-3 py-2.5">Loại công bố</th>
                     <th className="px-3 py-2.5">Trạng thái công bố</th>
                     <th className="px-3 py-2.5 text-right">Điểm cơ bản</th>
-                    <th className="w-12 px-2 py-2.5"><span className="sr-only">Thao tác</span></th>
+                    <th className="w-12 px-2 py-2.5">
+                      <span className="sr-only">Thao tác</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#f1f5f9]">
                   {baseRows.map((row, index) => (
-                    <tr key={index} className="align-top transition-colors hover:bg-[#f8fafc]/50">
+                    <tr
+                      key={index}
+                      className="align-top transition-colors hover:bg-[#f8fafc]/50"
+                    >
                       <td className="px-3 py-2.5">
                         <input
                           aria-label={`Loại công bố quy tắc ${index + 1}`}
                           list={publicationTypeListId}
                           value={row.publicationType}
-                          onChange={(event) => updateBaseRows(baseRows.map((item, rowIndex) =>
-                            rowIndex === index ? { ...item, publicationType: event.target.value } : item,
-                          ))}
+                          onChange={(event) =>
+                            updateBaseRows(
+                              baseRows.map((item, rowIndex) =>
+                                rowIndex === index
+                                  ? {
+                                      ...item,
+                                      publicationType: event.target.value,
+                                    }
+                                  : item,
+                              ),
+                            )
+                          }
                           placeholder="Nhập hoặc chọn loại công bố"
-                          className="h-9 min-w-56 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-medium text-[#1e293b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                          className="h-9 w-full min-w-56 rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-medium text-[#1e293b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                         />
                       </td>
                       <td className="px-3 py-2.5">
@@ -1641,11 +1867,20 @@ function ScientificPublicationDetails({
                           aria-label={`Trạng thái công bố quy tắc ${index + 1}`}
                           list={publicationStatusListId}
                           value={row.publicationStatus}
-                          onChange={(event) => updateBaseRows(baseRows.map((item, rowIndex) =>
-                            rowIndex === index ? { ...item, publicationStatus: event.target.value } : item,
-                          ))}
+                          onChange={(event) =>
+                            updateBaseRows(
+                              baseRows.map((item, rowIndex) =>
+                                rowIndex === index
+                                  ? {
+                                      ...item,
+                                      publicationStatus: event.target.value,
+                                    }
+                                  : item,
+                              ),
+                            )
+                          }
                           placeholder="Nhập hoặc chọn trạng thái"
-                          className="h-9 min-w-48 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-medium text-[#3538cd] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                          className="h-9 w-full min-w-48 rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-medium text-[#3538cd] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                         />
                       </td>
                       <td className="px-3 py-2.5 text-right">
@@ -1655,12 +1890,21 @@ function ScientificPublicationDetails({
                           min="0"
                           step="any"
                           value={Number.isFinite(row.score) ? row.score : ""}
-                          onChange={(event) => updateBaseRows(baseRows.map((item, rowIndex) => ({
-                            ...item,
-                            ...(rowIndex === index
-                              ? { score: event.target.value === "" ? Number.NaN : Number(event.target.value) }
-                              : {}),
-                          })))}
+                          onChange={(event) =>
+                            updateBaseRows(
+                              baseRows.map((item, rowIndex) => ({
+                                ...item,
+                                ...(rowIndex === index
+                                  ? {
+                                      score:
+                                        event.target.value === ""
+                                          ? Number.NaN
+                                          : Number(event.target.value),
+                                    }
+                                  : {}),
+                              })),
+                            )
+                          }
                           placeholder="0"
                           className="h-9 w-20 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-bold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                         />
@@ -1669,7 +1913,13 @@ function ScientificPublicationDetails({
                         <button
                           type="button"
                           aria-label={`Xóa mức công bố ${index + 1}`}
-                          onClick={() => updateBaseRows(baseRows.filter((_, rowIndex) => rowIndex !== index))}
+                          onClick={() =>
+                            updateBaseRows(
+                              baseRows.filter(
+                                (_, rowIndex) => rowIndex !== index,
+                              ),
+                            )
+                          }
                           className="rounded-md p-1.5 text-[#dc2626] transition-colors hover:bg-red-50 hover:text-[#b91c1c]"
                         >
                           <Trash2 aria-hidden="true" className="size-4" />
@@ -1685,18 +1935,21 @@ function ScientificPublicationDetails({
 
         <div className="space-y-3 rounded-xl border border-[#cbd5e1] bg-white p-4 shadow-xs">
           <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2">
-            <h5 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#002b6b]">
+            <h5 className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#002b6b] uppercase">
               <Users className="size-4 text-[#002b6b]" />
-              B. Điểm cộng theo vai trò tác giả ({authorRoleRows.length} quy tắc)
+              B. Điểm cộng theo vai trò tác giả ({authorRoleRows.length} quy
+              tắc)
             </h5>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => updateAuthorRoleRows([
-                ...authorRoleRows,
-                { authorRole: "", score: Number.NaN },
-              ])}
+              onClick={() =>
+                updateAuthorRoleRows([
+                  ...authorRoleRows,
+                  { authorRole: "", score: Number.NaN },
+                ])
+              }
             >
               <Plus aria-hidden="true" className="size-4" />
               Thêm mức điểm
@@ -1704,7 +1957,7 @@ function ScientificPublicationDetails({
           </div>
 
           {authorRoleRows.length === 0 ? (
-            <p className="py-3 text-center text-xs italic text-[#94a3b8]">
+            <p className="py-3 text-center text-xs text-[#94a3b8] italic">
               Chưa có quy tắc điểm cộng vai trò tác giả nào.
             </p>
           ) : (
@@ -1714,22 +1967,33 @@ function ScientificPublicationDetails({
                   <tr>
                     <th className="px-3 py-2.5">Vai trò tác giả</th>
                     <th className="px-3 py-2.5 text-right">Điểm cộng thêm</th>
-                    <th className="w-12 px-2 py-2.5"><span className="sr-only">Thao tác</span></th>
+                    <th className="w-12 px-2 py-2.5">
+                      <span className="sr-only">Thao tác</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#f1f5f9]">
                   {authorRoleRows.map((row, index) => (
-                    <tr key={index} className="align-top transition-colors hover:bg-[#f8fafc]/50">
+                    <tr
+                      key={index}
+                      className="align-top transition-colors hover:bg-[#f8fafc]/50"
+                    >
                       <td className="px-3 py-2.5">
                         <input
                           aria-label={`Vai trò tác giả quy tắc ${index + 1}`}
                           list={authorRoleListId}
                           value={row.authorRole}
-                          onChange={(event) => updateAuthorRoleRows(authorRoleRows.map((item, rowIndex) =>
-                            rowIndex === index ? { ...item, authorRole: event.target.value } : item,
-                          ))}
+                          onChange={(event) =>
+                            updateAuthorRoleRows(
+                              authorRoleRows.map((item, rowIndex) =>
+                                rowIndex === index
+                                  ? { ...item, authorRole: event.target.value }
+                                  : item,
+                              ),
+                            )
+                          }
                           placeholder="Nhập hoặc chọn vai trò tác giả"
-                          className="h-9 min-w-72 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-medium text-[#1e293b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                          className="h-9 w-full min-w-72 rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-medium text-[#1e293b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                         />
                       </td>
                       <td className="px-3 py-2.5 text-right">
@@ -1739,12 +2003,21 @@ function ScientificPublicationDetails({
                           min="0"
                           step="any"
                           value={Number.isFinite(row.score) ? row.score : ""}
-                          onChange={(event) => updateAuthorRoleRows(authorRoleRows.map((item, rowIndex) => ({
-                            ...item,
-                            ...(rowIndex === index
-                              ? { score: event.target.value === "" ? Number.NaN : Number(event.target.value) }
-                              : {}),
-                          })))}
+                          onChange={(event) =>
+                            updateAuthorRoleRows(
+                              authorRoleRows.map((item, rowIndex) => ({
+                                ...item,
+                                ...(rowIndex === index
+                                  ? {
+                                      score:
+                                        event.target.value === ""
+                                          ? Number.NaN
+                                          : Number(event.target.value),
+                                    }
+                                  : {}),
+                              })),
+                            )
+                          }
                           placeholder="0"
                           className="h-9 w-20 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-bold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                         />
@@ -1753,7 +2026,13 @@ function ScientificPublicationDetails({
                         <button
                           type="button"
                           aria-label={`Xóa vai trò tác giả ${index + 1}`}
-                          onClick={() => updateAuthorRoleRows(authorRoleRows.filter((_, rowIndex) => rowIndex !== index))}
+                          onClick={() =>
+                            updateAuthorRoleRows(
+                              authorRoleRows.filter(
+                                (_, rowIndex) => rowIndex !== index,
+                              ),
+                            )
+                          }
                           className="rounded-md p-1.5 text-[#dc2626] transition-colors hover:bg-red-50 hover:text-[#b91c1c]"
                         >
                           <Trash2 aria-hidden="true" className="size-4" />
@@ -1768,56 +2047,70 @@ function ScientificPublicationDetails({
         </div>
 
         <p className="text-xs text-[#64748b]">
-          Chỉnh sửa trực tiếp các ô trong bảng, sau đó bấm “Lưu” để áp dụng thay đổi.
+          Chỉnh sửa trực tiếp các ô trong bảng, sau đó bấm “Lưu” để áp dụng thay
+          đổi.
         </p>
 
         {inlineError ? (
-          <p role="alert" className="text-[13px] text-[#ba1a1a]">{inlineError}</p>
+          <p role="alert" className="text-[13px] text-[#ba1a1a]">
+            {inlineError}
+          </p>
         ) : null}
       </section>
     );
   }
 
   return (
-    <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
-
-
+    <section
+      aria-label={`Cấu hình chi tiết ${criterion.name}`}
+      className="space-y-4"
+    >
       {/* A. Điểm cơ bản theo loại & trạng thái công bố */}
-      <div className="rounded-xl border border-[#cbd5e1] bg-white p-4 space-y-3 shadow-xs">
+      <div className="space-y-3 rounded-xl border border-[#cbd5e1] bg-white p-4 shadow-xs">
         <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2">
-          <h5 className="text-xs font-bold text-[#002b6b] uppercase tracking-wide flex items-center gap-1.5">
+          <h5 className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#002b6b] uppercase">
             <BookOpen className="size-4 text-[#002b6b]" />
-            A. Điểm cơ bản theo loại & trạng thái công bố ({baseRows.length} quy tắc)
+            A. Điểm cơ bản theo loại & trạng thái công bố ({baseRows.length} quy
+            tắc)
           </h5>
         </div>
 
         {baseRows.length === 0 ? (
-          <p className="text-xs text-[#94a3b8] italic">Chưa có quy tắc điểm cơ bản nào được cấu hình.</p>
+          <p className="text-xs text-[#94a3b8] italic">
+            Chưa có quy tắc điểm cơ bản nào được cấu hình.
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#f8fafc] text-[#475467] font-semibold border-b border-[#e2e8f0]">
+              <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] font-semibold text-[#475467]">
                 <tr>
-                  <th className="py-2.5 px-3">Loại công bố</th>
-                  <th className="py-2.5 px-3">Trạng thái công bố</th>
-                  <th className="py-2.5 px-3 text-right">Điểm cơ bản</th>
+                  <th className="px-3 py-2.5">Loại công bố</th>
+                  <th className="px-3 py-2.5">Trạng thái công bố</th>
+                  <th className="px-3 py-2.5 text-right">Điểm cơ bản</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f1f5f9]">
                 {baseRows.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-[#f8fafc] transition-colors">
-                    <td className="py-2.5 px-3 font-medium text-[#1e293b]">
-                      {row.publicationType || <span className="italic text-gray-400">(Trống)</span>}
+                  <tr
+                    key={idx}
+                    className="transition-colors hover:bg-[#f8fafc]"
+                  >
+                    <td className="px-3 py-2.5 font-medium text-[#1e293b]">
+                      {row.publicationType || (
+                        <span className="text-gray-400 italic">(Trống)</span>
+                      )}
                     </td>
-                    <td className="py-2.5 px-3">
-                      <span className="inline-flex items-center rounded-md bg-[#eef2ff] px-2.5 py-0.5 text-[11px] font-medium text-[#3538cd] border border-[#c7d2fe]">
-                        {row.publicationStatus || <span className="italic text-gray-400">(Trống)</span>}
+                    <td className="px-3 py-2.5">
+                      <span className="inline-flex items-center rounded-md border border-[#c7d2fe] bg-[#eef2ff] px-2.5 py-0.5 text-[11px] font-medium text-[#3538cd]">
+                        {row.publicationStatus || (
+                          <span className="text-gray-400 italic">(Trống)</span>
+                        )}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-right font-bold text-[#002b6b]">
+                    <td className="px-3 py-2.5 text-right font-bold text-[#002b6b]">
                       {row.score ?? 0}đ
                       {Number.isFinite(weight) && weight !== 1 ? (
-                        <span className="text-[10px] font-normal text-[#64748b] ml-1">
+                        <span className="ml-1 text-[10px] font-normal text-[#64748b]">
                           (×{weight} = {(row.score ?? 0) * weight}đ)
                         </span>
                       ) : null}
@@ -1831,35 +2124,42 @@ function ScientificPublicationDetails({
       </div>
 
       {/* B. Điểm cộng theo vai trò tác giả */}
-      <div className="rounded-xl border border-[#cbd5e1] bg-white p-4 space-y-3 shadow-xs">
+      <div className="space-y-3 rounded-xl border border-[#cbd5e1] bg-white p-4 shadow-xs">
         <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2">
-          <h5 className="text-xs font-bold text-[#002b6b] uppercase tracking-wide flex items-center gap-1.5">
+          <h5 className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#002b6b] uppercase">
             <Users className="size-4 text-[#002b6b]" />
             B. Điểm cộng theo vai trò tác giả ({authorRoleRows.length} quy tắc)
           </h5>
         </div>
 
         {authorRoleRows.length === 0 ? (
-          <p className="text-xs text-[#94a3b8] italic">Chưa có quy tắc điểm cộng vai trò tác giả nào.</p>
+          <p className="text-xs text-[#94a3b8] italic">
+            Chưa có quy tắc điểm cộng vai trò tác giả nào.
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#f8fafc] text-[#475467] font-semibold border-b border-[#e2e8f0]">
+              <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] font-semibold text-[#475467]">
                 <tr>
-                  <th className="py-2.5 px-3">Vai trò tác giả</th>
-                  <th className="py-2.5 px-3 text-right">Điểm cộng thêm</th>
+                  <th className="px-3 py-2.5">Vai trò tác giả</th>
+                  <th className="px-3 py-2.5 text-right">Điểm cộng thêm</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f1f5f9]">
                 {authorRoleRows.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-[#f8fafc] transition-colors">
-                    <td className="py-2.5 px-3 font-medium text-[#1e293b]">
-                      {row.authorRole || <span className="italic text-gray-400">(Trống)</span>}
+                  <tr
+                    key={idx}
+                    className="transition-colors hover:bg-[#f8fafc]"
+                  >
+                    <td className="px-3 py-2.5 font-medium text-[#1e293b]">
+                      {row.authorRole || (
+                        <span className="text-gray-400 italic">(Trống)</span>
+                      )}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-bold text-[#002b6b]">
+                    <td className="px-3 py-2.5 text-right font-bold text-[#002b6b]">
                       +{row.score ?? 0}đ
                       {Number.isFinite(weight) && weight !== 1 ? (
-                        <span className="text-[10px] font-normal text-[#64748b] ml-1">
+                        <span className="ml-1 text-[10px] font-normal text-[#64748b]">
                           (×{weight} = +{(row.score ?? 0) * weight}đ)
                         </span>
                       ) : null}
@@ -1872,14 +2172,19 @@ function ScientificPublicationDetails({
         )}
       </div>
 
-      <div className="rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] p-3 text-xs text-[#173a75] leading-relaxed">
+      <div className="rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] p-3 text-xs leading-relaxed text-[#173a75]">
         <strong>Tổng hợp điểm bài báo: </strong>
-        Điểm = [Điểm cơ bản theo loại công bố & trạng thái] + [Điểm cộng vai trò tác giả].
-        {weight && weight !== 1 ? ` Điểm cuối cùng = Tổng điểm x Trọng số (${weight}).` : ""}
+        Điểm = [Điểm cơ bản theo loại công bố & trạng thái] + [Điểm cộng vai trò
+        tác giả].
+        {weight && weight !== 1
+          ? ` Điểm cuối cùng = Tổng điểm x Trọng số (${weight}).`
+          : ""}
       </div>
 
       {inlineError ? (
-        <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">{inlineError}</p>
+        <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">
+          {inlineError}
+        </p>
       ) : null}
     </section>
   );
@@ -1896,7 +2201,9 @@ function ForeignLanguageDetails({
   onChange?: (val: CriterionInput) => void;
   inlineError?: string | null;
 }) {
-  const rulesInput: ScoringRuleInput[] = (draftValue ? draftValue.rules : criterion.rules).map((rule) => ({
+  const rulesInput: ScoringRuleInput[] = (
+    draftValue ? draftValue.rules : criterion.rules
+  ).map((rule) => ({
     ruleType: rule.ruleType,
     metricCode: rule.metricCode,
     minValue: rule.minValue ?? undefined,
@@ -1909,29 +2216,38 @@ function ForeignLanguageDetails({
   const rows = parseRulesToLanguageRows(rulesInput);
   const bonusRows = parseRulesToLanguageBonusRows(rulesInput);
   const weight = draftValue
-    ? (Number.isFinite(draftValue.weight) ? draftValue.weight : 1)
-    : (Number.isFinite(criterion.weight) ? criterion.weight : 1);
+    ? Number.isFinite(draftValue.weight)
+      ? draftValue.weight
+      : 1
+    : Number.isFinite(criterion.weight)
+      ? criterion.weight
+      : 1;
 
   const isEditing = Boolean(draftValue && onChange);
   const editableValue = draftValue ?? null;
 
   const updateRows = (nextRows: LanguageRuleRowState[]) => {
-    if (!editableValue || !onChange) return;
+    if (!editableValue || !onChange) {return;}
     onChange(withForeignLanguageConfig(editableValue, nextRows, bonusRows));
   };
 
   const updateBonusRows = (nextRows: LanguageBonusRowState[]) => {
-    if (!editableValue || !onChange) return;
+    if (!editableValue || !onChange) {return;}
     onChange(withForeignLanguageConfig(editableValue, rows, nextRows));
   };
 
-  const updateRow = (rowIndex: number, patch: Partial<LanguageRuleRowState>) => {
+  const updateRow = (
+    rowIndex: number,
+    patch: Partial<LanguageRuleRowState>,
+  ) => {
     const nextRows = rows.map((row, index) => {
-      if (index !== rowIndex) return row;
+      if (index !== rowIndex) {return row;}
 
       const next = { ...row, ...patch };
       if (patch.certTypeId && patch.certTypeId !== row.certTypeId) {
-        const certificate = CERTIFICATE_OPTIONS.find((option) => option.id === patch.certTypeId);
+        const certificate = CERTIFICATE_OPTIONS.find(
+          (option) => option.id === patch.certTypeId,
+        );
         const defaultLevel = certificate?.presetLevels[0];
 
         if (defaultLevel) {
@@ -1971,9 +2287,11 @@ function ForeignLanguageDetails({
     rowIndex: number,
     patch: Partial<LanguageBonusRowState>,
   ) => {
-    updateBonusRows(bonusRows.map((row, index) =>
-      index === rowIndex ? { ...row, ...patch } : row,
-    ));
+    updateBonusRows(
+      bonusRows.map((row, index) =>
+        index === rowIndex ? { ...row, ...patch } : row,
+      ),
+    );
   };
 
   const addBonusRow = () => {
@@ -1995,21 +2313,32 @@ function ForeignLanguageDetails({
 
   if (isEditing) {
     return (
-      <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
+      <section
+        aria-label={`Cấu hình chi tiết ${criterion.name}`}
+        className="space-y-4"
+      >
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-4 py-2 text-xs text-[#475569]">
           <div className="flex items-center gap-1.5">
-            <span className="font-medium text-[#64748b]">Điểm quy đổi tối đa:</span>
-            <strong className="text-[#0f172a]">{editableValue?.maxScore} điểm</strong>
+            <span className="font-medium text-[#64748b]">
+              Điểm quy đổi tối đa:
+            </span>
+            <strong className="text-[#0f172a]">
+              {editableValue?.maxScore} điểm
+            </strong>
           </div>
-          <div className="hidden sm:block h-3 w-px bg-slate-300" />
+          <div className="hidden h-3 w-px bg-slate-300 sm:block" />
           <div className="flex items-center gap-1.5">
             <span className="font-medium text-[#64748b]">Hệ số trọng số:</span>
             <strong className="text-[#0f172a]">{weight}</strong>
           </div>
-          <div className="hidden sm:block h-3 w-px bg-slate-300" />
+          <div className="hidden h-3 w-px bg-slate-300 sm:block" />
           <div className="flex items-center gap-1.5">
-            <span className="font-medium text-[#64748b]">Điểm khi không khớp:</span>
-            <strong className="text-[#0f172a]">{editableValue?.fallbackScore} điểm</strong>
+            <span className="font-medium text-[#64748b]">
+              Điểm khi không khớp:
+            </span>
+            <strong className="text-[#0f172a]">
+              {editableValue?.fallbackScore} điểm
+            </strong>
           </div>
         </div>
 
@@ -2017,37 +2346,57 @@ function ForeignLanguageDetails({
           {rows.length === 0 ? (
             <div className="flex flex-col items-center gap-3 p-5 text-center text-xs text-[#94a3b8]">
               <span>Chưa cấu hình loại chứng chỉ nào.</span>
-              <Button type="button" variant="outline" size="sm" onClick={addRow}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addRow}
+              >
                 <Plus aria-hidden="true" className="size-4" />
                 Thêm loại chứng chỉ
               </Button>
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] text-left text-xs border-collapse">
+              <table className="w-full min-w-[780px] border-collapse text-left text-xs">
                 <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] font-semibold text-[#475467]">
                   <tr>
                     <th className="px-3.5 py-2.5">Loại chứng chỉ</th>
                     <th className="px-3.5 py-2.5">Mức đạt</th>
                     <th className="px-3.5 py-2.5">Yêu cầu tối thiểu</th>
                     <th className="px-3.5 py-2.5 text-right">Điểm quy đổi</th>
-                    {weight !== 1 ? <th className="px-3.5 py-2.5 text-right text-[#2563eb]">Sau trọng số</th> : null}
-                    <th className="w-12 px-2 py-2.5"><span className="sr-only">Thao tác</span></th>
+                    {weight !== 1 ? (
+                      <th className="px-3.5 py-2.5 text-right text-[#2563eb]">
+                        Sau trọng số
+                      </th>
+                    ) : null}
+                    <th className="w-12 px-2 py-2.5">
+                      <span className="sr-only">Thao tác</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#f1f5f9]">
                   {rows.map((row, rowIndex) => (
-                    <tr key={rowIndex} className="align-top transition-colors hover:bg-[#f8fafc]/50">
+                    <tr
+                      key={rowIndex}
+                      className="align-top transition-colors hover:bg-[#f8fafc]/50"
+                    >
                       <td className="px-3.5 py-2.5">
                         <div className="min-w-40 space-y-1.5">
                           <select
                             aria-label={`Loại chứng chỉ quy tắc ${rowIndex + 1}`}
                             value={row.certTypeId}
-                            onChange={(event) => updateRow(rowIndex, { certTypeId: event.target.value })}
+                            onChange={(event) =>
+                              updateRow(rowIndex, {
+                                certTypeId: event.target.value,
+                              })
+                            }
                             className="h-9 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-semibold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                           >
                             {CERTIFICATE_OPTIONS.map((option) => (
-                              <option key={option.id} value={option.id}>{option.label}</option>
+                              <option key={option.id} value={option.id}>
+                                {option.label}
+                              </option>
                             ))}
                           </select>
                           {row.certTypeId === "CUSTOM" ? (
@@ -2055,7 +2404,11 @@ function ForeignLanguageDetails({
                               aria-label={`Tên chứng chỉ tự nhập quy tắc ${rowIndex + 1}`}
                               type="text"
                               value={row.customCertName ?? ""}
-                              onChange={(event) => updateRow(rowIndex, { customCertName: event.target.value })}
+                              onChange={(event) =>
+                                updateRow(rowIndex, {
+                                  customCertName: event.target.value,
+                                })
+                              }
                               placeholder="Tên chứng chỉ"
                               className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-medium text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                             />
@@ -2067,9 +2420,13 @@ function ForeignLanguageDetails({
                           aria-label={`Mức đạt quy tắc ${rowIndex + 1}`}
                           type="text"
                           value={row.levelBadge ?? ""}
-                          onChange={(event) => updateRow(rowIndex, { levelBadge: event.target.value })}
+                          onChange={(event) =>
+                            updateRow(rowIndex, {
+                              levelBadge: event.target.value,
+                            })
+                          }
                           placeholder="Ví dụ: B1 (Bậc 3)"
-                          className="h-9 min-w-28 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-medium text-[#1d4ed8] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                          className="h-9 w-full min-w-28 rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-medium text-[#1d4ed8] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                         />
                       </td>
                       <td className="px-3.5 py-2.5">
@@ -2077,7 +2434,9 @@ function ForeignLanguageDetails({
                           ariaLabel={`Yêu cầu tối thiểu quy tắc ${rowIndex + 1}`}
                           certTypeId={row.certTypeId}
                           value={row.minScoreText}
-                          onChange={(minScoreText) => updateRow(rowIndex, { minScoreText })}
+                          onChange={(minScoreText) =>
+                            updateRow(rowIndex, { minScoreText })
+                          }
                         />
                       </td>
                       <td className="px-3.5 py-2.5 text-right">
@@ -2086,10 +2445,19 @@ function ForeignLanguageDetails({
                           type="number"
                           min="0"
                           step="any"
-                          value={Number.isFinite(row.convertedScore) ? row.convertedScore : ""}
-                          onChange={(event) => updateRow(rowIndex, {
-                            convertedScore: event.target.value === "" ? Number.NaN : Number(event.target.value),
-                          })}
+                          value={
+                            Number.isFinite(row.convertedScore)
+                              ? row.convertedScore
+                              : ""
+                          }
+                          onChange={(event) =>
+                            updateRow(rowIndex, {
+                              convertedScore:
+                                event.target.value === ""
+                                  ? Number.NaN
+                                  : Number(event.target.value),
+                            })
+                          }
                           placeholder="0"
                           className="h-9 w-20 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-bold text-[#475569] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                         />
@@ -2120,17 +2488,28 @@ function ForeignLanguageDetails({
         <div className="overflow-hidden rounded-lg border border-[#c7d2fe] bg-[#fafaff]">
           <div className="flex items-center justify-between border-b border-[#dbe4ff] px-3.5 py-2.5">
             <div>
-              <h5 className="text-xs font-bold text-[#3730a3]">Mốc thưởng thêm khi đạt trình độ cao</h5>
-              <p className="mt-0.5 text-[11px] text-[#64748b]">Áp dụng mốc thưởng cao nhất phù hợp.</p>
+              <h5 className="text-xs font-bold text-[#3730a3]">
+                Mốc thưởng thêm khi đạt trình độ cao
+              </h5>
+              <p className="mt-0.5 text-[11px] text-[#64748b]">
+                Áp dụng mốc thưởng cao nhất phù hợp.
+              </p>
             </div>
-            <Button type="button" variant="outline" size="sm" onClick={addBonusRow}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={addBonusRow}
+            >
               <Plus aria-hidden="true" className="size-4" />
               Thêm mốc thưởng
             </Button>
           </div>
 
           {bonusRows.length === 0 ? (
-            <p className="p-4 text-center text-xs italic text-[#94a3b8]">Chưa có mốc thưởng thêm.</p>
+            <p className="p-4 text-center text-xs text-[#94a3b8] italic">
+              Chưa có mốc thưởng thêm.
+            </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-left text-xs">
@@ -2140,7 +2519,9 @@ function ForeignLanguageDetails({
                     <th className="px-3.5 py-2.5">Mức đạt</th>
                     <th className="px-3.5 py-2.5">Mốc thưởng</th>
                     <th className="px-3.5 py-2.5 text-right">Điểm thưởng</th>
-                    <th className="w-12 px-2 py-2.5"><span className="sr-only">Thao tác</span></th>
+                    <th className="w-12 px-2 py-2.5">
+                      <span className="sr-only">Thao tác</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#eeeafe]">
@@ -2151,11 +2532,17 @@ function ForeignLanguageDetails({
                           <select
                             aria-label={`Loại chứng chỉ mốc thưởng ${rowIndex + 1}`}
                             value={row.certTypeId}
-                            onChange={(event) => updateBonusRow(rowIndex, { certTypeId: event.target.value })}
+                            onChange={(event) =>
+                              updateBonusRow(rowIndex, {
+                                certTypeId: event.target.value,
+                              })
+                            }
                             className="h-9 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-semibold text-[#3730a3] outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/20"
                           >
                             {CERTIFICATE_OPTIONS.map((option) => (
-                              <option key={option.id} value={option.id}>{option.label}</option>
+                              <option key={option.id} value={option.id}>
+                                {option.label}
+                              </option>
                             ))}
                           </select>
                           {row.certTypeId === "CUSTOM" ? (
@@ -2163,7 +2550,11 @@ function ForeignLanguageDetails({
                               aria-label={`Tên chứng chỉ tự nhập mốc thưởng ${rowIndex + 1}`}
                               type="text"
                               value={row.customCertName ?? ""}
-                              onChange={(event) => updateBonusRow(rowIndex, { customCertName: event.target.value })}
+                              onChange={(event) =>
+                                updateBonusRow(rowIndex, {
+                                  customCertName: event.target.value,
+                                })
+                              }
                               placeholder="Tên chứng chỉ"
                               className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/20"
                             />
@@ -2175,9 +2566,13 @@ function ForeignLanguageDetails({
                           aria-label={`Mức đạt mốc thưởng ${rowIndex + 1}`}
                           type="text"
                           value={row.levelBadge ?? ""}
-                          onChange={(event) => updateBonusRow(rowIndex, { levelBadge: event.target.value })}
+                          onChange={(event) =>
+                            updateBonusRow(rowIndex, {
+                              levelBadge: event.target.value,
+                            })
+                          }
                           placeholder="Ví dụ: C2 (Bậc 6)"
-                          className="h-9 min-w-28 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs text-[#4338ca] outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/20"
+                          className="h-9 w-full min-w-28 rounded-md border border-[#c4c6d2] bg-white px-2 text-xs text-[#4338ca] outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/20"
                         />
                       </td>
                       <td className="px-3.5 py-2.5">
@@ -2185,7 +2580,9 @@ function ForeignLanguageDetails({
                           ariaLabel={`Mốc điểm thưởng ${rowIndex + 1}`}
                           certTypeId={row.certTypeId}
                           value={row.minScoreText}
-                          onChange={(minScoreText) => updateBonusRow(rowIndex, { minScoreText })}
+                          onChange={(minScoreText) =>
+                            updateBonusRow(rowIndex, { minScoreText })
+                          }
                         />
                       </td>
                       <td className="px-3.5 py-2.5 text-right">
@@ -2194,10 +2591,19 @@ function ForeignLanguageDetails({
                           type="number"
                           min="0"
                           step="any"
-                          value={Number.isFinite(row.convertedScore) ? row.convertedScore : ""}
-                          onChange={(event) => updateBonusRow(rowIndex, {
-                            convertedScore: event.target.value === "" ? Number.NaN : Number(event.target.value),
-                          })}
+                          value={
+                            Number.isFinite(row.convertedScore)
+                              ? row.convertedScore
+                              : ""
+                          }
+                          onChange={(event) =>
+                            updateBonusRow(rowIndex, {
+                              convertedScore:
+                                event.target.value === ""
+                                  ? Number.NaN
+                                  : Number(event.target.value),
+                            })
+                          }
                           placeholder="0"
                           className="h-9 w-20 rounded-md border border-[#c4c6d2] bg-white px-2 text-right text-xs font-bold text-[#4f46e5] outline-none focus:border-[#4f46e5] focus:ring-2 focus:ring-[#4f46e5]/20"
                         />
@@ -2228,84 +2634,108 @@ function ForeignLanguageDetails({
         ) : null}
 
         <p className="text-xs text-[#64748b]">
-          Chỉnh sửa trực tiếp các ô trong bảng, sau đó bấm “Lưu” để áp dụng thay đổi.
+          Chỉnh sửa trực tiếp các ô trong bảng, sau đó bấm “Lưu” để áp dụng thay
+          đổi.
         </p>
 
         {inlineError ? (
-          <p role="alert" className="text-[13px] text-[#ba1a1a]">{inlineError}</p>
+          <p role="alert" className="text-[13px] text-[#ba1a1a]">
+            {inlineError}
+          </p>
         ) : null}
       </section>
     );
   }
 
   return (
-    <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
+    <section
+      aria-label={`Cấu hình chi tiết ${criterion.name}`}
+      className="space-y-4"
+    >
       {/* Summary parameters row */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-4 py-2 text-xs text-[#475569]">
         <div className="flex items-center gap-1.5">
-          <span className="font-medium text-[#64748b]">Điểm quy đổi tối đa:</span>
+          <span className="font-medium text-[#64748b]">
+            Điểm quy đổi tối đa:
+          </span>
           <strong className="text-[#0f172a]">{criterion.maxScore} điểm</strong>
         </div>
-        <div className="hidden sm:block h-3 w-px bg-slate-300" />
+        <div className="hidden h-3 w-px bg-slate-300 sm:block" />
         <div className="flex items-center gap-1.5">
           <span className="font-medium text-[#64748b]">Hệ số trọng số:</span>
           <strong className="text-[#0f172a]">{criterion.weight}</strong>
         </div>
-        <div className="hidden sm:block h-3 w-px bg-slate-300" />
+        <div className="hidden h-3 w-px bg-slate-300 sm:block" />
         <div className="flex items-center gap-1.5">
-          <span className="font-medium text-[#64748b]">Điểm khi không khớp:</span>
-          <strong className="text-[#0f172a]">{criterion.fallbackScore} điểm</strong>
+          <span className="font-medium text-[#64748b]">
+            Điểm khi không khớp:
+          </span>
+          <strong className="text-[#0f172a]">
+            {criterion.fallbackScore} điểm
+          </strong>
         </div>
       </div>
 
       {/* Accepted Certificates Table */}
-      <div className="rounded-lg border border-[#cbd5e1] overflow-hidden bg-white">
+      <div className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-white">
         {rows.length === 0 ? (
-          <div className="p-3 text-center text-xs text-[#94a3b8] italic bg-white">
+          <div className="bg-white p-3 text-center text-xs text-[#94a3b8] italic">
             Chưa cấu hình loại chứng chỉ nào.
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead className="bg-[#f8fafc] text-[#475467] font-semibold border-b border-[#e2e8f0]">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] font-semibold text-[#475467]">
                 <tr>
-                  <th className="py-2.5 px-3.5">Loại chứng chỉ</th>
-                  <th className="py-2.5 px-3.5">Mức đạt</th>
-                  <th className="py-2.5 px-3.5">Yêu cầu tối thiểu</th>
-                  <th className="py-2.5 px-3.5 text-right">Điểm quy đổi</th>
-                  {weight !== 1 && <th className="py-2.5 px-3.5 text-right text-[#2563eb]">Sau trọng số</th>}
+                  <th className="px-3.5 py-2.5">Loại chứng chỉ</th>
+                  <th className="px-3.5 py-2.5">Mức đạt</th>
+                  <th className="px-3.5 py-2.5">Yêu cầu tối thiểu</th>
+                  <th className="px-3.5 py-2.5 text-right">Điểm quy đổi</th>
+                  {weight !== 1 && (
+                    <th className="px-3.5 py-2.5 text-right text-[#2563eb]">
+                      Sau trọng số
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f1f5f9]">
                 {rows.map((row) => {
-                  const certOpt = CERTIFICATE_OPTIONS.find((c) => c.id === row.certTypeId);
+                  const certOpt = CERTIFICATE_OPTIONS.find(
+                    (c) => c.id === row.certTypeId,
+                  );
                   const certName =
                     row.certTypeId === "CUSTOM"
                       ? row.customCertName || "Chứng chỉ tự nhập"
                       : certOpt?.label || "Chứng chỉ";
 
                   return (
-                    <tr key={row.id} className="hover:bg-[#f8fafc]/50 transition-colors">
-                      <td className="py-2.5 px-3.5 font-bold text-[#002b6b]">
+                    <tr
+                      key={row.id}
+                      className="transition-colors hover:bg-[#f8fafc]/50"
+                    >
+                      <td className="px-3.5 py-2.5 font-bold text-[#002b6b]">
                         {certName}
                       </td>
-                      <td className="py-2.5 px-3.5">
+                      <td className="px-3.5 py-2.5">
                         {row.levelBadge ? (
-                          <span className="inline-flex rounded bg-[#eff6ff] px-2 py-0.5 text-[10px] font-semibold text-[#1d4ed8] border border-[#bfdbfe]">
+                          <span className="inline-flex rounded border border-[#bfdbfe] bg-[#eff6ff] px-2 py-0.5 text-[10px] font-semibold text-[#1d4ed8]">
                             {row.levelBadge}
                           </span>
                         ) : (
                           <span className="text-[#94a3b8]">—</span>
                         )}
                       </td>
-                      <td className="py-2.5 px-3.5 font-medium text-[#334155] max-w-xs truncate" title={row.minScoreText}>
+                      <td
+                        className="max-w-xs truncate px-3.5 py-2.5 font-medium text-[#334155]"
+                        title={row.minScoreText}
+                      >
                         {row.minScoreText || "Không yêu cầu"}
                       </td>
-                      <td className="py-2.5 px-3.5 text-right font-bold text-[#475569]">
+                      <td className="px-3.5 py-2.5 text-right font-bold text-[#475569]">
                         {row.convertedScore}đ
                       </td>
                       {weight !== 1 && (
-                        <td className="py-2.5 px-3.5 text-right font-bold text-[#2563eb]">
+                        <td className="px-3.5 py-2.5 text-right font-bold text-[#2563eb]">
                           {(row.convertedScore * weight).toFixed(2)}đ
                         </td>
                       )}
@@ -2321,8 +2751,12 @@ function ForeignLanguageDetails({
       {bonusRows.length > 0 ? (
         <div className="overflow-hidden rounded-lg border border-[#c7d2fe] bg-white">
           <div className="border-b border-[#dbe4ff] bg-[#fafaff] px-3.5 py-2.5">
-            <h5 className="text-xs font-bold text-[#3730a3]">Mốc thưởng thêm khi đạt trình độ cao</h5>
-            <p className="mt-0.5 text-[11px] text-[#64748b]">Áp dụng mốc thưởng cao nhất phù hợp.</p>
+            <h5 className="text-xs font-bold text-[#3730a3]">
+              Mốc thưởng thêm khi đạt trình độ cao
+            </h5>
+            <p className="mt-0.5 text-[11px] text-[#64748b]">
+              Áp dụng mốc thưởng cao nhất phù hợp.
+            </p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-xs">
@@ -2336,19 +2770,32 @@ function ForeignLanguageDetails({
               </thead>
               <tbody className="divide-y divide-[#eeeafe]">
                 {bonusRows.map((row) => {
-                  const certificateName = row.certTypeId === "CUSTOM"
-                    ? row.customCertName || "Chứng chỉ tự nhập"
-                    : CERTIFICATE_OPTIONS.find((option) => option.id === row.certTypeId)?.label || "Chứng chỉ";
+                  const certificateName =
+                    row.certTypeId === "CUSTOM"
+                      ? row.customCertName || "Chứng chỉ tự nhập"
+                      : CERTIFICATE_OPTIONS.find(
+                          (option) => option.id === row.certTypeId,
+                        )?.label || "Chứng chỉ";
                   return (
                     <tr key={row.id} className="hover:bg-[#f8f7ff]">
-                      <td className="px-3.5 py-2.5 font-bold text-[#3730a3]">{certificateName}</td>
+                      <td className="px-3.5 py-2.5 font-bold text-[#3730a3]">
+                        {certificateName}
+                      </td>
                       <td className="px-3.5 py-2.5">
                         {row.levelBadge ? (
-                          <span className="inline-flex rounded border border-[#ddd6fe] bg-[#f5f3ff] px-2 py-0.5 text-[10px] font-semibold text-[#5b21b6]">{row.levelBadge}</span>
-                        ) : <span className="text-[#94a3b8]">—</span>}
+                          <span className="inline-flex rounded border border-[#ddd6fe] bg-[#f5f3ff] px-2 py-0.5 text-[10px] font-semibold text-[#5b21b6]">
+                            {row.levelBadge}
+                          </span>
+                        ) : (
+                          <span className="text-[#94a3b8]">—</span>
+                        )}
                       </td>
-                      <td className="px-3.5 py-2.5 font-medium text-[#334155]">{row.minScoreText}</td>
-                      <td className="px-3.5 py-2.5 text-right font-bold text-[#4f46e5]">+{row.convertedScore}đ</td>
+                      <td className="px-3.5 py-2.5 font-medium text-[#334155]">
+                        {row.minScoreText}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right font-bold text-[#4f46e5]">
+                        +{row.convertedScore}đ
+                      </td>
                     </tr>
                   );
                 })}
@@ -2358,4 +2805,5 @@ function ForeignLanguageDetails({
         </div>
       ) : null}
     </section>
-  );}
+  );
+}

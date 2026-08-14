@@ -44,7 +44,7 @@ export function SystemTemplateSetup({
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 pt-24 text-[#191c1e] lg:pl-16 lg:pb-10">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-16">
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
         <form onSubmit={submit} className="rounded-xl border border-[#c4c6d2] bg-white p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
           <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5]">THƯ VIỆN HỆ THỐNG</p>

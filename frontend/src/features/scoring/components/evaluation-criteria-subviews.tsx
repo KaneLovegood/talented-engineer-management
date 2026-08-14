@@ -2,116 +2,54 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertCircle,
-  ArrowLeft,
-  Calculator,
-  CheckCircle2,
-  Copy,
-  LoaderCircle,
-  LockKeyhole,
-  Pencil,
-  Plus,
-  Save,
-  Send,
-  Trash2,
   AlertTriangle,
+  ArrowLeft,
   BookOpenCheck,
   CircleCheck,
+  Copy,
   Eye,
   EyeOff,
   FileQuestion,
+  LoaderCircle,
+  Pencil,
+  Plus,
   RefreshCw,
-  Award,
-  Medal,
-  Trophy,
-  CheckSquare,
-  Square,
-  HeartHandshake,
-  Users,
-  BookOpen,
-  Dumbbell,
-  Activity,
+  Trash2,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
   CardGridSkeleton,
-  DetailSkeleton,
   SearchLoadingSkeleton,
-  Skeleton,
-  TableSkeleton,
 } from "@/components/ui/skeleton";
-import { useDebounce } from "@/hooks/use-debounce";
-import { useAuthSession } from "@/features/auth/components/auth-session-provider";
-import {
-  getCriteriaProfile,
-  getCriteriaProfiles,
-} from "@/features/programs/api/programs.api";
 import { CriteriaProfileDetailDialog } from "@/features/programs/components/criteria-profile-detail-dialog";
 import { criteriaProfilesQueryOptions } from "@/features/programs/hooks/programs.queries";
-import type {
-  CriteriaProfileDetail,
-} from "@/features/programs/types/programs.types";
+import type { CriteriaProfileDetail } from "@/features/programs/types/programs.types";
 import {
   activateRuleSet,
-  cloneVersion,
-  copyCriteria,
-  createRuleSet,
-  deleteCriterion,
   deactivateRuleSet,
   deleteRuleSet,
-  listCriteria,
-  listRuleSets,
-  listVersions,
   publishVersion,
-  saveCriterion,
   scoringErrorMessage,
 } from "@/features/scoring/api/scoring.api";
-import { CriterionErrorBoundary } from "@/features/scoring/components/criterion-error-boundary";
-import { CriterionForm } from "@/features/scoring/components/criterion-form";
 import {
-  AWARD_LEVELS,
-  AWARD_RANKS,
-  getAwardRankIndex,
-  validateCompetitionAwardConfig,
-  getCompetitionAwardScores,
-  withCompetitionAwardConfig,
-} from "@/features/scoring/components/criterion-form/competition-award-configuration";
-import {
-  validateExtracurricularConfig,
-  getExtracurricularScores,
-  withExtracurricularConfig,
-  EXTRACURRICULAR_ACTIVITIES,
-} from "@/features/scoring/components/criterion-form/extracurricular-activity-configuration";
-import {
-  ScientificPublicationConfiguration,
-  getPublicationAuthorRoleRows,
-  getPublicationBaseRows,
-  validateScientificPublicationConfig,
-} from "@/features/scoring/components/criterion-form/scientific-publication-configuration";
-import {
-  criterionCatalogQueryOptions,
-  criteriaQueryOptions,
   ruleSetsQueryOptions,
   scoringQueryKeys,
   systemTemplatesManagementQueryOptions,
   systemTemplatesQueryOptions,
-  versionsQueryOptions,
 } from "@/features/scoring/hooks/scoring.queries";
 import type {
-  CriterionInput,
-  CreditRegulationConfig,
   EvaluationCriterion,
-  GpaIncrementConfig,
-  ProfessionalTrainingConfig,
-  RuleSetVersion,
-  ScoringRuleInput,
   ScoringRuleSet,
   SystemScoringTemplate,
 } from "@/features/scoring/types/scoring.types";
+import { useDebounce } from "@/hooks/use-debounce";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { notification, notifyApiError } from "@/lib/notification";
+
+import { RuleSetSetup } from "./rule-set-setup";
+import { SystemTemplateCriteriaDetail } from "./system-template-detail-dialog";
 
 const fieldClass =
   "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
@@ -128,7 +66,7 @@ function metricLabel(metricCode: string): string {
 type RuleSetCardStatus = "DRAFT" | "PUBLISHED" | "INACTIVE";
 
 function getRuleSetCardStatus(ruleSet: ScoringRuleSet): RuleSetCardStatus {
-  if (!ruleSet.isActive) return "INACTIVE";
+  if (!ruleSet.isActive) {return "INACTIVE";}
   return ruleSet.latestVersion?.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT";
 }
 
@@ -148,9 +86,20 @@ function ruleSetStatusClassName(status: RuleSetCardStatus): string {
     case "PUBLISHED":
       return "bg-[#e4f4e8] text-[#0b6b3e]";
     case "INACTIVE":
-      return "bg-[#f2f4f7] text-[#5d5f68]";
+      return "bg-[#ffebee] text-[#ba1a1a]";
     default:
       return "bg-[#fff3e0] text-[#735a00]";
+  }
+}
+
+function ruleSetStatusDotColor(status: RuleSetCardStatus): string {
+  switch (status) {
+    case "PUBLISHED":
+      return "bg-[#16a34a]";
+    case "INACTIVE":
+      return "bg-[#dc2626]";
+    default:
+      return "bg-[#f59e0b]";
   }
 }
 
@@ -187,12 +136,9 @@ function getRuleSetCohort(ruleSet: ScoringRuleSet): number | null {
   return getCohortFromText(ruleSet.programId);
 }
 
-import { RuleSetSetup } from "./rule-set-setup";
-import { SystemTemplateCriteriaDetail } from "./system-template-detail-dialog";
-
 export function Page({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 pt-24 text-[#191c1e] lg:pl-16 lg:pb-10">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-16">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         {children}
       </div>
@@ -234,7 +180,7 @@ export function EvaluationCriteriaCreateView({
           <p className="text-[12px] font-semibold tracking-[0.08em] text-[#395ca5] uppercase">
             Cấu hình xét chọn KSTN
           </p>
-          <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] font-bold leading-9 tracking-[-0.02em] sm:text-[32px] sm:leading-10">
+          <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
             Tạo bộ tiêu chí mới
           </h1>
           <p className="mt-2 text-sm leading-5 text-[#434651]">
@@ -246,9 +192,12 @@ export function EvaluationCriteriaCreateView({
           type="button"
           variant="outline"
           onClick={onCancel}
-          className="h-10 border-[#002b6b]/35 text-[#002b6b] bg-white hover:bg-[#002b6b]/5 hover:border-[#002b6b]/60 hover:text-[#002b6b] transition-all shadow-xs"
+          className="h-10 border-[#002b6b]/35 bg-white text-[#002b6b] shadow-xs transition-all hover:border-[#002b6b]/60 hover:bg-[#002b6b]/5 hover:text-[#002b6b]"
         >
-          <ArrowLeft aria-hidden="true" className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1" />
+          <ArrowLeft
+            aria-hidden="true"
+            className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1"
+          />
           Quay lại danh sách
         </Button>
       </div>
@@ -263,9 +212,12 @@ export function EvaluationCriteriaCreateView({
             type="button"
             variant="outline"
             onClick={onCancel}
-            className="h-10 border-[#002b6b]/35 text-[#002b6b] bg-white hover:bg-[#002b6b]/5 hover:border-[#002b6b]/60 hover:text-[#002b6b] transition-all shadow-xs"
+            className="h-10 border-[#002b6b]/35 bg-white text-[#002b6b] shadow-xs transition-all hover:border-[#002b6b]/60 hover:bg-[#002b6b]/5 hover:text-[#002b6b]"
           >
-            <ArrowLeft aria-hidden="true" className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1" />
+            <ArrowLeft
+              aria-hidden="true"
+              className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1"
+            />
             Quay lại danh sách
           </Button>
         </div>
@@ -297,7 +249,8 @@ export function EvaluationCriteriaManagerList({
   onCreateSystemTemplate: () => void;
   onManageSystemTemplate: (templateId: string) => void;
 }) {
-  const [selectedSample, setSelectedSample] = useState<SystemScoringTemplate | null>(null);
+  const [selectedSample, setSelectedSample] =
+    useState<SystemScoringTemplate | null>(null);
   const [criteriaCohort, setCriteriaCohort] = useState("");
   const debouncedCriteriaCohort = useDebounce(criteriaCohort, 300);
   const [showSamples, setShowSamples] = useState(false);
@@ -306,25 +259,32 @@ export function EvaluationCriteriaManagerList({
     nextStatus: RuleSetCardStatus;
   } | null>(null);
   const queryClient = useQueryClient();
-  const ruleSetsQuery = useQuery(ruleSetsQueryOptions(Boolean(debouncedCriteriaCohort)));
+  const ruleSetsQuery = useQuery(
+    ruleSetsQueryOptions(Boolean(debouncedCriteriaCohort)),
+  );
   const systemTemplatesQuery = useQuery(
     systemTemplatesQueryOptions(showSamples && !canManageSystemTemplates),
   );
   const systemTemplatesManagementQuery = useQuery(
-    systemTemplatesManagementQueryOptions(showSamples && canManageSystemTemplates),
+    systemTemplatesManagementQueryOptions(
+      showSamples && canManageSystemTemplates,
+    ),
   );
   const ruleSets = ruleSetsQuery.data ?? [];
   const matchingRuleSets = useMemo(() => {
     const cohort = Number(debouncedCriteriaCohort);
-    if (!Number.isSafeInteger(cohort)) return [];
+    if (!Number.isSafeInteger(cohort)) {return [];}
 
     return ruleSets
       .filter((ruleSet) => getRuleSetCohort(ruleSet) === cohort)
       .sort((left, right) => {
-        const cohortOrder = (getRuleSetCohort(left) ?? 0) -
-          (getRuleSetCohort(right) ?? 0);
-        return cohortOrder || (right.latestVersion?.versionNumber ?? 0) -
-          (left.latestVersion?.versionNumber ?? 0);
+        const cohortOrder =
+          (getRuleSetCohort(left) ?? 0) - (getRuleSetCohort(right) ?? 0);
+        return (
+          cohortOrder ||
+          (right.latestVersion?.versionNumber ?? 0) -
+            (left.latestVersion?.versionNumber ?? 0)
+        );
       });
   }, [debouncedCriteriaCohort, ruleSets]);
 
@@ -349,21 +309,21 @@ export function EvaluationCriteriaManagerList({
         key: "PUBLISHED" as const,
         title: "Hoạt động",
         badgeClassName: "bg-[#e4f4e8] text-[#0b6b3e]",
-        dotColor: "bg-[#0b6b3e]",
+        dotColor: "bg-[#16a34a]",
         items: published,
       },
       {
         key: "DRAFT" as const,
         title: "Bản nháp",
         badgeClassName: "bg-[#fff3e0] text-[#735a00]",
-        dotColor: "bg-[#b25e00]",
+        dotColor: "bg-[#f59e0b]",
         items: draft,
       },
       {
         key: "INACTIVE" as const,
         title: "Dừng hoạt động",
-        badgeClassName: "bg-[#f2f4f7] text-[#5d5f68]",
-        dotColor: "bg-[#747782]",
+        badgeClassName: "bg-[#ffebee] text-[#ba1a1a]",
+        dotColor: "bg-[#dc2626]",
         items: inactive,
       },
     ].filter((group) => group.items.length > 0);
@@ -373,9 +333,12 @@ export function EvaluationCriteriaManagerList({
     : (systemTemplatesQuery.data ?? []);
   const hasCriteriaCohort = Boolean(criteriaCohort);
   const isDebouncing = criteriaCohort !== debouncedCriteriaCohort;
-  const isSearching = (hasCriteriaCohort && isDebouncing) || (Boolean(debouncedCriteriaCohort) && ruleSetsQuery.isFetching);
+  const isSearching =
+    (hasCriteriaCohort && isDebouncing) ||
+    (Boolean(debouncedCriteriaCohort) && ruleSetsQuery.isFetching);
   const isLoading = ruleSetsQuery.isPending || isSearching;
-  const queryError = ruleSetsQuery.error ??
+  const queryError =
+    ruleSetsQuery.error ??
     (canManageSystemTemplates
       ? systemTemplatesManagementQuery.error
       : systemTemplatesQuery.error);
@@ -385,11 +348,15 @@ export function EvaluationCriteriaManagerList({
     onSuccess: (ruleSet) => {
       queryClient.setQueryData<ScoringRuleSet[]>(
         scoringQueryKeys.ruleSets(),
-        (current = []) => current.map((item) => (item.id === ruleSet.id ? ruleSet : item)),
+        (current = []) =>
+          current.map((item) => (item.id === ruleSet.id ? ruleSet : item)),
       );
       queryClient.setQueryData<SystemScoringTemplate[]>(
         scoringQueryKeys.systemTemplatesManagement(),
-        (current = []) => current.map((item) => item.id === ruleSet.id ? { ...item, ...ruleSet } : item),
+        (current = []) =>
+          current.map((item) =>
+            item.id === ruleSet.id ? { ...item, ...ruleSet } : item,
+          ),
       );
     },
   });
@@ -398,12 +365,40 @@ export function EvaluationCriteriaManagerList({
     onSuccess: (ruleSet) => {
       queryClient.setQueryData<ScoringRuleSet[]>(
         scoringQueryKeys.ruleSets(),
-        (current = []) => current.map((item) => (item.id === ruleSet.id ? ruleSet : item)),
+        (current = []) =>
+          current.map((item) => (item.id === ruleSet.id ? ruleSet : item)),
       );
       queryClient.setQueryData<SystemScoringTemplate[]>(
         scoringQueryKeys.systemTemplatesManagement(),
-        (current = []) => current.map((item) => item.id === ruleSet.id ? { ...item, ...ruleSet } : item),
+        (current = []) =>
+          current.map((item) =>
+            item.id === ruleSet.id ? { ...item, ...ruleSet } : item,
+          ),
       );
+    },
+  });
+  const publishMutation = useMutation({
+    mutationFn: publishVersion,
+    onSuccess: (publishedVersion) => {
+      queryClient.setQueryData<ScoringRuleSet[]>(
+        scoringQueryKeys.ruleSets(),
+        (current = []) =>
+          current.map((item) =>
+            item.id === publishedVersion.ruleSetId
+              ? { ...item, latestVersion: publishedVersion }
+              : item,
+          ),
+      );
+      queryClient.setQueryData<SystemScoringTemplate[]>(
+        scoringQueryKeys.systemTemplatesManagement(),
+        (current = []) =>
+          current.map((item) =>
+            item.id === publishedVersion.ruleSetId
+              ? { ...item, latestVersion: publishedVersion }
+              : item,
+          ),
+      );
+      void queryClient.invalidateQueries({ queryKey: scoringQueryKeys.all });
     },
   });
   const deleteMutation = useMutation({
@@ -420,18 +415,26 @@ export function EvaluationCriteriaManagerList({
     },
   });
 
-  function requestStatusChange(ruleSet: ScoringRuleSet, nextStatus: RuleSetCardStatus) {
-    if (getRuleSetCardStatus(ruleSet) === nextStatus) return;
+  function requestStatusChange(
+    ruleSet: ScoringRuleSet,
+    nextStatus: RuleSetCardStatus,
+  ) {
+    if (getRuleSetCardStatus(ruleSet) === nextStatus) {return;}
     setPendingStatusChange({ ruleSet, nextStatus });
   }
 
   async function confirmStatusChange() {
-    if (!pendingStatusChange) return;
+    if (!pendingStatusChange) {return;}
     try {
       if (pendingStatusChange.nextStatus === "INACTIVE") {
         await deactivateMutation.mutateAsync(pendingStatusChange.ruleSet.id);
       } else {
-        await activateMutation.mutateAsync(pendingStatusChange.ruleSet.id);
+        if (!pendingStatusChange.ruleSet.isActive) {
+          await activateMutation.mutateAsync(pendingStatusChange.ruleSet.id);
+        }
+        if (pendingStatusChange.ruleSet.latestVersion?.status === "DRAFT") {
+          await publishMutation.mutateAsync(pendingStatusChange.ruleSet.latestVersion);
+        }
       }
       notification.success(
         pendingStatusChange.nextStatus === "INACTIVE"
@@ -448,7 +451,12 @@ export function EvaluationCriteriaManagerList({
   }
 
   async function remove(ruleSetId: string) {
-    if (!window.confirm("Xóa bộ tiêu chí này cùng các phiên bản nháp và tiêu chí bên trong? Thao tác không thể hoàn tác.")) return;
+    if (
+      !window.confirm(
+        "Xóa bộ tiêu chí này cùng các phiên bản nháp và tiêu chí bên trong? Thao tác không thể hoàn tác.",
+      )
+    )
+      {return;}
     try {
       await deleteMutation.mutateAsync(ruleSetId);
       notification.success("Đã xóa bộ tiêu chí.");
@@ -467,7 +475,7 @@ export function EvaluationCriteriaManagerList({
           <p className="text-[12px] font-semibold tracking-[0.08em] text-[#395ca5] uppercase">
             Cấu hình xét chọn KSTN
           </p>
-          <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] font-bold leading-9 tracking-[-0.02em] sm:text-[32px] sm:leading-10">
+          <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
             Bộ tiêu chí đánh giá
           </h1>
           <p className="mt-2 text-sm leading-5 text-[#434651]">
@@ -479,7 +487,7 @@ export function EvaluationCriteriaManagerList({
           <span className="relative flex h-10 w-28 overflow-hidden rounded-lg border border-[#aeb8ca] bg-white shadow-[0_1px_2px_rgba(25,28,30,0.05)] transition focus-within:border-[#002b6b] focus-within:ring-3 focus-within:ring-[#395ca5]/20">
             <span
               aria-hidden="true"
-              className="flex px-3 shrink-0 items-center justify-center border-r border-[#aeb8ca] bg-[#f7f9fc] text-sm font-medium text-[#002b6b]"
+              className="flex shrink-0 items-center justify-center border-r border-[#aeb8ca] bg-[#f7f9fc] px-3 text-sm font-medium text-[#002b6b]"
             >
               K
             </span>
@@ -493,7 +501,10 @@ export function EvaluationCriteriaManagerList({
               className="min-w-0 flex-1 bg-transparent px-2.5 text-sm text-[#191c1e] outline-none placeholder:text-[#8c909b]"
             />
             {isSearching ? (
-              <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[#002b6b]" aria-hidden="true">
+              <span
+                className="absolute top-1/2 right-2 -translate-y-1/2 text-[#002b6b]"
+                aria-hidden="true"
+              >
                 <LoaderCircle className="size-3.5 animate-spin" />
               </span>
             ) : null}
@@ -512,7 +523,7 @@ export function EvaluationCriteriaManagerList({
             type="button"
             variant="outline"
             onClick={() => setShowSamples((prev) => !prev)}
-            className="h-10 shrink-0 border-[#395ca5] text-[#002b6b] hover:bg-[#e9efff] transition-all"
+            className="h-10 shrink-0 border-[#395ca5] text-[#002b6b] transition-all hover:bg-[#e9efff]"
           >
             {showSamples ? (
               <>
@@ -577,7 +588,12 @@ export function EvaluationCriteriaManagerList({
             Chưa chọn khóa áp dụng
           </h2>
           <p className="mt-2 max-w-md text-sm leading-relaxed text-[#5d5f68]">
-            Vui lòng nhập số khóa ở trên để xem các bộ tiêu chí tương ứng, hoặc bấm nút <strong className="font-semibold text-[#002b6b]">"Xem thư viện mẫu"</strong> để tham khảo bộ tiêu chí mẫu của hệ thống.
+            Vui lòng nhập số khóa ở trên để xem các bộ tiêu chí tương ứng, hoặc
+            bấm nút{" "}
+            <strong className="font-semibold text-[#002b6b]">
+              "Xem thư viện mẫu"
+            </strong>{" "}
+            để tham khảo bộ tiêu chí mẫu của hệ thống.
           </p>
         </section>
       ) : null}
@@ -599,8 +615,13 @@ export function EvaluationCriteriaManagerList({
                 className="space-y-4"
               >
                 <div className="flex items-center gap-2 border-b border-[#c4c6d2]/50 pb-2.5">
-                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${group.badgeClassName}`}>
-                    <span className={`size-1.5 rounded-full ${group.dotColor}`} aria-hidden="true" />
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${group.badgeClassName}`}
+                  >
+                    <span
+                      className={`size-1.5 rounded-full ${group.dotColor}`}
+                      aria-hidden="true"
+                    />
                     {group.title}
                   </span>
                   <span className="rounded-md bg-[#e0e3e6]/70 px-2 py-0.5 text-xs font-semibold text-[#434651]">
@@ -611,9 +632,13 @@ export function EvaluationCriteriaManagerList({
                   {group.items.map((ruleSet) => {
                     const latestVersion = ruleSet.latestVersion;
                     const status = getRuleSetCardStatus(ruleSet);
-                    const activeStatus = latestVersion?.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT";
+                    const activeStatus =
+                      latestVersion?.status === "PUBLISHED"
+                        ? "PUBLISHED"
+                        : "DRAFT";
                     const isStatusChangePending =
-                      deactivateMutation.isPending || activateMutation.isPending;
+                      deactivateMutation.isPending ||
+                      activateMutation.isPending;
                     return (
                       <article
                         key={ruleSet.id}
@@ -621,28 +646,56 @@ export function EvaluationCriteriaManagerList({
                       >
                         <div className="flex items-start justify-between gap-3">
                           <span className="grid size-11 place-items-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
-                            <BookOpenCheck aria-hidden="true" className="size-5" />
+                            <BookOpenCheck
+                              aria-hidden="true"
+                              className="size-5"
+                            />
                           </span>
-                          <select
-                            aria-label={`Trạng thái bộ tiêu chí ${ruleSet.name}`}
-                            value={status}
-                            disabled={!canDeactivate || isStatusChangePending}
-                            onChange={(event) =>
-                              requestStatusChange(
-                                ruleSet,
-                                event.target.value as RuleSetCardStatus,
-                              )
-                            }
-                            className={`cursor-pointer rounded-full px-2.5 py-1 pr-7 text-[11px] font-semibold outline-none transition focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 disabled:cursor-not-allowed disabled:opacity-80 ${ruleSetStatusClassName(status)}`}
+                          <div
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${ruleSetStatusClassName(status)}`}
                           >
-                            <option value="DRAFT" disabled={activeStatus !== "DRAFT"}>
-                              Bản nháp
-                            </option>
-                            <option value="PUBLISHED" disabled={activeStatus !== "PUBLISHED"}>
-                              Hoạt động
-                            </option>
-                            <option value="INACTIVE">Dừng hoạt động</option>
-                          </select>
+                            <span
+                              className={`size-2 rounded-full ${ruleSetStatusDotColor(status)}`}
+                              aria-hidden="true"
+                            />
+                            {canDeactivate ? (
+                              <select
+                                aria-label={`Trạng thái bộ tiêu chí ${ruleSet.name}`}
+                                value={status}
+                                disabled={isStatusChangePending}
+                                onChange={(event) =>
+                                  requestStatusChange(
+                                    ruleSet,
+                                    event.target.value as RuleSetCardStatus,
+                                  )
+                                }
+                                className="cursor-pointer bg-transparent font-semibold transition outline-none disabled:cursor-not-allowed disabled:opacity-80"
+                              >
+                                <option
+                                  value="DRAFT"
+                                  disabled={activeStatus !== "DRAFT"}
+                                  className="bg-white text-[#191c1e]"
+                                >
+                                  Bản nháp
+                                </option>
+                                <option
+                                  value="PUBLISHED"
+                                  disabled={activeStatus !== "PUBLISHED"}
+                                  className="bg-white text-[#191c1e]"
+                                >
+                                  Hoạt động
+                                </option>
+                                <option
+                                  value="INACTIVE"
+                                  className="bg-white text-[#191c1e]"
+                                >
+                                  Dừng hoạt động
+                                </option>
+                              </select>
+                            ) : (
+                              <span>{ruleSetStatusLabel(status)}</span>
+                            )}
+                          </div>
                         </div>
                         <div className="mt-4 flex flex-wrap items-center gap-2">
                           <span className="text-[11px] font-semibold tracking-[0.06em] text-[#747782] uppercase">
@@ -650,7 +703,7 @@ export function EvaluationCriteriaManagerList({
                             {latestVersion?.versionNumber ?? 1}
                           </span>
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
                               ruleSet.publicationScope === "SCHOOL_WIDE"
                                 ? "bg-[#d9e2ff] text-[#001944]"
                                 : ruleSet.publicationScope === "SECTOR"
@@ -663,15 +716,19 @@ export function EvaluationCriteriaManagerList({
                               : "Cấp Khoa"}
                           </span>
                         </div>
-                        <h3 className="mt-1 text-xl font-bold leading-6">
+                        <h3 className="mt-1 text-xl leading-6 font-bold">
                           {ruleSet.name}
                         </h3>
                         <p className="mt-1 text-xs font-medium text-[#395ca5]">
-                          {ruleSet.managingDepartment || "Khoa Công nghệ thông tin"}
-                          {ruleSet.majorName ? ` · Ngành: ${ruleSet.majorName}` : ""}
+                          {ruleSet.managingDepartment ||
+                            "Khoa Công nghệ thông tin"}
+                          {ruleSet.majorName
+                            ? ` · Ngành: ${ruleSet.majorName}`
+                            : ""}
                         </p>
                         <p className="mt-2 text-[13px] leading-[18px] text-[#434651]">
-                          {ruleSet.description || "Chưa có mô tả cho bộ tiêu chí này."}
+                          {ruleSet.description ||
+                            "Chưa có mô tả cho bộ tiêu chí này."}
                         </p>
                         <div className="mt-auto grid gap-2 pt-5">
                           {canManage ? (
@@ -717,21 +774,27 @@ export function EvaluationCriteriaManagerList({
           </div>
         ) : (
           <section className="mt-6 flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-[#c4c6d2] bg-white p-6 text-center">
-            <BookOpenCheck aria-hidden="true" className="size-8 text-[#395ca5]" />
+            <BookOpenCheck
+              aria-hidden="true"
+              className="size-8 text-[#395ca5]"
+            />
             <h2 className="mt-4 text-lg font-semibold">
               Chưa có bộ tiêu chí cho K{criteriaCohort}
             </h2>
             <p className="mt-2 text-sm text-[#434651]">
-              Hãy tạo bộ đầu tiên cho khóa này để bắt đầu thêm tiêu chí và quy tắc quy đổi.
+              Hãy tạo bộ đầu tiên cho khóa này để bắt đầu thêm tiêu chí và quy
+              tắc quy đổi.
             </p>
-            {canCreate ? <Button
-              type="button"
-              onClick={() => onCreate()}
-              className="mt-5 h-10 bg-[#002b6b] text-white hover:bg-[#1a428a]"
-            >
-              <Plus aria-hidden="true" />
-              Tạo bộ tiêu chí mới
-            </Button> : null}
+            {canCreate ? (
+              <Button
+                type="button"
+                onClick={() => onCreate()}
+                className="mt-5 h-10 bg-[#002b6b] text-white hover:bg-[#1a428a]"
+              >
+                <Plus aria-hidden="true" />
+                Tạo bộ tiêu chí mới
+              </Button>
+            ) : null}
           </section>
         )
       ) : null}
@@ -750,7 +813,8 @@ export function EvaluationCriteriaManagerList({
               Bộ tiêu chí mẫu của hệ thống
             </h2>
             <p className="mt-1 text-sm text-[#434651]">
-              Các bộ tiêu chí mẫu được giữ nguyên để tham khảo điều kiện, minh chứng và cách tính điểm.
+              Các bộ tiêu chí mẫu được giữ nguyên để tham khảo điều kiện, minh
+              chứng và cách tính điểm.
             </p>
           </div>
 
@@ -759,9 +823,11 @@ export function EvaluationCriteriaManagerList({
               template={selectedSample}
               onBack={() => setSelectedSample(null)}
             />
-          ) : (canManageSystemTemplates
-            ? systemTemplatesManagementQuery.isPending
-            : systemTemplatesQuery.isPending) ? (
+          ) : (
+              canManageSystemTemplates
+                ? systemTemplatesManagementQuery.isPending
+                : systemTemplatesQuery.isPending
+            ) ? (
             <CardGridSkeleton
               className="mt-4"
               count={1}
@@ -769,80 +835,100 @@ export function EvaluationCriteriaManagerList({
             />
           ) : systemTemplates.length ? (
             <div className="mt-4 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {systemTemplates.map((template) => (
-                <article
-                  key={template.id}
-                  className="flex min-h-64 flex-col rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-5 shadow-xs"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="grid size-11 place-items-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
-                      <BookOpenCheck aria-hidden="true" className="size-5" />
-                    </span>
-                    <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1a428a]">
-                      {canManageSystemTemplates && template.latestVersion?.status === "DRAFT"
-                        ? "Bản nháp"
-                        : "Mẫu hệ thống"}
-                    </span>
-                  </div>
-                  <p className="mt-4 text-[11px] font-semibold tracking-[0.06em] text-[#747782] uppercase">
-                    Phiên bản {template.latestVersion?.versionNumber ?? 1}
-                  </p>
-                  <h3 className="mt-1 text-xl font-bold leading-6">
-                    {template.name}
-                  </h3>
-                  <p className="mt-2 text-[13px] leading-[18px] text-[#434651]">
-                    {template.description}
-                  </p>
-                  <p className="mt-3 text-[12px] text-[#434651]">
-                    {template.criterionCount} tiêu chí · Mẫu xét tuyển đầu vào
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => canManageSystemTemplates
-                      ? onManageSystemTemplate(template.id)
-                      : setSelectedSample(template)}
-                    className="mt-auto h-10 border-[#395ca5] bg-white text-[#002b6b] hover:bg-[#e9efff]"
+              {systemTemplates.map((template) => {
+                const status = getRuleSetCardStatus(template);
+                const isPublished = status === "PUBLISHED";
+                return (
+                  <article
+                    key={template.id}
+                    className="flex min-h-64 flex-col rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-5 shadow-xs"
                   >
-                    <Eye aria-hidden="true" />
-                    {canManageSystemTemplates ? "Quản lý mẫu" : "Xem bộ tiêu chí mẫu"}
-                  </Button>
-                  {canManageSystemTemplates ? (
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => requestStatusChange(
-                          template,
-                          template.isActive ? "INACTIVE" : "PUBLISHED",
-                        )}
-                        className="h-9 border-[#735a00]/45 text-[#735a00] hover:bg-[#fff3e0]"
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="grid size-11 place-items-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
+                        <BookOpenCheck aria-hidden="true" className="size-5" />
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${ruleSetStatusClassName(status)}`}
                       >
-                        {template.isActive ? "Dừng mẫu" : "Kích hoạt"}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={deleteMutation.isPending}
-                        onClick={() => void remove(template.id)}
-                        className="h-9 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
-                      >
-                        Xóa mẫu
-                      </Button>
+                        <span
+                          className={`size-2 rounded-full ${ruleSetStatusDotColor(status)}`}
+                          aria-hidden="true"
+                        />
+                        {canManageSystemTemplates
+                          ? ruleSetStatusLabel(status)
+                          : "Mẫu hệ thống"}
+                      </span>
                     </div>
-                  ) : null}
-                  {canCreate ? (
+                    <p className="mt-4 text-[11px] font-semibold tracking-[0.06em] text-[#747782] uppercase">
+                      Phiên bản {template.latestVersion?.versionNumber ?? 1}
+                    </p>
+                    <h3 className="mt-1 text-xl leading-6 font-bold">
+                      {template.name}
+                    </h3>
+                    <p className="mt-2 text-[13px] leading-[18px] text-[#434651]">
+                      {template.description}
+                    </p>
+                    <p className="mt-3 text-[12px] text-[#434651]">
+                      {template.criterionCount} tiêu chí · Mẫu xét tuyển đầu vào
+                    </p>
                     <Button
                       type="button"
-                      onClick={() => onCreate(template.id)}
-                      className="mt-2 h-10 bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                      variant="outline"
+                      onClick={() =>
+                        canManageSystemTemplates
+                          ? onManageSystemTemplate(template.id)
+                          : setSelectedSample(template)
+                      }
+                      className="mt-auto h-10 border-[#395ca5] bg-white text-[#002b6b] hover:bg-[#e9efff]"
                     >
-                      <Copy aria-hidden="true" />
-                      Áp dụng nhanh toàn bộ mẫu
+                      <Eye aria-hidden="true" />
+                      {canManageSystemTemplates
+                        ? "Quản lý mẫu"
+                        : "Xem bộ tiêu chí mẫu"}
                     </Button>
-                  ) : null}
-                </article>
-              ))}
+                    {canManageSystemTemplates ? (
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() =>
+                            requestStatusChange(
+                              template,
+                              isPublished ? "INACTIVE" : "PUBLISHED",
+                            )
+                          }
+                          className={`h-9 ${
+                            isPublished
+                              ? "border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
+                              : "border-[#0b6b3e]/45 text-[#0b6b3e] hover:bg-[#e4f4e8]"
+                          }`}
+                        >
+                          {isPublished ? "Dừng mẫu" : "Kích hoạt"}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={deleteMutation.isPending}
+                          onClick={() => void remove(template.id)}
+                          className="h-9 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
+                        >
+                          Xóa mẫu
+                        </Button>
+                      </div>
+                    ) : null}
+                    {canCreate ? (
+                      <Button
+                        type="button"
+                        onClick={() => onCreate(template.id)}
+                        className="mt-2 h-10 bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                      >
+                        <Copy aria-hidden="true" />
+                        Sử dụng lại bộ tiêu chí này
+                      </Button>
+                    ) : null}
+                  </article>
+                );
+              })}
             </div>
           ) : (
             <p className="mt-4 rounded-xl border border-dashed border-[#c4c6d2] bg-white p-5 text-sm text-[#434651]">
@@ -865,13 +951,18 @@ export function EvaluationCriteriaManagerList({
                 <AlertTriangle aria-hidden="true" className="size-5" />
               </span>
               <div>
-                <h2 id="rule-set-status-dialog-title" className="text-lg font-bold">
+                <h2
+                  id="rule-set-status-dialog-title"
+                  className="text-lg font-bold"
+                >
                   Xác nhận thay đổi trạng thái
                 </h2>
                 <p className="mt-2 text-sm leading-5 text-[#434651]">
                   {pendingStatusChange.nextStatus === "INACTIVE"
                     ? `Dừng hoạt động “${pendingStatusChange.ruleSet.name}”? Bộ tiêu chí sẽ không được dùng cho cấu hình chương trình mới; các phiên bản nháp vẫn có thể chỉnh sửa.`
-                    : `Kích hoạt lại “${pendingStatusChange.ruleSet.name}”? Bộ tiêu chí sẽ trở lại trạng thái ${ruleSetStatusLabel(getRuleSetCardStatus({ ...pendingStatusChange.ruleSet, isActive: true }))} và có thể được dùng cho cấu hình chương trình mới.`}
+                    : getRuleSetCardStatus(pendingStatusChange.ruleSet) === "DRAFT"
+                      ? `Kích hoạt “${pendingStatusChange.ruleSet.name}”? Bộ tiêu chí sẽ được công bố và có thể sử dụng cho cấu hình chương trình.`
+                      : `Kích hoạt lại “${pendingStatusChange.ruleSet.name}”? Bộ tiêu chí sẽ trở lại trạng thái hoạt động và có thể được dùng cho cấu hình chương trình mới.`}
                 </p>
               </div>
             </div>
@@ -879,18 +970,24 @@ export function EvaluationCriteriaManagerList({
               <Button
                 type="button"
                 variant="outline"
-                disabled={deactivateMutation.isPending || activateMutation.isPending}
+                disabled={
+                  deactivateMutation.isPending || activateMutation.isPending
+                }
                 onClick={() => setPendingStatusChange(null)}
               >
                 Hủy
               </Button>
               <Button
                 type="button"
-                disabled={deactivateMutation.isPending || activateMutation.isPending}
+                disabled={
+                  deactivateMutation.isPending || activateMutation.isPending
+                }
                 onClick={() => void confirmStatusChange()}
-                className={pendingStatusChange.nextStatus === "INACTIVE"
-                  ? "bg-[#ba1a1a] text-white hover:bg-[#93000a]"
-                  : "bg-[#002b6b] text-white hover:bg-[#1a428a]"}
+                className={
+                  pendingStatusChange.nextStatus === "INACTIVE"
+                    ? "bg-[#ba1a1a] text-white hover:bg-[#93000a]"
+                    : "bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                }
               >
                 {deactivateMutation.isPending || activateMutation.isPending
                   ? "Đang cập nhật..."
@@ -922,14 +1019,14 @@ export function EvaluationCriteriaReadOnlyView({
     : null;
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pl-16 lg:pb-8">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-16">
       <div className="mx-auto max-w-[1440px] px-4 pt-24 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-3xl">
             <p className="text-[12px] font-semibold tracking-[0.08em] text-[#395ca5] uppercase">
               Cấu hình xét chọn KSTN
             </p>
-            <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] font-bold leading-9 tracking-[-0.02em] sm:text-[32px] sm:leading-10">
+            <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
               Bộ tiêu chí đánh giá
             </h1>
             <p className="mt-2 text-sm leading-5 text-[#434651]">
@@ -1023,7 +1120,7 @@ export function EvaluationCriteriaReadOnlyView({
                   <p className="mt-4 text-[11px] font-semibold tracking-[0.06em] text-[#747782] uppercase">
                     {profile.code} · Phiên bản {profile.versionCode}
                   </p>
-                  <h2 className="mt-1 font-[family-name:var(--font-hanken)] text-xl font-bold leading-6 text-[#191c1e]">
+                  <h2 className="mt-1 font-[family-name:var(--font-hanken)] text-xl leading-6 font-bold text-[#191c1e]">
                     {profile.title}
                   </h2>
                   <p className="mt-2 text-[13px] leading-[18px] text-[#434651]">

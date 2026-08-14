@@ -1,5 +1,4 @@
 import {
-  AlertCircle,
   BookOpenCheck,
   Calculator,
   CheckCircle2,
@@ -7,7 +6,6 @@ import {
   Info,
   Layers,
   Plus,
-  RotateCcw,
   Sparkles,
   Trash2,
   UserCheck,
@@ -19,7 +17,7 @@ import type {
   ScoringRuleInput,
 } from "@/features/scoring/types/scoring.types";
 
-import { NumberInput, WeightField, fieldClass } from "./criterion-form-fields";
+import { fieldClass,NumberInput, WeightField } from "./criterion-form-fields";
 
 const BASE_SCORE_METRIC = "PUBLICATION_TYPE_STATUS";
 const AUTHOR_ROLE_METRIC = "AUTHOR_ROLE";
@@ -137,8 +135,8 @@ export function validateScientificPublicationConfig(value: CriterionInput): stri
   const issues: string[] = [];
   const baseRows = getPublicationBaseRows(value.rules);
   const authorRoleRows = getPublicationAuthorRoleRows(value.rules);
-  if (!baseRows.length) issues.push("Vui lòng thêm ít nhất một mức điểm theo loại và trạng thái công bố.");
-  if (!authorRoleRows.length) issues.push("Vui lòng thêm ít nhất một mức điểm cộng theo vai trò tác giả.");
+  if (!baseRows.length) {issues.push("Vui lòng thêm ít nhất một mức điểm theo loại và trạng thái công bố.");}
+  if (!authorRoleRows.length) {issues.push("Vui lòng thêm ít nhất một mức điểm cộng theo vai trò tác giả.");}
 
   const baseKeys = new Set<string>();
   baseRows.forEach((row, index) => {
@@ -149,18 +147,18 @@ export function validateScientificPublicationConfig(value: CriterionInput): stri
       issues.push(`Điểm cơ bản ở mức công bố ${index + 1} phải là số không âm.`);
     }
     const key = `${row.publicationType.trim().toLocaleUpperCase("vi")}::${row.publicationStatus.trim().toLocaleUpperCase("vi")}`;
-    if (baseKeys.has(key)) issues.push(`Mức công bố ${index + 1} bị trùng loại và trạng thái với một mức đã có.`);
+    if (baseKeys.has(key)) {issues.push(`Mức công bố ${index + 1} bị trùng loại và trạng thái với một mức đã có.`);}
     baseKeys.add(key);
   });
 
   const roleKeys = new Set<string>();
   authorRoleRows.forEach((row, index) => {
-    if (!row.authorRole.trim()) issues.push(`Mức vai trò tác giả ${index + 1} phải có tên vai trò.`);
+    if (!row.authorRole.trim()) {issues.push(`Mức vai trò tác giả ${index + 1} phải có tên vai trò.`);}
     if (!Number.isFinite(row.score) || row.score < 0) {
       issues.push(`Điểm cộng ở mức vai trò tác giả ${index + 1} phải là số không âm.`);
     }
     const key = row.authorRole.trim().toLocaleUpperCase("vi");
-    if (roleKeys.has(key)) issues.push(`Vai trò tác giả ở dòng ${index + 1} bị trùng.`);
+    if (roleKeys.has(key)) {issues.push(`Vai trò tác giả ở dòng ${index + 1} bị trùng.`);}
     roleKeys.add(key);
   });
   return issues;
@@ -237,7 +235,7 @@ export function ScientificPublicationConfiguration({
   const simFinalWeighted = simTotal * weight;
 
   return (
-    <section aria-labelledby="scientific-publication-config-title" className="border-t border-[#e0e3e6] pt-6 space-y-6">
+    <section aria-labelledby="scientific-publication-config-title" className="space-y-6 border-t border-[#e0e3e6] pt-6">
       {/* HTML Datalists for Autocomplete */}
       <datalist id={pubListId}>
         {PUBLICATION_TYPE_SUGGESTIONS.map((item) => (
@@ -267,7 +265,7 @@ export function ScientificPublicationConfiguration({
                 2. Cấu hình điểm bài báo khoa học
               </h3>
             </div>
-            <p className="text-xs text-[#52596c] leading-relaxed pl-10">
+            <p className="pl-10 text-xs leading-relaxed text-[#52596c]">
               Điểm của một bài báo = <span className="font-semibold text-[#002b6b]">Điểm cơ bản theo loại & trạng thái</span> +{" "}
               <span className="font-semibold text-[#002b6b]">Điểm cộng theo vai trò tác giả</span>.
             </p>
@@ -276,7 +274,7 @@ export function ScientificPublicationConfiguration({
           <button
             type="button"
             onClick={loadStandardPresets}
-            className="inline-flex items-center gap-2 shrink-0 rounded-xl border border-[#b3c5ff] bg-white px-3.5 py-2 text-xs font-semibold text-[#002b6b] shadow-sm transition-all hover:bg-[#edf2ff] hover:border-[#395ca5] active:scale-[0.98]"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#b3c5ff] bg-white px-3.5 py-2 text-xs font-semibold text-[#002b6b] shadow-sm transition-all hover:border-[#395ca5] hover:bg-[#edf2ff] active:scale-[0.98]"
           >
             <Sparkles className="size-4 text-[#002b6b]" />
             Nạp bộ quy tắc mẫu (Quy mô bài báo & Vai trò)
@@ -286,7 +284,7 @@ export function ScientificPublicationConfiguration({
 
       {/* Important Policy Notice Banner */}
       <div className="flex items-start gap-3 rounded-xl border border-[#c6d7ff] bg-[#f0f4ff] p-3.5 text-xs text-[#133568]">
-        <Info className="size-4.5 text-[#002b6b] shrink-0 mt-0.5" />
+        <Info className="mt-0.5 size-4.5 shrink-0 text-[#002b6b]" />
         <div className="leading-relaxed">
           <span className="font-semibold">Điều kiện công nhận minh chứng: </span>
           Chỉ minh chứng đã được duyệt, xác định rõ loại công bố, trạng thái công bố và có tên sinh viên trong danh sách tác giả mới được tính điểm. Các trường hợp không thỏa điều kiện nhận <span className="font-bold text-[#93000a]">0 điểm</span>.
@@ -500,7 +498,7 @@ export function ScientificPublicationConfiguration({
       </RuleSection>
 
       {/* CRITERION WEIGHT FIELD */}
-      <div className="rounded-xl border border-[#dce2f0] bg-white p-4 max-w-xs shadow-xs">
+      <div className="max-w-xs rounded-xl border border-[#dce2f0] bg-white p-4 shadow-xs">
         <WeightField
           value={value.weight}
           onChange={(w) => onChange({ ...value, weight: w })}
@@ -509,7 +507,7 @@ export function ScientificPublicationConfiguration({
 
       {/* LIVE SCORE SIMULATOR & BREAKDOWN */}
       {baseRows.length > 0 && authorRoleRows.length > 0 && (
-        <section aria-label="Mô phỏng chấm điểm bài báo" className="rounded-2xl border border-[#c9d8f6] bg-[#f5f8ff] p-5 shadow-sm space-y-4">
+        <section aria-label="Mô phỏng chấm điểm bài báo" className="space-y-4 rounded-2xl border border-[#c9d8f6] bg-[#f5f8ff] p-5 shadow-sm">
           <div className="flex items-center justify-between border-b border-[#d4e1fa] pb-3">
             <div className="flex items-center gap-2">
               <span className="grid size-7 place-items-center rounded-md bg-[#002b6b] text-white">
@@ -522,15 +520,15 @@ export function ScientificPublicationConfiguration({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-[#344054] mb-1.5">
+              <label className="mb-1.5 block text-xs font-semibold text-[#344054]">
                 1. Chọn loại & trạng thái bài báo:
               </label>
               <select
                 value={selectedSimBaseIndex}
                 onChange={(e) => setSelectedSimBaseIndex(Number(e.target.value))}
-                className="w-full h-9 rounded-lg border border-[#c4c6d2] bg-white px-3 text-xs text-[#1d2939] focus:border-[#002b6b] focus:outline-none"
+                className="h-9 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-xs text-[#1d2939] focus:border-[#002b6b] focus:outline-none"
               >
                 {baseRows.map((r, i) => (
                   <option key={i} value={i}>
@@ -541,13 +539,13 @@ export function ScientificPublicationConfiguration({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#344054] mb-1.5">
+              <label className="mb-1.5 block text-xs font-semibold text-[#344054]">
                 2. Chọn vai trò sinh viên:
               </label>
               <select
                 value={selectedSimRoleIndex}
                 onChange={(e) => setSelectedSimRoleIndex(Number(e.target.value))}
-                className="w-full h-9 rounded-lg border border-[#c4c6d2] bg-white px-3 text-xs text-[#1d2939] focus:border-[#002b6b] focus:outline-none"
+                className="h-9 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-xs text-[#1d2939] focus:border-[#002b6b] focus:outline-none"
               >
                 {authorRoleRows.map((r, i) => (
                   <option key={i} value={i}>
@@ -560,9 +558,9 @@ export function ScientificPublicationConfiguration({
 
           {/* Result Calculation Output */}
           <div className="rounded-xl border border-[#b8cefb] bg-white p-3.5 text-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-5 text-[#002b6b] shrink-0" />
+                <CheckCircle2 className="size-5 shrink-0 text-[#002b6b]" />
                 <div>
                   <span className="font-semibold text-[#101828]">Công thức kết quả: </span>
                   <span className="text-[#344054]">
@@ -572,8 +570,8 @@ export function ScientificPublicationConfiguration({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 bg-[#f0f4fe] px-3 py-1.5 rounded-lg border border-[#d0e0fc]">
-                <span className="text-[#475467] font-medium">Sau trọng số (x{weight}):</span>
+              <div className="flex items-center gap-2 rounded-lg border border-[#d0e0fc] bg-[#f0f4fe] px-3 py-1.5">
+                <span className="font-medium text-[#475467]">Sau trọng số (x{weight}):</span>
                 <span className="text-sm font-extrabold text-[#002b6b]">{simFinalWeighted} điểm</span>
               </div>
             </div>
@@ -587,7 +585,7 @@ export function ScientificPublicationConfiguration({
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#d9e2ff] text-[#002b6b]">
             <BookOpenCheck aria-hidden="true" className="size-5" />
           </span>
-          <div className="space-y-2 w-full">
+          <div className="w-full space-y-2">
             <div>
               <h4 className="text-sm font-bold text-[#002b6b]">Cách hệ thống giải thích điểm</h4>
               <p className="mt-0.5 text-xs text-[#273142]">
@@ -595,7 +593,7 @@ export function ScientificPublicationConfiguration({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-[#d5e0fc]">
+            <div className="flex flex-wrap items-center gap-3 border-t border-[#d5e0fc] pt-1">
               <div className="flex items-center gap-1.5 text-xs text-[#173a75]">
                 <span className="font-medium text-[#475467]">Cơ bản cao nhất:</span>
                 <span className="font-bold text-[#002b6b]">{maxBase} đ</span>
@@ -610,7 +608,7 @@ export function ScientificPublicationConfiguration({
                 <span className="font-medium text-[#475467]">Tối đa tự tính:</span>
                 <span className="font-extrabold text-[#002b6b]">{totalMaxScore} điểm</span>
                 {weight !== 1 && (
-                  <span className="text-[#002b6b] font-semibold">
+                  <span className="font-semibold text-[#002b6b]">
                     (Quy đổi trọng số: {totalMaxScore * weight} điểm)
                   </span>
                 )}
@@ -693,8 +691,8 @@ function EmptyTableState({
 }) {
   return (
     <tr>
-      <td colSpan={4} className="p-8 text-center bg-[#fafbfc]">
-        <div className="mx-auto flex flex-col items-center justify-center max-w-sm space-y-3">
+      <td colSpan={4} className="bg-[#fafbfc] p-8 text-center">
+        <div className="mx-auto flex max-w-sm flex-col items-center justify-center space-y-3">
           <div className="grid size-12 place-items-center rounded-2xl bg-[#eef3ff] text-[#002b6b]">
             <BookOpenCheck className="size-6" />
           </div>

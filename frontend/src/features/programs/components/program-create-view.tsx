@@ -37,8 +37,8 @@ export function ProgramCreateView() {
   const options = optionsQuery.data;
   const isSystemAdministrator = user.roleCodes.includes("SYSTEM_ADMINISTRATOR");
 
-  if (optionsQuery.isPending) return <FormSkeleton />;
-  if (!options) return <p className="p-6 text-sm text-red-700">{getApiErrorMessage(optionsQuery.error)}</p>;
+  if (optionsQuery.isPending) {return <FormSkeleton />;}
+  if (!options) {return <p className="p-6 text-sm text-red-700">{getApiErrorMessage(optionsQuery.error)}</p>;}
 
   const toggleVersion = (id: string) => setVersionIds((current) =>
     current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
@@ -71,7 +71,7 @@ export function ProgramCreateView() {
     }
   }
 
-  return <main className="min-h-dvh bg-[#f7f9fc] px-4 pb-12 pt-24 lg:pl-20">
+  return <main className="min-h-dvh bg-[#f7f9fc] px-4 pt-24 pb-12 lg:pl-20">
     <div className="mx-auto max-w-4xl">
       <Link href="/dashboard/programs" className="text-sm font-semibold text-[#002b6b]">← Quay lại chương trình</Link>
       <h1 className="mt-5 text-3xl font-bold text-[#191c1e]">Tạo chương trình KSTN</h1>

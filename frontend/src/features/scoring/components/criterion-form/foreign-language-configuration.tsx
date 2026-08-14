@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   Award,
   BookOpen,
@@ -11,13 +10,14 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { useState } from "react";
 
 import type {
   CriterionInput,
   ScoringRuleInput,
 } from "@/features/scoring/types/scoring.types";
 
-import { NumberInput, WeightField, fieldClass } from "./criterion-form-fields";
+import { fieldClass,NumberInput, WeightField } from "./criterion-form-fields";
 
 const LANGUAGE_RULE_METRIC = "LANGUAGE_CERTIFICATE_LEVEL";
 const LANGUAGE_BONUS_METRIC = "LANGUAGE_CERTIFICATE_BONUS";
@@ -48,7 +48,7 @@ export function parseToeic4kScores(value: string): Toeic4kScores {
   const values = value.match(/\d+(?:\.\d+)?/g)?.map(Number) ?? [];
   return TOEIC_4K_SCORE_FIELDS.reduce<Toeic4kScores>((result, field, index) => {
     const score = values[index];
-    if (Number.isFinite(score)) result[field.key] = score;
+    if (Number.isFinite(score)) {result[field.key] = score;}
     return result;
   }, {});
 }
@@ -276,7 +276,7 @@ export function LanguageMinimumScoreField({
   );
 }
 
-export const LANGUAGE_BONUS_PRESETS: Omit<LanguageBonusRowState, "id">[] =
+export const LANGUAGE_BONUS_PRESETS: Array<Omit<LanguageBonusRowState, "id">> =
   CERTIFICATE_OPTIONS.flatMap((certificate) => {
     const b2Level = certificate.presetLevels.find((level) => level.level.startsWith("B2"));
     return b2Level
@@ -333,7 +333,7 @@ export function decodeLanguageCondition(value?: string): Omit<LanguageRuleRowSta
 
 export function formatLanguageRuleCondition(value?: string): string {
   const condition = decodeLanguageCondition(value);
-  if (!condition) return value?.trim() || "Chưa cấu hình";
+  if (!condition) {return value?.trim() || "Chưa cấu hình";}
 
   const certificateName = condition.certTypeId === "CUSTOM"
     ? condition.customCertName?.trim() || "Chứng chỉ tự nhập"
@@ -349,7 +349,7 @@ export function parseRulesToLanguageRows(rules: ScoringRuleInput[]): LanguageRul
       rule.metricCode === LANGUAGE_RULE_METRIC ||
       rule.metricCode === "LANGUAGE_CERTIFICATE_SCORE",
   );
-  if (baseRules.length === 0) return [];
+  if (baseRules.length === 0) {return [];}
 
   return baseRules.map((rule, idx) => {
     const rawVal = rule.categoryValue || "";
@@ -592,7 +592,7 @@ export function ForeignLanguageConfiguration({
 
   const handleRowChange = (id: string, patch: Partial<LanguageRuleRowState>) => {
     const updated = rows.map((row) => {
-      if (row.id !== id) return row;
+      if (row.id !== id) {return row;}
       const next = { ...row, ...patch };
 
       if (patch.certTypeId && patch.certTypeId !== row.certTypeId) {
@@ -634,7 +634,7 @@ export function ForeignLanguageConfiguration({
     patch: Partial<LanguageBonusRowState>,
   ) => {
     const updated = bonusRows.map((row) => {
-      if (row.id !== id) return row;
+      if (row.id !== id) {return row;}
       const next = { ...row, ...patch };
 
       if (patch.certTypeId && patch.certTypeId !== row.certTypeId) {
@@ -660,7 +660,7 @@ export function ForeignLanguageConfiguration({
 
   const handleAddBonusRow = () => {
     const preset = LANGUAGE_BONUS_PRESETS[0];
-    if (!preset) return;
+    if (!preset) {return;}
     updateBonusRows([
       ...bonusRows,
       { id: `bonus-${Date.now()}`, ...preset },
@@ -673,7 +673,7 @@ export function ForeignLanguageConfiguration({
       (preset) => !configuredMilestones.has(bonusMilestoneKey(preset)),
     );
 
-    if (missingPresets.length === 0) return;
+    if (missingPresets.length === 0) {return;}
 
     const timestamp = Date.now();
     updateBonusRows([
@@ -760,9 +760,9 @@ export function ForeignLanguageConfiguration({
   return (
     <section aria-labelledby="foreign-language-config-title" className="border-t border-[#e0e3e6] pt-5">
       <div>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 id="foreign-language-config-title" className="font-semibold text-base text-[#002b6b] flex items-center gap-2">
+            <h3 id="foreign-language-config-title" className="flex items-center gap-2 text-base font-semibold text-[#002b6b]">
               <Globe className="size-5 text-[#002b6b]" />
               2. Cấu hình quy đổi điểm Chứng chỉ Ngoại ngữ
             </h3>
@@ -773,7 +773,7 @@ export function ForeignLanguageConfiguration({
           <button
             type="button"
             onClick={() => setShowReferenceTable(!showReferenceTable)}
-            className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-lg border border-[#3b82f6]/30 bg-[#eff6ff] px-3 py-1.5 text-xs font-semibold text-[#1d4ed8] hover:bg-[#dbeafe] transition-colors shadow-sm shrink-0"
+            className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-[#3b82f6]/30 bg-[#eff6ff] px-3 py-1.5 text-xs font-semibold text-[#1d4ed8] shadow-sm transition-colors hover:bg-[#dbeafe] sm:self-auto"
           >
             <BookOpen className="size-3.5" />
             {showReferenceTable ? "Ẩn bảng tham chiếu CEFR/NNVN" : "Bảng tham chiếu quy đổi chứng chỉ"}
@@ -784,64 +784,64 @@ export function ForeignLanguageConfiguration({
 
       {/* Embedded Visual Reference Table based on quy-doi-chung-chi-tieng-anh.png */}
       {showReferenceTable ? (
-        <div className="mt-4 overflow-hidden rounded-xl border border-[#bfdbfe] bg-[#f8fafc] p-4 shadow-sm animate-in fade-in slide-in-from-top-2 duration-200">
-          <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2 mb-3">
-            <h4 className="text-xs font-bold text-[#002b6b] uppercase tracking-wider flex items-center gap-1.5">
+        <div className="mt-4 animate-in overflow-hidden rounded-xl border border-[#bfdbfe] bg-[#f8fafc] p-4 shadow-sm duration-200 fade-in slide-in-from-top-2">
+          <div className="mb-3 flex items-center justify-between border-b border-[#e2e8f0] pb-2">
+            <h4 className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#002b6b] uppercase">
               <Info className="size-4 text-[#2563eb]" />
               Bảng tham chiếu quy đổi chứng chỉ tiếng Anh (Khung CEFR & NNVN)
             </h4>
             <span className="text-[11px] text-[#64748b]">Theo tài liệu quy chuẩn KSTN</span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="bg-[#002b6b] text-white font-semibold">
-                  <th className="p-2 border border-[#1e40af]">Khung CEFR</th>
-                  <th className="p-2 border border-[#1e40af]">Khung NNVN</th>
-                  <th className="p-2 border border-[#1e40af]">VSTEP</th>
-                  <th className="p-2 border border-[#1e40af]">TOEIC (4 kỹ năng)</th>
-                  <th className="p-2 border border-[#1e40af]">TOEFL ITP</th>
-                  <th className="p-2 border border-[#1e40af]">IELTS</th>
-                  <th className="p-2 border border-[#1e40af]">TOEFL iBT</th>
-                  <th className="p-2 border border-[#1e40af]">Cambridge Assessment</th>
+                <tr className="bg-[#002b6b] font-semibold text-white">
+                  <th className="border border-[#1e40af] p-2">Khung CEFR</th>
+                  <th className="border border-[#1e40af] p-2">Khung NNVN</th>
+                  <th className="border border-[#1e40af] p-2">VSTEP</th>
+                  <th className="border border-[#1e40af] p-2">TOEIC (4 kỹ năng)</th>
+                  <th className="border border-[#1e40af] p-2">TOEFL ITP</th>
+                  <th className="border border-[#1e40af] p-2">IELTS</th>
+                  <th className="border border-[#1e40af] p-2">TOEFL iBT</th>
+                  <th className="border border-[#1e40af] p-2">Cambridge Assessment</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e2e8f0] bg-white text-[#334155]">
                 <tr className="hover:bg-[#f1f5f9]">
-                  <td className="p-2 border font-bold text-[#002b6b]">C1</td>
-                  <td className="p-2 border font-semibold">Bậc 5</td>
-                  <td className="p-2 border">8.5</td>
-                  <td className="p-2 border text-[11px]">
+                  <td className="border p-2 font-bold text-[#002b6b]">C1</td>
+                  <td className="border p-2 font-semibold">Bậc 5</td>
+                  <td className="border p-2">8.5</td>
+                  <td className="border p-2 text-[11px]">
                     Nghe: 490 | Đọc: 455<br />Nói: 180 | Viết: 180
                   </td>
-                  <td className="p-2 border text-[#94a3b8]">—</td>
-                  <td className="p-2 border font-bold text-[#2563eb]">6.5</td>
-                  <td className="p-2 border">94</td>
-                  <td className="p-2 border text-[11px]">C1 Advanced / CAE (180)</td>
+                  <td className="border p-2 text-[#94a3b8]">—</td>
+                  <td className="border p-2 font-bold text-[#2563eb]">6.5</td>
+                  <td className="border p-2">94</td>
+                  <td className="border p-2 text-[11px]">C1 Advanced / CAE (180)</td>
                 </tr>
                 <tr className="hover:bg-[#f1f5f9]">
-                  <td className="p-2 border font-bold text-[#002b6b]">B2</td>
-                  <td className="p-2 border font-semibold">Bậc 4</td>
-                  <td className="p-2 border">6.0</td>
-                  <td className="p-2 border text-[11px]">
+                  <td className="border p-2 font-bold text-[#002b6b]">B2</td>
+                  <td className="border p-2 font-semibold">Bậc 4</td>
+                  <td className="border p-2">6.0</td>
+                  <td className="border p-2 text-[11px]">
                     Nghe: 400 | Đọc: 385<br />Nói: 160 | Viết: 150
                   </td>
-                  <td className="p-2 border text-[#94a3b8]">—</td>
-                  <td className="p-2 border font-bold text-[#2563eb]">5.5</td>
-                  <td className="p-2 border">46</td>
-                  <td className="p-2 border text-[11px]">B2 First / B2 Business Vantage (160)</td>
+                  <td className="border p-2 text-[#94a3b8]">—</td>
+                  <td className="border p-2 font-bold text-[#2563eb]">5.5</td>
+                  <td className="border p-2">46</td>
+                  <td className="border p-2 text-[11px]">B2 First / B2 Business Vantage (160)</td>
                 </tr>
                 <tr className="hover:bg-[#f1f5f9]">
-                  <td className="p-2 border font-bold text-[#002b6b]">B1</td>
-                  <td className="p-2 border font-semibold">Bậc 3</td>
-                  <td className="p-2 border">4.0</td>
-                  <td className="p-2 border text-[11px]">
+                  <td className="border p-2 font-bold text-[#002b6b]">B1</td>
+                  <td className="border p-2 font-semibold">Bậc 3</td>
+                  <td className="border p-2">4.0</td>
+                  <td className="border p-2 text-[11px]">
                     Nghe: 275 | Đọc: 275<br />Nói: 120 | Viết: 120
                   </td>
-                  <td className="p-2 border">450</td>
-                  <td className="p-2 border font-bold text-[#2563eb]">4.0</td>
-                  <td className="p-2 border">30</td>
-                  <td className="p-2 border text-[11px]">B1 Preliminary / B1 Business (140)</td>
+                  <td className="border p-2">450</td>
+                  <td className="border p-2 font-bold text-[#2563eb]">4.0</td>
+                  <td className="border p-2">30</td>
+                  <td className="border p-2 text-[11px]">B1 Preliminary / B1 Business (140)</td>
                 </tr>
               </tbody>
             </table>
@@ -851,7 +851,7 @@ export function ForeignLanguageConfiguration({
 
       {/* Main Configuration Card */}
       <div className="mt-4 rounded-xl border border-[#d5d8df] bg-[#f8fafc] p-4 sm:p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#e2e8f0] pb-3 mb-4">
+        <div className="mb-4 flex flex-col gap-4 border-b border-[#e2e8f0] pb-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <Award className="size-5 text-[#2563eb]" />
             <h4 className="text-sm font-semibold text-[#002b6b]">Danh sách quy tắc chứng chỉ quy đổi</h4>
@@ -860,7 +860,7 @@ export function ForeignLanguageConfiguration({
             <button
               type="button"
               onClick={handleApplyPresetGroup}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155] hover:bg-[#f1f5f9] transition-colors shadow-sm"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155] shadow-sm transition-colors hover:bg-[#f1f5f9]"
             >
               <Sparkles className="size-3.5 text-amber-500" />
               Nạp mốc B1 của tất cả chứng chỉ (Quy đổi 10đ)
@@ -870,17 +870,17 @@ export function ForeignLanguageConfiguration({
 
         {/* Rules Table / Card list */}
         {rows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#cbd5e1] bg-white py-10 px-4 text-center">
-            <Globe className="size-10 text-[#94a3b8] mb-2 animate-pulse" />
+          <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#cbd5e1] bg-white px-4 py-10 text-center">
+            <Globe className="mb-2 size-10 animate-pulse text-[#94a3b8]" />
             <p className="text-sm font-semibold text-[#64748b]">Chưa có quy tắc chứng chỉ nào được cấu hình</p>
-            <p className="text-xs text-[#94a3b8] mt-1 mb-4">
+            <p className="mt-1 mb-4 text-xs text-[#94a3b8]">
               Vui lòng nạp nhanh bộ mẫu tiêu chuẩn hoặc tự tạo quy tắc quy đổi mới.
             </p>
-            <div className="flex flex-wrap items-center gap-3 justify-center">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={handleApplyPresetGroup}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#334155] hover:bg-[#f1f5f9] transition-colors shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#334155] shadow-sm transition-colors hover:bg-[#f1f5f9]"
               >
                 <Sparkles className="size-3.5 text-amber-500" />
                 Nạp mốc B1 của tất cả chứng chỉ (Quy đổi 10đ)
@@ -888,7 +888,7 @@ export function ForeignLanguageConfiguration({
               <button
                 type="button"
                 onClick={handleAddRow}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#002b6b] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1a428a] transition-colors shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#002b6b] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1a428a]"
               >
                 <Plus className="size-3.5" />
                 Thêm quy tắc mới
@@ -904,18 +904,18 @@ export function ForeignLanguageConfiguration({
               return (
                 <div
                   key={row.id}
-                  className="rounded-xl border border-[#cbd5e1] bg-white p-4 shadow-sm transition-all hover:shadow-md hover:border-[#94a3b8]"
+                  className="rounded-xl border border-[#cbd5e1] bg-white p-4 shadow-sm transition-all hover:border-[#94a3b8] hover:shadow-md"
                 >
-                  <div className="flex items-center justify-between border-b border-[#f1f5f9] pb-3 mb-4">
+                  <div className="mb-4 flex items-center justify-between border-b border-[#f1f5f9] pb-3">
                     <div className="flex items-center gap-2">
                       <span className="flex size-6 items-center justify-center rounded-full bg-[#002b6b] text-[11px] font-bold text-white shadow-sm">
                         {index + 1}
                       </span>
-                      <span className="text-xs font-bold text-[#1e293b] uppercase tracking-wider">
+                      <span className="text-xs font-bold tracking-wider text-[#1e293b] uppercase">
                         Quy tắc {index + 1}
                       </span>
                       {row.levelBadge ? (
-                        <span className="rounded bg-[#eff6ff] px-2 py-0.5 text-[10px] font-semibold text-[#1d4ed8] border border-[#bfdbfe]">
+                        <span className="rounded border border-[#bfdbfe] bg-[#eff6ff] px-2 py-0.5 text-[10px] font-semibold text-[#1d4ed8]">
                           Mức đạt: {row.levelBadge}
                         </span>
                       ) : null}
@@ -923,7 +923,7 @@ export function ForeignLanguageConfiguration({
                     <button
                       type="button"
                       onClick={() => handleRemoveRow(row.id)}
-                      className="text-[#dc2626] hover:text-[#b91c1c] p-1.5 rounded-lg hover:bg-red-50 transition-colors"
+                      className="rounded-lg p-1.5 text-[#dc2626] transition-colors hover:bg-red-50 hover:text-[#b91c1c]"
                       title="Xóa quy tắc này"
                     >
                       <Trash2 className="size-4" />
@@ -932,8 +932,8 @@ export function ForeignLanguageConfiguration({
 
                   <div className="grid gap-5 md:grid-cols-12">
                     {/* Certificate Dropdown */}
-                    <div className="md:col-span-4 space-y-2">
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#475569]">
+                    <div className="space-y-2 md:col-span-4">
+                      <label className="block text-[11px] font-bold tracking-wider text-[#475569] uppercase">
                         Loại chứng chỉ
                       </label>
                       <div className="relative">
@@ -953,7 +953,7 @@ export function ForeignLanguageConfiguration({
                         </div>
                       </div>
                       {row.certTypeId === "CUSTOM" ? (
-                        <div className="mt-2 animate-in fade-in duration-100">
+                        <div className="mt-2 animate-in duration-100 fade-in">
                           <input
                             type="text"
                             value={row.customCertName || ""}
@@ -963,15 +963,15 @@ export function ForeignLanguageConfiguration({
                           />
                         </div>
                       ) : certOpt ? (
-                        <p className="text-[11px] text-[#64748b] leading-relaxed italic">
+                        <p className="text-[11px] leading-relaxed text-[#64748b] italic">
                           {certOpt.description}
                         </p>
                       ) : null}
                     </div>
 
                     {/* Minimum Score Required with Grid Presets */}
-                    <div className="md:col-span-5 space-y-2">
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#475569]">
+                    <div className="space-y-2 md:col-span-5">
+                      <label className="block text-[11px] font-bold tracking-wider text-[#475569] uppercase">
                         Yêu cầu điểm tối thiểu / Mức đạt
                       </label>
                       <LanguageMinimumScoreField
@@ -984,7 +984,7 @@ export function ForeignLanguageConfiguration({
                       {/* Clean 2x2 Grid suggestion pills to solve messiness */}
                       {presets.length > 0 ? (
                         <div className="space-y-1.5 pt-1">
-                          <span className="block text-[10px] font-bold uppercase tracking-wider text-[#94a3b8]">
+                          <span className="block text-[10px] font-bold tracking-wider text-[#94a3b8] uppercase">
                             Chọn nhanh mốc gợi ý chuẩn:
                           </span>
                           <div className="grid grid-cols-3 gap-1.5">
@@ -1003,12 +1003,12 @@ export function ForeignLanguageConfiguration({
                                   }
                                   className={`flex flex-col items-start rounded-lg border p-2 text-left transition-all ${
                                     isSelected
-                                      ? "bg-[#eff6ff] border-[#2563eb] text-[#1e40af] ring-1 ring-[#2563eb]"
-                                      : "bg-[#f8fafc] border-[#cbd5e1] hover:bg-[#f1f5f9] hover:border-[#94a3b8] text-[#334155]"
+                                      ? "border-[#2563eb] bg-[#eff6ff] text-[#1e40af] ring-1 ring-[#2563eb]"
+                                      : "border-[#cbd5e1] bg-[#f8fafc] text-[#334155] hover:border-[#94a3b8] hover:bg-[#f1f5f9]"
                                   }`}
                                 >
                                   <span className="text-[10px] font-bold text-[#002b6b]">{preset.level}</span>
-                                  <span className="text-[11px] font-medium leading-4 text-[#475569] mt-0.5 truncate w-full" title={preset.minScoreText}>
+                                  <span className="mt-0.5 w-full truncate text-[11px] leading-4 font-medium text-[#475569]" title={preset.minScoreText}>
                                     {preset.minScoreText}
                                   </span>
                                 </button>
@@ -1020,8 +1020,8 @@ export function ForeignLanguageConfiguration({
                     </div>
 
                     {/* Converted Score */}
-                    <div className="md:col-span-3 space-y-2">
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#475569]">
+                    <div className="space-y-2 md:col-span-3">
+                      <label className="block text-[11px] font-bold tracking-wider text-[#475569] uppercase">
                         Điểm quy đổi
                       </label>
                       <NumberInput
@@ -1044,11 +1044,11 @@ export function ForeignLanguageConfiguration({
             })}
 
             {/* Add row button at the bottom of the list */}
-            <div className="flex justify-between items-center border-t border-[#e2e8f0] pt-3">
+            <div className="flex items-center justify-between border-t border-[#e2e8f0] pt-3">
               <button
                 type="button"
                 onClick={handleAddRow}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#002b6b] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1a428a] transition-colors shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#002b6b] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1a428a]"
               >
                 <Plus className="size-4" />
                 Thêm loại chứng chỉ quy đổi
@@ -1106,7 +1106,7 @@ export function ForeignLanguageConfiguration({
                     <span className="grid size-5 place-items-center rounded-full bg-[#4f46e5] text-[10px] font-bold text-white">
                       {index + 1}
                     </span>
-                    <span className="text-[11px] font-bold uppercase tracking-wide text-[#3730a3]">Mốc thưởng {index + 1}</span>
+                    <span className="text-[11px] font-bold tracking-wide text-[#3730a3] uppercase">Mốc thưởng {index + 1}</span>
                   </div>
                   <button
                     type="button"
@@ -1120,7 +1120,7 @@ export function ForeignLanguageConfiguration({
 
                 <div className="grid gap-3 md:grid-cols-12">
                   <div className="space-y-1.5 md:col-span-3">
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#475569]">Loại chứng chỉ</label>
+                    <label className="block text-[11px] font-bold tracking-wider text-[#475569] uppercase">Loại chứng chỉ</label>
                     <select
                       value={row.certTypeId}
                       onChange={(event) => handleBonusRowChange(row.id, { certTypeId: event.target.value })}
@@ -1142,7 +1142,7 @@ export function ForeignLanguageConfiguration({
                   </div>
 
                   <div className="space-y-1.5 md:col-span-5">
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#475569]">Mốc điểm/trình độ</label>
+                    <label className="block text-[11px] font-bold tracking-wider text-[#475569] uppercase">Mốc điểm/trình độ</label>
                     <LanguageMinimumScoreField
                       ariaLabel={`Mốc thưởng ${index + 1}`}
                       certTypeId={row.certTypeId}
@@ -1152,7 +1152,7 @@ export function ForeignLanguageConfiguration({
                   </div>
 
                   <div className="space-y-1.5 md:col-span-2">
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#475569]">Mức đạt</label>
+                    <label className="block text-[11px] font-bold tracking-wider text-[#475569] uppercase">Mức đạt</label>
                     <input
                       type="text"
                       value={row.levelBadge ?? ""}
@@ -1163,7 +1163,7 @@ export function ForeignLanguageConfiguration({
                   </div>
 
                   <div className="space-y-1.5 md:col-span-2">
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#475569]">Điểm thưởng</label>
+                    <label className="block text-[11px] font-bold tracking-wider text-[#475569] uppercase">Điểm thưởng</label>
                     <NumberInput
                       value={row.convertedScore}
                       onChange={(score) => handleBonusRowChange(row.id, { convertedScore: score })}
@@ -1190,7 +1190,7 @@ export function ForeignLanguageConfiguration({
         const highestBonusScore = Math.max(0, ...bonusRows.map((row) => Number.isFinite(row.convertedScore) ? row.convertedScore : 0));
         return (
           <aside aria-live="polite" className="mt-5 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4">
-            <h4 className="text-sm font-semibold text-[#002b6b] flex items-center gap-2">
+            <h4 className="flex items-center gap-2 text-sm font-semibold text-[#002b6b]">
               <CheckCircle2 className="size-4 text-[#002b6b]" />
               Tóm tắt quy tắc đã cấu hình ({rows.length} loại chứng chỉ / mức điểm)
             </h4>
@@ -1214,7 +1214,7 @@ export function ForeignLanguageConfiguration({
                   return (
                     <div
                       key={idx}
-                      className="flex items-center justify-between rounded-lg bg-white px-3.5 py-2 border border-[#cbd5e1] shadow-sm text-xs"
+                      className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs shadow-sm"
                     >
                       <div className="flex flex-col">
                         <span className="font-semibold text-[#1e293b]">
@@ -1225,7 +1225,7 @@ export function ForeignLanguageConfiguration({
                         </span>
                       </div>
                       <div className="text-right">
-                        <span className="font-bold text-[#002b6b] block">
+                        <span className="block font-bold text-[#002b6b]">
                           {row.convertedScore}đ
                         </span>
                         <span className="text-[10px] text-[#64748b]">

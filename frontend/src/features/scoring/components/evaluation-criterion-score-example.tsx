@@ -1,111 +1,22 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertCircle,
-  ArrowLeft,
-  Calculator,
-  CheckCircle2,
-  Copy,
-  LoaderCircle,
-  LockKeyhole,
-  Pencil,
-  Plus,
-  Save,
-  Send,
-  Trash2,
   X,
-  AlertTriangle,
-  BookOpenCheck,
-  CircleCheck,
-  Eye,
-  FileQuestion,
-  RefreshCw,
-  Award,
-  Medal,
-  Trophy,
-  CheckSquare,
-  Square,
-  HeartHandshake,
-  Users,
-  BookOpen,
-  Dumbbell,
-  Activity,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import {
-  CardGridSkeleton,
-  DetailSkeleton,
-  Skeleton,
-  TableSkeleton,
-} from "@/components/ui/skeleton";
-import { getApiErrorMessage } from "@/lib/api-error";
-import { useAuthSession } from "@/features/auth/components/auth-session-provider";
-import {
-  getCriteriaProfile,
-  getCriteriaProfiles,
-} from "@/features/programs/api/programs.api";
-import { CriteriaProfileDetailDialog } from "@/features/programs/components/criteria-profile-detail-dialog";
-import { criteriaProfilesQueryOptions } from "@/features/programs/hooks/programs.queries";
 import type {
   CriteriaProfileDetail,
-  CriteriaProfileOption,
 } from "@/features/programs/types/programs.types";
-import {
-  cloneVersion,
-  copyCriteria,
-  createRuleSet,
-  deleteCriterion,
-  listCriteria,
-  listRuleSets,
-  listVersions,
-  publishVersion,
-  saveCriterion,
-  scoringErrorMessage,
-} from "@/features/scoring/api/scoring.api";
-import { CriterionErrorBoundary } from "@/features/scoring/components/criterion-error-boundary";
-import { CriterionForm } from "@/features/scoring/components/criterion-form";
 import {
   AWARD_LEVELS,
   AWARD_RANKS,
-  getAwardRankIndex,
-  validateCompetitionAwardConfig,
-  getCompetitionAwardScores,
-  withCompetitionAwardConfig,
 } from "@/features/scoring/components/criterion-form/competition-award-configuration";
-import {
-  validateExtracurricularConfig,
-  getExtracurricularScores,
-  withExtracurricularConfig,
-  EXTRACURRICULAR_ACTIVITIES,
-} from "@/features/scoring/components/criterion-form/extracurricular-activity-configuration";
 import { formatLanguageRuleCondition } from "@/features/scoring/components/criterion-form/foreign-language-configuration";
-import {
-  ScientificPublicationConfiguration,
-  getPublicationAuthorRoleRows,
-  getPublicationBaseRows,
-  validateScientificPublicationConfig,
-} from "@/features/scoring/components/criterion-form/scientific-publication-configuration";
-import {
-  criterionCatalogQueryOptions,
-  criteriaQueryOptions,
-  ruleSetsQueryOptions,
-  scoringQueryKeys,
-  versionsQueryOptions,
-} from "@/features/scoring/hooks/scoring.queries";
 import type {
-  CriterionInput,
-  CreditRegulationConfig,
   EvaluationCriterion,
   GpaIncrementConfig,
-  ProfessionalTrainingConfig,
-  RuleSetVersion,
-  ScoringRuleInput,
-  ScoringRuleSet,
 } from "@/features/scoring/types/scoring.types";
-import { useViewportActivation } from "@/hooks/use-viewport-activation";
 
 const fieldClass =
   "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
@@ -152,7 +63,7 @@ export function CriterionScoreExampleDialog({
 }) {
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {onClose();}
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
@@ -218,7 +129,7 @@ function CriterionScoreExample({
       const foundLevel = AWARD_LEVELS.find((l) =>
         firstRule.categoryValue?.toLowerCase().includes(l.label.toLowerCase()),
       );
-      if (foundLevel) return foundLevel.code;
+      if (foundLevel) {return foundLevel.code;}
     }
     return AWARD_LEVELS[0].code;
   });
@@ -229,7 +140,7 @@ function CriterionScoreExample({
       const foundRank = AWARD_RANKS.find((r) =>
         firstRule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
       );
-      if (foundRank) return foundRank.id;
+      if (foundRank) {return foundRank.id;}
     }
     return AWARD_RANKS[0].id;
   });
@@ -424,9 +335,9 @@ function GpaScoreExplanation({
 }
 
 function initialExampleValue(criterion: EvaluationCriterion): string {
-  if (criterion.gpaConfig) return String(criterion.gpaConfig.minimumGpa);
+  if (criterion.gpaConfig) {return String(criterion.gpaConfig.minimumGpa);}
   const firstRule = criterion.rules[0];
-  if (!firstRule) return "";
+  if (!firstRule) {return "";}
   return firstRule.ruleType === "NUMERIC_RANGE"
     ? String(firstRule.minValue ?? "")
     : (firstRule.categoryValue ?? "");
@@ -466,10 +377,10 @@ function calculateRuleExample(
   value: string,
 ) {
   const matchedRule = criterion.rules.find((rule) => {
-    if (rule.metricCode !== metricCode) return false;
+    if (rule.metricCode !== metricCode) {return false;}
     if (rule.ruleType === "NUMERIC_RANGE") {
       const numericValue = Number(value);
-      if (!Number.isFinite(numericValue) || rule.minValue === null || rule.maxValue === null) return false;
+      if (!Number.isFinite(numericValue) || rule.minValue === null || rule.maxValue === null) {return false;}
       const meetsLower = rule.minInclusive ? numericValue >= rule.minValue : numericValue > rule.minValue;
       const meetsUpper = rule.maxInclusive ? numericValue <= rule.maxValue : numericValue < rule.maxValue;
       return meetsLower && meetsUpper;
@@ -491,8 +402,8 @@ function calculateRuleExample(
 export function ruleTypeLabel(
   ruleType: EvaluationCriterion["rules"][number]["ruleType"],
 ): string {
-  if (ruleType === "NUMERIC_RANGE") return "Khoảng số";
-  if (ruleType === "CATEGORY_MATCH") return "Khớp danh mục";
+  if (ruleType === "NUMERIC_RANGE") {return "Khoảng số";}
+  if (ruleType === "CATEGORY_MATCH") {return "Khớp danh mục";}
   return "Giá trị chính xác";
 }
 

@@ -4,9 +4,9 @@ import { Bell, CircleHelp } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-type DashboardHeaderProps = {
+interface DashboardHeaderProps {
   userName: string;
-};
+}
 
 export function DashboardHeader({ userName }: DashboardHeaderProps) {
   const pathname = usePathname();
@@ -16,14 +16,14 @@ export function DashboardHeader({ userName }: DashboardHeaderProps) {
     <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center border-b border-[#c4c6d2]/70 bg-[#f7f9fc] shadow-[0_1px_1px_rgba(0,0,0,0.05)]">
       <Link
         href="/dashboard"
-        className="flex h-full min-w-0 flex-1 items-center gap-3 px-4 outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[#395ca5]/35 lg:max-w-[380px] lg:flex-none"
+        className="flex h-full min-w-0 flex-1 items-center gap-3 px-4 outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 focus-visible:ring-inset lg:max-w-[380px] lg:flex-none"
       >
         <img
           src="/login/logo.webp"
           alt="Logo IUH"
           className="h-14 w-[132px] shrink-0 object-contain"
         />
-        <span className="min-w-0 font-[family-name:var(--font-hanken)] text-[16px] font-bold leading-5 tracking-[-0.02em] text-[#002b6b] sm:text-[20px] sm:leading-6">
+        <span className="min-w-0 font-[family-name:var(--font-hanken)] text-[16px] leading-5 font-bold tracking-[-0.02em] text-[#002b6b] sm:text-[20px] sm:leading-6">
           Quản lý Kỹ sư tài năng
         </span>
       </Link>
@@ -35,7 +35,7 @@ export function DashboardHeader({ userName }: DashboardHeaderProps) {
         <Link
           href="/dashboard"
           aria-current={isOverview ? "page" : undefined}
-          className={`hidden h-full items-center border-b-2 outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[#395ca5]/35 sm:flex ${
+          className={`hidden h-full items-center border-b-2 outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 focus-visible:ring-inset sm:flex ${
             isOverview
               ? "border-[#002b6b] font-semibold text-[#002b6b]"
               : "border-transparent hover:text-[#002b6b]"
@@ -45,21 +45,21 @@ export function DashboardHeader({ userName }: DashboardHeaderProps) {
         </Link>
         <Link
           href="/dashboard/programs"
-          className="hidden h-full items-center outline-none hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[#395ca5]/35 sm:flex"
+          className="hidden h-full items-center outline-none hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 focus-visible:ring-inset sm:flex"
         >
           Quản lý chương trình
         </Link>
         <button
           type="button"
           aria-label="Thông báo"
-          className="grid size-10 place-items-center rounded-lg outline-none transition-colors hover:bg-[#e0e3e6] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
+          className="grid size-10 place-items-center rounded-lg transition-colors outline-none hover:bg-[#e0e3e6] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
         >
           <Bell aria-hidden="true" className="size-5" />
         </button>
         <button
           type="button"
           aria-label="Trợ giúp"
-          className="hidden size-10 place-items-center rounded-lg outline-none transition-colors hover:bg-[#e0e3e6] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 md:grid"
+          className="hidden size-10 place-items-center rounded-lg transition-colors outline-none hover:bg-[#e0e3e6] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 md:grid"
         >
           <CircleHelp aria-hidden="true" className="size-5" />
         </button>

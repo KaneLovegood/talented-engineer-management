@@ -4,7 +4,6 @@ import { FileCheck2, FileText, LockKeyhole, Pencil, Trash2, Upload } from "lucid
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-
 import type { AchievementStatus, StudentAchievement } from "@/features/achievements/types/achievement.types";
 import { notification, notifyApiError } from "@/lib/notification";
 
@@ -23,13 +22,13 @@ const statusClasses: Record<AchievementStatus, string> = {
   NEEDS_SUPPLEMENT: "bg-[#d9e2ff] text-[#1c448c]",
 };
 
-type ListProps = {
+interface ListProps {
   achievements: StudentAchievement[];
   busyId: string | null;
   onDelete: (id: string) => Promise<void>;
   onEdit: (achievement: StudentAchievement) => void;
   onUpload: (id: string, file: File) => Promise<void>;
-};
+}
 
 export function AchievementsList(props: ListProps) {
   if (props.achievements.length === 0) {
@@ -72,7 +71,7 @@ function AchievementCard({
     (achievement.status === "DRAFT" || achievement.status === "NEEDS_SUPPLEMENT");
 
   async function chooseFile(file?: File) {
-    if (!file) return;
+    if (!file) {return;}
     if (file.size > 10 * 1024 * 1024) {
       notification.error("Tệp minh chứng không được vượt quá 10 MB.", {
         id: "achievement-file-too-large",
@@ -81,7 +80,7 @@ function AchievementCard({
     }
     try {
       await onUpload(achievement.id, file);
-      if (inputRef.current) inputRef.current.value = "";
+      if (inputRef.current) {inputRef.current.value = "";}
     } catch (error) {
       notifyApiError(error, {
         fallback: "Không thể tải minh chứng lên. Vui lòng thử lại.",

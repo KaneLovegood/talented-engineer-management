@@ -12,22 +12,22 @@ import {
   House,
   LayoutGrid,
   LogOut,
+  type LucideIcon,
   Megaphone,
   Settings,
   UsersRound,
-  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 
 import { DashboardSession } from "@/features/auth/components/dashboard-session";
 
-type Metric = {
+interface Metric {
   label: string;
   value: string;
   icon: LucideIcon;
   iconClassName: string;
   valueClassName: string;
-};
+}
 
 const cardClassName =
   "rounded-xl border border-[#c4c6d2]/30 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]";
@@ -57,10 +57,10 @@ function MetricCard({ metric }: { metric: Metric }) {
   return (
     <article className={`${cardClassName} flex min-h-[116px] items-center justify-between p-5`}>
       <div className="min-w-0">
-        <p className="max-w-[185px] text-[12px] font-semibold leading-4 tracking-[0.05em] text-[#434651] uppercase">
+        <p className="max-w-[185px] text-[12px] leading-4 font-semibold tracking-[0.05em] text-[#434651] uppercase">
           {metric.label}
         </p>
-        <p className={`mt-1 font-[family-name:var(--font-hanken)] text-[32px] font-bold leading-10 tracking-[-0.02em] ${metric.valueClassName}`}>
+        <p className={`mt-1 font-[family-name:var(--font-hanken)] text-[32px] leading-10 font-bold tracking-[-0.02em] ${metric.valueClassName}`}>
           {metric.value}
         </p>
       </div>
@@ -88,7 +88,7 @@ function AppNavigation({ onLogout, isLoggingOut }: { onLogout: () => Promise<voi
         <nav aria-label="Điều hướng chính" className="flex flex-col items-center gap-4">
           {navItems.map(({ icon: Icon, label, active, href }) =>
             href ? (
-              <Link key={label} href={href} title={label} aria-label={label} className="grid size-10 place-items-center rounded-lg text-[#728287] outline-none transition-colors hover:bg-[#e0e3e6] hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35">
+              <Link key={label} href={href} title={label} aria-label={label} className="grid size-10 place-items-center rounded-lg text-[#728287] transition-colors outline-none hover:bg-[#e0e3e6] hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35">
                 <Icon aria-hidden="true" className="size-5" />
               </Link>
             ) : (
@@ -100,7 +100,7 @@ function AppNavigation({ onLogout, isLoggingOut }: { onLogout: () => Promise<voi
         </nav>
         <div className="flex flex-col items-center gap-4">
           <span title="Cài đặt" aria-label="Cài đặt" className="grid size-10 place-items-center rounded-lg text-[#728287]"><Settings aria-hidden="true" className="size-5" /></span>
-          <button type="button" aria-label="Đăng xuất" disabled={isLoggingOut} onClick={() => void onLogout()} className="grid size-10 place-items-center rounded-lg text-[#728287] outline-none transition-colors hover:bg-[#ffdad6] hover:text-[#93000a] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 disabled:cursor-not-allowed disabled:opacity-50"><LogOut aria-hidden="true" className="size-5" /></button>
+          <button type="button" aria-label="Đăng xuất" disabled={isLoggingOut} onClick={() => void onLogout()} className="grid size-10 place-items-center rounded-lg text-[#728287] transition-colors outline-none hover:bg-[#ffdad6] hover:text-[#93000a] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 disabled:cursor-not-allowed disabled:opacity-50"><LogOut aria-hidden="true" className="size-5" /></button>
         </div>
       </aside>
 
@@ -117,14 +117,14 @@ function AppNavigation({ onLogout, isLoggingOut }: { onLogout: () => Promise<voi
 function DashboardContent({ userName, onLogout, isLoggingOut }: { userName: string; onLogout: () => Promise<void>; isLoggingOut: boolean }) {
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-20 text-[#191c1e] lg:pb-0">
-      <header aria-hidden="true" className="hidden fixed inset-x-0 top-0 z-30 flex h-16 items-center border-b border-[#c4c6d2]/70 bg-[#f7f9fc]">
-        <a href="/dashboard" className="flex h-full min-w-0 flex-1 items-center gap-3 px-4 outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[#395ca5]/35 lg:max-w-[380px] lg:flex-none">
+      <header aria-hidden="true" className="fixed inset-x-0 top-0 z-30 flex hidden h-16 items-center border-b border-[#c4c6d2]/70 bg-[#f7f9fc]">
+        <a href="/dashboard" className="flex h-full min-w-0 flex-1 items-center gap-3 px-4 outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 focus-visible:ring-inset lg:max-w-[380px] lg:flex-none">
           <img src="/login/logo.webp" alt="Logo IUH" className="h-14 w-[132px] shrink-0 object-contain" />
-          <span className="min-w-0 font-[family-name:var(--font-hanken)] text-[16px] font-bold leading-5 tracking-[-0.02em] text-[#002b6b] sm:text-[20px] sm:leading-6">Quản lý Kỹ sư tài năng</span>
+          <span className="min-w-0 font-[family-name:var(--font-hanken)] text-[16px] leading-5 font-bold tracking-[-0.02em] text-[#002b6b] sm:text-[20px] sm:leading-6">Quản lý Kỹ sư tài năng</span>
         </a>
         <nav aria-label="Điều hướng đầu trang" className="ml-auto flex h-full shrink-0 items-center gap-3 pr-3 text-sm text-[#434651] sm:gap-5 sm:pr-8">
-          <a href="/dashboard" aria-current="page" className="hidden h-full items-center border-b-2 border-[#002b6b] font-semibold text-[#002b6b] outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[#395ca5]/35 sm:flex">Trang chủ</a>
-          <Link href="/dashboard/programs" className="hidden h-full items-center outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[#395ca5]/35 sm:flex">Quản lý chương trình</Link>
+          <a href="/dashboard" aria-current="page" className="hidden h-full items-center border-b-2 border-[#002b6b] font-semibold text-[#002b6b] outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 focus-visible:ring-inset sm:flex">Trang chủ</a>
+          <Link href="/dashboard/programs" className="hidden h-full items-center outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 focus-visible:ring-inset sm:flex">Quản lý chương trình</Link>
           <span aria-label="Thông báo" className="grid size-10 place-items-center rounded-lg"><Bell aria-hidden="true" className="size-5" /></span>
           <span aria-label="Trợ giúp" className="hidden size-10 place-items-center rounded-lg md:grid"><HelpCircle aria-hidden="true" className="size-5" /></span>
           <span aria-label={`Tài khoản ${userName}`} className="rounded-full"><img src="/dashboard/admin-avatar.png" alt="" className="size-8 rounded-full object-cover" /></span>
@@ -137,7 +137,7 @@ function DashboardContent({ userName, onLogout, isLoggingOut }: { userName: stri
         <div className="mx-auto max-w-[1440px] p-4 sm:p-6 lg:p-8">
           <section aria-labelledby="dashboard-title" className="space-y-8">
             <div>
-              <h1 id="dashboard-title" className="font-[family-name:var(--font-hanken)] text-[24px] font-bold leading-8 tracking-[-0.02em] sm:text-[32px] sm:leading-10">Tổng quan hệ thống</h1>
+              <h1 id="dashboard-title" className="font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">Tổng quan hệ thống</h1>
               <p className="mt-2 text-sm leading-5 text-[#434651]">Theo dõi nhanh tình hình chương trình học nâng cao</p>
             </div>
 
@@ -148,29 +148,29 @@ function DashboardContent({ userName, onLogout, isLoggingOut }: { userName: stri
             <section aria-label="Báo cáo chi tiết" className="grid gap-6 xl:grid-cols-12">
               <div className="space-y-6 xl:col-span-5">
                 <article className={`${cardClassName} p-5`}>
-                  <h2 className="text-lg font-semibold leading-6">Tiến độ xét duyệt</h2>
-                  <div className="mt-6 flex justify-center"><div className="relative grid size-48 place-items-center rounded-full bg-[conic-gradient(#214a96_0deg_216deg,#d0e7ea_216deg_270deg,#e0e3e6_270deg_360deg)]"><div className="absolute size-[154px] rounded-full bg-white" /><div className="relative text-center"><p className="font-[family-name:var(--font-hanken)] text-2xl font-semibold leading-8">60%</p><p className="text-[12px] font-semibold leading-4 tracking-[0.05em] text-[#434651]">Hoàn thành</p></div></div></div>
+                  <h2 className="text-lg leading-6 font-semibold">Tiến độ xét duyệt</h2>
+                  <div className="mt-6 flex justify-center"><div className="relative grid size-48 place-items-center rounded-full bg-[conic-gradient(#214a96_0deg_216deg,#d0e7ea_216deg_270deg,#e0e3e6_270deg_360deg)]"><div className="absolute size-[154px] rounded-full bg-white" /><div className="relative text-center"><p className="font-[family-name:var(--font-hanken)] text-2xl leading-8 font-semibold">60%</p><p className="text-[12px] leading-4 font-semibold tracking-[0.05em] text-[#434651]">Hoàn thành</p></div></div></div>
                   <ul className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-2 text-[13px] leading-[18px] text-[#434651]"><li className="flex items-center gap-2"><span className="size-3 rounded-full bg-[#214a96]" />Đã đánh giá</li><li className="flex items-center gap-2"><span className="size-3 rounded-full bg-[#d0e7ea]" />Chờ đánh giá</li><li className="flex items-center gap-2"><span className="size-3 rounded-full bg-[#e0e3e6]" />Cần bổ sung</li></ul>
                 </article>
 
                 <article className={`${cardClassName} p-5`}>
-                  <h2 className="text-lg font-semibold leading-6">Thông báo gần đây</h2>
+                  <h2 className="text-lg leading-6 font-semibold">Thông báo gần đây</h2>
                   <div className="mt-4 divide-y divide-[#e6e8eb]">
-                    <div className="flex gap-3 py-3 first:pt-0"><span className="mt-1 grid size-8 shrink-0 place-items-center rounded-full bg-[#edf2fa] text-[#002b6b]"><HelpCircle aria-hidden="true" className="size-4" /></span><div><h3 className="text-sm font-semibold leading-5">Hệ thống đã mở đợt tuyển sinh mới</h3><p className="mt-1 text-[13px] leading-[18px] text-[#434651]">Đợt tuyển sinh kỳ Thu 2024 đã được kích hoạt. Hạn nộp hồ sơ đến 30/08.</p><p className="mt-2 text-[12px] font-medium leading-4 tracking-[0.05em] text-[#747782]">2 giờ trước</p></div></div>
-                    <div className="flex gap-3 py-4 pb-0"><span className="mt-1 grid size-8 shrink-0 place-items-center rounded-full bg-[#f2f7f7] text-[#4d6265]"><UsersRound aria-hidden="true" className="size-4" /></span><div><h3 className="text-sm font-semibold leading-5">Cập nhật tiêu chí đánh giá Kỹ sư tài năng CNTT</h3><p className="mt-1 text-[13px] leading-[18px] text-[#434651]">Ban đào tạo đã cập nhật thang điểm phụ cho các chứng chỉ quốc tế.</p><p className="mt-2 text-[12px] font-medium leading-4 tracking-[0.05em] text-[#747782]">1 ngày trước</p></div></div>
+                    <div className="flex gap-3 py-3 first:pt-0"><span className="mt-1 grid size-8 shrink-0 place-items-center rounded-full bg-[#edf2fa] text-[#002b6b]"><HelpCircle aria-hidden="true" className="size-4" /></span><div><h3 className="text-sm leading-5 font-semibold">Hệ thống đã mở đợt tuyển sinh mới</h3><p className="mt-1 text-[13px] leading-[18px] text-[#434651]">Đợt tuyển sinh kỳ Thu 2024 đã được kích hoạt. Hạn nộp hồ sơ đến 30/08.</p><p className="mt-2 text-[12px] leading-4 font-medium tracking-[0.05em] text-[#747782]">2 giờ trước</p></div></div>
+                    <div className="flex gap-3 py-4 pb-0"><span className="mt-1 grid size-8 shrink-0 place-items-center rounded-full bg-[#f2f7f7] text-[#4d6265]"><UsersRound aria-hidden="true" className="size-4" /></span><div><h3 className="text-sm leading-5 font-semibold">Cập nhật tiêu chí đánh giá Kỹ sư tài năng CNTT</h3><p className="mt-1 text-[13px] leading-[18px] text-[#434651]">Ban đào tạo đã cập nhật thang điểm phụ cho các chứng chỉ quốc tế.</p><p className="mt-2 text-[12px] leading-4 font-medium tracking-[0.05em] text-[#747782]">1 ngày trước</p></div></div>
                   </div>
                 </article>
               </div>
 
               <div className="space-y-6 xl:col-span-7">
                 <article className={`${cardClassName} p-5`}>
-                  <div className="flex items-center justify-between gap-4"><h2 className="text-lg font-semibold leading-6">Hoạt động gần đây</h2><a href="#programs" className="text-[12px] font-semibold leading-4 tracking-[0.05em] text-[#002b6b] outline-none hover:underline focus-visible:ring-3 focus-visible:ring-[#395ca5]/35">XEM TẤT CẢ</a></div>
-                  <ol className="mt-6 space-y-5 border-l border-[#d8dadd] pl-4">{activities.map((activity) => <li key={activity.text} className="relative"><span className={`absolute -left-[21px] top-1.5 size-2 rounded-full ring-4 ring-white ${activity.dot}`} /><p className="text-sm font-semibold leading-5">{activity.text}</p><p className="mt-1 text-[13px] leading-[18px] text-[#747782]">{activity.time}</p></li>)}</ol>
+                  <div className="flex items-center justify-between gap-4"><h2 className="text-lg leading-6 font-semibold">Hoạt động gần đây</h2><a href="#programs" className="text-[12px] leading-4 font-semibold tracking-[0.05em] text-[#002b6b] outline-none hover:underline focus-visible:ring-3 focus-visible:ring-[#395ca5]/35">XEM TẤT CẢ</a></div>
+                  <ol className="mt-6 space-y-5 border-l border-[#d8dadd] pl-4">{activities.map((activity) => <li key={activity.text} className="relative"><span className={`absolute top-1.5 -left-[21px] size-2 rounded-full ring-4 ring-white ${activity.dot}`} /><p className="text-sm leading-5 font-semibold">{activity.text}</p><p className="mt-1 text-[13px] leading-[18px] text-[#747782]">{activity.time}</p></li>)}</ol>
                 </article>
 
                 <article id="programs" className={`${cardClassName} p-5`}>
-                  <h2 className="text-lg font-semibold leading-6">Chương trình nổi bật</h2>
-                  <div className="mt-6 space-y-6">{programs.map((program) => <div key={program.name}><div className="flex items-end justify-between gap-4"><div><h3 className="text-sm font-semibold leading-5">{program.name}</h3><p className="text-[13px] leading-[18px] text-[#434651]">Chỉ tiêu: {program.target} | Đã nhận: {program.received} hồ sơ</p></div>{program.percent === 100 ? <span className="rounded-md bg-[#edf2fa] px-2 py-1 text-[12px] font-semibold leading-4 text-[#002b6b]">Vượt chỉ tiêu</span> : <span className="text-[12px] font-semibold leading-4 tracking-[0.05em] text-[#4d6265]">{program.percent}%</span>}</div><div className="mt-2 h-2 overflow-hidden rounded-full bg-[#e0e3e6]"><div className="h-full rounded-full bg-[#002b6b]" style={{ width: `${program.percent}%` }} /></div></div>)}</div>
+                  <h2 className="text-lg leading-6 font-semibold">Chương trình nổi bật</h2>
+                  <div className="mt-6 space-y-6">{programs.map((program) => <div key={program.name}><div className="flex items-end justify-between gap-4"><div><h3 className="text-sm leading-5 font-semibold">{program.name}</h3><p className="text-[13px] leading-[18px] text-[#434651]">Chỉ tiêu: {program.target} | Đã nhận: {program.received} hồ sơ</p></div>{program.percent === 100 ? <span className="rounded-md bg-[#edf2fa] px-2 py-1 text-[12px] leading-4 font-semibold text-[#002b6b]">Vượt chỉ tiêu</span> : <span className="text-[12px] leading-4 font-semibold tracking-[0.05em] text-[#4d6265]">{program.percent}%</span>}</div><div className="mt-2 h-2 overflow-hidden rounded-full bg-[#e0e3e6]"><div className="h-full rounded-full bg-[#002b6b]" style={{ width: `${program.percent}%` }} /></div></div>)}</div>
                 </article>
               </div>
             </section>

@@ -6,23 +6,23 @@ import {
   House,
   LayoutGrid,
   LogOut,
+  type LucideIcon,
   Medal,
   Settings,
-  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-type NavigationItem = {
+interface NavigationItem {
   href: string;
   icon: LucideIcon;
   label: string;
-};
+}
 
-type DashboardSidebarProps = {
+interface DashboardSidebarProps {
   isLoggingOut: boolean;
   onLogout: () => Promise<void>;
-};
+}
 
 const navigationItems: NavigationItem[] = [
   { href: "/dashboard", icon: House, label: "Tổng quan hệ thống" },
@@ -82,7 +82,7 @@ export function DashboardSidebar({ isLoggingOut, onLogout }: DashboardSidebarPro
           <button
             type="button"
             aria-label="Cài đặt"
-            className="grid size-10 place-items-center rounded-lg text-[#728287] outline-none transition-colors hover:bg-[#e0e3e6] hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
+            className="grid size-10 place-items-center rounded-lg text-[#728287] transition-colors outline-none hover:bg-[#e0e3e6] hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
           >
             <Settings aria-hidden="true" className="size-5" />
           </button>
@@ -91,7 +91,7 @@ export function DashboardSidebar({ isLoggingOut, onLogout }: DashboardSidebarPro
             aria-label="Đăng xuất"
             disabled={isLoggingOut}
             onClick={() => void onLogout()}
-            className="grid size-10 place-items-center rounded-lg text-[#728287] outline-none transition-colors hover:bg-[#ffdad6] hover:text-[#93000a] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 disabled:cursor-not-allowed disabled:opacity-50"
+            className="grid size-10 place-items-center rounded-lg text-[#728287] transition-colors outline-none hover:bg-[#ffdad6] hover:text-[#93000a] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <LogOut aria-hidden="true" className="size-5" />
           </button>
@@ -110,7 +110,7 @@ export function DashboardSidebar({ isLoggingOut, onLogout }: DashboardSidebarPro
           aria-label="Đăng xuất"
           disabled={isLoggingOut}
           onClick={() => void onLogout()}
-          className="grid size-10 place-items-center rounded-lg text-[#728287] outline-none transition-colors hover:bg-[#ffdad6] hover:text-[#93000a] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 disabled:cursor-not-allowed disabled:opacity-50"
+          className="grid size-10 place-items-center rounded-lg text-[#728287] transition-colors outline-none hover:bg-[#ffdad6] hover:text-[#93000a] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <LogOut aria-hidden="true" className="size-5" />
         </button>

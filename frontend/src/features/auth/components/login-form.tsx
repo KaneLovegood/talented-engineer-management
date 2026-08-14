@@ -8,7 +8,6 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
-
 import { login } from "@/features/auth/api/auth.api";
 import { getApiErrorMessage } from "@/lib/api-error";
 
@@ -193,7 +192,7 @@ export function LoginForm() {
                 setValue("identifier", account.identifier, { shouldValidate: true });
                 setValue("password", DEMO_PASSWORD, { shouldValidate: true });
               }}
-              className="rounded border border-[#c4c6d2] bg-white px-2 py-1.5 text-left text-xs leading-4 text-[#1a428a] transition-colors hover:border-[#1a428a] hover:bg-[#e8f0ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a428a]/30 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded border border-[#c4c6d2] bg-white px-2 py-1.5 text-left text-xs leading-4 text-[#1a428a] transition-colors hover:border-[#1a428a] hover:bg-[#e8f0ff] focus-visible:ring-2 focus-visible:ring-[#1a428a]/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             >
               {account.label}
             </button>

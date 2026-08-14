@@ -18,7 +18,7 @@ export function emptyCreditConfig(): CreditRegulationConfig {
 }
 
 export function validateCreditConfig(config: CreditRegulationConfig | undefined): string[] {
-  if (!config) return ["Vui lòng cấu hình quy định về tín chỉ."];
+  if (!config) {return ["Vui lòng cấu hình quy định về tín chỉ."];}
   const issues: string[] = [];
   const hasBonusThreshold = Number.isFinite(config.bonusCreditThreshold);
   const hasAdditionalBonus = Number.isFinite(config.additionalBonusScore);
@@ -74,10 +74,10 @@ export function CreditRegulationConfiguration({
         </Field>
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <Field label={<>TÍN CHỈ THƯỞNG THÊM <span className="font-normal normal-case tracking-normal">(Tùy chọn)</span></>} explanation="Mốc tín chỉ cao hơn để sinh viên nhận thêm điểm thưởng." helper="Nhập cùng điểm thưởng thêm, hoặc để trống cả hai trường.">
+        <Field label={<>TÍN CHỈ THƯỞNG THÊM <span className="font-normal tracking-normal normal-case">(Tùy chọn)</span></>} explanation="Mốc tín chỉ cao hơn để sinh viên nhận thêm điểm thưởng." helper="Nhập cùng điểm thưởng thêm, hoặc để trống cả hai trường.">
           <NumberInput value={config.bonusCreditThreshold} onChange={(bonusCreditThreshold) => update({ bonusCreditThreshold })} placeholder="Ví dụ: 45" />
         </Field>
-        <Field label={<>ĐIỂM THƯỞNG THÊM <span className="font-normal normal-case tracking-normal">(Tùy chọn)</span></>} explanation="Điểm được cộng thêm khi đạt mốc tín chỉ thưởng thêm." helper="Được cộng vào điểm thưởng ở mốc tối thiểu.">
+        <Field label={<>ĐIỂM THƯỞNG THÊM <span className="font-normal tracking-normal normal-case">(Tùy chọn)</span></>} explanation="Điểm được cộng thêm khi đạt mốc tín chỉ thưởng thêm." helper="Được cộng vào điểm thưởng ở mốc tối thiểu.">
           <NumberInput value={config.additionalBonusScore} onChange={(additionalBonusScore) => update({ additionalBonusScore })} placeholder="Ví dụ: 5" />
         </Field>
       </div>

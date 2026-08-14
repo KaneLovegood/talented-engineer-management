@@ -5,9 +5,9 @@ import type {
 
 import {
   Field,
+  fieldClass,
   NumberInput,
   WeightField,
-  fieldClass,
 } from "./criterion-form-fields";
 
 export function emptyGpaConfig(): GpaIncrementConfig {

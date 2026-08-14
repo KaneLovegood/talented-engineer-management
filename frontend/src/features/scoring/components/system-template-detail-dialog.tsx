@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DetailSkeleton } from "@/components/ui/skeleton";
+import { CriteriaSummaryStickyBar } from "@/features/scoring/components/criteria-summary-sticky-bar";
 import { CriterionConfigurationCard } from "@/features/scoring/components/evaluation-criterion-card";
 import { CriterionScoreExampleDialog } from "@/features/scoring/components/evaluation-criterion-score-example";
 import {
@@ -91,6 +92,7 @@ export function SystemTemplateCriteriaDetail({
             <p className="rounded-lg bg-[#f4f7ff] p-4 text-sm leading-5 text-[#273142]">
               {template.description}
             </p>
+            <CriteriaSummaryStickyBar criteria={criteria} />
             <div className="grid gap-4">
               {criteria.map((criterion) => (
                 <CriterionConfigurationCard

@@ -1,13 +1,12 @@
-import { apiClient } from "@/features/auth/api/auth.api";
-
 import type {
   AchievementEvidence,
   AchievementInput,
   AchievementType,
   ActiveCycle,
-  StudentApplication,
   StudentAchievement,
+  StudentApplication,
 } from "@/features/achievements/types/achievement.types";
+import { apiClient } from "@/features/auth/api/auth.api";
 
 export async function getActiveCycle(): Promise<ActiveCycle> {
   return (await apiClient.get<ActiveCycle>("/student/active-cycle")).data;

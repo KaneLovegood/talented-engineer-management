@@ -9,7 +9,7 @@ export function useViewportActivation<T extends HTMLElement>(rootMargin = "320px
   useEffect(() => {
     const target = targetRef.current;
 
-    if (!target || isActivated) return;
+    if (!target || isActivated) {return;}
 
     if (!("IntersectionObserver" in window)) {
       setIsActivated(true);
@@ -18,7 +18,7 @@ export function useViewportActivation<T extends HTMLElement>(rootMargin = "320px
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry?.isIntersecting) return;
+        if (!entry?.isIntersecting) {return;}
         setIsActivated(true);
         observer.disconnect();
       },

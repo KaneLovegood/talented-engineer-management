@@ -1,12 +1,12 @@
-import { useState } from "react";
 import { Award, Medal, Sparkles, Trophy } from "lucide-react";
+import { useState } from "react";
 
 import type {
   CriterionInput,
   ScoringRuleInput,
 } from "@/features/scoring/types/scoring.types";
 
-import { Field, NumberInput, WeightField } from "./criterion-form-fields";
+import { NumberInput } from "./criterion-form-fields";
 
 export interface AwardRankDefinition {
   id: string;
@@ -25,7 +25,7 @@ export const AWARD_RANKS: AwardRankDefinition[] = [
 ];
 
 export function getAwardRankIndex(categoryValue?: string): number {
-  if (!categoryValue) return 999;
+  if (!categoryValue) {return 999;}
   const val = categoryValue.toLowerCase();
   const index = AWARD_RANKS.findIndex((r) => val.includes(r.label.toLowerCase()));
   return index !== -1 ? index : 999;
@@ -76,7 +76,7 @@ export function getCompetitionAwardScores(rules: ScoringRuleInput[]): Record<str
   });
 
   rules.forEach((rule) => {
-    if (rule.metricCode !== "COMPETITION_AWARD_LEVEL" || !rule.categoryValue) return;
+    if (rule.metricCode !== "COMPETITION_AWARD_LEVEL" || !rule.categoryValue) {return;}
     const catVal = rule.categoryValue.trim();
 
     AWARD_LEVELS.forEach((level) => {
@@ -182,7 +182,7 @@ export function CompetitionAwardConfiguration({
   return (
     <section aria-labelledby="competition-award-config-title" className="border-t border-[#e0e3e6] pt-5">
       <div>
-        <h3 id="competition-award-config-title" className="font-semibold text-base text-[#002b6b]">
+        <h3 id="competition-award-config-title" className="text-base font-semibold text-[#002b6b]">
           2. Cấu hình quy đổi điểm Giải thưởng cuộc thi
         </h3>
         <p className="mt-1 text-[13px] text-[#62656f]">
@@ -213,7 +213,7 @@ export function CompetitionAwardConfiguration({
                 <span>{level.label}</span>
                 {levelConfiguredCount > 0 ? (
                   <span
-                    className={`ml-1 rounded-full px-1.5 py-0.2 text-[10px] ${
+                    className={`py-0.2 ml-1 rounded-full px-1.5 text-[10px] ${
                       active ? "bg-white/20 text-white" : "bg-[#d0d5dd] text-[#344054]"
                     }`}
                   >
@@ -236,16 +236,16 @@ export function CompetitionAwardConfiguration({
       </div>
 
       <div className="mt-4 rounded-xl border border-[#d5d8df] bg-[#f8fafc] p-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#e2e8f0] pb-3">
+        <div className="flex flex-col gap-4 border-b border-[#e2e8f0] pb-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h4 className="text-sm font-semibold text-[#002b6b] flex items-center gap-2">
+            <h4 className="flex items-center gap-2 text-sm font-semibold text-[#002b6b]">
               <Trophy className="size-4 text-amber-500" />
               {currentLevel.label}
             </h4>
-            <p className="text-xs text-[#62656f] mt-0.5">{currentLevel.description}</p>
+            <p className="mt-0.5 text-xs text-[#62656f]">{currentLevel.description}</p>
           </div>
-          <div className="flex items-center gap-3 bg-white border border-[#cbd5e1] rounded-lg px-3 py-1.5 shrink-0 shadow-sm self-start sm:self-center">
-            <label htmlFor="criterion-weight-inline" className="text-xs font-bold text-[#434651] uppercase tracking-wide">
+          <div className="flex shrink-0 items-center gap-3 self-start rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 shadow-sm sm:self-center">
+            <label htmlFor="criterion-weight-inline" className="text-xs font-bold tracking-wide text-[#434651] uppercase">
               Trọng số tiêu chí:
             </label>
             <div className="w-24">
@@ -260,12 +260,12 @@ export function CompetitionAwardConfiguration({
           </div>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2 mt-4">
+        <div className="mt-4 grid gap-6 md:grid-cols-2">
           {/* Nhóm Hạng giải */}
-          <div className="rounded-lg bg-white p-4 border border-[#e2e8f0] shadow-sm space-y-3">
+          <div className="space-y-3 rounded-lg border border-[#e2e8f0] bg-white p-4 shadow-sm">
             <div className="flex items-center gap-2 border-b border-[#f1f5f9] pb-2">
               <Award className="size-4 text-[#2563eb]" />
-              <h5 className="text-xs font-bold text-[#1e293b] uppercase tracking-wide">
+              <h5 className="text-xs font-bold tracking-wide text-[#1e293b] uppercase">
                 Hạng giải (Nhất, Nhì, Ba, KK)
               </h5>
             </div>
@@ -292,10 +292,10 @@ export function CompetitionAwardConfiguration({
           </div>
 
           {/* Nhóm Huy chương */}
-          <div className="rounded-lg bg-white p-4 border border-[#e2e8f0] shadow-sm space-y-3">
+          <div className="space-y-3 rounded-lg border border-[#e2e8f0] bg-white p-4 shadow-sm">
             <div className="flex items-center gap-2 border-b border-[#f1f5f9] pb-2">
               <Medal className="size-4 text-[#d97706]" />
-              <h5 className="text-xs font-bold text-[#1e293b] uppercase tracking-wide">
+              <h5 className="text-xs font-bold tracking-wide text-[#1e293b] uppercase">
                 Huy chương (Vàng, Bạc, Đồng)
               </h5>
             </div>
@@ -328,7 +328,7 @@ export function CompetitionAwardConfiguration({
       {/* Summary filtered by active level */}
       {(() => {
         const filteredRules = value.rules.filter((rule) => {
-          if (!rule.categoryValue) return false;
+          if (!rule.categoryValue) {return false;}
           const prefix = `${currentLevel.label} -`;
           const suffix = `(${currentLevel.label})`;
           const val = rule.categoryValue.trim().toLowerCase();
@@ -344,7 +344,7 @@ export function CompetitionAwardConfiguration({
           })
           .sort((a, b) => {
             const rankDiff = getAwardRankIndex(a.categoryValue) - getAwardRankIndex(b.categoryValue);
-            if (rankDiff !== 0) return rankDiff;
+            if (rankDiff !== 0) {return rankDiff;}
             return b.convertedScore - a.convertedScore;
           });
 
@@ -357,60 +357,60 @@ export function CompetitionAwardConfiguration({
           })
           .sort((a, b) => {
             const rankDiff = getAwardRankIndex(a.categoryValue) - getAwardRankIndex(b.categoryValue);
-            if (rankDiff !== 0) return rankDiff;
+            if (rankDiff !== 0) {return rankDiff;}
             return b.convertedScore - a.convertedScore;
           });
 
         return (
           <aside aria-live="polite" className="mt-5 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4">
-            <h4 className="text-sm font-semibold text-[#002b6b] flex items-center gap-2">
+            <h4 className="flex items-center gap-2 text-sm font-semibold text-[#002b6b]">
               <Trophy className="size-4 text-[#002b6b]" />
               Tóm tắt quy tắc đã cấu hình — {currentLevel.label} ({filteredRules.length} giải thưởng)
             </h4>
 
             {filteredRules.length > 0 ? (
-              <div className="grid gap-6 md:grid-cols-2 mt-4">
+              <div className="mt-4 grid gap-6 md:grid-cols-2">
                 {/* Cột Giải thưởng */}
                 <div className="space-y-3">
-                  <h5 className="text-xs font-bold text-[#2563eb] uppercase tracking-wide border-b border-[#cbd5e1]/45 pb-1.5 flex items-center gap-1.5">
+                  <h5 className="flex items-center gap-1.5 border-b border-[#cbd5e1]/45 pb-1.5 text-xs font-bold tracking-wide text-[#2563eb] uppercase">
                     <Award className="size-4" />
                     Giải thưởng ({prizeRules.length})
                   </h5>
                   {prizeRules.length > 0 ? (
                     <div className="space-y-2">
                       {prizeRules.map((rule, idx) => (
-                        <div key={idx} className="flex items-center justify-between rounded-lg bg-white px-3 py-2 border border-[#cbd5e1] shadow-sm">
+                        <div key={idx} className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 shadow-sm">
                           <span className="font-medium text-[#334155]">{rule.categoryValue}</span>
-                          <span className="font-bold text-[#002b6b] ml-2 shrink-0">
+                          <span className="ml-2 shrink-0 font-bold text-[#002b6b]">
                             {rule.convertedScore}đ <span className="text-[10px] font-normal text-[#64748b]">(×{weight} = {rule.convertedScore * weight}đ)</span>
                           </span>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-[#94a3b8] italic pl-1">Chưa có giải thưởng nào được cấu hình.</p>
+                    <p className="pl-1 text-xs text-[#94a3b8] italic">Chưa có giải thưởng nào được cấu hình.</p>
                   )}
                 </div>
 
                 {/* Cột Huy chương */}
                 <div className="space-y-3">
-                  <h5 className="text-xs font-bold text-[#d97706] uppercase tracking-wide border-b border-[#cbd5e1]/45 pb-1.5 flex items-center gap-1.5">
+                  <h5 className="flex items-center gap-1.5 border-b border-[#cbd5e1]/45 pb-1.5 text-xs font-bold tracking-wide text-[#d97706] uppercase">
                     <Medal className="size-4" />
                     Huy chương ({medalRules.length})
                   </h5>
                   {medalRules.length > 0 ? (
                     <div className="space-y-2">
                       {medalRules.map((rule, idx) => (
-                        <div key={idx} className="flex items-center justify-between rounded-lg bg-white px-3 py-2 border border-[#cbd5e1] shadow-sm">
+                        <div key={idx} className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 shadow-sm">
                           <span className="font-medium text-[#334155]">{rule.categoryValue}</span>
-                          <span className="font-bold text-[#002b6b] ml-2 shrink-0">
+                          <span className="ml-2 shrink-0 font-bold text-[#002b6b]">
                             {rule.convertedScore}đ <span className="text-[10px] font-normal text-[#64748b]">(×{weight} = {rule.convertedScore * weight}đ)</span>
                           </span>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-[#94a3b8] italic pl-1">Chưa có huy chương nào được cấu hình.</p>
+                    <p className="pl-1 text-xs text-[#94a3b8] italic">Chưa có huy chương nào được cấu hình.</p>
                   )}
                 </div>
               </div>

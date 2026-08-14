@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { BookOpenCheck, Eye, Layers, ShieldCheck, X } from "lucide-react";
+import { BookOpenCheck, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -52,7 +52,7 @@ export function SourceCriteriaDetailDialog({
     closeButtonRef.current?.focus();
 
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {onClose();}
     }
 
     window.addEventListener("keydown", closeOnEscape);
@@ -128,7 +128,7 @@ export function SourceCriteriaDetailDialog({
                         : "border-[#c4c6d2] bg-[#f7f9fc] opacity-85"
                     }`}
                   >
-                    <div className="flex items-center justify-between border-b border-[#e0e3e6] px-4 py-3 bg-[#f7f9fc]">
+                    <div className="flex items-center justify-between border-b border-[#e0e3e6] bg-[#f7f9fc] px-4 py-3">
                       <label className="flex cursor-pointer items-center gap-3">
                         <input
                           type="checkbox"

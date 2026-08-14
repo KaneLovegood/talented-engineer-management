@@ -19,7 +19,7 @@ export function emptyProfessionalTrainingConfig(): ProfessionalTrainingConfig {
 export function validateProfessionalTrainingConfig(
   config: ProfessionalTrainingConfig | undefined,
 ): string[] {
-  if (!config) return ["Vui lòng cấu hình quy định bồi dưỡng chuyên môn."];
+  if (!config) {return ["Vui lòng cấu hình quy định bồi dưỡng chuyên môn."];}
 
   const issues: string[] = [];
   const hasAdditionalHours = Number.isFinite(config.additionalBonusDurationHours);
@@ -128,7 +128,7 @@ export function ProfessionalDevelopmentConfiguration({
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field
-          label={<>SỐ GIỜ THƯỞNG THÊM <span className="font-normal normal-case tracking-normal">(Tùy chọn)</span></>}
+          label={<>SỐ GIỜ THƯỞNG THÊM <span className="font-normal tracking-normal normal-case">(Tùy chọn)</span></>}
           explanation="Mốc thời lượng cao hơn để khóa học nhận thêm điểm thưởng."
           helper="Nhập cùng điểm thưởng thêm, hoặc để trống cả hai trường."
         >
@@ -139,7 +139,7 @@ export function ProfessionalDevelopmentConfiguration({
           />
         </Field>
         <Field
-          label={<>ĐIỂM THƯỞNG THÊM <span className="font-normal normal-case tracking-normal">(Tùy chọn)</span></>}
+          label={<>ĐIỂM THƯỞNG THÊM <span className="font-normal tracking-normal normal-case">(Tùy chọn)</span></>}
           explanation="Điểm được cộng thêm khi khóa học đạt mốc số giờ thưởng thêm."
           helper="Điểm này được cộng vào điểm thưởng cơ bản."
         >

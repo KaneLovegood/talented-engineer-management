@@ -1,104 +1,34 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertCircle,
-  ArrowLeft,
-  Calculator,
-  CheckCircle2,
-  Copy,
-  LoaderCircle,
-  LockKeyhole,
-  Pencil,
-  Plus,
-  Save,
-  Send,
-  Trash2,
-  X,
-  AlertTriangle,
-  BookOpenCheck,
-  CircleCheck,
   Eye,
-  FileQuestion,
-  RefreshCw,
-  Award,
-  Medal,
-  Trophy,
-  CheckSquare,
-  Square,
-  HeartHandshake,
-  Users,
-  BookOpen,
-  Dumbbell,
-  Activity,
+  LoaderCircle,
+  Plus,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
-  CardGridSkeleton,
   DetailSkeleton,
-  Skeleton,
-  TableSkeleton,
 } from "@/components/ui/skeleton";
-import { useAuthSession } from "@/features/auth/components/auth-session-provider";
+import { FACULTIES_AND_INSTITUTES } from "@/features/programs/components/program-create-view";
 import {
-  cloneVersion,
-  copyCriteria,
   createRuleSet,
-  deleteCriterion,
   listCriteria,
   listRuleSets,
   listSystemTemplateCriteria,
   listSystemTemplates,
   listVersions,
-  publishVersion,
-  saveCriterion,
   scoringErrorMessage,
 } from "@/features/scoring/api/scoring.api";
-import { CriterionErrorBoundary } from "@/features/scoring/components/criterion-error-boundary";
-import { CriterionForm } from "@/features/scoring/components/criterion-form";
-import {
-  AWARD_LEVELS,
-  AWARD_RANKS,
-  getAwardRankIndex,
-  validateCompetitionAwardConfig,
-  getCompetitionAwardScores,
-  withCompetitionAwardConfig,
-} from "@/features/scoring/components/criterion-form/competition-award-configuration";
-import {
-  validateExtracurricularConfig,
-  getExtracurricularScores,
-  withExtracurricularConfig,
-  EXTRACURRICULAR_ACTIVITIES,
-} from "@/features/scoring/components/criterion-form/extracurricular-activity-configuration";
-import {
-  ScientificPublicationConfiguration,
-  getPublicationAuthorRoleRows,
-  getPublicationBaseRows,
-  validateScientificPublicationConfig,
-} from "@/features/scoring/components/criterion-form/scientific-publication-configuration";
-import {
-  criterionCatalogQueryOptions,
-  criteriaQueryOptions,
-  ruleSetsQueryOptions,
-  scoringQueryKeys,
-  versionsQueryOptions,
-} from "@/features/scoring/hooks/scoring.queries";
-import { FACULTIES_AND_INSTITUTES } from "@/features/programs/components/program-create-view";
+import { SourceCriteriaDetailDialog } from "@/features/scoring/components/source-criteria-detail-dialog";
 import type {
-  CriterionInput,
-  CreditRegulationConfig,
   EvaluationCriterion,
-  GpaIncrementConfig,
-  ProfessionalTrainingConfig,
   PublicationScope,
   RuleSetVersion,
-  ScoringRuleInput,
   ScoringRuleSet,
   SystemScoringTemplate,
 } from "@/features/scoring/types/scoring.types";
-import { useViewportActivation } from "@/hooks/use-viewport-activation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { notification } from "@/lib/notification";
 
@@ -113,8 +43,6 @@ const metricLabels: Record<string, string> = {
 function metricLabel(metricCode: string): string {
   return metricLabels[metricCode] ?? metricCode;
 }
-
-import { SourceCriteriaDetailDialog } from "@/features/scoring/components/source-criteria-detail-dialog";
 
 export function RuleSetSetup({
   initialSystemTemplateId,
@@ -154,7 +82,7 @@ export function RuleSetSetup({
   const [sourcesLoaded, setSourcesLoaded] = useState(false);
 
   useEffect(() => {
-    if (!reuseEnabled || sourcesLoaded) return;
+    if (!reuseEnabled || sourcesLoaded) {return;}
     setLoadingSources(true);
     Promise.all([listRuleSets(), listSystemTemplates()])
       .then(([ruleSets, templates]) => {
@@ -180,7 +108,7 @@ export function RuleSetSetup({
     setSourceVersionId("");
     setSourceCriteria([]);
     setSelectedCriterionIds([]);
-    if (!reuseEnabled || !sourceRuleSetId) return;
+    if (!reuseEnabled || !sourceRuleSetId) {return;}
     setLoadingSources(true);
     if (sourceKind === "SYSTEM") {
       const template = systemTemplates.find((item) => item.id === sourceRuleSetId);
@@ -208,7 +136,7 @@ export function RuleSetSetup({
   useEffect(() => {
     setSourceCriteria([]);
     setSelectedCriterionIds([]);
-    if (!reuseEnabled || sourceKind === "SYSTEM" || !sourceVersionId) return;
+    if (!reuseEnabled || sourceKind === "SYSTEM" || !sourceVersionId) {return;}
     setLoadingSources(true);
     listCriteria(sourceVersionId)
       .then(setSourceCriteria)
@@ -440,13 +368,13 @@ export function RuleSetSetup({
             checked={reuseEnabled}
             onChange={(event) => {
               setReuseEnabled(event.target.checked);
-              if (!event.target.checked) setSelectedCriterionIds([]);
+              if (!event.target.checked) {setSelectedCriterionIds([]);}
             }}
             className="mt-1 size-4 accent-[#002b6b]"
           />
           <span>
             <span className="block text-sm font-semibold text-[#002b6b]">
-              Khởi tạo nhanh từ mẫu hoặc tiêu chí có sẵn
+              Sử dụng lại các tiêu chí từ bộ tiêu chí có sẵn
             </span>
             <span className="mt-1 block text-[13px] text-[#434651]">
               Tùy chọn. Chọn tiêu chí của bạn hoặc mẫu hệ thống để sao chép vào

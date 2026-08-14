@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+
 import { getCriteriaProfile, getCriteriaProfiles, getProgramCreationOptions, getPrograms } from "@/features/programs/api/programs.api";
 
 export const programQueryKeys = {

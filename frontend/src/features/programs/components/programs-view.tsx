@@ -15,13 +15,13 @@ import { useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
 import { TableSkeleton } from "@/components/ui/skeleton";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import { programsQueryOptions } from "@/features/programs/hooks/programs.queries";
 import type {
   ProgramStatus,
   ProgramSummary,
 } from "@/features/programs/types/programs.types";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 const statusLabels: Record<ProgramStatus, string> = {
   ACTIVE: "Đang hoạt động",
@@ -80,11 +80,11 @@ export function ProgramsView() {
   }, [programs, query, status]);
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pl-16 lg:pb-8">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-16">
       <div className="mx-auto max-w-[1440px] px-4 pt-24 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="font-[family-name:var(--font-hanken)] text-[28px] font-bold leading-9 tracking-[-0.02em] sm:text-[32px] sm:leading-10">
+            <h1 className="font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
               Chương trình KSTN
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-5 text-[#434651]">

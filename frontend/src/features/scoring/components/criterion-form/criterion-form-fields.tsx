@@ -21,7 +21,7 @@ export function Field({
   return (
     <label className="block">
       <span className="mb-1.5 flex min-h-4 items-center gap-1.5">
-        <span className="text-[12px] font-semibold leading-4 tracking-[0.04em] text-[#434651]">
+        <span className="text-[12px] leading-4 font-semibold tracking-[0.04em] text-[#434651]">
           {label}
         </span>
         <InfoTooltip description={explanation} />
@@ -42,7 +42,7 @@ function InfoTooltip({ description }: { description: string }) {
 
   const updatePosition = useCallback(() => {
     const trigger = triggerRef.current;
-    if (!trigger) return;
+    if (!trigger) {return;}
 
     const rect = trigger.getBoundingClientRect();
     const tooltipWidth = 288;
@@ -60,7 +60,7 @@ function InfoTooltip({ description }: { description: string }) {
   }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {return;}
 
     updatePosition();
     window.addEventListener("resize", updatePosition);
@@ -100,7 +100,7 @@ function InfoTooltip({ description }: { description: string }) {
               id={tooltipId}
               role="tooltip"
               style={{ left: position.left, top: position.top }}
-              className="pointer-events-none fixed z-[100] w-72 rounded-lg bg-[#1f2937] px-3 py-2 text-left text-xs font-normal leading-5 normal-case tracking-normal text-white shadow-lg"
+              className="pointer-events-none fixed z-[100] w-72 rounded-lg bg-[#1f2937] px-3 py-2 text-left text-xs leading-5 font-normal tracking-normal text-white normal-case shadow-lg"
             >
               {description}
             </span>,
@@ -148,7 +148,7 @@ export function WeightField({
 }) {
   return (
     <Field
-      label={<>TRỌNG SỐ <span className="font-normal normal-case tracking-normal">(Tuỳ chọn)</span></>}
+      label={<>TRỌNG SỐ <span className="font-normal tracking-normal normal-case">(Tuỳ chọn)</span></>}
       explanation="Là đơn vị thể hiện độ quan trọng của tiêu chí và sẽ nhân với điểm quy đổi. Để trống, hệ thống dùng trọng số 1."
       helper="Tổng điểm quy đổi x trọng số = ĐIỂM CUỐI CÙNG CỦA TIÊU CHÍ NÀY."
     >
