@@ -89,13 +89,16 @@ export class ProgramsRepository {
     code: string,
     scope?: { facultyCodes: string[]; majorCodes: string[] },
   ): Promise<MajorDocument | null> {
+    const hasMajorScope = Boolean(scope && scope.majorCodes && scope.majorCodes.length > 0);
+    const hasFacultyScope = Boolean(scope && scope.facultyCodes && scope.facultyCodes.length > 0);
+
     return this.majorModel
       .findOne({
-        code: scope ? { $eq: code, $in: scope.majorCodes } : code,
+        code: hasMajorScope ? { $eq: code, $in: scope!.majorCodes } : code,
         isActive: true,
-        ...(scope
+        ...(hasFacultyScope
           ? {
-              facultyCode: { $in: scope.facultyCodes },
+              facultyCode: { $in: scope!.facultyCodes },
             }
           : {}),
       })

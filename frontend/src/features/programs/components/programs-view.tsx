@@ -16,7 +16,10 @@ import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
-import { programsQueryOptions } from "@/features/programs/hooks/programs.queries";
+import {
+  programCreationOptionsQueryOptions,
+  programsQueryOptions,
+} from "@/features/programs/hooks/programs.queries";
 import type {
   ProgramStatus,
   ProgramSummary,
@@ -48,10 +51,28 @@ function StatusBadge({ status }: { status: ProgramStatus }) {
 
 export function ProgramsView() {
   const { user } = useAuthSession();
-  const [{ q: query, status }, setFilters] = useQueryStates({
+  const isSystemAdministrator = user.roleCodes.includes("SYSTEM_ADMINISTRATOR");
+  const userDefaultFacultyCode = user.facultyCodes?.[0] || "FIT";
+
+  const [{ faculty, q: query, status }, setFilters] = useQueryStates({
+    faculty: parseAsString.withDefault("ALL"),
     q: parseAsString.withDefault(""),
     status: parseAsStringLiteral(programFilterStatuses).withDefault("ALL"),
   });
+
+  const effectiveFacultyFilter = isSystemAdministrator
+    ? faculty
+    : userDefaultFacultyCode;
+
+  const creationOptionsQuery = useQuery({
+    ...programCreationOptionsQueryOptions(),
+    enabled:
+      isSystemAdministrator ||
+      user.roleCodes.some((role) =>
+        ["MAJOR_HEAD", "FACULTY_ADMINISTRATOR"].includes(role),
+      ),
+  });
+
   const programsQuery = useQuery(programsQueryOptions());
   const programs: ProgramSummary[] = programsQuery.data ?? [];
   const error = programsQuery.error
@@ -62,10 +83,33 @@ export function ProgramsView() {
     ["MAJOR_HEAD", "SYSTEM_ADMINISTRATOR"].includes(role),
   );
 
+  const facultiesOptions = useMemo(() => {
+    const map = new Map<string, string>();
+
+    if (creationOptionsQuery.data?.faculties) {
+      for (const f of creationOptionsQuery.data.faculties) {
+        map.set(f.code, f.name);
+      }
+    }
+
+    for (const p of programs) {
+      if (p.facultyCode && p.facultyName) {
+        map.set(p.facultyCode, p.facultyName);
+      }
+    }
+
+    return Array.from(map.entries())
+      .map(([code, name]) => ({ code, name }))
+      .toSorted((first, second) => first.name.localeCompare(second.name, "vi"));
+  }, [creationOptionsQuery.data?.faculties, programs]);
+
   const visiblePrograms = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("vi");
 
     return programs.filter((program) => {
+      const matchesFaculty =
+        effectiveFacultyFilter === "ALL" ||
+        program.facultyCode === effectiveFacultyFilter;
       const matchesStatus = status === "ALL" || program.status === status;
       const matchesQuery =
         !normalizedQuery ||
@@ -75,9 +119,9 @@ export function ProgramsView() {
           program.majorName,
           program.facultyName,
         ].some((value) => value.toLocaleLowerCase("vi").includes(normalizedQuery));
-      return matchesStatus && matchesQuery;
+      return matchesFaculty && matchesStatus && matchesQuery;
     });
-  }, [programs, query, status]);
+  }, [effectiveFacultyFilter, programs, query, status]);
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-16">
@@ -105,7 +149,7 @@ export function ProgramsView() {
 
         <section
           aria-label="Bộ lọc chương trình"
-          className="mt-6 grid gap-3 rounded-xl border border-[#c4c6d2]/40 bg-white p-4 shadow-[0_4px_20px_rgba(0,0,0,0.05)] md:grid-cols-[minmax(0,1fr)_220px]"
+          className="mt-6 grid gap-3 rounded-xl border border-[#c4c6d2]/40 bg-white p-4 shadow-[0_4px_20px_rgba(0,0,0,0.05)] md:grid-cols-[minmax(0,1fr)_220px_220px]"
         >
           <label className="relative block">
             <span className="sr-only">Tìm chương trình</span>
@@ -119,6 +163,37 @@ export function ProgramsView() {
               placeholder="Tìm theo tên, mã, ngành hoặc khoa..."
               className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-[#f7f9fc] pr-3 pl-10 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
             />
+          </label>
+          <label className="relative block">
+            <span className="sr-only">Lọc theo khoa hoặc viện</span>
+            <select
+              value={effectiveFacultyFilter}
+              onChange={(event) =>
+                void setFilters({
+                  faculty: event.target.value,
+                })
+              }
+              disabled={!isSystemAdministrator}
+              title={
+                !isSystemAdministrator
+                  ? "Chủ nhiệm ngành và các vai trò khác cố định theo khoa của mình"
+                  : "Chọn khoa hoặc viện để lọc"
+              }
+              className={`h-10 w-full rounded-lg border border-[#c4c6d2] px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 ${
+                !isSystemAdministrator
+                  ? "cursor-not-allowed bg-[#f2f4f7] text-[#5d5f68]"
+                  : "bg-[#f7f9fc]"
+              }`}
+            >
+              {isSystemAdministrator ? (
+                <option value="ALL">Tất cả khoa / viện</option>
+              ) : null}
+              {facultiesOptions.map((fac) => (
+                <option key={fac.code} value={fac.code}>
+                  {fac.name}
+                </option>
+              ))}
+            </select>
           </label>
           <label>
             <span className="sr-only">Lọc theo trạng thái</span>

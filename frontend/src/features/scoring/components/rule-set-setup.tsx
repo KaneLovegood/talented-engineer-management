@@ -5,13 +5,14 @@ import {
   LoaderCircle,
   Plus,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
   DetailSkeleton,
 } from "@/components/ui/skeleton";
-import { FACULTIES_AND_INSTITUTES } from "@/features/programs/components/program-create-view";
+import { programCreationOptionsQueryOptions } from "@/features/programs/hooks/programs.queries";
 import {
   createRuleSet,
   listCriteria,
@@ -56,9 +57,7 @@ export function RuleSetSetup({
   const [applicableCohort, setApplicableCohort] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [managingDepartment, setManagingDepartment] = useState<string>(
-    FACULTIES_AND_INSTITUTES[1] || "Khoa Công nghệ thông tin",
-  );
+  const [managingDepartment, setManagingDepartment] = useState("");
   const [majorName, setMajorName] = useState<string>("Kỹ thuật Phần mềm");
   const [publicationScope, setPublicationScope] =
     useState<PublicationScope>("DEPARTMENT");
@@ -80,6 +79,15 @@ export function RuleSetSetup({
   );
   const [loadingSources, setLoadingSources] = useState(false);
   const [sourcesLoaded, setSourcesLoaded] = useState(false);
+  const organizationOptionsQuery = useQuery(programCreationOptionsQueryOptions());
+  const organizationUnits = organizationOptionsQuery.data?.faculties ?? [];
+
+  useEffect(() => {
+    if (managingDepartment || organizationUnits.length === 0) {return;}
+
+    const defaultUnit = organizationUnits.find((unit) => unit.code === "FIT") ?? organizationUnits[0];
+    setManagingDepartment(defaultUnit.code);
+  }, [managingDepartment, organizationUnits]);
 
   useEffect(() => {
     if (!reuseEnabled || sourcesLoaded) {return;}
@@ -225,16 +233,28 @@ export function RuleSetSetup({
             KHOA / ĐƠN VỊ QUẢN LÝ <span className="text-[#ba1a1a]">*</span>
           </span>
           <select
+            required
             value={managingDepartment}
             onChange={(event) => setManagingDepartment(event.target.value)}
             className={fieldClass}
+            disabled={organizationOptionsQuery.isPending || organizationUnits.length === 0}
           >
-            {FACULTIES_AND_INSTITUTES.map((dept) => (
-              <option key={dept} value={dept}>
-                {dept}
+            <option value="" disabled>
+              {organizationOptionsQuery.isPending
+                ? "Đang tải khoa / viện..."
+                : "Chọn khoa / viện"}
+            </option>
+            {organizationUnits.map((unit) => (
+              <option key={unit.code} value={unit.code}>
+                {unit.name}
               </option>
             ))}
           </select>
+          {organizationOptionsQuery.error ? (
+            <span role="alert" className="mt-1 block text-xs text-[#ba1a1a]">
+              {getApiErrorMessage(organizationOptionsQuery.error)}
+            </span>
+          ) : null}
         </label>
 
         <label>
