@@ -8,7 +8,7 @@ import {
 
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import type { CreateProgramDto } from './dto/create-program.dto';
-import { ProgramsRepository, type ProgramScopeFilter } from './programs.repository';
+import { type ProgramScopeFilter,ProgramsRepository } from './programs.repository';
 
 const GLOBAL_READ_ROLES = new Set<RoleCode>([
   'SYSTEM_ADMINISTRATOR',

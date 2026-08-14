@@ -1,11 +1,11 @@
 "use client";
 
-import { FileCheck2, FileText, LockKeyhole, Pencil, Trash2, Upload } from "lucide-react";
+import { Download, FileCheck2, FileText, LockKeyhole, Pencil, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
-
 import { Button } from "@/components/ui/button";
 import type { AchievementStatus, StudentAchievement } from "@/features/achievements/types/achievement.types";
 import { notification, notifyApiError } from "@/lib/notification";
+
 
 const statusLabels: Record<AchievementStatus, string> = {
   DRAFT: "Bản nháp",
@@ -25,10 +25,12 @@ const statusClasses: Record<AchievementStatus, string> = {
 interface ListProps {
   achievements: StudentAchievement[];
   busyId: string | null;
+  uploads: Record<string, PendingEvidenceUpload>;
   onDelete: (id: string) => Promise<void>;
   onEdit: (achievement: StudentAchievement) => void;
   onUpload: (id: string, file: File) => Promise<void>;
 }
+
 
 export function AchievementsList(props: ListProps) {
   if (props.achievements.length === 0) {
@@ -60,15 +62,37 @@ function AchievementCard({
   onDelete,
   onEdit,
   onUpload,
+  onReplace,
+  uploads,
 }: Omit<ListProps, "achievements" | "busyId"> & {
   achievement: StudentAchievement;
   busy: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [markedForRemoval, setMarkedForRemoval] = useState<AchievementEvidence[]>([]);
   const editable =
     !achievement.locked &&
     (achievement.status === "DRAFT" || achievement.status === "NEEDS_SUPPLEMENT");
+  const dropzone = useDropzone({
+    accept: { "application/pdf": [".pdf"], "image/png": [".png"], "image/jpeg": [".jpg", ".jpeg"] },
+    disabled: !editable || achievement.evidence.length >= 5,
+    maxSize: 10 * 1024 * 1024,
+    multiple: true,
+    onDrop: async (files) => {
+      const accepted = files.slice(0, Math.max(0, 5 - achievement.evidence.length + markedForRemoval.length));
+      try {
+        if (markedForRemoval.length) {
+          await onReplace(achievement.id, accepted, markedForRemoval);
+          setMarkedForRemoval([]);
+        } else {
+          await Promise.all(accepted.map((file) => onUpload(achievement.id, file)));
+        }
+      } catch (error) {
+        toast.error(getAchievementErrorMessage(error));
+      }
+    },
+  });
 
   async function chooseFile(file?: File) {
     if (!file) {return;}
@@ -90,7 +114,7 @@ function AchievementCard({
   }
 
   return (
-    <article className="rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
+    <article className={`rounded-xl border bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] ${achievement.evidence.length === 0 ? "border-[#ba1a1a]" : "border-[#c4c6d2]"}`}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -144,12 +168,40 @@ function AchievementCard({
                 <FileText aria-hidden="true" className="size-4 shrink-0 text-[#395ca5]" />
                 <span className="min-w-0 flex-1 truncate">{evidence.originalName}</span>
                 <span className="shrink-0 text-xs text-[#747782]">{(evidence.sizeBytes / 1024 / 1024).toFixed(2)} MB</span>
+
+                <button type="button" aria-label={`Tải xuống ${evidence.originalName}`} onClick={() => void downloadAchievementEvidence(evidence.fileId, evidence.originalName)} className="text-[#395ca5]">
+                  <Download aria-hidden="true" className="size-4" />
+                </button>
+                {editable && (
+                  <button
+                    type="button"
+                    aria-label={`Đánh dấu xóa ${evidence.originalName}`}
+                    onClick={() => setMarkedForRemoval((current) => current.some((item) => item.fileId === evidence.fileId) ? current.filter((item) => item.fileId !== evidence.fileId) : [...current, evidence])}
+                    className={markedForRemoval.some((item) => item.fileId === evidence.fileId) ? "text-[#ba1a1a]" : "text-[#747782]"}
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-[13px] text-[#747782]">Chưa có tệp. Hỗ trợ PDF, PNG, JPEG; tối đa 10 MB mỗi tệp.</p>
+          <p className="mt-2 text-[13px] font-medium text-[#ba1a1a]">Thiếu minh chứng. Hỗ trợ PDF, PNG, JPEG; tối đa 10 MB mỗi tệp.</p>
         )}
+        {editable && (
+          <div {...dropzone.getRootProps()} className="mt-3 cursor-pointer rounded-lg border border-dashed border-[#8c9199] p-4 text-center text-sm text-[#434651]">
+            <input {...dropzone.getInputProps()} />
+            {markedForRemoval.length
+              ? `${markedForRemoval.length} tệp cũ đang chờ thay thế. Chọn tệp mới; tệp cũ chỉ bị xóa khi tất cả tải lên thành công.`
+              : "Kéo thả PDF, PNG hoặc JPEG vào đây, hoặc bấm để chọn (tối đa 5 tệp)."}
+          </div>
+        )}
+        {Object.values(uploads).map((upload) => (
+          <div key={upload.file.name} className="mt-2 text-xs">
+            <div className="flex justify-between"><span>{upload.file.name}</span><span className={upload.error ? "text-[#ba1a1a]" : ""}>{upload.error ?? `${upload.progress}%`}</span></div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded bg-[#e0e3e6]"><div className="h-full bg-[#395ca5] transition-all" style={{ width: `${upload.progress}%` }} /></div>
+          </div>
+        ))}
       </div>
       {editable && (
         <div className="mt-5 flex flex-col gap-3 border-t border-[#e0e3e6] pt-4 sm:flex-row sm:items-center sm:justify-between">

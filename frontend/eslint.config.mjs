@@ -13,6 +13,8 @@ export default tseslint.config(
   {
     ignores: [
       ".next/**",
+      ".next-stale-achievements/**",
+      ".next-stale-scoring/**",
       "node_modules/**",
       "dist/**",
       "coverage/**",

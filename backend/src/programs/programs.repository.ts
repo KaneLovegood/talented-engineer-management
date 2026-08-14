@@ -14,6 +14,7 @@ import {
   ProgramEntity,
   type ProgramStatus,
 } from './schemas/program.schema';
+
 import {
   ScoringRuleSetDocument,
   ScoringRuleSetEntity,
@@ -22,6 +23,21 @@ import {
   ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../scoring/schemas/scoring-rule-set-version.schema';
+import {
+  CriteriaProfileDocument,
+  CriteriaProfileEntity,
+} from './schemas/criteria-profile.schema';
+import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
+import { MajorDocument, MajorEntity } from './schemas/major.schema';
+import {
+  ProgramDocument,
+  ProgramEntity,
+  type ProgramStatus,
+} from './schemas/program.schema';
+import {
+  ProgramVersionDocument,
+  ProgramVersionEntity,
+} from './schemas/program-version.schema';
 
 export interface CreateProgramPersistenceInput {
   actorRole: string;
@@ -129,7 +145,7 @@ export class ProgramsRepository {
       })
       .lean()
       .exec();
-    if (!ruleSets.length) return [];
+    if (!ruleSets.length) {return [];}
 
     const ruleSetById = new Map(ruleSets.map((ruleSet) => [ruleSet._id, ruleSet]));
     const versions = await this.scoringRuleSetVersionModel
@@ -162,7 +178,7 @@ export class ProgramsRepository {
 
     return latestVersions.flatMap((version) => {
       const ruleSet = ruleSetById.get(version.scoringRuleSetId);
-      if (!ruleSet) return [];
+      if (!ruleSet) {return [];}
       return [{
         description: ruleSet.description,
         criterionCount: criterionCountByVersionId.get(version._id) ?? 0,

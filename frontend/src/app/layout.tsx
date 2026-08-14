@@ -2,8 +2,8 @@ import "./globals.css";
 
 import type { Metadata } from "next";
 import { Geist_Mono, Hanken_Grotesk, Inter } from "next/font/google";
-
 import { Toaster } from "@/components/ui/sonner";
+
 
 const hanken = Hanken_Grotesk({
   variable: "--font-hanken",
@@ -40,6 +40,7 @@ export default function RootLayout({
         {children}
         <Toaster closeButton position="top-right" richColors visibleToasts={4} />
       </body>
+
     </html>
   );
 }

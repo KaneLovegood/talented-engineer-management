@@ -22,6 +22,7 @@ import {
   myAchievementsQueryOptions,
 } from "@/features/achievements/hooks/achievements.queries";
 import type { AchievementInput, StudentAchievement } from "@/features/achievements/types/achievement.types";
+
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import { useViewportActivation } from "@/hooks/use-viewport-activation";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -38,6 +39,7 @@ export function AchievementsView() {
   const [editing, setEditing] = useState<StudentAchievement | null>(null);
   const [showForm, setShowForm] = useState(false);
   const applicationSection = useViewportActivation<HTMLDivElement>();
+
 
   const saveMutation = useMutation({
     mutationFn: ({ id, input }: { id?: string; input: AchievementInput }) =>
@@ -73,6 +75,7 @@ export function AchievementsView() {
       notification.success("Đã tải minh chứng lên.");
     },
   });
+
   const deleteMutation = useMutation({
     mutationFn: deleteAchievement,
     onError: (error) =>
@@ -99,9 +102,7 @@ export function AchievementsView() {
         fallback: "Không thể tải danh sách thành tích.",
       })
     : null;
-  const busyId = uploadMutation.isPending
-    ? uploadMutation.variables?.id ?? null
-    : deleteMutation.isPending
+  const busyId = deleteMutation.isPending
       ? deleteMutation.variables ?? null
       : null;
 
@@ -110,7 +111,25 @@ export function AchievementsView() {
   }
 
   async function upload(id: string, file: File) {
-    await uploadMutation.mutateAsync({ file, id });
+    const results = await evidenceSaver.uploadFiles(id, [file]);
+    const uploaded = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+    if (uploaded.length) {
+      queryClient.setQueryData<StudentAchievement[]>(achievementQueryKeys.mine(), (current = []) =>
+        current.map((item) => item.id === id ? { ...item, evidence: [...item.evidence, ...uploaded] } : item),
+      );
+      toast.success("Đã tải minh chứng lên.");
+    }
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed?.status === "rejected") {throw failed.reason;}
+  }
+
+  async function replaceEvidence(id: string, files: File[], removed: StudentAchievement["evidence"]) {
+    const results = await evidenceSaver.replaceEvidence(id, files, removed);
+    if (results.some((result) => result.status === "rejected")) {
+      throw new Error("Một hoặc nhiều tệp tải lên thất bại; các tệp cũ vẫn được giữ nguyên.");
+    }
+    await queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
+    toast.success("Đã cập nhật tệp minh chứng.");
   }
 
   async function remove(id: string) {
@@ -193,6 +212,7 @@ export function AchievementsView() {
           )}
         </div>
 
+
         {showForm && (
           <div className="mt-6">
             <AchievementErrorBoundary>
@@ -237,6 +257,7 @@ export function AchievementsView() {
             <AchievementsList
               achievements={achievements}
               busyId={busyId}
+              uploads={evidenceSaver.uploads}
               onDelete={remove}
               onEdit={(achievement) => {
                 setEditing(achievement);
@@ -244,6 +265,7 @@ export function AchievementsView() {
                 window.scrollTo({ behavior: "smooth", top: 0 });
               }}
               onUpload={upload}
+              onReplace={replaceEvidence}
             />
           )}
         </section>

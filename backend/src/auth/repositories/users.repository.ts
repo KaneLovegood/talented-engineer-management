@@ -5,6 +5,7 @@ import type { Model } from 'mongoose';
 import type { AuthUserRecord, RoleCode } from '../auth.types';
 import { AuthUserEntity, type AuthUserDocument } from '../schemas/auth-user.schema';
 
+
 @Injectable()
 export class UsersRepository {
   constructor(

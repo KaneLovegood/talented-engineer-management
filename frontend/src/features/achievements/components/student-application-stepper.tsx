@@ -18,6 +18,7 @@ import {
   saveApplicationDraft,
   submitActiveApplication,
 } from "@/features/achievements/api/achievements.api";
+
 import {
   achievementQueryKeys,
   activeApplicationQueryOptions,
@@ -28,6 +29,7 @@ import type {
   StudentApplication,
 } from "@/features/achievements/types/achievement.types";
 import { getApiErrorMessage } from "@/lib/api-error";
+
 
 import { AchievementSelector } from "./achievement-selector";
 
@@ -215,7 +217,6 @@ export function StudentApplicationStepper({
 
   const loading = cycleQuery.isPending || applicationQuery.isPending;
   const busy = saveDraftMutation.isPending || submitMutation.isPending;
-  const queryError = cycleQuery.error ?? applicationQuery.error;
 
   if (loading) {
     return <ApplicationSkeleton />;
@@ -231,6 +232,7 @@ export function StudentApplicationStepper({
             : "Hiện chưa có đợt xét tuyển đang mở.")}
       </div>
     );
+
   }
 
   return (

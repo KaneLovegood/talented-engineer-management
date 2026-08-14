@@ -62,12 +62,14 @@ import {
   withScientificPublicationConfig,
 } from "@/features/scoring/components/criterion-form/scientific-publication-configuration";
 import { criterionCatalogQueryOptions } from "@/features/scoring/hooks/scoring.queries";
+
 import type {
   CriterionInput,
   EvaluationCriterion,
   ScoringRuleInput,
 } from "@/features/scoring/types/scoring.types";
 import { validateCriterion } from "@/features/scoring/utils/scoring-validator";
+
 
 function initialValue(criterion: EvaluationCriterion | null): CriterionInput {
   if (!criterion) {

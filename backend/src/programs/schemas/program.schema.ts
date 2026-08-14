@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Types, type HydratedDocument } from 'mongoose';
+import { type HydratedDocument,Types } from 'mongoose';
 
 export const PROGRAM_STATUSES = ['DRAFT', 'ACTIVE', 'INACTIVE'] as const;
 export type ProgramStatus = (typeof PROGRAM_STATUSES)[number];

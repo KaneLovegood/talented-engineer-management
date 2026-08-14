@@ -3,7 +3,6 @@ import {
   IsBoolean,
   IsIn,
   IsNumber,
-  IsOptional,
   IsString,
   Matches,
   MaxLength,

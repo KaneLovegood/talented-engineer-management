@@ -8,6 +8,7 @@ import type {
 } from "@/features/achievements/types/achievement.types";
 import { apiClient } from "@/features/auth/api/auth.api";
 
+
 export async function getActiveCycle(): Promise<ActiveCycle> {
   return (await apiClient.get<ActiveCycle>("/student/active-cycle")).data;
 }
@@ -86,6 +87,7 @@ export async function uploadAchievementEvidence(
   achievementId: string,
   file: File,
   documentType = "Minh chứng thành tích",
+  options?: { onProgress?: (percentage: number) => void; signal?: AbortSignal },
 ): Promise<AchievementEvidence> {
   const formData = new FormData();
   formData.append("achievementId", achievementId);
@@ -94,7 +96,13 @@ export async function uploadAchievementEvidence(
   const response = await apiClient.post<AchievementEvidence>(
     "/achievements/upload-evidence",
     formData,
-    { timeout: 30_000 },
+    {
+      timeout: 30_000,
+      signal: options?.signal,
+      onUploadProgress: (event) => {
+        if (event.total) {options?.onProgress?.(Math.round((event.loaded * 100) / event.total));}
+      },
+    },
   );
   return response.data;
 }

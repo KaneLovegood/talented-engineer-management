@@ -2,13 +2,15 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
-import { ScoringController } from './scoring.controller';
-import { ScoringService } from './scoring.service';
-import { ScoringValidatorService } from './scoring-validator.service';
+import {
+  CriteriaProfileEntity,
+  CriteriaProfileSchema,
+} from '../programs/schemas/criteria-profile.schema';
 import {
   EvaluationCriterionEntity,
   EvaluationCriterionSchema,
 } from './schemas/evaluation-criterion.schema';
+import { ScoringRuleEntity, ScoringRuleSchema } from './schemas/scoring-rule.schema';
 import { ScoringRuleSetEntity, ScoringRuleSetSchema } from './schemas/scoring-rule-set.schema';
 import {
   ScoringRuleSetVersionEntity,
@@ -30,6 +32,10 @@ import {
   ApplicationEntity,
   ApplicationSchema,
 } from '../achievements/schemas/application.schema';
+import { ScoringController } from './scoring.controller';
+import { ScoringService } from './scoring.service';
+import { ScoringValidatorService } from './scoring-validator.service';
+
 
 @Module({
   imports: [

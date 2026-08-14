@@ -1,19 +1,22 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
+import { AchievementsModule } from './achievements/achievements.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { AchievementsModule } from './achievements/achievements.module';
 import { AuthModule } from './auth/auth.module';
 import { AccessTokenGuard } from './auth/guards/access-token.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { validateEnvironment } from './config/environment';
 import { RATE_LIMIT_POLICY } from './config/rate-limit-policy';
 import { DatabaseModule } from './database/database.module';
-import { ScoringModule } from './scoring/scoring.module';
+import { ExtractionModule } from './extraction/extraction.module';
 import { ProgramsModule } from './programs/programs.module';
+import { ScoringModule } from './scoring/scoring.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -32,11 +35,13 @@ import { ProgramsModule } from './programs/programs.module';
         ...RATE_LIMIT_POLICY.global,
       },
     ]),
+    ScheduleModule.forRoot(),
     DatabaseModule,
     AuthModule,
     ScoringModule,
     AchievementsModule,
     ProgramsModule,
+    ExtractionModule,
   ],
   controllers: [AppController],
   providers: [

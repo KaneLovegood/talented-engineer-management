@@ -3,10 +3,10 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { EvaluationCriterionEntity, EvaluationCriterionSchema } from '../scoring/schemas/evaluation-criterion.schema';
 import { ScoringRuleSetEntity, ScoringRuleSetSchema } from '../scoring/schemas/scoring-rule-set.schema';
 import { ScoringRuleSetVersionEntity, ScoringRuleSetVersionSchema } from '../scoring/schemas/scoring-rule-set-version.schema';
+import { AchievementEvidenceController } from './achievement-evidence.controller';
 
 import { AchievementsController } from './achievements.controller';
 import { AchievementsService } from './achievements.service';
-import { StudentApplicationsController } from './student-applications.controller';
 import {
   AchievementFileEntity,
   AchievementFileSchema,
@@ -19,17 +19,20 @@ import {
   AchievementTypeEntity,
   AchievementTypeSchema,
 } from './schemas/achievement-type.schema';
+import { ApplicationEntity, ApplicationSchema } from './schemas/application.schema';
+import {
+  ApplicationAchievementEntity,
+  ApplicationAchievementSchema,
+} from './schemas/application-achievement.schema';
+import { EvaluationCycleEntity, EvaluationCycleSchema } from './schemas/evaluation-cycle.schema';
 import { FileEntity, FileSchema } from './schemas/file.schema';
 import {
   StudentAchievementEntity,
   StudentAchievementSchema,
 } from './schemas/student-achievement.schema';
-import {
-  ApplicationAchievementEntity,
-  ApplicationAchievementSchema,
-} from './schemas/application-achievement.schema';
-import { ApplicationEntity, ApplicationSchema } from './schemas/application.schema';
-import { EvaluationCycleEntity, EvaluationCycleSchema } from './schemas/evaluation-cycle.schema';
+import { AchievementAttributesValidatorService } from './services/achievement-attributes-validator.service';
+import { AchievementEditPolicyService } from './services/achievement-edit-policy.service';
+import { StudentApplicationsController } from './student-applications.controller';
 
 @Module({
   imports: [
@@ -47,7 +50,11 @@ import { EvaluationCycleEntity, EvaluationCycleSchema } from './schemas/evaluati
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
     ]),
   ],
-  controllers: [AchievementsController, StudentApplicationsController],
-  providers: [AchievementsService],
+  controllers: [AchievementsController, AchievementEvidenceController, StudentApplicationsController],
+  providers: [
+    AchievementsService,
+    AchievementAttributesValidatorService,
+    AchievementEditPolicyService,
+  ],
 })
 export class AchievementsModule {}

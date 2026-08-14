@@ -7,14 +7,28 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Types, type ClientSession, type Connection, type Model } from 'mongoose';
+import { type ClientSession, type Connection, type Model,Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
 import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
 import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
-import { CriterionDto } from './dto/criterion.dto';
+
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
+import { CriterionDto } from './dto/criterion.dto';
+import {
+  type EvaluationCriterionDocument,
+  EvaluationCriterionEntity,
+} from './schemas/evaluation-criterion.schema';
+import { type ScoringRuleDocument,ScoringRuleEntity } from './schemas/scoring-rule.schema';
+import {
+  type ScoringRuleSetDocument,
+  ScoringRuleSetEntity,
+} from './schemas/scoring-rule-set.schema';
+import {
+  type ScoringRuleSetVersionDocument,
+  ScoringRuleSetVersionEntity,
+} from './schemas/scoring-rule-set-version.schema';
 import type {
   CriterionCatalogResponse,
   EvaluationCriterionResponse,
@@ -74,6 +88,7 @@ interface ResolvedPublicationMetadata {
   majorName?: string;
   majorCode?: string;
 }
+
 
 @Injectable()
 export class ScoringService {
@@ -945,6 +960,7 @@ export class ScoringService {
           .exec();
         const source = versions.find((version) => version.status !== 'ARCHIVED');
         if (!source) throw new NotFoundException('Bộ quy tắc chưa có phiên bản.');
+
         newVersionId = uuidv7();
         const latestVersionNumber = versions[0]?.versionNumber ?? source.versionNumber;
         const nextVersionNumber = (Math.round(latestVersionNumber * 10) + 1) / 10;
@@ -978,7 +994,7 @@ export class ScoringService {
       await session.endSession();
     }
     const version = await this.versionModel.findById(newVersionId).lean().exec();
-    if (!version) throw new ConflictException('Không thể tạo phiên bản mới.');
+    if (!version) {throw new ConflictException('Không thể tạo phiên bản mới.');}
     return this.mapVersion(version);
   }
 
@@ -1422,6 +1438,7 @@ export class ScoringService {
         }).exec();
 
     if (!ruleSet) throw new NotFoundException('Không tìm thấy bộ quy tắc.');
+
     return ruleSet;
   }
 
@@ -1431,7 +1448,7 @@ export class ScoringService {
   ): Promise<ScoringRuleSetVersionDocument> {
     this.assertCriteriaManager(user);
     const version = await this.versionModel.findById(id).exec();
-    if (!version) throw new NotFoundException('Không tìm thấy phiên bản.');
+    if (!version) {throw new NotFoundException('Không tìm thấy phiên bản.');}
     await this.requireOwnedRuleSet(user, version.scoringRuleSetId);
     return version;
   }
@@ -1496,7 +1513,7 @@ export class ScoringService {
     id: string,
   ): Promise<EvaluationCriterionDocument> {
     const criterion = await this.criterionModel.findById(id).exec();
-    if (!criterion) throw new NotFoundException('Không tìm thấy tiêu chí.');
+    if (!criterion) {throw new NotFoundException('Không tìm thấy tiêu chí.');}
     await this.requireOwnedVersion(user, criterion.scoringRuleSetVersionId);
     return criterion;
   }
@@ -2117,7 +2134,7 @@ export class ScoringService {
     if (selectedItems.some((item) => !item)) {
       throw new NotFoundException('Một hoặc nhiều tiêu chí hệ thống không còn khả dụng.');
     }
-    return selectedItems as NonNullable<(typeof selectedItems)[number]>[];
+    return selectedItems as Array<NonNullable<(typeof selectedItems)[number]>>;
   }
 
   private systemCriterionDescription(
@@ -2136,7 +2153,7 @@ export class ScoringService {
     dto: CriterionDto,
     session: ClientSession,
   ): Promise<void> {
-    if (!dto.rules.length) return;
+    if (!dto.rules.length) {return;}
     await this.ruleModel.insertMany(
       dto.rules.map((rule) => ({
         _id: uuidv7(),
