@@ -15,11 +15,14 @@ export class ScoringRuleSetVersionEntity {
   @Prop({ min: 1, required: true })
   versionNumber!: number;
 
-  @Prop({ default: 'DRAFT', enum: ['DRAFT', 'PUBLISHED'], index: true, required: true })
+  @Prop({ default: 'DRAFT', enum: ['DRAFT', 'PUBLISHED', 'ARCHIVED'], index: true, required: true })
   status!: RuleSetVersionStatus;
 
   @Prop({ default: null, type: Date })
   publishedAt!: Date | null;
+
+  @Prop({ default: null, index: true, type: Date })
+  archivedAt!: Date | null;
 
   createdAt!: Date;
   updatedAt!: Date;

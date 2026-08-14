@@ -3,6 +3,7 @@ import axios from "axios";
 import { apiClient } from "@/features/auth/api/auth.api";
 
 import type {
+  CreateRuleSetInput,
   CriterionInput,
   CriterionCategoryDefinition,
   EvaluationCriterion,
@@ -21,11 +22,7 @@ export async function listRuleSets(): Promise<ScoringRuleSet[]> {
   return (await apiClient.get<ScoringRuleSet[]>("/scoring/rule-sets")).data;
 }
 
-export async function createRuleSet(input: {
-  programId: string;
-  name: string;
-  description: string;
-  reuseCriterionIds?: string[];
+export async function createRuleSet(input: CreateRuleSetInput & {
   systemCriteriaProfileId?: string;
   systemCriterionCodes?: string[];
 }): Promise<ScoringRuleSet> {

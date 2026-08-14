@@ -85,12 +85,14 @@ import {
   scoringQueryKeys,
   versionsQueryOptions,
 } from "@/features/scoring/hooks/scoring.queries";
+import { FACULTIES_AND_INSTITUTES } from "@/features/programs/components/program-create-view";
 import type {
   CriterionInput,
   CreditRegulationConfig,
   EvaluationCriterion,
   GpaIncrementConfig,
   ProfessionalTrainingConfig,
+  PublicationScope,
   RuleSetVersion,
   ScoringRuleInput,
   ScoringRuleSet,
@@ -112,6 +114,8 @@ function metricLabel(metricCode: string): string {
   return metricLabels[metricCode] ?? metricCode;
 }
 
+import { SourceCriteriaDetailDialog } from "@/features/scoring/components/source-criteria-detail-dialog";
+
 export function RuleSetSetup({
   initialSystemTemplateId,
   onCreated,
@@ -124,6 +128,13 @@ export function RuleSetSetup({
   const [applicableCohort, setApplicableCohort] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [managingDepartment, setManagingDepartment] = useState<string>(
+    FACULTIES_AND_INSTITUTES[1] || "Khoa Công nghệ thông tin",
+  );
+  const [majorName, setMajorName] = useState<string>("Kỹ thuật Phần mềm");
+  const [publicationScope, setPublicationScope] =
+    useState<PublicationScope>("DEPARTMENT");
+  const [showDetailDialog, setShowDetailDialog] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [reuseEnabled, setReuseEnabled] = useState(Boolean(initialSystemTemplateId));
@@ -222,6 +233,9 @@ export function RuleSetSetup({
             programId: `K${applicableCohort}`,
             name,
             description,
+            managingDepartment,
+            majorName,
+            publicationScope,
             reuseCriterionIds: reuseEnabled ? selectedCriterionIds : [],
           });
           await onCreated(ruleSet);
@@ -277,6 +291,107 @@ export function RuleSetSetup({
             Nhập số khóa, ví dụ 18 tương ứng K18.
           </span>
         </label>
+
+        <label>
+          <span className="mb-1.5 block text-[12px] font-semibold">
+            KHOA / ĐƠN VỊ QUẢN LÝ <span className="text-[#ba1a1a]">*</span>
+          </span>
+          <select
+            value={managingDepartment}
+            onChange={(event) => setManagingDepartment(event.target.value)}
+            className={fieldClass}
+          >
+            {FACULTIES_AND_INSTITUTES.map((dept) => (
+              <option key={dept} value={dept}>
+                {dept}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          <span className="mb-1.5 block text-[12px] font-semibold">
+            NGÀNH ÁP DỤNG <span className="text-[#ba1a1a]">*</span>
+          </span>
+          <input
+            required
+            value={majorName}
+            onChange={(event) => setMajorName(event.target.value)}
+            placeholder="Ví dụ: Kỹ thuật Phần mềm"
+            className={fieldClass}
+          />
+        </label>
+
+        <div className="sm:col-span-2">
+          <span className="mb-1.5 block text-[12px] font-semibold">
+            PHẠM VI CÔNG BỐ <span className="text-[#ba1a1a]">*</span>
+          </span>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${publicationScope === "SECTOR" ? "border-[#002b6b] bg-[#f4f7ff]" : "border-[#c4c6d2] bg-white hover:bg-[#f7f9fc]"}`}
+            >
+              <input
+                type="radio"
+                name="publicationScope"
+                value="SECTOR"
+                checked={publicationScope === "SECTOR"}
+                onChange={() => setPublicationScope("SECTOR")}
+                className="mt-0.5 size-4 accent-[#002b6b]"
+              />
+              <div>
+                <span className="block text-sm font-semibold text-[#002b6b]">
+                  Cấp Ngành
+                </span>
+                <span className="mt-0.5 block text-xs text-[#434651]">
+                  Giới hạn sử dụng trong nội bộ ngành này, ẩn với các ngành khác trong và ngoài Khoa.
+                </span>
+              </div>
+            </label>
+
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${publicationScope === "DEPARTMENT" ? "border-[#002b6b] bg-[#f4f7ff]" : "border-[#c4c6d2] bg-white hover:bg-[#f7f9fc]"}`}
+            >
+              <input
+                type="radio"
+                name="publicationScope"
+                value="DEPARTMENT"
+                checked={publicationScope === "DEPARTMENT"}
+                onChange={() => setPublicationScope("DEPARTMENT")}
+                className="mt-0.5 size-4 accent-[#002b6b]"
+              />
+              <div>
+                <span className="block text-sm font-semibold text-[#002b6b]">
+                  Cấp Khoa / Viện
+                </span>
+                <span className="mt-0.5 block text-xs text-[#434651]">
+                  Bộ tiêu chí hiển thị & áp dụng cho các ngành thuộc Khoa này.
+                </span>
+              </div>
+            </label>
+
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${publicationScope === "SCHOOL_WIDE" ? "border-[#002b6b] bg-[#f4f7ff]" : "border-[#c4c6d2] bg-white hover:bg-[#f7f9fc]"}`}
+            >
+              <input
+                type="radio"
+                name="publicationScope"
+                value="SCHOOL_WIDE"
+                checked={publicationScope === "SCHOOL_WIDE"}
+                onChange={() => setPublicationScope("SCHOOL_WIDE")}
+                className="mt-0.5 size-4 accent-[#002b6b]"
+              />
+              <div>
+                <span className="block text-sm font-semibold text-[#002b6b]">
+                  Toàn trường
+                </span>
+                <span className="mt-0.5 block text-xs text-[#434651]">
+                  Bộ tiêu chí hiển thị cho tất cả các Khoa & Ngành trong toàn trường.
+                </span>
+              </div>
+            </label>
+          </div>
+        </div>
+
         <label className="sm:col-span-2">
           <span className="mb-1.5 block text-[12px] font-semibold">MÔ TẢ</span>
           <textarea
@@ -417,60 +532,79 @@ export function RuleSetSetup({
               </label>
             </div>
 
-            <div className="mt-4 flex items-center justify-between gap-3">
-              <p className="text-sm font-semibold">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#d9e2ff] pt-4">
+              <p className="text-sm font-semibold text-[#191c1e]">
                 Chọn tiêu chí ({selectedCriterionIds.length}/
                 {sourceCriteria.length})
               </p>
               {sourceCriteria.length ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() =>
-                    setSelectedCriterionIds(
-                      allSourceCriteriaSelected
-                        ? []
-                        : sourceCriteria.map((criterion) => criterion.id),
-                    )
-                  }
-                  className="h-9 text-[#002b6b]"
-                >
-                  {allSourceCriteriaSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowDetailDialog(true)}
+                    className="h-8 border-[#395ca5] bg-white text-xs font-semibold text-[#002b6b] hover:bg-[#e9efff]"
+                  >
+                    <Eye aria-hidden="true" className="mr-1.5 size-3.5 text-[#002b6b]" />
+                    Xem chi tiết
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() =>
+                      setSelectedCriterionIds(
+                        allSourceCriteriaSelected
+                          ? []
+                          : sourceCriteria.map((criterion) => criterion.id),
+                      )
+                    }
+                    className="h-8 text-xs text-[#002b6b]"
+                  >
+                    {allSourceCriteriaSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}
+                  </Button>
+                </div>
               ) : null}
             </div>
 
             {loadingSources ? (
               <DetailSkeleton className="mt-3 bg-white" label="Đang tải tiêu chí nguồn" />
             ) : sourceCriteria.length ? (
-              <div className="mt-3 grid max-h-72 gap-2 overflow-y-auto pr-1">
+              <div className="mt-3 grid max-h-56 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
                 {sourceCriteria.map((criterion) => {
                   const checked = selectedCriterionIds.includes(criterion.id);
+                  const cleanName = criterion.name || criterion.code;
+
                   return (
                     <label
                       key={criterion.id}
-                      className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${checked ? "border-[#395ca5] bg-white" : "border-[#c4c6d2] bg-[#f7f9fc]"}`}
+                      className={`flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2.5 text-xs transition-colors ${
+                        checked
+                          ? "border-[#002b6b] bg-white shadow-xs"
+                          : "border-[#c4c6d2] bg-[#f7f9fc] text-[#434651] hover:bg-white"
+                      }`}
                     >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() =>
-                          setSelectedCriterionIds((current) =>
-                            checked
-                              ? current.filter((id) => id !== criterion.id)
-                              : [...current, criterion.id],
-                          )
-                        }
-                        className="mt-1 size-4 accent-[#002b6b]"
-                      />
-                      <span>
-                        <span className="block text-sm font-semibold">
-                          {criterion.code} · {criterion.name}
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setSelectedCriterionIds((current) =>
+                              checked
+                                ? current.filter((id) => id !== criterion.id)
+                                : [...current, criterion.id],
+                            )
+                          }
+                          className="size-4 shrink-0 accent-[#002b6b]"
+                        />
+                        <span className="truncate font-semibold text-[#191c1e]">
+                          {cleanName}
                         </span>
-                        <span className="mt-1 block text-[12px] text-[#434651]">
-                          {criterion.rules.length} quy tắc · Điểm tối đa{" "}
-                          {criterion.maxScore}
-                        </span>
+                      </div>
+                      <span className="shrink-0 text-[11px] font-medium text-[#747782]">
+                        {criterion.rules?.length > 0
+                          ? `${criterion.rules.length} quy tắc`
+                          : "Tiêu chuẩn"}{" "}
+                        · {criterion.maxScore}đ
                       </span>
                     </label>
                   );
@@ -484,6 +618,38 @@ export function RuleSetSetup({
           </div>
         ) : null}
       </section>
+
+      {showDetailDialog && sourceCriteria.length ? (
+        <SourceCriteriaDetailDialog
+          title={
+            sourceKind === "SYSTEM"
+              ? systemTemplates.find((t) => t.id === sourceRuleSetId)?.name ?? "Bộ tiêu chí mẫu hệ thống"
+              : sourceRuleSets.find((r) => r.id === sourceRuleSetId)?.name ?? "Bộ tiêu chí nguồn"
+          }
+          versionLabel={
+            sourceKind === "SYSTEM"
+              ? `Phiên bản ${systemTemplates.find((t) => t.id === sourceRuleSetId)?.latestVersion?.versionNumber ?? 1} · Hệ thống`
+              : `Phiên bản ${sourceVersions.find((v) => v.id === sourceVersionId)?.versionNumber ?? 1}`
+          }
+          criteria={sourceCriteria}
+          selectedCriterionIds={selectedCriterionIds}
+          onToggleCriterion={(id) =>
+            setSelectedCriterionIds((current) =>
+              current.includes(id)
+                ? current.filter((item) => item !== id)
+                : [...current, id],
+            )
+          }
+          onSelectAll={() =>
+            setSelectedCriterionIds(
+              allSourceCriteriaSelected
+                ? []
+                : sourceCriteria.map((criterion) => criterion.id),
+            )
+          }
+          onClose={() => setShowDetailDialog(false)}
+        />
+      ) : null}
     </form>
   );
 }

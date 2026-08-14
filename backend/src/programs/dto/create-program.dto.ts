@@ -5,7 +5,6 @@ import {
   ArrayUnique,
   IsArray,
   IsInt,
-  IsMongoId,
   IsOptional,
   IsString,
   Length,
@@ -58,15 +57,9 @@ export class CreateProgramDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(10)
-  @IsMongoId({ each: true })
-  criteriaProfileIds!: string[];
-
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(10)
   @ArrayUnique()
   @IsString({ each: true })
-  scoringRuleSetVersionIds?: string[];
+  scoringRuleSetVersionIds!: string[];
 
   @Transform(trim)
   @IsOptional()

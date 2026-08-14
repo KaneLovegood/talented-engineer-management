@@ -1,0 +1,1 @@
+{"indexes":[{"v":{"$numberInt":"2"},"key":{"_id":{"$numberInt":"1"}},"name":"_id_"},{"v":{"$numberInt":"2"},"key":{"evaluationCriterionId":{"$numberInt":"1"}},"name":"evaluationCriterionId_1"},{"v":{"$numberInt":"2"},"key":{"metricCode":{"$numberInt":"1"}},"name":"metricCode_1"}],"uuid":"6bd7abe947c5411b8712f03e6a891908","collectionName":"scoring_rules","type":"collection"}

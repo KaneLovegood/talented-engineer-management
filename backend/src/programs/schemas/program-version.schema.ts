@@ -15,10 +15,7 @@ export class ProgramVersionEntity {
   @Prop({ max: 10, min: 1, required: true })
   totalKstnYears!: number;
 
-  @Prop({ required: true, type: [Types.ObjectId] })
-  criteriaProfileIds!: Types.ObjectId[];
-
-  @Prop({ default: [], type: [String] })
+  @Prop({ required: true, type: [String] })
   scoringRuleSetVersionIds!: string[];
 
   @Prop({ default: 'DRAFT', enum: ['DRAFT', 'PUBLISHED'], required: true })

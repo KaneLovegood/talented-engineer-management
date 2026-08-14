@@ -3,10 +3,6 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 
 import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
-import {
-  CriteriaProfileDocument,
-  CriteriaProfileEntity,
-} from './schemas/criteria-profile.schema';
 import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
 import { MajorDocument, MajorEntity } from './schemas/major.schema';
 import {
@@ -33,7 +29,6 @@ export interface CreateProgramPersistenceInput {
   adminReason?: string;
   cohortYear: number;
   code: string;
-  criteriaProfileIds: string[];
   description: string;
   facultyCode: string;
   majorCode: string;
@@ -54,8 +49,6 @@ export class ProgramsRepository {
   constructor(
     @InjectConnection()
     private readonly connection: Connection,
-    @InjectModel(CriteriaProfileEntity.name)
-    private readonly criteriaProfileModel: Model<CriteriaProfileDocument>,
     @InjectModel(FacultyEntity.name)
     private readonly facultyModel: Model<FacultyDocument>,
     @InjectModel(MajorEntity.name)
@@ -109,30 +102,28 @@ export class ProgramsRepository {
       .exec();
   }
 
-  findActiveCriteriaProfiles(): Promise<CriteriaProfileDocument[]> {
-    return this.criteriaProfileModel
-      .find({ isActive: true })
-      .sort({ universityYear: 1, versionCode: -1 })
-      .exec();
-  }
-
-  findActiveCriteriaProfileById(id: string): Promise<CriteriaProfileDocument | null> {
-    return this.criteriaProfileModel.findOne({ _id: id, isActive: true }).exec();
-  }
-
-  findActiveCriteriaProfilesByIds(ids: string[]): Promise<CriteriaProfileDocument[]> {
-    return this.criteriaProfileModel
-      .find({
-        _id: { $in: ids.map((id) => new Types.ObjectId(id)) },
-        isActive: true,
-      })
-      .exec();
-  }
-
   async findPublishedScoringRuleSetVersionsByOwner(userId?: string) {
     const ruleSets = await this.scoringRuleSetModel
-      .find({ ...(userId ? { ownerMajorHeadId: userId } : {}), isActive: { $ne: false } })
-      .select({ _id: 1, description: 1, name: 1, programId: 1 })
+      .find({
+        deletedAt: null,
+        isActive: { $ne: false },
+        ...(userId
+          ? {
+              $or: [
+                { ownerMajorHeadId: userId },
+                { isSystemTemplate: true },
+              ],
+            }
+          : {}),
+      })
+      .select({
+        _id: 1,
+        description: 1,
+        isSystemTemplate: 1,
+        name: 1,
+        programId: 1,
+        templateKind: 1,
+      })
       .lean()
       .exec();
     if (!ruleSets.length) return [];
@@ -147,14 +138,36 @@ export class ProgramsRepository {
       .lean()
       .exec();
 
-    return versions.flatMap((version) => {
+    const latestVersionsByRuleSetId = new Map<string, (typeof versions)[0]>();
+    for (const version of versions) {
+      if (!latestVersionsByRuleSetId.has(version.scoringRuleSetId)) {
+        latestVersionsByRuleSetId.set(version.scoringRuleSetId, version);
+      }
+    }
+    const latestVersions = Array.from(latestVersionsByRuleSetId.values());
+
+    const criterionCounts = await this.connection
+      .collection('evaluation_criteria')
+      .aggregate<{ _id: string; count: number }>([
+        { $match: { scoringRuleSetVersionId: { $in: latestVersions.map((version) => version._id) } } },
+        { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
+      ])
+      .toArray();
+    const criterionCountByVersionId = new Map(
+      criterionCounts.map((item) => [item._id, item.count]),
+    );
+
+    return latestVersions.flatMap((version) => {
       const ruleSet = ruleSetById.get(version.scoringRuleSetId);
       if (!ruleSet) return [];
       return [{
         description: ruleSet.description,
+        criterionCount: criterionCountByVersionId.get(version._id) ?? 0,
         id: version._id,
+        isSystemTemplate: ruleSet.isSystemTemplate === true,
         name: ruleSet.name,
         programId: ruleSet.programId,
+        templateKind: ruleSet.templateKind ?? null,
         versionNumber: version.versionNumber,
       }];
     });
@@ -198,9 +211,6 @@ export class ProgramsRepository {
             {
               cohortYear: input.cohortYear,
               createdByUserId: input.actorUserId,
-              criteriaProfileIds: input.criteriaProfileIds.map(
-                (id) => new Types.ObjectId(id),
-              ),
               programId: program._id,
               scoringRuleSetVersionIds: input.scoringRuleSetVersionIds,
               status: 'DRAFT',
@@ -221,7 +231,6 @@ export class ProgramsRepository {
               actorUserId: input.actorUserId,
               afterState: {
                 code: program.code,
-                criteriaProfileIds: input.criteriaProfileIds,
                 facultyCode: program.facultyCode,
                 majorCode: program.majorCode,
                 status: program.status,

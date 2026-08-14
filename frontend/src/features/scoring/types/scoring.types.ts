@@ -1,5 +1,17 @@
 export type RuleType = "NUMERIC_RANGE" | "CATEGORY_MATCH" | "EXACT_VALUE";
-export type VersionStatus = "DRAFT" | "PUBLISHED";
+export type VersionStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+export type PublicationScope = "SECTOR" | "DEPARTMENT" | "SCHOOL_WIDE";
+
+export interface CreateRuleSetInput {
+  programId: string;
+  name: string;
+  description?: string;
+  publicationScope?: PublicationScope;
+  managingDepartment?: string;
+  majorName?: string;
+  majorCode?: string;
+  reuseCriterionIds?: string[];
+}
 
 export interface ScoringRuleInput {
   ruleType: RuleType;
@@ -34,6 +46,7 @@ export interface CriterionInput {
   maxScore: number;
   weight: number;
   fallbackScore: number;
+  isMandatory?: boolean;
   gpaConfig?: GpaIncrementConfig;
   creditConfig?: CreditRegulationConfig;
   professionalTrainingConfig?: ProfessionalTrainingConfig;
@@ -41,11 +54,15 @@ export interface CriterionInput {
 }
 
 export interface EvaluationCriterion
-  extends Omit<CriterionInput, "rules" | "categoryCode" | "criterionTypeCode" | "gpaConfig" | "creditConfig" | "professionalTrainingConfig"> {
+  extends Omit<
+    CriterionInput,
+    "rules" | "categoryCode" | "criterionTypeCode" | "gpaConfig" | "creditConfig" | "professionalTrainingConfig"
+  > {
   id: string;
   versionId: string;
   categoryCode: string | null;
   criterionTypeCode: string | null;
+  isMandatory: boolean;
   gpaConfig: GpaIncrementConfig | null;
   creditConfig: CreditRegulationConfig | null;
   professionalTrainingConfig: ProfessionalTrainingConfig | null;
@@ -114,6 +131,7 @@ export interface RuleSetVersion {
   createdAt: string;
   updatedAt: string;
   publishedAt: string | null;
+  archivedAt: string | null;
 }
 
 export interface ScoringRuleSet {
@@ -122,6 +140,10 @@ export interface ScoringRuleSet {
   name: string;
   description: string;
   isActive: boolean;
+  publicationScope?: PublicationScope;
+  managingDepartment?: string;
+  majorName?: string;
+  majorCode?: string;
   createdAt: string;
   updatedAt: string;
   latestVersion: RuleSetVersion | null;

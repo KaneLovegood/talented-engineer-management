@@ -156,6 +156,10 @@ export class CriterionDto {
   weight?: number;
 
   @IsOptional()
+  @IsBoolean()
+  isMandatory?: boolean;
+
+  @IsOptional()
   @ValidateNested()
   @Type(() => GpaIncrementConfigDto)
   gpaConfig?: GpaIncrementConfigDto;

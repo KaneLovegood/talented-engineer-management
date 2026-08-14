@@ -32,11 +32,6 @@ const REQUEST_POLICIES: readonly RequestPolicy[] = [
     roles: ["MAJOR_HEAD", "FACULTY_ADMINISTRATOR", "SYSTEM_ADMINISTRATOR"],
   },
   {
-    methods: ["GET"],
-    path: /^\/programs\/criteria-profiles(?:\/[^/]+)?$/,
-    roles: ALL_ROLES,
-  },
-  {
     methods: ["POST"],
     path: /^\/programs$/,
     roles: ["MAJOR_HEAD", "SYSTEM_ADMINISTRATOR"],

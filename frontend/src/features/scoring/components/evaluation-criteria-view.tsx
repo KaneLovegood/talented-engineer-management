@@ -138,6 +138,7 @@ function versionStatusLabel(
   version: RuleSetVersion,
   ruleSet: ScoringRuleSet | null,
 ): string {
+  if (version.status === "ARCHIVED") return "Đã lưu trữ";
   if (version.status === "DRAFT") return "Bản nháp";
   return ruleSet?.isActive === false ? "Dừng hoạt động" : "Hoạt động";
 }
@@ -156,6 +157,7 @@ function toSystemTemplateCriterion(
     maxScore: 0,
     weight: 1,
     fallbackScore: 0,
+    isMandatory: false,
     gpaConfig: null,
     creditConfig: null,
     professionalTrainingConfig: null,
@@ -369,16 +371,16 @@ function EvaluationCriteriaManageView({
 
   async function removeSelectedVersion() {
     if (!selectedVersion || !selectedRuleSet) return;
-    if (!window.confirm(`Xóa phiên bản ${selectedVersion.versionNumber}? Thao tác không thể hoàn tác.`)) return;
+    if (!window.confirm(`Lưu trữ phiên bản ${selectedVersion.versionNumber}? Phiên bản sẽ ẩn khỏi danh sách nhưng dữ liệu lịch sử vẫn được giữ nguyên.`)) return;
     try {
       await deleteVersionMutation.mutateAsync(selectedVersion.id);
       await queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.versions(selectedRuleSetId),
       });
-      notification.success(`Đã xóa phiên bản ${selectedVersion.versionNumber}.`);
+      notification.success(`Đã lưu trữ phiên bản ${selectedVersion.versionNumber}.`);
     } catch (error) {
       notifyApiError(error, {
-        fallback: "Không thể xóa phiên bản này.",
+        fallback: "Không thể lưu trữ phiên bản này.",
         id: "delete-scoring-version-error",
       });
     }
@@ -539,6 +541,34 @@ function EvaluationCriteriaManageView({
               <span className="mt-1 block text-xs text-[#747782]">
                 {selectedRuleSet?.description}
               </span>
+              {selectedRuleSet ? (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="rounded bg-[#f2f4f7] px-2 py-0.5 font-medium text-[#434651]">
+                    {selectedRuleSet.managingDepartment || "Khoa Công nghệ thông tin"}
+                  </span>
+                  {selectedRuleSet.majorName ? (
+                    <span className="rounded bg-[#f2f4f7] px-2 py-0.5 font-medium text-[#434651]">
+                      Ngành: {selectedRuleSet.majorName}
+                    </span>
+                  ) : null}
+                  <span
+                    className={`rounded px-2 py-0.5 font-semibold ${
+                      selectedRuleSet.publicationScope === "SCHOOL_WIDE"
+                        ? "bg-[#d9e2ff] text-[#001944]"
+                        : selectedRuleSet.publicationScope === "SECTOR"
+                          ? "bg-[#fff3e0] text-[#735a00]"
+                          : "bg-[#e8edf5] text-[#395ca5]"
+                    }`}
+                  >
+                    Phạm vi:{" "}
+                    {selectedRuleSet.publicationScope === "SCHOOL_WIDE"
+                      ? "Toàn trường"
+                      : selectedRuleSet.publicationScope === "SECTOR"
+                        ? "Cấp Ngành"
+                        : "Cấp Khoa"}
+                  </span>
+                </div>
+              ) : null}
             </label>
             <label>
               <span className="mb-1.5 block text-[12px] font-semibold text-[#434651]">
@@ -563,7 +593,7 @@ function EvaluationCriteriaManageView({
                   ))}
                 </select>
               )}
-              {!selectedRuleSet?.isActive ? (
+              {versions.length > 1 ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -571,7 +601,7 @@ function EvaluationCriteriaManageView({
                   onClick={() => void removeSelectedVersion()}
                   className="mt-3 h-9 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
                 >
-                  <Trash2 aria-hidden="true" /> Xóa phiên bản này
+                  <Trash2 aria-hidden="true" /> Lưu trữ phiên bản này
                 </Button>
               ) : null}
             </label>
@@ -765,6 +795,7 @@ export function EvaluationCriteriaView() {
   if (route.mode === "manage") {
     return (
       <EvaluationCriteriaManageView
+        key={route.ruleSetId}
         initialRuleSetId={route.ruleSetId}
         openReuseLibrary={route.openReuseLibrary}
         onExit={() => setRoute({ mode: "list" })}
@@ -787,6 +818,7 @@ export function EvaluationCriteriaView() {
   if (route.mode === "system-template-manage") {
     return (
       <EvaluationCriteriaManageView
+        key={route.ruleSetId}
         initialRuleSetId={route.ruleSetId}
         isSystemTemplate
         onExit={() => setRoute({ mode: "list" })}

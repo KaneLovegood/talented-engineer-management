@@ -5,10 +5,6 @@ import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.sc
 import { ProgramsController } from './programs.controller';
 import { ProgramsRepository } from './programs.repository';
 import { ProgramsService } from './programs.service';
-import {
-  CriteriaProfileEntity,
-  CriteriaProfileSchema,
-} from './schemas/criteria-profile.schema';
 import { FacultyEntity, FacultySchema } from './schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from './schemas/major.schema';
 import {
@@ -28,7 +24,6 @@ import {
 @Module({
   imports: [
     MongooseModule.forFeature([
-      { name: CriteriaProfileEntity.name, schema: CriteriaProfileSchema },
       { name: FacultyEntity.name, schema: FacultySchema },
       { name: MajorEntity.name, schema: MajorSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },

@@ -1,15 +1,15 @@
 import {
   ArrayMaxSize,
-  ArrayMinSize,
   ArrayUnique,
   IsArray,
-  IsMongoId,
+  IsEnum,
   IsOptional,
   IsString,
   Matches,
   MaxLength,
-  ValidateIf,
 } from 'class-validator';
+
+import { PublicationScope } from '../schemas/scoring-rule-set.schema';
 
 export class CreateRuleSetDto {
   @IsString()
@@ -23,9 +23,29 @@ export class CreateRuleSetDto {
   @MaxLength(200)
   name!: string;
 
+  @IsOptional()
   @IsString()
   @MaxLength(1000)
-  description!: string;
+  description?: string;
+
+  @IsOptional()
+  @IsEnum(PublicationScope)
+  publicationScope?: PublicationScope;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  managingDepartment?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  majorName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  majorCode?: string;
 
   @IsOptional()
   @IsArray()
@@ -34,13 +54,14 @@ export class CreateRuleSetDto {
   @IsString({ each: true })
   reuseCriterionIds?: string[];
 
+  /** @deprecated Legacy clients are rejected before any collection is read. */
   @IsOptional()
-  @IsMongoId()
+  @IsString()
   systemCriteriaProfileId?: string;
 
-  @ValidateIf((dto: CreateRuleSetDto) => Boolean(dto.systemCriteriaProfileId))
+  /** @deprecated Legacy clients are rejected before any collection is read. */
+  @IsOptional()
   @IsArray()
-  @ArrayMinSize(1)
   @ArrayMaxSize(100)
   @ArrayUnique()
   @IsString({ each: true })

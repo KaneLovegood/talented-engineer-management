@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Types, type HydratedDocument } from 'mongoose';
+import type { HydratedDocument } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 @Schema({ collection: 'evaluation_cycles', timestamps: true, versionKey: false })
@@ -18,9 +18,6 @@ export class EvaluationCycleEntity {
 
   @Prop({ enum: ['ADMISSION', 'PROMOTION', 'COMPLETION'], required: true })
   type!: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
-
-  @Prop({ index: true, ref: 'CriteriaProfileEntity', required: true, type: Types.ObjectId })
-  criteriaProfileId!: Types.ObjectId;
 
   @Prop({ index: true, required: true, type: String })
   scoringRuleSetVersionId!: string;

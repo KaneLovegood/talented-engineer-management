@@ -58,7 +58,7 @@ export function SystemTemplateSetup({
               <span className="mb-1.5 block text-[12px] font-semibold">LOẠI MẪU <span className="text-[#ba1a1a]">*</span></span>
               <select value={templateKind} onChange={(event) => setTemplateKind(event.target.value as SystemScoringTemplate["templateKind"])} className={fieldClass}>
                 <option value="ADMISSION">Xét tuyển đầu vào</option>
-                <option value="PROMOTION">Xét tuyển chuyển tiếp</option>
+                <option value="PROMOTION">Xét học tiếp</option>
                 <option value="COMPLETION">Xét hoàn thành</option>
               </select>
             </label>
@@ -67,8 +67,8 @@ export function SystemTemplateSetup({
               <input required value={name} onChange={(event) => setName(event.target.value)} className={fieldClass} />
             </label>
             <label className="sm:col-span-2">
-              <span className="mb-1.5 block text-[12px] font-semibold">MÔ TẢ <span className="text-[#ba1a1a]">*</span></span>
-              <textarea required rows={4} value={description} onChange={(event) => setDescription(event.target.value)} className={`${fieldClass} h-auto py-2`} />
+              <span className="mb-1.5 block text-[12px] font-semibold">MÔ TẢ </span>
+              <textarea rows={4} value={description} onChange={(event) => setDescription(event.target.value)} className={`${fieldClass} h-auto py-2`} />
             </label>
           </div>
 
