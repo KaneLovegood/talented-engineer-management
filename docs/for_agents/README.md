@@ -14,3 +14,9 @@ the current authentication state.
 - [Criteria scoring business specification](KSTN_Criteria_Scoring_Agent_EN.md):
   implementation-facing scoring rules refined from the supervisor-provided
   criteria sources in `../for_humans/criteria/`.
+- [Criteria deletion and archive UI guide](criteria-deletion-and-archive-ui-guide.md):
+  frontend and API contract for permanently deleting unused draft criteria sets
+  and reviewing archived sets.
+- [Criteria deletion and archive backend guide](criteria-deletion-and-archive-backend-guide.md):
+  transactional server-side contract, reference checks, API errors, audit, and
+  concurrency requirements for the criteria-set lifecycle.

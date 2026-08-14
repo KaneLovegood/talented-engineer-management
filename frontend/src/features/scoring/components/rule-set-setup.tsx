@@ -6,9 +6,10 @@ import {
   Plus,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   DetailSkeleton,
 } from "@/components/ui/skeleton";
@@ -58,6 +59,7 @@ export function RuleSetSetup({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [managingDepartment, setManagingDepartment] = useState("");
+  const [majorCode, setMajorCode] = useState<string>("");
   const [majorName, setMajorName] = useState<string>("Kỹ thuật Phần mềm");
   const [publicationScope, setPublicationScope] =
     useState<PublicationScope>("DEPARTMENT");
@@ -81,6 +83,31 @@ export function RuleSetSetup({
   const [sourcesLoaded, setSourcesLoaded] = useState(false);
   const organizationOptionsQuery = useQuery(programCreationOptionsQueryOptions());
   const organizationUnits = organizationOptionsQuery.data?.faculties ?? [];
+  const allMajors = organizationOptionsQuery.data?.majors ?? [];
+
+  const facultyOptions = useMemo(
+    () =>
+      organizationUnits.map((unit) => ({
+        value: unit.code,
+        label: unit.name,
+        sublabel: unit.code,
+      })),
+    [organizationUnits],
+  );
+
+  const selectedFaculty = useMemo(() => {
+    if (!managingDepartment) return null;
+    return organizationUnits.find(
+      (f) => f.code === managingDepartment || f.name === managingDepartment,
+    );
+  }, [organizationUnits, managingDepartment]);
+
+  const effectiveFacultyCode = selectedFaculty?.code ?? managingDepartment;
+
+  const availableMajors = useMemo(() => {
+    if (!effectiveFacultyCode) return [];
+    return allMajors.filter((m) => m.facultyCode === effectiveFacultyCode);
+  }, [allMajors, effectiveFacultyCode]);
 
   useEffect(() => {
     if (managingDepartment || organizationUnits.length === 0) {return;}
@@ -88,6 +115,24 @@ export function RuleSetSetup({
     const defaultUnit = organizationUnits.find((unit) => unit.code === "FIT") ?? organizationUnits[0];
     setManagingDepartment(defaultUnit.code);
   }, [managingDepartment, organizationUnits]);
+
+  useEffect(() => {
+    if (availableMajors.length === 0) {
+      setMajorCode("");
+      setMajorName("");
+      return;
+    }
+    const match = availableMajors.find(
+      (m) => m.code === majorCode || m.name === majorName,
+    );
+    if (match) {
+      setMajorCode(match.code);
+      setMajorName(match.name);
+    } else {
+      setMajorCode(availableMajors[0].code);
+      setMajorName(availableMajors[0].name);
+    }
+  }, [availableMajors, majorCode, majorName]);
 
   useEffect(() => {
     if (!reuseEnabled || sourcesLoaded) {return;}
@@ -165,12 +210,16 @@ export function RuleSetSetup({
         setSaving(true);
         setError(null);
         try {
+          const selectedMajor = availableMajors.find(
+            (m) => m.code === majorCode || m.name === majorName,
+          );
           const ruleSet = await createRuleSet({
             programId: `K${applicableCohort}`,
             name,
             description,
-            managingDepartment,
-            majorName,
+            managingDepartment: selectedFaculty?.name ?? managingDepartment,
+            majorCode: selectedMajor?.code ?? majorCode,
+            majorName: selectedMajor?.name ?? majorName,
             publicationScope,
             reuseCriterionIds: reuseEnabled ? selectedCriterionIds : [],
           });
@@ -228,46 +277,77 @@ export function RuleSetSetup({
           </span>
         </label>
 
-        <label>
+        <div>
           <span className="mb-1.5 block text-[12px] font-semibold">
             KHOA / ĐƠN VỊ QUẢN LÝ <span className="text-[#ba1a1a]">*</span>
           </span>
-          <select
-            required
+          <SearchableSelect
+            options={facultyOptions}
             value={managingDepartment}
-            onChange={(event) => setManagingDepartment(event.target.value)}
-            className={fieldClass}
-            disabled={organizationOptionsQuery.isPending || organizationUnits.length === 0}
-          >
-            <option value="" disabled>
-              {organizationOptionsQuery.isPending
+            onChange={(val) => setManagingDepartment(val)}
+            placeholder={
+              organizationOptionsQuery.isPending
                 ? "Đang tải khoa / viện..."
-                : "Chọn khoa / viện"}
-            </option>
-            {organizationUnits.map((unit) => (
-              <option key={unit.code} value={unit.code}>
-                {unit.name}
-              </option>
-            ))}
-          </select>
+                : "Chọn khoa / viện"
+            }
+            searchPlaceholder="Tìm kiếm khoa / viện..."
+            disabled={
+              organizationOptionsQuery.isPending || organizationUnits.length === 0
+            }
+            required
+          />
           {organizationOptionsQuery.error ? (
             <span role="alert" className="mt-1 block text-xs text-[#ba1a1a]">
               {getApiErrorMessage(organizationOptionsQuery.error)}
             </span>
           ) : null}
-        </label>
+        </div>
 
         <label>
           <span className="mb-1.5 block text-[12px] font-semibold">
             NGÀNH ÁP DỤNG <span className="text-[#ba1a1a]">*</span>
           </span>
-          <input
+          <select
             required
-            value={majorName}
-            onChange={(event) => setMajorName(event.target.value)}
-            placeholder="Ví dụ: Kỹ thuật Phần mềm"
-            className={fieldClass}
-          />
+            value={majorCode}
+            onChange={(event) => {
+              const code = event.target.value;
+              setMajorCode(code);
+              const found = availableMajors.find((m) => m.code === code);
+              if (found) setMajorName(found.name);
+            }}
+            className={`${fieldClass} ${
+              !managingDepartment || availableMajors.length === 0
+                ? "cursor-not-allowed bg-[#f2f4f7] text-[#5d5f68]"
+                : "bg-white"
+            }`}
+            disabled={
+              organizationOptionsQuery.isPending ||
+              !managingDepartment ||
+              availableMajors.length === 0
+            }
+          >
+            {!managingDepartment ? (
+              <option value="" disabled>
+                Vui lòng chọn khoa / đơn vị quản lý trước
+              </option>
+            ) : availableMajors.length === 0 ? (
+              <option value="" disabled>
+                Không có ngành thuộc khoa này
+              </option>
+            ) : (
+              availableMajors.map((major) => (
+                <option key={major.code} value={major.code}>
+                  {major.name} ({major.code})
+                </option>
+              ))
+            )}
+          </select>
+          {!managingDepartment ? (
+            <span className="mt-1 block text-xs text-[#747782]">
+              Cần chọn Khoa / Đơn vị quản lý trước để chọn ngành.
+            </span>
+          ) : null}
         </label>
 
         <div className="sm:col-span-2">
@@ -387,7 +467,6 @@ export function RuleSetSetup({
             type="checkbox"
             checked={reuseEnabled}
             onChange={(event) => {
-              setReuseEnabled(event.target.checked);
               if (!event.target.checked) {setSelectedCriterionIds([]);}
             }}
             className="mt-1 size-4 accent-[#002b6b]"

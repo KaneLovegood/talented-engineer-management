@@ -4,6 +4,26 @@ export const RULE_TYPES = ['NUMERIC_RANGE', 'CATEGORY_MATCH', 'EXACT_VALUE'] as 
 export type RuleType = (typeof RULE_TYPES)[number];
 export type RuleSetVersionStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
+export enum RuleSetLifecycle {
+  ACTIVE = 'ACTIVE',
+  ARCHIVED = 'ARCHIVED',
+}
+
+export interface ScoringRuleSetBlockers {
+  nonDraftVersionCount: number;
+  programVersionCount: number;
+  evaluationCycleCount: number;
+  applicationCount: number;
+  externalRuleSourceReferenceCount: number;
+}
+
+export interface ScoringRuleSetDeleteBlockedResponse {
+  statusCode: number;
+  code: 'SCORING_RULE_SET_DELETE_BLOCKED';
+  message: string;
+  blockers: ScoringRuleSetBlockers;
+}
+
 export interface ScoringRuleResponse {
   id: string;
   ruleType: RuleType;
@@ -107,6 +127,7 @@ export interface ScoringRuleSetResponse {
   majorCode?: string;
   createdAt: string;
   updatedAt: string;
+  archivedAt: string | null;
   latestVersion: RuleSetVersionResponse | null;
 }
 

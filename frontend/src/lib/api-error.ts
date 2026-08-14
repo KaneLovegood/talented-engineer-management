@@ -27,6 +27,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   FILE_TOO_LARGE: "Tệp tải lên vượt quá dung lượng cho phép.",
   NETWORK_ERROR: "Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.",
   PROGRAM_CODE_EXISTS: "Mã chương trình đã tồn tại.",
+  SCORING_RULE_SET_DELETE_BLOCKED:
+    "Bộ tiêu chí đã có dữ liệu liên kết nên không thể xóa vĩnh viễn. Hãy lưu trữ để bảo toàn lịch sử.",
   SCORING_VERSION_CONFLICT:
     "Phiên bản đã thay đổi. Vui lòng tải lại dữ liệu trước khi tiếp tục.",
   UNSUPPORTED_FILE_TYPE: "Định dạng tệp không được hỗ trợ.",

@@ -187,13 +187,14 @@ function EvaluationCriteriaManageView({
   useEffect(() => {
     if (!loadedRuleSets) {return;}
 
-    setSelectedRuleSetId((current) =>
-      ruleSets.some((item) => item.id === current)
+    setSelectedRuleSetId((current) => {
+      if (initialRuleSetId && ruleSets.some((item) => item.id === initialRuleSetId)) {
+        return initialRuleSetId;
+      }
+      return ruleSets.some((item) => item.id === current)
         ? current
-        : ruleSets.some((item) => item.id === initialRuleSetId)
-          ? (initialRuleSetId ?? "")
-          : (ruleSets[0]?.id ?? ""),
-    );
+        : (ruleSets[0]?.id ?? "");
+    });
   }, [initialRuleSetId, loadedRuleSets, ruleSets]);
 
   useEffect(() => {
@@ -725,6 +726,7 @@ function EvaluationCriteriaManageView({
 }
 
 export function EvaluationCriteriaView() {
+  const queryClient = useQueryClient();
   const { user } = useAuthSession();
   const [route, setRoute] = useState<
     | { mode: "list" }
@@ -744,7 +746,9 @@ export function EvaluationCriteriaView() {
     ),
   );
   const canDelete = user.roleCodes.some((roleCode) =>
-    ["MAJOR_HEAD", "SYSTEM_ADMINISTRATOR"].includes(roleCode),
+    ["MAJOR_HEAD", "KSTN_PROGRAM_COORDINATOR", "SYSTEM_ADMINISTRATOR"].includes(
+      roleCode,
+    ),
   );
   const canManageSystemTemplates = user.roleCodes.includes(
     "SYSTEM_ADMINISTRATOR",
@@ -765,6 +769,9 @@ export function EvaluationCriteriaView() {
         initialSystemTemplateId={route.systemTemplateId}
         onCancel={() => setRoute({ mode: "list" })}
         onCreated={async (ruleSet) => {
+          await queryClient.invalidateQueries({
+            queryKey: scoringQueryKeys.ruleSets(),
+          });
           setRoute({
             mode: "manage",
             ruleSetId: ruleSet.id,
@@ -790,12 +797,15 @@ export function EvaluationCriteriaView() {
     return (
       <SystemTemplateSetup
         onCancel={() => setRoute({ mode: "list" })}
-        onCreated={(template) =>
+        onCreated={async (template) => {
+          await queryClient.invalidateQueries({
+            queryKey: scoringQueryKeys.systemTemplates(),
+          });
           setRoute({
             mode: "system-template-manage",
             ruleSetId: template.id,
-          })
-        }
+          });
+        }}
       />
     );
   }

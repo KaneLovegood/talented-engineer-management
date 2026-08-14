@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { FormSkeleton } from "@/components/ui/skeleton";
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import { createProgram } from "@/features/programs/api/programs.api";
@@ -38,6 +39,16 @@ export function ProgramCreateView() {
 
   const options = optionsQuery.data;
   const isSystemAdministrator = user.roleCodes.includes("SYSTEM_ADMINISTRATOR");
+
+  const facultyOptions = useMemo(
+    () =>
+      options?.faculties.map((f) => ({
+        value: f.code,
+        label: f.name,
+        sublabel: f.code,
+      })) ?? [],
+    [options?.faculties],
+  );
 
   const effectiveFacultyCode = useMemo(() => {
     if (facultyCode) return facultyCode;
@@ -109,12 +120,12 @@ export function ProgramCreateView() {
         <label className="block text-sm font-medium">Tên chương trình<input value={name} onChange={(event) => setName(event.target.value)} className="mt-2 h-10 w-full rounded border p-2" required /></label>
         <label className="block text-sm font-medium">Mô tả<textarea value={description} onChange={(event) => setDescription(event.target.value)} className="mt-2 min-h-24 w-full rounded border p-2" required /></label>
         <div className="grid gap-4 sm:grid-cols-3">
-          <label className="block text-sm font-medium">
-            Khoa / viện
-            <select
+          <div>
+            <span className="mb-2 block text-sm font-medium">Khoa / viện</span>
+            <SearchableSelect
+              options={facultyOptions}
               value={effectiveFacultyCode}
-              onChange={(event) => {
-                const newFaculty = event.target.value;
+              onChange={(newFaculty) => {
                 setFacultyCode(newFaculty);
                 if (
                   options &&
@@ -124,26 +135,16 @@ export function ProgramCreateView() {
                 }
               }}
               disabled={!isSystemAdministrator}
-              className={`mt-2 h-10 w-full rounded border p-2 text-sm ${
-                !isSystemAdministrator
-                  ? "cursor-not-allowed bg-[#f2f4f7] text-[#5d5f68]"
-                  : "bg-white"
-              }`}
+              placeholder="Chọn khoa / viện"
+              searchPlaceholder="Tìm kiếm khoa / viện..."
               required
-            >
-              <option value="">Chọn khoa / viện</option>
-              {options.faculties.map((faculty) => (
-                <option key={faculty.code} value={faculty.code}>
-                  {faculty.name}
-                </option>
-              ))}
-            </select>
+            />
             {!isSystemAdministrator ? (
               <span className="mt-1 block text-xs text-[#747782]">
                 Đơn vị mặc định của tài khoản (không thể đổi).
               </span>
             ) : null}
-          </label>
+          </div>
           <label className="block text-sm font-medium">
             Ngành
             <select

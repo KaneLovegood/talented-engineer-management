@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import { ROLE_CODES } from '../auth/auth.types';
@@ -8,6 +20,7 @@ import { CriterionDto } from './dto/criterion.dto';
 import { CopyCriteriaDto } from './dto/copy-criteria.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
+import { ListRuleSetsQueryDto } from './dto/list-rule-sets-query.dto';
 import { PublishVersionDto } from './dto/publish-version.dto';
 import { ScoringService } from './scoring.service';
 import type {
@@ -34,8 +47,11 @@ export class ScoringController {
 
   @Get('rule-sets')
   @Roles(...ROLE_CODES)
-  listRuleSets(@CurrentUser() user: AuthUser): Promise<ScoringRuleSetResponse[]> {
-    return this.scoringService.listRuleSets(user);
+  listRuleSets(
+    @CurrentUser() user: AuthUser,
+    @Query() query: ListRuleSetsQueryDto,
+  ): Promise<ScoringRuleSetResponse[]> {
+    return this.scoringService.listRuleSets(user, query);
   }
 
   @Post('rule-sets')
@@ -99,14 +115,25 @@ export class ScoringController {
     return this.scoringService.activateRuleSet(user, id);
   }
 
+  @Post('rule-sets/:id/archive')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  archiveRuleSet(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+  ): Promise<ScoringRuleSetResponse> {
+    return this.scoringService.archiveRuleSet(user, id);
+  }
+
   @Delete('rule-sets/:id')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @HttpCode(HttpStatus.NO_CONTENT)
   deleteRuleSet(
     @CurrentUser() user: AuthUser,
     @Param('id', UUID_V7_PIPE) id: string,
   ): Promise<null> {
     return this.scoringService.deleteRuleSet(user, id);
   }
+
 
   @Get('rule-sets/:id/versions')
   @Roles(...ROLE_CODES)

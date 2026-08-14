@@ -134,6 +134,23 @@ export interface RuleSetVersion {
   archivedAt: string | null;
 }
 
+export type RuleSetLifecycle = "ACTIVE" | "ARCHIVED";
+
+export interface ScoringRuleSetBlockers {
+  nonDraftVersionCount: number;
+  programVersionCount: number;
+  evaluationCycleCount: number;
+  applicationCount: number;
+  externalRuleSourceReferenceCount: number;
+}
+
+export interface DeleteRuleSetBlockedResponse {
+  statusCode: number;
+  code: "SCORING_RULE_SET_DELETE_BLOCKED";
+  message?: string;
+  blockers: ScoringRuleSetBlockers;
+}
+
 export interface ScoringRuleSet {
   id: string;
   programId: string;
@@ -146,6 +163,7 @@ export interface ScoringRuleSet {
   majorCode?: string;
   createdAt: string;
   updatedAt: string;
+  archivedAt?: string | null;
   latestVersion: RuleSetVersion | null;
 }
 
@@ -160,3 +178,4 @@ export interface RuleValidationIssue {
   type: "DUPLICATE" | "GAP" | "INVALID" | "OVERLAP";
   message: string;
 }
+
