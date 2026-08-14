@@ -1,4 +1,5 @@
-import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from "axios";
+import { AxiosHeaders } from "axios";
+import type { AxiosError, InternalAxiosRequestConfig } from "axios";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { authorizeApiRequest } from "@/features/auth/api/request-authorization";

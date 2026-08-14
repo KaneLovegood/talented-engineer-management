@@ -2,7 +2,6 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  AlertTriangle,
   BookOpenCheck,
   ChevronDown,
   ChevronUp,
@@ -31,7 +30,6 @@ import type {
   EvaluationCriterion,
   ScoringRule,
 } from "@/features/scoring/types/scoring.types";
-import { getApiErrorMessage } from "@/lib/api-error";
 
 const fieldClass =
   "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
@@ -40,7 +38,7 @@ function formatRuleCondition(rule: ScoringRule): string {
   if (rule.categoryValue) {
     try {
       const values = JSON.parse(rule.categoryValue) as unknown;
-      if (Array.isArray(values)) return values.filter(Boolean).join(" · ");
+      if (Array.isArray(values)) {return values.filter(Boolean).join(" · ");}
     } catch {
       // Plain text
     }
@@ -184,7 +182,7 @@ function CriterionCopyItemCard({
           checked={checked}
           onChange={onToggleSelect}
           aria-label={`Chọn tiêu chí ${criterion.name}`}
-          className="mt-1 size-4.5 shrink-0 accent-[#002b6b] cursor-pointer"
+          className="mt-1 size-4.5 shrink-0 cursor-pointer accent-[#002b6b]"
         />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -222,7 +220,7 @@ function CriterionCopyItemCard({
             </p>
           ) : null}
 
-          <div className="mt-3 rounded-lg bg-white/80 p-3 border border-[#e0e3e6]">
+          <div className="mt-3 rounded-lg border border-[#e0e3e6] bg-white/80 p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#395ca5]">
                 <BookOpenCheck aria-hidden="true" className="size-4" />
@@ -263,7 +261,7 @@ function CriterionCopyItemCard({
                 ).map((pill, idx) => (
                   <span
                     key={idx}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[#f7f9fc] px-2.5 py-1 text-[11px] border border-[#d5d8df]"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#d5d8df] bg-[#f7f9fc] px-2.5 py-1 text-[11px]"
                   >
                     <span className="text-[#434651]">{pill.label}</span>
                     <strong className="text-[#002b6b]">{pill.score}đ</strong>
@@ -389,7 +387,7 @@ export function CopyCriteriaDialog({
     error ?? (queryError ? scoringErrorMessage(queryError) : null);
 
   useEffect(() => {
-    if (sourceRuleSetId) return;
+    if (sourceRuleSetId) {return;}
     if (systemTemplates[0]) {
       setSourceKind("SYSTEM");
       setSourceRuleSetId(systemTemplates[0].id);
@@ -403,7 +401,7 @@ export function CopyCriteriaDialog({
   }, [ruleSets, sourceRuleSetId, systemTemplates]);
 
   useEffect(() => {
-    if (sourceKind === "SYSTEM") return;
+    if (sourceKind === "SYSTEM") {return;}
     setSelectedIds([]);
     setSourceVersionId((current) =>
       versions.some((item) => item.id === current)

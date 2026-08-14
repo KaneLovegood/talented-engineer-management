@@ -7,9 +7,9 @@ import { DashboardSidebar } from "@/components/layout/sidebar";
 import { DashboardSession } from "@/features/auth/components/dashboard-session";
 
 
-type DashboardPageShellProps = {
+interface DashboardPageShellProps {
   children: ReactNode;
-};
+}
 
 export function DashboardPageShell({ children }: DashboardPageShellProps) {
   return (

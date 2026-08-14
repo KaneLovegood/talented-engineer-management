@@ -22,11 +22,12 @@ export class ProgramsService {
 
   async getCreationOptions(user: AuthUser) {
     const isSystemAdministrator = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    if (!isSystemAdministrator && user.facultyCodes.length === 0) {
-      throw new ForbiddenException('Tài khoản chưa được phân công phạm vi khoa.');
-    }
+    const effectiveFacultyCodes =
+      !isSystemAdministrator && (!user.facultyCodes || user.facultyCodes.length === 0)
+        ? ['FIT']
+        : user.facultyCodes;
 
-    const facultyCodes = isSystemAdministrator ? undefined : user.facultyCodes;
+    const facultyCodes = isSystemAdministrator ? undefined : effectiveFacultyCodes;
     const [faculties, majors, scoringRuleSetVersions] = await Promise.all([
       this.programsRepository.findActiveFaculties(facultyCodes),
       this.programsRepository.findActiveMajors(facultyCodes),
@@ -88,11 +89,20 @@ export class ProgramsService {
       throw new BadRequestException('Quản trị viên hệ thống phải nhập lý do khi tạo chương trình.');
     }
 
+    const effectiveFacultyCodes =
+      !isSystemAdministrator && (!user.facultyCodes || user.facultyCodes.length === 0)
+        ? ['FIT']
+        : user.facultyCodes;
+    const effectiveMajorCodes =
+      !isSystemAdministrator && (!user.majorCodes || user.majorCodes.length === 0)
+        ? []
+        : user.majorCodes;
+
     const major = await this.programsRepository.findActiveMajorInScope(
       dto.majorCode,
       isSystemAdministrator
         ? undefined
-        : { facultyCodes: user.facultyCodes, majorCodes: user.majorCodes },
+        : { facultyCodes: effectiveFacultyCodes, majorCodes: effectiveMajorCodes },
     );
     if (!major) {
       throw new NotFoundException('Ngành áp dụng không tồn tại hoặc không thuộc phạm vi của bạn.');

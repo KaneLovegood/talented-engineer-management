@@ -8,7 +8,7 @@ import type {
 } from "@/features/scoring/types/scoring.types";
 
 import { CreditRegulationPreview } from "./credit-regulation-configuration";
-import { Field, NumberInput, fieldClass } from "./criterion-form-fields";
+import { Field, fieldClass,NumberInput } from "./criterion-form-fields";
 
 export const emptyRule = (
   metricCode = "",

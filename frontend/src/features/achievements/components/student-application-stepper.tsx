@@ -14,7 +14,6 @@ import { useEffect, useMemo, useReducer, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ApplicationSkeleton } from "@/components/ui/skeleton";
-
 import {
   saveApplicationDraft,
   submitActiveApplication,
@@ -29,6 +28,7 @@ import type {
   StudentApplication,
 } from "@/features/achievements/types/achievement.types";
 import { getApiErrorMessage } from "@/lib/api-error";
+
 import { AchievementSelector } from "./achievement-selector";
 
 interface ApplicationScreenState {
@@ -332,7 +332,7 @@ export function StudentApplicationStepper({
           variant="outline"
           disabled={step === 1}
           onClick={() => dispatch({ step: step - 1, type: "step" })}
-          className="border-[#002b6b]/35 text-[#002b6b] bg-white hover:bg-[#002b6b]/5 hover:border-[#002b6b]/60 hover:text-[#002b6b] transition-all"
+          className="border-[#002b6b]/35 bg-white text-[#002b6b] transition-all hover:border-[#002b6b]/60 hover:bg-[#002b6b]/5 hover:text-[#002b6b]"
         >
           <ArrowLeft aria-hidden="true" className="mr-1.5 size-4 transition-transform duration-200 group-hover/button:-translate-x-1" />
           Quay lại

@@ -152,7 +152,7 @@ export function ConductScoreConfiguration({
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field
-          label={<>ĐIỂM RÈN LUYỆN THƯỞNG THÊM <span className="font-normal normal-case tracking-normal">(Tùy chọn)</span></>}
+          label={<>ĐIỂM RÈN LUYỆN THƯỞNG THÊM <span className="font-normal tracking-normal normal-case">(Tùy chọn)</span></>}
           explanation="Mốc điểm rèn luyện cao hơn để sinh viên được nhận thêm điểm thưởng."
           helper="Nhập cùng điểm thưởng thêm, hoặc để trống cả hai trường."
         >
@@ -163,7 +163,7 @@ export function ConductScoreConfiguration({
           />
         </Field>
         <Field
-          label={<>ĐIỂM THƯỞNG THÊM <span className="font-normal normal-case tracking-normal">(Tùy chọn)</span></>}
+          label={<>ĐIỂM THƯỞNG THÊM <span className="font-normal tracking-normal normal-case">(Tùy chọn)</span></>}
           explanation="Điểm quy đổi được cộng thêm khi sinh viên đạt mốc thưởng thêm."
           helper="Được cộng vào điểm thưởng ở mốc tối thiểu."
         >

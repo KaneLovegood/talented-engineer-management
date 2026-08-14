@@ -3,18 +3,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LoaderCircle, Save, X } from "lucide-react";
 import { useEffect } from "react";
-import { useForm, type Resolver } from "react-hook-form";
+import { type Resolver,useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
-
-import { notifyApiError } from "@/lib/notification";
 import type {
   AchievementAttributeField,
   AchievementInput,
   AchievementType,
   StudentAchievement,
 } from "@/features/achievements/types/achievement.types";
+import { notifyApiError } from "@/lib/notification";
 
 interface AchievementFormValues {
   achievementTypeId: string;
@@ -54,7 +53,7 @@ function fieldSchema(field: AchievementAttributeField): z.ZodType {
 
 function buildFormSchema(fields: AchievementAttributeField[]) {
   try {
-    if (!Array.isArray(fields)) throw new Error("attributesSchema must be an array");
+    if (!Array.isArray(fields)) {throw new Error("attributesSchema must be an array");}
     const attributeShape: Record<string, z.ZodType> = {};
     for (const field of fields) {
       if (!field?.key || !field.label || !field.type) {

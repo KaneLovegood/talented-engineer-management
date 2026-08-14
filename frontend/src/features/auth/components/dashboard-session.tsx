@@ -6,6 +6,7 @@ import { type ReactNode } from "react";
 import { logout } from "@/features/auth/api/auth.api";
 import type { AuthUser } from "@/features/auth/types/auth.types";
 import { notifyApiError } from "@/lib/notification";
+
 import { useAuthSession } from "./auth-session-provider";
 
 interface DashboardSessionProps {

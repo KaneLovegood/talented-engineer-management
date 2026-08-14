@@ -1,110 +1,15 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AlertCircle,
-  ArrowLeft,
-  Calculator,
-  CheckCircle2,
-  Copy,
-  LoaderCircle,
-  LockKeyhole,
-  Pencil,
-  Plus,
-  Save,
-  Send,
-  Trash2,
-  X,
-  AlertTriangle,
-  BookOpenCheck,
-  CircleCheck,
-  Eye,
-  FileQuestion,
-  RefreshCw,
-  Award,
-  Medal,
-  Trophy,
-  CheckSquare,
-  Square,
-  HeartHandshake,
-  Users,
-  BookOpen,
-  Dumbbell,
-  Activity,
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import {
-  CardGridSkeleton,
-  DetailSkeleton,
-  Skeleton,
-  TableSkeleton,
-} from "@/components/ui/skeleton";
-import { getApiErrorMessage } from "@/lib/api-error";
-import { useAuthSession } from "@/features/auth/components/auth-session-provider";
-import {
-  getCriteriaProfile,
-  getCriteriaProfiles,
-} from "@/features/programs/api/programs.api";
-import { CriteriaProfileDetailDialog } from "@/features/programs/components/criteria-profile-detail-dialog";
-import { criteriaProfilesQueryOptions } from "@/features/programs/hooks/programs.queries";
-import type {
-  CriteriaProfileDetail,
-  CriteriaProfileOption,
-} from "@/features/programs/types/programs.types";
-import {
-  cloneVersion,
-  copyCriteria,
-  createRuleSet,
-  deleteCriterion,
-  listCriteria,
-  listRuleSets,
-  listVersions,
-  publishVersion,
-  saveCriterion,
-  scoringErrorMessage,
-} from "@/features/scoring/api/scoring.api";
+
+import { useEffect } from "react";
+
 import { CriterionErrorBoundary } from "@/features/scoring/components/criterion-error-boundary";
 import { CriterionForm } from "@/features/scoring/components/criterion-form";
-import {
-  AWARD_LEVELS,
-  AWARD_RANKS,
-  getAwardRankIndex,
-  validateCompetitionAwardConfig,
-  getCompetitionAwardScores,
-  withCompetitionAwardConfig,
-} from "@/features/scoring/components/criterion-form/competition-award-configuration";
-import {
-  validateExtracurricularConfig,
-  getExtracurricularScores,
-  withExtracurricularConfig,
-  EXTRACURRICULAR_ACTIVITIES,
-} from "@/features/scoring/components/criterion-form/extracurricular-activity-configuration";
-import {
-  ScientificPublicationConfiguration,
-  getPublicationAuthorRoleRows,
-  getPublicationBaseRows,
-  validateScientificPublicationConfig,
-} from "@/features/scoring/components/criterion-form/scientific-publication-configuration";
-import {
-  criterionCatalogQueryOptions,
-  criteriaQueryOptions,
-  ruleSetsQueryOptions,
-  scoringQueryKeys,
-  versionsQueryOptions,
-} from "@/features/scoring/hooks/scoring.queries";
 import type {
   CriterionInput,
-  CreditRegulationConfig,
   EvaluationCriterion,
-  GpaIncrementConfig,
-  ProfessionalTrainingConfig,
-  RuleSetVersion,
-  ScoringRuleInput,
-  ScoringRuleSet,
 } from "@/features/scoring/types/scoring.types";
-import { useViewportActivation } from "@/hooks/use-viewport-activation";
 
 export function CriterionFormDialog({
   criterion,
@@ -119,7 +24,7 @@ export function CriterionFormDialog({
 }) {
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {onClose();}
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
@@ -150,4 +55,3 @@ export function CriterionFormDialog({
     </div>
   );
 }
-

@@ -30,7 +30,7 @@ export default function LoginPage() {
           />
           <h1
             id="login-title"
-            className="mt-5 font-[family-name:var(--font-hanken)] text-[24px] font-semibold leading-8 tracking-[-0.02em] text-[#002b6b]"
+            className="mt-5 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-semibold tracking-[-0.02em] text-[#002b6b]"
           >
             Đăng nhập
           </h1>

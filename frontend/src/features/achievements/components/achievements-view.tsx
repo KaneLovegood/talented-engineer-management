@@ -6,23 +6,23 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ApplicationSkeleton, CardGridSkeleton } from "@/components/ui/skeleton";
-import { AchievementErrorBoundary } from "@/features/achievements/components/achievement-error-boundary";
-import { AchievementForm } from "@/features/achievements/components/achievement-form";
-import { AchievementsList } from "@/features/achievements/components/achievements-list";
-import { StudentApplicationStepper } from "@/features/achievements/components/student-application-stepper";
-import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import {
   createAchievement,
   deleteAchievement,
   updateAchievement,
   uploadAchievementEvidence,
 } from "@/features/achievements/api/achievements.api";
+import { AchievementErrorBoundary } from "@/features/achievements/components/achievement-error-boundary";
+import { AchievementForm } from "@/features/achievements/components/achievement-form";
+import { AchievementsList } from "@/features/achievements/components/achievements-list";
+import { StudentApplicationStepper } from "@/features/achievements/components/student-application-stepper";
 import {
   achievementQueryKeys,
   achievementTypesQueryOptions,
   myAchievementsQueryOptions,
 } from "@/features/achievements/hooks/achievements.queries";
 import type { AchievementInput, StudentAchievement } from "@/features/achievements/types/achievement.types";
+import { useAuthSession } from "@/features/auth/components/auth-session-provider";
 import { useViewportActivation } from "@/hooks/use-viewport-activation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { notification, notifyApiError } from "@/lib/notification";
@@ -126,7 +126,7 @@ export function AchievementsView() {
 
   if (!isStudent) {
     return (
-      <main className="min-h-dvh bg-[#f7f9fc] pb-24 pt-24 lg:pl-16">
+      <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 lg:pl-16">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div role="alert" className="rounded-xl border border-[#c4c6d2] bg-white p-6">
             <AlertCircle className="size-6 text-[#ba1a1a]" aria-hidden="true" />
@@ -139,12 +139,12 @@ export function AchievementsView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 pt-24 text-[#191c1e] lg:pl-16 lg:pb-10">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-16">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5]">HỒ SƠ SINH VIÊN</p>
-            <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] font-bold leading-8 sm:text-[32px] sm:leading-10">
+            <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold sm:text-[32px] sm:leading-10">
               Thành tích và minh chứng
             </h1>
             <p className="mt-1 max-w-2xl text-sm text-[#434651]">

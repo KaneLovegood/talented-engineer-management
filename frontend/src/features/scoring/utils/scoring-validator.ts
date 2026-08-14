@@ -50,7 +50,7 @@ export function validateCriterion(input: CriterionInput): RuleValidationIssue[] 
       const previous = categoryKeys.get(key);
       if (previous !== undefined) {
         issues.push({ ruleIndexes: [previous, index], type: "DUPLICATE", message: `Giá trị dòng ${previous + 1} và ${index + 1} bị trùng.` });
-      } else categoryKeys.set(key, index);
+      } else {categoryKeys.set(key, index);}
     }
   });
   numericGroups.forEach((group) => {
@@ -58,7 +58,7 @@ export function validateCriterion(input: CriterionInput): RuleValidationIssue[] 
     for (let index = 0; index < sorted.length - 1; index += 1) {
       const current = sorted[index];
       const next = sorted[index + 1];
-      if (current.rule.maxValue === undefined || next.rule.minValue === undefined) continue;
+      if (current.rule.maxValue === undefined || next.rule.minValue === undefined) {continue;}
       const same = current.rule.maxValue === next.rule.minValue;
       const overlap =
         current.rule.maxValue > next.rule.minValue ||

@@ -1,11 +1,10 @@
 import axios from "axios";
 
 import { apiClient } from "@/features/auth/api/auth.api";
-
 import type {
   CreateRuleSetInput,
-  CriterionInput,
   CriterionCategoryDefinition,
+  CriterionInput,
   EvaluationCriterion,
   RuleSetVersion,
   ScoringRuleSet,
@@ -142,11 +141,11 @@ export async function publishVersion(version: RuleSetVersion): Promise<RuleSetVe
 }
 
 export function scoringErrorMessage(error: unknown): string {
-  if (!axios.isAxiosError(error)) return "Đã xảy ra lỗi. Vui lòng thử lại.";
+  if (!axios.isAxiosError(error)) {return "Đã xảy ra lỗi. Vui lòng thử lại.";}
   const body = error.response?.data as
     | { message?: string | string[]; issues?: Array<{ message: string }> }
     | undefined;
-  if (body?.issues?.length) return body.issues.map((issue) => issue.message).join(" ");
-  if (Array.isArray(body?.message)) return body.message.join(" ");
+  if (body?.issues?.length) {return body.issues.map((issue) => issue.message).join(" ");}
+  if (Array.isArray(body?.message)) {return body.message.join(" ");}
   return body?.message ?? "Không thể kết nối đến máy chủ.";
 }

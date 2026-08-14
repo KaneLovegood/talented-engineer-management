@@ -1,9 +1,9 @@
 import { apiClient } from "@/features/auth/api/auth.api";
 import type {
-  CriteriaProfileDetail,
-  CriteriaProfileOption,
   CreatedProgram,
   CreateProgramInput,
+  CriteriaProfileDetail,
+  CriteriaProfileOption,
   ProgramCreationOptions,
   ProgramSummary,
 } from "@/features/programs/types/programs.types";
