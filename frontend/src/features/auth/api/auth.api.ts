@@ -1,7 +1,6 @@
 import type { AxiosError, InternalAxiosRequestConfig } from "axios";
 import axios from "axios";
 
-import { authorizeApiRequest } from "@/features/auth/api/request-authorization";
 import type {
   AuthResponse,
   AuthUser,
