@@ -1,0 +1,1 @@
+{"indexes":[{"v":{"$numberInt":"2"},"key":{"_id":{"$numberInt":"1"}},"name":"_id_"},{"v":{"$numberInt":"2"},"key":{"jobId":{"$numberInt":"1"}},"name":"jobId_1","unique":true}],"uuid":"91155153d0b2430f840a2887dce1bb67","collectionName":"execution_manifests","type":"collection"}

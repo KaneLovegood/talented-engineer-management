@@ -51,4 +51,3 @@ describe('LoginAttemptsService', () => {
     expect(() => service.assertAllowed('student.demo')).not.toThrow();
   });
 });
-

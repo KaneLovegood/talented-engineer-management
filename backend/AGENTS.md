@@ -14,4 +14,3 @@ Both commands must complete successfully with no errors. If either command fails
 ## User-managed runtime and dependencies
 
 - Do not start application or development servers; the user runs the application.
-

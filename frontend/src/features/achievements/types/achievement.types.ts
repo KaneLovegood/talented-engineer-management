@@ -1,16 +1,6 @@
-export type AchievementStatus =
-  | "DRAFT"
-  | "PENDING"
-  | "APPROVED"
-  | "REJECTED"
-  | "NEEDS_SUPPLEMENT";
+export type AchievementStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
 
-export type AttributeFieldType =
-  | "text"
-  | "number"
-  | "date"
-  | "select"
-  | "textarea";
+export type AttributeFieldType = 'text' | 'number' | 'date' | 'select' | 'textarea';
 
 export interface AchievementAttributeField {
   key: string;
@@ -36,7 +26,7 @@ export interface AchievementEvidence {
   originalName: string;
   mimeType: string;
   sizeBytes: number;
-  verificationStatus: "PENDING" | "VERIFIED" | "REJECTED";
+  verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED';
 }
 
 export interface StudentAchievement {
@@ -70,7 +60,7 @@ export interface ActiveCycleCriterion {
 export interface ActiveCycle {
   id: string;
   name: string;
-  type: "ADMISSION" | "PROMOTION" | "COMPLETION";
+  type: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
   applicationStartAt: string;
   applicationEndAt: string;
   isExpired: boolean;

@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { Field, InfoTooltip } from "@/components/ui/form-field";
-import { fieldClass, Input } from "@/components/ui/input";
+import { Field, InfoTooltip } from '@/components/ui/form-field';
+import { fieldClass, Input } from '@/components/ui/input';
 
 export { Field, fieldClass, InfoTooltip };
 
@@ -22,10 +22,10 @@ export function NumberInput({
     <Input
       id={id}
       type="number"
-      step={step ?? "any"}
-      value={value !== undefined && Number.isFinite(value) ? value : ""}
+      step={step ?? 'any'}
+      value={value !== undefined && Number.isFinite(value) ? value : ''}
       onChange={(event) =>
-        onChange(event.target.value === "" ? Number.NaN : Number(event.target.value))
+        onChange(event.target.value === '' ? Number.NaN : Number(event.target.value))
       }
       placeholder={placeholder}
     />
@@ -41,7 +41,11 @@ export function WeightField({
 }) {
   return (
     <Field
-      label={<>TRỌNG SỐ <span className="font-normal tracking-normal normal-case">(Tuỳ chọn)</span></>}
+      label={
+        <>
+          TRỌNG SỐ <span className="font-normal tracking-normal normal-case">(Tuỳ chọn)</span>
+        </>
+      }
       explanation="Là đơn vị thể hiện độ quan trọng của tiêu chí và sẽ nhân với điểm quy đổi. Để trống, hệ thống dùng trọng số 1."
       helper="Tổng điểm quy đổi x trọng số = ĐIỂM CUỐI CÙNG CỦA TIÊU CHÍ NÀY."
     >

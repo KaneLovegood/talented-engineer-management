@@ -1,0 +1,9 @@
+node_modules
+.next
+.next-stale-*
+dist
+coverage
+storybook-static
+package-lock.json
+pnpm-lock.yaml
+yarn.lock

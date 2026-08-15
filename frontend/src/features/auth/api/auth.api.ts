@@ -1,19 +1,16 @@
-import type { AxiosError, InternalAxiosRequestConfig } from "axios";
-import axios from "axios";
+import type { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import axios from 'axios';
 
-import type {
-  AuthResponse,
-  AuthUser,
-  LoginInput,
-} from "@/features/auth/types/auth.types";
-import { assertAuthUser } from "@/features/auth/types/auth.types";
+import type { AuthResponse, AuthUser, LoginInput } from '@/features/auth/types/auth.types';
+import { assertAuthUser } from '@/features/auth/types/auth.types';
+
 import {
   getAuthSessionSnapshot,
   subscribeToAuthSession as subscribeToAuthSessionStore,
   useAuthSessionStore,
-} from "@/stores/auth.store";
+} from '@/stores/auth.store';
 
-export type { AuthSessionSnapshot } from "@/stores/auth.store";
+export type { AuthSessionSnapshot } from '@/stores/auth.store';
 export { getAuthSessionSnapshot };
 
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
@@ -21,12 +18,12 @@ interface RetryableRequestConfig extends InternalAxiosRequestConfig {
 }
 
 type CrossTabEventType =
-  | "login"
-  | "logout"
-  | "refresh-failed"
-  | "refresh-started"
-  | "refresh-succeeded"
-  | "session-expired";
+  | 'login'
+  | 'logout'
+  | 'refresh-failed'
+  | 'refresh-started'
+  | 'refresh-succeeded'
+  | 'session-expired';
 
 interface CrossTabEvent {
   createdAt: number;
@@ -41,34 +38,34 @@ interface RefreshLease {
 }
 
 const AUTH_ENDPOINTS_WITHOUT_REFRESH = [
-  "/auth/login",
-  "/auth/logout",
-  "/auth/refresh-token",
-  "/auth/register",
-  "/auth/forgot-password",
-  "/auth/resend-verification",
+  '/auth/login',
+  '/auth/logout',
+  '/auth/refresh-token',
+  '/auth/register',
+  '/auth/forgot-password',
+  '/auth/resend-verification',
 ];
 const SESSION_CACHE_TTL_MS = 5 * 60_000;
-const AUTH_CHANNEL_NAME = "kstn-auth-session";
-const AUTH_EVENT_KEY = "kstn-auth-event";
-const REFRESH_LEASE_KEY = "kstn-auth-refresh-lease";
-const REFRESH_LOCK_NAME = "kstn-auth-refresh";
+const AUTH_CHANNEL_NAME = 'kstn-auth-session';
+const AUTH_EVENT_KEY = 'kstn-auth-event';
+const REFRESH_LEASE_KEY = 'kstn-auth-refresh-lease';
+const REFRESH_LOCK_NAME = 'kstn-auth-refresh';
 const REFRESH_LEASE_MS = 12_000;
-const CONCURRENT_REFRESH_CODE = "AUTH_REFRESH_ALREADY_ROTATED";
+const CONCURRENT_REFRESH_CODE = 'AUTH_REFRESH_ALREADY_ROTATED';
 const CONCURRENT_REFRESH_RECOVERY_DELAYS_MS = [0, 75, 150, 300, 600] as const;
 const TAB_ID =
-  typeof crypto !== "undefined" && "randomUUID" in crypto
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
     : Math.random().toString(36).slice(2);
 
 export const apiClient = axios.create({
-  baseURL: "/api",
+  baseURL: '/api',
   timeout: 10_000,
   withCredentials: true,
 });
 
 const refreshClient = axios.create({
-  baseURL: "/api",
+  baseURL: '/api',
   timeout: 10_000,
   withCredentials: true,
 });
@@ -83,14 +80,11 @@ function setAuthenticated(user: AuthUser, broadcast = false): void {
   useAuthSessionStore.getState().setAuthenticated(user);
 
   if (broadcast) {
-    publishCrossTabEvent("login");
+    publishCrossTabEvent('login');
   }
 }
 
-function setUnauthenticated(
-  eventType?: "logout" | "session-expired",
-  broadcast = false,
-): void {
+function setUnauthenticated(eventType?: 'logout' | 'session-expired', broadcast = false): void {
   useAuthSessionStore.getState().setUnauthenticated();
 
   if (eventType && broadcast) {
@@ -106,7 +100,7 @@ function createCrossTabEvent(type: CrossTabEventType): CrossTabEvent {
   return {
     createdAt: Date.now(),
     id:
-      typeof crypto !== "undefined" && "randomUUID" in crypto
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
         ? crypto.randomUUID()
         : `${Date.now()}-${Math.random()}`,
     source: TAB_ID,
@@ -121,32 +115,29 @@ function handleCrossTabEvent(event: CrossTabEvent): void {
 
   refreshEventListeners.forEach((listener) => listener(event));
 
-  if (event.type === "logout" || event.type === "session-expired") {
+  if (event.type === 'logout' || event.type === 'session-expired') {
     setUnauthenticated();
-  } else if (event.type === "login") {
+  } else if (event.type === 'login') {
     setUnknown();
   }
 }
 
 function initializeCrossTabEvents(): void {
-  if (crossTabInitialized || typeof window === "undefined") {
+  if (crossTabInitialized || typeof window === 'undefined') {
     return;
   }
 
   crossTabInitialized = true;
 
-  if (typeof BroadcastChannel === "function") {
+  if (typeof BroadcastChannel === 'function') {
     broadcastChannel = new BroadcastChannel(AUTH_CHANNEL_NAME);
-    broadcastChannel.addEventListener(
-      "message",
-      (message: MessageEvent<CrossTabEvent>) => {
-        handleCrossTabEvent(message.data);
-      },
-    );
+    broadcastChannel.addEventListener('message', (message: MessageEvent<CrossTabEvent>) => {
+      handleCrossTabEvent(message.data);
+    });
     return;
   }
 
-  window.addEventListener("storage", (event: StorageEvent) => {
+  window.addEventListener('storage', (event: StorageEvent) => {
     if (event.key !== AUTH_EVENT_KEY || !event.newValue) {
       return;
     }
@@ -160,7 +151,7 @@ function initializeCrossTabEvents(): void {
 }
 
 function publishCrossTabEvent(type: CrossTabEventType): void {
-  if (typeof window === "undefined") {
+  if (typeof window === 'undefined') {
     return;
   }
 
@@ -179,7 +170,7 @@ function publishCrossTabEvent(type: CrossTabEventType): void {
 }
 
 function readRefreshLease(): RefreshLease | null {
-  if (typeof window === "undefined") {
+  if (typeof window === 'undefined') {
     return null;
   }
 
@@ -192,17 +183,13 @@ function readRefreshLease(): RefreshLease | null {
 }
 
 function acquireRefreshLease(): boolean {
-  if (typeof window === "undefined") {
+  if (typeof window === 'undefined') {
     return true;
   }
 
   const currentLease = readRefreshLease();
 
-  if (
-    currentLease &&
-    currentLease.owner !== TAB_ID &&
-    currentLease.expiresAt > Date.now()
-  ) {
+  if (currentLease && currentLease.owner !== TAB_ID && currentLease.expiresAt > Date.now()) {
     return false;
   }
 
@@ -220,7 +207,7 @@ function acquireRefreshLease(): boolean {
 }
 
 function releaseRefreshLease(): void {
-  if (typeof window === "undefined") {
+  if (typeof window === 'undefined') {
     return;
   }
 
@@ -238,24 +225,21 @@ function waitForCrossTabRefresh(expiresAt: number): Promise<void> {
     const timeoutMs = Math.max(0, expiresAt - Date.now()) + 100;
     const timeoutId = window.setTimeout(() => {
       refreshEventListeners.delete(handleEvent);
-      reject(new Error("Refresh coordination lease expired."));
+      reject(new Error('Refresh coordination lease expired.'));
     }, timeoutMs);
 
     const handleEvent = (event: CrossTabEvent) => {
-      if (
-        event.type !== "refresh-succeeded" &&
-        event.type !== "refresh-failed"
-      ) {
+      if (event.type !== 'refresh-succeeded' && event.type !== 'refresh-failed') {
         return;
       }
 
       window.clearTimeout(timeoutId);
       refreshEventListeners.delete(handleEvent);
 
-      if (event.type === "refresh-succeeded") {
+      if (event.type === 'refresh-succeeded') {
         resolve();
       } else {
-        reject(new Error("Token refresh failed in another browser tab."));
+        reject(new Error('Token refresh failed in another browser tab.'));
       }
     };
 
@@ -269,7 +253,7 @@ function delay(milliseconds: number): Promise<void> {
 
 async function fetchCurrentUserWithoutRefresh(): Promise<AuthUser | null> {
   try {
-    const response = await refreshClient.get<AuthUser>("/auth/me");
+    const response = await refreshClient.get<AuthUser>('/auth/me');
     assertAuthUser(response.data);
     return response.data;
   } catch (error) {
@@ -305,33 +289,31 @@ function isConcurrentRefreshError(error: unknown): boolean {
 }
 
 async function rotateAuthentication(): Promise<void> {
-  publishCrossTabEvent("refresh-started");
+  publishCrossTabEvent('refresh-started');
 
   try {
-    const response = await refreshClient.post<AuthResponse>(
-      "/auth/refresh-token",
-    );
+    const response = await refreshClient.post<AuthResponse>('/auth/refresh-token');
     assertAuthUser(response.data.user);
     setAuthenticated(response.data.user);
-    publishCrossTabEvent("refresh-succeeded");
+    publishCrossTabEvent('refresh-succeeded');
   } catch (error) {
     if (isConcurrentRefreshError(error)) {
       const recoveredUser = await recoverConcurrentRefresh();
 
       if (recoveredUser) {
         setAuthenticated(recoveredUser);
-        publishCrossTabEvent("refresh-succeeded");
+        publishCrossTabEvent('refresh-succeeded');
         return;
       }
 
-      publishCrossTabEvent("refresh-failed");
+      publishCrossTabEvent('refresh-failed');
       throw error;
     }
 
-    publishCrossTabEvent("refresh-failed");
+    publishCrossTabEvent('refresh-failed');
 
     if (!axios.isAxiosError(error) || error.response?.status === 401) {
-      setUnauthenticated("session-expired", true);
+      setUnauthenticated('session-expired', true);
     }
 
     throw error;
@@ -341,7 +323,7 @@ async function rotateAuthentication(): Promise<void> {
 async function refreshWithCrossTabLease(): Promise<void> {
   initializeCrossTabEvents();
 
-  if (typeof window !== "undefined" && !acquireRefreshLease()) {
+  if (typeof window !== 'undefined' && !acquireRefreshLease()) {
     const lease = readRefreshLease();
 
     if (lease) {
@@ -366,7 +348,7 @@ async function refreshWithCrossTabLease(): Promise<void> {
 
     if (currentUser) {
       setAuthenticated(currentUser);
-      publishCrossTabEvent("refresh-succeeded");
+      publishCrossTabEvent('refresh-succeeded');
       return;
     }
 
@@ -379,13 +361,13 @@ async function refreshWithCrossTabLease(): Promise<void> {
 async function refreshAuthentication(): Promise<void> {
   initializeCrossTabEvents();
 
-  if (typeof navigator !== "undefined" && navigator.locks) {
+  if (typeof navigator !== 'undefined' && navigator.locks) {
     await navigator.locks.request(REFRESH_LOCK_NAME, async () => {
       const currentUser = await fetchCurrentUserWithoutRefresh();
 
       if (currentUser) {
         setAuthenticated(currentUser);
-        publishCrossTabEvent("refresh-succeeded");
+        publishCrossTabEvent('refresh-succeeded');
         return;
       }
 
@@ -405,12 +387,7 @@ apiClient.interceptors.response.use(
       request?.url?.includes(endpoint),
     );
 
-    if (
-      error.response?.status !== 401 ||
-      !request ||
-      request._retry ||
-      isExcludedEndpoint
-    ) {
+    if (error.response?.status !== 401 || !request || request._retry || isExcludedEndpoint) {
       throw error;
     }
 
@@ -425,7 +402,7 @@ apiClient.interceptors.response.use(
 );
 
 export async function login(input: LoginInput): Promise<AuthUser> {
-  const response = await apiClient.post<AuthResponse>("/auth/login", input);
+  const response = await apiClient.post<AuthResponse>('/auth/login', input);
   assertAuthUser(response.data.user);
   setAuthenticated(response.data.user, true);
   return response.data.user;
@@ -442,7 +419,7 @@ export function getCurrentUser(): Promise<AuthUser> {
   const session = useAuthSessionStore.getState();
 
   if (
-    session.status === "authenticated" &&
+    session.status === 'authenticated' &&
     session.user &&
     Date.now() - session.cachedAt < SESSION_CACHE_TTL_MS
   ) {
@@ -455,7 +432,7 @@ export function getCurrentUser(): Promise<AuthUser> {
 
   const requestRevision = session.revision;
   currentUserRequest = apiClient
-    .get<AuthUser>("/auth/me")
+    .get<AuthUser>('/auth/me')
     .then((response) => {
       assertAuthUser(response.data);
 
@@ -473,14 +450,11 @@ export function getCurrentUser(): Promise<AuthUser> {
 }
 
 export async function logout(): Promise<void> {
-  await apiClient.post("/auth/logout");
-  setUnauthenticated("logout", true);
+  await apiClient.post('/auth/logout');
+  setUnauthenticated('logout', true);
 }
 
-export function parseRetryAfterSeconds(
-  value: string | undefined,
-  now = Date.now(),
-): number | null {
+export function parseRetryAfterSeconds(value: string | undefined, now = Date.now()): number | null {
   if (!value) {
     return null;
   }
@@ -500,4 +474,4 @@ export function parseRetryAfterSeconds(
   return Math.max(0, Math.ceil((retryAt - now) / 1_000));
 }
 
-export { getApiErrorMessage } from "@/lib/api-error";
+export { getApiErrorMessage } from '@/lib/api-error';

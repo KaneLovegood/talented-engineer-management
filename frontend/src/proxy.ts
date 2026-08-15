@@ -1,11 +1,11 @@
-import { jwtDecode } from "jwt-decode";
-import type { NextRequest } from "next/server";
-import { NextResponse } from "next/server";
+import { jwtDecode } from 'jwt-decode';
+import type { NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
 
-import { canAccessDashboardPath } from "@/features/auth/authorization";
-import { isRoleCode, type RoleCode } from "@/features/auth/types/auth.types";
+import { canAccessDashboardPath } from '@/features/auth/authorization';
+import { isRoleCode, type RoleCode } from '@/features/auth/types/auth.types';
 
-const ACCESS_TOKEN_COOKIE = "access_token";
+const ACCESS_TOKEN_COOKIE = 'access_token';
 const AUTH_VERSION = 1;
 
 interface AccessTokenClaims {
@@ -31,12 +31,12 @@ function readOptimisticRole(token: string | undefined): RoleCode | null {
 
     if (
       claims.authVersion !== AUTH_VERSION ||
-      claims.tokenType !== "access" ||
+      claims.tokenType !== 'access' ||
       !isRoleCode(claims.role) ||
-      typeof claims.exp !== "number" ||
-      typeof claims.sessionId !== "string" ||
+      typeof claims.exp !== 'number' ||
+      typeof claims.sessionId !== 'string' ||
       !claims.sessionId ||
-      typeof claims.sub !== "string" ||
+      typeof claims.sub !== 'string' ||
       !claims.sub
     ) {
       return null;
@@ -49,41 +49,32 @@ function readOptimisticRole(token: string | undefined): RoleCode | null {
 }
 
 function loginRedirect(request: NextRequest): NextResponse {
-  const loginUrl = new URL("/", request.url);
-  loginUrl.searchParams.set(
-    "redirect",
-    `${request.nextUrl.pathname}${request.nextUrl.search}`,
-  );
+  const loginUrl = new URL('/', request.url);
+  loginUrl.searchParams.set('redirect', `${request.nextUrl.pathname}${request.nextUrl.search}`);
 
   return NextResponse.redirect(loginUrl);
 }
 
 export function proxy(request: NextRequest) {
   const { nextUrl } = request;
-  const isDashboardRoute = nextUrl.pathname.startsWith("/dashboard");
-  const role = readOptimisticRole(
-    request.cookies.get(ACCESS_TOKEN_COOKIE)?.value,
-  );
+  const isDashboardRoute = nextUrl.pathname.startsWith('/dashboard');
+  const role = readOptimisticRole(request.cookies.get(ACCESS_TOKEN_COOKIE)?.value);
 
   if (isDashboardRoute && !role) {
     return loginRedirect(request);
   }
 
-  if (
-    isDashboardRoute &&
-    role &&
-    !canAccessDashboardPath([role], nextUrl.pathname)
-  ) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+  if (isDashboardRoute && role && !canAccessDashboardPath([role], nextUrl.pathname)) {
+    return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
-  if (nextUrl.pathname === "/" && role) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+  if (nextUrl.pathname === '/' && role) {
+    return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/", "/dashboard/:path*"],
+  matcher: ['/', '/dashboard/:path*'],
 };

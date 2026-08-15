@@ -69,17 +69,6 @@ pnpm dev
 
 Sau đó truy cập frontend tại `http://localhost:4000`. Frontend mặc định gọi backend tại `http://localhost:3000`; thay đổi `BACKEND_URL` trong `frontend/.env` nếu cần.
 
-## Seed dữ liệu tùy chọn
-
-Chỉ seed khi bạn cần dữ liệu phát triển. Lệnh này ghi dữ liệu mẫu vào MongoDB đang cấu hình:
-
-```bash
-cd backend
-pnpm seed:kstn-demo
-```
-
-`seed:kstn-demo` không chạy trong `NODE_ENV=production`. Lệnh có tính lặp lại an toàn cho dữ liệu mẫu và dọn các collection cũ không còn dùng: `batch_scoring_rules`, `application_snapshots`, `scoring_audits`, `scoring_rule_versions`.
-
 ## Làm việc với NestJS reference
 
 `awesome-nestjs` được lưu tại `.agents/skills/nestjs-resource-advisor/references/awesome-nestjs.md` để agents tra cứu thư viện, integration, ví dụ và các giải pháp đã có khi làm việc với NestJS. Khi chọn một dependency hoặc integration mới, agents chỉ nên tìm phần liên quan trong reference; không sử dụng nguồn này như boilerplate hoặc thay thế kiến trúc hiện tại của hệ thống. Có thể cập nhật snapshot bằng `node .agents/skills/nestjs-resource-advisor/scripts/update-reference.mjs`, sau đó review và commit cả reference lẫn metadata.

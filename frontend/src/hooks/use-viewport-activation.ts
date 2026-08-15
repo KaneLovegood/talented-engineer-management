@@ -1,24 +1,28 @@
-"use client";
+'use client';
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from 'react';
 
-export function useViewportActivation<T extends HTMLElement>(rootMargin = "320px 0px") {
+export function useViewportActivation<T extends HTMLElement>(rootMargin = '320px 0px') {
   const targetRef = useRef<T>(null);
   const [isActivated, setIsActivated] = useState(false);
 
   useEffect(() => {
     const target = targetRef.current;
 
-    if (!target || isActivated) {return;}
+    if (!target || isActivated) {
+      return;
+    }
 
-    if (!("IntersectionObserver" in window)) {
+    if (!('IntersectionObserver' in window)) {
       setIsActivated(true);
       return;
     }
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry?.isIntersecting) {return;}
+        if (!entry?.isIntersecting) {
+          return;
+        }
         setIsActivated(true);
         observer.disconnect();
       },

@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react';
 
-import { DashboardHeader } from "@/components/layout/header";
-import { DashboardSidebar } from "@/components/layout/sidebar";
-import { DashboardSession } from "@/features/auth/components/dashboard-session";
+import { DashboardHeader } from '@/components/layout/header';
+import { DashboardSidebar } from '@/components/layout/sidebar';
+import { DashboardSession } from '@/features/auth/components/dashboard-session';
 
 interface DashboardPageShellProps {
   children: ReactNode;

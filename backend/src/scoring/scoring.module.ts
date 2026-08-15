@@ -1,35 +1,32 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { ApplicationEntity, ApplicationSchema } from '../achievements/schemas/application.schema';
+import {
+  EvaluationCycleEntity,
+  EvaluationCycleSchema,
+} from '../achievements/schemas/evaluation-cycle.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
-import { ScoringController } from './scoring.controller';
-import { ScoringService } from './scoring.service';
-import { ScoringValidatorService } from './scoring-validator.service';
-import {
-  EvaluationCriterionEntity,
-  EvaluationCriterionSchema,
-} from './schemas/evaluation-criterion.schema';
-import { ScoringRuleSetEntity, ScoringRuleSetSchema } from './schemas/scoring-rule-set.schema';
-import {
-  ScoringRuleSetVersionEntity,
-  ScoringRuleSetVersionSchema,
-} from './schemas/scoring-rule-set-version.schema';
-import { ScoringRuleEntity, ScoringRuleSchema } from './schemas/scoring-rule.schema';
+import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
+import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import {
   ProgramVersionEntity,
   ProgramVersionSchema,
 } from '../programs/schemas/program-version.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
-import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
-import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import {
-  EvaluationCycleEntity,
-  EvaluationCycleSchema,
-} from '../achievements/schemas/evaluation-cycle.schema';
+  EvaluationCriterionEntity,
+  EvaluationCriterionSchema,
+} from './schemas/evaluation-criterion.schema';
 import {
-  ApplicationEntity,
-  ApplicationSchema,
-} from '../achievements/schemas/application.schema';
+  ScoringRuleSetVersionEntity,
+  ScoringRuleSetVersionSchema,
+} from './schemas/scoring-rule-set-version.schema';
+import { ScoringRuleSetEntity, ScoringRuleSetSchema } from './schemas/scoring-rule-set.schema';
+import { ScoringRuleEntity, ScoringRuleSchema } from './schemas/scoring-rule.schema';
+import { ScoringValidatorService } from './scoring-validator.service';
+import { ScoringController } from './scoring.controller';
+import { ScoringService } from './scoring.service';
 
 @Module({
   imports: [

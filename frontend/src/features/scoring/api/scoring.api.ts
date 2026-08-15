@@ -1,6 +1,6 @@
-import axios from "axios";
+import axios from 'axios';
 
-import { apiClient } from "@/features/auth/api/auth.api";
+import { apiClient } from '@/features/auth/api/auth.api';
 import type {
   CreateRuleSetInput,
   CriterionCategoryDefinition,
@@ -11,21 +11,19 @@ import type {
   ScoringRuleSet,
   ScoringRuleSetListResponse,
   SystemScoringTemplate,
-} from "@/features/scoring/types/scoring.types";
+} from '@/features/scoring/types/scoring.types';
 
 export async function getCriterionCatalog(): Promise<CriterionCategoryDefinition[]> {
-  return (
-    await apiClient.get<CriterionCategoryDefinition[]>("/scoring/criterion-catalog")
-  ).data;
+  return (await apiClient.get<CriterionCategoryDefinition[]>('/scoring/criterion-catalog')).data;
 }
 
 export async function listRuleSets(
   params: RuleSetListParams = {},
 ): Promise<ScoringRuleSetListResponse> {
   return (
-    await apiClient.get<ScoringRuleSetListResponse>("/scoring/rule-sets", {
+    await apiClient.get<ScoringRuleSetListResponse>('/scoring/rule-sets', {
       params: {
-        lifecycle: params.lifecycle ?? "ACTIVE",
+        lifecycle: params.lifecycle ?? 'ACTIVE',
         cohort: params.cohort,
         page: params.page ?? 1,
         limit: params.limit ?? 20,
@@ -35,28 +33,24 @@ export async function listRuleSets(
 }
 
 export async function getRuleSet(ruleSetId: string): Promise<ScoringRuleSet> {
-  return (
-    await apiClient.get<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}`)
-  ).data;
+  return (await apiClient.get<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}`)).data;
 }
 
-export async function createRuleSet(input: CreateRuleSetInput & {
-  systemCriteriaProfileId?: string;
-  systemCriterionCodes?: string[];
-}): Promise<ScoringRuleSet> {
-  return (await apiClient.post<ScoringRuleSet>("/scoring/rule-sets", input)).data;
+export async function createRuleSet(
+  input: CreateRuleSetInput & {
+    systemCriteriaProfileId?: string;
+    systemCriterionCodes?: string[];
+  },
+): Promise<ScoringRuleSet> {
+  return (await apiClient.post<ScoringRuleSet>('/scoring/rule-sets', input)).data;
 }
 
 export async function listSystemTemplates(): Promise<SystemScoringTemplate[]> {
-  return (
-    await apiClient.get<SystemScoringTemplate[]>("/scoring/system-templates")
-  ).data;
+  return (await apiClient.get<SystemScoringTemplate[]>('/scoring/system-templates')).data;
 }
 
 export async function listSystemTemplatesForManagement(): Promise<SystemScoringTemplate[]> {
-  return (
-    await apiClient.get<SystemScoringTemplate[]>('/scoring/system-templates/manage')
-  ).data;
+  return (await apiClient.get<SystemScoringTemplate[]>('/scoring/system-templates/manage')).data;
 }
 
 export async function createSystemTemplate(input: {
@@ -64,37 +58,27 @@ export async function createSystemTemplate(input: {
   name: string;
   description: string;
 }): Promise<SystemScoringTemplate> {
-  return (
-    await apiClient.post<SystemScoringTemplate>('/scoring/system-templates', input)
-  ).data;
+  return (await apiClient.post<SystemScoringTemplate>('/scoring/system-templates', input)).data;
 }
 
 export async function listSystemTemplateCriteria(
   templateId: string,
 ): Promise<EvaluationCriterion[]> {
   return (
-    await apiClient.get<EvaluationCriterion[]>(
-      `/scoring/system-templates/${templateId}/criteria`,
-    )
+    await apiClient.get<EvaluationCriterion[]>(`/scoring/system-templates/${templateId}/criteria`)
   ).data;
 }
 
 export async function deactivateRuleSet(ruleSetId: string): Promise<ScoringRuleSet> {
-  return (
-    await apiClient.post<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}/deactivate`)
-  ).data;
+  return (await apiClient.post<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}/deactivate`)).data;
 }
 
 export async function activateRuleSet(ruleSetId: string): Promise<ScoringRuleSet> {
-  return (
-    await apiClient.post<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}/activate`)
-  ).data;
+  return (await apiClient.post<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}/activate`)).data;
 }
 
 export async function archiveRuleSet(ruleSetId: string): Promise<ScoringRuleSet> {
-  return (
-    await apiClient.post<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}/archive`)
-  ).data;
+  return (await apiClient.post<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}/archive`)).data;
 }
 
 export async function deleteRuleSet(ruleSetId: string): Promise<void> {
@@ -102,21 +86,16 @@ export async function deleteRuleSet(ruleSetId: string): Promise<void> {
 }
 
 export async function listVersions(ruleSetId: string): Promise<RuleSetVersion[]> {
-  return (
-    await apiClient.get<RuleSetVersion[]>(`/scoring/rule-sets/${ruleSetId}/versions`)
-  ).data;
+  return (await apiClient.get<RuleSetVersion[]>(`/scoring/rule-sets/${ruleSetId}/versions`)).data;
 }
 
 export async function cloneVersion(ruleSetId: string): Promise<RuleSetVersion> {
-  return (
-    await apiClient.post<RuleSetVersion>(`/scoring/rule-sets/${ruleSetId}/versions`)
-  ).data;
+  return (await apiClient.post<RuleSetVersion>(`/scoring/rule-sets/${ruleSetId}/versions`)).data;
 }
 
 export async function listCriteria(versionId: string): Promise<EvaluationCriterion[]> {
-  return (
-    await apiClient.get<EvaluationCriterion[]>(`/scoring/versions/${versionId}/criteria`)
-  ).data;
+  return (await apiClient.get<EvaluationCriterion[]>(`/scoring/versions/${versionId}/criteria`))
+    .data;
 }
 
 export async function deleteVersion(versionId: string): Promise<void> {
@@ -129,15 +108,11 @@ export async function saveCriterion(
   criterionId?: string,
 ): Promise<EvaluationCriterion> {
   if (criterionId) {
-    return (
-      await apiClient.put<EvaluationCriterion>(`/scoring/criteria/${criterionId}`, input)
-    ).data;
+    return (await apiClient.put<EvaluationCriterion>(`/scoring/criteria/${criterionId}`, input))
+      .data;
   }
   return (
-    await apiClient.post<EvaluationCriterion>(
-      `/scoring/versions/${versionId}/criteria`,
-      input,
-    )
+    await apiClient.post<EvaluationCriterion>(`/scoring/versions/${versionId}/criteria`, input)
   ).data;
 }
 
@@ -146,10 +121,9 @@ export async function copyCriteria(
   criterionIds: string[],
 ): Promise<EvaluationCriterion[]> {
   return (
-    await apiClient.post<EvaluationCriterion[]>(
-      `/scoring/versions/${versionId}/criteria/copy`,
-      { criterionIds },
-    )
+    await apiClient.post<EvaluationCriterion[]>(`/scoring/versions/${versionId}/criteria/copy`, {
+      criterionIds,
+    })
   ).data;
 }
 
@@ -166,11 +140,16 @@ export async function publishVersion(version: RuleSetVersion): Promise<RuleSetVe
 }
 
 export function scoringErrorMessage(error: unknown): string {
-  if (!axios.isAxiosError(error)) {return "Đã xảy ra lỗi. Vui lòng thử lại.";}
+  if (!axios.isAxiosError(error)) {
+    return 'Đã xảy ra lỗi. Vui lòng thử lại.';
+  }
   const body = error.response?.data as
-    | { message?: string | string[]; issues?: Array<{ message: string }> }
-    | undefined;
-  if (body?.issues?.length) {return body.issues.map((issue) => issue.message).join(" ");}
-  if (Array.isArray(body?.message)) {return body.message.join(" ");}
-  return body?.message ?? "Không thể kết nối đến máy chủ.";
+    { message?: string | string[]; issues?: Array<{ message: string }> } | undefined;
+  if (body?.issues?.length) {
+    return body.issues.map((issue) => issue.message).join(' ');
+  }
+  if (Array.isArray(body?.message)) {
+    return body.message.join(' ');
+  }
+  return body?.message ?? 'Không thể kết nối đến máy chủ.';
 }

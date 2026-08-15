@@ -75,5 +75,13 @@ export function validateEnvironment(environment: Environment): Record<string, un
     JWT_ACCESS_TTL_SECONDS: positiveInteger(environment.JWT_ACCESS_TTL_SECONDS, 15 * 60),
     JWT_REFRESH_TTL_SECONDS: positiveInteger(environment.JWT_REFRESH_TTL_SECONDS, 7 * 24 * 60 * 60),
     ACHIEVEMENT_UPLOAD_DIR: environment.ACHIEVEMENT_UPLOAD_DIR?.trim() || undefined,
+    EXTRACTION_WORKER_SECRET: environment.EXTRACTION_WORKER_SECRET?.trim() || undefined,
+    EXTRACTION_MAX_ATTEMPTS: positiveInteger(environment.EXTRACTION_MAX_ATTEMPTS, 5),
+    EXTRACTION_LEASE_SECONDS: positiveInteger(environment.EXTRACTION_LEASE_SECONDS, 300),
+    EXTRACTION_HEARTBEAT_EXTENSION_SECONDS: positiveInteger(
+      environment.EXTRACTION_HEARTBEAT_EXTENSION_SECONDS,
+      180,
+    ),
+    EXTRACTION_JOB_RETENTION_DAYS: positiveInteger(environment.EXTRACTION_JOB_RETENTION_DAYS, 30),
   };
 }

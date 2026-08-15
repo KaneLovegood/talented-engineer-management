@@ -1,7 +1,4 @@
-import {
-  THROTTLER_LIMIT,
-  THROTTLER_TTL,
-} from '@nestjs/throttler/dist/throttler.constants';
+import { THROTTLER_LIMIT, THROTTLER_TTL } from '@nestjs/throttler/dist/throttler.constants';
 
 import { RATE_LIMIT_POLICY } from '../config/rate-limit-policy';
 import { AuthController } from './auth.controller';

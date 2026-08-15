@@ -27,13 +27,8 @@ export class UsersRepository {
     return user ? this.toRecord(user) : null;
   }
 
-  async findActiveByIdAndRole(
-    id: string,
-    role: RoleCode,
-  ): Promise<AuthUserRecord | null> {
-    const user = await this.authUserModel
-      .findOne({ _id: id, role, status: 'ACTIVE' })
-      .exec();
+  async findActiveByIdAndRole(id: string, role: RoleCode): Promise<AuthUserRecord | null> {
+    const user = await this.authUserModel.findOne({ _id: id, role, status: 'ACTIVE' }).exec();
     return user ? this.toRecord(user) : null;
   }
 

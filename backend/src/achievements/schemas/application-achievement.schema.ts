@@ -2,7 +2,11 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-@Schema({ collection: 'application_achievements', timestamps: { createdAt: true, updatedAt: false }, versionKey: false })
+@Schema({
+  collection: 'application_achievements',
+  timestamps: { createdAt: true, updatedAt: false },
+  versionKey: false,
+})
 export class ApplicationAchievementEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
@@ -30,7 +34,9 @@ export class ApplicationAchievementEntity {
 }
 
 export type ApplicationAchievementDocument = HydratedDocument<ApplicationAchievementEntity>;
-export const ApplicationAchievementSchema = SchemaFactory.createForClass(ApplicationAchievementEntity);
+export const ApplicationAchievementSchema = SchemaFactory.createForClass(
+  ApplicationAchievementEntity,
+);
 ApplicationAchievementSchema.index(
   { applicationId: 1, criterionCode: 1, sourceAchievementId: 1 },
   { unique: true },

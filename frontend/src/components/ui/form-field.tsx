@@ -1,11 +1,11 @@
-"use client";
+'use client';
 
-import { Info } from "lucide-react";
-import * as React from "react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { Info } from 'lucide-react';
+import * as React from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
-import { cn } from "@/lib/utils";
+import { cn } from '@/lib/utils';
 
 export interface InfoTooltipProps {
   description: string;
@@ -25,10 +25,7 @@ export function InfoTooltip({ description }: InfoTooltipProps) {
     const tooltipWidth = 288;
     const tooltipHeight = 112;
     const gutter = 8;
-    const left = Math.min(
-      Math.max(gutter, rect.left),
-      window.innerWidth - tooltipWidth - gutter,
-    );
+    const left = Math.min(Math.max(gutter, rect.left), window.innerWidth - tooltipWidth - gutter);
     const top =
       rect.bottom + gutter + tooltipHeight > window.innerHeight
         ? Math.max(gutter, rect.top - tooltipHeight - gutter)
@@ -41,12 +38,12 @@ export function InfoTooltip({ description }: InfoTooltipProps) {
     if (!isOpen) return;
 
     updatePosition();
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
 
     return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
     };
   }, [isOpen, updatePosition]);
 
@@ -72,7 +69,7 @@ export function InfoTooltip({ description }: InfoTooltipProps) {
       >
         <Info aria-hidden="true" className="block size-4" />
       </span>
-      {isOpen && typeof document !== "undefined"
+      {isOpen && typeof document !== 'undefined'
         ? createPortal(
             <span
               id={tooltipId}
@@ -111,7 +108,7 @@ export function FormField({
   htmlFor,
 }: FormFieldProps) {
   return (
-    <div className={cn("block", className)}>
+    <div className={cn('block', className)}>
       {label ? (
         <label
           htmlFor={htmlFor}

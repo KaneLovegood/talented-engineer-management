@@ -1,23 +1,13 @@
-"use client";
+'use client';
 
-import { useMutation, useQuery } from "@tanstack/react-query";
-import {
-  BookOpenCheck,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  LoaderCircle,
-  X,
-} from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { BookOpenCheck, ChevronDown, ChevronUp, Copy, LoaderCircle, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
-import { Button } from "@/components/ui/button";
-import { DetailSkeleton } from "@/components/ui/skeleton";
-import {
-  copyCriteria,
-  scoringErrorMessage,
-} from "@/features/scoring/api/scoring.api";
-import { CriterionConfigurationDetails } from "@/features/scoring/components/evaluation-criterion-details";
+import { Button } from '@/components/ui/button';
+import { DetailSkeleton } from '@/components/ui/skeleton';
+import { copyCriteria, scoringErrorMessage } from '@/features/scoring/api/scoring.api';
+import { CriterionConfigurationDetails } from '@/features/scoring/components/evaluation-criterion-details';
 import {
   criteriaQueryOptions,
   criterionCatalogQueryOptions,
@@ -25,39 +15,32 @@ import {
   systemTemplateCriteriaQueryOptions,
   systemTemplatesQueryOptions,
   versionsQueryOptions,
-} from "@/features/scoring/hooks/scoring.queries";
-import type {
-  EvaluationCriterion,
-  ScoringRule,
-} from "@/features/scoring/types/scoring.types";
+} from '@/features/scoring/hooks/scoring.queries';
+import type { EvaluationCriterion, ScoringRule } from '@/features/scoring/types/scoring.types';
 
 const fieldClass =
-  "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
+  'h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20';
 
 function formatRuleCondition(rule: ScoringRule): string {
   if (rule.categoryValue) {
     try {
       const values = JSON.parse(rule.categoryValue) as unknown;
-      if (Array.isArray(values)) {return values.filter(Boolean).join(" · ");}
+      if (Array.isArray(values)) {
+        return values.filter(Boolean).join(' · ');
+      }
     } catch {
       // Plain text
     }
     return rule.categoryValue;
   }
 
-  if (rule.ruleType === "EXACT_VALUE") {
-    return `Bằng ${rule.minValue ?? rule.maxValue ?? "—"}`;
+  if (rule.ruleType === 'EXACT_VALUE') {
+    return `Bằng ${rule.minValue ?? rule.maxValue ?? '—'}`;
   }
 
-  const lower =
-    rule.minValue === null
-      ? null
-      : `${rule.minInclusive ? "≥" : ">"} ${rule.minValue}`;
-  const upper =
-    rule.maxValue === null
-      ? null
-      : `${rule.maxInclusive ? "≤" : "<"} ${rule.maxValue}`;
-  return [lower, upper].filter(Boolean).join(" và ") || rule.metricCode;
+  const lower = rule.minValue === null ? null : `${rule.minInclusive ? '≥' : '>'} ${rule.minValue}`;
+  const upper = rule.maxValue === null ? null : `${rule.maxInclusive ? '≤' : '<'} ${rule.maxValue}`;
+  return [lower, upper].filter(Boolean).join(' và ') || rule.metricCode;
 }
 
 function formatCriterionConfigSummary(criterion: EvaluationCriterion): {
@@ -67,10 +50,9 @@ function formatCriterionConfigSummary(criterion: EvaluationCriterion): {
   totalRulesCount: number;
 } {
   if (criterion.gpaConfig) {
-    const scale =
-      criterion.gpaConfig.scale ?? (criterion.gpaConfig.maximumGpa > 4 ? 10 : 4);
+    const scale = criterion.gpaConfig.scale ?? (criterion.gpaConfig.maximumGpa > 4 ? 10 : 4);
     return {
-      badgeLabel: "Cấu hình quy đổi GPA",
+      badgeLabel: 'Cấu hình quy đổi GPA',
       summaryText: `GPA tối thiểu ${criterion.gpaConfig.minimumGpa}/${scale} (${criterion.gpaConfig.baseScore} điểm). Tăng mỗi +${criterion.gpaConfig.gpaIncrement} GPA được +${criterion.gpaConfig.pointsPerIncrement} điểm.`,
       rulePills: [],
       totalRulesCount: 0,
@@ -87,13 +69,9 @@ function formatCriterionConfigSummary(criterion: EvaluationCriterion): {
       allowedFailedCredits,
       penaltyPerFailedCredit,
     } = criterion.creditConfig;
-    const parts = [
-      `Đạt tối thiểu ${minimumPassedCredits} tín chỉ (+${baseBonusScore} điểm)`,
-    ];
+    const parts = [`Đạt tối thiểu ${minimumPassedCredits} tín chỉ (+${baseBonusScore} điểm)`];
     if (bonusCreditThreshold && additionalBonusScore) {
-      parts.push(
-        `trên ${bonusCreditThreshold} tín chỉ thưởng +${additionalBonusScore} điểm`,
-      );
+      parts.push(`trên ${bonusCreditThreshold} tín chỉ thưởng +${additionalBonusScore} điểm`);
     }
     if (allowFailedCredits && allowedFailedCredits && penaltyPerFailedCredit) {
       parts.push(
@@ -101,8 +79,8 @@ function formatCriterionConfigSummary(criterion: EvaluationCriterion): {
       );
     }
     return {
-      badgeLabel: "Cấu hình quy định tín chỉ",
-      summaryText: parts.join(" · "),
+      badgeLabel: 'Cấu hình quy định tín chỉ',
+      summaryText: parts.join(' · '),
       rulePills: [],
       totalRulesCount: 0,
     };
@@ -115,17 +93,13 @@ function formatCriterionConfigSummary(criterion: EvaluationCriterion): {
       additionalBonusDurationHours,
       additionalBonusScore,
     } = criterion.professionalTrainingConfig;
-    const parts = [
-      `Tối thiểu ${minimumDurationHours} giờ (+${baseBonusScore} điểm)`,
-    ];
+    const parts = [`Tối thiểu ${minimumDurationHours} giờ (+${baseBonusScore} điểm)`];
     if (additionalBonusDurationHours && additionalBonusScore) {
-      parts.push(
-        `từ ${additionalBonusDurationHours} giờ thưởng +${additionalBonusScore} điểm`,
-      );
+      parts.push(`từ ${additionalBonusDurationHours} giờ thưởng +${additionalBonusScore} điểm`);
     }
     return {
-      badgeLabel: "Cấu hình bồi dưỡng",
-      summaryText: parts.join(" · "),
+      badgeLabel: 'Cấu hình bồi dưỡng',
+      summaryText: parts.join(' · '),
       rulePills: [],
       totalRulesCount: 0,
     };
@@ -138,15 +112,15 @@ function formatCriterionConfigSummary(criterion: EvaluationCriterion): {
     }));
     return {
       badgeLabel: `${criterion.rules.length} quy tắc quy đổi`,
-      summaryText: "",
+      summaryText: '',
       rulePills: pills,
       totalRulesCount: criterion.rules.length,
     };
   }
 
   return {
-    badgeLabel: "Chưa có quy tắc",
-    summaryText: "Tiêu chí này chưa thiết lập quy tắc quy đổi.",
+    badgeLabel: 'Chưa có quy tắc',
+    summaryText: 'Tiêu chí này chưa thiết lập quy tắc quy đổi.',
     rulePills: [],
     totalRulesCount: 0,
   };
@@ -172,8 +146,8 @@ function CriterionCopyItemCard({
     <article
       className={`overflow-hidden rounded-xl border transition-all ${
         checked
-          ? "border-[#395ca5] bg-[#f4f7ff] shadow-[0_2px_12px_rgba(57,92,165,0.1)]"
-          : "border-[#c4c6d2] bg-white hover:border-[#8c909b]"
+          ? 'border-[#395ca5] bg-[#f4f7ff] shadow-[0_2px_12px_rgba(57,92,165,0.1)]'
+          : 'border-[#c4c6d2] bg-white hover:border-[#8c909b]'
       }`}
     >
       <div className="flex items-start gap-3.5 p-4">
@@ -196,7 +170,6 @@ function CriterionCopyItemCard({
                 {criterionTypeLabel}
               </span>
             ) : null}
-            
           </div>
 
           <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2">
@@ -215,9 +188,7 @@ function CriterionCopyItemCard({
           </div>
 
           {criterion.description ? (
-            <p className="mt-1 text-[13px] leading-4 text-[#5d5f68]">
-              {criterion.description}
-            </p>
+            <p className="mt-1 text-[13px] leading-4 text-[#5d5f68]">{criterion.description}</p>
           ) : null}
 
           <div className="mt-3 rounded-lg border border-[#e0e3e6] bg-white/80 p-3">
@@ -255,18 +226,17 @@ function CriterionCopyItemCard({
 
             {configSummary.rulePills.length > 0 ? (
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {(expanded
-                  ? configSummary.rulePills
-                  : configSummary.rulePills.slice(0, 4)
-                ).map((pill, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[#d5d8df] bg-[#f7f9fc] px-2.5 py-1 text-[11px]"
-                  >
-                    <span className="text-[#434651]">{pill.label}</span>
-                    <strong className="text-[#002b6b]">{pill.score}đ</strong>
-                  </span>
-                ))}
+                {(expanded ? configSummary.rulePills : configSummary.rulePills.slice(0, 4)).map(
+                  (pill, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[#d5d8df] bg-[#f7f9fc] px-2.5 py-1 text-[11px]"
+                    >
+                      <span className="text-[#434651]">{pill.label}</span>
+                      <strong className="text-[#002b6b]">{pill.score}đ</strong>
+                    </span>
+                  ),
+                )}
                 {!expanded && configSummary.rulePills.length > 4 ? (
                   <span className="inline-flex items-center rounded-md bg-[#eef3ff] px-2 py-1 text-[11px] font-medium text-[#002b6b]">
                     +{configSummary.rulePills.length - 4} quy tắc khác...
@@ -317,9 +287,9 @@ export function CopyCriteriaDialog({
   onClose: () => void;
   onCopied: (copiedCount: number) => Promise<void>;
 }) {
-  const [sourceRuleSetId, setSourceRuleSetId] = useState("");
-  const [sourceKind, setSourceKind] = useState<"RULE_SET" | "SYSTEM">("SYSTEM");
-  const [sourceVersionId, setSourceVersionId] = useState("");
+  const [sourceRuleSetId, setSourceRuleSetId] = useState('');
+  const [sourceKind, setSourceKind] = useState<'RULE_SET' | 'SYSTEM'>('SYSTEM');
+  const [sourceVersionId, setSourceVersionId] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const ruleSetsQuery = useQuery(ruleSetsQueryOptions({ limit: 50 }));
@@ -344,69 +314,64 @@ export function CopyCriteriaDialog({
 
   const versionsQuery = useQuery({
     ...versionsQueryOptions(sourceRuleSetId),
-    enabled: sourceKind === "RULE_SET" && Boolean(sourceRuleSetId),
+    enabled: sourceKind === 'RULE_SET' && Boolean(sourceRuleSetId),
   });
   const versions = useMemo(
-    () =>
-      (versionsQuery.data ?? []).filter(
-        (version) => version.id !== targetVersionId,
-      ),
+    () => (versionsQuery.data ?? []).filter((version) => version.id !== targetVersionId),
     [targetVersionId, versionsQuery.data],
   );
   const sourceCriteriaQuery = useQuery({
     ...criteriaQueryOptions(sourceVersionId),
-    enabled: sourceKind === "RULE_SET" && Boolean(sourceVersionId),
+    enabled: sourceKind === 'RULE_SET' && Boolean(sourceVersionId),
   });
   const templateCriteriaQuery = useQuery(
-    systemTemplateCriteriaQueryOptions(
-      sourceRuleSetId,
-      sourceKind === "SYSTEM",
-    ),
+    systemTemplateCriteriaQueryOptions(sourceRuleSetId, sourceKind === 'SYSTEM'),
   );
-  const sourceCriteria = sourceKind === "SYSTEM"
-    ? (templateCriteriaQuery.data ?? [])
-    : (sourceCriteriaQuery.data ?? []);
+  const sourceCriteria =
+    sourceKind === 'SYSTEM' ? (templateCriteriaQuery.data ?? []) : (sourceCriteriaQuery.data ?? []);
   const copyMutation = useMutation({
-    mutationFn: (criterionIds: string[]) =>
-      copyCriteria(targetVersionId, criterionIds),
+    mutationFn: (criterionIds: string[]) => copyCriteria(targetVersionId, criterionIds),
   });
   const isCopying = copyMutation.isPending;
   const isLoading =
     ruleSetsQuery.isPending ||
     systemTemplatesQuery.isPending ||
     criterionCatalogQuery.isPending ||
-    (sourceKind === "SYSTEM"
+    (sourceKind === 'SYSTEM'
       ? templateCriteriaQuery.isPending
       : versionsQuery.isPending || sourceCriteriaQuery.isPending);
   const queryError =
-    ruleSetsQuery.error ?? systemTemplatesQuery.error ?? criterionCatalogQuery.error ??
-    (sourceKind === "SYSTEM"
+    ruleSetsQuery.error ??
+    systemTemplatesQuery.error ??
+    criterionCatalogQuery.error ??
+    (sourceKind === 'SYSTEM'
       ? templateCriteriaQuery.error
-      : versionsQuery.error ?? sourceCriteriaQuery.error);
-  const visibleError =
-    error ?? (queryError ? scoringErrorMessage(queryError) : null);
+      : (versionsQuery.error ?? sourceCriteriaQuery.error));
+  const visibleError = error ?? (queryError ? scoringErrorMessage(queryError) : null);
 
   useEffect(() => {
-    if (sourceRuleSetId) {return;}
+    if (sourceRuleSetId) {
+      return;
+    }
     if (systemTemplates[0]) {
-      setSourceKind("SYSTEM");
+      setSourceKind('SYSTEM');
       setSourceRuleSetId(systemTemplates[0].id);
-      setSourceVersionId(systemTemplates[0].latestVersion?.id ?? "");
+      setSourceVersionId(systemTemplates[0].latestVersion?.id ?? '');
       return;
     }
     if (ruleSets[0]) {
-      setSourceKind("RULE_SET");
+      setSourceKind('RULE_SET');
       setSourceRuleSetId(ruleSets[0].id);
     }
   }, [ruleSets, sourceRuleSetId, systemTemplates]);
 
   useEffect(() => {
-    if (sourceKind === "SYSTEM") {return;}
+    if (sourceKind === 'SYSTEM') {
+      return;
+    }
     setSelectedIds([]);
     setSourceVersionId((current) =>
-      versions.some((item) => item.id === current)
-        ? current
-        : (versions[0]?.id ?? ""),
+      versions.some((item) => item.id === current) ? current : (versions[0]?.id ?? ''),
     );
   }, [sourceKind, versions]);
 
@@ -446,8 +411,8 @@ export function CopyCriteriaDialog({
               Dùng lại tiêu chí cũ
             </h2>
             <p className="mt-1 text-sm text-[#434651]">
-              Chọn các tiêu chí cần sao chép. Bản sao có thể sửa hoặc xóa độc
-              lập trong phiên bản nháp.
+              Chọn các tiêu chí cần sao chép. Bản sao có thể sửa hoặc xóa độc lập trong phiên bản
+              nháp.
             </p>
           </div>
           <button
@@ -467,16 +432,16 @@ export function CopyCriteriaDialog({
                 BỘ TIÊU CHÍ NGUỒN
               </span>
               <select
-                value={sourceRuleSetId ? `${sourceKind}:${sourceRuleSetId}` : ""}
+                value={sourceRuleSetId ? `${sourceKind}:${sourceRuleSetId}` : ''}
                 onChange={(event) => {
-                  const [kind, id] = event.target.value.split(":", 2);
-                  const nextKind = kind === "SYSTEM" ? "SYSTEM" : "RULE_SET";
+                  const [kind, id] = event.target.value.split(':', 2);
+                  const nextKind = kind === 'SYSTEM' ? 'SYSTEM' : 'RULE_SET';
                   setSourceKind(nextKind);
-                  setSourceRuleSetId(id ?? "");
+                  setSourceRuleSetId(id ?? '');
                   setSourceVersionId(
-                    nextKind === "SYSTEM"
-                      ? systemTemplates.find((item) => item.id === id)?.latestVersion?.id ?? ""
-                      : "",
+                    nextKind === 'SYSTEM'
+                      ? (systemTemplates.find((item) => item.id === id)?.latestVersion?.id ?? '')
+                      : '',
                   );
                   setSelectedIds([]);
                 }}
@@ -508,33 +473,32 @@ export function CopyCriteriaDialog({
               </span>
               <select
                 value={sourceVersionId}
-                disabled={sourceKind === "SYSTEM"}
+                disabled={sourceKind === 'SYSTEM'}
                 onChange={(event) => setSourceVersionId(event.target.value)}
                 className={fieldClass}
               >
-                {sourceKind === "SYSTEM" ? (
+                {sourceKind === 'SYSTEM' ? (
                   <option value={sourceVersionId}>
                     Phiên bản {systemTemplate?.latestVersion?.versionNumber ?? 1} · Mẫu hệ thống
                   </option>
-                ) : versions.map((version) => (
-                  <option key={version.id} value={version.id}>
-                    Phiên bản {version.versionNumber} ·{" "}
-                    {version.status === "DRAFT"
-                      ? "Bản nháp"
-                      : sourceRuleSet?.isActive === false
-                        ? "Dừng hoạt động"
-                        : "Hoạt động"}
-                  </option>
-                ))}
+                ) : (
+                  versions.map((version) => (
+                    <option key={version.id} value={version.id}>
+                      Phiên bản {version.versionNumber} ·{' '}
+                      {version.status === 'DRAFT'
+                        ? 'Bản nháp'
+                        : sourceRuleSet?.isActive === false
+                          ? 'Dừng hoạt động'
+                          : 'Hoạt động'}
+                    </option>
+                  ))
+                )}
               </select>
             </label>
           </div>
 
           {visibleError ? (
-            <p
-              role="alert"
-              className="mt-4 rounded-lg bg-[#ffdad6] p-3 text-sm text-[#93000a]"
-            >
+            <p role="alert" className="mt-4 rounded-lg bg-[#ffdad6] p-3 text-sm text-[#93000a]">
               {visibleError}
             </p>
           ) : null}
@@ -548,15 +512,11 @@ export function CopyCriteriaDialog({
                 type="button"
                 variant="ghost"
                 onClick={() =>
-                  setSelectedIds(
-                    allSelected
-                      ? []
-                      : sourceCriteria.map((criterion) => criterion.id),
-                  )
+                  setSelectedIds(allSelected ? [] : sourceCriteria.map((criterion) => criterion.id))
                 }
                 className="h-9 text-[#002b6b]"
               >
-                {allSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}
+                {allSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
               </Button>
             ) : null}
           </div>
@@ -621,7 +581,7 @@ export function CopyCriteriaDialog({
             ) : (
               <Copy aria-hidden="true" />
             )}
-            Sao chép {selectedIds.length || ""} tiêu chí
+            Sao chép {selectedIds.length || ''} tiêu chí
           </Button>
         </footer>
       </section>

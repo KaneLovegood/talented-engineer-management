@@ -1,82 +1,76 @@
-"use client";
+'use client';
 
-import { useQuery } from "@tanstack/react-query";
-import {
-  AlertCircle,
-  ChevronRight,
-  LoaderCircle,
-  Plus,
-  Save,
-  X,
-} from "lucide-react";
-import { useMemo, useState } from "react";
-import { useController, useForm } from "react-hook-form";
+import { useQuery } from '@tanstack/react-query';
+import { AlertCircle, ChevronRight, LoaderCircle, Plus, Save, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useController, useForm } from 'react-hook-form';
 
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   CompetitionAwardConfiguration,
   validateCompetitionAwardConfig,
-} from "@/features/scoring/components/criterion-form/competition-award-configuration";
+} from '@/features/scoring/components/criterion-form/competition-award-configuration';
 import {
   ConductScoreConfiguration,
   validateConductScoreConfig,
-} from "@/features/scoring/components/criterion-form/conduct-score-configuration";
+} from '@/features/scoring/components/criterion-form/conduct-score-configuration';
 import {
   CreditRegulationConfiguration,
   emptyCreditConfig,
   validateCreditConfig,
-} from "@/features/scoring/components/criterion-form/credit-regulation-configuration";
+} from '@/features/scoring/components/criterion-form/credit-regulation-configuration';
 import {
   Field,
   fieldClass,
   NumberInput,
   WeightField,
-} from "@/features/scoring/components/criterion-form/criterion-form-fields";
+} from '@/features/scoring/components/criterion-form/criterion-form-fields';
 import {
   ExtracurricularActivityConfiguration,
   validateExtracurricularConfig,
-} from "@/features/scoring/components/criterion-form/extracurricular-activity-configuration";
+} from '@/features/scoring/components/criterion-form/extracurricular-activity-configuration';
 import {
   ForeignLanguageConfiguration,
   validateForeignLanguageConfig,
-} from "@/features/scoring/components/criterion-form/foreign-language-configuration";
+} from '@/features/scoring/components/criterion-form/foreign-language-configuration';
 import {
   calculateGpaConfig,
   emptyGpaConfig,
   GpaConfiguration,
-} from "@/features/scoring/components/criterion-form/gpa-configuration";
+} from '@/features/scoring/components/criterion-form/gpa-configuration';
 import {
   emptyProfessionalTrainingConfig,
   ProfessionalDevelopmentConfiguration,
   validateProfessionalTrainingConfig,
-} from "@/features/scoring/components/criterion-form/professional-development-configuration";
+} from '@/features/scoring/components/criterion-form/professional-development-configuration';
 import {
   emptyRule,
   RulePreview,
   RuleRow,
-} from "@/features/scoring/components/criterion-form/rule-configuration";
+} from '@/features/scoring/components/criterion-form/rule-configuration';
 import {
   ScientificPublicationConfiguration,
   validateScientificPublicationConfig,
   withScientificPublicationConfig,
-} from "@/features/scoring/components/criterion-form/scientific-publication-configuration";
-import { criterionCatalogQueryOptions } from "@/features/scoring/hooks/scoring.queries";
+} from '@/features/scoring/components/criterion-form/scientific-publication-configuration';
+import { criterionCatalogQueryOptions } from '@/features/scoring/hooks/scoring.queries';
+
 import type {
   CriterionInput,
   EvaluationCriterion,
   ScoringRuleInput,
-} from "@/features/scoring/types/scoring.types";
-import { validateCriterion } from "@/features/scoring/utils/scoring-validator";
+} from '@/features/scoring/types/scoring.types';
+import { validateCriterion } from '@/features/scoring/utils/scoring-validator';
 
 function initialValue(criterion: EvaluationCriterion | null): CriterionInput {
   if (!criterion) {
     return {
       categoryCode: undefined,
       criterionTypeCode: undefined,
-      code: "",
-      name: "",
-      description: "",
+      code: '',
+      name: '',
+      description: '',
       maxScore: Number.NaN,
       weight: Number.NaN,
       fallbackScore: Number.NaN,
@@ -98,14 +92,10 @@ function initialValue(criterion: EvaluationCriterion | null): CriterionInput {
     gpaConfig: criterion.gpaConfig
       ? {
           ...criterion.gpaConfig,
-          scale:
-            criterion.gpaConfig.scale ??
-            (criterion.gpaConfig.maximumGpa > 4 ? 10 : 4),
+          scale: criterion.gpaConfig.scale ?? (criterion.gpaConfig.maximumGpa > 4 ? 10 : 4),
         }
       : undefined,
-    creditConfig: criterion.creditConfig
-      ? { ...criterion.creditConfig }
-      : undefined,
+    creditConfig: criterion.creditConfig ? { ...criterion.creditConfig } : undefined,
     professionalTrainingConfig: criterion.professionalTrainingConfig
       ? { ...criterion.professionalTrainingConfig }
       : undefined,
@@ -145,58 +135,46 @@ export function CriterionForm({
   });
   const {
     field: { onChange: setControlledValue, value },
-  } = useController({ control, name: "criterion" });
+  } = useController({ control, name: 'criterion' });
   const [showValidation, setShowValidation] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const catalog = catalogQuery.data ?? [];
-  const selectedCategory = catalog.find(
-    (category) => category.code === value.categoryCode,
-  );
+  const selectedCategory = catalog.find((category) => category.code === value.categoryCode);
   const selectedType = selectedCategory?.criterionTypes.find(
     (criterionType) => criterionType.code === value.criterionTypeCode,
   );
-  const isGpaCriterion = selectedType?.code === "GPA";
-  const isConductScoreCriterion = selectedType?.code === "CONDUCT_SCORE";
-  const isCreditRegulationCriterion =
-    selectedType?.code === "CREDIT_REGULATION";
-  const isProfessionalTrainingCriterion =
-    selectedType?.code === "PROFESSIONAL_TRAINING";
-  const isCompetitionAwardCriterion =
-    selectedType?.code === "COMPETITION_AWARD";
-  const isExtracurricularActivityCriterion =
-    selectedType?.code === "EXTRACURRICULAR_ACTIVITY";
-  const isScientificPublicationCriterion =
-    selectedType?.code === "SCIENTIFIC_PUBLICATION";
-  const isForeignLanguageCriterion =
-    selectedType?.code === "FOREIGN_LANGUAGE_CERTIFICATE";
-  const gpaCalculation = useMemo(
-    () => calculateGpaConfig(value.gpaConfig),
-    [value.gpaConfig],
-  );
+  const isGpaCriterion = selectedType?.code === 'GPA';
+  const isConductScoreCriterion = selectedType?.code === 'CONDUCT_SCORE';
+  const isCreditRegulationCriterion = selectedType?.code === 'CREDIT_REGULATION';
+  const isProfessionalTrainingCriterion = selectedType?.code === 'PROFESSIONAL_TRAINING';
+  const isCompetitionAwardCriterion = selectedType?.code === 'COMPETITION_AWARD';
+  const isExtracurricularActivityCriterion = selectedType?.code === 'EXTRACURRICULAR_ACTIVITY';
+  const isScientificPublicationCriterion = selectedType?.code === 'SCIENTIFIC_PUBLICATION';
+  const isForeignLanguageCriterion = selectedType?.code === 'FOREIGN_LANGUAGE_CERTIFICATE';
+  const gpaCalculation = useMemo(() => calculateGpaConfig(value.gpaConfig), [value.gpaConfig]);
   const criterionForValidation = useMemo(() => {
     if (isCreditRegulationCriterion) {
       const config = value.creditConfig ?? emptyCreditConfig();
       const additionalBonus = config.additionalBonusScore ?? 0;
       const maxScore = Number.isFinite(config.baseBonusScore)
-        ? config.baseBonusScore +
-          (Number.isFinite(additionalBonus) ? additionalBonus : 0)
+        ? config.baseBonusScore + (Number.isFinite(additionalBonus) ? additionalBonus : 0)
         : Number.NaN;
       return { ...value, maxScore, fallbackScore: 0, rules: [] };
     }
     if (isProfessionalTrainingCriterion) {
-      const config =
-        value.professionalTrainingConfig ?? emptyProfessionalTrainingConfig();
+      const config = value.professionalTrainingConfig ?? emptyProfessionalTrainingConfig();
       const additionalBonus = config.additionalBonusScore ?? 0;
       const maxScore = Number.isFinite(config.baseBonusScore)
-        ? config.baseBonusScore +
-          (Number.isFinite(additionalBonus) ? additionalBonus : 0)
+        ? config.baseBonusScore + (Number.isFinite(additionalBonus) ? additionalBonus : 0)
         : Number.NaN;
       return { ...value, maxScore, fallbackScore: 0, rules: [] };
     }
     if (isScientificPublicationCriterion) {
       return withScientificPublicationConfig(value);
     }
-    if (!isGpaCriterion || "error" in gpaCalculation) {return value;}
+    if (!isGpaCriterion || 'error' in gpaCalculation) {
+      return value;
+    }
     return {
       ...value,
       maxScore: gpaCalculation.maximumScore,
@@ -213,48 +191,46 @@ export function CriterionForm({
   ]);
   const issues = useMemo(() => {
     const validationIssues = validateCriterion(criterionForValidation);
-    if (isGpaCriterion && "error" in gpaCalculation) {
+    if (isGpaCriterion && 'error' in gpaCalculation) {
       validationIssues.push({
         ruleIndexes: [],
-        type: "INVALID",
+        type: 'INVALID',
         message: gpaCalculation.error,
       });
     }
     if (isConductScoreCriterion) {
       validateConductScoreConfig(value).forEach((message) => {
-        validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
+        validationIssues.push({ ruleIndexes: [], type: 'INVALID', message });
       });
     }
     if (isCreditRegulationCriterion) {
       validateCreditConfig(value.creditConfig).forEach((message) => {
-        validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
+        validationIssues.push({ ruleIndexes: [], type: 'INVALID', message });
       });
     }
     if (isProfessionalTrainingCriterion) {
-      validateProfessionalTrainingConfig(
-        value.professionalTrainingConfig,
-      ).forEach((message) => {
-        validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
+      validateProfessionalTrainingConfig(value.professionalTrainingConfig).forEach((message) => {
+        validationIssues.push({ ruleIndexes: [], type: 'INVALID', message });
       });
     }
     if (isCompetitionAwardCriterion) {
       validateCompetitionAwardConfig(value).forEach((message) => {
-        validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
+        validationIssues.push({ ruleIndexes: [], type: 'INVALID', message });
       });
     }
     if (isExtracurricularActivityCriterion) {
       validateExtracurricularConfig(value).forEach((message) => {
-        validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
+        validationIssues.push({ ruleIndexes: [], type: 'INVALID', message });
       });
     }
     if (isScientificPublicationCriterion) {
       validateScientificPublicationConfig(value).forEach((message) => {
-        validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
+        validationIssues.push({ ruleIndexes: [], type: 'INVALID', message });
       });
     }
     if (isForeignLanguageCriterion) {
       validateForeignLanguageConfig(value).forEach((message) => {
-        validationIssues.push({ ruleIndexes: [], type: "INVALID", message });
+        validationIssues.push({ ruleIndexes: [], type: 'INVALID', message });
       });
     }
     return validationIssues;
@@ -285,12 +261,8 @@ export function CriterionForm({
     ? new Set(issues.flatMap((issue) => issue.ruleIndexes))
     : new Set<number>();
 
-  function setValue(
-    nextValue: CriterionInput | ((current: CriterionInput) => CriterionInput),
-  ) {
-    setControlledValue(
-      typeof nextValue === "function" ? nextValue(value) : nextValue,
-    );
+  function setValue(nextValue: CriterionInput | ((current: CriterionInput) => CriterionInput)) {
+    setControlledValue(typeof nextValue === 'function' ? nextValue(value) : nextValue);
   }
 
   function selectCategory(categoryCode: string) {
@@ -300,8 +272,8 @@ export function CriterionForm({
       ...current,
       categoryCode: categoryCode || undefined,
       criterionTypeCode: undefined,
-      code: "",
-      name: "",
+      code: '',
+      name: '',
       rules: [],
       gpaConfig: undefined,
       creditConfig: undefined,
@@ -310,10 +282,10 @@ export function CriterionForm({
   }
 
   function selectCriterionType(typeCode: string) {
-    const definition = selectedCategory?.criterionTypes.find(
-      (item) => item.code === typeCode,
-    );
-    if (!definition) {return;}
+    const definition = selectedCategory?.criterionTypes.find((item) => item.code === typeCode);
+    if (!definition) {
+      return;
+    }
     const firstMetric = definition.metrics[0];
     setShowValidation(false);
     setSubmitError(null);
@@ -323,49 +295,44 @@ export function CriterionForm({
       code: definition.code,
       name: definition.label,
       maxScore:
-        definition.code === "GPA" ||
-        definition.code === "CONDUCT_SCORE" ||
-        definition.code === "CREDIT_REGULATION" ||
-        definition.code === "PROFESSIONAL_TRAINING" ||
-        definition.code === "EXTRACURRICULAR_ACTIVITY" ||
-        definition.code === "SCIENTIFIC_PUBLICATION" ||
-        definition.code === "FOREIGN_LANGUAGE_CERTIFICATE"
+        definition.code === 'GPA' ||
+        definition.code === 'CONDUCT_SCORE' ||
+        definition.code === 'CREDIT_REGULATION' ||
+        definition.code === 'PROFESSIONAL_TRAINING' ||
+        definition.code === 'EXTRACURRICULAR_ACTIVITY' ||
+        definition.code === 'SCIENTIFIC_PUBLICATION' ||
+        definition.code === 'FOREIGN_LANGUAGE_CERTIFICATE'
           ? Number.NaN
           : current.maxScore,
       fallbackScore:
-        definition.code === "GPA" ||
-        definition.code === "CONDUCT_SCORE" ||
-        definition.code === "CREDIT_REGULATION" ||
-        definition.code === "PROFESSIONAL_TRAINING" ||
-        definition.code === "EXTRACURRICULAR_ACTIVITY" ||
-        definition.code === "SCIENTIFIC_PUBLICATION" ||
-        definition.code === "FOREIGN_LANGUAGE_CERTIFICATE"
+        definition.code === 'GPA' ||
+        definition.code === 'CONDUCT_SCORE' ||
+        definition.code === 'CREDIT_REGULATION' ||
+        definition.code === 'PROFESSIONAL_TRAINING' ||
+        definition.code === 'EXTRACURRICULAR_ACTIVITY' ||
+        definition.code === 'SCIENTIFIC_PUBLICATION' ||
+        definition.code === 'FOREIGN_LANGUAGE_CERTIFICATE'
           ? 0
           : current.fallbackScore,
-      gpaConfig: definition.code === "GPA" ? emptyGpaConfig() : undefined,
-      creditConfig:
-        definition.code === "CREDIT_REGULATION"
-          ? emptyCreditConfig()
-          : undefined,
+      gpaConfig: definition.code === 'GPA' ? emptyGpaConfig() : undefined,
+      creditConfig: definition.code === 'CREDIT_REGULATION' ? emptyCreditConfig() : undefined,
       professionalTrainingConfig:
-        definition.code === "PROFESSIONAL_TRAINING"
-          ? emptyProfessionalTrainingConfig()
-          : undefined,
+        definition.code === 'PROFESSIONAL_TRAINING' ? emptyProfessionalTrainingConfig() : undefined,
       rules:
-        definition.code === "GPA"
+        definition.code === 'GPA'
           ? []
-          : definition.code === "CONDUCT_SCORE"
-            ? [emptyRule("CONDUCT_SCORE")]
-            : definition.code === "CREDIT_REGULATION" ||
-                definition.code === "PROFESSIONAL_TRAINING" ||
-                definition.code === "COMPETITION_AWARD" ||
-                definition.code === "EXTRACURRICULAR_ACTIVITY" ||
-                definition.code === "SCIENTIFIC_PUBLICATION" ||
-                definition.code === "FOREIGN_LANGUAGE_CERTIFICATE"
+          : definition.code === 'CONDUCT_SCORE'
+            ? [emptyRule('CONDUCT_SCORE')]
+            : definition.code === 'CREDIT_REGULATION' ||
+                definition.code === 'PROFESSIONAL_TRAINING' ||
+                definition.code === 'COMPETITION_AWARD' ||
+                definition.code === 'EXTRACURRICULAR_ACTIVITY' ||
+                definition.code === 'SCIENTIFIC_PUBLICATION' ||
+                definition.code === 'FOREIGN_LANGUAGE_CERTIFICATE'
               ? []
               : [
                   emptyRule(
-                    firstMetric?.code ?? "",
+                    firstMetric?.code ?? '',
                     firstMetric?.defaultRuleType ?? definition.defaultRuleType,
                   ),
                 ],
@@ -382,38 +349,33 @@ export function CriterionForm({
   }
 
   const submit = handleSubmit(async ({ criterion: submittedValue }) => {
-    if (
-      !criterion &&
-      (!submittedValue.categoryCode || !submittedValue.criterionTypeCode)
-    ) {
-      setSubmitError("Vui lòng chọn nhóm tiêu chí và loại tiêu chí.");
+    if (!criterion && (!submittedValue.categoryCode || !submittedValue.criterionTypeCode)) {
+      setSubmitError('Vui lòng chọn nhóm tiêu chí và loại tiêu chí.');
       return;
     }
     if (!submittedValue.name.trim()) {
-      setSubmitError("Vui lòng nhập tên tiêu chí.");
+      setSubmitError('Vui lòng nhập tên tiêu chí.');
       return;
     }
     if (!submittedValue.code.trim()) {
-      setSubmitError(
-        "Chưa có mã tiêu chí hợp lệ. Hãy nhập tên hoặc tạo lại mã.",
-      );
+      setSubmitError('Chưa có mã tiêu chí hợp lệ. Hãy nhập tên hoặc tạo lại mã.');
       return;
     }
     if (
-      submittedValue.criterionTypeCode !== "GPA" &&
-      submittedValue.criterionTypeCode !== "CREDIT_REGULATION" &&
-      submittedValue.criterionTypeCode !== "PROFESSIONAL_TRAINING" &&
-      submittedValue.criterionTypeCode !== "EXTRACURRICULAR_ACTIVITY" &&
-      submittedValue.criterionTypeCode !== "SCIENTIFIC_PUBLICATION" &&
-      submittedValue.criterionTypeCode !== "FOREIGN_LANGUAGE_CERTIFICATE" &&
+      submittedValue.criterionTypeCode !== 'GPA' &&
+      submittedValue.criterionTypeCode !== 'CREDIT_REGULATION' &&
+      submittedValue.criterionTypeCode !== 'PROFESSIONAL_TRAINING' &&
+      submittedValue.criterionTypeCode !== 'EXTRACURRICULAR_ACTIVITY' &&
+      submittedValue.criterionTypeCode !== 'SCIENTIFIC_PUBLICATION' &&
+      submittedValue.criterionTypeCode !== 'FOREIGN_LANGUAGE_CERTIFICATE' &&
       submittedValue.rules.length === 0
     ) {
-      setSubmitError("Vui lòng thêm ít nhất một mức điểm quy đổi.");
+      setSubmitError('Vui lòng thêm ít nhất một mức điểm quy đổi.');
       return;
     }
     if (issues.length) {
       setShowValidation(true);
-      setSubmitError("Hãy xử lý các nội dung cần điều chỉnh trước khi lưu.");
+      setSubmitError('Hãy xử lý các nội dung cần điều chỉnh trước khi lưu.');
       return;
     }
     setSubmitError(null);
@@ -424,9 +386,7 @@ export function CriterionForm({
           code: submittedValue.code.trim(),
           name: submittedValue.name.trim(),
           description: submittedValue.description.trim(),
-          weight: Number.isFinite(submittedValue.weight)
-            ? submittedValue.weight
-            : 1,
+          weight: Number.isFinite(submittedValue.weight) ? submittedValue.weight : 1,
           rules: submittedValue.rules.map((rule) => ({
             ...rule,
             metricCode: rule.metricCode.trim(),
@@ -436,9 +396,7 @@ export function CriterionForm({
         criterion?.id,
       );
     } catch (error) {
-      setSubmitError(
-        error instanceof Error ? error.message : "Không thể lưu tiêu chí.",
-      );
+      setSubmitError(error instanceof Error ? error.message : 'Không thể lưu tiêu chí.');
     }
   });
 
@@ -447,20 +405,20 @@ export function CriterionForm({
       onSubmit={submit}
       className={
         embedded
-          ? "rounded-xl border border-[#c4c6d2] bg-white"
-          : "rounded-xl border border-[#c4c6d2] bg-white shadow-[0_20px_60px_rgba(0,27,61,0.22)]"
+          ? 'rounded-xl border border-[#c4c6d2] bg-white'
+          : 'rounded-xl border border-[#c4c6d2] bg-white shadow-[0_20px_60px_rgba(0,27,61,0.22)]'
       }
     >
       <header
-        className={`flex items-start justify-between gap-4 rounded-t-xl border-b border-[#e0e3e6] bg-white px-5 py-4 ${embedded ? "" : "sticky top-0 z-10"}`}
+        className={`flex items-start justify-between gap-4 rounded-t-xl border-b border-[#e0e3e6] bg-white px-5 py-4 ${embedded ? '' : 'sticky top-0 z-10'}`}
       >
         <div>
           <h2 className="text-lg font-semibold">
-            {criterion ? "Chỉnh sửa tiêu chí" : "Thêm tiêu chí đánh giá"}
+            {criterion ? 'Chỉnh sửa tiêu chí' : 'Thêm tiêu chí đánh giá'}
           </h2>
           <p className="mt-1 text-[13px] text-[#434651]">
-            Khai báo dữ liệu đầu vào và các mức điểm. Hệ thống sẽ kiểm tra
-            khoảng trống, chồng lấn và giá trị trùng.
+            Khai báo dữ liệu đầu vào và các mức điểm. Hệ thống sẽ kiểm tra khoảng trống, chồng lấn
+            và giá trị trùng.
           </p>
         </div>
         <button
@@ -477,8 +435,7 @@ export function CriterionForm({
         <HierarchyTrail
           categoryLabel={selectedCategory?.label}
           criterionLabel={
-            selectedType?.label ??
-            (criterion?.criterionTypeCode ? criterion.name : undefined)
+            selectedType?.label ?? (criterion?.criterionTypeCode ? criterion.name : undefined)
           }
         />
 
@@ -488,19 +445,16 @@ export function CriterionForm({
               1. Chọn nhóm và loại tiêu chí
             </h3>
             <p className="mt-1 text-[13px] text-[#62656f]">
-              Tên và mã tiêu chí được quản lý bởi hệ thống để dữ liệu luôn nhất
-              quán.
+              Tên và mã tiêu chí được quản lý bởi hệ thống để dữ liệu luôn nhất quán.
             </p>
           </div>
 
           {criterion && !criterion.criterionTypeCode ? (
             <div className="mt-4 rounded-lg border border-[#e7c76b] bg-[#fff9e8] p-4">
-              <p className="text-sm font-semibold text-[#604600]">
-                Tiêu chí dữ liệu cũ
-              </p>
+              <p className="text-sm font-semibold text-[#604600]">Tiêu chí dữ liệu cũ</p>
               <p className="mt-1 text-[13px] text-[#66572d]">
-                {criterion.name} chưa được liên kết với danh mục hệ thống. Bạn
-                vẫn có thể chỉnh sửa quy định hiện có.
+                {criterion.name} chưa được liên kết với danh mục hệ thống. Bạn vẫn có thể chỉnh sửa
+                quy định hiện có.
               </p>
             </div>
           ) : (
@@ -518,7 +472,7 @@ export function CriterionForm({
                 ) : (
                   <select
                     autoFocus={!criterion}
-                    value={value.categoryCode ?? ""}
+                    value={value.categoryCode ?? ''}
                     onChange={(event) => selectCategory(event.target.value)}
                     disabled={Boolean(criterion)}
                     className={fieldClass}
@@ -538,12 +492,12 @@ export function CriterionForm({
                 explanation="Loại tiêu chí xác định dữ liệu đầu vào và các cách quy đổi điểm hợp lệ."
                 helper={
                   selectedCategory
-                    ? "Chỉ hiển thị các loại thuộc nhóm đã chọn."
-                    : "Vui lòng chọn nhóm tiêu chí trước."
+                    ? 'Chỉ hiển thị các loại thuộc nhóm đã chọn.'
+                    : 'Vui lòng chọn nhóm tiêu chí trước.'
                 }
               >
                 <select
-                  value={value.criterionTypeCode ?? ""}
+                  value={value.criterionTypeCode ?? ''}
                   onChange={(event) => selectCriterionType(event.target.value)}
                   disabled={Boolean(criterion) || !selectedCategory}
                   className={fieldClass}
@@ -556,9 +510,7 @@ export function CriterionForm({
                       disabled={usedTypeCodes.has(criterionType.code)}
                     >
                       {criterionType.label}
-                      {usedTypeCodes.has(criterionType.code)
-                        ? " — Đã thêm"
-                        : ""}
+                      {usedTypeCodes.has(criterionType.code) ? ' — Đã thêm' : ''}
                     </option>
                   ))}
                 </select>
@@ -580,9 +532,7 @@ export function CriterionForm({
               >
                 <textarea
                   value={value.description}
-                  onChange={(event) =>
-                    setValue({ ...value, description: event.target.value })
-                  }
+                  onChange={(event) => setValue({ ...value, description: event.target.value })}
                   rows={2}
                   placeholder="Ghi chú phạm vi, giới hạn hoặc quy định áp dụng cho bộ tiêu chí này"
                   className={`${fieldClass} h-auto py-2`}
@@ -592,9 +542,7 @@ export function CriterionForm({
                 <input
                   type="checkbox"
                   checked={value.isMandatory ?? false}
-                  onChange={(event) =>
-                    setValue({ ...value, isMandatory: event.target.checked })
-                  }
+                  onChange={(event) => setValue({ ...value, isMandatory: event.target.checked })}
                   className="mt-0.5 size-4 rounded border-[#747782] text-[#002b6b] focus:ring-[#395ca5]"
                 />
                 <span>
@@ -602,8 +550,8 @@ export function CriterionForm({
                     Tiêu chí bắt buộc
                   </span>
                   <span className="mt-1 block text-[13px] leading-[18px] text-[#62656f]">
-                    Sinh viên không đáp ứng điều kiện của tiêu chí này sẽ trượt
-                    và không tiếp tục được đánh giá ở các tiêu chí sau.
+                    Sinh viên không đáp ứng điều kiện của tiêu chí này sẽ trượt và không tiếp tục
+                    được đánh giá ở các tiêu chí sau.
                   </span>
                 </span>
               </label>
@@ -612,32 +560,19 @@ export function CriterionForm({
         </section>
 
         {isGpaCriterion ? (
-          <GpaConfiguration
-            calculation={gpaCalculation}
-            value={value}
-            onChange={setValue}
-          />
+          <GpaConfiguration calculation={gpaCalculation} value={value} onChange={setValue} />
         ) : isConductScoreCriterion ? (
           <ConductScoreConfiguration value={value} onChange={setValue} />
         ) : isCreditRegulationCriterion ? (
           <CreditRegulationConfiguration value={value} onChange={setValue} />
         ) : isProfessionalTrainingCriterion ? (
-          <ProfessionalDevelopmentConfiguration
-            value={value}
-            onChange={setValue}
-          />
+          <ProfessionalDevelopmentConfiguration value={value} onChange={setValue} />
         ) : isCompetitionAwardCriterion ? (
           <CompetitionAwardConfiguration value={value} onChange={setValue} />
         ) : isExtracurricularActivityCriterion ? (
-          <ExtracurricularActivityConfiguration
-            value={value}
-            onChange={setValue}
-          />
+          <ExtracurricularActivityConfiguration value={value} onChange={setValue} />
         ) : isScientificPublicationCriterion ? (
-          <ScientificPublicationConfiguration
-            value={value}
-            onChange={setValue}
-          />
+          <ScientificPublicationConfiguration value={value} onChange={setValue} />
         ) : isForeignLanguageCriterion ? (
           <ForeignLanguageConfiguration value={value} onChange={setValue} />
         ) : selectedType || (criterion && !criterion.criterionTypeCode) ? (
@@ -650,8 +585,7 @@ export function CriterionForm({
                 2. Quy định chi tiết
               </h3>
               <p className="mt-1 text-[13px] text-[#62656f]">
-                Thiết lập giới hạn và phương pháp tổng hợp cho loại tiêu chí đã
-                chọn.
+                Thiết lập giới hạn và phương pháp tổng hợp cho loại tiêu chí đã chọn.
               </p>
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -677,9 +611,7 @@ export function CriterionForm({
               >
                 <NumberInput
                   value={value.fallbackScore}
-                  onChange={(fallbackScore) =>
-                    setValue({ ...value, fallbackScore })
-                  }
+                  onChange={(fallbackScore) => setValue({ ...value, fallbackScore })}
                   placeholder="Ví dụ: 0"
                 />
               </Field>
@@ -706,8 +638,7 @@ export function CriterionForm({
                   Quy tắc quy đổi
                 </h3>
                 <p className="mt-1 text-[13px] text-[#62656f]">
-                  Mỗi quy tắc xác định một giá trị hoặc khoảng dữ liệu và số
-                  điểm tương ứng.
+                  Mỗi quy tắc xác định một giá trị hoặc khoảng dữ liệu và số điểm tương ứng.
                 </p>
               </div>
               <Button
@@ -715,9 +646,7 @@ export function CriterionForm({
                 variant="outline"
                 onClick={() => {
                   const lastMetricCode =
-                    value.rules.at(-1)?.metricCode ??
-                    selectedType?.metrics[0]?.code ??
-                    "";
+                    value.rules.at(-1)?.metricCode ?? selectedType?.metrics[0]?.code ?? '';
                   const metricDefinition = selectedType?.metrics.find(
                     (metric) => metric.code === lastMetricCode,
                   );
@@ -727,8 +656,7 @@ export function CriterionForm({
                       ...value.rules,
                       emptyRule(
                         lastMetricCode,
-                        metricDefinition?.defaultRuleType ??
-                          selectedType?.defaultRuleType,
+                        metricDefinition?.defaultRuleType ?? selectedType?.defaultRuleType,
                       ),
                     ],
                   });
@@ -751,9 +679,7 @@ export function CriterionForm({
                   onDelete={() =>
                     setValue({
                       ...value,
-                      rules: value.rules.filter(
-                        (_, ruleIndex) => ruleIndex !== index,
-                      ),
+                      rules: value.rules.filter((_, ruleIndex) => ruleIndex !== index),
                     })
                   }
                 />
@@ -766,8 +692,7 @@ export function CriterionForm({
                 className="mt-4 rounded-lg border border-[#ffb4ab] bg-[#fff8f7] p-3 text-[13px] text-[#93000a]"
               >
                 <p className="flex items-center gap-2 font-semibold">
-                  <AlertCircle aria-hidden="true" className="size-4" /> Cần điều
-                  chỉnh
+                  <AlertCircle aria-hidden="true" className="size-4" /> Cần điều chỉnh
                 </p>
                 <ul className="mt-2 list-disc space-y-1 pl-5">
                   {issues.map((issue, index) => (
@@ -804,8 +729,7 @@ export function CriterionForm({
             className="rounded-lg border border-[#ffb4ab] bg-[#fff8f7] p-3 text-[13px] text-[#93000a]"
           >
             <p className="flex items-center gap-2 font-semibold">
-              <AlertCircle aria-hidden="true" className="size-4" /> Cần điều
-              chỉnh
+              <AlertCircle aria-hidden="true" className="size-4" /> Cần điều chỉnh
             </p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               {issues.map((issue, index) => (
@@ -825,12 +749,7 @@ export function CriterionForm({
           ) : null}
         </div>
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onCancel}
-            className="h-10 px-4"
-          >
+          <Button type="button" variant="outline" onClick={onCancel} className="h-10 px-4">
             Hủy
           </Button>
           <Button
@@ -843,7 +762,7 @@ export function CriterionForm({
             ) : (
               <Save aria-hidden="true" />
             )}
-            {isSaving ? "Đang lưu..." : "Lưu tiêu chí"}
+            {isSaving ? 'Đang lưu...' : 'Lưu tiêu chí'}
           </Button>
         </div>
       </footer>
@@ -859,10 +778,10 @@ function HierarchyTrail({
   criterionLabel?: string;
 }) {
   const items = [
-    categoryLabel ?? "Nhóm tiêu chí",
-    criterionLabel ?? "Loại tiêu chí",
-    "Quy định chi tiết",
-    "Điểm quy đổi",
+    categoryLabel ?? 'Nhóm tiêu chí',
+    criterionLabel ?? 'Loại tiêu chí',
+    'Quy định chi tiết',
+    'Điểm quy đổi',
   ];
   return (
     <nav
@@ -874,20 +793,15 @@ function HierarchyTrail({
           <li key={item} className="flex items-center gap-1">
             <span
               className={
-                index < 2 &&
-                ((index === 0 && categoryLabel) ||
-                  (index === 1 && criterionLabel))
-                  ? "text-[#002b6b]"
-                  : ""
+                index < 2 && ((index === 0 && categoryLabel) || (index === 1 && criterionLabel))
+                  ? 'text-[#002b6b]'
+                  : ''
               }
             >
               {item}
             </span>
             {index < items.length - 1 ? (
-              <ChevronRight
-                aria-hidden="true"
-                className="size-3.5 text-[#9a9da7]"
-              />
+              <ChevronRight aria-hidden="true" className="size-3.5 text-[#9a9da7]" />
             ) : null}
           </li>
         ))}

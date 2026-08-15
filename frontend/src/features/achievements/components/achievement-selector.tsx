@@ -1,11 +1,11 @@
-"use client";
+'use client';
 
-import { Check, FileText, LockKeyhole } from "lucide-react";
+import { Check, FileText, LockKeyhole } from 'lucide-react';
 
 import type {
   ActiveCycleCriterion,
   StudentAchievement,
-} from "@/features/achievements/types/achievement.types";
+} from '@/features/achievements/types/achievement.types';
 
 export function AchievementSelector({
   achievements,
@@ -33,17 +33,15 @@ export function AchievementSelector({
             <span
               className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                 criterion.isMandatory
-                  ? "bg-[#ffdad6] text-[#93000a]"
-                  : "bg-[#e0e3e6] text-[#434651]"
+                  ? 'bg-[#ffdad6] text-[#93000a]'
+                  : 'bg-[#e0e3e6] text-[#434651]'
               }`}
             >
-              {criterion.isMandatory ? "Bắt buộc" : "Tự chọn"}
+              {criterion.isMandatory ? 'Bắt buộc' : 'Tự chọn'}
             </span>
           </div>
           <p className="mt-1 text-[13px] text-[#434651]">{criterion.condition}</p>
-          <p className="mt-1 text-xs text-[#747782]">
-            Minh chứng: {criterion.evidence}
-          </p>
+          <p className="mt-1 text-xs text-[#747782]">Minh chứng: {criterion.evidence}</p>
         </div>
         <span className="shrink-0 text-xs font-semibold text-[#395ca5]">
           {selectedIds.length} đã chọn
@@ -57,8 +55,8 @@ export function AchievementSelector({
         </div>
       ) : achievements.length === 0 ? (
         <p className="mt-3 rounded-lg bg-[#fff3e0] p-3 text-[13px] text-[#8a4b00]">
-          Kho thành tích chưa có dữ liệu phù hợp. Hãy khai báo và tải minh chứng ở
-          phần Kho thành tích bên dưới.
+          Kho thành tích chưa có dữ liệu phù hợp. Hãy khai báo và tải minh chứng ở phần Kho thành
+          tích bên dưới.
         </p>
       ) : (
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -69,8 +67,8 @@ export function AchievementSelector({
                 key={achievement.id}
                 className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition ${
                   selected
-                    ? "border-[#395ca5] bg-[#f0f4ff]"
-                    : "border-[#e0e3e6] hover:border-[#91b1ff]"
+                    ? 'border-[#395ca5] bg-[#f0f4ff]'
+                    : 'border-[#e0e3e6] hover:border-[#91b1ff]'
                 }`}
               >
                 <input
@@ -85,14 +83,9 @@ export function AchievementSelector({
                   }
                   className="mt-1 size-4 accent-[#002b6b]"
                 />
-                <FileText
-                  aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-[#395ca5]"
-                />
+                <FileText aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#395ca5]" />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">
-                    {achievement.title}
-                  </span>
+                  <span className="block truncate text-sm font-semibold">{achievement.title}</span>
                   <span className="mt-0.5 block text-xs text-[#747782]">
                     {achievement.achievementType.name} · {achievement.evidence.length} tệp
                   </span>

@@ -1,3 +1,5 @@
-import { FinalResultsView } from "@/features/final-results/components/final-results-view";
+import { FinalResultsView } from '@/features/final-results/components/final-results-view';
 
-export default function FinalResultsPage() { return <FinalResultsView />; }
+export default function FinalResultsPage() {
+  return <FinalResultsView />;
+}

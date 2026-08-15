@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
+
 import { v7 as uuidv7 } from 'uuid';
 
 @Schema({ collection: 'evaluation_cycles', timestamps: true, versionKey: false })

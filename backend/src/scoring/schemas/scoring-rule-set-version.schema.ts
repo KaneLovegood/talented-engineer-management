@@ -29,5 +29,7 @@ export class ScoringRuleSetVersionEntity {
 }
 
 export type ScoringRuleSetVersionDocument = HydratedDocument<ScoringRuleSetVersionEntity>;
-export const ScoringRuleSetVersionSchema = SchemaFactory.createForClass(ScoringRuleSetVersionEntity);
+export const ScoringRuleSetVersionSchema = SchemaFactory.createForClass(
+  ScoringRuleSetVersionEntity,
+);
 ScoringRuleSetVersionSchema.index({ scoringRuleSetId: 1, versionNumber: 1 }, { unique: true });

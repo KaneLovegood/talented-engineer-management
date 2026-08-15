@@ -1,11 +1,8 @@
-"use client";
+'use client';
 
-import { type ExternalToast,toast } from "sonner";
+import { type ExternalToast, toast } from 'sonner';
 
-import {
-  type ApiErrorMessageOptions,
-  getApiErrorMessage,
-} from "@/lib/api-error";
+import { type ApiErrorMessageOptions, getApiErrorMessage } from '@/lib/api-error';
 
 const DEFAULT_DURATION = 4_500;
 
@@ -42,8 +39,8 @@ export function notifyApiError(
 ): string | number {
   const { id, ...messageOptions } = options;
 
-  if (process.env.NODE_ENV !== "production") {
-    console.error("API operation failed", error);
+  if (process.env.NODE_ENV !== 'production') {
+    console.error('API operation failed', error);
   }
 
   return notification.error(getApiErrorMessage(error, messageOptions), { id });

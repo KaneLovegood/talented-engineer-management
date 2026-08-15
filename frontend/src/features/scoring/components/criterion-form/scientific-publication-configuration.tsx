@@ -9,18 +9,15 @@ import {
   Sparkles,
   Trash2,
   UserCheck,
-} from "lucide-react";
-import { useId, useState } from "react";
+} from 'lucide-react';
+import { useId, useState } from 'react';
 
-import type {
-  CriterionInput,
-  ScoringRuleInput,
-} from "@/features/scoring/types/scoring.types";
+import type { CriterionInput, ScoringRuleInput } from '@/features/scoring/types/scoring.types';
 
-import { fieldClass,NumberInput, WeightField } from "./criterion-form-fields";
+import { fieldClass, NumberInput, WeightField } from './criterion-form-fields';
 
-const BASE_SCORE_METRIC = "PUBLICATION_TYPE_STATUS";
-const AUTHOR_ROLE_METRIC = "AUTHOR_ROLE";
+const BASE_SCORE_METRIC = 'PUBLICATION_TYPE_STATUS';
+const AUTHOR_ROLE_METRIC = 'AUTHOR_ROLE';
 
 export interface BaseScoreRow {
   publicationType: string;
@@ -34,70 +31,103 @@ export interface AuthorRoleRow {
 }
 
 export const DEFAULT_BASE_PRESETS: BaseScoreRow[] = [
-  { publicationType: "Tạp chí Quốc tế uy tín (ISI/Scopus Q1)", publicationStatus: "Đã xuất bản (Published)", score: 10 },
-  { publicationType: "Tạp chí Quốc tế uy tín (ISI/Scopus Q2)", publicationStatus: "Đã xuất bản (Published)", score: 8 },
-  { publicationType: "Tạp chí Quốc tế uy tín (ISI/Scopus Q3/Q4)", publicationStatus: "Đã xuất bản (Published)", score: 6 },
-  { publicationType: "Tạp chí Quốc tế khác", publicationStatus: "Đã xuất bản (Published)", score: 5 },
-  { publicationType: "Tạp chí Trong nước (HĐGSCD)", publicationStatus: "Đã xuất bản (Published)", score: 4 },
-  { publicationType: "Hội thảo Quốc tế (Scopus/IEEE)", publicationStatus: "Đã xuất bản (Published)", score: 4 },
-  { publicationType: "Hội thảo Quốc gia / Chuyên ngành", publicationStatus: "Đã xuất bản (Published)", score: 2 },
+  {
+    publicationType: 'Tạp chí Quốc tế uy tín (ISI/Scopus Q1)',
+    publicationStatus: 'Đã xuất bản (Published)',
+    score: 10,
+  },
+  {
+    publicationType: 'Tạp chí Quốc tế uy tín (ISI/Scopus Q2)',
+    publicationStatus: 'Đã xuất bản (Published)',
+    score: 8,
+  },
+  {
+    publicationType: 'Tạp chí Quốc tế uy tín (ISI/Scopus Q3/Q4)',
+    publicationStatus: 'Đã xuất bản (Published)',
+    score: 6,
+  },
+  {
+    publicationType: 'Tạp chí Quốc tế khác',
+    publicationStatus: 'Đã xuất bản (Published)',
+    score: 5,
+  },
+  {
+    publicationType: 'Tạp chí Trong nước (HĐGSCD)',
+    publicationStatus: 'Đã xuất bản (Published)',
+    score: 4,
+  },
+  {
+    publicationType: 'Hội thảo Quốc tế (Scopus/IEEE)',
+    publicationStatus: 'Đã xuất bản (Published)',
+    score: 4,
+  },
+  {
+    publicationType: 'Hội thảo Quốc gia / Chuyên ngành',
+    publicationStatus: 'Đã xuất bản (Published)',
+    score: 2,
+  },
 ];
 
 export const DEFAULT_AUTHOR_ROLE_PRESETS: AuthorRoleRow[] = [
-  { authorRole: "Tác giả chính (First Author)", score: 2 },
-  { authorRole: "Tác giả liên hệ (Corresponding Author)", score: 2 },
-  { authorRole: "Đồng tác giả (Co-Author)", score: 1 },
-  { authorRole: "Thành viên nhóm nghiên cứu", score: 0.5 },
+  { authorRole: 'Tác giả chính (First Author)', score: 2 },
+  { authorRole: 'Tác giả liên hệ (Corresponding Author)', score: 2 },
+  { authorRole: 'Đồng tác giả (Co-Author)', score: 1 },
+  { authorRole: 'Thành viên nhóm nghiên cứu', score: 0.5 },
 ];
 
 export const PUBLICATION_TYPE_SUGGESTIONS = [
-  "Tạp chí ISI/Scopus (Q1)",
-  "Tạp chí ISI/Scopus (Q2)",
-  "Tạp chí ISI/Scopus (Q3/Q4)",
-  "Tạp chí Quốc tế khác",
-  "Tạp chí Trong nước (HĐGSCD)",
-  "Hội thảo Quốc tế (Scopus/IEEE)",
-  "Hội thảo Quốc gia",
+  'Tạp chí ISI/Scopus (Q1)',
+  'Tạp chí ISI/Scopus (Q2)',
+  'Tạp chí ISI/Scopus (Q3/Q4)',
+  'Tạp chí Quốc tế khác',
+  'Tạp chí Trong nước (HĐGSCD)',
+  'Hội thảo Quốc tế (Scopus/IEEE)',
+  'Hội thảo Quốc gia',
 ];
 
 export const PUBLICATION_STATUS_SUGGESTIONS = [
-  "Đã xuất bản (Published)",
-  "Đã nhận đăng (Accepted)",
+  'Đã xuất bản (Published)',
+  'Đã nhận đăng (Accepted)',
 ];
 
 export const AUTHOR_ROLE_SUGGESTIONS = [
-  "Tác giả chính (First Author)",
-  "Tác giả liên hệ (Corresponding Author)",
-  "Đồng tác giả (Co-Author)",
-  "Thành viên nhóm nghiên cứu",
+  'Tác giả chính (First Author)',
+  'Tác giả liên hệ (Corresponding Author)',
+  'Đồng tác giả (Co-Author)',
+  'Thành viên nhóm nghiên cứu',
 ];
 
 function encodePublicationCondition(publicationType: string, publicationStatus: string): string {
   return JSON.stringify([publicationType, publicationStatus]);
 }
 
-function decodePublicationCondition(value?: string): Pick<BaseScoreRow, "publicationType" | "publicationStatus"> {
+function decodePublicationCondition(
+  value?: string,
+): Pick<BaseScoreRow, 'publicationType' | 'publicationStatus'> {
   try {
-    const parsed = JSON.parse(value ?? "");
-    if (Array.isArray(parsed) && typeof parsed[0] === "string" && typeof parsed[1] === "string") {
+    const parsed = JSON.parse(value ?? '');
+    if (Array.isArray(parsed) && typeof parsed[0] === 'string' && typeof parsed[1] === 'string') {
       return { publicationType: parsed[0], publicationStatus: parsed[1] };
     }
   } catch {
     // Legacy rules are intentionally not interpreted as a type/status pair.
   }
-  return { publicationType: "", publicationStatus: "" };
+  return { publicationType: '', publicationStatus: '' };
 }
 
 export function getPublicationBaseRows(rules: ScoringRuleInput[]): BaseScoreRow[] {
   return rules
     .filter((rule) => rule.metricCode === BASE_SCORE_METRIC)
-    .map((rule) => ({ ...decodePublicationCondition(rule.categoryValue), score: rule.convertedScore }));
+    .map((rule) => ({
+      ...decodePublicationCondition(rule.categoryValue),
+      score: rule.convertedScore,
+    }));
 }
 
 export function getPublicationAuthorRoleRows(rules: ScoringRuleInput[]): AuthorRoleRow[] {
   return rules
     .filter((rule) => rule.metricCode === AUTHOR_ROLE_METRIC)
-    .map((rule) => ({ authorRole: rule.categoryValue ?? "", score: rule.convertedScore }));
+    .map((rule) => ({ authorRole: rule.categoryValue ?? '', score: rule.convertedScore }));
 }
 
 export function withScientificPublicationConfig(
@@ -106,19 +136,25 @@ export function withScientificPublicationConfig(
   authorRoleRows = getPublicationAuthorRoleRows(value.rules),
 ): CriterionInput {
   const baseRules: ScoringRuleInput[] = baseRows.map((row) => ({
-    ruleType: "CATEGORY_MATCH",
+    ruleType: 'CATEGORY_MATCH',
     metricCode: BASE_SCORE_METRIC,
     categoryValue: encodePublicationCondition(row.publicationType, row.publicationStatus),
     convertedScore: row.score,
   }));
   const authorRoleRules: ScoringRuleInput[] = authorRoleRows.map((row) => ({
-    ruleType: "CATEGORY_MATCH",
+    ruleType: 'CATEGORY_MATCH',
     metricCode: AUTHOR_ROLE_METRIC,
     categoryValue: row.authorRole,
     convertedScore: row.score,
   }));
-  const maximumBaseScore = Math.max(0, ...baseRows.map((row) => Number.isFinite(row.score) ? row.score : 0));
-  const maximumAuthorRoleScore = Math.max(0, ...authorRoleRows.map((row) => Number.isFinite(row.score) ? row.score : 0));
+  const maximumBaseScore = Math.max(
+    0,
+    ...baseRows.map((row) => (Number.isFinite(row.score) ? row.score : 0)),
+  );
+  const maximumAuthorRoleScore = Math.max(
+    0,
+    ...authorRoleRows.map((row) => (Number.isFinite(row.score) ? row.score : 0)),
+  );
 
   return {
     ...value,
@@ -135,8 +171,12 @@ export function validateScientificPublicationConfig(value: CriterionInput): stri
   const issues: string[] = [];
   const baseRows = getPublicationBaseRows(value.rules);
   const authorRoleRows = getPublicationAuthorRoleRows(value.rules);
-  if (!baseRows.length) {issues.push("Vui lòng thêm ít nhất một mức điểm theo loại và trạng thái công bố.");}
-  if (!authorRoleRows.length) {issues.push("Vui lòng thêm ít nhất một mức điểm cộng theo vai trò tác giả.");}
+  if (!baseRows.length) {
+    issues.push('Vui lòng thêm ít nhất một mức điểm theo loại và trạng thái công bố.');
+  }
+  if (!authorRoleRows.length) {
+    issues.push('Vui lòng thêm ít nhất một mức điểm cộng theo vai trò tác giả.');
+  }
 
   const baseKeys = new Set<string>();
   baseRows.forEach((row, index) => {
@@ -146,19 +186,25 @@ export function validateScientificPublicationConfig(value: CriterionInput): stri
     if (!Number.isFinite(row.score) || row.score < 0) {
       issues.push(`Điểm cơ bản ở mức công bố ${index + 1} phải là số không âm.`);
     }
-    const key = `${row.publicationType.trim().toLocaleUpperCase("vi")}::${row.publicationStatus.trim().toLocaleUpperCase("vi")}`;
-    if (baseKeys.has(key)) {issues.push(`Mức công bố ${index + 1} bị trùng loại và trạng thái với một mức đã có.`);}
+    const key = `${row.publicationType.trim().toLocaleUpperCase('vi')}::${row.publicationStatus.trim().toLocaleUpperCase('vi')}`;
+    if (baseKeys.has(key)) {
+      issues.push(`Mức công bố ${index + 1} bị trùng loại và trạng thái với một mức đã có.`);
+    }
     baseKeys.add(key);
   });
 
   const roleKeys = new Set<string>();
   authorRoleRows.forEach((row, index) => {
-    if (!row.authorRole.trim()) {issues.push(`Mức vai trò tác giả ${index + 1} phải có tên vai trò.`);}
+    if (!row.authorRole.trim()) {
+      issues.push(`Mức vai trò tác giả ${index + 1} phải có tên vai trò.`);
+    }
     if (!Number.isFinite(row.score) || row.score < 0) {
       issues.push(`Điểm cộng ở mức vai trò tác giả ${index + 1} phải là số không âm.`);
     }
-    const key = row.authorRole.trim().toLocaleUpperCase("vi");
-    if (roleKeys.has(key)) {issues.push(`Vai trò tác giả ở dòng ${index + 1} bị trùng.`);}
+    const key = row.authorRole.trim().toLocaleUpperCase('vi');
+    if (roleKeys.has(key)) {
+      issues.push(`Vai trò tác giả ở dòng ${index + 1} bị trùng.`);
+    }
     roleKeys.add(key);
   });
   return issues;
@@ -178,8 +224,14 @@ export function ScientificPublicationConfiguration({
   const baseRows = getPublicationBaseRows(value.rules);
   const authorRoleRows = getPublicationAuthorRoleRows(value.rules);
 
-  const maxBase = Math.max(0, ...baseRows.map((row) => (Number.isFinite(row.score) ? row.score : 0)));
-  const maxAuthorRole = Math.max(0, ...authorRoleRows.map((row) => (Number.isFinite(row.score) ? row.score : 0)));
+  const maxBase = Math.max(
+    0,
+    ...baseRows.map((row) => (Number.isFinite(row.score) ? row.score : 0)),
+  );
+  const maxAuthorRole = Math.max(
+    0,
+    ...authorRoleRows.map((row) => (Number.isFinite(row.score) ? row.score : 0)),
+  );
   const totalMaxScore = maxBase + maxAuthorRole;
 
   // Simulator State
@@ -193,7 +245,9 @@ export function ScientificPublicationConfiguration({
     onChange(withScientificPublicationConfig(value, baseRows, nextRows));
 
   const loadStandardPresets = () => {
-    onChange(withScientificPublicationConfig(value, DEFAULT_BASE_PRESETS, DEFAULT_AUTHOR_ROLE_PRESETS));
+    onChange(
+      withScientificPublicationConfig(value, DEFAULT_BASE_PRESETS, DEFAULT_AUTHOR_ROLE_PRESETS),
+    );
   };
 
   // Find duplicate keys for visual feedback
@@ -201,7 +255,7 @@ export function ScientificPublicationConfiguration({
   const baseSeenKeys = new Map<string, number>();
   baseRows.forEach((row, idx) => {
     const key = `${row.publicationType.trim().toUpperCase()}::${row.publicationStatus.trim().toUpperCase()}`;
-    if (key !== "::") {
+    if (key !== '::') {
       if (baseSeenKeys.has(key)) {
         baseDuplicateIndices.add(idx);
         baseDuplicateIndices.add(baseSeenKeys.get(key)!);
@@ -215,7 +269,7 @@ export function ScientificPublicationConfiguration({
   const roleSeenKeys = new Map<string, number>();
   authorRoleRows.forEach((row, idx) => {
     const key = row.authorRole.trim().toUpperCase();
-    if (key !== "") {
+    if (key !== '') {
       if (roleSeenKeys.has(key)) {
         roleDuplicateIndices.add(idx);
         roleDuplicateIndices.add(roleSeenKeys.get(key)!);
@@ -235,7 +289,10 @@ export function ScientificPublicationConfiguration({
   const simFinalWeighted = simTotal * weight;
 
   return (
-    <section aria-labelledby="scientific-publication-config-title" className="space-y-6 border-t border-[#e0e3e6] pt-6">
+    <section
+      aria-labelledby="scientific-publication-config-title"
+      className="space-y-6 border-t border-[#e0e3e6] pt-6"
+    >
       {/* HTML Datalists for Autocomplete */}
       <datalist id={pubListId}>
         {PUBLICATION_TYPE_SUGGESTIONS.map((item) => (
@@ -261,13 +318,20 @@ export function ScientificPublicationConfiguration({
               <span className="grid size-8 place-items-center rounded-lg bg-[#002b6b] text-white shadow-sm">
                 <FileText className="size-4.5" />
               </span>
-              <h3 id="scientific-publication-config-title" className="text-lg font-bold text-[#002b6b]">
+              <h3
+                id="scientific-publication-config-title"
+                className="text-lg font-bold text-[#002b6b]"
+              >
                 2. Cấu hình điểm bài báo khoa học
               </h3>
             </div>
             <p className="pl-10 text-xs leading-relaxed text-[#52596c]">
-              Điểm của một bài báo = <span className="font-semibold text-[#002b6b]">Điểm cơ bản theo loại & trạng thái</span> +{" "}
-              <span className="font-semibold text-[#002b6b]">Điểm cộng theo vai trò tác giả</span>.
+              Điểm của một bài báo ={' '}
+              <span className="font-semibold text-[#002b6b]">
+                Điểm cơ bản theo loại & trạng thái
+              </span>{' '}
+              + <span className="font-semibold text-[#002b6b]">Điểm cộng theo vai trò tác giả</span>
+              .
             </p>
           </div>
 
@@ -287,7 +351,9 @@ export function ScientificPublicationConfiguration({
         <Info className="mt-0.5 size-4.5 shrink-0 text-[#002b6b]" />
         <div className="leading-relaxed">
           <span className="font-semibold">Điều kiện công nhận minh chứng: </span>
-          Chỉ minh chứng đã được duyệt, xác định rõ loại công bố, trạng thái công bố và có tên sinh viên trong danh sách tác giả mới được tính điểm. Các trường hợp không thỏa điều kiện nhận <span className="font-bold text-[#93000a]">0 điểm</span>.
+          Chỉ minh chứng đã được duyệt, xác định rõ loại công bố, trạng thái công bố và có tên sinh
+          viên trong danh sách tác giả mới được tính điểm. Các trường hợp không thỏa điều kiện nhận{' '}
+          <span className="font-bold text-[#93000a]">0 điểm</span>.
         </div>
       </div>
 
@@ -296,14 +362,32 @@ export function ScientificPublicationConfiguration({
         title="A. Điểm cơ bản theo loại công bố và trạng thái"
         description="Mỗi hàng định nghĩa điểm cơ bản cho một tổ hợp độc lập giữa loại bài báo và trạng thái công bố."
         icon={Layers}
-        columns={["Loại công bố", "Trạng thái công bố", "Điểm cơ bản"]}
+        columns={['Loại công bố', 'Trạng thái công bố', 'Điểm cơ bản']}
         count={baseRows.length}
-        onAdd={() => updateBaseRows([...baseRows, { publicationType: "", publicationStatus: "Đã xuất bản (Published)", score: Number.NaN }])}
+        onAdd={() =>
+          updateBaseRows([
+            ...baseRows,
+            {
+              publicationType: '',
+              publicationStatus: 'Đã xuất bản (Published)',
+              score: Number.NaN,
+            },
+          ])
+        }
       >
         {baseRows.length === 0 ? (
           <EmptyTableState
             message="Chưa có quy tắc điểm cơ bản nào."
-            onAdd={() => updateBaseRows([...baseRows, { publicationType: "Tạp chí Quốc tế (Q1)", publicationStatus: "Đã xuất bản (Published)", score: 10 }])}
+            onAdd={() =>
+              updateBaseRows([
+                ...baseRows,
+                {
+                  publicationType: 'Tạp chí Quốc tế (Q1)',
+                  publicationStatus: 'Đã xuất bản (Published)',
+                  score: 10,
+                },
+              ])
+            }
             onLoadPresets={loadStandardPresets}
           />
         ) : (
@@ -316,7 +400,7 @@ export function ScientificPublicationConfiguration({
               <tr
                 key={index}
                 className={`border-t border-[#e0e3e6] transition-colors ${
-                  hasError ? "bg-[#fff8f7]" : "hover:bg-[#f8fafc]"
+                  hasError ? 'bg-[#fff8f7]' : 'hover:bg-[#f8fafc]'
                 }`}
               >
                 <td className="p-2.5">
@@ -326,12 +410,14 @@ export function ScientificPublicationConfiguration({
                       value={row.publicationType}
                       onChange={(e) =>
                         updateBaseRows(
-                          baseRows.map((item, i) => (i === index ? { ...item, publicationType: e.target.value } : item))
+                          baseRows.map((item, i) =>
+                            i === index ? { ...item, publicationType: e.target.value } : item,
+                          ),
                         )
                       }
                       maxLength={100}
                       placeholder="Gõ hoặc chọn loại công bố..."
-                      className={`${fieldClass} ${!row.publicationType.trim() ? "border-[#ffb4ab] bg-[#fff8f7]" : ""}`}
+                      className={`${fieldClass} ${!row.publicationType.trim() ? 'border-[#ffb4ab] bg-[#fff8f7]' : ''}`}
                     />
                     {/* Quick Suggestion Pills */}
                     {!row.publicationType && (
@@ -342,7 +428,9 @@ export function ScientificPublicationConfiguration({
                             type="button"
                             onClick={() =>
                               updateBaseRows(
-                                baseRows.map((item, i) => (i === index ? { ...item, publicationType: sugg } : item))
+                                baseRows.map((item, i) =>
+                                  i === index ? { ...item, publicationType: sugg } : item,
+                                ),
                               )
                             }
                             className="rounded-md border border-[#d0d5dd] bg-white px-2 py-0.5 text-[11px] font-medium text-[#475467] hover:bg-[#f2f4f7] hover:text-[#101828]"
@@ -362,12 +450,14 @@ export function ScientificPublicationConfiguration({
                       value={row.publicationStatus}
                       onChange={(e) =>
                         updateBaseRows(
-                          baseRows.map((item, i) => (i === index ? { ...item, publicationStatus: e.target.value } : item))
+                          baseRows.map((item, i) =>
+                            i === index ? { ...item, publicationStatus: e.target.value } : item,
+                          ),
                         )
                       }
                       maxLength={100}
                       placeholder="Gõ hoặc chọn trạng thái..."
-                      className={`${fieldClass} ${!row.publicationStatus.trim() ? "border-[#ffb4ab] bg-[#fff8f7]" : ""}`}
+                      className={`${fieldClass} ${!row.publicationStatus.trim() ? 'border-[#ffb4ab] bg-[#fff8f7]' : ''}`}
                     />
                     {!row.publicationStatus && (
                       <div className="flex flex-wrap gap-1 pt-0.5">
@@ -377,7 +467,9 @@ export function ScientificPublicationConfiguration({
                             type="button"
                             onClick={() =>
                               updateBaseRows(
-                                baseRows.map((item, i) => (i === index ? { ...item, publicationStatus: sugg } : item))
+                                baseRows.map((item, i) =>
+                                  i === index ? { ...item, publicationStatus: sugg } : item,
+                                ),
                               )
                             }
                             className="rounded-md border border-[#d0d5dd] bg-white px-2 py-0.5 text-[11px] font-medium text-[#475467] hover:bg-[#f2f4f7] hover:text-[#101828]"
@@ -394,7 +486,9 @@ export function ScientificPublicationConfiguration({
                   <NumberInput
                     value={row.score}
                     onChange={(score) =>
-                      updateBaseRows(baseRows.map((item, i) => (i === index ? { ...item, score } : item)))
+                      updateBaseRows(
+                        baseRows.map((item, i) => (i === index ? { ...item, score } : item)),
+                      )
                     }
                     placeholder="Điểm"
                   />
@@ -417,14 +511,21 @@ export function ScientificPublicationConfiguration({
         title="B. Điểm cộng theo vai trò tác giả"
         description="Hệ thống tự động xác định vai trò cao nhất của sinh viên trong bài báo để cộng thêm vào điểm cơ bản."
         icon={UserCheck}
-        columns={["Vai trò tác giả trong bài báo", "Điểm cộng thêm"]}
+        columns={['Vai trò tác giả trong bài báo', 'Điểm cộng thêm']}
         count={authorRoleRows.length}
-        onAdd={() => updateAuthorRoleRows([...authorRoleRows, { authorRole: "", score: Number.NaN }])}
+        onAdd={() =>
+          updateAuthorRoleRows([...authorRoleRows, { authorRole: '', score: Number.NaN }])
+        }
       >
         {authorRoleRows.length === 0 ? (
           <EmptyTableState
             message="Chưa có quy tắc điểm cộng vai trò tác giả nào."
-            onAdd={() => updateAuthorRoleRows([...authorRoleRows, { authorRole: "Tác giả chính (First Author)", score: 2 }])}
+            onAdd={() =>
+              updateAuthorRoleRows([
+                ...authorRoleRows,
+                { authorRole: 'Tác giả chính (First Author)', score: 2 },
+              ])
+            }
             onLoadPresets={loadStandardPresets}
           />
         ) : (
@@ -437,7 +538,7 @@ export function ScientificPublicationConfiguration({
               <tr
                 key={index}
                 className={`border-t border-[#e0e3e6] transition-colors ${
-                  hasError ? "bg-[#fff8f7]" : "hover:bg-[#f8fafc]"
+                  hasError ? 'bg-[#fff8f7]' : 'hover:bg-[#f8fafc]'
                 }`}
               >
                 <td className="p-2.5">
@@ -447,12 +548,14 @@ export function ScientificPublicationConfiguration({
                       value={row.authorRole}
                       onChange={(e) =>
                         updateAuthorRoleRows(
-                          authorRoleRows.map((item, i) => (i === index ? { ...item, authorRole: e.target.value } : item))
+                          authorRoleRows.map((item, i) =>
+                            i === index ? { ...item, authorRole: e.target.value } : item,
+                          ),
                         )
                       }
                       maxLength={120}
                       placeholder="Gõ hoặc chọn vai trò..."
-                      className={`${fieldClass} ${!row.authorRole.trim() ? "border-[#ffb4ab] bg-[#fff8f7]" : ""}`}
+                      className={`${fieldClass} ${!row.authorRole.trim() ? 'border-[#ffb4ab] bg-[#fff8f7]' : ''}`}
                     />
                     {!row.authorRole && (
                       <div className="flex flex-wrap gap-1 pt-0.5">
@@ -462,7 +565,9 @@ export function ScientificPublicationConfiguration({
                             type="button"
                             onClick={() =>
                               updateAuthorRoleRows(
-                                authorRoleRows.map((item, i) => (i === index ? { ...item, authorRole: sugg } : item))
+                                authorRoleRows.map((item, i) =>
+                                  i === index ? { ...item, authorRole: sugg } : item,
+                                ),
                               )
                             }
                             className="rounded-md border border-[#d0d5dd] bg-white px-2 py-0.5 text-[11px] font-medium text-[#475467] hover:bg-[#f2f4f7] hover:text-[#101828]"
@@ -479,7 +584,9 @@ export function ScientificPublicationConfiguration({
                   <NumberInput
                     value={row.score}
                     onChange={(score) =>
-                      updateAuthorRoleRows(authorRoleRows.map((item, i) => (i === index ? { ...item, score } : item)))
+                      updateAuthorRoleRows(
+                        authorRoleRows.map((item, i) => (i === index ? { ...item, score } : item)),
+                      )
                     }
                     placeholder="Điểm cộng"
                   />
@@ -488,7 +595,9 @@ export function ScientificPublicationConfiguration({
                 <td className="w-14 p-2.5 text-right">
                   <DeleteRow
                     label={`Xóa mức vai trò tác giả ${index + 1}`}
-                    onClick={() => updateAuthorRoleRows(authorRoleRows.filter((_, i) => i !== index))}
+                    onClick={() =>
+                      updateAuthorRoleRows(authorRoleRows.filter((_, i) => i !== index))
+                    }
                   />
                 </td>
               </tr>
@@ -499,21 +608,23 @@ export function ScientificPublicationConfiguration({
 
       {/* CRITERION WEIGHT FIELD */}
       <div className="max-w-xs rounded-xl border border-[#dce2f0] bg-white p-4 shadow-xs">
-        <WeightField
-          value={value.weight}
-          onChange={(w) => onChange({ ...value, weight: w })}
-        />
+        <WeightField value={value.weight} onChange={(w) => onChange({ ...value, weight: w })} />
       </div>
 
       {/* LIVE SCORE SIMULATOR & BREAKDOWN */}
       {baseRows.length > 0 && authorRoleRows.length > 0 && (
-        <section aria-label="Mô phỏng chấm điểm bài báo" className="space-y-4 rounded-2xl border border-[#c9d8f6] bg-[#f5f8ff] p-5 shadow-sm">
+        <section
+          aria-label="Mô phỏng chấm điểm bài báo"
+          className="space-y-4 rounded-2xl border border-[#c9d8f6] bg-[#f5f8ff] p-5 shadow-sm"
+        >
           <div className="flex items-center justify-between border-b border-[#d4e1fa] pb-3">
             <div className="flex items-center gap-2">
               <span className="grid size-7 place-items-center rounded-md bg-[#002b6b] text-white">
                 <Calculator className="size-4" />
               </span>
-              <h4 className="text-sm font-bold text-[#002b6b]">Mô phỏng tính điểm bài báo thực tế</h4>
+              <h4 className="text-sm font-bold text-[#002b6b]">
+                Mô phỏng tính điểm bài báo thực tế
+              </h4>
             </div>
             <span className="rounded-full bg-[#e0ebff] px-2.5 py-0.5 text-[11px] font-semibold text-[#002b6b]">
               Thử nghiệm trực quan
@@ -532,7 +643,8 @@ export function ScientificPublicationConfiguration({
               >
                 {baseRows.map((r, i) => (
                   <option key={i} value={i}>
-                    {r.publicationType || "(Chưa đặt loại)"} - {r.publicationStatus || "(Chưa đặt trạng thái)"} ({r.score ?? 0} đ)
+                    {r.publicationType || '(Chưa đặt loại)'} -{' '}
+                    {r.publicationStatus || '(Chưa đặt trạng thái)'} ({r.score ?? 0} đ)
                   </option>
                 ))}
               </select>
@@ -549,7 +661,7 @@ export function ScientificPublicationConfiguration({
               >
                 {authorRoleRows.map((r, i) => (
                   <option key={i} value={i}>
-                    {r.authorRole || "(Chưa đặt vai trò)"} (+{r.score ?? 0} đ)
+                    {r.authorRole || '(Chưa đặt vai trò)'} (+{r.score ?? 0} đ)
                   </option>
                 ))}
               </select>
@@ -564,7 +676,7 @@ export function ScientificPublicationConfiguration({
                 <div>
                   <span className="font-semibold text-[#101828]">Công thức kết quả: </span>
                   <span className="text-[#344054]">
-                    {simBaseScore} đ (Cơ bản) + {simRoleScore} đ (Vai trò) ={" "}
+                    {simBaseScore} đ (Cơ bản) + {simRoleScore} đ (Vai trò) ={' '}
                     <span className="font-bold text-[#002b6b]">{simTotal} điểm</span>
                   </span>
                 </div>
@@ -572,7 +684,9 @@ export function ScientificPublicationConfiguration({
 
               <div className="flex items-center gap-2 rounded-lg border border-[#d0e0fc] bg-[#f0f4fe] px-3 py-1.5">
                 <span className="font-medium text-[#475467]">Sau trọng số (x{weight}):</span>
-                <span className="text-sm font-extrabold text-[#002b6b]">{simFinalWeighted} điểm</span>
+                <span className="text-sm font-extrabold text-[#002b6b]">
+                  {simFinalWeighted} điểm
+                </span>
               </div>
             </div>
           </div>
@@ -580,7 +694,10 @@ export function ScientificPublicationConfiguration({
       )}
 
       {/* SUMMARY EXPLANATION CARD */}
-      <aside aria-live="polite" className="rounded-2xl border border-[#d9e2ff] bg-[#f4f7ff] p-5 shadow-sm">
+      <aside
+        aria-live="polite"
+        className="rounded-2xl border border-[#d9e2ff] bg-[#f4f7ff] p-5 shadow-sm"
+      >
         <div className="flex items-start gap-3.5">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#d9e2ff] text-[#002b6b]">
             <BookOpenCheck aria-hidden="true" className="size-5" />
@@ -589,7 +706,8 @@ export function ScientificPublicationConfiguration({
             <div>
               <h4 className="text-sm font-bold text-[#002b6b]">Cách hệ thống giải thích điểm</h4>
               <p className="mt-0.5 text-xs text-[#273142]">
-                Khi chấm điểm minh chứng, hệ thống sẽ đối chiếu quy tắc loại/trạng thái công bố và cộng thêm điểm cho vai trò của sinh viên.
+                Khi chấm điểm minh chứng, hệ thống sẽ đối chiếu quy tắc loại/trạng thái công bố và
+                cộng thêm điểm cho vai trò của sinh viên.
               </p>
             </div>
 
