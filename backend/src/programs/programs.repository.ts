@@ -29,7 +29,7 @@ export interface CreateProgramPersistenceInput {
   adminReason?: string;
   cohortYear: number;
   code: string;
-  description: string;
+  description?: string;
   facultyCode: string;
   majorCode: string;
   name: string;

@@ -9,7 +9,7 @@ export class ProgramVersionEntity {
   @Prop({ required: true, trim: true })
   versionCode!: string;
 
-  @Prop({ max: 2100, min: 2000, required: true })
+  @Prop({ max: 2100, min: 1, required: true })
   cohortYear!: number;
 
   @Prop({ max: 10, min: 1, required: true })
