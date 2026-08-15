@@ -13,6 +13,9 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { canAccessDashboardPath } from "@/features/auth/authorization";
+import type { RoleCode } from "@/features/auth/types/auth.types";
+
 interface NavigationItem {
   href: string;
   icon: LucideIcon;
@@ -22,6 +25,7 @@ interface NavigationItem {
 interface DashboardSidebarProps {
   isLoggingOut: boolean;
   onLogout: () => Promise<void>;
+  roleCodes: readonly RoleCode[];
 }
 
 const navigationItems: NavigationItem[] = [
@@ -40,7 +44,13 @@ function isActivePath(pathname: string, href: string) {
   return href === "/dashboard" ? pathname === href : pathname.startsWith(href);
 }
 
-function NavigationLink({ item, mobile = false }: { item: NavigationItem; mobile?: boolean }) {
+function NavigationLink({
+  item,
+  mobile = false,
+}: {
+  item: NavigationItem;
+  mobile?: boolean;
+}) {
   const pathname = usePathname();
   const isActive = isActivePath(pathname, item.href);
   const Icon = item.icon;
@@ -69,12 +79,23 @@ function NavigationLink({ item, mobile = false }: { item: NavigationItem; mobile
   );
 }
 
-export function DashboardSidebar({ isLoggingOut, onLogout }: DashboardSidebarProps) {
+export function DashboardSidebar({
+  isLoggingOut,
+  onLogout,
+  roleCodes,
+}: DashboardSidebarProps) {
+  const permittedNavigationItems = navigationItems.filter((item) =>
+    canAccessDashboardPath(roleCodes, item.href),
+  );
+
   return (
     <>
       <aside className="fixed top-16 bottom-0 left-0 z-30 hidden w-16 border-r border-[#c4c6d2]/70 bg-[#f2f4f7] lg:flex lg:flex-col lg:items-center lg:justify-between lg:py-6">
-        <nav aria-label="Điều hướng chính" className="flex flex-col items-center gap-4">
-          {navigationItems.map((item) => (
+        <nav
+          aria-label="Điều hướng chính"
+          className="flex flex-col items-center gap-4"
+        >
+          {permittedNavigationItems.map((item) => (
             <NavigationLink key={item.href} item={item} />
           ))}
         </nav>
@@ -102,7 +123,7 @@ export function DashboardSidebar({ isLoggingOut, onLogout }: DashboardSidebarPro
         aria-label="Điều hướng nhanh"
         className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-[#c4c6d2]/70 bg-white px-4 lg:hidden"
       >
-        {navigationItems.map((item) => (
+        {permittedNavigationItems.map((item) => (
           <NavigationLink key={item.href} item={item} mobile />
         ))}
         <button

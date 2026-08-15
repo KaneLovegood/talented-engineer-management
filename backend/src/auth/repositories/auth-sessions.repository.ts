@@ -6,7 +6,9 @@ import type { Model } from 'mongoose';
 
 import { AuthSessionEntity, type AuthSessionDocument } from '../schemas/auth-session.schema';
 
-export type RefreshRotationResult = 'invalid' | 'reused' | 'rotated';
+export type RefreshRotationResult = 'concurrent' | 'invalid' | 'reused' | 'rotated';
+
+const REFRESH_ROTATION_GRACE_MS = 15_000;
 
 @Injectable()
 export class AuthSessionsRepository {
@@ -39,17 +41,20 @@ export class AuthSessionsRepository {
     expiresAt: Date,
   ): Promise<RefreshRotationResult> {
     const now = new Date();
+    const currentRefreshTokenHash = this.hashToken(currentRefreshToken);
     const rotatedSession = await this.authSessionModel
       .findOneAndUpdate(
         {
           expiresAt: { $gt: now },
-          refreshTokenHash: this.hashToken(currentRefreshToken),
+          refreshTokenHash: currentRefreshTokenHash,
           sessionId: id,
           userId,
         },
         {
           $set: {
             expiresAt,
+            previousRefreshTokenHash: currentRefreshTokenHash,
+            previousRefreshTokenValidUntil: new Date(now.getTime() + REFRESH_ROTATION_GRACE_MS),
             refreshTokenHash: this.hashToken(nextRefreshToken),
           },
         },
@@ -62,12 +67,23 @@ export class AuthSessionsRepository {
     }
 
     const activeSession = await this.authSessionModel
-      .exists({ expiresAt: { $gt: now }, sessionId: id, userId })
+      .findOne({ expiresAt: { $gt: now }, sessionId: id, userId })
+      .select('previousRefreshTokenHash previousRefreshTokenValidUntil')
+      .lean()
       .exec();
 
     if (activeSession) {
+      if (
+        activeSession.previousRefreshTokenHash === currentRefreshTokenHash &&
+        activeSession.previousRefreshTokenValidUntil &&
+        activeSession.previousRefreshTokenValidUntil > now
+      ) {
+        return 'concurrent';
+      }
+
       // A valid but superseded token was presented. Revoke the whole session
-      // so that a stolen current refresh token cannot continue to be used.
+      // outside the short concurrency grace period, so a stolen current
+      // refresh token cannot continue to be used.
       await this.authSessionModel.deleteOne({ sessionId: id }).exec();
       return 'reused';
     }

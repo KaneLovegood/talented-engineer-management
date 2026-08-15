@@ -6,7 +6,6 @@ import { DashboardHeader } from "@/components/layout/header";
 import { DashboardSidebar } from "@/components/layout/sidebar";
 import { DashboardSession } from "@/features/auth/components/dashboard-session";
 
-
 interface DashboardPageShellProps {
   children: ReactNode;
 }
@@ -16,8 +15,12 @@ export function DashboardPageShell({ children }: DashboardPageShellProps) {
     <DashboardSession>
       {({ user, isLoggingOut, logout }) => (
         <div className="dashboard-page-shell">
-          <DashboardHeader userName={user.name} />
-          <DashboardSidebar isLoggingOut={isLoggingOut} onLogout={logout} />
+          <DashboardHeader roleCodes={user.roleCodes} userName={user.name} />
+          <DashboardSidebar
+            isLoggingOut={isLoggingOut}
+            onLogout={logout}
+            roleCodes={user.roleCodes}
+          />
           {children}
         </div>
       )}

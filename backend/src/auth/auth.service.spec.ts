@@ -4,6 +4,7 @@ import type { JwtService } from '@nestjs/jwt';
 import { compare } from 'bcrypt';
 import type { Response } from 'express';
 
+import { ConcurrentRefreshException } from './auth.errors';
 import { AuthService } from './auth.service';
 import type { AuthUserRecord, JwtPayload } from './auth.types';
 import type { LoginAttemptsService } from './login-attempts.service';
@@ -137,14 +138,24 @@ describe('AuthService role-bound tokens', () => {
 
   it('rejects refresh for a disabled database account', async () => {
     const { jwtService, service, usersRepository } = createSubject();
-    jwtService.verifyAsync.mockResolvedValue(
-      tokenPayload({ tokenType: 'refresh' }),
-    );
+    jwtService.verifyAsync.mockResolvedValue(tokenPayload({ tokenType: 'refresh' }));
     usersRepository.findActiveByIdAndRole.mockResolvedValue(null);
     const response = { clearCookie: jest.fn(), cookie: jest.fn() } as unknown as Response;
 
     await expect(service.refresh('refresh-token', response)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
+  });
+
+  it('does not classify a concurrently rotated refresh token as session expiry', async () => {
+    const { authSessionsRepository, jwtService, service } = createSubject();
+    jwtService.verifyAsync.mockResolvedValue(tokenPayload({ tokenType: 'refresh' }));
+    authSessionsRepository.rotate.mockResolvedValue('concurrent');
+    const response = { clearCookie: jest.fn(), cookie: jest.fn() } as unknown as Response;
+
+    await expect(service.refresh('refresh-token', response)).rejects.toBeInstanceOf(
+      ConcurrentRefreshException,
+    );
+    expect(authSessionsRepository.revoke).not.toHaveBeenCalled();
   });
 });

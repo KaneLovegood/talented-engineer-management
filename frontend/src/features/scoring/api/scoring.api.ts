@@ -6,9 +6,10 @@ import type {
   CriterionCategoryDefinition,
   CriterionInput,
   EvaluationCriterion,
-  RuleSetLifecycle,
+  RuleSetListParams,
   RuleSetVersion,
   ScoringRuleSet,
+  ScoringRuleSetListResponse,
   SystemScoringTemplate,
 } from "@/features/scoring/types/scoring.types";
 
@@ -19,12 +20,23 @@ export async function getCriterionCatalog(): Promise<CriterionCategoryDefinition
 }
 
 export async function listRuleSets(
-  lifecycle: RuleSetLifecycle = "ACTIVE",
-): Promise<ScoringRuleSet[]> {
+  params: RuleSetListParams = {},
+): Promise<ScoringRuleSetListResponse> {
   return (
-    await apiClient.get<ScoringRuleSet[]>("/scoring/rule-sets", {
-      params: { lifecycle },
+    await apiClient.get<ScoringRuleSetListResponse>("/scoring/rule-sets", {
+      params: {
+        lifecycle: params.lifecycle ?? "ACTIVE",
+        cohort: params.cohort,
+        page: params.page ?? 1,
+        limit: params.limit ?? 20,
+      },
     })
+  ).data;
+}
+
+export async function getRuleSet(ruleSetId: string): Promise<ScoringRuleSet> {
+  return (
+    await apiClient.get<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}`)
   ).data;
 }
 

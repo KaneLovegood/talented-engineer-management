@@ -27,6 +27,7 @@ import type {
   EvaluationCriterionResponse,
   CriterionCatalogResponse,
   RuleSetVersionResponse,
+  ScoringRuleSetListResponse,
   ScoringRuleSetResponse,
   SystemScoringTemplateResponse,
 } from './scoring.types';
@@ -50,8 +51,17 @@ export class ScoringController {
   listRuleSets(
     @CurrentUser() user: AuthUser,
     @Query() query: ListRuleSetsQueryDto,
-  ): Promise<ScoringRuleSetResponse[]> {
+  ): Promise<ScoringRuleSetListResponse> {
     return this.scoringService.listRuleSets(user, query);
+  }
+
+  @Get('rule-sets/:id')
+  @Roles(...ROLE_CODES)
+  getRuleSet(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+  ): Promise<ScoringRuleSetResponse> {
+    return this.scoringService.getRuleSet(user, id);
   }
 
   @Post('rule-sets')

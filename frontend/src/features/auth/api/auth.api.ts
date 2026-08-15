@@ -1,9 +1,11 @@
 import type { AxiosError, InternalAxiosRequestConfig } from "axios";
 import axios from "axios";
 
-
-import { authorizeApiRequest } from "@/features/auth/api/request-authorization";
-import type { AuthResponse, AuthUser, LoginInput } from "@/features/auth/types/auth.types";
+import type {
+  AuthResponse,
+  AuthUser,
+  LoginInput,
+} from "@/features/auth/types/auth.types";
 import { assertAuthUser } from "@/features/auth/types/auth.types";
 import {
   getAuthSessionSnapshot,
@@ -50,7 +52,10 @@ const SESSION_CACHE_TTL_MS = 5 * 60_000;
 const AUTH_CHANNEL_NAME = "kstn-auth-session";
 const AUTH_EVENT_KEY = "kstn-auth-event";
 const REFRESH_LEASE_KEY = "kstn-auth-refresh-lease";
+const REFRESH_LOCK_NAME = "kstn-auth-refresh";
 const REFRESH_LEASE_MS = 12_000;
+const CONCURRENT_REFRESH_CODE = "AUTH_REFRESH_ALREADY_ROTATED";
+const CONCURRENT_REFRESH_RECOVERY_DELAYS_MS = [0, 75, 150, 300, 600] as const;
 const TAB_ID =
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -73,8 +78,6 @@ let refreshTokenRequest: Promise<void> | null = null;
 let broadcastChannel: BroadcastChannel | null = null;
 let crossTabInitialized = false;
 const refreshEventListeners = new Set<(event: CrossTabEvent) => void>();
-
-apiClient.interceptors.request.use(authorizeApiRequest);
 
 function setAuthenticated(user: AuthUser, broadcast = false): void {
   useAuthSessionStore.getState().setAuthenticated(user);
@@ -134,9 +137,12 @@ function initializeCrossTabEvents(): void {
 
   if (typeof BroadcastChannel === "function") {
     broadcastChannel = new BroadcastChannel(AUTH_CHANNEL_NAME);
-    broadcastChannel.addEventListener("message", (message: MessageEvent<CrossTabEvent>) => {
-      handleCrossTabEvent(message.data);
-    });
+    broadcastChannel.addEventListener(
+      "message",
+      (message: MessageEvent<CrossTabEvent>) => {
+        handleCrossTabEvent(message.data);
+      },
+    );
     return;
   }
 
@@ -236,7 +242,10 @@ function waitForCrossTabRefresh(expiresAt: number): Promise<void> {
     }, timeoutMs);
 
     const handleEvent = (event: CrossTabEvent) => {
-      if (event.type !== "refresh-succeeded" && event.type !== "refresh-failed") {
+      if (
+        event.type !== "refresh-succeeded" &&
+        event.type !== "refresh-failed"
+      ) {
         return;
       }
 
@@ -254,39 +263,138 @@ function waitForCrossTabRefresh(expiresAt: number): Promise<void> {
   });
 }
 
-async function refreshAuthentication(): Promise<void> {
+function delay(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function fetchCurrentUserWithoutRefresh(): Promise<AuthUser | null> {
+  try {
+    const response = await refreshClient.get<AuthUser>("/auth/me");
+    assertAuthUser(response.data);
+    return response.data;
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
+async function recoverConcurrentRefresh(): Promise<AuthUser | null> {
+  for (const delayMs of CONCURRENT_REFRESH_RECOVERY_DELAYS_MS) {
+    if (delayMs > 0) {
+      await delay(delayMs);
+    }
+
+    const user = await fetchCurrentUserWithoutRefresh();
+    if (user) {
+      return user;
+    }
+  }
+
+  return null;
+}
+
+function isConcurrentRefreshError(error: unknown): boolean {
+  if (!axios.isAxiosError<{ code?: unknown }>(error)) {
+    return false;
+  }
+
+  return error.response?.data?.code === CONCURRENT_REFRESH_CODE;
+}
+
+async function rotateAuthentication(): Promise<void> {
+  publishCrossTabEvent("refresh-started");
+
+  try {
+    const response = await refreshClient.post<AuthResponse>(
+      "/auth/refresh-token",
+    );
+    assertAuthUser(response.data.user);
+    setAuthenticated(response.data.user);
+    publishCrossTabEvent("refresh-succeeded");
+  } catch (error) {
+    if (isConcurrentRefreshError(error)) {
+      const recoveredUser = await recoverConcurrentRefresh();
+
+      if (recoveredUser) {
+        setAuthenticated(recoveredUser);
+        publishCrossTabEvent("refresh-succeeded");
+        return;
+      }
+
+      publishCrossTabEvent("refresh-failed");
+      throw error;
+    }
+
+    publishCrossTabEvent("refresh-failed");
+
+    if (!axios.isAxiosError(error) || error.response?.status === 401) {
+      setUnauthenticated("session-expired", true);
+    }
+
+    throw error;
+  }
+}
+
+async function refreshWithCrossTabLease(): Promise<void> {
   initializeCrossTabEvents();
 
   if (typeof window !== "undefined" && !acquireRefreshLease()) {
     const lease = readRefreshLease();
 
     if (lease) {
-      await waitForCrossTabRefresh(lease.expiresAt);
-      return;
+      try {
+        await waitForCrossTabRefresh(lease.expiresAt);
+        return;
+      } catch (error) {
+        const recoveredUser = await recoverConcurrentRefresh();
+
+        if (recoveredUser) {
+          setAuthenticated(recoveredUser);
+          return;
+        }
+
+        throw error;
+      }
     }
   }
 
-  publishCrossTabEvent("refresh-started");
-
   try {
-    const response = await refreshClient.post<AuthResponse>("/auth/refresh-token");
-    assertAuthUser(response.data.user);
-    setAuthenticated(response.data.user);
-    publishCrossTabEvent("refresh-succeeded");
-  } catch (error) {
-    publishCrossTabEvent("refresh-failed");
+    const currentUser = await fetchCurrentUserWithoutRefresh();
 
-    if (
-      !axios.isAxiosError(error) ||
-      error.response?.status === 401
-    ) {
-      setUnauthenticated("session-expired", true);
+    if (currentUser) {
+      setAuthenticated(currentUser);
+      publishCrossTabEvent("refresh-succeeded");
+      return;
     }
 
-    throw error;
+    await rotateAuthentication();
   } finally {
     releaseRefreshLease();
   }
+}
+
+async function refreshAuthentication(): Promise<void> {
+  initializeCrossTabEvents();
+
+  if (typeof navigator !== "undefined" && navigator.locks) {
+    await navigator.locks.request(REFRESH_LOCK_NAME, async () => {
+      const currentUser = await fetchCurrentUserWithoutRefresh();
+
+      if (currentUser) {
+        setAuthenticated(currentUser);
+        publishCrossTabEvent("refresh-succeeded");
+        return;
+      }
+
+      await rotateAuthentication();
+    });
+    return;
+  }
+
+  await refreshWithCrossTabLease();
 }
 
 apiClient.interceptors.response.use(

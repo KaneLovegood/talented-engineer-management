@@ -6,6 +6,7 @@ import { JwtService } from '@nestjs/jwt';
 import { compare } from 'bcrypt';
 import type { CookieOptions, Response } from 'express';
 
+import { ConcurrentRefreshException } from './auth.errors';
 import {
   type AuthUser,
   type AuthUserRecord,
@@ -79,6 +80,10 @@ export class AuthService {
       tokens.refreshToken,
       this.refreshTokenExpiresAt(),
     );
+
+    if (rotationResult === 'concurrent') {
+      throw new ConcurrentRefreshException();
+    }
 
     if (rotationResult !== 'rotated') {
       throw new UnauthorizedException('Refresh token không còn hợp lệ.');
@@ -245,10 +250,7 @@ export class AuthService {
     return user.roleCodes[0];
   }
 
-  private async assertTokenMatchesDatabaseUser(
-    payload: JwtPayload,
-    user: AuthUser,
-  ): Promise<void> {
+  private async assertTokenMatchesDatabaseUser(payload: JwtPayload, user: AuthUser): Promise<void> {
     const databaseRole = this.requireSingleRole(user);
 
     if (payload.sub === user.id && payload.role === databaseRole) {
@@ -262,10 +264,7 @@ export class AuthService {
   }
 
   private async loadTokenDatabaseUser(payload: JwtPayload): Promise<AuthUser> {
-    const record = await this.usersRepository.findActiveByIdAndRole(
-      payload.sub,
-      payload.role,
-    );
+    const record = await this.usersRepository.findActiveByIdAndRole(payload.sub, payload.role);
 
     if (!record) {
       await this.authSessionsRepository.revoke(payload.sessionId);
@@ -296,7 +295,10 @@ export class AuthService {
   private accessCookieOptions(): CookieOptions {
     return {
       ...this.baseCookieOptions(),
-      maxAge: this.configService.getOrThrow<number>('JWT_ACCESS_TTL_SECONDS') * 1_000,
+      // The JWT still expires after JWT_ACCESS_TTL_SECONDS. Keeping its HttpOnly
+      // cookie through the refresh lifetime lets Next.js proxy perform an
+      // optimistic role check and mount the client so it can refresh the token.
+      maxAge: this.configService.getOrThrow<number>('JWT_REFRESH_TTL_SECONDS') * 1_000,
       path: '/',
     };
   }

@@ -19,6 +19,7 @@ import type {
   CriterionCatalogResponse,
   EvaluationCriterionResponse,
   RuleSetVersionResponse,
+  ScoringRuleSetListResponse,
   ScoringRuleResponse,
   ScoringRuleSetResponse,
   SystemScoringTemplateResponse,
@@ -128,21 +129,65 @@ export class ScoringService {
   async listRuleSets(
     user: AuthUser,
     query?: ListRuleSetsQueryDto,
-  ): Promise<ScoringRuleSetResponse[]> {
+  ): Promise<ScoringRuleSetListResponse> {
     this.assertRuleSetViewer(user);
     const lifecycle = query?.lifecycle ?? RuleSetLifecycle.ACTIVE;
+    const page = query?.page ?? 1;
+    const limit = query?.limit ?? 20;
+    const skip = (page - 1) * limit;
     const deletedAtFilter = lifecycle === RuleSetLifecycle.ARCHIVED ? { $ne: null } : null;
-    const filter = await this.getRuleSetScopeFilter(user);
-    const ruleSets = await this.ruleSetModel
-      .find({ ...filter, deletedAt: deletedAtFilter, isSystemTemplate: { $ne: true } })
-      .sort({ updatedAt: -1 })
+    const scopeFilter = await this.getRuleSetScopeFilter(user);
+    const filters: Record<string, unknown>[] = [
+      scopeFilter,
+      { deletedAt: deletedAtFilter, isSystemTemplate: { $ne: true } },
+    ];
+    if (query?.cohort !== undefined) {
+      filters.push({ programId: `K${query.cohort}` });
+    }
+    const filter = { $and: filters };
+    const [ruleSets, total] = await Promise.all([
+      this.ruleSetModel
+      .find(filter)
+      .select({
+        _id: 1,
+        programId: 1,
+        ownerMajorHeadId: 1,
+        name: 1,
+        description: 1,
+        publicationScope: 1,
+        managingDepartment: 1,
+        majorName: 1,
+        majorCode: 1,
+        isActive: 1,
+        deletedAt: 1,
+        createdAt: 1,
+        updatedAt: 1,
+      })
+      .sort({ updatedAt: -1, _id: -1 })
+      .skip(skip)
+      .limit(limit)
       .lean()
-      .exec();
-    const versions = await this.versionModel
-      .find({ scoringRuleSetId: { $in: ruleSets.map((item) => item._id) } })
+      .exec(),
+      this.ruleSetModel.countDocuments(filter).exec(),
+    ]);
+    const ruleSetIds = ruleSets.map((item) => item._id);
+    const versions = ruleSetIds.length
+      ? await this.versionModel
+      .find({ scoringRuleSetId: { $in: ruleSetIds } })
+      .select({
+        _id: 1,
+        scoringRuleSetId: 1,
+        versionNumber: 1,
+        status: 1,
+        createdAt: 1,
+        updatedAt: 1,
+        publishedAt: 1,
+        archivedAt: 1,
+      })
       .sort({ versionNumber: -1 })
       .lean()
-      .exec();
+      .exec()
+      : [];
     const latestBySet = new Map<string, Record<string, any>>();
     const ruleSetById = new Map(ruleSets.map((ruleSet) => [ruleSet._id, ruleSet]));
     for (const version of versions) {
@@ -162,7 +207,7 @@ export class ScoringService {
         latestBySet.set(version.scoringRuleSetId, version);
       }
     }
-    return ruleSets.map((ruleSet) => ({
+    const items = ruleSets.map((ruleSet) => ({
       id: ruleSet._id,
       programId: ruleSet.programId,
       name: ruleSet.name,
@@ -179,6 +224,19 @@ export class ScoringService {
         ? this.mapVersion(latestBySet.get(ruleSet._id)!)
         : null,
     }));
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      items,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
   }
 
   async listSystemTemplates(user: AuthUser): Promise<SystemScoringTemplateResponse[]> {
@@ -235,6 +293,36 @@ export class ScoringService {
         templateKind: template.templateKind,
       }];
     });
+  }
+
+  async getRuleSet(user: AuthUser, ruleSetId: string): Promise<ScoringRuleSetResponse> {
+    const ruleSet = await this.requireVisibleRuleSet(user, ruleSetId);
+    const latestVersion = await this.versionModel
+      .findOne({
+        scoringRuleSetId: ruleSetId,
+        ...(this.canManageRuleSet(user, ruleSet)
+          ? { status: { $ne: 'ARCHIVED' } }
+          : { status: 'PUBLISHED' }),
+      })
+      .sort({ versionNumber: -1 })
+      .lean()
+      .exec();
+
+    return {
+      id: ruleSet._id,
+      programId: ruleSet.programId,
+      name: ruleSet.name,
+      description: ruleSet.description,
+      isActive: ruleSet.isActive !== false,
+      publicationScope: ruleSet.publicationScope ?? PublicationScope.DEPARTMENT,
+      managingDepartment: ruleSet.managingDepartment,
+      majorName: ruleSet.majorName,
+      majorCode: ruleSet.majorCode,
+      createdAt: ruleSet.createdAt.toISOString(),
+      updatedAt: ruleSet.updatedAt.toISOString(),
+      archivedAt: ruleSet.deletedAt ? ruleSet.deletedAt.toISOString() : null,
+      latestVersion: latestVersion ? this.mapVersion(latestVersion) : null,
+    };
   }
 
   async listSystemTemplatesForManagement(
@@ -498,7 +586,7 @@ export class ScoringService {
     const deactivated = (
       ruleSet.isSystemTemplate
         ? await this.listSystemTemplatesForManagement(user)
-        : await this.listRuleSets(user)
+        : (await this.listRuleSets(user)).items
     ).find((item) => item.id === ruleSetId);
     if (!deactivated) throw new ConflictException('Không thể tải lại bộ tiêu chí vừa dừng.');
     return deactivated;
@@ -534,7 +622,7 @@ export class ScoringService {
     const activated = (
       ruleSet.isSystemTemplate
         ? await this.listSystemTemplatesForManagement(user)
-        : await this.listRuleSets(user)
+        : (await this.listRuleSets(user)).items
     ).find((item) => item.id === ruleSetId);
     if (!activated) throw new ConflictException('Không thể tải lại bộ tiêu chí vừa kích hoạt.');
     return activated;
@@ -702,7 +790,7 @@ export class ScoringService {
       await session.endSession();
     }
 
-    const archived = (await this.listRuleSets(user, { lifecycle: RuleSetLifecycle.ARCHIVED }))
+    const archived = (await this.listRuleSets(user, { lifecycle: RuleSetLifecycle.ARCHIVED })).items
       .find((item) => item.id === ruleSetId);
     if (!archived) {
       throw new ConflictException('Không thể tải lại bộ tiêu chí vừa lưu trữ.');
@@ -825,7 +913,7 @@ export class ScoringService {
     } finally {
       await session.endSession();
     }
-    return (await this.listRuleSets(user)).find((item) => item.id === ruleSetId)!;
+    return (await this.listRuleSets(user)).items.find((item) => item.id === ruleSetId)!;
   }
 
   async listVersions(user: AuthUser, ruleSetId: string): Promise<RuleSetVersionResponse[]> {

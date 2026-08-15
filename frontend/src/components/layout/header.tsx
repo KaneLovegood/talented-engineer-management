@@ -4,13 +4,21 @@ import { Bell, CircleHelp } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { canAccessDashboardPath } from "@/features/auth/authorization";
+import type { RoleCode } from "@/features/auth/types/auth.types";
+
 interface DashboardHeaderProps {
+  roleCodes: readonly RoleCode[];
   userName: string;
 }
 
-export function DashboardHeader({ userName }: DashboardHeaderProps) {
+export function DashboardHeader({ roleCodes, userName }: DashboardHeaderProps) {
   const pathname = usePathname();
   const isOverview = pathname === "/dashboard";
+  const canViewPrograms = canAccessDashboardPath(
+    roleCodes,
+    "/dashboard/programs",
+  );
 
   return (
     <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center border-b border-[#c4c6d2]/70 bg-[#f7f9fc] shadow-[0_1px_1px_rgba(0,0,0,0.05)]">
@@ -43,12 +51,14 @@ export function DashboardHeader({ userName }: DashboardHeaderProps) {
         >
           Trang chủ
         </Link>
-        <Link
-          href="/dashboard/programs"
-          className="hidden h-full items-center outline-none hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 focus-visible:ring-inset sm:flex"
-        >
-          Quản lý chương trình
-        </Link>
+        {canViewPrograms ? (
+          <Link
+            href="/dashboard/programs"
+            className="hidden h-full items-center outline-none hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 focus-visible:ring-inset sm:flex"
+          >
+            Quản lý chương trình
+          </Link>
+        ) : null}
         <button
           type="button"
           aria-label="Thông báo"

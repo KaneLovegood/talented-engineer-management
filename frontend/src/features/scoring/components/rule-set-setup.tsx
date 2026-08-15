@@ -137,8 +137,9 @@ export function RuleSetSetup({
   useEffect(() => {
     if (!reuseEnabled || sourcesLoaded) {return;}
     setLoadingSources(true);
-    Promise.all([listRuleSets(), listSystemTemplates()])
-      .then(([ruleSets, templates]) => {
+    Promise.all([listRuleSets({ limit: 50 }), listSystemTemplates()])
+      .then(([ruleSetPage, templates]) => {
+        const ruleSets = ruleSetPage.items;
         setSourceRuleSets(ruleSets.filter((ruleSet) => ruleSet.isActive));
         setSystemTemplates(templates);
         if (templates[0]) {

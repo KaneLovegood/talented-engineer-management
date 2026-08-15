@@ -131,6 +131,18 @@ export interface ScoringRuleSetResponse {
   latestVersion: RuleSetVersionResponse | null;
 }
 
+export interface ScoringRuleSetListResponse {
+  items: ScoringRuleSetResponse[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
+}
+
 export interface SystemScoringTemplateResponse extends ScoringRuleSetResponse {
   criterionCount: number;
   templateCode: string;
