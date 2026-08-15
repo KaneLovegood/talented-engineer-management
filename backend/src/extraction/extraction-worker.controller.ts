@@ -34,6 +34,14 @@ export class ExtractionWorkerController {
     return this.jobs.acquire(dto.workerId);
   }
 
+  @Post(':jobId/acquire')
+  acquireRequested(
+    @Param('jobId', new ParseUUIDPipe({ version: '7' })) jobId: string,
+    @Body() dto: AcquireExtractionJobDto,
+  ): Promise<Record<string, unknown> | null> {
+    return this.jobs.acquire(dto.workerId, jobId);
+  }
+
   @Post(':jobId/heartbeat')
   @HttpCode(204)
   heartbeat(

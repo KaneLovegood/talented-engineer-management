@@ -208,16 +208,23 @@ export class ExtractionJobsService {
     return this.publicJob(job);
   }
 
-  async acquire(workerId: string): Promise<Record<string, unknown> | null> {
+  async acquire(
+    workerId: string,
+    requestedJobId?: string,
+  ): Promise<Record<string, unknown> | null> {
     const now = new Date();
+    const selector: Record<string, unknown> = {
+      status: { $in: ['QUEUED', 'RETRY_SCHEDULED'] },
+      nextAttemptAt: { $lte: now },
+      attemptCount: { $lt: this.maxAttempts },
+      cancelRequestedAt: null,
+    };
+    if (requestedJobId) {
+      selector._id = requestedJobId;
+    }
     const job = await this.jobs
       .findOneAndUpdate(
-        {
-          status: { $in: ['QUEUED', 'RETRY_SCHEDULED'] },
-          nextAttemptAt: { $lte: now },
-          attemptCount: { $lt: this.maxAttempts },
-          cancelRequestedAt: null,
-        },
+        selector,
         {
           $set: {
             status: 'PROCESSING',
@@ -687,11 +694,12 @@ export class ExtractionJobsService {
   }
 
   private publicJob(job: Record<string, any>): Record<string, unknown> {
-    const { leaseToken: _leaseToken, ...safe } = job;
-    return safe;
+    const { _id, leaseToken: _leaseToken, ...safe } = job;
+    return { id: _id, ...safe };
   }
 
   private workerJob(job: Record<string, any>): Record<string, unknown> {
-    return job;
+    const { _id, ...workerPayload } = job;
+    return { id: _id, ...workerPayload };
   }
 }

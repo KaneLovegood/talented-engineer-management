@@ -1,12 +1,26 @@
 'use client';
 
-import { Download, FileCheck2, FileText, LockKeyhole, Pencil, Trash2, Upload } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Download,
+  Eye,
+  FileCheck2,
+  FileText,
+  LockKeyhole,
+  Pencil,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import { downloadAchievementEvidence } from '@/features/achievements/api/achievements.api';
+import {
+  downloadAchievementEvidence,
+  getAchievement,
+} from '@/features/achievements/api/achievements.api';
 import type { PendingEvidenceUpload } from '@/features/achievements/hooks/use-save-achievement';
 import type {
   AchievementEvidence,
@@ -47,7 +61,7 @@ export function AchievementsList(props: ListProps) {
         <FileCheck2 aria-hidden="true" className="mx-auto size-10 text-[#395ca5]" />
         <h2 className="mt-4 font-semibold">Chưa có thành tích nào</h2>
         <p className="mt-1 text-sm text-[#434651]">
-          Chọn “Khai báo thành tích” để tạo bản nháp đầu tiên.
+          Chọn khai báo thủ công hoặc AI hỗ trợ để nộp thành tích đầu tiên.
         </p>
       </div>
     );
@@ -81,6 +95,12 @@ function AchievementCard({
   const inputRef = useRef<HTMLInputElement>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [markedForRemoval, setMarkedForRemoval] = useState<AchievementEvidence[]>([]);
+  const [showDetails, setShowDetails] = useState(false);
+  const detailQuery = useQuery({
+    enabled: showDetails,
+    queryKey: ['achievements', 'detail', achievement.id],
+    queryFn: () => getAchievement(achievement.id),
+  });
   const editable =
     !achievement.locked &&
     (achievement.status === 'DRAFT' || achievement.status === 'NEEDS_SUPPLEMENT');
@@ -151,6 +171,9 @@ function AchievementCard({
             >
               {statusLabels[achievement.status]}
             </span>
+            <span className="rounded-full bg-[#eceef1] px-2.5 py-1 text-[12px] font-medium text-[#434651]">
+              {achievement.sourceFlow === 'AI_ASSISTED' ? 'AI hỗ trợ' : 'Thủ công'}
+            </span>
           </div>
           <h2 className="mt-2 text-lg font-semibold">{achievement.title}</h2>
           <p className="mt-1 text-sm text-[#434651]">
@@ -169,36 +192,64 @@ function AchievementCard({
             </p>
           )}
         </div>
-        {editable && (
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => onEdit(achievement)}
-              className="h-9"
-            >
-              <Pencil aria-hidden="true" /> Sửa
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => inputRef.current?.click()}
-              className="h-9"
-            >
-              <Upload aria-hidden="true" /> Tải minh chứng
-            </Button>
-            <input
-              ref={inputRef}
-              type="file"
-              accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-              className="sr-only"
-              onChange={(event) => void chooseFile(event.target.files?.[0])}
-            />
-          </div>
-        )}
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowDetails((current) => !current)}
+            className="h-9"
+          >
+            {showDetails ? <X aria-hidden="true" /> : <Eye aria-hidden="true" />}
+            {showDetails ? 'Đóng chi tiết' : 'Xem chi tiết'}
+          </Button>
+          {editable && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => onEdit(achievement)}
+                className="h-9"
+              >
+                <Pencil aria-hidden="true" /> Sửa
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => inputRef.current?.click()}
+                className="h-9"
+              >
+                <Upload aria-hidden="true" /> Tải minh chứng
+              </Button>
+              <input
+                ref={inputRef}
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                className="sr-only"
+                onChange={(event) => void chooseFile(event.target.files?.[0])}
+              />
+            </>
+          )}
+        </div>
       </div>
+      {showDetails && (
+        <div className="mt-4 rounded-xl border border-[#c4c6d2] bg-[#f7f9fc] p-4">
+          {detailQuery.isPending ? (
+            <div aria-label="Đang tải chi tiết thành tích" className="space-y-2">
+              <div className="h-4 w-1/3 animate-pulse rounded bg-[#e0e3e6]" />
+              <div className="h-4 w-2/3 animate-pulse rounded bg-[#e0e3e6]" />
+              <div className="h-20 animate-pulse rounded bg-[#eceef1]" />
+            </div>
+          ) : detailQuery.isError || !detailQuery.data ? (
+            <p role="alert" className="text-sm text-[#93000a]">
+              Không thể tải chi tiết thành tích.
+            </p>
+          ) : (
+            <AchievementDetails achievement={detailQuery.data} />
+          )}
+        </div>
+      )}
       <div className="mt-4 border-t border-[#e0e3e6] pt-4">
         <p className="text-[12px] font-semibold text-[#434651]">
           MINH CHỨNG ({achievement.evidence.length})
@@ -318,5 +369,40 @@ function AchievementCard({
         </div>
       )}
     </article>
+  );
+}
+
+function AchievementDetails({ achievement }: { achievement: StudentAchievement }) {
+  const attributes = Object.entries(achievement.attributes);
+  return (
+    <div className="grid gap-3 text-sm sm:grid-cols-2">
+      <DetailValue label="Loại" value={achievement.achievementType.name} />
+      <DetailValue
+        label="Nguồn dữ liệu"
+        value={achievement.sourceFlow === 'AI_ASSISTED' ? 'AI hỗ trợ' : 'Thủ công'}
+      />
+      <DetailValue label="Đơn vị cấp" value={achievement.issuer} />
+      <DetailValue
+        label="Ngày cấp"
+        value={new Intl.DateTimeFormat('vi-VN').format(new Date(achievement.issuedDate))}
+      />
+      <DetailValue label="Cấp độ" value={achievement.level ?? '—'} />
+      <DetailValue
+        label="Giá trị"
+        value={achievement.numericValue?.toString() ?? achievement.textValue ?? '—'}
+      />
+      {attributes.map(([key, value]) => (
+        <DetailValue key={key} label={key} value={String(value)} />
+      ))}
+    </div>
+  );
+}
+
+function DetailValue({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-xs font-semibold text-[#747782] uppercase">{label}</p>
+      <p className="mt-1 break-words text-[#191c1e]">{value}</p>
+    </div>
   );
 }

@@ -15,22 +15,23 @@ import {
 
 export const INITIAL_IELTS_DEFINITION = {
   definitionId: 'IELTS',
-  version: 1,
+  version: 3,
   category: 'ENGLISH_CERTIFICATE',
   status: 'PUBLISHED' as const,
   classificationProfile: {
-    id: 'IELTS_CLASS_V1',
-    version: 1,
-    hash: 'sha256_class_v1',
-    requiredPatterns: [
+    id: 'IELTS_CLASS_V3',
+    version: 3,
+    hash: 'sha256_class_v3',
+    requiredPatterns: [],
+    indicatorPatterns: [
+      { pattern: 'IELTS', weight: 0.45, region: 'top_30_percent' as const },
       {
         pattern: 'ENGLISH LANGUAGE TESTING SYSTEM',
         weight: 0.45,
         region: 'top_30_percent' as const,
       },
-    ],
-    indicatorPatterns: [
       { pattern: 'Test Report Form', weight: 0.25, region: 'top_30_percent' as const },
+      { pattern: 'Test Results', weight: 0.1 },
       { pattern: 'Overall Band Score', weight: 0.2 },
       { pattern: 'Listening', weight: 0.05 },
       { pattern: 'Reading', weight: 0.05 },
@@ -45,7 +46,7 @@ export const INITIAL_IELTS_DEFINITION = {
       type: 'string' as const,
       required: true,
       strategy: 'nearest_right' as const,
-      anchors: ['Candidate Name', 'Name', 'Family Name'],
+      anchors: ['Candidate Name', 'Family Name', 'Name'],
       validation: { min_length: 2 },
     },
     {
@@ -53,7 +54,7 @@ export const INITIAL_IELTS_DEFINITION = {
       type: 'decimal' as const,
       required: true,
       strategy: 'nearest_right' as const,
-      anchors: ['Overall Band Score', 'Overall Score', 'Band Score'],
+      anchors: ['Overall Band Score', 'Overall Score', 'Band Score', 'Overall'],
       validation: { min: 0, max: 9, step: 0.5 },
     },
     {
@@ -88,6 +89,14 @@ export const INITIAL_IELTS_DEFINITION = {
       anchors: ['Speaking'],
       validation: { min: 0, max: 9, step: 0.5 },
     },
+    {
+      key: 'level',
+      type: 'enum' as const,
+      required: false,
+      strategy: 'nearest_right' as const,
+      anchors: ['CEFR Level', 'CEFR'],
+      validation: { allowed_values: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] },
+    },
   ],
   verificationPolicy: {
     id: 'IELTS_VERIFY_V1',
@@ -118,7 +127,7 @@ export class DefinitionsSeedService implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     const existingDef = await this.definitionsModel
-      .findOne({ definitionId: 'IELTS', version: 1 })
+      .findOne({ definitionId: 'IELTS', version: INITIAL_IELTS_DEFINITION.version })
       .lean()
       .exec();
     const jsonStr = JSON.stringify(INITIAL_IELTS_DEFINITION);
@@ -129,19 +138,33 @@ export class DefinitionsSeedService implements OnModuleInit {
         ...INITIAL_IELTS_DEFINITION,
         definitionHash: hash,
       });
-      this.logger.log('Seeded IELTS DocumentDefinition v1');
+      this.logger.log(`Seeded IELTS DocumentDefinition v${INITIAL_IELTS_DEFINITION.version}`);
     }
 
-    const snapshotId = 'catalog_20260812_01';
+    const snapshotId = 'catalog_20260815_02';
     const existingCatalog = await this.catalogModel.findOne({ snapshotId }).lean().exec();
     if (!existingCatalog) {
       await this.catalogModel.create({
         snapshotId,
-        catalogHash: createHash('sha256').update(`IELTS:1:${hash}`).digest('hex'),
-        definitions: [{ definitionId: 'IELTS', version: 1, definitionHash: hash }],
+        catalogHash: createHash('sha256')
+          .update(`IELTS:${INITIAL_IELTS_DEFINITION.version}:${hash}`)
+          .digest('hex'),
+        definitions: [
+          {
+            definitionId: 'IELTS',
+            version: INITIAL_IELTS_DEFINITION.version,
+            definitionHash: hash,
+          },
+        ],
         isCurrentActive: true,
       });
       this.logger.log(`Seeded CatalogSnapshot ${snapshotId}`);
     }
+
+    await this.catalogModel.updateMany(
+      { isCurrentActive: true, snapshotId: { $ne: snapshotId } },
+      { $set: { isCurrentActive: false } },
+    );
+    await this.catalogModel.updateOne({ snapshotId }, { $set: { isCurrentActive: true } });
   }
 }

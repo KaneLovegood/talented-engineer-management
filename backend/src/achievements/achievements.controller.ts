@@ -27,6 +27,7 @@ import type {
 } from './achievement.types';
 import { AchievementsService } from './achievements.service';
 import { CreateAchievementDto } from './dto/create-achievement.dto';
+import { CreateSubmittedAchievementDto } from './dto/create-submitted-achievement.dto';
 import { UpdateAchievementDto } from './dto/update-achievement.dto';
 import { UploadEvidenceDto } from './dto/upload-evidence.dto';
 
@@ -41,6 +42,24 @@ interface EvidenceUpload {
 @Roles('STUDENT')
 export class AchievementsController {
   constructor(private readonly achievementsService: AchievementsService) {}
+
+  @Get()
+  list(@CurrentUser() user: AuthUser): Promise<StudentAchievementResponse[]> {
+    return this.achievementsService.listMine(user);
+  }
+
+  @Post()
+  submitDirect(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateSubmittedAchievementDto,
+  ): Promise<StudentAchievementResponse> {
+    const { attachmentId, ...achievement } = dto;
+    return this.achievementsService.createSubmitted(user, achievement, {
+      aiJobId: null,
+      attachmentId,
+      sourceFlow: 'MANUAL',
+    });
+  }
 
   @Get('types')
   listTypes(@CurrentUser() user: AuthUser): Promise<AchievementTypeResponse[]> {
@@ -103,5 +122,13 @@ export class AchievementsController {
     @UploadedFile() file: EvidenceUpload | undefined,
   ): Promise<AchievementEvidenceResponse> {
     return this.achievementsService.uploadEvidence(user, dto.achievementId, dto.documentType, file);
+  }
+
+  @Get(':id')
+  getOne(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+  ): Promise<StudentAchievementResponse> {
+    return this.achievementsService.getMineById(user, id);
   }
 }

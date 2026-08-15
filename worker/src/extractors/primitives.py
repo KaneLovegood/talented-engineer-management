@@ -15,25 +15,40 @@ class FieldPrimitivesExtractor:
         extracted_val: Optional[Any] = None
         anchor_found = None
 
-        lines = [line.strip() for line in text_content.split("\n") if line.strip()]
+        tokens = re.findall(r"\S+", text_content)
+        normalized_tokens = [FieldPrimitivesExtractor._normalize_token(token) for token in tokens]
 
-        for line in lines:
-            for anc in anchors:
-                if anc.lower() in line.lower():
-                    anchor_found = anc
-                    # Extract text after anchor on the same line
-                    idx = line.lower().find(anc.lower()) + len(anc)
-                    after = line[idx:].strip(" :-\t").split()
-                    if after:
-                        extracted_val = after[0]
-                        break
+        for anchor in anchors:
+            anchor_tokens = [
+                FieldPrimitivesExtractor._normalize_token(token)
+                for token in re.findall(r"\S+", anchor)
+            ]
+            anchor_tokens = [token for token in anchor_tokens if token]
+            if not anchor_tokens:
+                continue
+            for start in range(len(normalized_tokens) - len(anchor_tokens) + 1):
+                end = start + len(anchor_tokens)
+                if normalized_tokens[start:end] != anchor_tokens:
+                    continue
+                anchor_found = anchor
+                if end < len(tokens):
+                    candidates = tokens[end : end + 6]
+                    if field_type in {"decimal", "integer", "enum"}:
+                        extracted_val = next(
+                            (
+                                candidate
+                                for candidate in candidates
+                                if FieldPrimitivesExtractor._format_value(
+                                    candidate, field_type, field_def.get("validation")
+                                )
+                                is not None
+                            ),
+                            None,
+                        )
                     else:
-                        # Try next line
-                        line_idx = lines.index(line)
-                        if line_idx + 1 < len(lines):
-                            extracted_val = lines[line_idx + 1].strip().split()[0]
-                            break
-            if extracted_val is not None:
+                        extracted_val = candidates[0].strip(" :-\t")
+                break
+            if anchor_found is not None:
                 break
 
         # Convert/validate according to field_type
@@ -58,6 +73,10 @@ class FieldPrimitivesExtractor:
         }
 
     @staticmethod
+    def _normalize_token(value: str) -> str:
+        return re.sub(r"[^\w]+", "", value, flags=re.UNICODE).casefold()
+
+    @staticmethod
     def _format_value(val: Any, field_type: str, validation: Optional[Dict[str, Any]] = None) -> Any:
         if val is None:
             return None
@@ -77,6 +96,7 @@ class FieldPrimitivesExtractor:
                     return num
             except ValueError:
                 return None
+            return None
         elif field_type == "integer":
             try:
                 match = re.search(r"\d+", raw_str)
@@ -90,4 +110,13 @@ class FieldPrimitivesExtractor:
                     return num
             except ValueError:
                 return None
+            return None
+        elif field_type == "enum":
+            allowed_values = (validation or {}).get("allowed_values", [])
+            if not allowed_values:
+                return raw_str
+            for allowed_value in allowed_values:
+                if raw_str.casefold() == str(allowed_value).casefold():
+                    return allowed_value
+            return None
         return raw_str

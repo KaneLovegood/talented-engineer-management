@@ -16,7 +16,7 @@ class GlobalCandidateClassifier:
           "selectedDefinitionVersion": 1
         }
         """
-        text_upper = document_text.upper()
+        text_upper = " ".join(document_text.upper().split())
         scores: List[Tuple[Dict[str, Any], float]] = []
 
         for def_item in catalog_definitions:
@@ -31,7 +31,7 @@ class GlobalCandidateClassifier:
             # Check required
             has_required = True
             for req in required_patterns:
-                pat = req.get("pattern", "").upper()
+                pat = " ".join(req.get("pattern", "").upper().split())
                 weight = req.get("weight", 0.3)
                 if pat in text_upper:
                     score += weight
@@ -43,13 +43,13 @@ class GlobalCandidateClassifier:
                 continue
 
             for ind in indicator_patterns:
-                pat = ind.get("pattern", "").upper()
+                pat = " ".join(ind.get("pattern", "").upper().split())
                 weight = ind.get("weight", 0.1)
                 if pat in text_upper:
                     score += weight
 
             for neg in negative_patterns:
-                pat = neg.get("pattern", "").upper()
+                pat = " ".join(neg.get("pattern", "").upper().split())
                 penalty = neg.get("penalty", 0.5)
                 if pat in text_upper:
                     score -= penalty
@@ -65,7 +65,9 @@ class GlobalCandidateClassifier:
             for item in scores if item[1] > 0
         ]
 
-        if not candidates or scores[0][1] < 0.85:
+        top_profile = scores[0][0].get("classificationProfile", {}) if scores else {}
+        target_threshold = top_profile.get("threshold", 0.85)
+        if not candidates or scores[0][1] < target_threshold:
             return {
                 "result": "UNKNOWN",
                 "candidates": candidates,

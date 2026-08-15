@@ -21,6 +21,23 @@ def test_ielts_classification():
     assert len(res["candidates"]) > 0
     assert res["candidates"][0]["score"] >= 0.85
 
+
+def test_ielts_classification_accepts_the_standard_abbreviated_branding():
+    text = """IELTS
+Test Report Form
+Test Results
+Listening 8.0
+Reading 6.5
+Writing 6.0
+Speaking 6.5
+Overall Band Score 7.0
+"""
+
+    res = GlobalCandidateClassifier.classify(text, [DEFAULT_IELTS_DEF])
+
+    assert res["result"] == "MATCH"
+    assert res["selectedDefinitionId"] == "IELTS"
+
 def test_ielts_field_extraction():
     fixture_path = os.path.join(os.path.dirname(__file__), "fixtures", "sample_ielts.txt")
     with open(fixture_path, "r", encoding="utf-8") as f:
@@ -35,6 +52,23 @@ def test_ielts_field_extraction():
     assert name_res["extractedValue"] == "NGUYEN" or "NGUYEN" in str(name_res["extractedValue"])
     assert score_res["extractedValue"] == 7.5
     assert score_res["qualityScore"] >= 0.90
+
+
+def test_enum_field_skips_interleaved_ocr_labels():
+    level_field = {
+        "key": "level",
+        "type": "enum",
+        "anchors": ["CEFR"],
+        "validation": {"allowed_values": ["A1", "A2", "B1", "B2", "C1", "C2"]},
+    }
+
+    result = FieldPrimitivesExtractor.extract_field(
+        level_field,
+        "CEFR\nReading\nC1\nLevel",
+        [],
+    )
+
+    assert result["extractedValue"] == "C1"
 
 def test_unknown_document_classification():
     unknown_text = "RANDOM INVOICE #12345 TOTAL AMOUNT $500 PAID"

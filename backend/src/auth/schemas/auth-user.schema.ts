@@ -23,13 +23,13 @@ export class AuthUserEntity {
   @Prop({ default: [], type: [String] })
   programCodes!: string[];
 
-  @Prop({ enum: [...ROLE_CODES], required: true })
+  @Prop({ enum: [...ROLE_CODES], required: true, type: String })
   role!: RoleCode;
 
   @Prop({ required: true, select: false })
   passwordHash!: string;
 
-  @Prop({ default: 'ACTIVE', enum: ['ACTIVE', 'DISABLED'], required: true })
+  @Prop({ default: 'ACTIVE', enum: ['ACTIVE', 'DISABLED'], required: true, type: String })
   status!: 'ACTIVE' | 'DISABLED';
 
   createdAt!: Date;

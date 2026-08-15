@@ -19,6 +19,9 @@ export class ExtractionJobEntity {
   @Prop({ index: true, required: true, type: String })
   fileId!: string;
 
+  @Prop({ default: null, index: true, type: String })
+  batchId!: string | null;
+
   @Prop({ required: true, trim: true, type: String })
   idempotencyKey!: string;
 
@@ -70,6 +73,9 @@ export class ExtractionJobEntity {
   @Prop({ default: null, type: SchemaTypes.Mixed })
   error!: ExtractionError | null;
 
+  @Prop({ default: null, index: true, type: String })
+  confirmedAchievementId!: string | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }
@@ -78,6 +84,7 @@ export type ExtractionJobDocument = HydratedDocument<ExtractionJobEntity>;
 export const ExtractionJobSchema = SchemaFactory.createForClass(ExtractionJobEntity);
 ExtractionJobSchema.index({ status: 1, nextAttemptAt: 1, priority: -1, createdAt: 1 });
 ExtractionJobSchema.index({ status: 1, leasedUntil: 1 });
+ExtractionJobSchema.index({ batchId: 1, createdAt: 1 });
 ExtractionJobSchema.index(
   { ownerId: 1, idempotencyKey: 1 },
   {

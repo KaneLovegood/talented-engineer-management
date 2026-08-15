@@ -1,5 +1,18 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { ExtractionModule } from '../extraction/extraction.module';
+import {
+  ClassificationDecisionEntity,
+  ClassificationDecisionSchema,
+} from '../extraction/schemas/classification-decision.schema';
+import {
+  ExtractionJobEntity,
+  ExtractionJobSchema,
+} from '../extraction/schemas/extraction-job.schema';
+import {
+  ExtractionResultEntity,
+  ExtractionResultSchema,
+} from '../extraction/schemas/extraction-result.schema';
 import {
   EvaluationCriterionEntity,
   EvaluationCriterionSchema,
@@ -16,11 +29,25 @@ import { AchievementEvidenceController } from './achievement-evidence.controller
 
 import { AchievementsController } from './achievements.controller';
 import { AchievementsService } from './achievements.service';
+import { AiAchievementIntakeController } from './ai-intake/ai-achievement-intake.controller';
+import {
+  ACHIEVEMENT_INTAKE_GATEWAY,
+  AI_INTAKE_STORE,
+  AiAchievementIntakeService,
+  EXTRACTION_DISPATCH_GATEWAY,
+} from './ai-intake/ai-achievement-intake.service';
+import { MongooseAiIntakeStore } from './ai-intake/mongoose-ai-intake.store';
+import { RabbitMqExtractionDispatcher } from './ai-intake/rabbitmq-extraction-dispatcher';
+import { AttachmentsController } from './attachments.controller';
 import { AchievementFileEntity, AchievementFileSchema } from './schemas/achievement-file.schema';
 import {
   AchievementHistoryEntity,
   AchievementHistorySchema,
 } from './schemas/achievement-history.schema';
+import {
+  AchievementIntakeBatchEntity,
+  AchievementIntakeBatchSchema,
+} from './schemas/achievement-intake-batch.schema';
 import { AchievementTypeEntity, AchievementTypeSchema } from './schemas/achievement-type.schema';
 import {
   ApplicationAchievementEntity,
@@ -39,6 +66,7 @@ import { StudentApplicationsController } from './student-applications.controller
 
 @Module({
   imports: [
+    ExtractionModule,
     MongooseModule.forFeature([
       { name: AchievementTypeEntity.name, schema: AchievementTypeSchema },
       { name: StudentAchievementEntity.name, schema: StudentAchievementSchema },
@@ -51,10 +79,16 @@ import { StudentApplicationsController } from './student-applications.controller
       { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
+      { name: AchievementIntakeBatchEntity.name, schema: AchievementIntakeBatchSchema },
+      { name: ExtractionJobEntity.name, schema: ExtractionJobSchema },
+      { name: ExtractionResultEntity.name, schema: ExtractionResultSchema },
+      { name: ClassificationDecisionEntity.name, schema: ClassificationDecisionSchema },
     ]),
   ],
   controllers: [
+    AiAchievementIntakeController,
     AchievementsController,
+    AttachmentsController,
     AchievementEvidenceController,
     StudentApplicationsController,
   ],
@@ -62,6 +96,12 @@ import { StudentApplicationsController } from './student-applications.controller
     AchievementsService,
     AchievementAttributesValidatorService,
     AchievementEditPolicyService,
+    AiAchievementIntakeService,
+    MongooseAiIntakeStore,
+    RabbitMqExtractionDispatcher,
+    { provide: ACHIEVEMENT_INTAKE_GATEWAY, useExisting: AchievementsService },
+    { provide: AI_INTAKE_STORE, useExisting: MongooseAiIntakeStore },
+    { provide: EXTRACTION_DISPATCH_GATEWAY, useExisting: RabbitMqExtractionDispatcher },
   ],
 })
 export class AchievementsModule {}
