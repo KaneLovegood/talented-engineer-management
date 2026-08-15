@@ -9,6 +9,8 @@ import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { login } from "@/features/auth/api/auth.api";
+import { canAccessDashboardPath } from "@/features/auth/authorization";
+import type { AuthUser } from "@/features/auth/types/auth.types";
 import { getApiErrorMessage } from "@/lib/api-error";
 
 const demoAccounts = [
@@ -50,10 +52,14 @@ const loginSchema = z.object({
 
 type LoginValues = z.infer<typeof loginSchema>;
 
-function safeRedirectPath(): string {
+function safeRedirectPath(user: AuthUser): string {
   const redirect = new URLSearchParams(window.location.search).get("redirect");
 
-  if (redirect?.startsWith("/") && !redirect.startsWith("//")) {
+  if (
+    redirect?.startsWith("/dashboard") &&
+    !redirect.startsWith("//") &&
+    canAccessDashboardPath(user.roleCodes, redirect.split(/[?#]/, 1)[0])
+  ) {
     return redirect;
   }
 
@@ -80,8 +86,8 @@ export function LoginForm() {
     setServerError(null);
 
     try {
-      await login(values);
-      router.replace(safeRedirectPath());
+      const user = await login(values);
+      router.replace(safeRedirectPath(user));
       router.refresh();
     } catch (error) {
       setServerError(getApiErrorMessage(error));
@@ -179,7 +185,8 @@ export function LoginForm() {
       </p>
       <div className="rounded-md bg-[#f2f6ff] p-3" aria-label="Tài khoản demo">
         <p className="text-center text-xs text-[#434651]">
-          Mật khẩu chung: <strong className="text-[#002b6b]">{DEMO_PASSWORD}</strong>
+          Mật khẩu chung:{" "}
+          <strong className="text-[#002b6b]">{DEMO_PASSWORD}</strong>
         </p>
         <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {demoAccounts.map((account) => (
@@ -189,7 +196,9 @@ export function LoginForm() {
               disabled={isSubmitting}
               onClick={() => {
                 setServerError(null);
-                setValue("identifier", account.identifier, { shouldValidate: true });
+                setValue("identifier", account.identifier, {
+                  shouldValidate: true,
+                });
                 setValue("password", DEMO_PASSWORD, { shouldValidate: true });
               }}
               className="rounded border border-[#c4c6d2] bg-white px-2 py-1.5 text-left text-xs leading-4 text-[#1a428a] transition-colors hover:border-[#1a428a] hover:bg-[#e8f0ff] focus-visible:ring-2 focus-visible:ring-[#1a428a]/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"

@@ -9,10 +9,16 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
+import { fieldClass, Input } from "@/components/ui/input";
+import { InputAddon, InputGroup, InputGroupInput } from "@/components/ui/input-group";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Select } from "@/components/ui/select";
+import { SelectionCard } from "@/components/ui/selection-card";
 import {
   DetailSkeleton,
 } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { programCreationOptionsQueryOptions } from "@/features/programs/hooks/programs.queries";
 import {
   createRuleSet,
@@ -33,9 +39,6 @@ import type {
 } from "@/features/scoring/types/scoring.types";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { notification } from "@/lib/notification";
-
-const fieldClass =
-  "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
 
 const metricLabels: Record<string, string> = {
   CONDUCT_SCORE: "Điểm rèn luyện",
@@ -137,8 +140,9 @@ export function RuleSetSetup({
   useEffect(() => {
     if (!reuseEnabled || sourcesLoaded) {return;}
     setLoadingSources(true);
-    Promise.all([listRuleSets(), listSystemTemplates()])
-      .then(([ruleSets, templates]) => {
+    Promise.all([listRuleSets({ limit: 50 }), listSystemTemplates()])
+      .then(([ruleSetPage, templates]) => {
+        const ruleSets = ruleSetPage.items;
         setSourceRuleSets(ruleSets.filter((ruleSet) => ruleSet.isActive));
         setSystemTemplates(templates);
         if (templates[0]) {
@@ -238,30 +242,23 @@ export function RuleSetSetup({
         Tạo bộ quy tắc đầu tiên cho chương trình thuộc phạm vi của bạn.
       </p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <label>
-          <span className="mb-1.5 block text-[12px] font-semibold">
-            TÊN DỰ KIẾN <span className="text-[#ba1a1a]">*</span>
-          </span>
-          <input
+        <FormField label="TÊN DỰ KIẾN" required>
+          <Input
             required
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="Bộ tiêu chí cho KSTN K18"
-            className={fieldClass}
           />
-        </label>
-        <label>
-          <span className="mb-1.5 block text-[12px] font-semibold">
-            KHÓA ÁP DỤNG <span className="text-[#ba1a1a]">*</span>
-          </span>
-          <span className="flex h-10 overflow-hidden rounded-lg border border-[#c4c6d2] bg-white focus-within:border-[#002b6b] focus-within:ring-3 focus-within:ring-[#395ca5]/20">
-            <span
-              aria-hidden="true"
-              className="flex items-center border-r border-[#c4c6d2] bg-[#f7f9fc] px-3 text-sm font-semibold text-[#002b6b]"
-            >
-              K
-            </span>
-            <input
+        </FormField>
+
+        <FormField
+          label="KHÓA ÁP DỤNG"
+          required
+          helper="Nhập số khóa, ví dụ 18 tương ứng K18."
+        >
+          <InputGroup>
+            <InputAddon>K</InputAddon>
+            <InputGroupInput
               required
               type="number"
               min={0}
@@ -269,18 +266,19 @@ export function RuleSetSetup({
               onChange={(event) => setApplicableCohort(event.target.value)}
               placeholder="0"
               aria-label="Số khóa áp dụng"
-              className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none"
             />
-          </span>
-          <span className="mt-1 block text-xs text-[#747782]">
-            Nhập số khóa, ví dụ 18 tương ứng K18.
-          </span>
-        </label>
+          </InputGroup>
+        </FormField>
 
-        <div>
-          <span className="mb-1.5 block text-[12px] font-semibold">
-            KHOA / ĐƠN VỊ QUẢN LÝ <span className="text-[#ba1a1a]">*</span>
-          </span>
+        <FormField
+          label="KHOA / ĐƠN VỊ QUẢN LÝ"
+          required
+          error={
+            organizationOptionsQuery.error
+              ? getApiErrorMessage(organizationOptionsQuery.error)
+              : null
+          }
+        >
           <SearchableSelect
             options={facultyOptions}
             value={managingDepartment}
@@ -296,18 +294,18 @@ export function RuleSetSetup({
             }
             required
           />
-          {organizationOptionsQuery.error ? (
-            <span role="alert" className="mt-1 block text-xs text-[#ba1a1a]">
-              {getApiErrorMessage(organizationOptionsQuery.error)}
-            </span>
-          ) : null}
-        </div>
+        </FormField>
 
-        <label>
-          <span className="mb-1.5 block text-[12px] font-semibold">
-            NGÀNH ÁP DỤNG <span className="text-[#ba1a1a]">*</span>
-          </span>
-          <select
+        <FormField
+          label="NGÀNH ÁP DỤNG"
+          required
+          helper={
+            !managingDepartment
+              ? "Cần chọn Khoa / Đơn vị quản lý trước để chọn ngành."
+              : undefined
+          }
+        >
+          <Select
             required
             value={majorCode}
             onChange={(event) => {
@@ -316,11 +314,6 @@ export function RuleSetSetup({
               const found = availableMajors.find((m) => m.code === code);
               if (found) setMajorName(found.name);
             }}
-            className={`${fieldClass} ${
-              !managingDepartment || availableMajors.length === 0
-                ? "cursor-not-allowed bg-[#f2f4f7] text-[#5d5f68]"
-                : "bg-white"
-            }`}
             disabled={
               organizationOptionsQuery.isPending ||
               !managingDepartment ||
@@ -342,93 +335,53 @@ export function RuleSetSetup({
                 </option>
               ))
             )}
-          </select>
-          {!managingDepartment ? (
-            <span className="mt-1 block text-xs text-[#747782]">
-              Cần chọn Khoa / Đơn vị quản lý trước để chọn ngành.
-            </span>
-          ) : null}
-        </label>
+          </Select>
+        </FormField>
 
         <div className="sm:col-span-2">
-          <span className="mb-1.5 block text-[12px] font-semibold">
+          <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
             PHẠM VI CÔNG BỐ <span className="text-[#ba1a1a]">*</span>
           </span>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label
-              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${publicationScope === "SECTOR" ? "border-[#002b6b] bg-[#f4f7ff]" : "border-[#c4c6d2] bg-white hover:bg-[#f7f9fc]"}`}
-            >
-              <input
-                type="radio"
-                name="publicationScope"
-                value="SECTOR"
-                checked={publicationScope === "SECTOR"}
-                onChange={() => setPublicationScope("SECTOR")}
-                className="mt-0.5 size-4 accent-[#002b6b]"
-              />
-              <div>
-                <span className="block text-sm font-semibold text-[#002b6b]">
-                  Cấp Ngành
-                </span>
-                <span className="mt-0.5 block text-xs text-[#434651]">
-                  Giới hạn sử dụng trong nội bộ ngành này, ẩn với các ngành khác trong và ngoài Khoa.
-                </span>
-              </div>
-            </label>
+            <SelectionCard
+              type="radio"
+              name="publicationScope"
+              value="SECTOR"
+              checked={publicationScope === "SECTOR"}
+              onCheckedChange={() => setPublicationScope("SECTOR")}
+              title="Cấp Ngành"
+              description="Giới hạn sử dụng trong nội bộ ngành này, ẩn với các ngành khác trong và ngoài Khoa."
+            />
 
-            <label
-              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${publicationScope === "DEPARTMENT" ? "border-[#002b6b] bg-[#f4f7ff]" : "border-[#c4c6d2] bg-white hover:bg-[#f7f9fc]"}`}
-            >
-              <input
-                type="radio"
-                name="publicationScope"
-                value="DEPARTMENT"
-                checked={publicationScope === "DEPARTMENT"}
-                onChange={() => setPublicationScope("DEPARTMENT")}
-                className="mt-0.5 size-4 accent-[#002b6b]"
-              />
-              <div>
-                <span className="block text-sm font-semibold text-[#002b6b]">
-                  Cấp Khoa / Viện
-                </span>
-                <span className="mt-0.5 block text-xs text-[#434651]">
-                  Bộ tiêu chí hiển thị & áp dụng cho các ngành thuộc Khoa này.
-                </span>
-              </div>
-            </label>
+            <SelectionCard
+              type="radio"
+              name="publicationScope"
+              value="DEPARTMENT"
+              checked={publicationScope === "DEPARTMENT"}
+              onCheckedChange={() => setPublicationScope("DEPARTMENT")}
+              title="Cấp Khoa / Viện"
+              description="Bộ tiêu chí hiển thị & áp dụng cho các ngành thuộc Khoa này."
+            />
 
-            <label
-              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${publicationScope === "SCHOOL_WIDE" ? "border-[#002b6b] bg-[#f4f7ff]" : "border-[#c4c6d2] bg-white hover:bg-[#f7f9fc]"}`}
-            >
-              <input
-                type="radio"
-                name="publicationScope"
-                value="SCHOOL_WIDE"
-                checked={publicationScope === "SCHOOL_WIDE"}
-                onChange={() => setPublicationScope("SCHOOL_WIDE")}
-                className="mt-0.5 size-4 accent-[#002b6b]"
-              />
-              <div>
-                <span className="block text-sm font-semibold text-[#002b6b]">
-                  Toàn trường
-                </span>
-                <span className="mt-0.5 block text-xs text-[#434651]">
-                  Bộ tiêu chí hiển thị cho tất cả các Khoa & Ngành trong toàn trường.
-                </span>
-              </div>
-            </label>
+            <SelectionCard
+              type="radio"
+              name="publicationScope"
+              value="SCHOOL_WIDE"
+              checked={publicationScope === "SCHOOL_WIDE"}
+              onCheckedChange={() => setPublicationScope("SCHOOL_WIDE")}
+              title="Toàn trường"
+              description="Bộ tiêu chí hiển thị cho tất cả các Khoa & Ngành trong toàn trường."
+            />
           </div>
         </div>
 
-        <label className="sm:col-span-2">
-          <span className="mb-1.5 block text-[12px] font-semibold">MÔ TẢ</span>
-          <textarea
+        <FormField label="MÔ TẢ" className="sm:col-span-2">
+          <Textarea
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             rows={3}
-            className={`${fieldClass} h-auto py-2`}
           />
-        </label>
+        </FormField>
       </div>
       {error && (
         <p role="alert" className="mt-3 text-sm text-[#ba1a1a]">

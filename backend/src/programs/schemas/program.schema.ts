@@ -18,8 +18,8 @@ export class ProgramEntity {
   @Prop({ index: true, required: true, trim: true, uppercase: true })
   facultyCode!: string;
 
-  @Prop({ required: true, trim: true })
-  description!: string;
+  @Prop({ required: false, trim: true, default: '' })
+  description?: string;
 
   @Prop({ enum: [...PROGRAM_STATUSES], required: true })
   status!: ProgramStatus;

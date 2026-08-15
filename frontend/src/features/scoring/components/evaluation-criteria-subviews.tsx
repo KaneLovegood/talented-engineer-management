@@ -7,6 +7,8 @@ import {
   Archive,
   ArrowLeft,
   BookOpenCheck,
+  ChevronLeft,
+  ChevronRight,
   CircleCheck,
   Copy,
   Eye,
@@ -48,6 +50,7 @@ import type {
   RuleSetLifecycle,
   ScoringRuleSet,
   ScoringRuleSetBlockers,
+  ScoringRuleSetListResponse,
   SystemScoringTemplate,
 } from "@/features/scoring/types/scoring.types";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -131,15 +134,6 @@ function toSystemTemplateCriterion(
     createdAt: "",
     updatedAt: "",
   };
-}
-
-function getCohortFromText(value: string): number | null {
-  const match = value.match(/(?:^|[^A-Z0-9])K(\d+)(?:$|[^A-Z0-9])/i);
-  return match ? Number(match[1]) : null;
-}
-
-function getRuleSetCohort(ruleSet: ScoringRuleSet): number | null {
-  return getCohortFromText(ruleSet.programId);
 }
 
 export function Page({ children }: { children: React.ReactNode }) {
@@ -259,6 +253,7 @@ export function EvaluationCriteriaManagerList({
   const [selectedSample, setSelectedSample] =
     useState<SystemScoringTemplate | null>(null);
   const [criteriaCohort, setCriteriaCohort] = useState("");
+  const [page, setPage] = useState(1);
   const debouncedCriteriaCohort = useDebounce(criteriaCohort, 300);
   const [showSamples, setShowSamples] = useState(false);
   const [pendingStatusChange, setPendingStatusChange] = useState<{
@@ -277,8 +272,20 @@ export function EvaluationCriteriaManagerList({
   } | null>(null);
 
   const queryClient = useQueryClient();
+  const normalizedCohort = useMemo(() => {
+    if (!debouncedCriteriaCohort) {
+      return undefined;
+    }
+    const cohort = Number(debouncedCriteriaCohort);
+    return Number.isSafeInteger(cohort) && cohort >= 0 ? cohort : undefined;
+  }, [debouncedCriteriaCohort]);
   const ruleSetsQuery = useQuery(
-    ruleSetsQueryOptions(activeTab, Boolean(debouncedCriteriaCohort)),
+    ruleSetsQueryOptions({
+      lifecycle: activeTab,
+      cohort: normalizedCohort,
+      page,
+      limit: 6,
+    }),
   );
   const systemTemplatesQuery = useQuery(
     systemTemplatesQueryOptions(showSamples && !canManageSystemTemplates),
@@ -288,25 +295,8 @@ export function EvaluationCriteriaManagerList({
       showSamples && canManageSystemTemplates,
     ),
   );
-  const ruleSets = ruleSetsQuery.data ?? [];
-  const matchingRuleSets = useMemo(() => {
-    const cohort = Number(debouncedCriteriaCohort);
-    if (!Number.isSafeInteger(cohort)) {
-      return [];
-    }
-
-    return ruleSets
-      .filter((ruleSet) => getRuleSetCohort(ruleSet) === cohort)
-      .sort((left, right) => {
-        const cohortOrder =
-          (getRuleSetCohort(left) ?? 0) - (getRuleSetCohort(right) ?? 0);
-        return (
-          cohortOrder ||
-          (right.latestVersion?.versionNumber ?? 0) -
-            (left.latestVersion?.versionNumber ?? 0)
-        );
-      });
-  }, [debouncedCriteriaCohort, ruleSets]);
+  const ruleSets = ruleSetsQuery.data?.items ?? [];
+  const pagination = ruleSetsQuery.data?.pagination;
 
   const groupedRuleSets = useMemo(() => {
     if (activeTab === "ARCHIVED") {
@@ -316,7 +306,7 @@ export function EvaluationCriteriaManagerList({
           title: "Bộ tiêu chí đã lưu trữ",
           badgeClassName: "bg-[#e2e8f0] text-[#475569]",
           dotColor: "bg-[#64748b]",
-          items: matchingRuleSets,
+          items: ruleSets,
         },
       ].filter((group) => group.items.length > 0);
     }
@@ -325,7 +315,7 @@ export function EvaluationCriteriaManagerList({
     const draft: ScoringRuleSet[] = [];
     const inactive: ScoringRuleSet[] = [];
 
-    matchingRuleSets.forEach((ruleSet) => {
+    ruleSets.forEach((ruleSet) => {
       const status = getRuleSetCardStatus(ruleSet);
       if (status === "PUBLISHED") {
         published.push(ruleSet);
@@ -359,7 +349,7 @@ export function EvaluationCriteriaManagerList({
         items: inactive,
       },
     ].filter((group) => group.items.length > 0);
-  }, [activeTab, matchingRuleSets]);
+  }, [activeTab, ruleSets]);
 
   const systemTemplates = canManageSystemTemplates
     ? (systemTemplatesManagementQuery.data ?? [])
@@ -368,8 +358,9 @@ export function EvaluationCriteriaManagerList({
   const isDebouncing = criteriaCohort !== debouncedCriteriaCohort;
   const isSearching =
     (hasCriteriaCohort && isDebouncing) ||
-    (Boolean(debouncedCriteriaCohort) && ruleSetsQuery.isFetching);
-  const isLoading = ruleSetsQuery.isPending || isSearching;
+    ruleSetsQuery.isFetching;
+  const isLoading = ruleSetsQuery.isPending ||
+    (hasCriteriaCohort && isDebouncing);
   const queryError =
     ruleSetsQuery.error ??
     (canManageSystemTemplates
@@ -377,13 +368,20 @@ export function EvaluationCriteriaManagerList({
       : systemTemplatesQuery.error);
   const error = queryError ? scoringErrorMessage(queryError) : null;
 
+  function updateCachedRuleSets(
+    updater: (items: ScoringRuleSet[]) => ScoringRuleSet[],
+  ) {
+    queryClient.setQueriesData<ScoringRuleSetListResponse>(
+      { queryKey: scoringQueryKeys.ruleSetsRoot() },
+      (current) => current ? { ...current, items: updater(current.items) } : current,
+    );
+  }
+
   const deactivateMutation = useMutation({
     mutationFn: deactivateRuleSet,
     onSuccess: (ruleSet) => {
-      queryClient.setQueryData<ScoringRuleSet[]>(
-        scoringQueryKeys.ruleSets(activeTab),
-        (current = []) =>
-          current.map((item) => (item.id === ruleSet.id ? ruleSet : item)),
+      updateCachedRuleSets((items) =>
+        items.map((item) => (item.id === ruleSet.id ? ruleSet : item)),
       );
       queryClient.setQueryData<SystemScoringTemplate[]>(
         scoringQueryKeys.systemTemplatesManagement(),
@@ -398,10 +396,8 @@ export function EvaluationCriteriaManagerList({
   const activateMutation = useMutation({
     mutationFn: activateRuleSet,
     onSuccess: (ruleSet) => {
-      queryClient.setQueryData<ScoringRuleSet[]>(
-        scoringQueryKeys.ruleSets(activeTab),
-        (current = []) =>
-          current.map((item) => (item.id === ruleSet.id ? ruleSet : item)),
+      updateCachedRuleSets((items) =>
+        items.map((item) => (item.id === ruleSet.id ? ruleSet : item)),
       );
       queryClient.setQueryData<SystemScoringTemplate[]>(
         scoringQueryKeys.systemTemplatesManagement(),
@@ -416,13 +412,11 @@ export function EvaluationCriteriaManagerList({
   const archiveMutation = useMutation({
     mutationFn: archiveRuleSet,
     onSuccess: (archivedRuleSet) => {
-      queryClient.setQueryData<ScoringRuleSet[]>(
-        scoringQueryKeys.ruleSets("ACTIVE"),
-        (current = []) =>
-          current.filter((item) => item.id !== archivedRuleSet.id),
+      updateCachedRuleSets((items) =>
+        items.filter((item) => item.id !== archivedRuleSet.id),
       );
       void queryClient.invalidateQueries({
-        queryKey: scoringQueryKeys.ruleSets("ARCHIVED"),
+        queryKey: scoringQueryKeys.ruleSetsRoot(),
       });
       setArchiveConfirm(null);
       notification.success("Đã lưu trữ bộ tiêu chí.");
@@ -432,10 +426,8 @@ export function EvaluationCriteriaManagerList({
   const publishMutation = useMutation({
     mutationFn: publishVersion,
     onSuccess: (publishedVersion) => {
-      queryClient.setQueryData<ScoringRuleSet[]>(
-        scoringQueryKeys.ruleSets(activeTab),
-        (current = []) =>
-          current.map((item) =>
+      updateCachedRuleSets((items) =>
+          items.map((item) =>
             item.id === publishedVersion.ruleSetId
               ? { ...item, latestVersion: publishedVersion }
               : item,
@@ -448,10 +440,12 @@ export function EvaluationCriteriaManagerList({
   const deleteMutation = useMutation({
     mutationFn: deleteRuleSet,
     onSuccess: (_, ruleSetId) => {
-      queryClient.setQueryData<ScoringRuleSet[]>(
-        scoringQueryKeys.ruleSets("ACTIVE"),
-        (current = []) => current.filter((item) => item.id !== ruleSetId),
+      updateCachedRuleSets((items) =>
+        items.filter((item) => item.id !== ruleSetId),
       );
+      void queryClient.invalidateQueries({
+        queryKey: scoringQueryKeys.ruleSetsRoot(),
+      });
       queryClient.setQueryData<SystemScoringTemplate[]>(
         scoringQueryKeys.systemTemplatesManagement(),
         (current = []) => current.filter((item) => item.id !== ruleSetId),
@@ -581,7 +575,10 @@ export function EvaluationCriteriaManagerList({
               type="number"
               min={0}
               value={criteriaCohort}
-              onChange={(event) => setCriteriaCohort(event.target.value)}
+              onChange={(event) => {
+                setCriteriaCohort(event.target.value);
+                setPage(1);
+              }}
               placeholder="0"
               aria-label="Số khóa áp dụng"
               className="min-w-0 flex-1 bg-transparent px-2.5 text-sm text-[#191c1e] outline-none placeholder:text-[#8c909b]"
@@ -644,7 +641,10 @@ export function EvaluationCriteriaManagerList({
           type="button"
           role="tab"
           aria-selected={activeTab === "ACTIVE"}
-          onClick={() => setActiveTab("ACTIVE")}
+          onClick={() => {
+            setActiveTab("ACTIVE");
+            setPage(1);
+          }}
           className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
             activeTab === "ACTIVE"
               ? "border-[#002b6b] text-[#002b6b]"
@@ -657,7 +657,10 @@ export function EvaluationCriteriaManagerList({
           type="button"
           role="tab"
           aria-selected={activeTab === "ARCHIVED"}
-          onClick={() => setActiveTab("ARCHIVED")}
+          onClick={() => {
+            setActiveTab("ARCHIVED");
+            setPage(1);
+          }}
           className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
             activeTab === "ARCHIVED"
               ? "border-[#002b6b] text-[#002b6b]"
@@ -696,34 +699,38 @@ export function EvaluationCriteriaManagerList({
         </div>
       ) : null}
 
-      {!hasCriteriaCohort && !showSamples ? (
-        <section className="mt-6 flex min-h-[calc(100vh-320px)] flex-col items-center justify-center px-4 py-12 text-center">
-          <div className="relative flex size-20 items-center justify-center rounded-2xl bg-gradient-to-b from-[#e9efff] to-[#d9e2ff] text-[#002b6b] shadow-xs">
-            <BookOpenCheck aria-hidden="true" className="size-9" />
-          </div>
-          <h2 className="mt-5 font-[family-name:var(--font-hanken)] text-xl font-bold tracking-tight text-[#191c1e]">
-            Chưa chọn khóa áp dụng
-          </h2>
-          <p className="mt-2 max-w-md text-sm leading-relaxed text-[#5d5f68]">
-            Vui lòng nhập số khóa ở trên để xem các bộ tiêu chí tương ứng, hoặc
-            bấm nút{" "}
-            <strong className="font-semibold text-[#002b6b]">
-              "Xem thư viện mẫu"
-            </strong>{" "}
-            để tham khảo bộ tiêu chí mẫu của hệ thống.
-          </p>
-        </section>
-      ) : null}
-
-      {hasCriteriaCohort ? (
-        isLoading ? (
-          <SearchLoadingSkeleton
-            className="mt-6"
-            label={`Đang tìm kiếm bộ tiêu chí cho K${criteriaCohort}...`}
-            layout="grid"
-          />
-        ) : matchingRuleSets.length ? (
+      {isLoading ? (
+        <SearchLoadingSkeleton
+          className="mt-6"
+          label={hasCriteriaCohort
+            ? `Đang tìm kiếm bộ tiêu chí cho K${criteriaCohort}...`
+            : "Đang tải các bộ tiêu chí gần đây..."}
+          layout="grid"
+        />
+      ) : ruleSets.length ? (
           <div className="mt-6 space-y-8">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-[#191c1e]">
+                  {hasCriteriaCohort
+                    ? `Bộ tiêu chí áp dụng cho K${criteriaCohort}`
+                    : activeTab === "ACTIVE"
+                      ? "Bộ tiêu chí gần đây"
+                      : "Bộ tiêu chí lưu trữ gần đây"}
+                </h2>
+                <p className="mt-1 text-sm text-[#5d5f68]">
+                  {hasCriteriaCohort
+                    ? `${pagination?.total ?? ruleSets.length} bộ tiêu chí phù hợp.`
+                    : "Nhập số khóa K ở trên nếu bạn muốn thu hẹp danh sách."}
+                </p>
+              </div>
+              {isSearching ? (
+                <span className="inline-flex items-center gap-2 text-xs font-medium text-[#395ca5]" role="status">
+                  <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+                  Đang cập nhật
+                </span>
+              ) : null}
+            </div>
             {groupedRuleSets.map((group) => (
               <section
                 key={group.key}
@@ -917,6 +924,38 @@ export function EvaluationCriteriaManagerList({
                 </div>
               </section>
             ))}
+            {pagination && pagination.totalPages > 1 ? (
+              <nav
+                aria-label="Phân trang bộ tiêu chí"
+                className="flex flex-col gap-3 border-t border-[#c4c6d2]/60 pt-5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <p className="text-sm text-[#5d5f68]">
+                  Trang {pagination.page}/{pagination.totalPages} · {pagination.total} bộ tiêu chí
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!pagination.hasPreviousPage || ruleSetsQuery.isFetching}
+                    onClick={() => setPage((current) => Math.max(1, current - 1))}
+                    className="h-9 bg-white"
+                  >
+                    <ChevronLeft aria-hidden="true" className="size-4" />
+                    Trang trước
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!pagination.hasNextPage || ruleSetsQuery.isFetching}
+                    onClick={() => setPage((current) => current + 1)}
+                    className="h-9 bg-white"
+                  >
+                    Trang sau
+                    <ChevronRight aria-hidden="true" className="size-4" />
+                  </Button>
+                </div>
+              </nav>
+            ) : null}
           </div>
         ) : (
           <section className="mt-6 flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-[#c4c6d2] bg-white p-6 text-center">
@@ -925,13 +964,19 @@ export function EvaluationCriteriaManagerList({
               className="size-8 text-[#395ca5]"
             />
             <h2 className="mt-4 text-lg font-semibold">
-              {activeTab === "ACTIVE"
-                ? `Chưa có bộ tiêu chí cho K${criteriaCohort}`
-                : `Chưa có bộ tiêu chí được lưu trữ cho K${criteriaCohort}`}
+              {hasCriteriaCohort
+                ? activeTab === "ACTIVE"
+                  ? `Chưa có bộ tiêu chí cho K${criteriaCohort}`
+                  : `Chưa có bộ tiêu chí được lưu trữ cho K${criteriaCohort}`
+                : activeTab === "ACTIVE"
+                  ? "Chưa có bộ tiêu chí đang sử dụng"
+                  : "Chưa có bộ tiêu chí lưu trữ"}
             </h2>
             <p className="mt-2 text-sm text-[#434651]">
               {activeTab === "ACTIVE"
-                ? "Hãy tạo bộ đầu tiên cho khóa này để bắt đầu thêm tiêu chí và quy tắc quy đổi."
+                ? hasCriteriaCohort
+                  ? "Hãy tạo bộ đầu tiên cho khóa này để bắt đầu thêm tiêu chí và quy tắc quy đổi."
+                  : "Hãy tạo bộ tiêu chí đầu tiên hoặc mở thư viện mẫu để tham khảo."
                 : "Hiện chưa có bộ tiêu chí nào của khóa này chuyển vào danh sách lưu trữ."}
             </p>
             {activeTab === "ACTIVE" && canCreate ? (
@@ -945,8 +990,7 @@ export function EvaluationCriteriaManagerList({
               </Button>
             ) : null}
           </section>
-        )
-      ) : null}
+        )}
 
       {/* Template Library Section (shown in the main area when showSamples is true) */}
       {showSamples ? (

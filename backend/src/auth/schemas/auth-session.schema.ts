@@ -12,6 +12,12 @@ export class AuthSessionEntity {
   @Prop({ required: true })
   refreshTokenHash!: string;
 
+  @Prop()
+  previousRefreshTokenHash?: string;
+
+  @Prop()
+  previousRefreshTokenValidUntil?: Date;
+
   @Prop({ expires: 0, required: true })
   expiresAt!: Date;
 }

@@ -12,6 +12,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 
 import { RATE_LIMIT_POLICY } from '../config/rate-limit-policy';
+import { ConcurrentRefreshException } from './auth.errors';
 import { AuthService } from './auth.service';
 import { ROLE_CODES, type AuthUser } from './auth.types';
 import { CurrentUser } from './decorators/current-user.decorator';
@@ -63,7 +64,10 @@ export class AuthController {
     try {
       return await this.authService.refresh(readCookie(cookieHeader, 'refresh_token'), response);
     } catch (error) {
-      if (error instanceof UnauthorizedException) {
+      if (
+        error instanceof UnauthorizedException &&
+        !(error instanceof ConcurrentRefreshException)
+      ) {
         await this.authService.logout(undefined, response);
       }
 

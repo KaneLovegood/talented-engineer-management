@@ -4,12 +4,13 @@ import { LoaderCircle, Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { createSystemTemplate, scoringErrorMessage } from "@/features/scoring/api/scoring.api";
 import type { SystemScoringTemplate } from "@/features/scoring/types/scoring.types";
 import { notification } from "@/lib/notification";
-
-const fieldClass =
-  "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
 
 export function SystemTemplateSetup({
   onCancel,
@@ -47,29 +48,29 @@ export function SystemTemplateSetup({
     <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-16">
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
         <form onSubmit={submit} className="rounded-xl border border-[#c4c6d2] bg-white p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
-          <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5]">THƯ VIỆN HỆ THỐNG</p>
+          <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5] uppercase">THƯ VIỆN HỆ THỐNG</p>
           <h1 className="mt-1 text-2xl font-bold">Tạo bộ tiêu chí mẫu</h1>
           <p className="mt-2 text-sm text-[#434651]">
             Mẫu được tạo dưới dạng bản nháp. Cấu hình tiêu chí và công bố phiên bản để người dùng khác có thể tham khảo.
           </p>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            <label className="sm:col-span-2">
-              <span className="mb-1.5 block text-[12px] font-semibold">LOẠI MẪU <span className="text-[#ba1a1a]">*</span></span>
-              <select value={templateKind} onChange={(event) => setTemplateKind(event.target.value as SystemScoringTemplate["templateKind"])} className={fieldClass}>
+            <FormField label="LOẠI MẪU" required className="sm:col-span-2">
+              <Select
+                value={templateKind}
+                onChange={(event) => setTemplateKind(event.target.value as SystemScoringTemplate["templateKind"])}
+              >
                 <option value="ADMISSION">Xét tuyển đầu vào</option>
                 <option value="PROMOTION">Xét học tiếp</option>
                 <option value="COMPLETION">Xét hoàn thành</option>
-              </select>
-            </label>
-            <label className="sm:col-span-2">
-              <span className="mb-1.5 block text-[12px] font-semibold">TÊN MẪU <span className="text-[#ba1a1a]">*</span></span>
-              <input required value={name} onChange={(event) => setName(event.target.value)} className={fieldClass} />
-            </label>
-            <label className="sm:col-span-2">
-              <span className="mb-1.5 block text-[12px] font-semibold">MÔ TẢ </span>
-              <textarea rows={4} value={description} onChange={(event) => setDescription(event.target.value)} className={`${fieldClass} h-auto py-2`} />
-            </label>
+              </Select>
+            </FormField>
+            <FormField label="TÊN MẪU" required className="sm:col-span-2">
+              <Input required value={name} onChange={(event) => setName(event.target.value)} />
+            </FormField>
+            <FormField label="MÔ TẢ" className="sm:col-span-2">
+              <Textarea rows={4} value={description} onChange={(event) => setDescription(event.target.value)} />
+            </FormField>
           </div>
 
           {error ? <p role="alert" className="mt-4 text-sm text-[#ba1a1a]">{error}</p> : null}

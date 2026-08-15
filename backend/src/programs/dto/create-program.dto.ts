@@ -40,12 +40,13 @@ export class CreateProgramDto {
   majorCode!: string;
 
   @Transform(trim)
+  @IsOptional()
   @IsString()
-  @Length(20, 1_000)
-  description!: string;
+  @MaxLength(1_000)
+  description?: string;
 
   @IsInt()
-  @Min(2000)
+  @Min(1)
   @Max(2100)
   cohortYear!: number;
 

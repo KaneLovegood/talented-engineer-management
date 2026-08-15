@@ -136,6 +136,13 @@ export interface RuleSetVersion {
 
 export type RuleSetLifecycle = "ACTIVE" | "ARCHIVED";
 
+export interface RuleSetListParams {
+  lifecycle?: RuleSetLifecycle;
+  cohort?: number;
+  page?: number;
+  limit?: number;
+}
+
 export interface ScoringRuleSetBlockers {
   nonDraftVersionCount: number;
   programVersionCount: number;
@@ -167,6 +174,18 @@ export interface ScoringRuleSet {
   latestVersion: RuleSetVersion | null;
 }
 
+export interface ScoringRuleSetListResponse {
+  items: ScoringRuleSet[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
+}
+
 export interface SystemScoringTemplate extends ScoringRuleSet {
   criterionCount: number;
   templateCode: string;
@@ -178,4 +197,3 @@ export interface RuleValidationIssue {
   type: "DUPLICATE" | "GAP" | "INVALID" | "OVERLAP";
   message: string;
 }
-

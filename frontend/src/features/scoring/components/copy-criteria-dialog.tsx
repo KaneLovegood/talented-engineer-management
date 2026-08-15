@@ -322,11 +322,11 @@ export function CopyCriteriaDialog({
   const [sourceVersionId, setSourceVersionId] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const ruleSetsQuery = useQuery(ruleSetsQueryOptions());
+  const ruleSetsQuery = useQuery(ruleSetsQueryOptions({ limit: 50 }));
   const systemTemplatesQuery = useQuery(systemTemplatesQueryOptions());
   const criterionCatalogQuery = useQuery(criterionCatalogQueryOptions());
   const criterionCatalog = criterionCatalogQuery.data ?? [];
-  const ruleSets = ruleSetsQuery.data ?? [];
+  const ruleSets = ruleSetsQuery.data?.items ?? [];
   const systemTemplates = systemTemplatesQuery.data ?? [];
   const systemTemplate = systemTemplates.find((item) => item.id === sourceRuleSetId);
   const sourceRuleSet = ruleSets.find((ruleSet) => ruleSet.id === sourceRuleSetId);

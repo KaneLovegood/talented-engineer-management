@@ -36,6 +36,7 @@ import {
 import {
   criteriaQueryOptions,
   criterionCatalogQueryOptions,
+  ruleSetQueryOptions,
   ruleSetsQueryOptions,
   scoringQueryKeys,
   systemTemplatesManagementQueryOptions,
@@ -155,14 +156,23 @@ function EvaluationCriteriaManageView({
     ),
   );
   const ruleSetsQuery = useQuery(
-    ruleSetsQueryOptions(canManage && !isSystemTemplate),
+    ruleSetsQueryOptions({ limit: 50 }, canManage && !isSystemTemplate),
+  );
+  const ruleSetQuery = useQuery(
+    ruleSetQueryOptions(
+      initialRuleSetId ?? "",
+      canManage && !isSystemTemplate && Boolean(initialRuleSetId),
+    ),
   );
   const systemTemplatesQuery = useQuery(
     systemTemplatesManagementQueryOptions(canManage && isSystemTemplate),
   );
+  const listedRuleSets = ruleSetsQuery.data?.items ?? [];
   const ruleSets = isSystemTemplate
     ? (systemTemplatesQuery.data ?? [])
-    : (ruleSetsQuery.data ?? []);
+    : ruleSetQuery.data && !listedRuleSets.some((item) => item.id === ruleSetQuery.data.id)
+      ? [ruleSetQuery.data, ...listedRuleSets]
+      : listedRuleSets;
   const criterionCatalogQuery = useQuery(criterionCatalogQueryOptions());
   const criterionCatalog = criterionCatalogQuery.data ?? [];
   const versionsQuery = useQuery(versionsQueryOptions(selectedRuleSetId));
@@ -182,7 +192,9 @@ function EvaluationCriteriaManageView({
 
   const loadedRuleSets = isSystemTemplate
     ? systemTemplatesQuery.data
-    : ruleSetsQuery.data;
+    : ruleSetsQuery.data && (!initialRuleSetId || ruleSetQuery.data)
+      ? ruleSets
+      : undefined;
 
   useEffect(() => {
     if (!loadedRuleSets) {return;}
@@ -247,9 +259,11 @@ function EvaluationCriteriaManageView({
     canManage &&
     (isSystemTemplate
       ? systemTemplatesQuery.isPending
-      : ruleSetsQuery.isPending);
+      : ruleSetsQuery.isPending || ruleSetQuery.isPending);
   const queryError =
-    (isSystemTemplate ? systemTemplatesQuery.error : ruleSetsQuery.error) ??
+    (isSystemTemplate
+      ? systemTemplatesQuery.error
+      : ruleSetsQuery.error ?? ruleSetQuery.error) ??
     versionsQuery.error ??
     criteriaQuery.error;
   const visibleMessage = queryError
@@ -476,7 +490,7 @@ function EvaluationCriteriaManageView({
         <RuleSetSetup
           onCreated={async () => {
             await queryClient.invalidateQueries({
-              queryKey: scoringQueryKeys.ruleSets(),
+              queryKey: scoringQueryKeys.ruleSetsRoot(),
             });
           }}
         />
@@ -770,7 +784,7 @@ export function EvaluationCriteriaView() {
         onCancel={() => setRoute({ mode: "list" })}
         onCreated={async (ruleSet) => {
           await queryClient.invalidateQueries({
-            queryKey: scoringQueryKeys.ruleSets(),
+            queryKey: scoringQueryKeys.ruleSetsRoot(),
           });
           setRoute({
             mode: "manage",

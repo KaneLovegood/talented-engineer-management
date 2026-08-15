@@ -129,7 +129,7 @@ export class ProgramsService {
         adminReason: dto.adminReason,
         cohortYear: dto.cohortYear,
         code: dto.code,
-        description: dto.description,
+        description: dto.description?.trim() ?? '',
         facultyCode: major.facultyCode,
         majorCode: major.code,
         name: dto.name,

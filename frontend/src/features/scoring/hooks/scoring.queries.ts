@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import {
   getCriterionCatalog,
+  getRuleSet,
   listCriteria,
   listRuleSets,
   listSystemTemplateCriteria,
@@ -9,15 +10,26 @@ import {
   listSystemTemplatesForManagement,
   listVersions,
 } from "@/features/scoring/api/scoring.api";
-import type { RuleSetLifecycle } from "@/features/scoring/types/scoring.types";
+import type { RuleSetListParams } from "@/features/scoring/types/scoring.types";
 
 export const scoringQueryKeys = {
   all: ["scoring"] as const,
   criterionCatalog: () => ["scoring", "criterion-catalog"] as const,
   criteria: (versionId: string) =>
     ["scoring", "criteria", versionId] as const,
-  ruleSets: (lifecycle: RuleSetLifecycle = "ACTIVE") =>
-    ["scoring", "rule-sets", lifecycle] as const,
+  ruleSetsRoot: () => ["scoring", "rule-sets"] as const,
+  ruleSet: (ruleSetId: string) =>
+    ["scoring", "rule-set", ruleSetId] as const,
+  ruleSets: (params: RuleSetListParams = {}) =>
+    [
+      ...scoringQueryKeys.ruleSetsRoot(),
+      {
+        lifecycle: params.lifecycle ?? "ACTIVE",
+        cohort: params.cohort ?? null,
+        page: params.page ?? 1,
+        limit: params.limit ?? 20,
+      },
+    ] as const,
   systemTemplateCriteria: (templateId: string) =>
     ["scoring", "system-templates", templateId, "criteria"] as const,
   systemTemplates: () => ["scoring", "system-templates"] as const,
@@ -34,20 +46,23 @@ export const criterionCatalogQueryOptions = () =>
   });
 
 export const ruleSetsQueryOptions = (
-  lifecycleOrEnabled?: RuleSetLifecycle | boolean,
+  params: RuleSetListParams = {},
   enabled = true,
-) => {
-  const lifecycle: RuleSetLifecycle =
-    typeof lifecycleOrEnabled === "string" ? lifecycleOrEnabled : "ACTIVE";
-  const isEnabled =
-    typeof lifecycleOrEnabled === "boolean" ? lifecycleOrEnabled : enabled;
-
-  return queryOptions({
-    enabled: isEnabled,
-    queryFn: () => listRuleSets(lifecycle),
-    queryKey: scoringQueryKeys.ruleSets(lifecycle),
+) =>
+  queryOptions({
+    enabled,
+    queryFn: () => listRuleSets(params),
+    queryKey: scoringQueryKeys.ruleSets(params),
+    staleTime: 30_000,
   });
-};
+
+export const ruleSetQueryOptions = (ruleSetId: string, enabled = true) =>
+  queryOptions({
+    enabled: enabled && Boolean(ruleSetId),
+    queryFn: () => getRuleSet(ruleSetId),
+    queryKey: scoringQueryKeys.ruleSet(ruleSetId),
+    staleTime: 30_000,
+  });
 
 
 
