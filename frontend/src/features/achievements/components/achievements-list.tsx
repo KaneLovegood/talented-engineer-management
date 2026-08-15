@@ -2,8 +2,16 @@
 
 import { Download, FileCheck2, FileText, LockKeyhole, Pencil, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
+import { useDropzone } from "react-dropzone";
+
 import { Button } from "@/components/ui/button";
-import type { AchievementStatus, StudentAchievement } from "@/features/achievements/types/achievement.types";
+import { downloadAchievementEvidence } from "@/features/achievements/api/achievements.api";
+import type { PendingEvidenceUpload } from "@/features/achievements/hooks/use-save-achievement";
+import type {
+  AchievementEvidence,
+  AchievementStatus,
+  StudentAchievement,
+} from "@/features/achievements/types/achievement.types";
 import { notification, notifyApiError } from "@/lib/notification";
 
 
@@ -29,6 +37,7 @@ interface ListProps {
   onDelete: (id: string) => Promise<void>;
   onEdit: (achievement: StudentAchievement) => void;
   onUpload: (id: string, file: File) => Promise<void>;
+  onReplace: (id: string, files: File[], removed: AchievementEvidence[]) => Promise<void>;
 }
 
 
@@ -76,11 +85,12 @@ function AchievementCard({
     (achievement.status === "DRAFT" || achievement.status === "NEEDS_SUPPLEMENT");
   const dropzone = useDropzone({
     accept: { "application/pdf": [".pdf"], "image/png": [".png"], "image/jpeg": [".jpg", ".jpeg"] },
-    disabled: !editable || achievement.evidence.length >= 5,
+    disabled: !editable || achievement.evidence.length - markedForRemoval.length >= 5,
     maxSize: 10 * 1024 * 1024,
     multiple: true,
     onDrop: async (files) => {
       const accepted = files.slice(0, Math.max(0, 5 - achievement.evidence.length + markedForRemoval.length));
+      if (accepted.length === 0) {return;}
       try {
         if (markedForRemoval.length) {
           await onReplace(achievement.id, accepted, markedForRemoval);
@@ -89,7 +99,10 @@ function AchievementCard({
           await Promise.all(accepted.map((file) => onUpload(achievement.id, file)));
         }
       } catch (error) {
-        toast.error(getAchievementErrorMessage(error));
+        notifyApiError(error, {
+          fallback: "Không thể cập nhật minh chứng. Vui lòng thử lại.",
+          id: "replace-achievement-evidence-error",
+        });
       }
     },
   });
@@ -169,7 +182,19 @@ function AchievementCard({
                 <span className="min-w-0 flex-1 truncate">{evidence.originalName}</span>
                 <span className="shrink-0 text-xs text-[#747782]">{(evidence.sizeBytes / 1024 / 1024).toFixed(2)} MB</span>
 
-                <button type="button" aria-label={`Tải xuống ${evidence.originalName}`} onClick={() => void downloadAchievementEvidence(evidence.fileId, evidence.originalName)} className="text-[#395ca5]">
+                <button
+                  type="button"
+                  aria-label={`Tải xuống ${evidence.originalName}`}
+                  onClick={() => {
+                    void downloadAchievementEvidence(evidence.fileId, evidence.originalName).catch((error) =>
+                      notifyApiError(error, {
+                        fallback: "Không thể tải minh chứng xuống. Vui lòng thử lại.",
+                        id: "download-achievement-evidence-error",
+                      }),
+                    );
+                  }}
+                  className="text-[#395ca5]"
+                >
                   <Download aria-hidden="true" className="size-4" />
                 </button>
                 {editable && (
@@ -196,7 +221,7 @@ function AchievementCard({
               : "Kéo thả PDF, PNG hoặc JPEG vào đây, hoặc bấm để chọn (tối đa 5 tệp)."}
           </div>
         )}
-        {Object.values(uploads).map((upload) => (
+        {Object.values(uploads).filter((upload) => upload.achievementId === achievement.id).map((upload) => (
           <div key={upload.file.name} className="mt-2 text-xs">
             <div className="flex justify-between"><span>{upload.file.name}</span><span className={upload.error ? "text-[#ba1a1a]" : ""}>{upload.error ?? `${upload.progress}%`}</span></div>
             <div className="mt-1 h-1.5 overflow-hidden rounded bg-[#e0e3e6]"><div className="h-full bg-[#395ca5] transition-all" style={{ width: `${upload.progress}%` }} /></div>

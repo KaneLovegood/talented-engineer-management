@@ -7,28 +7,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { type ClientSession, type Connection, type Model,Types } from 'mongoose';
+import { Types, type ClientSession, type Connection, type Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
 import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
 import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
-
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import { CriterionDto } from './dto/criterion.dto';
-import {
-  type EvaluationCriterionDocument,
-  EvaluationCriterionEntity,
-} from './schemas/evaluation-criterion.schema';
-import { type ScoringRuleDocument,ScoringRuleEntity } from './schemas/scoring-rule.schema';
-import {
-  type ScoringRuleSetDocument,
-  ScoringRuleSetEntity,
-} from './schemas/scoring-rule-set.schema';
-import {
-  type ScoringRuleSetVersionDocument,
-  ScoringRuleSetVersionEntity,
-} from './schemas/scoring-rule-set-version.schema';
 import type {
   CriterionCatalogResponse,
   EvaluationCriterionResponse,

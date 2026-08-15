@@ -3,10 +3,6 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import {
-  CriteriaProfileEntity,
-  CriteriaProfileSchema,
-} from '../programs/schemas/criteria-profile.schema';
-import {
   EvaluationCriterionEntity,
   EvaluationCriterionSchema,
 } from './schemas/evaluation-criterion.schema';
@@ -16,7 +12,6 @@ import {
   ScoringRuleSetVersionEntity,
   ScoringRuleSetVersionSchema,
 } from './schemas/scoring-rule-set-version.schema';
-import { ScoringRuleEntity, ScoringRuleSchema } from './schemas/scoring-rule.schema';
 import {
   ProgramVersionEntity,
   ProgramVersionSchema,

@@ -23,21 +23,6 @@ import {
   ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../scoring/schemas/scoring-rule-set-version.schema';
-import {
-  CriteriaProfileDocument,
-  CriteriaProfileEntity,
-} from './schemas/criteria-profile.schema';
-import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
-import { MajorDocument, MajorEntity } from './schemas/major.schema';
-import {
-  ProgramDocument,
-  ProgramEntity,
-  type ProgramStatus,
-} from './schemas/program.schema';
-import {
-  ProgramVersionDocument,
-  ProgramVersionEntity,
-} from './schemas/program-version.schema';
 
 export interface CreateProgramPersistenceInput {
   actorRole: string;

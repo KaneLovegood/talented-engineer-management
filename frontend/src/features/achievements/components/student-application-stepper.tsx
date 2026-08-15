@@ -217,6 +217,7 @@ export function StudentApplicationStepper({
 
   const loading = cycleQuery.isPending || applicationQuery.isPending;
   const busy = saveDraftMutation.isPending || submitMutation.isPending;
+  const queryError = cycleQuery.error ?? applicationQuery.error;
 
   if (loading) {
     return <ApplicationSkeleton />;

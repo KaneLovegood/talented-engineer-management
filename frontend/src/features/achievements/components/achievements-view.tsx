@@ -10,7 +10,6 @@ import {
   createAchievement,
   deleteAchievement,
   updateAchievement,
-  uploadAchievementEvidence,
 } from "@/features/achievements/api/achievements.api";
 import { AchievementErrorBoundary } from "@/features/achievements/components/achievement-error-boundary";
 import { AchievementForm } from "@/features/achievements/components/achievement-form";
@@ -21,6 +20,7 @@ import {
   achievementTypesQueryOptions,
   myAchievementsQueryOptions,
 } from "@/features/achievements/hooks/achievements.queries";
+import { useSaveAchievement } from "@/features/achievements/hooks/use-save-achievement";
 import type { AchievementInput, StudentAchievement } from "@/features/achievements/types/achievement.types";
 
 import { useAuthSession } from "@/features/auth/components/auth-session-provider";
@@ -39,7 +39,7 @@ export function AchievementsView() {
   const [editing, setEditing] = useState<StudentAchievement | null>(null);
   const [showForm, setShowForm] = useState(false);
   const applicationSection = useViewportActivation<HTMLDivElement>();
-
+  const evidenceSaver = useSaveAchievement();
 
   const saveMutation = useMutation({
     mutationFn: ({ id, input }: { id?: string; input: AchievementInput }) =>
@@ -59,23 +59,6 @@ export function AchievementsView() {
       );
     },
   });
-  const uploadMutation = useMutation({
-    mutationFn: ({ file, id }: { file: File; id: string }) =>
-      uploadAchievementEvidence(id, file),
-    onSuccess: (evidence, { id }) => {
-      queryClient.setQueryData<StudentAchievement[]>(
-        achievementQueryKeys.mine(),
-        (current = []) =>
-          current.map((item) =>
-            item.id === id
-              ? { ...item, evidence: [...item.evidence, evidence] }
-              : item,
-          ),
-      );
-      notification.success("Đã tải minh chứng lên.");
-    },
-  });
-
   const deleteMutation = useMutation({
     mutationFn: deleteAchievement,
     onError: (error) =>
@@ -117,7 +100,7 @@ export function AchievementsView() {
       queryClient.setQueryData<StudentAchievement[]>(achievementQueryKeys.mine(), (current = []) =>
         current.map((item) => item.id === id ? { ...item, evidence: [...item.evidence, ...uploaded] } : item),
       );
-      toast.success("Đã tải minh chứng lên.");
+      notification.success("Đã tải minh chứng lên.");
     }
     const failed = results.find((result) => result.status === "rejected");
     if (failed?.status === "rejected") {throw failed.reason;}
@@ -129,7 +112,7 @@ export function AchievementsView() {
       throw new Error("Một hoặc nhiều tệp tải lên thất bại; các tệp cũ vẫn được giữ nguyên.");
     }
     await queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
-    toast.success("Đã cập nhật tệp minh chứng.");
+    notification.success("Đã cập nhật tệp minh chứng.");
   }
 
   async function remove(id: string) {

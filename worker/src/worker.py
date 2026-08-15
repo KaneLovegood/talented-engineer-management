@@ -60,10 +60,16 @@ DEFAULT_IELTS_DEF = {
 }
 
 class ExtractionWorker:
-    def __init__(self, backend_url: str = "http://localhost:3000", worker_id: str = "python_worker_01"):
-        self.backend_url = backend_url.rstrip("/")
-        self.worker_id = worker_id
-        self.headers = {"Content-Type": "application/json", "X-Extraction-Worker-Token": os.getenv("EXTRACTION_WORKER_SECRET", "dev-worker-secret")}
+    def __init__(self, backend_url: Optional[str] = None, worker_id: Optional[str] = None):
+        resolved_backend_url = backend_url or os.getenv("BACKEND_URL", "http://localhost:3000")
+        self.backend_url = resolved_backend_url.rstrip("/")
+        if not self.backend_url.endswith("/api"):
+            self.backend_url = f"{self.backend_url}/api"
+        self.worker_id = worker_id or os.getenv("EXTRACTION_WORKER_ID", "python_worker_01")
+        self.headers = {
+            "Content-Type": "application/json",
+            "X-Extraction-Worker-Key": os.getenv("EXTRACTION_WORKER_SECRET", "dev-worker-secret"),
+        }
 
     def acquire_job(self) -> Optional[Dict[str, Any]]:
         url = f"{self.backend_url}/internal/extraction-worker/acquire"
@@ -190,7 +196,16 @@ class ExtractionWorker:
             return True
         return False
 
+    def run_forever(self, poll_interval_seconds: float = 2.0):
+        while True:
+            if not self.run_once():
+                time.sleep(poll_interval_seconds)
+
 if __name__ == "__main__":
     worker = ExtractionWorker()
-    print("Worker initialized. Run once or in loop.")
-    worker.run_once()
+    poll_interval = float(os.getenv("EXTRACTION_POLL_INTERVAL_SECONDS", "2"))
+    print(f"Worker initialized. Polling {worker.backend_url} every {poll_interval:g}s.")
+    try:
+        worker.run_forever(poll_interval)
+    except KeyboardInterrupt:
+        print("Worker stopped.")

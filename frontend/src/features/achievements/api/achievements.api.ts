@@ -107,3 +107,23 @@ export async function uploadAchievementEvidence(
   return response.data;
 }
 
+export async function deleteAchievementEvidence(fileId: string): Promise<void> {
+  await apiClient.delete(`/achievement-evidence/${fileId}`);
+}
+
+export async function downloadAchievementEvidence(
+  fileId: string,
+  originalName: string,
+): Promise<void> {
+  const response = await apiClient.get<Blob>(
+    `/achievement-evidence/${fileId}/download`,
+    { responseType: "blob" },
+  );
+  const url = URL.createObjectURL(response.data);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = originalName;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
