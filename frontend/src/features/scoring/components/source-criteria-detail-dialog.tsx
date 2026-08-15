@@ -1,14 +1,14 @@
-"use client";
+'use client';
 
-import { useQuery } from "@tanstack/react-query";
-import { BookOpenCheck, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from '@tanstack/react-query';
+import { BookOpenCheck, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button } from "@/components/ui/button";
-import { CriterionConfigurationCard } from "@/features/scoring/components/evaluation-criterion-card";
-import { CriterionScoreExampleDialog } from "@/features/scoring/components/evaluation-criterion-score-example";
-import { criterionCatalogQueryOptions } from "@/features/scoring/hooks/scoring.queries";
-import type { EvaluationCriterion } from "@/features/scoring/types/scoring.types";
+import { Button } from '@/components/ui/button';
+import { CriterionConfigurationCard } from '@/features/scoring/components/evaluation-criterion-card';
+import { CriterionScoreExampleDialog } from '@/features/scoring/components/evaluation-criterion-score-example';
+import { criterionCatalogQueryOptions } from '@/features/scoring/hooks/scoring.queries';
+import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 
 export function SourceCriteriaDetailDialog({
   title,
@@ -45,18 +45,19 @@ export function SourceCriteriaDetailDialog({
   }, [criterionCatalog]);
 
   const allSelected =
-    criteria.length > 0 &&
-    criteria.every((c) => selectedCriterionIds.includes(c.id));
+    criteria.length > 0 && criteria.every((c) => selectedCriterionIds.includes(c.id));
 
   useEffect(() => {
     closeButtonRef.current?.focus();
 
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {onClose();}
+      if (event.key === 'Escape') {
+        onClose();
+      }
     }
 
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
   }, [onClose]);
 
   return (
@@ -80,10 +81,11 @@ export function SourceCriteriaDetailDialog({
                 id="source-criteria-detail-title"
                 className="truncate font-[family-name:var(--font-hanken)] text-xl font-bold text-[#191c1e]"
               >
-                {title || "Bộ tiêu chí nguồn"}
+                {title || 'Bộ tiêu chí nguồn'}
               </h2>
               <p className="mt-0.5 text-xs text-[#747782]">
-                {versionLabel ? `${versionLabel} · ` : ""}{criteria.length} tiêu chí đánh giá
+                {versionLabel ? `${versionLabel} · ` : ''}
+                {criteria.length} tiêu chí đánh giá
               </p>
             </div>
           </div>
@@ -94,7 +96,7 @@ export function SourceCriteriaDetailDialog({
               onClick={onSelectAll}
               className="h-9 border-[#395ca5] text-xs font-semibold text-[#002b6b] hover:bg-[#e9efff]"
             >
-              {allSelected ? "Bỏ chọn tất cả" : "Chọn tất cả tiêu chí"}
+              {allSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả tiêu chí'}
             </Button>
             <button
               ref={closeButtonRef}
@@ -112,7 +114,8 @@ export function SourceCriteriaDetailDialog({
           <div className="space-y-4">
             <div className="flex items-center justify-between rounded-lg bg-[#f4f7ff] p-3.5 text-xs text-[#273142]">
               <span>
-                Đã chọn <strong>{selectedCriterionIds.length}</strong> / <strong>{criteria.length}</strong> tiêu chí để sao chép vào bộ tiêu chí mới.
+                Đã chọn <strong>{selectedCriterionIds.length}</strong> /{' '}
+                <strong>{criteria.length}</strong> tiêu chí để sao chép vào bộ tiêu chí mới.
               </span>
             </div>
 
@@ -124,8 +127,8 @@ export function SourceCriteriaDetailDialog({
                     key={criterion.id}
                     className={`rounded-xl border transition-all ${
                       checked
-                        ? "border-[#002b6b] bg-white ring-2 ring-[#002b6b]/10"
-                        : "border-[#c4c6d2] bg-[#f7f9fc] opacity-85"
+                        ? 'border-[#002b6b] bg-white ring-2 ring-[#002b6b]/10'
+                        : 'border-[#c4c6d2] bg-[#f7f9fc] opacity-85'
                     }`}
                   >
                     <div className="flex items-center justify-between border-b border-[#e0e3e6] bg-[#f7f9fc] px-4 py-3">
@@ -141,7 +144,7 @@ export function SourceCriteriaDetailDialog({
                         </span>
                       </label>
                       <span className="text-xs font-semibold text-[#395ca5]">
-                        {checked ? "✓ Đã chọn" : "Chưa chọn"}
+                        {checked ? '✓ Đã chọn' : 'Chưa chọn'}
                       </span>
                     </div>
 
@@ -189,10 +192,7 @@ export function SourceCriteriaDetailDialog({
       </section>
 
       {previewing ? (
-        <CriterionScoreExampleDialog
-          criterion={previewing}
-          onClose={() => setPreviewing(null)}
-        />
+        <CriterionScoreExampleDialog criterion={previewing} onClose={() => setPreviewing(null)} />
       ) : null}
     </div>
   );

@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { type HydratedDocument,SchemaTypes } from 'mongoose';
+import { type HydratedDocument, SchemaTypes } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { ExtractedField } from '../extraction.types';

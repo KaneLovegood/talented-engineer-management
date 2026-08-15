@@ -19,12 +19,18 @@ export class AchievementEvidenceController {
   ): Promise<StreamableFile> {
     const file = await this.achievementsService.getEvidenceDownload(user, fileId);
     response.setHeader('Content-Type', file.mimeType);
-    response.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(file.originalName)}`);
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
+    );
     return new StreamableFile(createReadStream(file.path));
   }
 
   @Delete(':fileId')
-  remove(@CurrentUser() user: AuthUser, @Param('fileId', new ParseUUIDPipe({ version: '7' })) fileId: string): Promise<null> {
+  remove(
+    @CurrentUser() user: AuthUser,
+    @Param('fileId', new ParseUUIDPipe({ version: '7' })) fileId: string,
+  ): Promise<null> {
     return this.achievementsService.deleteEvidence(user, fileId);
   }
 }

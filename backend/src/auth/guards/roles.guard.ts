@@ -34,8 +34,7 @@ export class RolesGuard implements CanActivate {
     }
 
     const user = context.switchToHttp().getRequest<AuthenticatedRequest>().user;
-    const isAllowed =
-      user?.roleCodes.length === 1 && requiredRoles.includes(user.roleCodes[0]);
+    const isAllowed = user?.roleCodes.length === 1 && requiredRoles.includes(user.roleCodes[0]);
 
     if (!isAllowed) {
       throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này.');

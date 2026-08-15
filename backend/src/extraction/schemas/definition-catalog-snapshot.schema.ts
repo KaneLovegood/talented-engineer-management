@@ -30,4 +30,6 @@ export class DefinitionCatalogSnapshotEntity {
 }
 
 export type DefinitionCatalogSnapshotDocument = HydratedDocument<DefinitionCatalogSnapshotEntity>;
-export const DefinitionCatalogSnapshotSchema = SchemaFactory.createForClass(DefinitionCatalogSnapshotEntity);
+export const DefinitionCatalogSnapshotSchema = SchemaFactory.createForClass(
+  DefinitionCatalogSnapshotEntity,
+);

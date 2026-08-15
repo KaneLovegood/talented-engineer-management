@@ -4,7 +4,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 
-import { type AuthSessionDocument,AuthSessionEntity } from '../schemas/auth-session.schema';
+import { type AuthSessionDocument, AuthSessionEntity } from '../schemas/auth-session.schema';
 
 export type RefreshRotationResult = 'concurrent' | 'invalid' | 'reused' | 'rotated';
 

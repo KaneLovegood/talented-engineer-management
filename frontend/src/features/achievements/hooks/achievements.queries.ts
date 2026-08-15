@@ -1,18 +1,18 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions } from '@tanstack/react-query';
 
 import {
   getAchievementTypes,
   getActiveApplication,
   getActiveCycle,
   getMyAchievements,
-} from "@/features/achievements/api/achievements.api";
+} from '@/features/achievements/api/achievements.api';
 
 export const achievementQueryKeys = {
-  activeApplication: () => ["achievements", "active-application"] as const,
-  activeCycle: () => ["achievements", "active-cycle"] as const,
-  all: ["achievements"] as const,
-  mine: () => ["achievements", "mine"] as const,
-  types: () => ["achievements", "types"] as const,
+  activeApplication: () => ['achievements', 'active-application'] as const,
+  activeCycle: () => ['achievements', 'active-cycle'] as const,
+  all: ['achievements'] as const,
+  mine: () => ['achievements', 'mine'] as const,
+  types: () => ['achievements', 'types'] as const,
 };
 
 export const achievementTypesQueryOptions = (enabled = true) =>

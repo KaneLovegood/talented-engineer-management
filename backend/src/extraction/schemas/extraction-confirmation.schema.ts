@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { type HydratedDocument,SchemaTypes } from 'mongoose';
+import { type HydratedDocument, SchemaTypes } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 @Schema({ collection: 'extraction_confirmations', timestamps: true, versionKey: false })
@@ -27,5 +27,7 @@ export class ExtractionConfirmationEntity {
 }
 
 export type ExtractionConfirmationDocument = HydratedDocument<ExtractionConfirmationEntity>;
-export const ExtractionConfirmationSchema = SchemaFactory.createForClass(ExtractionConfirmationEntity);
+export const ExtractionConfirmationSchema = SchemaFactory.createForClass(
+  ExtractionConfirmationEntity,
+);
 ExtractionConfirmationSchema.index({ jobId: 1, fieldKey: 1 }, { unique: true });

@@ -78,7 +78,10 @@ export function validateEnvironment(environment: Environment): Record<string, un
     EXTRACTION_WORKER_SECRET: environment.EXTRACTION_WORKER_SECRET?.trim() || undefined,
     EXTRACTION_MAX_ATTEMPTS: positiveInteger(environment.EXTRACTION_MAX_ATTEMPTS, 5),
     EXTRACTION_LEASE_SECONDS: positiveInteger(environment.EXTRACTION_LEASE_SECONDS, 300),
-    EXTRACTION_HEARTBEAT_EXTENSION_SECONDS: positiveInteger(environment.EXTRACTION_HEARTBEAT_EXTENSION_SECONDS, 180),
+    EXTRACTION_HEARTBEAT_EXTENSION_SECONDS: positiveInteger(
+      environment.EXTRACTION_HEARTBEAT_EXTENSION_SECONDS,
+      180,
+    ),
     EXTRACTION_JOB_RETENTION_DAYS: positiveInteger(environment.EXTRACTION_JOB_RETENTION_DAYS, 30),
   };
 }

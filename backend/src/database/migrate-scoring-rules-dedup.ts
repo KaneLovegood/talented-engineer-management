@@ -1,9 +1,9 @@
 import 'dotenv/config';
 
+import { MongoClient } from 'mongodb';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { MongoClient } from 'mongodb';
 import { v7 as uuidv7 } from 'uuid';
 
 interface CriterionDoc {
@@ -126,9 +126,10 @@ export async function migrateJsonFiles(): Promise<MigrationResult> {
     }
 
     // Prefer already cloned own rules so rerunning after a partial migration is safe.
-    const sourceRules = ownRules.length > 0
-      ? ownRules
-      : (rulesByCriterionId.get(criterion.rulesSourceCriterionId) ?? []);
+    const sourceRules =
+      ownRules.length > 0
+        ? ownRules
+        : (rulesByCriterionId.get(criterion.rulesSourceCriterionId) ?? []);
     if (sourceRules.length === 0) {
       unresolvedCriteria += 1;
       console.warn(
@@ -189,9 +190,10 @@ export async function migrateMongo(uri: string): Promise<MigrationResult> {
       }
 
       // Prefer already cloned own rules so a rerun never creates duplicates.
-      const sourceRules = ownRules.length > 0
-        ? ownRules
-        : (rulesByCriterionId.get(criterion.rulesSourceCriterionId) ?? []);
+      const sourceRules =
+        ownRules.length > 0
+          ? ownRules
+          : (rulesByCriterionId.get(criterion.rulesSourceCriterionId) ?? []);
       if (sourceRules.length === 0) {
         unresolvedCriteria += 1;
         console.warn(
@@ -236,7 +238,8 @@ async function run() {
   if (process.argv.includes('--json')) {
     await migrateJsonFiles();
   }
-  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/talented-engineer-management';
+  const mongoUri =
+    process.env.MONGODB_URI || 'mongodb://localhost:27017/talented-engineer-management';
   await migrateMongo(mongoUri);
 }
 

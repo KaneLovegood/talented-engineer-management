@@ -38,4 +38,6 @@ export class ClassificationDecisionEntity {
 }
 
 export type ClassificationDecisionDocument = HydratedDocument<ClassificationDecisionEntity>;
-export const ClassificationDecisionSchema = SchemaFactory.createForClass(ClassificationDecisionEntity);
+export const ClassificationDecisionSchema = SchemaFactory.createForClass(
+  ClassificationDecisionEntity,
+);

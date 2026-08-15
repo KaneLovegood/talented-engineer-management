@@ -1,15 +1,12 @@
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes } from 'react';
 
-import { cn } from "@/lib/utils";
+import { cn } from '@/lib/utils';
 
 export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       aria-hidden="true"
-      className={cn(
-        "animate-pulse rounded-lg bg-[#e0e3e6] motion-reduce:animate-none",
-        className,
-      )}
+      className={cn('animate-pulse rounded-lg bg-[#e0e3e6] motion-reduce:animate-none', className)}
       {...props}
     />
   );
@@ -22,14 +19,18 @@ function LoadingStatus({ label }: { label: string }) {
 export function CardGridSkeleton({
   className,
   count = 3,
-  label = "Đang tải dữ liệu",
+  label = 'Đang tải dữ liệu',
 }: {
   className?: string;
   count?: number;
   label?: string;
 }) {
   return (
-    <div role="status" aria-live="polite" className={cn("grid gap-5 md:grid-cols-2 xl:grid-cols-3", className)}>
+    <div
+      role="status"
+      aria-live="polite"
+      className={cn('grid gap-5 md:grid-cols-2 xl:grid-cols-3', className)}
+    >
       <LoadingStatus label={label} />
       {Array.from({ length: count }, (_, index) => (
         <div
@@ -53,7 +54,7 @@ export function CardGridSkeleton({
 
 export function TableSkeleton({
   className,
-  label = "Đang tải danh sách",
+  label = 'Đang tải danh sách',
   rows = 5,
 }: {
   className?: string;
@@ -65,7 +66,7 @@ export function TableSkeleton({
       role="status"
       aria-live="polite"
       className={cn(
-        "overflow-hidden rounded-xl border border-[#c4c6d2]/40 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]",
+        'overflow-hidden rounded-xl border border-[#c4c6d2]/40 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]',
         className,
       )}
     >
@@ -115,13 +116,17 @@ export function TableSkeleton({
 
 export function FormSkeleton({
   className,
-  label = "Đang tải biểu mẫu",
+  label = 'Đang tải biểu mẫu',
 }: {
   className?: string;
   label?: string;
 }) {
   return (
-    <div role="status" aria-live="polite" className={cn("grid items-start gap-6 xl:grid-cols-12", className)}>
+    <div
+      role="status"
+      aria-live="polite"
+      className={cn('grid items-start gap-6 xl:grid-cols-12', className)}
+    >
       <LoadingStatus label={label} />
       <div className="space-y-6 xl:col-span-8">
         {[4, 3].map((fieldCount, sectionIndex) => (
@@ -144,7 +149,10 @@ export function FormSkeleton({
       <div className="rounded-xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] xl:col-span-4">
         <Skeleton className="h-6 w-40" />
         {Array.from({ length: 5 }, (_, index) => (
-          <div key={index} className="flex justify-between border-b border-[#e0e3e6] py-4 last:border-0">
+          <div
+            key={index}
+            className="flex justify-between border-b border-[#e0e3e6] py-4 last:border-0"
+          >
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-4 w-20" />
           </div>
@@ -156,13 +164,13 @@ export function FormSkeleton({
 
 export function DetailSkeleton({
   className,
-  label = "Đang tải chi tiết",
+  label = 'Đang tải chi tiết',
 }: {
   className?: string;
   label?: string;
 }) {
   return (
-    <div role="status" aria-live="polite" className={cn("space-y-4 p-5", className)}>
+    <div role="status" aria-live="polite" className={cn('space-y-4 p-5', className)}>
       <LoadingStatus label={label} />
       <div className="rounded-lg bg-[#f7f9fc] p-4">
         <Skeleton className="h-4 w-full" />
@@ -185,7 +193,7 @@ export function DetailSkeleton({
 
 export function ApplicationSkeleton({
   className,
-  label = "Đang tải đợt xét tuyển",
+  label = 'Đang tải đợt xét tuyển',
 }: {
   className?: string;
   label?: string;
@@ -195,7 +203,7 @@ export function ApplicationSkeleton({
       role="status"
       aria-live="polite"
       className={cn(
-        "rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]",
+        'rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]',
         className,
       )}
     >
@@ -221,24 +229,24 @@ export function ApplicationSkeleton({
 export function SearchLoadingSkeleton({
   className,
   count = 3,
-  label = "Đang tìm kiếm dữ liệu...",
-  layout = "grid",
+  label = 'Đang tìm kiếm dữ liệu...',
+  layout = 'grid',
 }: {
   className?: string;
   count?: number;
   label?: string;
-  layout?: "grid" | "table" | "detail";
+  layout?: 'grid' | 'table' | 'detail';
 }) {
-  if (layout === "table") {
+  if (layout === 'table') {
     return <TableSkeleton className={className} label={label} rows={count} />;
   }
 
-  if (layout === "detail") {
+  if (layout === 'detail') {
     return <DetailSkeleton className={className} label={label} />;
   }
 
   return (
-    <div role="status" aria-live="polite" className={cn("space-y-4", className)}>
+    <div role="status" aria-live="polite" className={cn('space-y-4', className)}>
       <LoadingStatus label={label} />
       <div className="flex items-center gap-2 px-1 text-xs font-semibold tracking-[0.05em] text-[#002b6b] uppercase">
         <span className="size-2 animate-ping rounded-full bg-[#002b6b]" />
@@ -248,4 +256,3 @@ export function SearchLoadingSkeleton({
     </div>
   );
 }
-

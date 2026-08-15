@@ -1,14 +1,13 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import type { CreateProgramDto } from './dto/create-program.dto';
-import { type ProgramScopeFilter,ProgramsRepository } from './programs.repository';
+import { type ProgramScopeFilter, ProgramsRepository } from './programs.repository';
 
 const GLOBAL_READ_ROLES = new Set<RoleCode>([
   'SYSTEM_ADMINISTRATOR',
@@ -84,7 +83,9 @@ export class ProgramsService {
 
   async createProgram(dto: CreateProgramDto, user: AuthUser) {
     const isSystemAdministrator = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    const role = isSystemAdministrator ? 'SYSTEM_ADMINISTRATOR' : (user.roleCodes[0] ?? 'MAJOR_HEAD');
+    const role = isSystemAdministrator
+      ? 'SYSTEM_ADMINISTRATOR'
+      : (user.roleCodes[0] ?? 'MAJOR_HEAD');
     if (isSystemAdministrator && !dto.adminReason?.trim()) {
       throw new BadRequestException('Quản trị viên hệ thống phải nhập lý do khi tạo chương trình.');
     }
@@ -161,7 +162,11 @@ export class ProgramsService {
   private buildScopeFilter(user: AuthUser): ProgramScopeFilter {
     const roles = user.roleCodes;
     if (roles.some((role) => GLOBAL_READ_ROLES.has(role))) return {};
-    if (roles.some((role) => role === 'FACULTY_ADMINISTRATOR' || role === 'FACULTY_LEADERSHIP_REPRESENTATIVE')) {
+    if (
+      roles.some(
+        (role) => role === 'FACULTY_ADMINISTRATOR' || role === 'FACULTY_LEADERSHIP_REPRESENTATIVE',
+      )
+    ) {
       return { facultyCode: { $in: user.facultyCodes.length ? user.facultyCodes : ['__NONE__'] } };
     }
     if (roles.includes('MAJOR_HEAD')) {
@@ -174,7 +179,11 @@ export class ProgramsService {
   }
 
   private isDuplicateKeyError(error: unknown): boolean {
-    return typeof error === 'object' && error !== null && 'code' in error &&
-      (error as { code?: unknown }).code === 11000;
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error as { code?: unknown }).code === 11000
+    );
   }
 }

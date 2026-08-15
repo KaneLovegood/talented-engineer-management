@@ -5,24 +5,17 @@ import { Connection, Model, Types } from 'mongoose';
 import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
 import { MajorDocument, MajorEntity } from './schemas/major.schema';
-import {
-  ProgramVersionDocument,
-  ProgramVersionEntity,
-} from './schemas/program-version.schema';
-import {
-  ProgramDocument,
-  ProgramEntity,
-  type ProgramStatus,
-} from './schemas/program.schema';
+import { ProgramVersionDocument, ProgramVersionEntity } from './schemas/program-version.schema';
+import { ProgramDocument, ProgramEntity, type ProgramStatus } from './schemas/program.schema';
 
-import {
-  ScoringRuleSetDocument,
-  ScoringRuleSetEntity,
-} from '../scoring/schemas/scoring-rule-set.schema';
 import {
   ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../scoring/schemas/scoring-rule-set-version.schema';
+import {
+  ScoringRuleSetDocument,
+  ScoringRuleSetEntity,
+} from '../scoring/schemas/scoring-rule-set.schema';
 
 export interface CreateProgramPersistenceInput {
   actorRole: string;
@@ -113,10 +106,7 @@ export class ProgramsRepository {
         isActive: { $ne: false },
         ...(userId
           ? {
-              $or: [
-                { ownerMajorHeadId: userId },
-                { isSystemTemplate: true },
-              ],
+              $or: [{ ownerMajorHeadId: userId }, { isSystemTemplate: true }],
             }
           : {}),
       })
@@ -130,7 +120,9 @@ export class ProgramsRepository {
       })
       .lean()
       .exec();
-    if (!ruleSets.length) {return [];}
+    if (!ruleSets.length) {
+      return [];
+    }
 
     const ruleSetById = new Map(ruleSets.map((ruleSet) => [ruleSet._id, ruleSet]));
     const versions = await this.scoringRuleSetVersionModel
@@ -153,7 +145,11 @@ export class ProgramsRepository {
     const criterionCounts = await this.connection
       .collection('evaluation_criteria')
       .aggregate<{ _id: string; count: number }>([
-        { $match: { scoringRuleSetVersionId: { $in: latestVersions.map((version) => version._id) } } },
+        {
+          $match: {
+            scoringRuleSetVersionId: { $in: latestVersions.map((version) => version._id) },
+          },
+        },
         { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
       ])
       .toArray();
@@ -163,17 +159,21 @@ export class ProgramsRepository {
 
     return latestVersions.flatMap((version) => {
       const ruleSet = ruleSetById.get(version.scoringRuleSetId);
-      if (!ruleSet) {return [];}
-      return [{
-        description: ruleSet.description,
-        criterionCount: criterionCountByVersionId.get(version._id) ?? 0,
-        id: version._id,
-        isSystemTemplate: ruleSet.isSystemTemplate === true,
-        name: ruleSet.name,
-        programId: ruleSet.programId,
-        templateKind: ruleSet.templateKind ?? null,
-        versionNumber: version.versionNumber,
-      }];
+      if (!ruleSet) {
+        return [];
+      }
+      return [
+        {
+          description: ruleSet.description,
+          criterionCount: criterionCountByVersionId.get(version._id) ?? 0,
+          id: version._id,
+          isSystemTemplate: ruleSet.isSystemTemplate === true,
+          name: ruleSet.name,
+          programId: ruleSet.programId,
+          templateKind: ruleSet.templateKind ?? null,
+          versionNumber: version.versionNumber,
+        },
+      ];
     });
   }
 

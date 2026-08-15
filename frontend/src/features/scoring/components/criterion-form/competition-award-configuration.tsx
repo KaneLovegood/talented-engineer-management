@@ -1,36 +1,34 @@
-import { Award, Medal, Sparkles, Trophy } from "lucide-react";
-import { useState } from "react";
+import { Award, Medal, Sparkles, Trophy } from 'lucide-react';
+import { useState } from 'react';
 
-import type {
-  CriterionInput,
-  ScoringRuleInput,
-} from "@/features/scoring/types/scoring.types";
+import type { CriterionInput, ScoringRuleInput } from '@/features/scoring/types/scoring.types';
 
-import { NumberInput } from "./criterion-form-fields";
+import { NumberInput } from './criterion-form-fields';
 
 export interface AwardRankDefinition {
   id: string;
   label: string;
-  group: "PRIZE" | "MEDAL";
+  group: 'PRIZE' | 'MEDAL';
 }
 
 export const AWARD_RANKS: AwardRankDefinition[] = [
-  { id: "first_prize", label: "Giải Nhất", group: "PRIZE" },
-  { id: "second_prize", label: "Giải Nhì", group: "PRIZE" },
-  { id: "third_prize", label: "Giải Ba", group: "PRIZE" },
-  { id: "consolation_prize", label: "Giải Khuyến khích", group: "PRIZE" },
-  { id: "gold_medal", label: "Huy chương Vàng", group: "MEDAL" },
-  { id: "silver_medal", label: "Huy chương Bạc", group: "MEDAL" },
-  { id: "bronze_medal", label: "Huy chương Đồng", group: "MEDAL" },
+  { id: 'first_prize', label: 'Giải Nhất', group: 'PRIZE' },
+  { id: 'second_prize', label: 'Giải Nhì', group: 'PRIZE' },
+  { id: 'third_prize', label: 'Giải Ba', group: 'PRIZE' },
+  { id: 'consolation_prize', label: 'Giải Khuyến khích', group: 'PRIZE' },
+  { id: 'gold_medal', label: 'Huy chương Vàng', group: 'MEDAL' },
+  { id: 'silver_medal', label: 'Huy chương Bạc', group: 'MEDAL' },
+  { id: 'bronze_medal', label: 'Huy chương Đồng', group: 'MEDAL' },
 ];
 
 export function getAwardRankIndex(categoryValue?: string): number {
-  if (!categoryValue) {return 999;}
+  if (!categoryValue) {
+    return 999;
+  }
   const val = categoryValue.toLowerCase();
   const index = AWARD_RANKS.findIndex((r) => val.includes(r.label.toLowerCase()));
   return index !== -1 ? index : 999;
 }
-
 
 export interface AwardLevelDefinition {
   code: string;
@@ -39,10 +37,18 @@ export interface AwardLevelDefinition {
 }
 
 export const AWARD_LEVELS: AwardLevelDefinition[] = [
-  { code: "school", label: "Cấp trường", description: "Cuộc thi cấp Trường / Khoa" },
-  { code: "provincial", label: "Cấp tỉnh/TP", description: "Cuộc thi cấp Tỉnh / Thành phố trực thuộc Trung ương" },
-  { code: "national", label: "Cấp quốc gia", description: "Cuộc thi toàn quốc hoặc bộ/ngành cấp quốc gia" },
-  { code: "international", label: "Cấp quốc tế", description: "Cuộc thi quốc tế được công nhận" },
+  { code: 'school', label: 'Cấp trường', description: 'Cuộc thi cấp Trường / Khoa' },
+  {
+    code: 'provincial',
+    label: 'Cấp tỉnh/TP',
+    description: 'Cuộc thi cấp Tỉnh / Thành phố trực thuộc Trung ương',
+  },
+  {
+    code: 'national',
+    label: 'Cấp quốc gia',
+    description: 'Cuộc thi toàn quốc hoặc bộ/ngành cấp quốc gia',
+  },
+  { code: 'international', label: 'Cấp quốc tế', description: 'Cuộc thi quốc tế được công nhận' },
 ];
 
 const QUICK_FILL_BASE_SCORES: Record<string, number> = {
@@ -69,20 +75,27 @@ function getQuickFillCompetitionAwardScores(): Record<string, Record<string, num
 /**
  * Parses existing rules into a level -> rankId -> score mapping
  */
-export function getCompetitionAwardScores(rules: ScoringRuleInput[]): Record<string, Record<string, number>> {
+export function getCompetitionAwardScores(
+  rules: ScoringRuleInput[],
+): Record<string, Record<string, number>> {
   const scores: Record<string, Record<string, number>> = {};
   AWARD_LEVELS.forEach((level) => {
     scores[level.code] = {};
   });
 
   rules.forEach((rule) => {
-    if (rule.metricCode !== "COMPETITION_AWARD_LEVEL" || !rule.categoryValue) {return;}
+    if (rule.metricCode !== 'COMPETITION_AWARD_LEVEL' || !rule.categoryValue) {
+      return;
+    }
     const catVal = rule.categoryValue.trim();
 
     AWARD_LEVELS.forEach((level) => {
       AWARD_RANKS.forEach((rank) => {
         const expectedPattern = `${level.label} - ${rank.label}`;
-        if (catVal.toLowerCase() === expectedPattern.toLowerCase() || catVal.toLowerCase() === `${rank.label} (${level.label})`.toLowerCase()) {
+        if (
+          catVal.toLowerCase() === expectedPattern.toLowerCase() ||
+          catVal.toLowerCase() === `${rank.label} (${level.label})`.toLowerCase()
+        ) {
           scores[level.code][rank.id] = rule.convertedScore;
         }
       });
@@ -105,8 +118,8 @@ export function withCompetitionAwardConfig(
       const score = levelScores[rank.id];
       if (score !== undefined && Number.isFinite(score) && !Number.isNaN(score) && score >= 0) {
         newRules.push({
-          ruleType: "CATEGORY_MATCH",
-          metricCode: "COMPETITION_AWARD_LEVEL",
+          ruleType: 'CATEGORY_MATCH',
+          metricCode: 'COMPETITION_AWARD_LEVEL',
           categoryValue: `${level.label} - ${rank.label}`,
           convertedScore: score,
         });
@@ -119,7 +132,7 @@ export function withCompetitionAwardConfig(
 
   return {
     ...value,
-    maxScore: maxScoreCalculated > 0 ? maxScoreCalculated : (value.maxScore || 10),
+    maxScore: maxScoreCalculated > 0 ? maxScoreCalculated : value.maxScore || 10,
     fallbackScore: 0,
     gpaConfig: undefined,
     creditConfig: undefined,
@@ -131,11 +144,14 @@ export function withCompetitionAwardConfig(
 export function validateCompetitionAwardConfig(value: CriterionInput): string[] {
   const issues: string[] = [];
   const validRules = value.rules.filter(
-    (rule) => rule.metricCode === "COMPETITION_AWARD_LEVEL" && Number.isFinite(rule.convertedScore) && rule.convertedScore >= 0,
+    (rule) =>
+      rule.metricCode === 'COMPETITION_AWARD_LEVEL' &&
+      Number.isFinite(rule.convertedScore) &&
+      rule.convertedScore >= 0,
   );
 
   if (validRules.length === 0) {
-    issues.push("Vui lòng nhập điểm quy đổi cho ít nhất một giải thưởng thuộc bất kỳ cấp nào.");
+    issues.push('Vui lòng nhập điểm quy đổi cho ít nhất một giải thưởng thuộc bất kỳ cấp nào.');
   }
 
   value.rules.forEach((rule, idx) => {
@@ -154,7 +170,7 @@ export function CompetitionAwardConfiguration({
   onChange: (value: CriterionInput) => void;
   value: CriterionInput;
 }) {
-  const [activeLevelCode, setActiveLevelCode] = useState<string>("school");
+  const [activeLevelCode, setActiveLevelCode] = useState<string>('school');
   const scores = getCompetitionAwardScores(value.rules);
 
   const handleScoreChange = (levelCode: string, rankId: string, score: number) => {
@@ -176,17 +192,21 @@ export function CompetitionAwardConfiguration({
   const currentScores = scores[currentLevel.code] || {};
   const weight = Number.isFinite(value.weight) ? value.weight : 1;
 
-  const prizeRanks = AWARD_RANKS.filter((r) => r.group === "PRIZE");
-  const medalRanks = AWARD_RANKS.filter((r) => r.group === "MEDAL");
+  const prizeRanks = AWARD_RANKS.filter((r) => r.group === 'PRIZE');
+  const medalRanks = AWARD_RANKS.filter((r) => r.group === 'MEDAL');
 
   return (
-    <section aria-labelledby="competition-award-config-title" className="border-t border-[#e0e3e6] pt-5">
+    <section
+      aria-labelledby="competition-award-config-title"
+      className="border-t border-[#e0e3e6] pt-5"
+    >
       <div>
         <h3 id="competition-award-config-title" className="text-base font-semibold text-[#002b6b]">
           2. Cấu hình quy đổi điểm Giải thưởng cuộc thi
         </h3>
         <p className="mt-1 text-[13px] text-[#62656f]">
-          Quy định số điểm đạt được theo cấp tổ chức cuộc thi và hạng giải thưởng/huy chương tương ứng.
+          Quy định số điểm đạt được theo cấp tổ chức cuộc thi và hạng giải thưởng/huy chương tương
+          ứng.
         </p>
       </div>
 
@@ -205,16 +225,16 @@ export function CompetitionAwardConfiguration({
                 onClick={() => setActiveLevelCode(level.code)}
                 className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
                   active
-                    ? "bg-[#002b6b] text-white shadow-sm"
-                    : "bg-[#f2f4f7] text-[#434651] hover:bg-[#e4e7ec]"
+                    ? 'bg-[#002b6b] text-white shadow-sm'
+                    : 'bg-[#f2f4f7] text-[#434651] hover:bg-[#e4e7ec]'
                 }`}
               >
-                <Trophy className={`size-3.5 ${active ? "text-yellow-300" : "text-[#62656f]"}`} />
+                <Trophy className={`size-3.5 ${active ? 'text-yellow-300' : 'text-[#62656f]'}`} />
                 <span>{level.label}</span>
                 {levelConfiguredCount > 0 ? (
                   <span
                     className={`py-0.2 ml-1 rounded-full px-1.5 text-[10px] ${
-                      active ? "bg-white/20 text-white" : "bg-[#d0d5dd] text-[#344054]"
+                      active ? 'bg-white/20 text-white' : 'bg-[#d0d5dd] text-[#344054]'
                     }`}
                   >
                     {levelConfiguredCount}
@@ -245,7 +265,10 @@ export function CompetitionAwardConfiguration({
             <p className="mt-0.5 text-xs text-[#62656f]">{currentLevel.description}</p>
           </div>
           <div className="flex shrink-0 items-center gap-3 self-start rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 shadow-sm sm:self-center">
-            <label htmlFor="criterion-weight-inline" className="text-xs font-bold tracking-wide text-[#434651] uppercase">
+            <label
+              htmlFor="criterion-weight-inline"
+              className="text-xs font-bold tracking-wide text-[#434651] uppercase"
+            >
               Trọng số tiêu chí:
             </label>
             <div className="w-24">
@@ -275,9 +298,7 @@ export function CompetitionAwardConfiguration({
 
                 return (
                   <div key={rank.id} className="flex items-center justify-between gap-3">
-                    <label className="text-xs font-medium text-[#334155]">
-                      {rank.label}
-                    </label>
+                    <label className="text-xs font-medium text-[#334155]">{rank.label}</label>
                     <div className="w-28 sm:w-36">
                       <NumberInput
                         value={scoreVal}
@@ -305,9 +326,7 @@ export function CompetitionAwardConfiguration({
 
                 return (
                   <div key={rank.id} className="flex items-center justify-between gap-3">
-                    <label className="text-xs font-medium text-[#334155]">
-                      {rank.label}
-                    </label>
+                    <label className="text-xs font-medium text-[#334155]">{rank.label}</label>
                     <div className="w-28 sm:w-36">
                       <NumberInput
                         value={scoreVal}
@@ -323,12 +342,12 @@ export function CompetitionAwardConfiguration({
         </div>
       </div>
 
-
-
       {/* Summary filtered by active level */}
       {(() => {
         const filteredRules = value.rules.filter((rule) => {
-          if (!rule.categoryValue) {return false;}
+          if (!rule.categoryValue) {
+            return false;
+          }
           const prefix = `${currentLevel.label} -`;
           const suffix = `(${currentLevel.label})`;
           const val = rule.categoryValue.trim().toLowerCase();
@@ -338,34 +357,48 @@ export function CompetitionAwardConfiguration({
         const prizeRules = filteredRules
           .filter((rule) => {
             const matchingRank = AWARD_RANKS.find(
-              (r) => r.group === "PRIZE" && rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
+              (r) =>
+                r.group === 'PRIZE' &&
+                rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
             );
             return !!matchingRank;
           })
           .sort((a, b) => {
-            const rankDiff = getAwardRankIndex(a.categoryValue) - getAwardRankIndex(b.categoryValue);
-            if (rankDiff !== 0) {return rankDiff;}
+            const rankDiff =
+              getAwardRankIndex(a.categoryValue) - getAwardRankIndex(b.categoryValue);
+            if (rankDiff !== 0) {
+              return rankDiff;
+            }
             return b.convertedScore - a.convertedScore;
           });
 
         const medalRules = filteredRules
           .filter((rule) => {
             const matchingRank = AWARD_RANKS.find(
-              (r) => r.group === "MEDAL" && rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
+              (r) =>
+                r.group === 'MEDAL' &&
+                rule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
             );
             return !!matchingRank;
           })
           .sort((a, b) => {
-            const rankDiff = getAwardRankIndex(a.categoryValue) - getAwardRankIndex(b.categoryValue);
-            if (rankDiff !== 0) {return rankDiff;}
+            const rankDiff =
+              getAwardRankIndex(a.categoryValue) - getAwardRankIndex(b.categoryValue);
+            if (rankDiff !== 0) {
+              return rankDiff;
+            }
             return b.convertedScore - a.convertedScore;
           });
 
         return (
-          <aside aria-live="polite" className="mt-5 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4">
+          <aside
+            aria-live="polite"
+            className="mt-5 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4"
+          >
             <h4 className="flex items-center gap-2 text-sm font-semibold text-[#002b6b]">
               <Trophy className="size-4 text-[#002b6b]" />
-              Tóm tắt quy tắc đã cấu hình — {currentLevel.label} ({filteredRules.length} giải thưởng)
+              Tóm tắt quy tắc đã cấu hình — {currentLevel.label} ({filteredRules.length} giải
+              thưởng)
             </h4>
 
             {filteredRules.length > 0 ? (
@@ -379,16 +412,24 @@ export function CompetitionAwardConfiguration({
                   {prizeRules.length > 0 ? (
                     <div className="space-y-2">
                       {prizeRules.map((rule, idx) => (
-                        <div key={idx} className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 shadow-sm">
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 shadow-sm"
+                        >
                           <span className="font-medium text-[#334155]">{rule.categoryValue}</span>
                           <span className="ml-2 shrink-0 font-bold text-[#002b6b]">
-                            {rule.convertedScore}đ <span className="text-[10px] font-normal text-[#64748b]">(×{weight} = {rule.convertedScore * weight}đ)</span>
+                            {rule.convertedScore}đ{' '}
+                            <span className="text-[10px] font-normal text-[#64748b]">
+                              (×{weight} = {rule.convertedScore * weight}đ)
+                            </span>
                           </span>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="pl-1 text-xs text-[#94a3b8] italic">Chưa có giải thưởng nào được cấu hình.</p>
+                    <p className="pl-1 text-xs text-[#94a3b8] italic">
+                      Chưa có giải thưởng nào được cấu hình.
+                    </p>
                   )}
                 </div>
 
@@ -401,22 +442,31 @@ export function CompetitionAwardConfiguration({
                   {medalRules.length > 0 ? (
                     <div className="space-y-2">
                       {medalRules.map((rule, idx) => (
-                        <div key={idx} className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 shadow-sm">
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 shadow-sm"
+                        >
                           <span className="font-medium text-[#334155]">{rule.categoryValue}</span>
                           <span className="ml-2 shrink-0 font-bold text-[#002b6b]">
-                            {rule.convertedScore}đ <span className="text-[10px] font-normal text-[#64748b]">(×{weight} = {rule.convertedScore * weight}đ)</span>
+                            {rule.convertedScore}đ{' '}
+                            <span className="text-[10px] font-normal text-[#64748b]">
+                              (×{weight} = {rule.convertedScore * weight}đ)
+                            </span>
                           </span>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="pl-1 text-xs text-[#94a3b8] italic">Chưa có huy chương nào được cấu hình.</p>
+                    <p className="pl-1 text-xs text-[#94a3b8] italic">
+                      Chưa có huy chương nào được cấu hình.
+                    </p>
                   )}
                 </div>
               </div>
             ) : (
               <p className="mt-2 text-xs text-[#64748b]">
-                Chưa có giải thưởng nào được nhập điểm quy đổi cho {currentLevel.label}. Vui lòng điền điểm số cho các hạng mục ở trên.
+                Chưa có giải thưởng nào được nhập điểm quy đổi cho {currentLevel.label}. Vui lòng
+                điền điểm số cho các hạng mục ở trên.
               </p>
             )}
           </aside>

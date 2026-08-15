@@ -2,14 +2,14 @@
 
 State is owned by the narrowest layer that can model it correctly.
 
-| State kind | Tool | Examples |
-| --- | --- | --- |
-| Small component-only UI state | `useState` | open dialog, selected tab, current time |
-| Correlated screen transitions | `useReducer` | wizard step, selections, screen feedback |
-| Shared client state | Zustand | authenticated user and session status |
-| API/server state | TanStack Query | programs, achievements, evaluation data |
-| Form values and validation | React Hook Form | login, achievement and configuration forms |
-| Shareable list state | URL query string with `nuqs` | search, filters, page and sort |
+| State kind                    | Tool                         | Examples                                   |
+| ----------------------------- | ---------------------------- | ------------------------------------------ |
+| Small component-only UI state | `useState`                   | open dialog, selected tab, current time    |
+| Correlated screen transitions | `useReducer`                 | wizard step, selections, screen feedback   |
+| Shared client state           | Zustand                      | authenticated user and session status      |
+| API/server state              | TanStack Query               | programs, achievements, evaluation data    |
+| Form values and validation    | React Hook Form              | login, achievement and configuration forms |
+| Shareable list state          | URL query string with `nuqs` | search, filters, page and sort             |
 
 ## Rules
 

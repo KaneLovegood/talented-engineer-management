@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { type HydratedDocument,Types } from 'mongoose';
+import { type HydratedDocument, Types } from 'mongoose';
 
 @Schema({ collection: 'program_versions', timestamps: true, versionKey: false })
 export class ProgramVersionEntity {

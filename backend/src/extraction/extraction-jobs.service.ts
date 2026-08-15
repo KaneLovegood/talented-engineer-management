@@ -2,16 +2,27 @@ import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Interval } from '@nestjs/schedule';
 import type { Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-import { type AchievementFileDocument, AchievementFileEntity } from '../achievements/schemas/achievement-file.schema';
+import {
+  type AchievementFileDocument,
+  AchievementFileEntity,
+} from '../achievements/schemas/achievement-file.schema';
 import { type FileDocument, FileEntity } from '../achievements/schemas/file.schema';
-import { type StudentAchievementDocument, StudentAchievementEntity } from '../achievements/schemas/student-achievement.schema';
+import {
+  type StudentAchievementDocument,
+  StudentAchievementEntity,
+} from '../achievements/schemas/student-achievement.schema';
 import type { AuthUser } from '../auth/auth.types';
 import type {
   CompleteExtractionJobDto,
@@ -21,17 +32,42 @@ import type {
   SubmitVerificationRevisionDto,
 } from './dto/extraction-job.dto';
 import { type ExtractionError, type ExtractionJobStatus, LeaseLostError } from './extraction.types';
-import { type ClassificationDecisionDocument, ClassificationDecisionEntity } from './schemas/classification-decision.schema';
-import { type DefinitionCatalogSnapshotDocument, DefinitionCatalogSnapshotEntity } from './schemas/definition-catalog-snapshot.schema';
-import { type DocumentDefinitionDocument, DocumentDefinitionEntity } from './schemas/document-definition.schema';
-import { type ExecutionManifestDocument, ExecutionManifestEntity } from './schemas/execution-manifest.schema';
-import { type ExtractionConfirmationDocument, ExtractionConfirmationEntity } from './schemas/extraction-confirmation.schema';
+import {
+  type ClassificationDecisionDocument,
+  ClassificationDecisionEntity,
+} from './schemas/classification-decision.schema';
+import {
+  type DefinitionCatalogSnapshotDocument,
+  DefinitionCatalogSnapshotEntity,
+} from './schemas/definition-catalog-snapshot.schema';
+import {
+  type DocumentDefinitionDocument,
+  DocumentDefinitionEntity,
+} from './schemas/document-definition.schema';
+import {
+  type ExecutionManifestDocument,
+  ExecutionManifestEntity,
+} from './schemas/execution-manifest.schema';
+import {
+  type ExtractionConfirmationDocument,
+  ExtractionConfirmationEntity,
+} from './schemas/extraction-confirmation.schema';
 import { type ExtractionJobDocument, ExtractionJobEntity } from './schemas/extraction-job.schema';
-import { type ExtractionResultDocument, ExtractionResultEntity } from './schemas/extraction-result.schema';
-import { type VerificationRevisionDocument, VerificationRevisionEntity } from './schemas/verification-revision.schema';
+import {
+  type ExtractionResultDocument,
+  ExtractionResultEntity,
+} from './schemas/extraction-result.schema';
+import {
+  type VerificationRevisionDocument,
+  VerificationRevisionEntity,
+} from './schemas/verification-revision.schema';
 
 const ACTIVE_IDEMPOTENCY_STATUSES: readonly ExtractionJobStatus[] = [
-  'QUEUED', 'PROCESSING', 'RETRY_SCHEDULED', 'COMPLETED', 'NEEDS_REVIEW',
+  'QUEUED',
+  'PROCESSING',
+  'RETRY_SCHEDULED',
+  'COMPLETED',
+  'NEEDS_REVIEW',
 ];
 
 @Injectable()
@@ -46,55 +82,99 @@ export class ExtractionJobsService {
   constructor(
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(ExtractionJobEntity.name) private readonly jobs: Model<ExtractionJobDocument>,
-    @InjectModel(ExtractionResultEntity.name) private readonly results: Model<ExtractionResultDocument>,
-    @InjectModel(ExtractionConfirmationEntity.name) private readonly confirmations: Model<ExtractionConfirmationDocument>,
-    @InjectModel(DocumentDefinitionEntity.name) private readonly definitions: Model<DocumentDefinitionDocument>,
-    @InjectModel(DefinitionCatalogSnapshotEntity.name) private readonly catalogs: Model<DefinitionCatalogSnapshotDocument>,
-    @InjectModel(ExecutionManifestEntity.name) private readonly manifests: Model<ExecutionManifestDocument>,
-    @InjectModel(ClassificationDecisionEntity.name) private readonly classificationDecisions: Model<ClassificationDecisionDocument>,
-    @InjectModel(VerificationRevisionEntity.name) private readonly verificationRevisions: Model<VerificationRevisionDocument>,
-    @InjectModel(AchievementFileEntity.name) private readonly achievementFiles: Model<AchievementFileDocument>,
-    @InjectModel(StudentAchievementEntity.name) private readonly achievements: Model<StudentAchievementDocument>,
+    @InjectModel(ExtractionResultEntity.name)
+    private readonly results: Model<ExtractionResultDocument>,
+    @InjectModel(ExtractionConfirmationEntity.name)
+    private readonly confirmations: Model<ExtractionConfirmationDocument>,
+    @InjectModel(DocumentDefinitionEntity.name)
+    private readonly definitions: Model<DocumentDefinitionDocument>,
+    @InjectModel(DefinitionCatalogSnapshotEntity.name)
+    private readonly catalogs: Model<DefinitionCatalogSnapshotDocument>,
+    @InjectModel(ExecutionManifestEntity.name)
+    private readonly manifests: Model<ExecutionManifestDocument>,
+    @InjectModel(ClassificationDecisionEntity.name)
+    private readonly classificationDecisions: Model<ClassificationDecisionDocument>,
+    @InjectModel(VerificationRevisionEntity.name)
+    private readonly verificationRevisions: Model<VerificationRevisionDocument>,
+    @InjectModel(AchievementFileEntity.name)
+    private readonly achievementFiles: Model<AchievementFileDocument>,
+    @InjectModel(StudentAchievementEntity.name)
+    private readonly achievements: Model<StudentAchievementDocument>,
     @InjectModel(FileEntity.name) private readonly files: Model<FileDocument>,
     config: ConfigService,
   ) {
     this.maxAttempts = config.get<number>('EXTRACTION_MAX_ATTEMPTS') ?? 5;
     this.leaseDurationMs = (config.get<number>('EXTRACTION_LEASE_SECONDS') ?? 300) * 1_000;
-    this.heartbeatExtensionMs = (config.get<number>('EXTRACTION_HEARTBEAT_EXTENSION_SECONDS') ?? 180) * 1_000;
+    this.heartbeatExtensionMs =
+      (config.get<number>('EXTRACTION_HEARTBEAT_EXTENSION_SECONDS') ?? 180) * 1_000;
     this.retentionMs = (config.get<number>('EXTRACTION_JOB_RETENTION_DAYS') ?? 30) * 86_400_000;
-    this.uploadDirectory = config.get<string>('ACHIEVEMENT_UPLOAD_DIR') ?? join(process.cwd(), 'uploads', 'achievements');
+    this.uploadDirectory =
+      config.get<string>('ACHIEVEMENT_UPLOAD_DIR') ??
+      join(process.cwd(), 'uploads', 'achievements');
   }
 
   async enqueue(user: AuthUser, dto: EnqueueExtractionDto): Promise<Record<string, unknown>> {
-    const link = await this.achievementFiles.findOne({ fileId: dto.fileId, deletedAt: null }).lean().exec();
-    if (!link) {throw new NotFoundException('Không tìm thấy tệp minh chứng.');}
-    const achievement = await this.achievements.findOne({ _id: link.achievementId, studentId: user.id }).lean().exec();
-    if (!achievement) {throw new ForbiddenException('Bạn không sở hữu tệp minh chứng này.');}
+    const link = await this.achievementFiles
+      .findOne({ fileId: dto.fileId, deletedAt: null })
+      .lean()
+      .exec();
+    if (!link) {
+      throw new NotFoundException('Không tìm thấy tệp minh chứng.');
+    }
+    const achievement = await this.achievements
+      .findOne({ _id: link.achievementId, studentId: user.id })
+      .lean()
+      .exec();
+    if (!achievement) {
+      throw new ForbiddenException('Bạn không sở hữu tệp minh chứng này.');
+    }
 
-    const existing = await this.jobs.findOne({
-      ownerId: user.id,
-      idempotencyKey: dto.idempotencyKey.trim(),
-      status: { $in: ACTIVE_IDEMPOTENCY_STATUSES },
-    }).lean().exec();
-    if (existing) {return this.publicJob(existing);}
+    const existing = await this.jobs
+      .findOne({
+        ownerId: user.id,
+        idempotencyKey: dto.idempotencyKey.trim(),
+        status: { $in: ACTIVE_IDEMPOTENCY_STATUSES },
+      })
+      .lean()
+      .exec();
+    if (existing) {
+      return this.publicJob(existing);
+    }
     try {
       const job = await this.jobs.create({
-        _id: uuidv7(), ownerId: user.id, fileId: dto.fileId,
-        idempotencyKey: dto.idempotencyKey.trim(), priority: dto.priority ?? 0,
-        status: 'QUEUED', nextAttemptAt: new Date(),
+        _id: uuidv7(),
+        ownerId: user.id,
+        fileId: dto.fileId,
+        idempotencyKey: dto.idempotencyKey.trim(),
+        priority: dto.priority ?? 0,
+        status: 'QUEUED',
+        nextAttemptAt: new Date(),
       });
       return this.publicJob(job.toObject());
     } catch (error) {
-      if ((error as { code?: number }).code !== 11000) {throw error;}
-      const duplicate = await this.jobs.findOne({ ownerId: user.id, idempotencyKey: dto.idempotencyKey.trim(), status: { $in: ACTIVE_IDEMPOTENCY_STATUSES } }).lean().exec();
-      if (!duplicate) {throw error;}
+      if ((error as { code?: number }).code !== 11000) {
+        throw error;
+      }
+      const duplicate = await this.jobs
+        .findOne({
+          ownerId: user.id,
+          idempotencyKey: dto.idempotencyKey.trim(),
+          status: { $in: ACTIVE_IDEMPOTENCY_STATUSES },
+        })
+        .lean()
+        .exec();
+      if (!duplicate) {
+        throw error;
+      }
       return this.publicJob(duplicate);
     }
   }
 
   async getOwned(user: AuthUser, jobId: string): Promise<Record<string, unknown>> {
     const job = await this.jobs.findOne({ _id: jobId, ownerId: user.id }).lean().exec();
-    if (!job) {throw new NotFoundException('Không tìm thấy tác vụ trích xuất.');}
+    if (!job) {
+      throw new NotFoundException('Không tìm thấy tác vụ trích xuất.');
+    }
     const [result, confirmations] = await Promise.all([
       this.results.findOne({ jobId }).lean().exec(),
       this.confirmations.find({ jobId }).lean().exec(),
@@ -104,40 +184,60 @@ export class ExtractionJobsService {
 
   async cancel(user: AuthUser, jobId: string): Promise<Record<string, unknown>> {
     const now = new Date();
-    let job = await this.jobs.findOneAndUpdate(
-      { _id: jobId, ownerId: user.id, status: { $in: ['QUEUED', 'RETRY_SCHEDULED'] } },
-      { $set: { status: 'CANCELLED', cancelRequestedAt: now, expiresAt: this.expiry(now) } },
-      { new: true },
-    ).lean().exec();
-    if (!job) {
-      job = await this.jobs.findOneAndUpdate(
-        { _id: jobId, ownerId: user.id, status: 'PROCESSING' },
-        { $set: { cancelRequestedAt: now } },
+    let job = await this.jobs
+      .findOneAndUpdate(
+        { _id: jobId, ownerId: user.id, status: { $in: ['QUEUED', 'RETRY_SCHEDULED'] } },
+        { $set: { status: 'CANCELLED', cancelRequestedAt: now, expiresAt: this.expiry(now) } },
         { new: true },
-      ).lean().exec();
+      )
+      .lean()
+      .exec();
+    if (!job) {
+      job = await this.jobs
+        .findOneAndUpdate(
+          { _id: jobId, ownerId: user.id, status: 'PROCESSING' },
+          { $set: { cancelRequestedAt: now } },
+          { new: true },
+        )
+        .lean()
+        .exec();
     }
-    if (!job) {throw new ConflictException('Tác vụ không tồn tại hoặc đã kết thúc.');}
+    if (!job) {
+      throw new ConflictException('Tác vụ không tồn tại hoặc đã kết thúc.');
+    }
     return this.publicJob(job);
   }
 
   async acquire(workerId: string): Promise<Record<string, unknown> | null> {
     const now = new Date();
-    const job = await this.jobs.findOneAndUpdate(
-      {
-        status: { $in: ['QUEUED', 'RETRY_SCHEDULED'] }, nextAttemptAt: { $lte: now },
-        attemptCount: { $lt: this.maxAttempts }, cancelRequestedAt: null,
-      },
-      {
-        $set: {
-          status: 'PROCESSING', workerId, leaseToken: randomUUID(),
-          leasedUntil: new Date(now.getTime() + this.leaseDurationMs), heartbeatAt: now, startedAt: now,
+    const job = await this.jobs
+      .findOneAndUpdate(
+        {
+          status: { $in: ['QUEUED', 'RETRY_SCHEDULED'] },
+          nextAttemptAt: { $lte: now },
+          attemptCount: { $lt: this.maxAttempts },
+          cancelRequestedAt: null,
         },
-        $inc: { attemptCount: 1, leaseVersion: 1 },
-      },
-      { new: true, sort: { priority: -1, createdAt: 1 } },
-    ).select('+leaseToken').lean().exec();
+        {
+          $set: {
+            status: 'PROCESSING',
+            workerId,
+            leaseToken: randomUUID(),
+            leasedUntil: new Date(now.getTime() + this.leaseDurationMs),
+            heartbeatAt: now,
+            startedAt: now,
+          },
+          $inc: { attemptCount: 1, leaseVersion: 1 },
+        },
+        { new: true, sort: { priority: -1, createdAt: 1 } },
+      )
+      .select('+leaseToken')
+      .lean()
+      .exec();
 
-    if (!job) { return null; }
+    if (!job) {
+      return null;
+    }
 
     // Ensure early ExecutionManifest is created with current catalog snapshot
     const activeCatalog = await this.catalogs.findOne({ isCurrentActive: true }).lean().exec();
@@ -146,7 +246,11 @@ export class ExtractionJobsService {
 
     const existingManifest = await this.manifests.findOne({ jobId: job._id }).lean().exec();
     if (!existingManifest) {
-      const file = await this.files.findOne({ _id: job.fileId }).select('+storageKey').lean().exec();
+      const file = await this.files
+        .findOne({ _id: job.fileId })
+        .select('+storageKey')
+        .lean()
+        .exec();
       let inputSha256 = 'sha256_mock';
       if (file?.storageKey) {
         const fullPath = join(this.uploadDirectory, file.storageKey);
@@ -192,22 +296,59 @@ export class ExtractionJobsService {
   async heartbeat(jobId: string, workerId: string, leaseToken: string): Promise<void> {
     const now = new Date();
     const result = await this.jobs.updateOne(
-      { _id: jobId, status: 'PROCESSING', workerId, leaseToken, leasedUntil: { $gt: now }, cancelRequestedAt: null },
-      { $set: { heartbeatAt: now, leasedUntil: new Date(now.getTime() + this.heartbeatExtensionMs) } },
+      {
+        _id: jobId,
+        status: 'PROCESSING',
+        workerId,
+        leaseToken,
+        leasedUntil: { $gt: now },
+        cancelRequestedAt: null,
+      },
+      {
+        $set: {
+          heartbeatAt: now,
+          leasedUntil: new Date(now.getTime() + this.heartbeatExtensionMs),
+        },
+      },
     );
-    if (result.modifiedCount !== 1) {throw new LeaseLostError(jobId);}
+    if (result.modifiedCount !== 1) {
+      throw new LeaseLostError(jobId);
+    }
   }
 
-  async getLeasedSource(jobId: string, workerId: string, leaseToken: string): Promise<{ path: string; mimeType: string; originalName: string }> {
+  async getLeasedSource(
+    jobId: string,
+    workerId: string,
+    leaseToken: string,
+  ): Promise<{ path: string; mimeType: string; originalName: string }> {
     const now = new Date();
-    const job = await this.jobs.findOne({
-      _id: jobId, status: 'PROCESSING', workerId, leaseToken,
-      leasedUntil: { $gt: now }, cancelRequestedAt: null,
-    }).select('+leaseToken').lean().exec();
-    if (!job) {throw new LeaseLostError(jobId);}
-    const file = await this.files.findOne({ _id: job.fileId, deletedAt: null }).select('+storageKey').exec();
-    if (!file) {throw new NotFoundException('Tệp nguồn không còn khả dụng.');}
-    return { path: join(this.uploadDirectory, file.storageKey), mimeType: file.mimeType, originalName: file.originalName };
+    const job = await this.jobs
+      .findOne({
+        _id: jobId,
+        status: 'PROCESSING',
+        workerId,
+        leaseToken,
+        leasedUntil: { $gt: now },
+        cancelRequestedAt: null,
+      })
+      .select('+leaseToken')
+      .lean()
+      .exec();
+    if (!job) {
+      throw new LeaseLostError(jobId);
+    }
+    const file = await this.files
+      .findOne({ _id: job.fileId, deletedAt: null })
+      .select('+storageKey')
+      .exec();
+    if (!file) {
+      throw new NotFoundException('Tệp nguồn không còn khả dụng.');
+    }
+    return {
+      path: join(this.uploadDirectory, file.storageKey),
+      mimeType: file.mimeType,
+      originalName: file.originalName,
+    };
   }
 
   async complete(jobId: string, dto: CompleteExtractionJobDto): Promise<void> {
@@ -215,36 +356,64 @@ export class ExtractionJobsService {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
-        const job = await this.jobs.findOne({
-          _id: jobId, status: 'PROCESSING', workerId: dto.workerId,
-          leaseToken: dto.leaseToken, leasedUntil: { $gt: now }, cancelRequestedAt: null,
-        }).select('+leaseToken').session(session).lean().exec();
-        if (!job) {throw new LeaseLostError(jobId);}
+        const job = await this.jobs
+          .findOne({
+            _id: jobId,
+            status: 'PROCESSING',
+            workerId: dto.workerId,
+            leaseToken: dto.leaseToken,
+            leasedUntil: { $gt: now },
+            cancelRequestedAt: null,
+          })
+          .select('+leaseToken')
+          .session(session)
+          .lean()
+          .exec();
+        if (!job) {
+          throw new LeaseLostError(jobId);
+        }
 
         // Save extraction result
         await this.results.updateOne(
           { jobId },
-          { $set: { fileId: job.fileId, fields: dto.fields, warnings: dto.warnings, overallConfidence: dto.overallConfidence ?? null, pipelineVersion: dto.pipelineVersion }, $setOnInsert: { _id: uuidv7() } },
+          {
+            $set: {
+              fileId: job.fileId,
+              fields: dto.fields,
+              warnings: dto.warnings,
+              overallConfidence: dto.overallConfidence ?? null,
+              pipelineVersion: dto.pipelineVersion,
+            },
+            $setOnInsert: { _id: uuidv7() },
+          },
           { session, upsert: true },
         );
 
         // Record classification decision
-        await this.classificationDecisions.create([{
-          _id: uuidv7(),
-          jobId,
-          machineResult: dto.classificationResult,
-          candidates: dto.candidates ?? [],
-          selectedDefinitionId: dto.selectedDefinitionId ?? null,
-          selectedDefinitionVersion: dto.selectedDefinitionVersion ?? null,
-          decisionSource: 'MACHINE',
-        }], { session });
+        await this.classificationDecisions.create(
+          [
+            {
+              _id: uuidv7(),
+              jobId,
+              machineResult: dto.classificationResult,
+              candidates: dto.candidates ?? [],
+              selectedDefinitionId: dto.selectedDefinitionId ?? null,
+              selectedDefinitionVersion: dto.selectedDefinitionVersion ?? null,
+              decisionSource: 'MACHINE',
+            },
+          ],
+          { session },
+        );
 
         // Update ExecutionManifest with classification outcome and definition pointer
         if (dto.selectedDefinitionId) {
-          const def = await this.definitions.findOne({
-            definitionId: dto.selectedDefinitionId,
-            version: dto.selectedDefinitionVersion ?? 1,
-          }).lean().exec();
+          const def = await this.definitions
+            .findOne({
+              definitionId: dto.selectedDefinitionId,
+              version: dto.selectedDefinitionVersion ?? 1,
+            })
+            .lean()
+            .exec();
 
           await this.manifests.updateOne(
             { jobId },
@@ -260,28 +429,60 @@ export class ExtractionJobsService {
                   version: dto.selectedDefinitionVersion ?? 1,
                   hash: dto.definitionHash ?? def?.definitionHash ?? 'sha256_def',
                 },
-                qualityProfile: def?.verificationPolicy ? { id: def.verificationPolicy.id, version: def.verificationPolicy.version, hash: def.verificationPolicy.hash } : null,
-                identityPolicy: def?.identityPolicy ? { id: def.identityPolicy.id, version: def.identityPolicy.version, hash: def.identityPolicy.hash } : null,
-                verificationPolicy: def?.verificationPolicy ? { id: def.verificationPolicy.id, version: def.verificationPolicy.version, hash: def.verificationPolicy.hash } : null,
+                qualityProfile: def?.verificationPolicy
+                  ? {
+                      id: def.verificationPolicy.id,
+                      version: def.verificationPolicy.version,
+                      hash: def.verificationPolicy.hash,
+                    }
+                  : null,
+                identityPolicy: def?.identityPolicy
+                  ? {
+                      id: def.identityPolicy.id,
+                      version: def.identityPolicy.version,
+                      hash: def.identityPolicy.hash,
+                    }
+                  : null,
+                verificationPolicy: def?.verificationPolicy
+                  ? {
+                      id: def.verificationPolicy.id,
+                      version: def.verificationPolicy.version,
+                      hash: def.verificationPolicy.hash,
+                    }
+                  : null,
               },
             },
             { session },
           );
         }
 
-        const finalStatus = (dto.classificationResult === 'MATCH' && dto.finalStatus === 'COMPLETED')
-          ? 'COMPLETED'
-          : 'NEEDS_REVIEW';
+        const finalStatus =
+          dto.classificationResult === 'MATCH' && dto.finalStatus === 'COMPLETED'
+            ? 'COMPLETED'
+            : 'NEEDS_REVIEW';
 
         const updated = await this.jobs.updateOne(
-          { _id: jobId, status: 'PROCESSING', workerId: dto.workerId, leaseToken: dto.leaseToken, leasedUntil: { $gt: now } },
           {
-            $set: { status: finalStatus, completedAt: now, heartbeatAt: now, expiresAt: this.expiry(now) },
+            _id: jobId,
+            status: 'PROCESSING',
+            workerId: dto.workerId,
+            leaseToken: dto.leaseToken,
+            leasedUntil: { $gt: now },
+          },
+          {
+            $set: {
+              status: finalStatus,
+              completedAt: now,
+              heartbeatAt: now,
+              expiresAt: this.expiry(now),
+            },
             $unset: { workerId: '', leaseToken: '', leasedUntil: '' },
           },
           { session },
         );
-        if (updated.modifiedCount !== 1) {throw new LeaseLostError(jobId);}
+        if (updated.modifiedCount !== 1) {
+          throw new LeaseLostError(jobId);
+        }
       });
     } finally {
       await session.endSession();
@@ -290,24 +491,78 @@ export class ExtractionJobsService {
 
   async fail(jobId: string, dto: FailExtractionJobDto): Promise<void> {
     const now = new Date();
-    const job = await this.jobs.findOne({
-      _id: jobId, status: 'PROCESSING', workerId: dto.workerId,
-      leaseToken: dto.leaseToken, leasedUntil: { $gt: now },
-    }).select('+leaseToken').lean().exec();
-    if (!job) {throw new LeaseLostError(jobId);}
-    const retryable = dto.retryable === true && job.attemptCount < this.maxAttempts && !job.cancelRequestedAt;
-    const error: ExtractionError = { code: dto.code, category: dto.category, retryable, safeMessage: dto.safeMessage };
+    const job = await this.jobs
+      .findOne({
+        _id: jobId,
+        status: 'PROCESSING',
+        workerId: dto.workerId,
+        leaseToken: dto.leaseToken,
+        leasedUntil: { $gt: now },
+      })
+      .select('+leaseToken')
+      .lean()
+      .exec();
+    if (!job) {
+      throw new LeaseLostError(jobId);
+    }
+    const retryable =
+      dto.retryable === true && job.attemptCount < this.maxAttempts && !job.cancelRequestedAt;
+    const error: ExtractionError = {
+      code: dto.code,
+      category: dto.category,
+      retryable,
+      safeMessage: dto.safeMessage,
+    };
     const update = retryable
-      ? { $set: { status: 'RETRY_SCHEDULED', nextAttemptAt: new Date(now.getTime() + this.backoffMs(job.attemptCount)), error }, $unset: { workerId: '', leaseToken: '', leasedUntil: '' } }
-      : { $set: { status: job.cancelRequestedAt ? 'CANCELLED' : 'FAILED', failedAt: now, expiresAt: this.expiry(now), error }, $unset: { workerId: '', leaseToken: '', leasedUntil: '' } };
-    const result = await this.jobs.updateOne({ _id: jobId, status: 'PROCESSING', workerId: dto.workerId, leaseToken: dto.leaseToken, leasedUntil: { $gt: now } }, update);
-    if (result.modifiedCount !== 1) {throw new LeaseLostError(jobId);}
+      ? {
+          $set: {
+            status: 'RETRY_SCHEDULED',
+            nextAttemptAt: new Date(now.getTime() + this.backoffMs(job.attemptCount)),
+            error,
+          },
+          $unset: { workerId: '', leaseToken: '', leasedUntil: '' },
+        }
+      : {
+          $set: {
+            status: job.cancelRequestedAt ? 'CANCELLED' : 'FAILED',
+            failedAt: now,
+            expiresAt: this.expiry(now),
+            error,
+          },
+          $unset: { workerId: '', leaseToken: '', leasedUntil: '' },
+        };
+    const result = await this.jobs.updateOne(
+      {
+        _id: jobId,
+        status: 'PROCESSING',
+        workerId: dto.workerId,
+        leaseToken: dto.leaseToken,
+        leasedUntil: { $gt: now },
+      },
+      update,
+    );
+    if (result.modifiedCount !== 1) {
+      throw new LeaseLostError(jobId);
+    }
   }
 
-  async submitRevision(user: AuthUser, jobId: string, dto: SubmitVerificationRevisionDto): Promise<Record<string, unknown>> {
-    const job = await this.jobs.findOne({ _id: jobId, ownerId: user.id, status: { $in: ['COMPLETED', 'NEEDS_REVIEW'] } }).lean().exec();
-    if (!job) { throw new NotFoundException('Không tìm thấy tác vụ trích xuất.'); }
-    const lastRev = await this.verificationRevisions.findOne({ jobId }).sort({ revisionNumber: -1 }).lean().exec();
+  async submitRevision(
+    user: AuthUser,
+    jobId: string,
+    dto: SubmitVerificationRevisionDto,
+  ): Promise<Record<string, unknown>> {
+    const job = await this.jobs
+      .findOne({ _id: jobId, ownerId: user.id, status: { $in: ['COMPLETED', 'NEEDS_REVIEW'] } })
+      .lean()
+      .exec();
+    if (!job) {
+      throw new NotFoundException('Không tìm thấy tác vụ trích xuất.');
+    }
+    const lastRev = await this.verificationRevisions
+      .findOne({ jobId })
+      .sort({ revisionNumber: -1 })
+      .lean()
+      .exec();
     const nextRevNum = (lastRev?.revisionNumber ?? 0) + 1;
     const revision = await this.verificationRevisions.create({
       _id: uuidv7(),
@@ -320,7 +575,7 @@ export class ExtractionJobsService {
     const result = await this.results.findOne({ jobId }).exec();
     if (result) {
       for (const corr of dto.corrections) {
-        const field = result.fields.find(f => f.key === corr.fieldKey);
+        const field = result.fields.find((f) => f.key === corr.fieldKey);
         if (field) {
           field.correctedValue = corr.correctedValue;
           field.correctedBy = user.id;
@@ -333,36 +588,90 @@ export class ExtractionJobsService {
     return { revision: revision.toObject(), status: 'COMPLETED' };
   }
 
-  async confirmField(user: AuthUser, jobId: string, fieldKey: string, dto: ConfirmExtractionFieldDto): Promise<void> {
-    const job = await this.jobs.findOne({ _id: jobId, ownerId: user.id, status: { $in: ['COMPLETED', 'NEEDS_REVIEW'] } }).lean().exec();
-    if (!job) {throw new NotFoundException('Không tìm thấy kết quả trích xuất có thể xác nhận.');}
+  async confirmField(
+    user: AuthUser,
+    jobId: string,
+    fieldKey: string,
+    dto: ConfirmExtractionFieldDto,
+  ): Promise<void> {
+    const job = await this.jobs
+      .findOne({ _id: jobId, ownerId: user.id, status: { $in: ['COMPLETED', 'NEEDS_REVIEW'] } })
+      .lean()
+      .exec();
+    if (!job) {
+      throw new NotFoundException('Không tìm thấy kết quả trích xuất có thể xác nhận.');
+    }
     const result = await this.results.findOne({ jobId, 'fields.key': fieldKey }).lean().exec();
-    if (!result) {throw new NotFoundException('Trường trích xuất không tồn tại.');}
+    if (!result) {
+      throw new NotFoundException('Trường trích xuất không tồn tại.');
+    }
     await this.confirmations.updateOne(
       { jobId, fieldKey },
-      { $set: { confirmedValue: dto.confirmedValue, status: dto.status, confirmedByUserId: user.id }, $setOnInsert: { _id: uuidv7() } },
+      {
+        $set: {
+          confirmedValue: dto.confirmedValue,
+          status: dto.status,
+          confirmedByUserId: user.id,
+        },
+        $setOnInsert: { _id: uuidv7() },
+      },
       { upsert: true },
     );
   }
 
   @Interval(30_000)
   async recoverExpiredLeases(): Promise<void> {
-    if (this.recoveryRunning) {return;}
+    if (this.recoveryRunning) {
+      return;
+    }
     this.recoveryRunning = true;
     const now = new Date();
     try {
       await this.jobs.updateMany(
-        { status: 'PROCESSING', leasedUntil: { $lt: now }, attemptCount: { $lt: this.maxAttempts }, cancelRequestedAt: null },
-        { $set: { status: 'RETRY_SCHEDULED', nextAttemptAt: new Date(now.getTime() + 30_000), lastRecoveryAt: now }, $unset: { workerId: '', leaseToken: '', leasedUntil: '' } },
+        {
+          status: 'PROCESSING',
+          leasedUntil: { $lt: now },
+          attemptCount: { $lt: this.maxAttempts },
+          cancelRequestedAt: null,
+        },
+        {
+          $set: {
+            status: 'RETRY_SCHEDULED',
+            nextAttemptAt: new Date(now.getTime() + 30_000),
+            lastRecoveryAt: now,
+          },
+          $unset: { workerId: '', leaseToken: '', leasedUntil: '' },
+        },
       );
-      const maxAttemptsError: ExtractionError = { code: 'MAX_ATTEMPTS_EXCEEDED', category: 'SYSTEM', retryable: false, safeMessage: 'Quá thời hạn xử lý tối đa của hệ thống.' };
+      const maxAttemptsError: ExtractionError = {
+        code: 'MAX_ATTEMPTS_EXCEEDED',
+        category: 'SYSTEM',
+        retryable: false,
+        safeMessage: 'Quá thời hạn xử lý tối đa của hệ thống.',
+      };
       await this.jobs.updateMany(
-        { status: 'PROCESSING', leasedUntil: { $lt: now }, attemptCount: { $gte: this.maxAttempts }, cancelRequestedAt: null },
-        { $set: { status: 'FAILED', failedAt: now, expiresAt: this.expiry(now), error: maxAttemptsError }, $unset: { workerId: '', leaseToken: '', leasedUntil: '' } },
+        {
+          status: 'PROCESSING',
+          leasedUntil: { $lt: now },
+          attemptCount: { $gte: this.maxAttempts },
+          cancelRequestedAt: null,
+        },
+        {
+          $set: {
+            status: 'FAILED',
+            failedAt: now,
+            expiresAt: this.expiry(now),
+            error: maxAttemptsError,
+          },
+          $unset: { workerId: '', leaseToken: '', leasedUntil: '' },
+        },
       );
       await this.jobs.updateMany(
         { status: 'PROCESSING', leasedUntil: { $lt: now }, cancelRequestedAt: { $ne: null } },
-        { $set: { status: 'CANCELLED', expiresAt: this.expiry(now) }, $unset: { workerId: '', leaseToken: '', leasedUntil: '' } },
+        {
+          $set: { status: 'CANCELLED', expiresAt: this.expiry(now) },
+          $unset: { workerId: '', leaseToken: '', leasedUntil: '' },
+        },
       );
     } finally {
       this.recoveryRunning = false;

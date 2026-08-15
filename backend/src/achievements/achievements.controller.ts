@@ -102,11 +102,6 @@ export class AchievementsController {
     @Body() dto: UploadEvidenceDto,
     @UploadedFile() file: EvidenceUpload | undefined,
   ): Promise<AchievementEvidenceResponse> {
-    return this.achievementsService.uploadEvidence(
-      user,
-      dto.achievementId,
-      dto.documentType,
-      file,
-    );
+    return this.achievementsService.uploadEvidence(user, dto.achievementId, dto.documentType, file);
   }
 }

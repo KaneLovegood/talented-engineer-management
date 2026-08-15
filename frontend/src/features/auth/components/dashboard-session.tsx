@@ -1,13 +1,13 @@
-"use client";
+'use client';
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode } from "react";
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { type ReactNode } from 'react';
 
-import { logout } from "@/features/auth/api/auth.api";
-import type { AuthUser } from "@/features/auth/types/auth.types";
-import { notifyApiError } from "@/lib/notification";
+import { logout } from '@/features/auth/api/auth.api';
+import type { AuthUser } from '@/features/auth/types/auth.types';
+import { notifyApiError } from '@/lib/notification';
 
-import { useAuthSession } from "./auth-session-provider";
+import { useAuthSession } from './auth-session-provider';
 
 interface DashboardSessionProps {
   children: (session: {
@@ -27,8 +27,8 @@ export function DashboardSession({ children }: DashboardSessionProps) {
     },
     onError: (error) =>
       notifyApiError(error, {
-        fallback: "Không thể đăng xuất. Vui lòng thử lại.",
-        id: "logout-error",
+        fallback: 'Không thể đăng xuất. Vui lòng thử lại.',
+        id: 'logout-error',
       }),
   });
 

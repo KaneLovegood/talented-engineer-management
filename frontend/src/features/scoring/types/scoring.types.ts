@@ -1,6 +1,6 @@
-export type RuleType = "NUMERIC_RANGE" | "CATEGORY_MATCH" | "EXACT_VALUE";
-export type VersionStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
-export type PublicationScope = "SECTOR" | "DEPARTMENT" | "SCHOOL_WIDE";
+export type RuleType = 'NUMERIC_RANGE' | 'CATEGORY_MATCH' | 'EXACT_VALUE';
+export type VersionStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type PublicationScope = 'SECTOR' | 'DEPARTMENT' | 'SCHOOL_WIDE';
 
 export interface CreateRuleSetInput {
   programId: string;
@@ -24,11 +24,10 @@ export interface ScoringRuleInput {
   convertedScore: number;
 }
 
-export interface ScoringRule
-  extends Omit<
-    ScoringRuleInput,
-    "categoryValue" | "maxInclusive" | "maxValue" | "minInclusive" | "minValue"
-  > {
+export interface ScoringRule extends Omit<
+  ScoringRuleInput,
+  'categoryValue' | 'maxInclusive' | 'maxValue' | 'minInclusive' | 'minValue'
+> {
   id: string;
   minValue: number | null;
   minInclusive: boolean | null;
@@ -53,11 +52,15 @@ export interface CriterionInput {
   rules: ScoringRuleInput[];
 }
 
-export interface EvaluationCriterion
-  extends Omit<
-    CriterionInput,
-    "rules" | "categoryCode" | "criterionTypeCode" | "gpaConfig" | "creditConfig" | "professionalTrainingConfig"
-  > {
+export interface EvaluationCriterion extends Omit<
+  CriterionInput,
+  | 'rules'
+  | 'categoryCode'
+  | 'criterionTypeCode'
+  | 'gpaConfig'
+  | 'creditConfig'
+  | 'professionalTrainingConfig'
+> {
   id: string;
   versionId: string;
   categoryCode: string | null;
@@ -134,7 +137,7 @@ export interface RuleSetVersion {
   archivedAt: string | null;
 }
 
-export type RuleSetLifecycle = "ACTIVE" | "ARCHIVED";
+export type RuleSetLifecycle = 'ACTIVE' | 'ARCHIVED';
 
 export interface RuleSetListParams {
   lifecycle?: RuleSetLifecycle;
@@ -153,7 +156,7 @@ export interface ScoringRuleSetBlockers {
 
 export interface DeleteRuleSetBlockedResponse {
   statusCode: number;
-  code: "SCORING_RULE_SET_DELETE_BLOCKED";
+  code: 'SCORING_RULE_SET_DELETE_BLOCKED';
   message?: string;
   blockers: ScoringRuleSetBlockers;
 }
@@ -189,11 +192,11 @@ export interface ScoringRuleSetListResponse {
 export interface SystemScoringTemplate extends ScoringRuleSet {
   criterionCount: number;
   templateCode: string;
-  templateKind: "ADMISSION" | "PROMOTION" | "COMPLETION";
+  templateKind: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
 }
 
 export interface RuleValidationIssue {
   ruleIndexes: number[];
-  type: "DUPLICATE" | "GAP" | "INVALID" | "OVERLAP";
+  type: 'DUPLICATE' | 'GAP' | 'INVALID' | 'OVERLAP';
   message: string;
 }

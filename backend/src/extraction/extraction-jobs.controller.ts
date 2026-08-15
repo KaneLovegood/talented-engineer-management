@@ -4,7 +4,11 @@ import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { ConfirmExtractionFieldDto, EnqueueExtractionDto, SubmitVerificationRevisionDto } from './dto/extraction-job.dto';
+import {
+  ConfirmExtractionFieldDto,
+  EnqueueExtractionDto,
+  SubmitVerificationRevisionDto,
+} from './dto/extraction-job.dto';
 import { ExtractionJobsService } from './extraction-jobs.service';
 
 @Controller('extraction-jobs')
@@ -14,17 +18,26 @@ export class ExtractionJobsController {
   constructor(private readonly jobs: ExtractionJobsService) {}
 
   @Post()
-  enqueue(@CurrentUser() user: AuthUser, @Body() dto: EnqueueExtractionDto): Promise<Record<string, unknown>> {
+  enqueue(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: EnqueueExtractionDto,
+  ): Promise<Record<string, unknown>> {
     return this.jobs.enqueue(user, dto);
   }
 
   @Get(':jobId')
-  get(@CurrentUser() user: AuthUser, @Param('jobId', new ParseUUIDPipe({ version: '7' })) jobId: string): Promise<Record<string, unknown>> {
+  get(
+    @CurrentUser() user: AuthUser,
+    @Param('jobId', new ParseUUIDPipe({ version: '7' })) jobId: string,
+  ): Promise<Record<string, unknown>> {
     return this.jobs.getOwned(user, jobId);
   }
 
   @Post(':jobId/cancel')
-  cancel(@CurrentUser() user: AuthUser, @Param('jobId', new ParseUUIDPipe({ version: '7' })) jobId: string): Promise<Record<string, unknown>> {
+  cancel(
+    @CurrentUser() user: AuthUser,
+    @Param('jobId', new ParseUUIDPipe({ version: '7' })) jobId: string,
+  ): Promise<Record<string, unknown>> {
     return this.jobs.cancel(user, jobId);
   }
 

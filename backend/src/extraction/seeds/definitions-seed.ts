@@ -4,8 +4,14 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 
-import { DocumentDefinitionDocument, DocumentDefinitionEntity } from '../schemas/document-definition.schema';
-import { DefinitionCatalogSnapshotDocument, DefinitionCatalogSnapshotEntity } from '../schemas/definition-catalog-snapshot.schema';
+import {
+  DefinitionCatalogSnapshotDocument,
+  DefinitionCatalogSnapshotEntity,
+} from '../schemas/definition-catalog-snapshot.schema';
+import {
+  DocumentDefinitionDocument,
+  DocumentDefinitionEntity,
+} from '../schemas/document-definition.schema';
 
 export const INITIAL_IELTS_DEFINITION = {
   definitionId: 'IELTS',
@@ -17,17 +23,19 @@ export const INITIAL_IELTS_DEFINITION = {
     version: 1,
     hash: 'sha256_class_v1',
     requiredPatterns: [
-      { pattern: 'ENGLISH LANGUAGE TESTING SYSTEM', weight: 0.45, region: 'top_30_percent' as const },
+      {
+        pattern: 'ENGLISH LANGUAGE TESTING SYSTEM',
+        weight: 0.45,
+        region: 'top_30_percent' as const,
+      },
     ],
     indicatorPatterns: [
       { pattern: 'Test Report Form', weight: 0.25, region: 'top_30_percent' as const },
-      { pattern: 'Overall Band Score', weight: 0.20 },
+      { pattern: 'Overall Band Score', weight: 0.2 },
       { pattern: 'Listening', weight: 0.05 },
       { pattern: 'Reading', weight: 0.05 },
     ],
-    negativePatterns: [
-      { pattern: 'TOEIC', penalty: 0.80 },
-    ],
+    negativePatterns: [{ pattern: 'TOEIC', penalty: 0.8 }],
     threshold: 0.85,
     margin: 0.15,
   },
@@ -86,16 +94,14 @@ export const INITIAL_IELTS_DEFINITION = {
     version: 1,
     hash: 'sha256_verify_v1',
     mode: 'AUTO_IF_CONFIDENT' as const,
-    requiredQualityScore: 0.90,
+    requiredQualityScore: 0.9,
     identityMatch: 'REQUIRED' as const,
   },
   identityPolicy: {
     id: 'IELTS_IDENTITY_V1',
     version: 1,
     hash: 'sha256_identity_v1',
-    requiredEvidence: [
-      { type: 'NAME' as const, match: 'NORMALIZED' as const },
-    ],
+    requiredEvidence: [{ type: 'NAME' as const, match: 'NORMALIZED' as const }],
   },
 };
 
@@ -104,12 +110,17 @@ export class DefinitionsSeedService implements OnModuleInit {
   private readonly logger = new Logger(DefinitionsSeedService.name);
 
   constructor(
-    @InjectModel(DocumentDefinitionEntity.name) private readonly definitionsModel: Model<DocumentDefinitionDocument>,
-    @InjectModel(DefinitionCatalogSnapshotEntity.name) private readonly catalogModel: Model<DefinitionCatalogSnapshotDocument>,
+    @InjectModel(DocumentDefinitionEntity.name)
+    private readonly definitionsModel: Model<DocumentDefinitionDocument>,
+    @InjectModel(DefinitionCatalogSnapshotEntity.name)
+    private readonly catalogModel: Model<DefinitionCatalogSnapshotDocument>,
   ) {}
 
   async onModuleInit(): Promise<void> {
-    const existingDef = await this.definitionsModel.findOne({ definitionId: 'IELTS', version: 1 }).lean().exec();
+    const existingDef = await this.definitionsModel
+      .findOne({ definitionId: 'IELTS', version: 1 })
+      .lean()
+      .exec();
     const jsonStr = JSON.stringify(INITIAL_IELTS_DEFINITION);
     const hash = createHash('sha256').update(jsonStr).digest('hex');
 
@@ -127,9 +138,7 @@ export class DefinitionsSeedService implements OnModuleInit {
       await this.catalogModel.create({
         snapshotId,
         catalogHash: createHash('sha256').update(`IELTS:1:${hash}`).digest('hex'),
-        definitions: [
-          { definitionId: 'IELTS', version: 1, definitionHash: hash },
-        ],
+        definitions: [{ definitionId: 'IELTS', version: 1, definitionHash: hash }],
         isCurrentActive: true,
       });
       this.logger.log(`Seeded CatalogSnapshot ${snapshotId}`);

@@ -1,7 +1,7 @@
-import * as React from "react";
+import * as React from 'react';
 
-import { fieldClass } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { fieldClass } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
 
 export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
   error?: boolean | string;
@@ -13,7 +13,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       <select
         className={cn(
           fieldClass,
-          Boolean(error) && "border-[#ba1a1a] focus:border-[#ba1a1a] focus:ring-[#ba1a1a]/20",
+          Boolean(error) && 'border-[#ba1a1a] focus:border-[#ba1a1a] focus:ring-[#ba1a1a]/20',
           className,
         )}
         ref={ref}
@@ -25,4 +25,4 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
   },
 );
 
-Select.displayName = "Select";
+Select.displayName = 'Select';

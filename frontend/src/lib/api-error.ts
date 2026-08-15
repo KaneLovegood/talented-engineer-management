@@ -1,4 +1,4 @@
-import axios, { AxiosError } from "axios";
+import axios, { AxiosError } from 'axios';
 
 interface ApiErrorPayload {
   code?: unknown;
@@ -19,36 +19,34 @@ export interface ApiErrorMessageOptions {
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
-  ACHIEVEMENT_LOCKED:
-    "Thành tích đang được sử dụng trong hồ sơ nên không thể thay đổi.",
-  APPLICATION_ALREADY_SUBMITTED: "Hồ sơ đã được nộp và không thể chỉnh sửa.",
-  AUTH_INVALID_CREDENTIALS: "Thông tin đăng nhập không chính xác.",
-  AUTH_SESSION_EXPIRED: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
-  FILE_TOO_LARGE: "Tệp tải lên vượt quá dung lượng cho phép.",
-  NETWORK_ERROR: "Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.",
-  PROGRAM_CODE_EXISTS: "Mã chương trình đã tồn tại.",
+  ACHIEVEMENT_LOCKED: 'Thành tích đang được sử dụng trong hồ sơ nên không thể thay đổi.',
+  APPLICATION_ALREADY_SUBMITTED: 'Hồ sơ đã được nộp và không thể chỉnh sửa.',
+  AUTH_INVALID_CREDENTIALS: 'Thông tin đăng nhập không chính xác.',
+  AUTH_SESSION_EXPIRED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  FILE_TOO_LARGE: 'Tệp tải lên vượt quá dung lượng cho phép.',
+  NETWORK_ERROR: 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.',
+  PROGRAM_CODE_EXISTS: 'Mã chương trình đã tồn tại.',
   SCORING_RULE_SET_DELETE_BLOCKED:
-    "Bộ tiêu chí đã có dữ liệu liên kết nên không thể xóa vĩnh viễn. Hãy lưu trữ để bảo toàn lịch sử.",
-  SCORING_VERSION_CONFLICT:
-    "Phiên bản đã thay đổi. Vui lòng tải lại dữ liệu trước khi tiếp tục.",
-  UNSUPPORTED_FILE_TYPE: "Định dạng tệp không được hỗ trợ.",
-  UNKNOWN_ERROR: "Đã xảy ra lỗi. Vui lòng thử lại.",
+    'Bộ tiêu chí đã có dữ liệu liên kết nên không thể xóa vĩnh viễn. Hãy lưu trữ để bảo toàn lịch sử.',
+  SCORING_VERSION_CONFLICT: 'Phiên bản đã thay đổi. Vui lòng tải lại dữ liệu trước khi tiếp tục.',
+  UNSUPPORTED_FILE_TYPE: 'Định dạng tệp không được hỗ trợ.',
+  UNKNOWN_ERROR: 'Đã xảy ra lỗi. Vui lòng thử lại.',
 };
 
 function parseFieldErrors(value: unknown): Record<string, string> | undefined {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return undefined;
   }
 
   const entries = Object.entries(value).filter(
-    (entry): entry is [string, string] => typeof entry[1] === "string",
+    (entry): entry is [string, string] => typeof entry[1] === 'string',
   );
 
   return entries.length ? Object.fromEntries(entries) : undefined;
 }
 
 function parseRetryAfter(value: unknown): number | undefined {
-  if (typeof value !== "string" && typeof value !== "number") {
+  if (typeof value !== 'string' && typeof value !== 'number') {
     return undefined;
   }
 
@@ -57,7 +55,7 @@ function parseRetryAfter(value: unknown): number | undefined {
     return Math.ceil(seconds);
   }
 
-  if (typeof value === "string") {
+  if (typeof value === 'string') {
     const retryAt = Date.parse(value);
     if (!Number.isNaN(retryAt)) {
       return Math.max(0, Math.ceil((retryAt - Date.now()) / 1_000));
@@ -69,31 +67,28 @@ function parseRetryAfter(value: unknown): number | undefined {
 
 export function normalizeApiError(error: unknown): ApiError {
   if (!axios.isAxiosError<ApiErrorPayload>(error)) {
-    return { code: "UNKNOWN_ERROR", status: 0 };
+    return { code: 'UNKNOWN_ERROR', status: 0 };
   }
 
   if (!error.response || error.code === AxiosError.ERR_NETWORK) {
-    return { code: "NETWORK_ERROR", status: 0 };
+    return { code: 'NETWORK_ERROR', status: 0 };
   }
 
   const payload = error.response.data;
   const code =
-    payload && typeof payload.code === "string" && payload.code.trim()
+    payload && typeof payload.code === 'string' && payload.code.trim()
       ? payload.code.trim().toUpperCase()
       : `HTTP_${error.response.status}`;
 
   return {
     code,
     fieldErrors: parseFieldErrors(payload?.fieldErrors),
-    retryAfterSeconds: parseRetryAfter(error.response.headers["retry-after"]),
+    retryAfterSeconds: parseRetryAfter(error.response.headers['retry-after']),
     status: error.response.status,
   };
 }
 
-export function getApiErrorMessage(
-  error: unknown,
-  options: ApiErrorMessageOptions = {},
-): string {
+export function getApiErrorMessage(error: unknown, options: ApiErrorMessageOptions = {}): string {
   const apiError = normalizeApiError(error);
   const codeMessage = ERROR_MESSAGES[apiError.code];
 
@@ -108,29 +103,29 @@ export function getApiErrorMessage(
 
   if (apiError.status === 429) {
     return apiError.retryAfterSeconds === undefined
-      ? "Bạn thao tác quá thường xuyên. Vui lòng thử lại sau ít phút."
+      ? 'Bạn thao tác quá thường xuyên. Vui lòng thử lại sau ít phút.'
       : `Bạn thao tác quá thường xuyên. Vui lòng thử lại sau ${apiError.retryAfterSeconds} giây.`;
   }
 
   switch (apiError.status) {
     case 400:
     case 422:
-      return options.fallback ?? "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại.";
+      return options.fallback ?? 'Dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại.';
     case 401:
-      return "Thông tin đăng nhập hoặc phiên làm việc không còn hợp lệ.";
+      return 'Thông tin đăng nhập hoặc phiên làm việc không còn hợp lệ.';
     case 403:
-      return "Bạn không có quyền thực hiện thao tác này.";
+      return 'Bạn không có quyền thực hiện thao tác này.';
     case 404:
-      return options.fallback ?? "Không tìm thấy dữ liệu cần xử lý.";
+      return options.fallback ?? 'Không tìm thấy dữ liệu cần xử lý.';
     case 409:
-      return options.fallback ?? "Dữ liệu đã thay đổi hoặc đang bị xung đột.";
+      return options.fallback ?? 'Dữ liệu đã thay đổi hoặc đang bị xung đột.';
     case 413:
-      return "Tệp tải lên vượt quá dung lượng cho phép.";
+      return 'Tệp tải lên vượt quá dung lượng cho phép.';
     case 415:
-      return "Định dạng tệp không được hỗ trợ.";
+      return 'Định dạng tệp không được hỗ trợ.';
     default:
       if (apiError.status >= 500) {
-        return "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.";
+        return 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau.';
       }
 
       return options.fallback ?? ERROR_MESSAGES.UNKNOWN_ERROR;

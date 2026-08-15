@@ -1,28 +1,28 @@
-import js from "@eslint/js";
-import globals from "globals";
-import tseslint from "typescript-eslint";
-import nextVitals from "eslint-config-next/core-web-vitals";
-import prettier from "eslint-config-prettier";
+import js from '@eslint/js';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+import nextVitals from 'eslint-config-next/core-web-vitals';
+import prettier from 'eslint-config-prettier';
 
-import importPlugin from "eslint-plugin-import";
-import unusedImports from "eslint-plugin-unused-imports";
-import simpleImportSort from "eslint-plugin-simple-import-sort";
-import tailwind from "eslint-plugin-tailwindcss";
+import importPlugin from 'eslint-plugin-import';
+import unusedImports from 'eslint-plugin-unused-imports';
+import simpleImportSort from 'eslint-plugin-simple-import-sort';
+import tailwind from 'eslint-plugin-tailwindcss';
 
 export default tseslint.config(
   {
     ignores: [
-      ".next/**",
-      ".next-stale-achievements/**",
-      ".next-stale-scoring/**",
-      "node_modules/**",
-      "dist/**",
-      "coverage/**",
-      "public/**",
-      "*.config.js",
-      "*.config.mjs",
-      "*.config.ts",
-      ".storybook/**",
+      '.next/**',
+      '.next-stale-achievements/**',
+      '.next-stale-scoring/**',
+      'node_modules/**',
+      'dist/**',
+      'coverage/**',
+      'public/**',
+      '*.config.js',
+      '*.config.mjs',
+      '*.config.ts',
+      '.storybook/**',
     ],
   },
 
@@ -48,14 +48,14 @@ export default tseslint.config(
 
     settings: {
       tailwindcss: {
-        cssConfigPath: "src/app/globals.css",
+        cssConfigPath: 'src/app/globals.css',
       },
     },
 
     plugins: {
       import: importPlugin,
-      "unused-imports": unusedImports,
-      "simple-import-sort": simpleImportSort,
+      'unused-imports': unusedImports,
+      'simple-import-sort': simpleImportSort,
       tailwindcss: tailwind,
     },
 
@@ -66,51 +66,51 @@ export default tseslint.config(
       |--------------------------------------------------------------------------
       */
 
-      "no-console": [
-        "warn",
+      'no-console': [
+        'warn',
         {
-          allow: ["warn", "error"],
+          allow: ['warn', 'error'],
         },
       ],
 
-      "no-debugger": "error",
+      'no-debugger': 'error',
 
-      "no-alert": "error",
+      'no-alert': 'error',
 
-      "no-var": "error",
+      'no-var': 'error',
 
-      "prefer-const": "error",
+      'prefer-const': 'error',
 
-      "object-shorthand": "error",
+      'object-shorthand': 'error',
 
-      "prefer-template": "error",
+      'prefer-template': 'error',
 
-      "eqeqeq": ["error", "always"],
+      eqeqeq: ['error', 'always'],
 
-      "curly": ["error", "all"],
+      curly: ['error', 'all'],
 
-      "no-eval": "error",
+      'no-eval': 'error',
 
-      "no-implied-eval": "error",
+      'no-implied-eval': 'error',
 
-      "no-duplicate-imports": "error",
+      'no-duplicate-imports': 'error',
 
-      "no-return-await": "error",
+      'no-return-await': 'error',
 
-      "no-unneeded-ternary": "error",
+      'no-unneeded-ternary': 'error',
 
-      "no-useless-concat": "error",
+      'no-useless-concat': 'error',
 
-      "no-useless-return": "error",
+      'no-useless-return': 'error',
 
-      "no-useless-computed-key": "error",
+      'no-useless-computed-key': 'error',
 
-      "no-nested-ternary": "warn",
+      'no-nested-ternary': 'warn',
 
-      "no-lonely-if": "error",
+      'no-lonely-if': 'error',
 
-      "no-empty": [
-        "error",
+      'no-empty': [
+        'error',
         {
           allowEmptyCatch: true,
         },
@@ -122,40 +122,37 @@ export default tseslint.config(
       |--------------------------------------------------------------------------
       */
 
-      "@typescript-eslint/no-explicit-any": "warn",
+      '@typescript-eslint/no-explicit-any': 'warn',
 
-      "@typescript-eslint/no-unused-vars": "off",
+      '@typescript-eslint/no-unused-vars': 'off',
 
-      "@typescript-eslint/no-empty-object-type": "warn",
+      '@typescript-eslint/no-empty-object-type': 'warn',
 
-      "@typescript-eslint/ban-ts-comment": "warn",
+      '@typescript-eslint/ban-ts-comment': 'warn',
 
-      "@typescript-eslint/no-non-null-assertion": "warn",
+      '@typescript-eslint/no-non-null-assertion': 'warn',
 
-      "@typescript-eslint/consistent-type-imports": [
-        "error",
+      '@typescript-eslint/consistent-type-imports': [
+        'error',
         {
-          prefer: "type-imports",
+          prefer: 'type-imports',
         },
       ],
 
-      "@typescript-eslint/consistent-type-definitions": [
-        "error",
-        "interface",
-      ],
+      '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
 
-      "@typescript-eslint/no-inferrable-types": "error",
+      '@typescript-eslint/no-inferrable-types': 'error',
 
-      "@typescript-eslint/array-type": [
-        "error",
+      '@typescript-eslint/array-type': [
+        'error',
         {
-          default: "array-simple",
+          default: 'array-simple',
         },
       ],
 
-      "@typescript-eslint/prefer-nullish-coalescing": "warn",
+      '@typescript-eslint/prefer-nullish-coalescing': 'warn',
 
-      "@typescript-eslint/prefer-optional-chain": "error",
+      '@typescript-eslint/prefer-optional-chain': 'error',
 
       /*
       |--------------------------------------------------------------------------
@@ -163,27 +160,27 @@ export default tseslint.config(
       |--------------------------------------------------------------------------
       */
 
-      "unused-imports/no-unused-imports": "error",
+      'unused-imports/no-unused-imports': 'error',
 
-      "unused-imports/no-unused-vars": [
-        "warn",
+      'unused-imports/no-unused-vars': [
+        'warn',
         {
-          vars: "all",
-          varsIgnorePattern: "^_",
-          args: "after-used",
-          argsIgnorePattern: "^_",
+          vars: 'all',
+          varsIgnorePattern: '^_',
+          args: 'after-used',
+          argsIgnorePattern: '^_',
         },
       ],
 
-      "simple-import-sort/imports": "error",
+      'simple-import-sort/imports': 'error',
 
-      "simple-import-sort/exports": "error",
+      'simple-import-sort/exports': 'error',
 
-      "import/first": "error",
+      'import/first': 'error',
 
-      "import/newline-after-import": "error",
+      'import/newline-after-import': 'error',
 
-      "import/no-duplicates": "error",
+      'import/no-duplicates': 'error',
 
       /*
       |--------------------------------------------------------------------------
@@ -191,9 +188,9 @@ export default tseslint.config(
       |--------------------------------------------------------------------------
       */
 
-      "tailwindcss/classnames-order": "warn",
+      'tailwindcss/classnames-order': 'warn',
 
-      "tailwindcss/no-custom-classname": "off",
+      'tailwindcss/no-custom-classname': 'off',
 
       /*
       |--------------------------------------------------------------------------
@@ -201,9 +198,9 @@ export default tseslint.config(
       |--------------------------------------------------------------------------
       */
 
-      "react-hooks/rules-of-hooks": "error",
+      'react-hooks/rules-of-hooks': 'error',
 
-      "react-hooks/exhaustive-deps": "warn",
+      'react-hooks/exhaustive-deps': 'warn',
     },
   },
 );

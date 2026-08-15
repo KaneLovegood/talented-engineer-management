@@ -1,10 +1,25 @@
 import { createReadStream } from 'node:fs';
 
-import { Body, Controller, HttpCode, Param, ParseUUIDPipe, Post, Res, StreamableFile, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Res,
+  StreamableFile,
+  UseGuards,
+} from '@nestjs/common';
 import type { Response } from 'express';
 
 import { Public } from '../auth/decorators/public.decorator';
-import { AcquireExtractionJobDto, CompleteExtractionJobDto, FailExtractionJobDto, LeaseDto } from './dto/extraction-job.dto';
+import {
+  AcquireExtractionJobDto,
+  CompleteExtractionJobDto,
+  FailExtractionJobDto,
+  LeaseDto,
+} from './dto/extraction-job.dto';
 import { ExtractionJobsService } from './extraction-jobs.service';
 import { ExtractionWorkerGuard } from './guards/extraction-worker.guard';
 
@@ -36,7 +51,10 @@ export class ExtractionWorkerController {
   ): Promise<StreamableFile> {
     const file = await this.jobs.getLeasedSource(jobId, dto.workerId, dto.leaseToken);
     response.setHeader('Content-Type', file.mimeType);
-    response.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(file.originalName)}`);
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
+    );
     return new StreamableFile(createReadStream(file.path));
   }
 

@@ -1,69 +1,66 @@
-"use client";
+'use client';
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { LoaderCircle } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
+import { zodResolver } from '@hookform/resolvers/zod';
+import { LoaderCircle } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
 
-import { Button } from "@/components/ui/button";
-import { login } from "@/features/auth/api/auth.api";
-import { canAccessDashboardPath } from "@/features/auth/authorization";
-import type { AuthUser } from "@/features/auth/types/auth.types";
-import { getApiErrorMessage } from "@/lib/api-error";
+import { Button } from '@/components/ui/button';
+import { login } from '@/features/auth/api/auth.api';
+import { canAccessDashboardPath } from '@/features/auth/authorization';
+import type { AuthUser } from '@/features/auth/types/auth.types';
+import { getApiErrorMessage } from '@/lib/api-error';
 
 const demoAccounts = [
-  { label: "Quản trị hệ thống", identifier: "admin.demo" },
-  { label: "Quản trị khoa", identifier: "faculty.demo" },
-  { label: "Chủ nhiệm ngành", identifier: "major.demo" },
-  { label: "Sinh viên", identifier: "student.demo" },
+  { label: 'Quản trị hệ thống', identifier: 'admin.demo' },
+  { label: 'Quản trị khoa', identifier: 'faculty.demo' },
+  { label: 'Chủ nhiệm ngành', identifier: 'major.demo' },
+  { label: 'Sinh viên', identifier: 'student.demo' },
   {
-    label: "Ban lãnh đạo nhà trường",
-    identifier: "school-leadership.demo",
+    label: 'Ban lãnh đạo nhà trường',
+    identifier: 'school-leadership.demo',
   },
   {
-    label: "Đại diện phòng đào tạo",
-    identifier: "academic-affairs.demo",
+    label: 'Đại diện phòng đào tạo',
+    identifier: 'academic-affairs.demo',
   },
   {
-    label: "Người phụ trách KSTN",
-    identifier: "kstn-coordinator.demo",
+    label: 'Người phụ trách KSTN',
+    identifier: 'kstn-coordinator.demo',
   },
   {
-    label: "Đại diện ban lãnh đạo khoa",
-    identifier: "faculty-leadership.demo",
+    label: 'Đại diện ban lãnh đạo khoa',
+    identifier: 'faculty-leadership.demo',
   },
 ] as const;
 
-const DEMO_PASSWORD = "Demo@123";
+const DEMO_PASSWORD = 'Demo@123';
 
 const loginSchema = z.object({
   identifier: z
     .string()
     .trim()
-    .min(1, "Vui lòng nhập email EDU hoặc mã số.")
-    .max(254, "Tên đăng nhập quá dài."),
-  password: z
-    .string()
-    .min(1, "Vui lòng nhập mật khẩu.")
-    .max(128, "Mật khẩu quá dài."),
+    .min(1, 'Vui lòng nhập email EDU hoặc mã số.')
+    .max(254, 'Tên đăng nhập quá dài.'),
+  password: z.string().min(1, 'Vui lòng nhập mật khẩu.').max(128, 'Mật khẩu quá dài.'),
 });
 
 type LoginValues = z.infer<typeof loginSchema>;
 
 function safeRedirectPath(user: AuthUser): string {
-  const redirect = new URLSearchParams(window.location.search).get("redirect");
+  const redirect = new URLSearchParams(window.location.search).get('redirect');
 
   if (
-    redirect?.startsWith("/dashboard") &&
-    !redirect.startsWith("//") &&
+    redirect?.startsWith('/dashboard') &&
+    !redirect.startsWith('//') &&
     canAccessDashboardPath(user.roleCodes, redirect.split(/[?#]/, 1)[0])
   ) {
     return redirect;
   }
 
-  return "/dashboard";
+  return '/dashboard';
 }
 
 export function LoginForm() {
@@ -77,8 +74,8 @@ export function LoginForm() {
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema as never),
     defaultValues: {
-      identifier: "",
-      password: "",
+      identifier: '',
+      password: '',
     },
   });
 
@@ -109,19 +106,14 @@ export function LoginForm() {
             type="text"
             autoComplete="username"
             placeholder="Nhập email EDU hoặc mã số"
-            aria-describedby={
-              errors.identifier ? "identifier-error" : undefined
-            }
+            aria-describedby={errors.identifier ? 'identifier-error' : undefined}
             aria-invalid={Boolean(errors.identifier)}
             disabled={isSubmitting}
             className="h-10 w-full rounded border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] outline-none placeholder:text-[#434651]/70 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7] aria-invalid:border-[#ba1a1a] aria-invalid:ring-[#ba1a1a]/20"
-            {...register("identifier")}
+            {...register('identifier')}
           />
           {errors.identifier ? (
-            <p
-              id="identifier-error"
-              className="mt-1.5 text-[13px] leading-[18px] text-[#ba1a1a]"
-            >
+            <p id="identifier-error" className="mt-1.5 text-[13px] leading-[18px] text-[#ba1a1a]">
               {errors.identifier.message}
             </p>
           ) : null}
@@ -139,17 +131,14 @@ export function LoginForm() {
             type="password"
             autoComplete="current-password"
             placeholder="Nhập mật khẩu"
-            aria-describedby={errors.password ? "password-error" : undefined}
+            aria-describedby={errors.password ? 'password-error' : undefined}
             aria-invalid={Boolean(errors.password)}
             disabled={isSubmitting}
             className="h-10 w-full rounded border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] outline-none placeholder:text-[#434651]/70 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7] aria-invalid:border-[#ba1a1a] aria-invalid:ring-[#ba1a1a]/20"
-            {...register("password")}
+            {...register('password')}
           />
           {errors.password ? (
-            <p
-              id="password-error"
-              className="mt-1.5 text-[13px] leading-[18px] text-[#ba1a1a]"
-            >
+            <p id="password-error" className="mt-1.5 text-[13px] leading-[18px] text-[#ba1a1a]">
               {errors.password.message}
             </p>
           ) : null}
@@ -176,7 +165,7 @@ export function LoginForm() {
             Đang đăng nhập
           </>
         ) : (
-          "Đăng nhập"
+          'Đăng nhập'
         )}
       </Button>
 
@@ -185,8 +174,7 @@ export function LoginForm() {
       </p>
       <div className="rounded-md bg-[#f2f6ff] p-3" aria-label="Tài khoản demo">
         <p className="text-center text-xs text-[#434651]">
-          Mật khẩu chung:{" "}
-          <strong className="text-[#002b6b]">{DEMO_PASSWORD}</strong>
+          Mật khẩu chung: <strong className="text-[#002b6b]">{DEMO_PASSWORD}</strong>
         </p>
         <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {demoAccounts.map((account) => (
@@ -196,10 +184,10 @@ export function LoginForm() {
               disabled={isSubmitting}
               onClick={() => {
                 setServerError(null);
-                setValue("identifier", account.identifier, {
+                setValue('identifier', account.identifier, {
                   shouldValidate: true,
                 });
-                setValue("password", DEMO_PASSWORD, { shouldValidate: true });
+                setValue('password', DEMO_PASSWORD, { shouldValidate: true });
               }}
               className="rounded border border-[#c4c6d2] bg-white px-2 py-1.5 text-left text-xs leading-4 text-[#1a428a] transition-colors hover:border-[#1a428a] hover:bg-[#e8f0ff] focus-visible:ring-2 focus-visible:ring-[#1a428a]/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             >

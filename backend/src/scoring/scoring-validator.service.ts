@@ -53,10 +53,7 @@ export class ScoringValidatorService {
           message: `Khoảng số ở dòng ${index + 1} phải có cận dưới nhỏ hơn cận trên.`,
         });
       }
-      if (
-        rule.ruleType !== 'NUMERIC_RANGE' &&
-        !rule.categoryValue?.trim()
-      ) {
+      if (rule.ruleType !== 'NUMERIC_RANGE' && !rule.categoryValue?.trim()) {
         issues.push({
           ruleIndexes: [index],
           type: 'INVALID',
@@ -99,10 +96,7 @@ export class ScoringValidatorService {
       for (let index = 0; index < sorted.length - 1; index += 1) {
         const current = sorted[index];
         const next = sorted[index + 1];
-        if (
-          current.rule.maxValue === undefined ||
-          next.rule.minValue === undefined
-        ) {
+        if (current.rule.maxValue === undefined || next.rule.minValue === undefined) {
           continue;
         }
         const sameBoundary = current.rule.maxValue === next.rule.minValue;

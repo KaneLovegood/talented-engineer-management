@@ -16,17 +16,17 @@ import type { AuthUser } from '../auth/auth.types';
 import { ROLE_CODES } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { CriterionDto } from './dto/criterion.dto';
 import { CopyCriteriaDto } from './dto/copy-criteria.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
+import { CriterionDto } from './dto/criterion.dto';
 import { ListRuleSetsQueryDto } from './dto/list-rule-sets-query.dto';
 
 import { PublishVersionDto } from './dto/publish-version.dto';
 import { ScoringService } from './scoring.service';
 import type {
-  EvaluationCriterionResponse,
   CriterionCatalogResponse,
+  EvaluationCriterionResponse,
   RuleSetVersionResponse,
   ScoringRuleSetListResponse,
   ScoringRuleSetResponse,
@@ -41,9 +41,7 @@ export class ScoringController {
 
   @Get('criterion-catalog')
   @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR')
-  getCriterionCatalog(
-    @CurrentUser() user: AuthUser,
-  ): CriterionCatalogResponse[] {
+  getCriterionCatalog(@CurrentUser() user: AuthUser): CriterionCatalogResponse[] {
     return this.scoringService.getCriterionCatalog(user);
   }
 
@@ -76,9 +74,7 @@ export class ScoringController {
 
   @Get('system-templates')
   @Roles(...ROLE_CODES)
-  listSystemTemplates(
-    @CurrentUser() user: AuthUser,
-  ): Promise<SystemScoringTemplateResponse[]> {
+  listSystemTemplates(@CurrentUser() user: AuthUser): Promise<SystemScoringTemplateResponse[]> {
     return this.scoringService.listSystemTemplates(user);
   }
 
@@ -144,7 +140,6 @@ export class ScoringController {
   ): Promise<null> {
     return this.scoringService.deleteRuleSet(user, id);
   }
-
 
   @Get('rule-sets/:id/versions')
   @Roles(...ROLE_CODES)

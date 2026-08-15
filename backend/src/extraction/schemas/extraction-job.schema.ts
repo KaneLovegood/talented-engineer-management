@@ -1,8 +1,12 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { type HydratedDocument,SchemaTypes } from 'mongoose';
+import { type HydratedDocument, SchemaTypes } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-import { EXTRACTION_JOB_STATUSES, type ExtractionError, type ExtractionJobStatus } from '../extraction.types';
+import {
+  EXTRACTION_JOB_STATUSES,
+  type ExtractionError,
+  type ExtractionJobStatus,
+} from '../extraction.types';
 
 @Schema({ collection: 'extraction_jobs', timestamps: true, versionKey: false })
 export class ExtractionJobEntity {
@@ -78,7 +82,9 @@ ExtractionJobSchema.index(
   { ownerId: 1, idempotencyKey: 1 },
   {
     unique: true,
-    partialFilterExpression: { status: { $in: ['QUEUED', 'PROCESSING', 'RETRY_SCHEDULED', 'COMPLETED', 'NEEDS_REVIEW'] } },
+    partialFilterExpression: {
+      status: { $in: ['QUEUED', 'PROCESSING', 'RETRY_SCHEDULED', 'COMPLETED', 'NEEDS_REVIEW'] },
+    },
   },
 );
 ExtractionJobSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });

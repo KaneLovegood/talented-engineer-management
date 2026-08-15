@@ -1,10 +1,12 @@
-import * as React from "react";
+import * as React from 'react';
 
-import { cn } from "@/lib/utils";
+import { cn } from '@/lib/utils';
 
-export interface SelectionCardProps
-  extends Omit<React.LabelHTMLAttributes<HTMLLabelElement>, "title" | "onChange"> {
-  type?: "radio" | "checkbox";
+export interface SelectionCardProps extends Omit<
+  React.LabelHTMLAttributes<HTMLLabelElement>,
+  'title' | 'onChange'
+> {
+  type?: 'radio' | 'checkbox';
   checked?: boolean;
   name?: string;
   value?: string;
@@ -21,7 +23,7 @@ export const SelectionCard = React.forwardRef<HTMLLabelElement, SelectionCardPro
   (
     {
       className,
-      type = "checkbox",
+      type = 'checkbox',
       checked = false,
       name,
       value,
@@ -41,13 +43,13 @@ export const SelectionCard = React.forwardRef<HTMLLabelElement, SelectionCardPro
       <label
         ref={ref}
         className={cn(
-          "flex items-start justify-between gap-3 rounded-lg border p-3.5 transition-colors select-none",
+          'flex items-start justify-between gap-3 rounded-lg border p-3.5 transition-colors select-none',
           disabled
-            ? "cursor-not-allowed opacity-60 bg-[#f2f4f7] border-[#c4c6d2]"
-            : "cursor-pointer",
+            ? 'cursor-not-allowed border-[#c4c6d2] bg-[#f2f4f7] opacity-60'
+            : 'cursor-pointer',
           checked
-            ? "border-[#002b6b] bg-[#f4f7ff] shadow-xs"
-            : "border-[#c4c6d2] bg-white hover:bg-[#f7f9fc]",
+            ? 'border-[#002b6b] bg-[#f4f7ff] shadow-xs'
+            : 'border-[#c4c6d2] bg-white hover:bg-[#f7f9fc]',
           className,
         )}
         {...props}
@@ -64,19 +66,17 @@ export const SelectionCard = React.forwardRef<HTMLLabelElement, SelectionCardPro
               onCheckedChange?.(e.target.checked);
             }}
             className={cn(
-              "mt-0.5 shrink-0 accent-[#002b6b]",
-              type === "checkbox" ? "size-4 rounded" : "size-4",
+              'mt-0.5 shrink-0 accent-[#002b6b]',
+              type === 'checkbox' ? 'size-4 rounded' : 'size-4',
             )}
             {...inputProps}
           />
           <div className="min-w-0 flex-1">
             {title ? (
-              <span className="block text-sm font-semibold text-[#191c1e] truncate">
-                {title}
-              </span>
+              <span className="block truncate text-sm font-semibold text-[#191c1e]">{title}</span>
             ) : null}
             {description ? (
-              <span className="mt-0.5 block text-xs text-[#434651] leading-relaxed">
+              <span className="mt-0.5 block text-xs leading-relaxed text-[#434651]">
                 {description}
               </span>
             ) : null}
@@ -89,4 +89,4 @@ export const SelectionCard = React.forwardRef<HTMLLabelElement, SelectionCardPro
   },
 );
 
-SelectionCard.displayName = "SelectionCard";
+SelectionCard.displayName = 'SelectionCard';

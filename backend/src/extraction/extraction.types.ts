@@ -12,12 +12,7 @@ export const EXTRACTION_JOB_STATUSES = [
 
 export type ExtractionJobStatus = (typeof EXTRACTION_JOB_STATUSES)[number];
 
-export const CLASSIFICATION_RESULTS = [
-  'MATCH',
-  'UNKNOWN',
-  'AMBIGUOUS',
-  'UNSUPPORTED',
-] as const;
+export const CLASSIFICATION_RESULTS = ['MATCH', 'UNKNOWN', 'AMBIGUOUS', 'UNSUPPORTED'] as const;
 
 export type ClassificationResult = (typeof CLASSIFICATION_RESULTS)[number];
 
@@ -93,8 +88,10 @@ export interface ExtractionError {
 
 export class LeaseLostError extends ConflictException {
   constructor(jobId: string) {
-    super({ code: 'EXTRACTION_LEASE_LOST', message: `Worker lost lease for extraction job ${jobId}` });
+    super({
+      code: 'EXTRACTION_LEASE_LOST',
+      message: `Worker lost lease for extraction job ${jobId}`,
+    });
     this.name = 'LeaseLostError';
   }
 }
-

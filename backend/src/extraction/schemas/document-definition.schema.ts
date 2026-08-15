@@ -25,7 +25,14 @@ export interface FieldPrimitiveConfig {
   key: string;
   type: 'string' | 'decimal' | 'integer' | 'enum' | 'date' | 'table';
   required: boolean;
-  strategy: 'nearest_right' | 'nearest_below' | 'regex' | 'table' | 'anchor_value' | 'enum_map' | 'key_value';
+  strategy:
+    | 'nearest_right'
+    | 'nearest_below'
+    | 'regex'
+    | 'table'
+    | 'anchor_value'
+    | 'enum_map'
+    | 'key_value';
   anchors: string[];
   regexPattern?: string;
   validation?: {
@@ -70,7 +77,11 @@ export class DocumentDefinitionEntity {
   @Prop({ required: true, trim: true, type: String })
   definitionHash!: string;
 
-  @Prop({ default: 'PUBLISHED', enum: ['DRAFT', 'VALIDATING', 'CANDIDATE', 'PUBLISHED', 'DEPRECATED'], required: true })
+  @Prop({
+    default: 'PUBLISHED',
+    enum: ['DRAFT', 'VALIDATING', 'CANDIDATE', 'PUBLISHED', 'DEPRECATED'],
+    required: true,
+  })
   status!: DefinitionStatus;
 
   @Prop({ required: true, trim: true, type: String })

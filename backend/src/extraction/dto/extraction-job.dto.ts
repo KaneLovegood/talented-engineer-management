@@ -272,4 +272,3 @@ export class SubmitVerificationRevisionDto {
   @IsString()
   notes?: string;
 }
-
