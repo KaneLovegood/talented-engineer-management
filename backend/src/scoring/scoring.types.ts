@@ -1,0 +1,150 @@
+import type { PublicationScope } from './schemas/scoring-rule-set.schema';
+
+export const RULE_TYPES = ['NUMERIC_RANGE', 'CATEGORY_MATCH', 'EXACT_VALUE'] as const;
+export type RuleType = (typeof RULE_TYPES)[number];
+export type RuleSetVersionStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+
+export enum RuleSetLifecycle {
+  ACTIVE = 'ACTIVE',
+  ARCHIVED = 'ARCHIVED',
+}
+
+export interface ScoringRuleSetBlockers {
+  nonDraftVersionCount: number;
+  programVersionCount: number;
+  evaluationCycleCount: number;
+  applicationCount: number;
+  externalRuleSourceReferenceCount: number;
+}
+
+export interface ScoringRuleSetDeleteBlockedResponse {
+  statusCode: number;
+  code: 'SCORING_RULE_SET_DELETE_BLOCKED';
+  message: string;
+  blockers: ScoringRuleSetBlockers;
+}
+
+export interface ScoringRuleResponse {
+  id: string;
+  ruleType: RuleType;
+  metricCode: string;
+  minValue: number | null;
+  minInclusive: boolean | null;
+  maxValue: number | null;
+  maxInclusive: boolean | null;
+  categoryValue: string | null;
+  convertedScore: number;
+}
+
+export interface EvaluationCriterionResponse {
+  id: string;
+  versionId: string;
+  code: string;
+  categoryCode: string | null;
+  criterionTypeCode: string | null;
+  name: string;
+  description: string;
+  maxScore: number;
+  weight: number;
+  fallbackScore: number;
+  isMandatory: boolean;
+  gpaConfig: GpaIncrementConfigResponse | null;
+  creditConfig: CreditRegulationConfigResponse | null;
+  professionalTrainingConfig: ProfessionalTrainingConfigResponse | null;
+  rules: ScoringRuleResponse[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GpaIncrementConfigResponse {
+  scale: 4 | 10;
+  minimumGpa: number;
+  maximumGpa: number;
+  gpaIncrement: number;
+  baseScore: number;
+  pointsPerIncrement: number;
+}
+
+export interface CreditRegulationConfigResponse {
+  minimumPassedCredits: number;
+  baseBonusScore: number;
+  bonusCreditThreshold?: number;
+  additionalBonusScore?: number;
+  allowFailedCredits: boolean;
+  allowedFailedCredits?: number;
+  penaltyPerFailedCredit?: number;
+}
+
+export interface ProfessionalTrainingConfigResponse {
+  allowOnline: boolean;
+  allowOffline: boolean;
+  minimumDurationHours: number;
+  baseBonusScore: number;
+  additionalBonusDurationHours?: number;
+  additionalBonusScore?: number;
+}
+
+export interface CriterionCatalogResponse {
+  code: string;
+  label: string;
+  criterionTypes: Array<{
+    code: string;
+    categoryCode: string;
+    label: string;
+    description: string;
+    allowedRuleTypes: RuleType[];
+    defaultRuleType: RuleType;
+    metrics: Array<{
+      code: string;
+      label: string;
+      valueHint: string;
+      allowedRuleTypes: RuleType[];
+      defaultRuleType: RuleType;
+    }>;
+  }>;
+}
+
+export interface RuleSetVersionResponse {
+  id: string;
+  ruleSetId: string;
+  versionNumber: number;
+  status: RuleSetVersionStatus;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+  archivedAt: string | null;
+}
+
+export interface ScoringRuleSetResponse {
+  id: string;
+  programId: string;
+  name: string;
+  description: string;
+  isActive: boolean;
+  publicationScope: PublicationScope;
+  managingDepartment?: string;
+  majorName?: string;
+  majorCode?: string;
+  createdAt: string;
+  updatedAt: string;
+  archivedAt: string | null;
+  latestVersion: RuleSetVersionResponse | null;
+}
+
+export interface ScoringRuleSetListResponse {
+  items: ScoringRuleSetResponse[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
+}
+
+export interface SystemScoringTemplateResponse extends ScoringRuleSetResponse {
+  criterionCount: number;
+  templateCode: string;
+  templateKind: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+}

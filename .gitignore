@@ -10,6 +10,9 @@
 !.yarn/releases
 !.yarn/versions
 
+# pnpm
+.pnpm-store
+
 # ======================================================
 # Build outputs
 # ======================================================
@@ -25,6 +28,11 @@ backend/coverage/
 # Generic
 build/
 coverage/
+
+# Python
+**/__pycache__/
+*.py[cod]
+.venv/
 
 # ======================================================
 # Environment
@@ -78,3 +86,18 @@ Thumbs.db
 # Optional
 # ======================================================
 *.tgz
+
+.claudecode/
+.mcp.json
+.gemini/
+.claude/
+.claudecode
+.mcp
+.gemini
+.claude
+.cursor
+.codegraph
+GEMINI.md 
+.codex
+
+database

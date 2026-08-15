@@ -1,0 +1,90 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { type HydratedDocument, SchemaTypes, type Types } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
+
+@Schema({ collection: 'evaluation_criteria', timestamps: true, versionKey: false })
+export class EvaluationCriterionEntity {
+  @Prop({ default: uuidv7, type: String })
+  _id!: string;
+
+  @Prop({ index: true, ref: 'ScoringRuleSetVersionEntity', required: true, type: String })
+  scoringRuleSetVersionId!: string;
+
+  @Prop({ required: true, trim: true, uppercase: true })
+  code!: string;
+
+  @Prop({ default: null, index: true, trim: true, type: String, uppercase: true })
+  categoryCode!: string | null;
+
+  @Prop({ default: null, index: true, trim: true, type: String, uppercase: true })
+  criterionTypeCode!: string | null;
+
+  @Prop({ required: true, trim: true })
+  name!: string;
+
+  @Prop({ default: '', trim: true })
+  description!: string;
+
+  @Prop({ required: true, type: SchemaTypes.Decimal128 })
+  maxScore!: Types.Decimal128;
+
+  @Prop({ default: '1.0', required: true, type: SchemaTypes.Decimal128 })
+  weight!: Types.Decimal128;
+
+  @Prop({ default: '0.0', required: true, type: SchemaTypes.Decimal128 })
+  fallbackScore!: Types.Decimal128;
+
+  @Prop({ default: false, index: true, required: true, type: Boolean })
+  isMandatory!: boolean;
+
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  gpaConfig!: {
+    scale: 4 | 10;
+    minimumGpa: number;
+    maximumGpa: number;
+    gpaIncrement: number;
+    baseScore: number;
+    pointsPerIncrement: number;
+  } | null;
+
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  creditConfig!: {
+    minimumPassedCredits: number;
+    baseBonusScore: number;
+    bonusCreditThreshold?: number;
+    additionalBonusScore?: number;
+    allowFailedCredits: boolean;
+    allowedFailedCredits?: number;
+    penaltyPerFailedCredit?: number;
+  } | null;
+
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  professionalTrainingConfig!: {
+    allowOnline: boolean;
+    allowOffline: boolean;
+    minimumDurationHours: number;
+    baseBonusScore: number;
+    additionalBonusDurationHours?: number;
+    additionalBonusScore?: number;
+  } | null;
+
+  @Prop({ default: null, index: true, type: String })
+  rulesContentHash!: string | null;
+
+  @Prop({ default: null, index: true, ref: 'EvaluationCriterionEntity', type: String })
+  rulesSourceCriterionId!: string | null;
+
+  createdAt!: Date;
+  updatedAt!: Date;
+}
+
+export type EvaluationCriterionDocument = HydratedDocument<EvaluationCriterionEntity>;
+export const EvaluationCriterionSchema = SchemaFactory.createForClass(EvaluationCriterionEntity);
+EvaluationCriterionSchema.index({ scoringRuleSetVersionId: 1, code: 1 }, { unique: true });
+EvaluationCriterionSchema.index(
+  { scoringRuleSetVersionId: 1, criterionTypeCode: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { criterionTypeCode: { $type: 'string' } },
+  },
+);

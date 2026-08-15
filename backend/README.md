@@ -31,6 +31,28 @@
 $ pnpm install
 ```
 
+## Database setup
+
+The backend uses MongoDB with Mongoose. Copy `.env.example` to `.env` and configure `MONGODB_URI` and `MONGODB_DATABASE`. Never commit `.env` files or Atlas credentials.
+
+For the current login-test scope, the application creates only `users` and `auth_sessions`. With `AUTH_SEED_DEMO_USERS=true`, startup idempotently creates four bcrypt-protected demo accounts using the shared password `Demo@123`:
+
+- `admin.demo`
+- `faculty.demo`
+- `major.demo`
+- `student.demo`
+
+Set `AUTH_SEED_DEMO_USERS=false` to disable automatic demo seeding. The default is enabled outside production and disabled in production.
+
+## Rate limiting and trusted proxies
+
+Authentication rate limits, proxy assumptions, in-memory storage limitations,
+and the frontend session policy are documented in
+[`../docs/reference/rate-limiting.md`](../docs/reference/rate-limiting.md).
+For local development through the Next.js rewrite, use
+`TRUST_PROXY=loopback`. Production defaults to `false` until its exact trusted
+proxy boundary is configured.
+
 ## Compile and run the project
 
 ```bash

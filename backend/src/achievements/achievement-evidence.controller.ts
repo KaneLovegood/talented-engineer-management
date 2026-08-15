@@ -1,0 +1,36 @@
+import { createReadStream } from 'node:fs';
+
+import { Controller, Delete, Get, Param, ParseUUIDPipe, Res, StreamableFile } from '@nestjs/common';
+import type { Response } from 'express';
+
+import type { AuthUser } from '../auth/auth.types';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AchievementsService } from './achievements.service';
+
+@Controller('achievement-evidence')
+export class AchievementEvidenceController {
+  constructor(private readonly achievementsService: AchievementsService) {}
+
+  @Get(':fileId/download')
+  async download(
+    @CurrentUser() user: AuthUser,
+    @Param('fileId', new ParseUUIDPipe({ version: '7' })) fileId: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    const file = await this.achievementsService.getEvidenceDownload(user, fileId);
+    response.setHeader('Content-Type', file.mimeType);
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
+    );
+    return new StreamableFile(createReadStream(file.path));
+  }
+
+  @Delete(':fileId')
+  remove(
+    @CurrentUser() user: AuthUser,
+    @Param('fileId', new ParseUUIDPipe({ version: '7' })) fileId: string,
+  ): Promise<null> {
+    return this.achievementsService.deleteEvidence(user, fileId);
+  }
+}

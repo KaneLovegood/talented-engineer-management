@@ -1,11 +1,63 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
+import { AchievementsModule } from './achievements/achievements.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AuthModule } from './auth/auth.module';
+import { AccessTokenGuard } from './auth/guards/access-token.guard';
+import { RolesGuard } from './auth/guards/roles.guard';
+import { validateEnvironment } from './config/environment';
+import { RATE_LIMIT_POLICY } from './config/rate-limit-policy';
+import { DatabaseModule } from './database/database.module';
+import { ExtractionModule } from './extraction/extraction.module';
+import { ProgramsModule } from './programs/programs.module';
+import { ScoringModule } from './scoring/scoring.module';
 
 @Module({
-  imports: [],
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: [
+        `.env.${process.env.NODE_ENV ?? 'development'}.local`,
+        `.env.${process.env.NODE_ENV ?? 'development'}`,
+        '.env.local',
+        '.env',
+      ],
+      validate: validateEnvironment,
+    }),
+    ThrottlerModule.forRoot([
+      {
+        name: 'default',
+        ...RATE_LIMIT_POLICY.global,
+      },
+    ]),
+    ScheduleModule.forRoot(),
+    DatabaseModule,
+    AuthModule,
+    ScoringModule,
+    AchievementsModule,
+    ProgramsModule,
+    ExtractionModule,
+  ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: AccessTokenGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
+  ],
 })
 export class AppModule {}

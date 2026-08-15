@@ -1,0 +1,202 @@
+export type RuleType = 'NUMERIC_RANGE' | 'CATEGORY_MATCH' | 'EXACT_VALUE';
+export type VersionStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type PublicationScope = 'SECTOR' | 'DEPARTMENT' | 'SCHOOL_WIDE';
+
+export interface CreateRuleSetInput {
+  programId: string;
+  name: string;
+  description?: string;
+  publicationScope?: PublicationScope;
+  managingDepartment?: string;
+  majorName?: string;
+  majorCode?: string;
+  reuseCriterionIds?: string[];
+}
+
+export interface ScoringRuleInput {
+  ruleType: RuleType;
+  metricCode: string;
+  minValue?: number;
+  minInclusive?: boolean;
+  maxValue?: number;
+  maxInclusive?: boolean;
+  categoryValue?: string;
+  convertedScore: number;
+}
+
+export interface ScoringRule extends Omit<
+  ScoringRuleInput,
+  'categoryValue' | 'maxInclusive' | 'maxValue' | 'minInclusive' | 'minValue'
+> {
+  id: string;
+  minValue: number | null;
+  minInclusive: boolean | null;
+  maxValue: number | null;
+  maxInclusive: boolean | null;
+  categoryValue: string | null;
+}
+
+export interface CriterionInput {
+  categoryCode?: string;
+  criterionTypeCode?: string;
+  code: string;
+  name: string;
+  description: string;
+  maxScore: number;
+  weight: number;
+  fallbackScore: number;
+  isMandatory?: boolean;
+  gpaConfig?: GpaIncrementConfig;
+  creditConfig?: CreditRegulationConfig;
+  professionalTrainingConfig?: ProfessionalTrainingConfig;
+  rules: ScoringRuleInput[];
+}
+
+export interface EvaluationCriterion extends Omit<
+  CriterionInput,
+  | 'rules'
+  | 'categoryCode'
+  | 'criterionTypeCode'
+  | 'gpaConfig'
+  | 'creditConfig'
+  | 'professionalTrainingConfig'
+> {
+  id: string;
+  versionId: string;
+  categoryCode: string | null;
+  criterionTypeCode: string | null;
+  isMandatory: boolean;
+  gpaConfig: GpaIncrementConfig | null;
+  creditConfig: CreditRegulationConfig | null;
+  professionalTrainingConfig: ProfessionalTrainingConfig | null;
+  rules: ScoringRule[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GpaIncrementConfig {
+  scale?: 4 | 10;
+  minimumGpa: number;
+  maximumGpa: number;
+  gpaIncrement: number;
+  baseScore: number;
+  pointsPerIncrement: number;
+}
+
+export interface CreditRegulationConfig {
+  minimumPassedCredits: number;
+  baseBonusScore: number;
+  bonusCreditThreshold?: number;
+  additionalBonusScore?: number;
+  allowFailedCredits: boolean;
+  allowedFailedCredits?: number;
+  penaltyPerFailedCredit?: number;
+}
+
+export interface ProfessionalTrainingConfig {
+  allowOnline: boolean;
+  allowOffline: boolean;
+  minimumDurationHours: number;
+  baseBonusScore: number;
+  additionalBonusDurationHours?: number;
+  additionalBonusScore?: number;
+}
+
+export interface CriterionMetricDefinition {
+  code: string;
+  label: string;
+  valueHint: string;
+  allowedRuleTypes: RuleType[];
+  defaultRuleType: RuleType;
+}
+
+export interface CriterionTypeDefinition {
+  code: string;
+  categoryCode: string;
+  label: string;
+  description: string;
+  allowedRuleTypes: RuleType[];
+  defaultRuleType: RuleType;
+  metrics: CriterionMetricDefinition[];
+}
+
+export interface CriterionCategoryDefinition {
+  code: string;
+  label: string;
+  criterionTypes: CriterionTypeDefinition[];
+}
+
+export interface RuleSetVersion {
+  id: string;
+  ruleSetId: string;
+  versionNumber: number;
+  status: VersionStatus;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+  archivedAt: string | null;
+}
+
+export type RuleSetLifecycle = 'ACTIVE' | 'ARCHIVED';
+
+export interface RuleSetListParams {
+  lifecycle?: RuleSetLifecycle;
+  cohort?: number;
+  page?: number;
+  limit?: number;
+}
+
+export interface ScoringRuleSetBlockers {
+  nonDraftVersionCount: number;
+  programVersionCount: number;
+  evaluationCycleCount: number;
+  applicationCount: number;
+  externalRuleSourceReferenceCount: number;
+}
+
+export interface DeleteRuleSetBlockedResponse {
+  statusCode: number;
+  code: 'SCORING_RULE_SET_DELETE_BLOCKED';
+  message?: string;
+  blockers: ScoringRuleSetBlockers;
+}
+
+export interface ScoringRuleSet {
+  id: string;
+  programId: string;
+  name: string;
+  description: string;
+  isActive: boolean;
+  publicationScope?: PublicationScope;
+  managingDepartment?: string;
+  majorName?: string;
+  majorCode?: string;
+  createdAt: string;
+  updatedAt: string;
+  archivedAt?: string | null;
+  latestVersion: RuleSetVersion | null;
+}
+
+export interface ScoringRuleSetListResponse {
+  items: ScoringRuleSet[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
+}
+
+export interface SystemScoringTemplate extends ScoringRuleSet {
+  criterionCount: number;
+  templateCode: string;
+  templateKind: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+}
+
+export interface RuleValidationIssue {
+  ruleIndexes: number[];
+  type: 'DUPLICATE' | 'GAP' | 'INVALID' | 'OVERLAP';
+  message: string;
+}

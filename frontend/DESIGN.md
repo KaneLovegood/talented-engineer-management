@@ -1,5 +1,4 @@
 ---
-
 name: Academic Excellence Portal
 colors:
   surface: '#f7f9fc'
@@ -145,7 +144,7 @@ Before completing a frontend task, confirm that it follows this file, supports k
 
 ## Colors
 
-The color strategy uses a deep **Primary Blue (#1A428A)** to anchor the identity in institutional tradition and reliability. 
+The color strategy uses a deep **Primary Blue (#1A428A)** to anchor the identity in institutional tradition and reliability.
 
 - **Primary Blue:** Used for headers, primary actions, and branding elements.
 - **Surface Accents:** **Light Cyan (#E0F7FA)** and **Light Orange (#FFF3E0)** are utilized as semantic backgrounds for status cards or highlighted dashboard metrics to provide visual variety without breaking the professional tone.
@@ -165,8 +164,8 @@ This design system employs a pairing of **Hanken Grotesk** for headings and **In
 The layout follows a **Fixed-Fluid Hybrid Grid**. The sidebar remains at a fixed width (compact icons), while the main content area expands to a maximum of 1440px.
 
 - **Grid:** A 12-column grid system is used for dashboard layouts. Key metrics typically span 3 columns, while primary data tables span 8 or 12 columns.
-- **Spacing Rhythm:** An 8px base unit drives all dimensions. 
-- **Responsive Behavior:** 
+- **Spacing Rhythm:** An 8px base unit drives all dimensions.
+- **Responsive Behavior:**
   - **Desktop:** 32px page margins with 24px gutters.
   - **Tablet:** 24px margins; cards stack from 4 columns to 2.
   - **Mobile:** 16px margins; all cards become full-width (1 column). The sidebar transitions to a bottom bar or a hidden drawer.
@@ -191,23 +190,28 @@ The shape language is defined as **Rounded**, reflecting a modern and approachab
 ## Components
 
 ### Buttons
+
 - **Primary:** Solid Primary Blue with white text. High contrast for main actions like "Tạo chương trình".
 - **Secondary:** Outlined Blue or Light Gray backgrounds. Used for "Hủy" or "Xem chi tiết".
 - **Quick Action Tiles:** Large white cards with centered icons and labels, used for the "Tác vụ nhanh" section.
 
 ### Data Tables
+
 - **Header:** Light gray background with bold Inter 12px text.
 - **Rows:** White background with subtle 1px border-bottom. High-contrast text for names and IDs.
 - **Badges:** Small, pill-shaped backgrounds using the semantic palette (e.g., Light Green background with Dark Green text for "Trúng tuyển").
 
 ### Input Fields & Selects
+
 - 40px height for standard inputs.
 - 1px border (#E2E8F0) that turns Primary Blue on focus.
 - Labels are always positioned above the field for clarity in form-heavy sections.
 
 ### Sidebar
+
 - Compact, icon-focused navigation on the left.
 - Active state indicated by a Primary Blue vertical bar and a subtle light-blue background tint for the icon.
 
 ### Progress Indicators
+
 - Donut charts for "Tiến độ xét duyệt" should use a multi-colored stroke (Blue, Orange, Cyan) with a centered percentage label.

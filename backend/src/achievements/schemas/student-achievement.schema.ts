@@ -1,0 +1,61 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import type { HydratedDocument } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
+
+import { ACHIEVEMENT_STATUSES, type AchievementStatus } from '../achievement.types';
+
+@Schema({
+  collection: 'student_achievements',
+  timestamps: { createdAt: 'createdAt', updatedAt: 'updatedAt' },
+  versionKey: false,
+})
+export class StudentAchievementEntity {
+  @Prop({ default: uuidv7, type: String })
+  _id!: string;
+
+  @Prop({ index: true, required: true, type: String })
+  studentId!: string;
+
+  @Prop({ index: true, ref: 'AchievementTypeEntity', required: true, type: String })
+  achievementTypeId!: string;
+
+  @Prop({ required: true, trim: true })
+  title!: string;
+
+  @Prop({ required: true, trim: true })
+  issuer!: string;
+
+  @Prop({ required: true })
+  issuedDate!: Date;
+
+  @Prop({ default: null, type: Number })
+  numericValue!: number | null;
+
+  @Prop({ default: null, trim: true, type: String })
+  textValue!: string | null;
+
+  @Prop({ default: null, trim: true, type: String })
+  level!: string | null;
+
+  @Prop({ default: {}, type: Object })
+  attributes!: Record<string, unknown>;
+
+  @Prop({ default: 1, min: 1, required: true })
+  attributesSchemaVersion!: number;
+
+  @Prop({ default: 'DRAFT', enum: [...ACHIEVEMENT_STATUSES], index: true, required: true })
+  status!: AchievementStatus;
+
+  @Prop({ default: null, type: String })
+  reviewerId!: string | null;
+
+  @Prop({ default: null, trim: true, type: String })
+  reviewerComment!: string | null;
+
+  createdAt!: Date;
+  updatedAt!: Date;
+}
+
+export type StudentAchievementDocument = HydratedDocument<StudentAchievementEntity>;
+export const StudentAchievementSchema = SchemaFactory.createForClass(StudentAchievementEntity);
+StudentAchievementSchema.index({ studentId: 1, updatedAt: -1 });
