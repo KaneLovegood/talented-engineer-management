@@ -53,7 +53,7 @@ import {
   Page,
 } from './evaluation-criteria-subviews';
 import { CriterionConfigurationCard } from './evaluation-criterion-card';
-import { CriterionFormDialog } from './evaluation-criterion-form-dialog';
+import { EvaluationCriterionFormDialog } from './evaluation-criterion-form-dialog';
 import { CriterionScoreExampleDialog } from './evaluation-criterion-score-example';
 import { EditRuleSetDialog } from './edit-rule-set-dialog';
 import { RuleSetSetup } from './rule-set-setup';
@@ -211,7 +211,8 @@ function EvaluationCriteriaManageView({
 
   const selectedVersion = versions.find((item) => item.id === selectedVersionId) ?? null;
   const selectedRuleSet = ruleSets.find((item) => item.id === selectedRuleSetId) ?? null;
-  const isDraft = selectedVersion?.status === 'DRAFT';
+  const isManageable = selectedRuleSet ? selectedRuleSet.isManageable !== false : true;
+  const isDraft = selectedVersion?.status === 'DRAFT' && isManageable;
   const saveMutation = useMutation({
     mutationFn: ({ id, input }: { id?: string; input: CriterionInput }) =>
       saveCriterion(selectedVersionId, input, id),
@@ -668,7 +669,7 @@ function EvaluationCriteriaManageView({
         <CriterionScoreExampleDialog criterion={previewing} onClose={() => setPreviewing(null)} />
       ) : null}
       {showForm && isDraft && !editing ? (
-        <CriterionFormDialog
+        <EvaluationCriterionFormDialog
           criterion={editing}
           existingCriteria={criteria}
           onClose={() => {

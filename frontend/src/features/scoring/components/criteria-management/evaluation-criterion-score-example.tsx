@@ -7,8 +7,8 @@ import type { CriteriaProfileDetail } from '@/features/programs/types/programs.t
 import {
   AWARD_LEVELS,
   AWARD_RANKS,
-} from '@/features/scoring/components/criteria-configuration-form/competition-award-configuration';
-import { formatLanguageRuleCondition } from '@/features/scoring/components/criteria-configuration-form/foreign-language-configuration';
+} from '@/features/scoring/components/rule-definition-forms/competition-award-configuration';
+import { formatLanguageRuleCondition } from '@/features/scoring/components/rule-definition-forms/foreign-language-configuration';
 import type {
   EvaluationCriterion,
   GpaIncrementConfig,

@@ -18,6 +18,14 @@ const APPLICATION_ROLES = [
 // NestJS guards and service-level scope checks remain authoritative for data.
 const PAGE_PERMISSIONS: readonly PagePermission[] = [
   {
+    path: '/dashboard/users',
+    roles: ['SYSTEM_ADMINISTRATOR'],
+  },
+  {
+    path: '/dashboard/coordinators',
+    roles: ['MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR'],
+  },
+  {
     path: '/dashboard/programs/new',
     roles: ['MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR'],
   },

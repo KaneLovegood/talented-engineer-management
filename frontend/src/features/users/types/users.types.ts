@@ -1,0 +1,87 @@
+import type { RoleCode } from '@/features/auth/types/auth.types';
+
+export interface User {
+  createdAt: string;
+  email: string;
+  facultyCodes: string[];
+  id: string;
+  institutionalCode: string;
+  majorCodes: string[];
+  name: string;
+  programCodes: string[];
+  role: RoleCode;
+  status: 'ACTIVE' | 'DISABLED';
+}
+
+export interface ListUsersQuery {
+  facultyCode?: string;
+  limit?: number;
+  majorCode?: string;
+  page?: number;
+  role?: RoleCode;
+  search?: string;
+  status?: 'ACTIVE' | 'DISABLED';
+}
+
+export interface ListUsersResponse {
+  items: User[];
+  pagination: {
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+    limit: number;
+    page: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface CreateUserInput {
+  facultyCodes?: string[];
+  institutionalCode: string;
+  institutionalEmail: string;
+  majorCodes?: string[];
+  name: string;
+  password: string;
+  programCodes?: string[];
+  role: RoleCode;
+  status?: 'ACTIVE' | 'DISABLED';
+}
+
+export interface UpdateUserInput {
+  facultyCodes?: string[];
+  institutionalEmail?: string;
+  majorCodes?: string[];
+  name?: string;
+  password?: string;
+  programCodes?: string[];
+  role?: RoleCode;
+  status?: 'ACTIVE' | 'DISABLED';
+}
+
+export interface CoordinatorDelegation extends User {
+  assignedPrograms: Array<{ code: string; name: string }>;
+  delegatedRuleSets: Array<{ id: string; name: string; programId: string }>;
+}
+
+export interface AssignCoordinatorDelegationInput {
+  programCodes?: string[];
+  scoringRuleSetIds?: string[];
+}
+
+export interface UserCreationOptions {
+  faculties: Array<{ code: string; name: string }>;
+  majors: Array<{ code: string; facultyCode: string; name: string }>;
+  programs: Array<{
+    code: string;
+    facultyCode: string;
+    id: string;
+    majorCode: string;
+    name: string;
+  }>;
+  ruleSets: Array<{
+    id: string;
+    majorCode?: string;
+    name: string;
+    programId: string;
+  }>;
+}

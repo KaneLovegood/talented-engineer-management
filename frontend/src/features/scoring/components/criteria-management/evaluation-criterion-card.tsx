@@ -5,10 +5,10 @@ import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import type { CriteriaProfileDetail } from '@/features/programs/types/programs.types';
-import { validateCompetitionAwardConfig } from '@/features/scoring/components/criteria-configuration-form/competition-award-configuration';
-import { validateExtracurricularConfig } from '@/features/scoring/components/criteria-configuration-form/extracurricular-activity-configuration';
-import { validateForeignLanguageConfig } from '@/features/scoring/components/criteria-configuration-form/foreign-language-configuration';
-import { validateScientificPublicationConfig } from '@/features/scoring/components/criteria-configuration-form/scientific-publication-configuration';
+import { validateCompetitionAwardConfig } from '@/features/scoring/components/rule-definition-forms/competition-award-configuration';
+import { validateExtracurricularConfig } from '@/features/scoring/components/rule-definition-forms/extracurricular-activity-configuration';
+import { validateForeignLanguageConfig } from '@/features/scoring/components/rule-definition-forms/foreign-language-configuration';
+import { validateScientificPublicationConfig } from '@/features/scoring/components/rule-definition-forms/scientific-publication-configuration';
 import type {
   CreditRegulationConfig,
   CriterionInput,

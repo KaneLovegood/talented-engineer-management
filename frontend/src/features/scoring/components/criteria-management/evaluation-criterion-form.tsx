@@ -10,50 +10,50 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   CompetitionAwardConfiguration,
   validateCompetitionAwardConfig,
-} from '@/features/scoring/components/criteria-configuration-form/competition-award-configuration';
+} from '@/features/scoring/components/rule-definition-forms/competition-award-configuration';
 import {
   ConductScoreConfiguration,
   validateConductScoreConfig,
-} from '@/features/scoring/components/criteria-configuration-form/conduct-score-configuration';
+} from '@/features/scoring/components/rule-definition-forms/conduct-score-configuration';
 import {
   CreditRegulationConfiguration,
   emptyCreditConfig,
   validateCreditConfig,
-} from '@/features/scoring/components/criteria-configuration-form/credit-regulation-configuration';
+} from '@/features/scoring/components/rule-definition-forms/credit-regulation-configuration';
 import {
   Field,
   fieldClass,
   NumberInput,
   WeightField,
-} from '@/features/scoring/components/criteria-configuration-form/criterion-form-fields';
+} from '@/features/scoring/components/rule-definition-forms/criterion-form-fields';
 import {
   ExtracurricularActivityConfiguration,
   validateExtracurricularConfig,
-} from '@/features/scoring/components/criteria-configuration-form/extracurricular-activity-configuration';
+} from '@/features/scoring/components/rule-definition-forms/extracurricular-activity-configuration';
 import {
   ForeignLanguageConfiguration,
   validateForeignLanguageConfig,
-} from '@/features/scoring/components/criteria-configuration-form/foreign-language-configuration';
+} from '@/features/scoring/components/rule-definition-forms/foreign-language-configuration';
 import {
   calculateGpaConfig,
   emptyGpaConfig,
   GpaConfiguration,
-} from '@/features/scoring/components/criteria-configuration-form/gpa-configuration';
+} from '@/features/scoring/components/rule-definition-forms/gpa-configuration';
 import {
   emptyProfessionalTrainingConfig,
   ProfessionalDevelopmentConfiguration,
   validateProfessionalTrainingConfig,
-} from '@/features/scoring/components/criteria-configuration-form/professional-development-configuration';
+} from '@/features/scoring/components/rule-definition-forms/professional-development-configuration';
 import {
   emptyRule,
   RulePreview,
   RuleRow,
-} from '@/features/scoring/components/criteria-configuration-form/rule-configuration';
+} from '@/features/scoring/components/rule-definition-forms/rule-configuration';
 import {
   ScientificPublicationConfiguration,
   validateScientificPublicationConfig,
   withScientificPublicationConfig,
-} from '@/features/scoring/components/criteria-configuration-form/scientific-publication-configuration';
+} from '@/features/scoring/components/rule-definition-forms/scientific-publication-configuration';
 import { criterionCatalogQueryOptions } from '@/features/scoring/hooks/scoring.queries';
 
 import type {
@@ -112,7 +112,7 @@ function initialValue(criterion: EvaluationCriterion | null): CriterionInput {
   };
 }
 
-export function CriterionForm({
+export function EvaluationCriterionForm({
   criterion,
   embedded = false,
   existingCriteria,

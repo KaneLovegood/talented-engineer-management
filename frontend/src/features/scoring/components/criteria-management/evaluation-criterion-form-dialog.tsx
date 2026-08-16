@@ -3,10 +3,10 @@
 import { useEffect } from 'react';
 
 import { CriterionErrorBoundary } from './criterion-error-boundary';
-import { CriterionForm } from '../criterion-form';
+import { EvaluationCriterionForm } from './evaluation-criterion-form';
 import type { CriterionInput, EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 
-export function CriterionFormDialog({
+export function EvaluationCriterionFormDialog({
   criterion,
   existingCriteria,
   onClose,
@@ -40,7 +40,7 @@ export function CriterionFormDialog({
         className="max-h-[90dvh] w-full max-w-6xl overflow-y-auto rounded-xl"
       >
         <CriterionErrorBoundary>
-          <CriterionForm
+          <EvaluationCriterionForm
             key={criterion?.id ?? 'new'}
             criterion={criterion}
             existingCriteria={existingCriteria}

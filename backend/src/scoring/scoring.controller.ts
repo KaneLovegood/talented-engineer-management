@@ -20,6 +20,7 @@ import { CopyCriteriaDto } from './dto/copy-criteria.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
 import { CriterionDto } from './dto/criterion.dto';
+import { DelegateCoordinatorsDto } from './dto/delegate-coordinators.dto';
 import { ListRuleSetsQueryDto } from './dto/list-rule-sets-query.dto';
 import { PublishVersionDto } from './dto/publish-version.dto';
 import { UpdateRuleSetDto } from './dto/update-rule-set.dto';
@@ -234,5 +235,24 @@ export class ScoringController {
     @Body() dto: PublishVersionDto,
   ): Promise<RuleSetVersionResponse> {
     return this.scoringService.publishVersion(user, versionId, dto.expectedUpdatedAt);
+  }
+
+  @Put('rule-sets/:id/coordinators')
+  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  delegateCoordinators(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+    @Body() dto: DelegateCoordinatorsDto,
+  ): Promise<ScoringRuleSetResponse> {
+    return this.scoringService.delegateCoordinators(user, id, dto);
+  }
+
+  @Get('rule-sets/:id/coordinators')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  getRuleSetCoordinators(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+  ): Promise<Array<{ email: string; id: string; majorCodes: string[]; name: string }>> {
+    return this.scoringService.getRuleSetCoordinators(user, id);
   }
 }

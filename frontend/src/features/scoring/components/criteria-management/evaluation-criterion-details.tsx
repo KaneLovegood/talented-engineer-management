@@ -22,12 +22,12 @@ import {
   getAwardRankIndex,
   getCompetitionAwardScores,
   withCompetitionAwardConfig,
-} from '@/features/scoring/components/criteria-configuration-form/competition-award-configuration';
+} from '@/features/scoring/components/rule-definition-forms/competition-award-configuration';
 import {
   EXTRACURRICULAR_ACTIVITIES,
   getExtracurricularScores,
   withExtracurricularConfig,
-} from '@/features/scoring/components/criteria-configuration-form/extracurricular-activity-configuration';
+} from '@/features/scoring/components/rule-definition-forms/extracurricular-activity-configuration';
 import {
   CERTIFICATE_OPTIONS,
   formatLanguageRuleCondition,
@@ -37,11 +37,11 @@ import {
   parseRulesToLanguageBonusRows,
   parseRulesToLanguageRows,
   withForeignLanguageConfig,
-} from '@/features/scoring/components/criteria-configuration-form/foreign-language-configuration';
+} from '@/features/scoring/components/rule-definition-forms/foreign-language-configuration';
 import {
   emptyRule,
   RuleRow,
-} from '@/features/scoring/components/criteria-configuration-form/rule-configuration';
+} from '@/features/scoring/components/rule-definition-forms/rule-configuration';
 import {
   AUTHOR_ROLE_SUGGESTIONS,
   type AuthorRoleRow,
@@ -51,7 +51,7 @@ import {
   PUBLICATION_STATUS_SUGGESTIONS,
   PUBLICATION_TYPE_SUGGESTIONS,
   withScientificPublicationConfig,
-} from '@/features/scoring/components/criteria-configuration-form/scientific-publication-configuration';
+} from '@/features/scoring/components/rule-definition-forms/scientific-publication-configuration';
 import { criterionCatalogQueryOptions } from '@/features/scoring/hooks/scoring.queries';
 import type {
   CreditRegulationConfig,

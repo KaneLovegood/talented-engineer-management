@@ -9,6 +9,8 @@ import {
   type LucideIcon,
   Medal,
   Settings,
+  UserCheck,
+  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -36,6 +38,8 @@ const navigationItems: NavigationItem[] = [
     icon: ClipboardList,
     label: 'Tiêu chí đánh giá',
   },
+  { href: '/dashboard/coordinators', icon: UserCheck, label: 'Người phụ trách ngành' },
+  { href: '/dashboard/users', icon: Users, label: 'Quản lý tài khoản' },
   { href: '/dashboard/applications', icon: FolderKanban, label: 'Hồ sơ' },
   { href: '/dashboard/achievements', icon: Medal, label: 'Thành tích' },
 ];
