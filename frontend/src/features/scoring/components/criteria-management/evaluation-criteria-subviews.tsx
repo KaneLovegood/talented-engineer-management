@@ -370,8 +370,8 @@ export function EvaluationCriteriaManagerList({
       );
       queryClient.setQueryData<SystemScoringTemplate[]>(
         scoringQueryKeys.systemTemplatesManagement(),
-        (current = []) =>
-          current.map((item) => (item.id === ruleSet.id ? { ...item, ...ruleSet } : item)),
+        (current) =>
+          current?.map((item) => (item.id === ruleSet.id ? { ...item, ...ruleSet } : item)),
       );
     },
   });
@@ -384,8 +384,8 @@ export function EvaluationCriteriaManagerList({
       );
       queryClient.setQueryData<SystemScoringTemplate[]>(
         scoringQueryKeys.systemTemplatesManagement(),
-        (current = []) =>
-          current.map((item) => (item.id === ruleSet.id ? { ...item, ...ruleSet } : item)),
+        (current) =>
+          current?.map((item) => (item.id === ruleSet.id ? { ...item, ...ruleSet } : item)),
       );
     },
   });
@@ -425,7 +425,7 @@ export function EvaluationCriteriaManagerList({
       });
       queryClient.setQueryData<SystemScoringTemplate[]>(
         scoringQueryKeys.systemTemplatesManagement(),
-        (current = []) => current.filter((item) => item.id !== ruleSetId),
+        (current) => current?.filter((item) => item.id !== ruleSetId),
       );
       void queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.versions(ruleSetId),

@@ -53,7 +53,7 @@ import {
   Page,
 } from './evaluation-criteria-subviews';
 import { CriterionConfigurationCard } from './evaluation-criterion-card';
-import { CriterionFormDialog } from './evaluation-criterion-form-dialog';
+import { EvaluationCriterionFormDialog } from './evaluation-criterion-form-dialog';
 import { CriterionScoreExampleDialog } from './evaluation-criterion-score-example';
 import { EditRuleSetDialog } from './edit-rule-set-dialog';
 import { RuleSetSetup } from './rule-set-setup';
@@ -668,7 +668,7 @@ function EvaluationCriteriaManageView({
         <CriterionScoreExampleDialog criterion={previewing} onClose={() => setPreviewing(null)} />
       ) : null}
       {showForm && isDraft && !editing ? (
-        <CriterionFormDialog
+        <EvaluationCriterionFormDialog
           criterion={editing}
           existingCriteria={criteria}
           onClose={() => {
