@@ -120,6 +120,8 @@ export interface ScoringRuleSetResponse {
   programId: string;
   name: string;
   description: string;
+  authorName?: string;
+  authorRole?: string;
   isActive: boolean;
   publicationScope: PublicationScope;
   managingDepartment?: string;

@@ -5,8 +5,8 @@ import { BookOpenCheck, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { CriterionConfigurationCard } from '@/features/scoring/components/evaluation-criterion-card';
-import { CriterionScoreExampleDialog } from '@/features/scoring/components/evaluation-criterion-score-example';
+import { CriterionConfigurationCard } from './evaluation-criterion-card';
+import { CriterionScoreExampleDialog } from './evaluation-criterion-score-example';
 import { criterionCatalogQueryOptions } from '@/features/scoring/hooks/scoring.queries';
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 

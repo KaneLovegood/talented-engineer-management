@@ -6,11 +6,24 @@ export interface CreateRuleSetInput {
   programId: string;
   name: string;
   description?: string;
+  authorName?: string;
+  authorRole?: string;
   publicationScope?: PublicationScope;
   managingDepartment?: string;
   majorName?: string;
   majorCode?: string;
   reuseCriterionIds?: string[];
+}
+
+export interface UpdateRuleSetInput {
+  name?: string;
+  description?: string;
+  authorName?: string;
+  authorRole?: string;
+  publicationScope?: PublicationScope;
+  managingDepartment?: string;
+  majorName?: string;
+  majorCode?: string;
 }
 
 export interface ScoringRuleInput {
@@ -166,6 +179,8 @@ export interface ScoringRuleSet {
   programId: string;
   name: string;
   description: string;
+  authorName?: string;
+  authorRole?: string;
   isActive: boolean;
   publicationScope?: PublicationScope;
   managingDepartment?: string;

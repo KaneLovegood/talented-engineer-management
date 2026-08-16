@@ -813,6 +813,15 @@ export function EvaluationCriteriaManagerList({
                         {ruleSet.managingDepartment || 'Khoa Công nghệ thông tin'}
                         {ruleSet.majorName ? ` · Ngành: ${ruleSet.majorName}` : ''}
                       </p>
+                      {ruleSet.authorName ? (
+                        <p className="mt-1 text-xs text-[#434651]">
+                          <span className="text-[#747782]">Tác giả:</span>{' '}
+                          <span className="font-semibold text-[#191c1e]">{ruleSet.authorName}</span>
+                          {ruleSet.authorRole ? (
+                            <span className="text-[#5d5f68]"> ({ruleSet.authorRole})</span>
+                          ) : null}
+                        </p>
+                      ) : null}
                       <p className="mt-2 text-[13px] leading-[18px] text-[#434651]">
                         {ruleSet.description || 'Chưa có mô tả cho bộ tiêu chí này.'}
                       </p>
@@ -996,6 +1005,15 @@ export function EvaluationCriteriaManagerList({
                       Phiên bản {template.latestVersion?.versionNumber ?? 1}
                     </p>
                     <h3 className="mt-1 text-xl leading-6 font-bold">{template.name}</h3>
+                    {template.authorName ? (
+                      <p className="mt-1 text-xs text-[#434651]">
+                        <span className="text-[#747782]">Tác giả:</span>{' '}
+                        <span className="font-semibold text-[#191c1e]">{template.authorName}</span>
+                        {template.authorRole ? (
+                          <span className="text-[#5d5f68]"> ({template.authorRole})</span>
+                        ) : null}
+                      </p>
+                    ) : null}
                     <p className="mt-2 text-[13px] leading-[18px] text-[#434651]">
                       {template.description}
                     </p>
@@ -1134,7 +1152,7 @@ export function EvaluationCriteriaManagerList({
                   Xác nhận xóa vĩnh viễn
                 </h2>
                 <p className="mt-2 text-sm leading-5 text-[#434651]">
-                  Chỉ xóa vĩnh viễn bộ tiêu chí nháp chưa từng được sử dụng. Thao tác này không thể
+                  Xóa vĩnh viễn bộ tiêu chí nháp chưa từng được sử dụng. Thao tác này không thể
                   hoàn tác.
                 </p>
               </div>

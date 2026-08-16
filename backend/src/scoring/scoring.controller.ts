@@ -21,8 +21,8 @@ import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
 import { CriterionDto } from './dto/criterion.dto';
 import { ListRuleSetsQueryDto } from './dto/list-rule-sets-query.dto';
-
 import { PublishVersionDto } from './dto/publish-version.dto';
+import { UpdateRuleSetDto } from './dto/update-rule-set.dto';
 import { ScoringService } from './scoring.service';
 import type {
   CriterionCatalogResponse,
@@ -70,6 +70,16 @@ export class ScoringController {
     @Body() dto: CreateRuleSetDto,
   ): Promise<ScoringRuleSetResponse> {
     return this.scoringService.createRuleSet(user, dto);
+  }
+
+  @Put('rule-sets/:id')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  updateRuleSet(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_V7_PIPE) id: string,
+    @Body() dto: UpdateRuleSetDto,
+  ): Promise<ScoringRuleSetResponse> {
+    return this.scoringService.updateRuleSet(user, id, dto);
   }
 
   @Get('system-templates')
