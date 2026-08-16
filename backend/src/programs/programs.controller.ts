@@ -1,7 +1,6 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 
-import type { AuthUser } from '../auth/auth.types';
-import { ROLE_CODES } from '../auth/auth.types';
+import { type AuthUser, ROLE_CODES } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateProgramDto } from './dto/create-program.dto';

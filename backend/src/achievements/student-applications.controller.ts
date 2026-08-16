@@ -3,10 +3,7 @@ import { Body, Controller, Get, Post, Put } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
-import type {
-  ActiveCycleResponse,
-  StudentApplicationResponse,
-} from './achievement.types';
+import type { ActiveCycleResponse, StudentApplicationResponse } from './achievement.types';
 import { AchievementsService } from './achievements.service';
 import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
 
@@ -21,9 +18,7 @@ export class StudentApplicationsController {
   }
 
   @Get('applications/active')
-  activeApplication(
-    @CurrentUser() user: AuthUser,
-  ): Promise<StudentApplicationResponse> {
+  activeApplication(@CurrentUser() user: AuthUser): Promise<StudentApplicationResponse> {
     return this.achievementsService.getActiveApplication(user);
   }
 
@@ -36,9 +31,7 @@ export class StudentApplicationsController {
   }
 
   @Post('applications/active/submit')
-  submit(
-    @CurrentUser() user: AuthUser,
-  ): Promise<StudentApplicationResponse> {
+  submit(@CurrentUser() user: AuthUser): Promise<StudentApplicationResponse> {
     return this.achievementsService.submitApplication(user);
   }
 }

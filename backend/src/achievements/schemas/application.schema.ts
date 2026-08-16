@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { SchemaTypes, type HydratedDocument, type Types } from 'mongoose';
+import { type HydratedDocument, SchemaTypes, type Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 export const APPLICATION_STATUSES = [
@@ -61,7 +61,7 @@ export class ApplicationEntity {
   scoringRuleSetVersionId!: string | null;
 
   @Prop({ default: [], type: [Object] })
-  scoreBreakdown!: Record<string, unknown>[];
+  scoreBreakdown!: Array<Record<string, unknown>>;
 
   @Prop({ default: null, type: Date })
   submittedAt!: Date | null;

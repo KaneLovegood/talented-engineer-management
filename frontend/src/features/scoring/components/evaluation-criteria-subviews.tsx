@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import axios from 'axios';
 import {
   AlertTriangle,
   Archive,
@@ -19,17 +19,14 @@ import {
   Plus,
   RefreshCw,
   Trash2,
-} from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
-import { Button } from "@/components/ui/button";
-import {
-  CardGridSkeleton,
-  SearchLoadingSkeleton,
-} from "@/components/ui/skeleton";
-import { CriteriaProfileDetailDialog } from "@/features/programs/components/criteria-profile-detail-dialog";
-import { criteriaProfilesQueryOptions } from "@/features/programs/hooks/programs.queries";
-import type { CriteriaProfileDetail } from "@/features/programs/types/programs.types";
+import { Button } from '@/components/ui/button';
+import { CardGridSkeleton, SearchLoadingSkeleton } from '@/components/ui/skeleton';
+import { CriteriaProfileDetailDialog } from '@/features/programs/components/criteria-profile-detail-dialog';
+import { criteriaProfilesQueryOptions } from '@/features/programs/hooks/programs.queries';
+import type { CriteriaProfileDetail } from '@/features/programs/types/programs.types';
 import {
   activateRuleSet,
   archiveRuleSet,
@@ -37,13 +34,13 @@ import {
   deleteRuleSet,
   publishVersion,
   scoringErrorMessage,
-} from "@/features/scoring/api/scoring.api";
+} from '@/features/scoring/api/scoring.api';
 import {
   ruleSetsQueryOptions,
   scoringQueryKeys,
   systemTemplatesManagementQueryOptions,
   systemTemplatesQueryOptions,
-} from "@/features/scoring/hooks/scoring.queries";
+} from '@/features/scoring/hooks/scoring.queries';
 import type {
   DeleteRuleSetBlockedResponse,
   EvaluationCriterion,
@@ -52,72 +49,74 @@ import type {
   ScoringRuleSetBlockers,
   ScoringRuleSetListResponse,
   SystemScoringTemplate,
-} from "@/features/scoring/types/scoring.types";
-import { useDebounce } from "@/hooks/use-debounce";
-import { getApiErrorMessage } from "@/lib/api-error";
-import { notification, notifyApiError } from "@/lib/notification";
+} from '@/features/scoring/types/scoring.types';
+import { useDebounce } from '@/hooks/use-debounce';
+import { getApiErrorMessage } from '@/lib/api-error';
+import { notification, notifyApiError } from '@/lib/notification';
 
-import { RuleSetSetup } from "./rule-set-setup";
-import { SystemTemplateCriteriaDetail } from "./system-template-detail-dialog";
+import { RuleSetSetup } from './rule-set-setup';
+import { SystemTemplateCriteriaDetail } from './system-template-detail-dialog';
 
 const fieldClass =
-  "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
+  'h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20';
 
 const metricLabels: Record<string, string> = {
-  CONDUCT_SCORE: "Điểm rèn luyện",
-  GPA: "Điểm trung bình",
+  CONDUCT_SCORE: 'Điểm rèn luyện',
+  GPA: 'Điểm trung bình',
 };
 
 function metricLabel(metricCode: string): string {
   return metricLabels[metricCode] ?? metricCode;
 }
 
-type RuleSetCardStatus = "DRAFT" | "PUBLISHED" | "INACTIVE";
+type RuleSetCardStatus = 'DRAFT' | 'PUBLISHED' | 'INACTIVE';
 
 function getRuleSetCardStatus(ruleSet: ScoringRuleSet): RuleSetCardStatus {
-  if (!ruleSet.isActive) {return "INACTIVE";}
-  return ruleSet.latestVersion?.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT";
+  if (!ruleSet.isActive) {
+    return 'INACTIVE';
+  }
+  return ruleSet.latestVersion?.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT';
 }
 
 function ruleSetStatusLabel(status: RuleSetCardStatus): string {
   switch (status) {
-    case "PUBLISHED":
-      return "Hoạt động";
-    case "INACTIVE":
-      return "Dừng hoạt động";
+    case 'PUBLISHED':
+      return 'Hoạt động';
+    case 'INACTIVE':
+      return 'Dừng hoạt động';
     default:
-      return "Bản nháp";
+      return 'Bản nháp';
   }
 }
 
 function ruleSetStatusClassName(status: RuleSetCardStatus): string {
   switch (status) {
-    case "PUBLISHED":
-      return "bg-[#e4f4e8] text-[#0b6b3e]";
-    case "INACTIVE":
-      return "bg-[#ffebee] text-[#ba1a1a]";
+    case 'PUBLISHED':
+      return 'bg-[#e4f4e8] text-[#0b6b3e]';
+    case 'INACTIVE':
+      return 'bg-[#ffebee] text-[#ba1a1a]';
     default:
-      return "bg-[#fff3e0] text-[#735a00]";
+      return 'bg-[#fff3e0] text-[#735a00]';
   }
 }
 
 function ruleSetStatusDotColor(status: RuleSetCardStatus): string {
   switch (status) {
-    case "PUBLISHED":
-      return "bg-[#16a34a]";
-    case "INACTIVE":
-      return "bg-[#dc2626]";
+    case 'PUBLISHED':
+      return 'bg-[#16a34a]';
+    case 'INACTIVE':
+      return 'bg-[#dc2626]';
     default:
-      return "bg-[#f59e0b]";
+      return 'bg-[#f59e0b]';
   }
 }
 
 function toSystemTemplateCriterion(
-  item: CriteriaProfileDetail["items"][number],
+  item: CriteriaProfileDetail['items'][number],
 ): EvaluationCriterion {
   return {
     id: item.code,
-    versionId: "SYSTEM",
+    versionId: 'SYSTEM',
     code: item.code,
     categoryCode: null,
     criterionTypeCode: null,
@@ -131,17 +130,15 @@ function toSystemTemplateCriterion(
     creditConfig: null,
     professionalTrainingConfig: null,
     rules: [],
-    createdAt: "",
-    updatedAt: "",
+    createdAt: '',
+    updatedAt: '',
   };
 }
 
 export function Page({ children }: { children: React.ReactNode }) {
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-16">
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-        {children}
-      </div>
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">{children}</div>
     </main>
   );
 }
@@ -159,16 +156,15 @@ export function EvaluationCriteriaCreateView({
   useEffect(() => {
     const checkScrollable = () => {
       setIsScrollable(
-        document.documentElement.scrollHeight >
-          document.documentElement.clientHeight + 100,
+        document.documentElement.scrollHeight > document.documentElement.clientHeight + 100,
       );
     };
     checkScrollable();
-    window.addEventListener("resize", checkScrollable);
+    window.addEventListener('resize', checkScrollable);
     const observer = new MutationObserver(checkScrollable);
     observer.observe(document.body, { childList: true, subtree: true });
     return () => {
-      window.removeEventListener("resize", checkScrollable);
+      window.removeEventListener('resize', checkScrollable);
       observer.disconnect();
     };
   }, []);
@@ -184,8 +180,7 @@ export function EvaluationCriteriaCreateView({
             Tạo bộ tiêu chí mới
           </h1>
           <p className="mt-2 text-sm leading-5 text-[#434651]">
-            Sau khi khởi tạo, hệ thống sẽ mở phiên bản nháp để bạn thêm các tiêu
-            chí và quy tắc.
+            Sau khi khởi tạo, hệ thống sẽ mở phiên bản nháp để bạn thêm các tiêu chí và quy tắc.
           </p>
         </div>
         <Button
@@ -249,10 +244,9 @@ export function EvaluationCriteriaManagerList({
   onCreateSystemTemplate: () => void;
   onManageSystemTemplate: (templateId: string) => void;
 }) {
-  const [activeTab, setActiveTab] = useState<RuleSetLifecycle>("ACTIVE");
-  const [selectedSample, setSelectedSample] =
-    useState<SystemScoringTemplate | null>(null);
-  const [criteriaCohort, setCriteriaCohort] = useState("");
+  const [activeTab, setActiveTab] = useState<RuleSetLifecycle>('ACTIVE');
+  const [selectedSample, setSelectedSample] = useState<SystemScoringTemplate | null>(null);
+  const [criteriaCohort, setCriteriaCohort] = useState('');
   const [page, setPage] = useState(1);
   const debouncedCriteriaCohort = useDebounce(criteriaCohort, 300);
   const [showSamples, setShowSamples] = useState(false);
@@ -291,21 +285,19 @@ export function EvaluationCriteriaManagerList({
     systemTemplatesQueryOptions(showSamples && !canManageSystemTemplates),
   );
   const systemTemplatesManagementQuery = useQuery(
-    systemTemplatesManagementQueryOptions(
-      showSamples && canManageSystemTemplates,
-    ),
+    systemTemplatesManagementQueryOptions(showSamples && canManageSystemTemplates),
   );
   const ruleSets = ruleSetsQuery.data?.items ?? [];
   const pagination = ruleSetsQuery.data?.pagination;
 
   const groupedRuleSets = useMemo(() => {
-    if (activeTab === "ARCHIVED") {
+    if (activeTab === 'ARCHIVED') {
       return [
         {
-          key: "ARCHIVED" as const,
-          title: "Bộ tiêu chí đã lưu trữ",
-          badgeClassName: "bg-[#e2e8f0] text-[#475569]",
-          dotColor: "bg-[#64748b]",
+          key: 'ARCHIVED' as const,
+          title: 'Bộ tiêu chí đã lưu trữ',
+          badgeClassName: 'bg-[#e2e8f0] text-[#475569]',
+          dotColor: 'bg-[#64748b]',
           items: ruleSets,
         },
       ].filter((group) => group.items.length > 0);
@@ -317,9 +309,9 @@ export function EvaluationCriteriaManagerList({
 
     ruleSets.forEach((ruleSet) => {
       const status = getRuleSetCardStatus(ruleSet);
-      if (status === "PUBLISHED") {
+      if (status === 'PUBLISHED') {
         published.push(ruleSet);
-      } else if (status === "DRAFT") {
+      } else if (status === 'DRAFT') {
         draft.push(ruleSet);
       } else {
         inactive.push(ruleSet);
@@ -328,24 +320,24 @@ export function EvaluationCriteriaManagerList({
 
     return [
       {
-        key: "PUBLISHED" as const,
-        title: "Hoạt động",
-        badgeClassName: "bg-[#e4f4e8] text-[#0b6b3e]",
-        dotColor: "bg-[#16a34a]",
+        key: 'PUBLISHED' as const,
+        title: 'Hoạt động',
+        badgeClassName: 'bg-[#e4f4e8] text-[#0b6b3e]',
+        dotColor: 'bg-[#16a34a]',
         items: published,
       },
       {
-        key: "DRAFT" as const,
-        title: "Bản nháp",
-        badgeClassName: "bg-[#fff3e0] text-[#735a00]",
-        dotColor: "bg-[#f59e0b]",
+        key: 'DRAFT' as const,
+        title: 'Bản nháp',
+        badgeClassName: 'bg-[#fff3e0] text-[#735a00]',
+        dotColor: 'bg-[#f59e0b]',
         items: draft,
       },
       {
-        key: "INACTIVE" as const,
-        title: "Dừng hoạt động",
-        badgeClassName: "bg-[#ffebee] text-[#ba1a1a]",
-        dotColor: "bg-[#dc2626]",
+        key: 'INACTIVE' as const,
+        title: 'Dừng hoạt động',
+        badgeClassName: 'bg-[#ffebee] text-[#ba1a1a]',
+        dotColor: 'bg-[#dc2626]',
         items: inactive,
       },
     ].filter((group) => group.items.length > 0);
@@ -356,24 +348,17 @@ export function EvaluationCriteriaManagerList({
     : (systemTemplatesQuery.data ?? []);
   const hasCriteriaCohort = Boolean(criteriaCohort);
   const isDebouncing = criteriaCohort !== debouncedCriteriaCohort;
-  const isSearching =
-    (hasCriteriaCohort && isDebouncing) ||
-    ruleSetsQuery.isFetching;
-  const isLoading = ruleSetsQuery.isPending ||
-    (hasCriteriaCohort && isDebouncing);
+  const isSearching = (hasCriteriaCohort && isDebouncing) || ruleSetsQuery.isFetching;
+  const isLoading = ruleSetsQuery.isPending || (hasCriteriaCohort && isDebouncing);
   const queryError =
     ruleSetsQuery.error ??
-    (canManageSystemTemplates
-      ? systemTemplatesManagementQuery.error
-      : systemTemplatesQuery.error);
+    (canManageSystemTemplates ? systemTemplatesManagementQuery.error : systemTemplatesQuery.error);
   const error = queryError ? scoringErrorMessage(queryError) : null;
 
-  function updateCachedRuleSets(
-    updater: (items: ScoringRuleSet[]) => ScoringRuleSet[],
-  ) {
+  function updateCachedRuleSets(updater: (items: ScoringRuleSet[]) => ScoringRuleSet[]) {
     queryClient.setQueriesData<ScoringRuleSetListResponse>(
       { queryKey: scoringQueryKeys.ruleSetsRoot() },
-      (current) => current ? { ...current, items: updater(current.items) } : current,
+      (current) => (current ? { ...current, items: updater(current.items) } : current),
     );
   }
 
@@ -386,9 +371,7 @@ export function EvaluationCriteriaManagerList({
       queryClient.setQueryData<SystemScoringTemplate[]>(
         scoringQueryKeys.systemTemplatesManagement(),
         (current = []) =>
-          current.map((item) =>
-            item.id === ruleSet.id ? { ...item, ...ruleSet } : item,
-          ),
+          current.map((item) => (item.id === ruleSet.id ? { ...item, ...ruleSet } : item)),
       );
     },
   });
@@ -402,9 +385,7 @@ export function EvaluationCriteriaManagerList({
       queryClient.setQueryData<SystemScoringTemplate[]>(
         scoringQueryKeys.systemTemplatesManagement(),
         (current = []) =>
-          current.map((item) =>
-            item.id === ruleSet.id ? { ...item, ...ruleSet } : item,
-          ),
+          current.map((item) => (item.id === ruleSet.id ? { ...item, ...ruleSet } : item)),
       );
     },
   });
@@ -412,14 +393,12 @@ export function EvaluationCriteriaManagerList({
   const archiveMutation = useMutation({
     mutationFn: archiveRuleSet,
     onSuccess: (archivedRuleSet) => {
-      updateCachedRuleSets((items) =>
-        items.filter((item) => item.id !== archivedRuleSet.id),
-      );
+      updateCachedRuleSets((items) => items.filter((item) => item.id !== archivedRuleSet.id));
       void queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.ruleSetsRoot(),
       });
       setArchiveConfirm(null);
-      notification.success("Đã lưu trữ bộ tiêu chí.");
+      notification.success('Đã lưu trữ bộ tiêu chí.');
     },
   });
 
@@ -427,11 +406,11 @@ export function EvaluationCriteriaManagerList({
     mutationFn: publishVersion,
     onSuccess: (publishedVersion) => {
       updateCachedRuleSets((items) =>
-          items.map((item) =>
-            item.id === publishedVersion.ruleSetId
-              ? { ...item, latestVersion: publishedVersion }
-              : item,
-          ),
+        items.map((item) =>
+          item.id === publishedVersion.ruleSetId
+            ? { ...item, latestVersion: publishedVersion }
+            : item,
+        ),
       );
       void queryClient.invalidateQueries({ queryKey: scoringQueryKeys.all });
     },
@@ -440,9 +419,7 @@ export function EvaluationCriteriaManagerList({
   const deleteMutation = useMutation({
     mutationFn: deleteRuleSet,
     onSuccess: (_, ruleSetId) => {
-      updateCachedRuleSets((items) =>
-        items.filter((item) => item.id !== ruleSetId),
-      );
+      updateCachedRuleSets((items) => items.filter((item) => item.id !== ruleSetId));
       void queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.ruleSetsRoot(),
       });
@@ -454,14 +431,11 @@ export function EvaluationCriteriaManagerList({
         queryKey: scoringQueryKeys.versions(ruleSetId),
       });
       setDeleteConfirm(null);
-      notification.success("Đã xóa vĩnh viễn bộ tiêu chí nháp.");
+      notification.success('Đã xóa vĩnh viễn bộ tiêu chí nháp.');
     },
   });
 
-  function requestStatusChange(
-    ruleSet: ScoringRuleSet,
-    nextStatus: RuleSetCardStatus,
-  ) {
+  function requestStatusChange(ruleSet: ScoringRuleSet, nextStatus: RuleSetCardStatus) {
     if (getRuleSetCardStatus(ruleSet) === nextStatus) {
       return;
     }
@@ -473,28 +447,26 @@ export function EvaluationCriteriaManagerList({
       return;
     }
     try {
-      if (pendingStatusChange.nextStatus === "INACTIVE") {
+      if (pendingStatusChange.nextStatus === 'INACTIVE') {
         await deactivateMutation.mutateAsync(pendingStatusChange.ruleSet.id);
       } else {
         if (!pendingStatusChange.ruleSet.isActive) {
           await activateMutation.mutateAsync(pendingStatusChange.ruleSet.id);
         }
-        if (pendingStatusChange.ruleSet.latestVersion?.status === "DRAFT") {
-          await publishMutation.mutateAsync(
-            pendingStatusChange.ruleSet.latestVersion,
-          );
+        if (pendingStatusChange.ruleSet.latestVersion?.status === 'DRAFT') {
+          await publishMutation.mutateAsync(pendingStatusChange.ruleSet.latestVersion);
         }
       }
       notification.success(
-        pendingStatusChange.nextStatus === "INACTIVE"
-          ? "Đã dừng hoạt động bộ tiêu chí."
-          : "Đã kích hoạt bộ tiêu chí.",
+        pendingStatusChange.nextStatus === 'INACTIVE'
+          ? 'Đã dừng hoạt động bộ tiêu chí.'
+          : 'Đã kích hoạt bộ tiêu chí.',
       );
       setPendingStatusChange(null);
     } catch (cause) {
       notifyApiError(cause, {
-        fallback: "Không thể cập nhật trạng thái bộ tiêu chí.",
-        id: "update-rule-set-status-error",
+        fallback: 'Không thể cập nhật trạng thái bộ tiêu chí.',
+        id: 'update-rule-set-status-error',
       });
     }
   }
@@ -509,8 +481,7 @@ export function EvaluationCriteriaManagerList({
       if (
         axios.isAxiosError(cause) &&
         cause.response?.data &&
-        (cause.response.data as { code?: string }).code ===
-          "SCORING_RULE_SET_DELETE_BLOCKED"
+        (cause.response.data as { code?: string }).code === 'SCORING_RULE_SET_DELETE_BLOCKED'
       ) {
         const payload = cause.response.data as DeleteRuleSetBlockedResponse;
         const targetRuleSet = deleteConfirm.ruleSet;
@@ -528,8 +499,8 @@ export function EvaluationCriteriaManagerList({
         return;
       }
       notifyApiError(cause, {
-        fallback: "Không thể xóa bộ tiêu chí. Vui lòng thử lại.",
-        id: "delete-rule-set-error",
+        fallback: 'Không thể xóa bộ tiêu chí. Vui lòng thử lại.',
+        id: 'delete-rule-set-error',
       });
     }
   }
@@ -542,8 +513,8 @@ export function EvaluationCriteriaManagerList({
       await archiveMutation.mutateAsync(archiveConfirm.ruleSet.id);
     } catch (cause) {
       notifyApiError(cause, {
-        fallback: "Không thể lưu trữ bộ tiêu chí.",
-        id: "archive-rule-set-error",
+        fallback: 'Không thể lưu trữ bộ tiêu chí.',
+        id: 'archive-rule-set-error',
       });
     }
   }
@@ -559,8 +530,7 @@ export function EvaluationCriteriaManagerList({
             Bộ tiêu chí đánh giá
           </h1>
           <p className="mt-2 text-sm leading-5 text-[#434651]">
-            Tạo bộ mới, chỉnh sửa phiên bản nháp hoặc dùng lại tiêu chí từ phiên
-            bản gần nhất.
+            Tạo bộ mới, chỉnh sửa phiên bản nháp hoặc dùng lại tiêu chí từ phiên bản gần nhất.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -611,8 +581,8 @@ export function EvaluationCriteriaManagerList({
             }}
             className={`h-10 shrink-0 ${
               showSamples
-                ? "border-[#002b6b] bg-[#e9efff] text-[#002b6b]"
-                : "border-[#aeb8ca] bg-white text-[#191c1e] hover:bg-[#f7f9fc]"
+                ? 'border-[#002b6b] bg-[#e9efff] text-[#002b6b]'
+                : 'border-[#aeb8ca] bg-white text-[#191c1e] hover:bg-[#f7f9fc]'
             }`}
           >
             {showSamples ? (
@@ -620,7 +590,7 @@ export function EvaluationCriteriaManagerList({
             ) : (
               <Eye aria-hidden="true" className="mr-2" />
             )}
-            {showSamples ? "Ẩn thư viện mẫu" : "Xem thư viện mẫu"}
+            {showSamples ? 'Ẩn thư viện mẫu' : 'Xem thư viện mẫu'}
           </Button>
           {canManageSystemTemplates ? (
             <Button
@@ -640,15 +610,15 @@ export function EvaluationCriteriaManagerList({
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === "ACTIVE"}
+          aria-selected={activeTab === 'ACTIVE'}
           onClick={() => {
-            setActiveTab("ACTIVE");
+            setActiveTab('ACTIVE');
             setPage(1);
           }}
           className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
-            activeTab === "ACTIVE"
-              ? "border-[#002b6b] text-[#002b6b]"
-              : "border-transparent text-[#747782] hover:text-[#191c1e]"
+            activeTab === 'ACTIVE'
+              ? 'border-[#002b6b] text-[#002b6b]'
+              : 'border-transparent text-[#747782] hover:text-[#191c1e]'
           }`}
         >
           Đang sử dụng
@@ -656,15 +626,15 @@ export function EvaluationCriteriaManagerList({
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === "ARCHIVED"}
+          aria-selected={activeTab === 'ARCHIVED'}
           onClick={() => {
-            setActiveTab("ARCHIVED");
+            setActiveTab('ARCHIVED');
             setPage(1);
           }}
           className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
-            activeTab === "ARCHIVED"
-              ? "border-[#002b6b] text-[#002b6b]"
-              : "border-transparent text-[#747782] hover:text-[#191c1e]"
+            activeTab === 'ARCHIVED'
+              ? 'border-[#002b6b] text-[#002b6b]'
+              : 'border-transparent text-[#747782] hover:text-[#191c1e]'
           }`}
         >
           <Archive aria-hidden="true" className="size-4" />
@@ -702,295 +672,271 @@ export function EvaluationCriteriaManagerList({
       {isLoading ? (
         <SearchLoadingSkeleton
           className="mt-6"
-          label={hasCriteriaCohort
-            ? `Đang tìm kiếm bộ tiêu chí cho K${criteriaCohort}...`
-            : "Đang tải các bộ tiêu chí gần đây..."}
+          label={
+            hasCriteriaCohort
+              ? `Đang tìm kiếm bộ tiêu chí cho K${criteriaCohort}...`
+              : 'Đang tải các bộ tiêu chí gần đây...'
+          }
           layout="grid"
         />
       ) : ruleSets.length ? (
-          <div className="mt-6 space-y-8">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-[#191c1e]">
-                  {hasCriteriaCohort
-                    ? `Bộ tiêu chí áp dụng cho K${criteriaCohort}`
-                    : activeTab === "ACTIVE"
-                      ? "Bộ tiêu chí gần đây"
-                      : "Bộ tiêu chí lưu trữ gần đây"}
-                </h2>
-                <p className="mt-1 text-sm text-[#5d5f68]">
-                  {hasCriteriaCohort
-                    ? `${pagination?.total ?? ruleSets.length} bộ tiêu chí phù hợp.`
-                    : "Nhập số khóa K ở trên nếu bạn muốn thu hẹp danh sách."}
-                </p>
-              </div>
-              {isSearching ? (
-                <span className="inline-flex items-center gap-2 text-xs font-medium text-[#395ca5]" role="status">
-                  <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-                  Đang cập nhật
-                </span>
-              ) : null}
+        <div className="mt-6 space-y-8">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#191c1e]">
+                {hasCriteriaCohort
+                  ? `Bộ tiêu chí áp dụng cho K${criteriaCohort}`
+                  : activeTab === 'ACTIVE'
+                    ? 'Bộ tiêu chí gần đây'
+                    : 'Bộ tiêu chí lưu trữ gần đây'}
+              </h2>
+              <p className="mt-1 text-sm text-[#5d5f68]">
+                {hasCriteriaCohort
+                  ? `${pagination?.total ?? ruleSets.length} bộ tiêu chí phù hợp.`
+                  : 'Nhập số khóa K ở trên nếu bạn muốn thu hẹp danh sách.'}
+              </p>
             </div>
-            {groupedRuleSets.map((group) => (
-              <section
-                key={group.key}
-                aria-label={`Danh sách bộ tiêu chí ${group.title}`}
-                className="space-y-4"
+            {isSearching ? (
+              <span
+                className="inline-flex items-center gap-2 text-xs font-medium text-[#395ca5]"
+                role="status"
               >
-                <div className="flex items-center gap-2 border-b border-[#c4c6d2]/50 pb-2.5">
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${group.badgeClassName}`}
-                  >
-                    <span
-                      className={`size-1.5 rounded-full ${group.dotColor}`}
-                      aria-hidden="true"
-                    />
-                    {group.title}
-                  </span>
-                  <span className="rounded-md bg-[#e0e3e6]/70 px-2 py-0.5 text-xs font-semibold text-[#434651]">
-                    {group.items.length}
-                  </span>
-                </div>
-                <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-                  {group.items.map((ruleSet) => {
-                    const latestVersion = ruleSet.latestVersion;
-                    const status = getRuleSetCardStatus(ruleSet);
-                    const activeStatus =
-                      latestVersion?.status === "PUBLISHED"
-                        ? "PUBLISHED"
-                        : "DRAFT";
-                    const isStatusChangePending =
-                      deactivateMutation.isPending || activateMutation.isPending;
-                    const isArchived = activeTab === "ARCHIVED";
+                <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+                Đang cập nhật
+              </span>
+            ) : null}
+          </div>
+          {groupedRuleSets.map((group) => (
+            <section
+              key={group.key}
+              aria-label={`Danh sách bộ tiêu chí ${group.title}`}
+              className="space-y-4"
+            >
+              <div className="flex items-center gap-2 border-b border-[#c4c6d2]/50 pb-2.5">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${group.badgeClassName}`}
+                >
+                  <span className={`size-1.5 rounded-full ${group.dotColor}`} aria-hidden="true" />
+                  {group.title}
+                </span>
+                <span className="rounded-md bg-[#e0e3e6]/70 px-2 py-0.5 text-xs font-semibold text-[#434651]">
+                  {group.items.length}
+                </span>
+              </div>
+              <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                {group.items.map((ruleSet) => {
+                  const latestVersion = ruleSet.latestVersion;
+                  const status = getRuleSetCardStatus(ruleSet);
+                  const activeStatus =
+                    latestVersion?.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT';
+                  const isStatusChangePending =
+                    deactivateMutation.isPending || activateMutation.isPending;
+                  const isArchived = activeTab === 'ARCHIVED';
 
-                    return (
-                      <article
-                        key={ruleSet.id}
-                        className="flex min-h-64 flex-col rounded-xl border border-[#c4c6d2]/50 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <span className="grid size-11 place-items-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
-                            <BookOpenCheck
-                              aria-hidden="true"
-                              className="size-5"
-                            />
-                          </span>
-                          {isArchived ? (
-                            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#f1f5f9] px-2.5 py-1 text-[11px] font-semibold text-[#475569]">
-                              <span
-                                className="size-2 rounded-full bg-[#94a3b8]"
-                                aria-hidden="true"
-                              />
-                              <span>Đã lưu trữ</span>
-                            </div>
-                          ) : (
-                            <div
-                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${ruleSetStatusClassName(status)}`}
-                            >
-                              <span
-                                className={`size-2 rounded-full ${ruleSetStatusDotColor(status)}`}
-                                aria-hidden="true"
-                              />
-                              {canDeactivate ? (
-                                <select
-                                  aria-label={`Trạng thái bộ tiêu chí ${ruleSet.name}`}
-                                  value={status}
-                                  disabled={isStatusChangePending}
-                                  onChange={(event) =>
-                                    requestStatusChange(
-                                      ruleSet,
-                                      event.target.value as RuleSetCardStatus,
-                                    )
-                                  }
-                                  className="cursor-pointer bg-transparent font-semibold transition outline-none disabled:cursor-not-allowed disabled:opacity-80"
-                                >
-                                  <option
-                                    value="DRAFT"
-                                    disabled={activeStatus !== "DRAFT"}
-                                    className="bg-white text-[#191c1e]"
-                                  >
-                                    Bản nháp
-                                  </option>
-                                  <option
-                                    value="PUBLISHED"
-                                    disabled={activeStatus !== "PUBLISHED"}
-                                    className="bg-white text-[#191c1e]"
-                                  >
-                                    Hoạt động
-                                  </option>
-                                  <option
-                                    value="INACTIVE"
-                                    className="bg-white text-[#191c1e]"
-                                  >
-                                    Dừng hoạt động
-                                  </option>
-                                </select>
-                              ) : (
-                                <span>{ruleSetStatusLabel(status)}</span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                        <div className="mt-4 flex flex-wrap items-center gap-2">
-                          <span className="text-[11px] font-semibold tracking-[0.06em] text-[#747782] uppercase">
-                            {ruleSet.programId} · Phiên bản{" "}
-                            {latestVersion?.versionNumber ?? 1}
-                          </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                              ruleSet.publicationScope === "SCHOOL_WIDE"
-                                ? "bg-[#d9e2ff] text-[#001944]"
-                                : ruleSet.publicationScope === "SECTOR"
-                                  ? "bg-[#fff3e0] text-[#735a00]"
-                                  : "bg-[#e8edf5] text-[#395ca5]"
-                            }`}
+                  return (
+                    <article
+                      key={ruleSet.id}
+                      className="flex min-h-64 flex-col rounded-xl border border-[#c4c6d2]/50 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="grid size-11 place-items-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
+                          <BookOpenCheck aria-hidden="true" className="size-5" />
+                        </span>
+                        {isArchived ? (
+                          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#f1f5f9] px-2.5 py-1 text-[11px] font-semibold text-[#475569]">
+                            <span className="size-2 rounded-full bg-[#94a3b8]" aria-hidden="true" />
+                            <span>Đã lưu trữ</span>
+                          </div>
+                        ) : (
+                          <div
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${ruleSetStatusClassName(status)}`}
                           >
-                            {ruleSet.publicationScope === "SCHOOL_WIDE"
-                              ? "Toàn trường"
-                              : "Cấp Khoa"}
-                          </span>
-                        </div>
-                        <h3 className="mt-1 text-xl leading-6 font-bold">
-                          {ruleSet.name}
-                        </h3>
-                        <p className="mt-1 text-xs font-medium text-[#395ca5]">
-                          {ruleSet.managingDepartment ||
-                            "Khoa Công nghệ thông tin"}
-                          {ruleSet.majorName
-                            ? ` · Ngành: ${ruleSet.majorName}`
-                            : ""}
-                        </p>
-                        <p className="mt-2 text-[13px] leading-[18px] text-[#434651]">
-                          {ruleSet.description ||
-                            "Chưa có mô tả cho bộ tiêu chí này."}
-                        </p>
-                        {isArchived && ruleSet.archivedAt ? (
-                          <p className="mt-2 text-xs font-medium text-[#64748b]">
-                            Lưu trữ:{" "}
-                            {new Date(ruleSet.archivedAt).toLocaleDateString(
-                              "vi-VN",
+                            <span
+                              className={`size-2 rounded-full ${ruleSetStatusDotColor(status)}`}
+                              aria-hidden="true"
+                            />
+                            {canDeactivate ? (
+                              <select
+                                aria-label={`Trạng thái bộ tiêu chí ${ruleSet.name}`}
+                                value={status}
+                                disabled={isStatusChangePending}
+                                onChange={(event) =>
+                                  requestStatusChange(
+                                    ruleSet,
+                                    event.target.value as RuleSetCardStatus,
+                                  )
+                                }
+                                className="cursor-pointer bg-transparent font-semibold transition outline-none disabled:cursor-not-allowed disabled:opacity-80"
+                              >
+                                <option
+                                  value="DRAFT"
+                                  disabled={activeStatus !== 'DRAFT'}
+                                  className="bg-white text-[#191c1e]"
+                                >
+                                  Bản nháp
+                                </option>
+                                <option
+                                  value="PUBLISHED"
+                                  disabled={activeStatus !== 'PUBLISHED'}
+                                  className="bg-white text-[#191c1e]"
+                                >
+                                  Hoạt động
+                                </option>
+                                <option value="INACTIVE" className="bg-white text-[#191c1e]">
+                                  Dừng hoạt động
+                                </option>
+                              </select>
+                            ) : (
+                              <span>{ruleSetStatusLabel(status)}</span>
                             )}
-                          </p>
-                        ) : null}
-                        {!isArchived ? (
-                          <div className="mt-auto grid gap-2 pt-5">
-                            {canManage ? (
-                              <Button
-                                type="button"
-                                onClick={() => onManage(ruleSet.id)}
-                                className="h-10 bg-[#002b6b] text-white hover:bg-[#1a428a]"
-                              >
-                                <Pencil aria-hidden="true" />
-                                Quản lý và thêm tiêu chí
-                              </Button>
-                            ) : null}
-                            {canManage ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => onReuse(ruleSet.id)}
-                                className="h-10 border-[#395ca5] text-[#002b6b] hover:bg-[#e9efff]"
-                              >
-                                <Copy aria-hidden="true" />
-                                Bổ sung từ tiêu chí cũ
-                              </Button>
-                            ) : null}
+                          </div>
+                        )}
+                      </div>
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-semibold tracking-[0.06em] text-[#747782] uppercase">
+                          {ruleSet.programId} · Phiên bản {latestVersion?.versionNumber ?? 1}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
+                            ruleSet.publicationScope === 'SCHOOL_WIDE'
+                              ? 'bg-[#d9e2ff] text-[#001944]'
+                              : ruleSet.publicationScope === 'SECTOR'
+                                ? 'bg-[#fff3e0] text-[#735a00]'
+                                : 'bg-[#e8edf5] text-[#395ca5]'
+                          }`}
+                        >
+                          {ruleSet.publicationScope === 'SCHOOL_WIDE' ? 'Toàn trường' : 'Cấp Khoa'}
+                        </span>
+                      </div>
+                      <h3 className="mt-1 text-xl leading-6 font-bold">{ruleSet.name}</h3>
+                      <p className="mt-1 text-xs font-medium text-[#395ca5]">
+                        {ruleSet.managingDepartment || 'Khoa Công nghệ thông tin'}
+                        {ruleSet.majorName ? ` · Ngành: ${ruleSet.majorName}` : ''}
+                      </p>
+                      <p className="mt-2 text-[13px] leading-[18px] text-[#434651]">
+                        {ruleSet.description || 'Chưa có mô tả cho bộ tiêu chí này.'}
+                      </p>
+                      {isArchived && ruleSet.archivedAt ? (
+                        <p className="mt-2 text-xs font-medium text-[#64748b]">
+                          Lưu trữ: {new Date(ruleSet.archivedAt).toLocaleDateString('vi-VN')}
+                        </p>
+                      ) : null}
+                      {!isArchived ? (
+                        <div className="mt-auto grid gap-2 pt-5">
+                          {canManage ? (
+                            <Button
+                              type="button"
+                              onClick={() => onManage(ruleSet.id)}
+                              className="h-10 bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                            >
+                              <Pencil aria-hidden="true" />
+                              Quản lý và thêm tiêu chí
+                            </Button>
+                          ) : null}
+                          {canManage ? (
                             <Button
                               type="button"
                               variant="outline"
-                              onClick={() => setArchiveConfirm({ ruleSet })}
-                              className="h-10 border-[#475569]/30 text-[#334155] hover:bg-[#f1f5f9]"
+                              onClick={() => onReuse(ruleSet.id)}
+                              className="h-10 border-[#395ca5] text-[#002b6b] hover:bg-[#e9efff]"
                             >
-                              <Archive aria-hidden="true" />
-                              Lưu trữ bộ tiêu chí
+                              <Copy aria-hidden="true" />
+                              Bổ sung từ tiêu chí cũ
                             </Button>
-                            {canDelete ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                disabled={deleteMutation.isPending}
-                                onClick={() => setDeleteConfirm({ ruleSet })}
-                                className="h-10 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
-                              >
-                                <Trash2 aria-hidden="true" />
-                                Xóa vĩnh viễn
-                              </Button>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </article>
-                    );
-                  })}
-                </div>
-              </section>
-            ))}
-            {pagination && pagination.totalPages > 1 ? (
-              <nav
-                aria-label="Phân trang bộ tiêu chí"
-                className="flex flex-col gap-3 border-t border-[#c4c6d2]/60 pt-5 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <p className="text-sm text-[#5d5f68]">
-                  Trang {pagination.page}/{pagination.totalPages} · {pagination.total} bộ tiêu chí
-                </p>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!pagination.hasPreviousPage || ruleSetsQuery.isFetching}
-                    onClick={() => setPage((current) => Math.max(1, current - 1))}
-                    className="h-9 bg-white"
-                  >
-                    <ChevronLeft aria-hidden="true" className="size-4" />
-                    Trang trước
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!pagination.hasNextPage || ruleSetsQuery.isFetching}
-                    onClick={() => setPage((current) => current + 1)}
-                    className="h-9 bg-white"
-                  >
-                    Trang sau
-                    <ChevronRight aria-hidden="true" className="size-4" />
-                  </Button>
-                </div>
-              </nav>
-            ) : null}
-          </div>
-        ) : (
-          <section className="mt-6 flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-[#c4c6d2] bg-white p-6 text-center">
-            <BookOpenCheck
-              aria-hidden="true"
-              className="size-8 text-[#395ca5]"
-            />
-            <h2 className="mt-4 text-lg font-semibold">
-              {hasCriteriaCohort
-                ? activeTab === "ACTIVE"
-                  ? `Chưa có bộ tiêu chí cho K${criteriaCohort}`
-                  : `Chưa có bộ tiêu chí được lưu trữ cho K${criteriaCohort}`
-                : activeTab === "ACTIVE"
-                  ? "Chưa có bộ tiêu chí đang sử dụng"
-                  : "Chưa có bộ tiêu chí lưu trữ"}
-            </h2>
-            <p className="mt-2 text-sm text-[#434651]">
-              {activeTab === "ACTIVE"
-                ? hasCriteriaCohort
-                  ? "Hãy tạo bộ đầu tiên cho khóa này để bắt đầu thêm tiêu chí và quy tắc quy đổi."
-                  : "Hãy tạo bộ tiêu chí đầu tiên hoặc mở thư viện mẫu để tham khảo."
-                : "Hiện chưa có bộ tiêu chí nào của khóa này chuyển vào danh sách lưu trữ."}
-            </p>
-            {activeTab === "ACTIVE" && canCreate ? (
-              <Button
-                type="button"
-                onClick={() => onCreate()}
-                className="mt-5 h-10 bg-[#002b6b] text-white hover:bg-[#1a428a]"
-              >
-                <Plus aria-hidden="true" />
-                Tạo bộ tiêu chí mới
-              </Button>
-            ) : null}
-          </section>
-        )}
+                          ) : null}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setArchiveConfirm({ ruleSet })}
+                            className="h-10 border-[#475569]/30 text-[#334155] hover:bg-[#f1f5f9]"
+                          >
+                            <Archive aria-hidden="true" />
+                            Lưu trữ bộ tiêu chí
+                          </Button>
+                          {canDelete ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={deleteMutation.isPending}
+                              onClick={() => setDeleteConfirm({ ruleSet })}
+                              className="h-10 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
+                            >
+                              <Trash2 aria-hidden="true" />
+                              Xóa vĩnh viễn
+                            </Button>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+          {pagination && pagination.totalPages > 1 ? (
+            <nav
+              aria-label="Phân trang bộ tiêu chí"
+              className="flex flex-col gap-3 border-t border-[#c4c6d2]/60 pt-5 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <p className="text-sm text-[#5d5f68]">
+                Trang {pagination.page}/{pagination.totalPages} · {pagination.total} bộ tiêu chí
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!pagination.hasPreviousPage || ruleSetsQuery.isFetching}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  className="h-9 bg-white"
+                >
+                  <ChevronLeft aria-hidden="true" className="size-4" />
+                  Trang trước
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!pagination.hasNextPage || ruleSetsQuery.isFetching}
+                  onClick={() => setPage((current) => current + 1)}
+                  className="h-9 bg-white"
+                >
+                  Trang sau
+                  <ChevronRight aria-hidden="true" className="size-4" />
+                </Button>
+              </div>
+            </nav>
+          ) : null}
+        </div>
+      ) : (
+        <section className="mt-6 flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-[#c4c6d2] bg-white p-6 text-center">
+          <BookOpenCheck aria-hidden="true" className="size-8 text-[#395ca5]" />
+          <h2 className="mt-4 text-lg font-semibold">
+            {hasCriteriaCohort
+              ? activeTab === 'ACTIVE'
+                ? `Chưa có bộ tiêu chí cho K${criteriaCohort}`
+                : `Chưa có bộ tiêu chí được lưu trữ cho K${criteriaCohort}`
+              : activeTab === 'ACTIVE'
+                ? 'Chưa có bộ tiêu chí đang sử dụng'
+                : 'Chưa có bộ tiêu chí lưu trữ'}
+          </h2>
+          <p className="mt-2 text-sm text-[#434651]">
+            {activeTab === 'ACTIVE'
+              ? hasCriteriaCohort
+                ? 'Hãy tạo bộ đầu tiên cho khóa này để bắt đầu thêm tiêu chí và quy tắc quy đổi.'
+                : 'Hãy tạo bộ tiêu chí đầu tiên hoặc mở thư viện mẫu để tham khảo.'
+              : 'Hiện chưa có bộ tiêu chí nào của khóa này chuyển vào danh sách lưu trữ.'}
+          </p>
+          {activeTab === 'ACTIVE' && canCreate ? (
+            <Button
+              type="button"
+              onClick={() => onCreate()}
+              className="mt-5 h-10 bg-[#002b6b] text-white hover:bg-[#1a428a]"
+            >
+              <Plus aria-hidden="true" />
+              Tạo bộ tiêu chí mới
+            </Button>
+          ) : null}
+        </section>
+      )}
 
       {/* Template Library Section (shown in the main area when showSamples is true) */}
       {showSamples ? (
@@ -1006,8 +952,8 @@ export function EvaluationCriteriaManagerList({
               Bộ tiêu chí mẫu của hệ thống
             </h2>
             <p className="mt-1 text-sm text-[#434651]">
-              Các bộ tiêu chí mẫu được giữ nguyên để tham khảo điều kiện, minh
-              chứng và cách tính điểm.
+              Các bộ tiêu chí mẫu được giữ nguyên để tham khảo điều kiện, minh chứng và cách tính
+              điểm.
             </p>
           </div>
 
@@ -1021,16 +967,12 @@ export function EvaluationCriteriaManagerList({
                 ? systemTemplatesManagementQuery.isPending
                 : systemTemplatesQuery.isPending
             ) ? (
-            <CardGridSkeleton
-              className="mt-4"
-              count={1}
-              label="Đang tải bộ tiêu chí mẫu"
-            />
+            <CardGridSkeleton className="mt-4" count={1} label="Đang tải bộ tiêu chí mẫu" />
           ) : systemTemplates.length ? (
             <div className="mt-4 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
               {systemTemplates.map((template) => {
                 const status = getRuleSetCardStatus(template);
-                const isPublished = status === "PUBLISHED";
+                const isPublished = status === 'PUBLISHED';
                 return (
                   <article
                     key={template.id}
@@ -1047,17 +989,13 @@ export function EvaluationCriteriaManagerList({
                           className={`size-2 rounded-full ${ruleSetStatusDotColor(status)}`}
                           aria-hidden="true"
                         />
-                        {canManageSystemTemplates
-                          ? ruleSetStatusLabel(status)
-                          : "Mẫu hệ thống"}
+                        {canManageSystemTemplates ? ruleSetStatusLabel(status) : 'Mẫu hệ thống'}
                       </span>
                     </div>
                     <p className="mt-4 text-[11px] font-semibold tracking-[0.06em] text-[#747782] uppercase">
                       Phiên bản {template.latestVersion?.versionNumber ?? 1}
                     </p>
-                    <h3 className="mt-1 text-xl leading-6 font-bold">
-                      {template.name}
-                    </h3>
+                    <h3 className="mt-1 text-xl leading-6 font-bold">{template.name}</h3>
                     <p className="mt-2 text-[13px] leading-[18px] text-[#434651]">
                       {template.description}
                     </p>
@@ -1075,9 +1013,7 @@ export function EvaluationCriteriaManagerList({
                       className="mt-auto h-10 border-[#395ca5] bg-white text-[#002b6b] hover:bg-[#e9efff]"
                     >
                       <Eye aria-hidden="true" />
-                      {canManageSystemTemplates
-                        ? "Quản lý mẫu"
-                        : "Xem bộ tiêu chí mẫu"}
+                      {canManageSystemTemplates ? 'Quản lý mẫu' : 'Xem bộ tiêu chí mẫu'}
                     </Button>
                     {canManageSystemTemplates ? (
                       <div className="mt-2 grid grid-cols-2 gap-2">
@@ -1085,18 +1021,15 @@ export function EvaluationCriteriaManagerList({
                           type="button"
                           variant="outline"
                           onClick={() =>
-                            requestStatusChange(
-                              template,
-                              isPublished ? "INACTIVE" : "PUBLISHED",
-                            )
+                            requestStatusChange(template, isPublished ? 'INACTIVE' : 'PUBLISHED')
                           }
                           className={`h-9 ${
                             isPublished
-                              ? "border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
-                              : "border-[#0b6b3e]/45 text-[#0b6b3e] hover:bg-[#e4f4e8]"
+                              ? 'border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]'
+                              : 'border-[#0b6b3e]/45 text-[#0b6b3e] hover:bg-[#e4f4e8]'
                           }`}
                         >
-                          {isPublished ? "Dừng mẫu" : "Kích hoạt"}
+                          {isPublished ? 'Dừng mẫu' : 'Kích hoạt'}
                         </Button>
                         <Button
                           type="button"
@@ -1144,16 +1077,13 @@ export function EvaluationCriteriaManagerList({
                 <AlertTriangle aria-hidden="true" className="size-5" />
               </span>
               <div>
-                <h2
-                  id="rule-set-status-dialog-title"
-                  className="text-lg font-bold"
-                >
+                <h2 id="rule-set-status-dialog-title" className="text-lg font-bold">
                   Xác nhận thay đổi trạng thái
                 </h2>
                 <p className="mt-2 text-sm leading-5 text-[#434651]">
-                  {pendingStatusChange.nextStatus === "INACTIVE"
+                  {pendingStatusChange.nextStatus === 'INACTIVE'
                     ? `Dừng hoạt động “${pendingStatusChange.ruleSet.name}”? Bộ tiêu chí sẽ không được dùng cho cấu hình chương trình mới; các phiên bản nháp vẫn có thể chỉnh sửa.`
-                    : getRuleSetCardStatus(pendingStatusChange.ruleSet) === "DRAFT"
+                    : getRuleSetCardStatus(pendingStatusChange.ruleSet) === 'DRAFT'
                       ? `Kích hoạt “${pendingStatusChange.ruleSet.name}”? Bộ tiêu chí sẽ được công bố và có thể sử dụng cho cấu hình chương trình.`
                       : `Kích hoạt lại “${pendingStatusChange.ruleSet.name}”? Bộ tiêu chí sẽ trở lại trạng thái hoạt động và có thể được dùng cho cấu hình chương trình mới.`}
                 </p>
@@ -1163,28 +1093,24 @@ export function EvaluationCriteriaManagerList({
               <Button
                 type="button"
                 variant="outline"
-                disabled={
-                  deactivateMutation.isPending || activateMutation.isPending
-                }
+                disabled={deactivateMutation.isPending || activateMutation.isPending}
                 onClick={() => setPendingStatusChange(null)}
               >
                 Hủy
               </Button>
               <Button
                 type="button"
-                disabled={
-                  deactivateMutation.isPending || activateMutation.isPending
-                }
+                disabled={deactivateMutation.isPending || activateMutation.isPending}
                 onClick={() => void confirmStatusChange()}
                 className={
-                  pendingStatusChange.nextStatus === "INACTIVE"
-                    ? "bg-[#ba1a1a] text-white hover:bg-[#93000a]"
-                    : "bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                  pendingStatusChange.nextStatus === 'INACTIVE'
+                    ? 'bg-[#ba1a1a] text-white hover:bg-[#93000a]'
+                    : 'bg-[#002b6b] text-white hover:bg-[#1a428a]'
                 }
               >
                 {deactivateMutation.isPending || activateMutation.isPending
-                  ? "Đang cập nhật..."
-                  : "Xác nhận"}
+                  ? 'Đang cập nhật...'
+                  : 'Xác nhận'}
               </Button>
             </div>
           </section>
@@ -1204,15 +1130,12 @@ export function EvaluationCriteriaManagerList({
                 <Trash2 aria-hidden="true" className="size-5" />
               </span>
               <div>
-                <h2
-                  id="delete-rule-set-dialog-title"
-                  className="text-lg font-bold"
-                >
+                <h2 id="delete-rule-set-dialog-title" className="text-lg font-bold">
                   Xác nhận xóa vĩnh viễn
                 </h2>
                 <p className="mt-2 text-sm leading-5 text-[#434651]">
-                  Chỉ xóa vĩnh viễn bộ tiêu chí nháp chưa từng được sử dụng. Thao
-                  tác này không thể hoàn tác.
+                  Chỉ xóa vĩnh viễn bộ tiêu chí nháp chưa từng được sử dụng. Thao tác này không thể
+                  hoàn tác.
                 </p>
               </div>
             </div>
@@ -1231,7 +1154,7 @@ export function EvaluationCriteriaManagerList({
                 onClick={() => void handleConfirmDelete()}
                 className="bg-[#ba1a1a] text-white hover:bg-[#93000a]"
               >
-                {deleteMutation.isPending ? "Đang xóa..." : "Xóa vĩnh viễn"}
+                {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa vĩnh viễn'}
               </Button>
             </div>
           </section>
@@ -1251,53 +1174,40 @@ export function EvaluationCriteriaManagerList({
                 <AlertTriangle aria-hidden="true" className="size-5" />
               </span>
               <div className="flex-1">
-                <h2
-                  id="delete-blocked-dialog-title"
-                  className="text-lg font-bold text-[#191c1e]"
-                >
+                <h2 id="delete-blocked-dialog-title" className="text-lg font-bold text-[#191c1e]">
                   Không thể xóa vĩnh viễn
                 </h2>
                 <p className="mt-2 text-sm leading-5 text-[#434651]">
-                  Bộ tiêu chí đã có dữ liệu liên kết nên không thể xóa vĩnh viễn.
-                  Hãy lưu trữ để bảo toàn lịch sử.
+                  Bộ tiêu chí đã có dữ liệu liên kết nên không thể xóa vĩnh viễn. Hãy lưu trữ để bảo
+                  toàn lịch sử.
                 </p>
                 <div className="mt-3 rounded-lg bg-[#f7f9fc] p-3 text-xs text-[#434651]">
-                  <p className="font-semibold text-[#191c1e]">
-                    Dữ liệu liên kết được ghi nhận:
-                  </p>
-                  <ul className="mt-1.5 space-y-1 pl-4 list-disc text-[#5d5f68]">
+                  <p className="font-semibold text-[#191c1e]">Dữ liệu liên kết được ghi nhận:</p>
+                  <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#5d5f68]">
                     {deleteBlocked.blockers.nonDraftVersionCount > 0 ? (
                       <li>
-                        {deleteBlocked.blockers.nonDraftVersionCount} phiên bản
-                        đã công bố hoặc lưu trữ
+                        {deleteBlocked.blockers.nonDraftVersionCount} phiên bản đã công bố hoặc lưu
+                        trữ
                       </li>
                     ) : null}
                     {deleteBlocked.blockers.programVersionCount > 0 ? (
                       <li>
-                        {deleteBlocked.blockers.programVersionCount} chương
-                        trình đào tạo đang liên kết
+                        {deleteBlocked.blockers.programVersionCount} chương trình đào tạo đang liên
+                        kết
                       </li>
                     ) : null}
                     {deleteBlocked.blockers.evaluationCycleCount > 0 ? (
                       <li>
-                        {deleteBlocked.blockers.evaluationCycleCount} đợt xét
-                        chọn đang áp dụng
+                        {deleteBlocked.blockers.evaluationCycleCount} đợt xét chọn đang áp dụng
                       </li>
                     ) : null}
                     {deleteBlocked.blockers.applicationCount > 0 ? (
-                      <li>
-                        {deleteBlocked.blockers.applicationCount} hồ sơ sinh viên
-                        đã đăng ký
-                      </li>
+                      <li>{deleteBlocked.blockers.applicationCount} hồ sơ sinh viên đã đăng ký</li>
                     ) : null}
-                    {deleteBlocked.blockers.externalRuleSourceReferenceCount >
-                    0 ? (
+                    {deleteBlocked.blockers.externalRuleSourceReferenceCount > 0 ? (
                       <li>
-                        {
-                          deleteBlocked.blockers
-                            .externalRuleSourceReferenceCount
-                        }{" "}
-                        tiêu chí của bộ khác đang kế thừa quy tắc
+                        {deleteBlocked.blockers.externalRuleSourceReferenceCount} tiêu chí của bộ
+                        khác đang kế thừa quy tắc
                       </li>
                     ) : null}
                   </ul>
@@ -1305,11 +1215,7 @@ export function EvaluationCriteriaManagerList({
               </div>
             </div>
             <div className="mt-6 flex justify-end gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setDeleteBlocked(null)}
-              >
+              <Button type="button" variant="outline" onClick={() => setDeleteBlocked(null)}>
                 Quay lại
               </Button>
               <Button
@@ -1342,16 +1248,12 @@ export function EvaluationCriteriaManagerList({
                 <Archive aria-hidden="true" className="size-5" />
               </span>
               <div>
-                <h2
-                  id="archive-rule-set-dialog-title"
-                  className="text-lg font-bold"
-                >
+                <h2 id="archive-rule-set-dialog-title" className="text-lg font-bold">
                   Xác nhận lưu trữ bộ tiêu chí
                 </h2>
                 <p className="mt-2 text-sm leading-5 text-[#434651]">
-                  Lưu trữ bộ tiêu chí này? Bộ sẽ không thể được dùng cho cấu
-                  hình mới, nhưng dữ liệu và lịch sử liên quan vẫn được giữ
-                  nguyên.
+                  Lưu trữ bộ tiêu chí này? Bộ sẽ không thể được dùng cho cấu hình mới, nhưng dữ liệu
+                  và lịch sử liên quan vẫn được giữ nguyên.
                 </p>
               </div>
             </div>
@@ -1370,9 +1272,7 @@ export function EvaluationCriteriaManagerList({
                 onClick={() => void handleConfirmArchive()}
                 className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
               >
-                {archiveMutation.isPending
-                  ? "Đang lưu trữ..."
-                  : "Lưu trữ bộ tiêu chí"}
+                {archiveMutation.isPending ? 'Đang lưu trữ...' : 'Lưu trữ bộ tiêu chí'}
               </Button>
             </div>
           </section>
@@ -1389,15 +1289,11 @@ export function EvaluationCriteriaReadOnlyView({
   canCreate: boolean;
   onCreate: () => void;
 }) {
-  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(
-    null,
-  );
+  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
   const profilesQuery = useQuery(criteriaProfilesQueryOptions());
   const profiles = profilesQuery.data ?? [];
   const isLoading = profilesQuery.isPending;
-  const error = profilesQuery.error
-    ? getApiErrorMessage(profilesQuery.error)
-    : null;
+  const error = profilesQuery.error ? getApiErrorMessage(profilesQuery.error) : null;
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-16">
@@ -1411,9 +1307,8 @@ export function EvaluationCriteriaReadOnlyView({
               Bộ tiêu chí đánh giá
             </h1>
             <p className="mt-2 text-sm leading-5 text-[#434651]">
-              Xem các phiên bản tiêu chí đang được sử dụng, gồm điều kiện, cách
-              tính điểm, minh chứng và những nội dung nghiệp vụ còn chờ xác
-              nhận.
+              Xem các phiên bản tiêu chí đang được sử dụng, gồm điều kiện, cách tính điểm, minh
+              chứng và những nội dung nghiệp vụ còn chờ xác nhận.
             </p>
           </div>
           {canCreate ? (
@@ -1429,13 +1324,10 @@ export function EvaluationCriteriaReadOnlyView({
         </div>
 
         <aside className="mt-6 flex max-w-4xl gap-3 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4 text-[13px] leading-[18px] text-[#1a428a]">
-          <BookOpenCheck
-            aria-hidden="true"
-            className="mt-0.5 size-5 shrink-0"
-          />
+          <BookOpenCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <p>
-            Đây là dữ liệu chỉ đọc theo từng phiên bản. Nội dung được đánh dấu
-            “Còn mở” chưa phải là quy tắc đã được phê duyệt để áp dụng tự động.
+            Đây là dữ liệu chỉ đọc theo từng phiên bản. Nội dung được đánh dấu “Còn mở” chưa phải là
+            quy tắc đã được phê duyệt để áp dụng tự động.
           </p>
         </aside>
 
@@ -1468,7 +1360,7 @@ export function EvaluationCriteriaReadOnlyView({
             className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3"
           >
             {profiles.map((profile) => {
-              const isValid = profile.validationStatus === "VALID";
+              const isValid = profile.validationStatus === 'VALID';
 
               return (
                 <article
@@ -1481,20 +1373,15 @@ export function EvaluationCriteriaReadOnlyView({
                     </span>
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ${
-                        isValid
-                          ? "bg-[#e4f4e8] text-[#0b6b3e]"
-                          : "bg-[#fff3e0] text-[#735a00]"
+                        isValid ? 'bg-[#e4f4e8] text-[#0b6b3e]' : 'bg-[#fff3e0] text-[#735a00]'
                       }`}
                     >
                       {isValid ? (
                         <CircleCheck aria-hidden="true" className="size-3.5" />
                       ) : (
-                        <AlertTriangle
-                          aria-hidden="true"
-                          className="size-3.5"
-                        />
+                        <AlertTriangle aria-hidden="true" className="size-3.5" />
                       )}
-                      {isValid ? "Có thể áp dụng" : "Cần xác nhận"}
+                      {isValid ? 'Có thể áp dụng' : 'Cần xác nhận'}
                     </span>
                   </div>
 
@@ -1510,32 +1397,21 @@ export function EvaluationCriteriaReadOnlyView({
 
                   <dl className="mt-4 grid grid-cols-2 gap-3">
                     <div className="rounded-lg bg-[#f2f4f7] p-3">
-                      <dt className="text-[11px] text-[#747782]">
-                        Năm đại học
-                      </dt>
-                      <dd className="mt-1 text-sm font-semibold">
-                        {profile.universityYear}
-                      </dd>
+                      <dt className="text-[11px] text-[#747782]">Năm đại học</dt>
+                      <dd className="mt-1 text-sm font-semibold">{profile.universityYear}</dd>
                     </div>
                     <div className="rounded-lg bg-[#f2f4f7] p-3">
-                      <dt className="text-[11px] text-[#747782]">
-                        Số tiêu chí
-                      </dt>
-                      <dd className="mt-1 text-sm font-semibold">
-                        {profile.criterionCount}
-                      </dd>
+                      <dt className="text-[11px] text-[#747782]">Số tiêu chí</dt>
+                      <dd className="mt-1 text-sm font-semibold">{profile.criterionCount}</dd>
                     </div>
                   </dl>
 
                   <div className="mt-3 flex items-start gap-2 text-[12px] leading-4 text-[#735a00]">
-                    <FileQuestion
-                      aria-hidden="true"
-                      className="mt-0.5 size-4 shrink-0"
-                    />
+                    <FileQuestion aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                     <span>
                       {profile.unresolvedQuestionCount
                         ? `${profile.unresolvedQuestionCount} nội dung nghiệp vụ còn mở`
-                        : "Không còn nội dung nghiệp vụ mở"}
+                        : 'Không còn nội dung nghiệp vụ mở'}
                     </span>
                   </div>
 

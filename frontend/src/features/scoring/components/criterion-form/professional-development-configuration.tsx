@@ -1,9 +1,9 @@
 import type {
   CriterionInput,
   ProfessionalTrainingConfig,
-} from "@/features/scoring/types/scoring.types";
+} from '@/features/scoring/types/scoring.types';
 
-import { Field, NumberInput, WeightField } from "./criterion-form-fields";
+import { Field, NumberInput, WeightField } from './criterion-form-fields';
 
 export function emptyProfessionalTrainingConfig(): ProfessionalTrainingConfig {
   return {
@@ -19,33 +19,35 @@ export function emptyProfessionalTrainingConfig(): ProfessionalTrainingConfig {
 export function validateProfessionalTrainingConfig(
   config: ProfessionalTrainingConfig | undefined,
 ): string[] {
-  if (!config) {return ["Vui lòng cấu hình quy định bồi dưỡng chuyên môn."];}
+  if (!config) {
+    return ['Vui lòng cấu hình quy định bồi dưỡng chuyên môn.'];
+  }
 
   const issues: string[] = [];
   const hasAdditionalHours = Number.isFinite(config.additionalBonusDurationHours);
   const hasAdditionalBonus = Number.isFinite(config.additionalBonusScore);
 
   if (!config.allowOnline && !config.allowOffline) {
-    issues.push("Chọn ít nhất một hình thức khóa học được chấp nhận.");
+    issues.push('Chọn ít nhất một hình thức khóa học được chấp nhận.');
   }
   if (!Number.isFinite(config.minimumDurationHours) || config.minimumDurationHours < 0) {
-    issues.push("Số giờ tối thiểu phải là số không âm.");
+    issues.push('Số giờ tối thiểu phải là số không âm.');
   }
   if (!Number.isFinite(config.baseBonusScore) || config.baseBonusScore < 0) {
-    issues.push("Điểm thưởng phải là số không âm.");
+    issues.push('Điểm thưởng phải là số không âm.');
   }
   if (hasAdditionalHours !== hasAdditionalBonus) {
-    issues.push("Số giờ thưởng thêm và điểm thưởng thêm phải được nhập cùng nhau.");
+    issues.push('Số giờ thưởng thêm và điểm thưởng thêm phải được nhập cùng nhau.');
   }
   if (
     hasAdditionalHours &&
     Number.isFinite(config.minimumDurationHours) &&
     config.additionalBonusDurationHours! <= config.minimumDurationHours
   ) {
-    issues.push("Số giờ thưởng thêm phải lớn hơn số giờ tối thiểu.");
+    issues.push('Số giờ thưởng thêm phải lớn hơn số giờ tối thiểu.');
   }
   if (hasAdditionalBonus && config.additionalBonusScore! < 0) {
-    issues.push("Điểm thưởng thêm phải là số không âm.");
+    issues.push('Điểm thưởng thêm phải là số không âm.');
   }
   return issues;
 }
@@ -128,7 +130,12 @@ export function ProfessionalDevelopmentConfiguration({
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field
-          label={<>SỐ GIỜ THƯỞNG THÊM <span className="font-normal tracking-normal normal-case">(Tùy chọn)</span></>}
+          label={
+            <>
+              SỐ GIỜ THƯỞNG THÊM{' '}
+              <span className="font-normal tracking-normal normal-case">(Tùy chọn)</span>
+            </>
+          }
           explanation="Mốc thời lượng cao hơn để khóa học nhận thêm điểm thưởng."
           helper="Nhập cùng điểm thưởng thêm, hoặc để trống cả hai trường."
         >
@@ -139,7 +146,12 @@ export function ProfessionalDevelopmentConfiguration({
           />
         </Field>
         <Field
-          label={<>ĐIỂM THƯỞNG THÊM <span className="font-normal tracking-normal normal-case">(Tùy chọn)</span></>}
+          label={
+            <>
+              ĐIỂM THƯỞNG THÊM{' '}
+              <span className="font-normal tracking-normal normal-case">(Tùy chọn)</span>
+            </>
+          }
           explanation="Điểm được cộng thêm khi khóa học đạt mốc số giờ thưởng thêm."
           helper="Điểm này được cộng vào điểm thưởng cơ bản."
         >
@@ -187,16 +199,13 @@ function CourseFormatCheckbox({
   );
 }
 
-export function ProfessionalTrainingPreview({
-  config,
-}: {
-  config: ProfessionalTrainingConfig;
-}) {
-  const courseFormats = [config.allowOnline ? "online" : null, config.allowOffline ? "offline" : null]
-    .filter((format): format is string => Boolean(format));
+export function ProfessionalTrainingPreview({ config }: { config: ProfessionalTrainingConfig }) {
+  const courseFormats = [
+    config.allowOnline ? 'online' : null,
+    config.allowOffline ? 'offline' : null,
+  ].filter((format): format is string => Boolean(format));
   const hasBaseRule =
-    Number.isFinite(config.minimumDurationHours) &&
-    Number.isFinite(config.baseBonusScore);
+    Number.isFinite(config.minimumDurationHours) && Number.isFinite(config.baseBonusScore);
   const hasAdditionalRule =
     Number.isFinite(config.additionalBonusDurationHours) &&
     Number.isFinite(config.additionalBonusScore);
@@ -214,11 +223,13 @@ export function ProfessionalTrainingPreview({
       <h4 className="text-sm font-semibold text-[#002b6b]">Xem trước cách chấm</h4>
       <div className="mt-3 grid gap-2 text-[13px] leading-5 text-[#273142]">
         <p className="rounded-lg bg-white px-3 py-2">
-          Khóa học {courseFormats.length ? courseFormats.join(" hoặc ") : "được chọn"} từ {config.minimumDurationHours} giờ: nhận {config.baseBonusScore} điểm.
+          Khóa học {courseFormats.length ? courseFormats.join(' hoặc ') : 'được chọn'} từ{' '}
+          {config.minimumDurationHours} giờ: nhận {config.baseBonusScore} điểm.
         </p>
         {hasAdditionalRule ? (
           <p className="rounded-lg bg-white px-3 py-2">
-            Từ {config.additionalBonusDurationHours} giờ: cộng thêm {config.additionalBonusScore} điểm, tổng cộng {config.baseBonusScore + config.additionalBonusScore!} điểm.
+            Từ {config.additionalBonusDurationHours} giờ: cộng thêm {config.additionalBonusScore}{' '}
+            điểm, tổng cộng {config.baseBonusScore + config.additionalBonusScore!} điểm.
           </p>
         ) : null}
       </div>

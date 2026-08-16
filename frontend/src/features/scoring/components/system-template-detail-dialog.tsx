@@ -1,20 +1,23 @@
-"use client";
+'use client';
 
-import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, BookOpenCheck, RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useQuery } from '@tanstack/react-query';
+import { AlertTriangle, ArrowLeft, BookOpenCheck, RefreshCw } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
-import { Button } from "@/components/ui/button";
-import { DetailSkeleton } from "@/components/ui/skeleton";
-import { CriteriaSummaryStickyBar } from "@/features/scoring/components/criteria-summary-sticky-bar";
-import { CriterionConfigurationCard } from "@/features/scoring/components/evaluation-criterion-card";
-import { CriterionScoreExampleDialog } from "@/features/scoring/components/evaluation-criterion-score-example";
+import { Button } from '@/components/ui/button';
+import { DetailSkeleton } from '@/components/ui/skeleton';
+import { CriteriaSummaryStickyBar } from '@/features/scoring/components/criteria-summary-sticky-bar';
+import { CriterionConfigurationCard } from '@/features/scoring/components/evaluation-criterion-card';
+import { CriterionScoreExampleDialog } from '@/features/scoring/components/evaluation-criterion-score-example';
 import {
   criterionCatalogQueryOptions,
   systemTemplateCriteriaQueryOptions,
-} from "@/features/scoring/hooks/scoring.queries";
-import type { EvaluationCriterion, SystemScoringTemplate } from "@/features/scoring/types/scoring.types";
-import { getApiErrorMessage } from "@/lib/api-error";
+} from '@/features/scoring/hooks/scoring.queries';
+import type {
+  EvaluationCriterion,
+  SystemScoringTemplate,
+} from '@/features/scoring/types/scoring.types';
+import { getApiErrorMessage } from '@/lib/api-error';
 
 export function SystemTemplateCriteriaDetail({
   onBack,
@@ -82,8 +85,15 @@ export function SystemTemplateCriteriaDetail({
         ) : error ? (
           <div className="flex min-h-72 flex-col items-center justify-center text-center">
             <AlertTriangle aria-hidden="true" className="size-8 text-[#ba1a1a]" />
-            <p role="alert" className="mt-3 text-sm text-[#93000a]">{error}</p>
-            <Button type="button" variant="outline" onClick={() => void criteriaQuery.refetch()} className="mt-4">
+            <p role="alert" className="mt-3 text-sm text-[#93000a]">
+              {error}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void criteriaQuery.refetch()}
+              className="mt-4"
+            >
               <RefreshCw aria-hidden="true" /> Thử lại
             </Button>
           </div>
@@ -99,9 +109,7 @@ export function SystemTemplateCriteriaDetail({
                   key={criterion.id}
                   criterion={criterion}
                   categoryLabel={
-                    criterion.categoryCode
-                      ? criterionLabels.get(criterion.categoryCode)
-                      : undefined
+                    criterion.categoryCode ? criterionLabels.get(criterion.categoryCode) : undefined
                   }
                   criterionTypeLabel={
                     criterion.criterionTypeCode
@@ -125,10 +133,7 @@ export function SystemTemplateCriteriaDetail({
       </div>
 
       {previewing ? (
-        <CriterionScoreExampleDialog
-          criterion={previewing}
-          onClose={() => setPreviewing(null)}
-        />
+        <CriterionScoreExampleDialog criterion={previewing} onClose={() => setPreviewing(null)} />
       ) : null}
     </section>
   );

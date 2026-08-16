@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   ClipboardList,
@@ -9,12 +9,12 @@ import {
   type LucideIcon,
   Medal,
   Settings,
-} from "lucide-react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+} from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
-import { canAccessDashboardPath } from "@/features/auth/authorization";
-import type { RoleCode } from "@/features/auth/types/auth.types";
+import { canAccessDashboardPath } from '@/features/auth/authorization';
+import type { RoleCode } from '@/features/auth/types/auth.types';
 
 interface NavigationItem {
   href: string;
@@ -29,48 +29,42 @@ interface DashboardSidebarProps {
 }
 
 const navigationItems: NavigationItem[] = [
-  { href: "/dashboard", icon: House, label: "Tổng quan hệ thống" },
-  { href: "/dashboard/programs", icon: LayoutGrid, label: "Chương trình" },
+  { href: '/dashboard', icon: House, label: 'Tổng quan hệ thống' },
+  { href: '/dashboard/programs', icon: LayoutGrid, label: 'Chương trình' },
   {
-    href: "/dashboard/evaluation-criteria",
+    href: '/dashboard/evaluation-criteria',
     icon: ClipboardList,
-    label: "Tiêu chí đánh giá",
+    label: 'Tiêu chí đánh giá',
   },
-  { href: "/dashboard/applications", icon: FolderKanban, label: "Hồ sơ" },
-  { href: "/dashboard/achievements", icon: Medal, label: "Thành tích" },
+  { href: '/dashboard/applications', icon: FolderKanban, label: 'Hồ sơ' },
+  { href: '/dashboard/achievements', icon: Medal, label: 'Thành tích' },
 ];
 
 function isActivePath(pathname: string, href: string) {
-  return href === "/dashboard" ? pathname === href : pathname.startsWith(href);
+  return href === '/dashboard' ? pathname === href : pathname.startsWith(href);
 }
 
-function NavigationLink({
-  item,
-  mobile = false,
-}: {
-  item: NavigationItem;
-  mobile?: boolean;
-}) {
+function NavigationLink({ item, mobile = false }: { item: NavigationItem; mobile?: boolean }) {
   const pathname = usePathname();
   const isActive = isActivePath(pathname, item.href);
   const Icon = item.icon;
   const className = mobile
     ? `grid size-10 place-items-center rounded-lg outline-none transition-colors focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 ${
         isActive
-          ? "bg-[#d9e2ff] text-[#002b6b]"
-          : "text-[#728287] hover:bg-[#e0e3e6] hover:text-[#002b6b]"
+          ? 'bg-[#d9e2ff] text-[#002b6b]'
+          : 'text-[#728287] hover:bg-[#e0e3e6] hover:text-[#002b6b]'
       }`
     : `grid size-10 place-items-center rounded-lg outline-none transition-colors focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 ${
         isActive
-          ? "bg-[#1a428a] text-white"
-          : "text-[#728287] hover:bg-[#e0e3e6] hover:text-[#002b6b]"
+          ? 'bg-[#1a428a] text-white'
+          : 'text-[#728287] hover:bg-[#e0e3e6] hover:text-[#002b6b]'
       }`;
 
   return (
     <Link
       href={item.href}
       title={item.label}
-      aria-current={isActive ? "page" : undefined}
+      aria-current={isActive ? 'page' : undefined}
       className={className}
     >
       <Icon aria-hidden="true" className="size-5" />
@@ -79,11 +73,7 @@ function NavigationLink({
   );
 }
 
-export function DashboardSidebar({
-  isLoggingOut,
-  onLogout,
-  roleCodes,
-}: DashboardSidebarProps) {
+export function DashboardSidebar({ isLoggingOut, onLogout, roleCodes }: DashboardSidebarProps) {
   const permittedNavigationItems = navigationItems.filter((item) =>
     canAccessDashboardPath(roleCodes, item.href),
   );
@@ -91,10 +81,7 @@ export function DashboardSidebar({
   return (
     <>
       <aside className="fixed top-16 bottom-0 left-0 z-30 hidden w-16 border-r border-[#c4c6d2]/70 bg-[#f2f4f7] lg:flex lg:flex-col lg:items-center lg:justify-between lg:py-6">
-        <nav
-          aria-label="Điều hướng chính"
-          className="flex flex-col items-center gap-4"
-        >
+        <nav aria-label="Điều hướng chính" className="flex flex-col items-center gap-4">
           {permittedNavigationItems.map((item) => (
             <NavigationLink key={item.href} item={item} />
           ))}

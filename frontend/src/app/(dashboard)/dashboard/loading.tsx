@@ -1,4 +1,4 @@
-import { CardGridSkeleton, TableSkeleton } from "@/components/ui/skeleton";
+import { CardGridSkeleton, TableSkeleton } from '@/components/ui/skeleton';
 
 export default function DashboardRouteLoading() {
   return (

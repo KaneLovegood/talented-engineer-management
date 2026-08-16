@@ -1,12 +1,12 @@
 export const ROLE_CODES = [
-  "STUDENT",
-  "SCHOOL_LEADERSHIP",
-  "ACADEMIC_AFFAIRS_REPRESENTATIVE",
-  "KSTN_PROGRAM_COORDINATOR",
-  "MAJOR_HEAD",
-  "FACULTY_LEADERSHIP_REPRESENTATIVE",
-  "FACULTY_ADMINISTRATOR",
-  "SYSTEM_ADMINISTRATOR",
+  'STUDENT',
+  'SCHOOL_LEADERSHIP',
+  'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+  'KSTN_PROGRAM_COORDINATOR',
+  'MAJOR_HEAD',
+  'FACULTY_LEADERSHIP_REPRESENTATIVE',
+  'FACULTY_ADMINISTRATOR',
+  'SYSTEM_ADMINISTRATOR',
 ] as const;
 
 export type RoleCode = (typeof ROLE_CODES)[number];
@@ -33,35 +33,25 @@ export interface AuthResponse {
 }
 
 export function isRoleCode(value: unknown): value is RoleCode {
-  return typeof value === "string" && ROLE_CODES.some((role) => role === value);
+  return typeof value === 'string' && ROLE_CODES.some((role) => role === value);
 }
 
 export function assertAuthUser(value: unknown): asserts value is AuthUser {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("Invalid authenticated user response.");
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Invalid authenticated user response.');
   }
 
   const user = value as Partial<Record<keyof AuthUser, unknown>>;
-  const hasValidIdentity = typeof user.id === "string" && user.id.trim().length > 0;
+  const hasValidIdentity = typeof user.id === 'string' && user.id.trim().length > 0;
   const hasExactlyOneDatabaseRole =
-    Array.isArray(user.roleCodes) &&
-    user.roleCodes.length === 1 &&
-    isRoleCode(user.roleCodes[0]);
-  const hasValidStrings = [
-    user.email,
-    user.institutionalCode,
-    user.name,
-  ].every((field) => typeof field === "string");
-  const hasValidScopes = [
-    user.facultyCodes,
-    user.majorCodes,
-    user.programCodes,
-  ].every(
-    (scope) =>
-      Array.isArray(scope) && scope.every((code) => typeof code === "string"),
+    Array.isArray(user.roleCodes) && user.roleCodes.length === 1 && isRoleCode(user.roleCodes[0]);
+  const hasValidStrings = [user.email, user.institutionalCode, user.name].every(
+    (field) => typeof field === 'string',
   );
-  const hasValidCreatedAt =
-    user.createdAt === null || typeof user.createdAt === "string";
+  const hasValidScopes = [user.facultyCodes, user.majorCodes, user.programCodes].every(
+    (scope) => Array.isArray(scope) && scope.every((code) => typeof code === 'string'),
+  );
+  const hasValidCreatedAt = user.createdAt === null || typeof user.createdAt === 'string';
 
   if (
     !hasValidIdentity ||
@@ -70,6 +60,6 @@ export function assertAuthUser(value: unknown): asserts value is AuthUser {
     !hasValidScopes ||
     !hasValidCreatedAt
   ) {
-    throw new Error("Authenticated user identity or role is invalid.");
+    throw new Error('Authenticated user identity or role is invalid.');
   }
 }

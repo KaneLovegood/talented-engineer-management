@@ -1,44 +1,37 @@
-"use client";
+'use client';
 
-import {
-  Award,
-  Calculator,
-  MoreHorizontal,
-  ShieldAlert,
-  Sparkles,
-  X,
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Award, Calculator, MoreHorizontal, ShieldAlert, Sparkles, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { EvaluationCriterion } from "@/features/scoring/types/scoring.types";
+import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 
 function getCriterionMinScore(item: EvaluationCriterion): number {
   const scores: number[] = [];
 
   if (Array.isArray(item.rules) && item.rules.length > 0) {
     item.rules.forEach((rule) => {
-      if (typeof rule.convertedScore === "number" && !Number.isNaN(rule.convertedScore)) {
+      if (typeof rule.convertedScore === 'number' && !Number.isNaN(rule.convertedScore)) {
         scores.push(rule.convertedScore);
       }
     });
   }
 
-  if (item.gpaConfig && typeof item.gpaConfig.baseScore === "number") {
+  if (item.gpaConfig && typeof item.gpaConfig.baseScore === 'number') {
     scores.push(item.gpaConfig.baseScore);
   }
 
-  if (item.creditConfig && typeof item.creditConfig.baseBonusScore === "number") {
+  if (item.creditConfig && typeof item.creditConfig.baseBonusScore === 'number') {
     scores.push(item.creditConfig.baseBonusScore);
   }
 
   if (
     item.professionalTrainingConfig &&
-    typeof item.professionalTrainingConfig.baseBonusScore === "number"
+    typeof item.professionalTrainingConfig.baseBonusScore === 'number'
   ) {
     scores.push(item.professionalTrainingConfig.baseBonusScore);
   }
 
-  if (typeof item.fallbackScore === "number" && item.fallbackScore > 0) {
+  if (typeof item.fallbackScore === 'number' && item.fallbackScore > 0) {
     scores.push(item.fallbackScore);
   }
 
@@ -90,7 +83,7 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
   }, [criteria]);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && !bubblePos) {
+    if (typeof window !== 'undefined' && !bubblePos) {
       setBubblePos({
         x: window.innerWidth - 80,
         y: window.innerHeight - 140,
@@ -101,8 +94,8 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
   const startDrag = (clientX: number, clientY: number) => {
     setIsDragging(false);
     dragRef.current = {
-      initialX: bubblePos?.x ?? (window.innerWidth - 80),
-      initialY: bubblePos?.y ?? (window.innerHeight - 140),
+      initialX: bubblePos?.x ?? window.innerWidth - 80,
+      initialY: bubblePos?.y ?? window.innerHeight - 140,
       startX: clientX,
       startY: clientY,
     };
@@ -127,12 +120,12 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
     };
 
     const handleMouseUp = () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
     };
 
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -154,7 +147,7 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
   };
 
   const popoverStyle = useMemo(() => {
-    if (!bubblePos || typeof window === "undefined") {
+    if (!bubblePos || typeof window === 'undefined') {
       return {};
     }
 
@@ -189,13 +182,13 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
       top = Math.max(16, bubblePos.y);
     }
 
-    const transformOrigin = `${isBottomHalf ? "bottom" : "top"} ${isRightHalf ? "right" : "left"}`;
+    const transformOrigin = `${isBottomHalf ? 'bottom' : 'top'} ${isRightHalf ? 'right' : 'left'}`;
 
     return {
       bottom: bottom !== undefined ? `${bottom}px` : undefined,
       left: left !== undefined ? `${left}px` : undefined,
-      maxHeight: "calc(100vh - 40px)",
-      position: "fixed" as const,
+      maxHeight: 'calc(100vh - 40px)',
+      position: 'fixed' as const,
       right: right !== undefined ? `${right}px` : undefined,
       top: top !== undefined ? `${top}px` : undefined,
       transformOrigin,
@@ -216,12 +209,12 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
             left: `${bubblePos.x}px`,
             top: `${bubblePos.y}px`,
           }}
-          className="fixed z-50 select-none cursor-grab active:cursor-grabbing"
+          className="fixed z-50 cursor-grab select-none active:cursor-grabbing"
           onMouseDown={handleMouseDown}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
         >
-          <div className="relative group">
+          <div className="group relative">
             <button
               type="button"
               onClick={handleBubbleClick}
@@ -238,7 +231,7 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
             </button>
 
             {/* Hover Tooltip */}
-            <div className="pointer-events-none absolute bottom-full right-0 mb-2 hidden w-max rounded-md bg-[#191c1e] px-2.5 py-1 text-[11px] font-medium text-white shadow-md group-hover:block">
+            <div className="pointer-events-none absolute right-0 bottom-full mb-2 hidden w-max rounded-md bg-[#191c1e] px-2.5 py-1 text-[11px] font-medium text-white shadow-md group-hover:block">
               Nhấp xem Tóm tắt / Kéo di chuyển
             </div>
           </div>
@@ -248,7 +241,7 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
       {/* Backdrop overlay when modal/popover is open */}
       {isModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/25 backdrop-blur-xs animate-in fade-in duration-200"
+          className="animate-in fade-in fixed inset-0 z-50 bg-black/25 backdrop-blur-xs duration-200"
           onClick={() => setIsModalOpen(false)}
         />
       )}
@@ -259,7 +252,7 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
           role="dialog"
           aria-modal="true"
           style={popoverStyle}
-          className="z-50 overflow-y-auto rounded-2xl border border-[#002b6b]/20 bg-white/95 p-5 shadow-[0_20px_50px_rgba(0,43,107,0.25)] backdrop-blur-md animate-in zoom-in-75 fade-in duration-200 ease-out"
+          className="animate-in zoom-in-75 fade-in z-50 overflow-y-auto rounded-2xl border border-[#002b6b]/20 bg-white/95 p-5 shadow-[0_20px_50px_rgba(0,43,107,0.25)] backdrop-blur-md duration-200 ease-out"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-start justify-between border-b border-[#e0e3e6] pb-3.5">
@@ -268,9 +261,7 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
                 <Sparkles aria-hidden="true" className="size-5" />
               </span>
               <div>
-                <h3 className="text-base font-bold text-[#002b6b]">
-                  Tóm tắt thông số tiêu chí
-                </h3>
+                <h3 className="text-base font-bold text-[#002b6b]">Tóm tắt thông số tiêu chí</h3>
                 <p className="text-[11px] text-[#5d5f68]">
                   Tổng hợp {stats.totalCriteria} tiêu chí ({stats.totalRulesCount} quy tắc)
                 </p>
@@ -293,16 +284,12 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
                   <Award aria-hidden="true" className="size-5" />
                 </span>
                 <div>
-                  <h4 className="text-xs font-semibold uppercase text-[#395ca5]">
-                    Điểm tối đa
-                  </h4>
+                  <h4 className="text-xs font-semibold text-[#395ca5] uppercase">Điểm tối đa</h4>
                   <p className="text-[11px] text-[#5d5f68]">Tổng tối đa từ các tiêu chí</p>
                 </div>
               </div>
               <div className="text-right">
-                <span className="text-2xl font-black text-[#002b6b]">
-                  {stats.maxTotalScore}
-                </span>
+                <span className="text-2xl font-black text-[#002b6b]">{stats.maxTotalScore}</span>
                 <span className="ml-1 text-xs font-semibold text-[#395ca5]">điểm</span>
               </div>
             </div>
@@ -314,16 +301,14 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
                   <Calculator aria-hidden="true" className="size-5" />
                 </span>
                 <div>
-                  <h4 className="text-xs font-semibold uppercase text-[#0b6b3e]">
+                  <h4 className="text-xs font-semibold text-[#0b6b3e] uppercase">
                     Điểm tối thiểu đạt được
                   </h4>
                   <p className="text-[11px] text-[#5d5f68]">Mức ít nhất của 1 tiêu chí đạt chuẩn</p>
                 </div>
               </div>
               <div className="text-right">
-                <span className="text-2xl font-black text-[#0b6b3e]">
-                  {stats.minTotalScore}
-                </span>
+                <span className="text-2xl font-black text-[#0b6b3e]">{stats.minTotalScore}</span>
                 <span className="ml-1 text-xs font-semibold text-[#0b6b3e]">điểm</span>
               </div>
             </div>
@@ -336,7 +321,7 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
                     <ShieldAlert aria-hidden="true" className="size-5" />
                   </span>
                   <div>
-                    <h4 className="text-xs font-semibold uppercase text-[#93000a]">
+                    <h4 className="text-xs font-semibold text-[#93000a] uppercase">
                       Tiêu chí bắt buộc ({stats.mandatoryCount})
                     </h4>
                     <p className="text-[11px] text-[#93000a]">Loại nếu không đạt chuẩn tối thiểu</p>
@@ -344,7 +329,7 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
                 </div>
               </div>
               {stats.mandatoryList.length > 0 && (
-                <ul className="mt-2.5 max-h-36 overflow-y-auto divide-y divide-[#ba1a1a]/15 rounded-lg border border-[#ba1a1a]/20 bg-white/80 text-xs text-[#191c1e]">
+                <ul className="mt-2.5 max-h-36 divide-y divide-[#ba1a1a]/15 overflow-y-auto rounded-lg border border-[#ba1a1a]/20 bg-white/80 text-xs text-[#191c1e]">
                   {stats.mandatoryList.map((name, idx) => (
                     <li key={idx} className="flex items-center gap-2 px-3 py-1.5 font-medium">
                       <span className="size-1.5 shrink-0 rounded-full bg-[#ba1a1a]" />

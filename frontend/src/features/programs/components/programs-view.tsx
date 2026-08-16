@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   BookOpenCheck,
@@ -8,39 +8,36 @@ import {
   GraduationCap,
   Plus,
   Search,
-} from "lucide-react";
-import Link from "next/link";
-import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
-import { useMemo } from "react";
+} from 'lucide-react';
+import Link from 'next/link';
+import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
+import { useMemo } from 'react';
 
-import { Button } from "@/components/ui/button";
-import { TableSkeleton } from "@/components/ui/skeleton";
-import { useAuthSession } from "@/features/auth/components/auth-session-provider";
+import { Button } from '@/components/ui/button';
+import { TableSkeleton } from '@/components/ui/skeleton';
+import { useAuthSession } from '@/features/auth/components/auth-session-provider';
 import {
   programCreationOptionsQueryOptions,
   programsQueryOptions,
-} from "@/features/programs/hooks/programs.queries";
-import type {
-  ProgramStatus,
-  ProgramSummary,
-} from "@/features/programs/types/programs.types";
-import { getApiErrorMessage } from "@/lib/api-error";
+} from '@/features/programs/hooks/programs.queries';
+import type { ProgramStatus, ProgramSummary } from '@/features/programs/types/programs.types';
+import { getApiErrorMessage } from '@/lib/api-error';
 
 const statusLabels: Record<ProgramStatus, string> = {
-  ACTIVE: "Đang hoạt động",
-  DRAFT: "Bản nháp",
-  INACTIVE: "Ngừng hoạt động",
+  ACTIVE: 'Đang hoạt động',
+  DRAFT: 'Bản nháp',
+  INACTIVE: 'Ngừng hoạt động',
 };
 
-const programFilterStatuses = ["ALL", "DRAFT", "ACTIVE", "INACTIVE"] as const;
+const programFilterStatuses = ['ALL', 'DRAFT', 'ACTIVE', 'INACTIVE'] as const;
 
 function StatusBadge({ status }: { status: ProgramStatus }) {
   const className =
-    status === "ACTIVE"
-      ? "bg-[#e4f4e8] text-[#0b6b3e]"
-      : status === "DRAFT"
-        ? "bg-[#fff3e0] text-[#735a00]"
-        : "bg-[#e0e3e6] text-[#434651]";
+    status === 'ACTIVE'
+      ? 'bg-[#e4f4e8] text-[#0b6b3e]'
+      : status === 'DRAFT'
+        ? 'bg-[#fff3e0] text-[#735a00]'
+        : 'bg-[#e0e3e6] text-[#434651]';
 
   return (
     <span className={`inline-flex rounded-full px-2 py-1 text-[11px] font-semibold ${className}`}>
@@ -51,36 +48,30 @@ function StatusBadge({ status }: { status: ProgramStatus }) {
 
 export function ProgramsView() {
   const { user } = useAuthSession();
-  const isSystemAdministrator = user.roleCodes.includes("SYSTEM_ADMINISTRATOR");
-  const userDefaultFacultyCode = user.facultyCodes?.[0] || "FIT";
+  const isSystemAdministrator = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+  const userDefaultFacultyCode = user.facultyCodes?.[0] || 'FIT';
 
   const [{ faculty, q: query, status }, setFilters] = useQueryStates({
-    faculty: parseAsString.withDefault("ALL"),
-    q: parseAsString.withDefault(""),
-    status: parseAsStringLiteral(programFilterStatuses).withDefault("ALL"),
+    faculty: parseAsString.withDefault('ALL'),
+    q: parseAsString.withDefault(''),
+    status: parseAsStringLiteral(programFilterStatuses).withDefault('ALL'),
   });
 
-  const effectiveFacultyFilter = isSystemAdministrator
-    ? faculty
-    : userDefaultFacultyCode;
+  const effectiveFacultyFilter = isSystemAdministrator ? faculty : userDefaultFacultyCode;
 
   const creationOptionsQuery = useQuery({
     ...programCreationOptionsQueryOptions(),
     enabled:
       isSystemAdministrator ||
-      user.roleCodes.some((role) =>
-        ["MAJOR_HEAD", "FACULTY_ADMINISTRATOR"].includes(role),
-      ),
+      user.roleCodes.some((role) => ['MAJOR_HEAD', 'FACULTY_ADMINISTRATOR'].includes(role)),
   });
 
   const programsQuery = useQuery(programsQueryOptions());
   const programs: ProgramSummary[] = programsQuery.data ?? [];
-  const error = programsQuery.error
-    ? getApiErrorMessage(programsQuery.error)
-    : null;
+  const error = programsQuery.error ? getApiErrorMessage(programsQuery.error) : null;
   const isLoading = programsQuery.isPending;
   const canCreate = user.roleCodes.some((role) =>
-    ["MAJOR_HEAD", "SYSTEM_ADMINISTRATOR"].includes(role),
+    ['MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR'].includes(role),
   );
 
   const facultiesOptions = useMemo(() => {
@@ -100,25 +91,21 @@ export function ProgramsView() {
 
     return Array.from(map.entries())
       .map(([code, name]) => ({ code, name }))
-      .toSorted((first, second) => first.name.localeCompare(second.name, "vi"));
+      .toSorted((first, second) => first.name.localeCompare(second.name, 'vi'));
   }, [creationOptionsQuery.data?.faculties, programs]);
 
   const visiblePrograms = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase("vi");
+    const normalizedQuery = query.trim().toLocaleLowerCase('vi');
 
     return programs.filter((program) => {
       const matchesFaculty =
-        effectiveFacultyFilter === "ALL" ||
-        program.facultyCode === effectiveFacultyFilter;
-      const matchesStatus = status === "ALL" || program.status === status;
+        effectiveFacultyFilter === 'ALL' || program.facultyCode === effectiveFacultyFilter;
+      const matchesStatus = status === 'ALL' || program.status === status;
       const matchesQuery =
         !normalizedQuery ||
-        [
-          program.code,
-          program.name,
-          program.majorName,
-          program.facultyName,
-        ].some((value) => value.toLocaleLowerCase("vi").includes(normalizedQuery));
+        [program.code, program.name, program.majorName, program.facultyName].some((value) =>
+          value.toLocaleLowerCase('vi').includes(normalizedQuery),
+        );
       return matchesFaculty && matchesStatus && matchesQuery;
     });
   }, [effectiveFacultyFilter, programs, query, status]);
@@ -176,18 +163,16 @@ export function ProgramsView() {
               disabled={!isSystemAdministrator}
               title={
                 !isSystemAdministrator
-                  ? "Chủ nhiệm ngành và các vai trò khác cố định theo khoa của mình"
-                  : "Chọn khoa hoặc viện để lọc"
+                  ? 'Chủ nhiệm ngành và các vai trò khác cố định theo khoa của mình'
+                  : 'Chọn khoa hoặc viện để lọc'
               }
               className={`h-10 w-full rounded-lg border border-[#c4c6d2] px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 ${
                 !isSystemAdministrator
-                  ? "cursor-not-allowed bg-[#f2f4f7] text-[#5d5f68]"
-                  : "bg-[#f7f9fc]"
+                  ? 'cursor-not-allowed bg-[#f2f4f7] text-[#5d5f68]'
+                  : 'bg-[#f7f9fc]'
               }`}
             >
-              {isSystemAdministrator ? (
-                <option value="ALL">Tất cả khoa / viện</option>
-              ) : null}
+              {isSystemAdministrator ? <option value="ALL">Tất cả khoa / viện</option> : null}
               {facultiesOptions.map((fac) => (
                 <option key={fac.code} value={fac.code}>
                   {fac.name}
@@ -261,13 +246,11 @@ export function ProgramsView() {
                       </td>
                       <td className="px-5 py-4">
                         <p className="text-sm font-medium">{program.majorName}</p>
-                        <p className="mt-1 text-[12px] text-[#747782]">
-                          {program.facultyName}
-                        </p>
+                        <p className="mt-1 text-[12px] text-[#747782]">{program.facultyName}</p>
                       </td>
-                      <td className="px-5 py-4 text-sm">{program.cohortYear ?? "—"}</td>
+                      <td className="px-5 py-4 text-sm">{program.cohortYear ?? '—'}</td>
                       <td className="px-5 py-4 text-sm">
-                        {program.totalKstnYears ? `${program.totalKstnYears} năm` : "—"}
+                        {program.totalKstnYears ? `${program.totalKstnYears} năm` : '—'}
                       </td>
                       <td className="px-5 py-4 text-sm font-semibold">
                         {program.scoringRuleSetCount}
@@ -298,30 +281,17 @@ export function ProgramsView() {
                   </p>
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="rounded-lg bg-[#f2f4f7] p-2">
-                      <CalendarDays
-                        aria-hidden="true"
-                        className="mx-auto size-4 text-[#747782]"
-                      />
+                      <CalendarDays aria-hidden="true" className="mx-auto size-4 text-[#747782]" />
+                      <p className="mt-1 text-[12px] font-semibold">{program.cohortYear ?? '—'}</p>
+                    </div>
+                    <div className="rounded-lg bg-[#f2f4f7] p-2">
+                      <GraduationCap aria-hidden="true" className="mx-auto size-4 text-[#747782]" />
                       <p className="mt-1 text-[12px] font-semibold">
-                        {program.cohortYear ?? "—"}
+                        {program.totalKstnYears ? `${program.totalKstnYears} năm` : '—'}
                       </p>
                     </div>
                     <div className="rounded-lg bg-[#f2f4f7] p-2">
-                      <GraduationCap
-                        aria-hidden="true"
-                        className="mx-auto size-4 text-[#747782]"
-                      />
-                      <p className="mt-1 text-[12px] font-semibold">
-                        {program.totalKstnYears
-                          ? `${program.totalKstnYears} năm`
-                          : "—"}
-                      </p>
-                    </div>
-                    <div className="rounded-lg bg-[#f2f4f7] p-2">
-                      <BookOpenCheck
-                        aria-hidden="true"
-                        className="mx-auto size-4 text-[#747782]"
-                      />
+                      <BookOpenCheck aria-hidden="true" className="mx-auto size-4 text-[#747782]" />
                       <p className="mt-1 text-[12px] font-semibold">
                         {program.scoringRuleSetCount} bộ
                       </p>
@@ -337,12 +307,12 @@ export function ProgramsView() {
               <GraduationCap aria-hidden="true" className="size-6" />
             </span>
             <h2 className="mt-4 font-[family-name:var(--font-hanken)] text-lg font-semibold">
-              {programs.length ? "Không có chương trình phù hợp" : "Chưa có chương trình"}
+              {programs.length ? 'Không có chương trình phù hợp' : 'Chưa có chương trình'}
             </h2>
             <p className="mt-2 max-w-md text-sm leading-5 text-[#434651]">
               {programs.length
-                ? "Thử thay đổi từ khóa hoặc bộ lọc trạng thái."
-                : "Thêm chương trình đầu tiên và gắn phiên bản bộ tiêu chí áp dụng."}
+                ? 'Thử thay đổi từ khóa hoặc bộ lọc trạng thái.'
+                : 'Thêm chương trình đầu tiên và gắn phiên bản bộ tiêu chí áp dụng.'}
             </p>
             {canCreate && programs.length === 0 ? (
               <Button

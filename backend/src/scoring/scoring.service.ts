@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -8,59 +7,60 @@ import {
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Types, type ClientSession, type Connection, type Model } from 'mongoose';
+import { createHash } from 'node:crypto';
 import { v7 as uuidv7 } from 'uuid';
 
+import {
+  ApplicationEntity,
+  type ApplicationDocument,
+} from '../achievements/schemas/application.schema';
+import {
+  EvaluationCycleEntity,
+  type EvaluationCycleDocument,
+} from '../achievements/schemas/evaluation-cycle.schema';
 import type { AuthUser } from '../auth/auth.types';
-import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
 import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
-import { CriterionDto } from './dto/criterion.dto';
-import { CreateRuleSetDto } from './dto/create-rule-set.dto';
-import type {
-  CriterionCatalogResponse,
-  EvaluationCriterionResponse,
-  RuleSetVersionResponse,
-  ScoringRuleSetListResponse,
-  ScoringRuleResponse,
-  ScoringRuleSetResponse,
-  SystemScoringTemplateResponse,
-} from './scoring.types';
-import {
-  CRITERION_CATALOG,
-  findCriterionType,
-  type CriterionTypeDefinition,
-} from './criterion-catalog';
-import { ScoringValidatorService } from './scoring-validator.service';
-import {
-  EvaluationCriterionEntity,
-  type EvaluationCriterionDocument,
-} from './schemas/evaluation-criterion.schema';
-import {
-  ScoringRuleSetEntity,
-  PublicationScope,
-  type ScoringRuleSetDocument,
-} from './schemas/scoring-rule-set.schema';
-import {
-  ScoringRuleSetVersionEntity,
-  type ScoringRuleSetVersionDocument,
-} from './schemas/scoring-rule-set-version.schema';
-import { ScoringRuleEntity, type ScoringRuleDocument } from './schemas/scoring-rule.schema';
+import { FacultyEntity, type FacultyDocument } from '../programs/schemas/faculty.schema';
+import { MajorEntity, type MajorDocument } from '../programs/schemas/major.schema';
 import {
   ProgramVersionEntity,
   type ProgramVersionDocument,
 } from '../programs/schemas/program-version.schema';
 import { ProgramEntity, type ProgramDocument } from '../programs/schemas/program.schema';
-import { FacultyEntity, type FacultyDocument } from '../programs/schemas/faculty.schema';
-import { MajorEntity, type MajorDocument } from '../programs/schemas/major.schema';
 import {
-  EvaluationCycleEntity,
-  type EvaluationCycleDocument,
-} from '../achievements/schemas/evaluation-cycle.schema';
-import {
-  ApplicationEntity,
-  type ApplicationDocument,
-} from '../achievements/schemas/application.schema';
-import { RuleSetLifecycle } from './scoring.types';
+  CRITERION_CATALOG,
+  findCriterionType,
+  type CriterionTypeDefinition,
+} from './criterion-catalog';
+import { CreateRuleSetDto } from './dto/create-rule-set.dto';
+import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
+import { CriterionDto } from './dto/criterion.dto';
 import { ListRuleSetsQueryDto } from './dto/list-rule-sets-query.dto';
+import {
+  EvaluationCriterionEntity,
+  type EvaluationCriterionDocument,
+} from './schemas/evaluation-criterion.schema';
+import {
+  ScoringRuleSetVersionEntity,
+  type ScoringRuleSetVersionDocument,
+} from './schemas/scoring-rule-set-version.schema';
+import {
+  PublicationScope,
+  ScoringRuleSetEntity,
+  type ScoringRuleSetDocument,
+} from './schemas/scoring-rule-set.schema';
+import { ScoringRuleEntity, type ScoringRuleDocument } from './schemas/scoring-rule.schema';
+import { ScoringValidatorService } from './scoring-validator.service';
+import type {
+  CriterionCatalogResponse,
+  EvaluationCriterionResponse,
+  RuleSetVersionResponse,
+  ScoringRuleResponse,
+  ScoringRuleSetListResponse,
+  ScoringRuleSetResponse,
+  SystemScoringTemplateResponse,
+} from './scoring.types';
+import { RuleSetLifecycle } from './scoring.types';
 
 interface UserOrganizationScope {
   departmentNames: string[];
@@ -147,46 +147,46 @@ export class ScoringService {
     const filter = { $and: filters };
     const [ruleSets, total] = await Promise.all([
       this.ruleSetModel
-      .find(filter)
-      .select({
-        _id: 1,
-        programId: 1,
-        ownerMajorHeadId: 1,
-        name: 1,
-        description: 1,
-        publicationScope: 1,
-        managingDepartment: 1,
-        majorName: 1,
-        majorCode: 1,
-        isActive: 1,
-        deletedAt: 1,
-        createdAt: 1,
-        updatedAt: 1,
-      })
-      .sort({ updatedAt: -1, _id: -1 })
-      .skip(skip)
-      .limit(limit)
-      .lean()
-      .exec(),
+        .find(filter)
+        .select({
+          _id: 1,
+          programId: 1,
+          ownerMajorHeadId: 1,
+          name: 1,
+          description: 1,
+          publicationScope: 1,
+          managingDepartment: 1,
+          majorName: 1,
+          majorCode: 1,
+          isActive: 1,
+          deletedAt: 1,
+          createdAt: 1,
+          updatedAt: 1,
+        })
+        .sort({ updatedAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean()
+        .exec(),
       this.ruleSetModel.countDocuments(filter).exec(),
     ]);
     const ruleSetIds = ruleSets.map((item) => item._id);
     const versions = ruleSetIds.length
       ? await this.versionModel
-      .find({ scoringRuleSetId: { $in: ruleSetIds } })
-      .select({
-        _id: 1,
-        scoringRuleSetId: 1,
-        versionNumber: 1,
-        status: 1,
-        createdAt: 1,
-        updatedAt: 1,
-        publishedAt: 1,
-        archivedAt: 1,
-      })
-      .sort({ versionNumber: -1 })
-      .lean()
-      .exec()
+          .find({ scoringRuleSetId: { $in: ruleSetIds } })
+          .select({
+            _id: 1,
+            scoringRuleSetId: 1,
+            versionNumber: 1,
+            status: 1,
+            createdAt: 1,
+            updatedAt: 1,
+            publishedAt: 1,
+            archivedAt: 1,
+          })
+          .sort({ versionNumber: -1 })
+          .lean()
+          .exec()
       : [];
     const latestBySet = new Map<string, Record<string, any>>();
     const ruleSetById = new Map(ruleSets.map((ruleSet) => [ruleSet._id, ruleSet]));
@@ -197,8 +197,8 @@ export class ScoringService {
       }
       if (lifecycle === RuleSetLifecycle.ACTIVE) {
         if (
-          version.status === 'ARCHIVED'
-          || (!this.canManageRuleSet(user, ruleSet) && version.status !== 'PUBLISHED')
+          version.status === 'ARCHIVED' ||
+          (!this.canManageRuleSet(user, ruleSet) && version.status !== 'PUBLISHED')
         ) {
           continue;
         }
@@ -264,34 +264,38 @@ export class ScoringService {
     }
     const latestVersionIds = [...latestBySet.values()].map((version) => version._id);
     const counts = latestVersionIds.length
-      ? await this.criterionModel.aggregate<{ _id: string; count: number }>([
-        { $match: { scoringRuleSetVersionId: { $in: latestVersionIds } } },
-        { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
-      ]).exec()
+      ? await this.criterionModel
+          .aggregate<{ _id: string; count: number }>([
+            { $match: { scoringRuleSetVersionId: { $in: latestVersionIds } } },
+            { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
+          ])
+          .exec()
       : [];
     const countByVersion = new Map(counts.map((item) => [item._id, item.count]));
 
     return templates.flatMap((template) => {
       const latestVersion = latestBySet.get(template._id);
       if (!latestVersion || !template.templateCode || !template.templateKind) return [];
-      return [{
-        id: template._id,
-        programId: template.programId,
-        name: template.name,
-        description: template.description,
-        isActive: true,
-        publicationScope: template.publicationScope ?? PublicationScope.SCHOOL_WIDE,
-        managingDepartment: template.managingDepartment,
-        majorName: template.majorName,
-        majorCode: template.majorCode,
-        createdAt: template.createdAt.toISOString(),
-        updatedAt: template.updatedAt.toISOString(),
-        archivedAt: template.deletedAt ? template.deletedAt.toISOString() : null,
-        latestVersion: this.mapVersion(latestVersion),
-        criterionCount: countByVersion.get(latestVersion._id) ?? 0,
-        templateCode: template.templateCode,
-        templateKind: template.templateKind,
-      }];
+      return [
+        {
+          id: template._id,
+          programId: template.programId,
+          name: template.name,
+          description: template.description,
+          isActive: true,
+          publicationScope: template.publicationScope ?? PublicationScope.SCHOOL_WIDE,
+          managingDepartment: template.managingDepartment,
+          majorName: template.majorName,
+          majorCode: template.majorCode,
+          createdAt: template.createdAt.toISOString(),
+          updatedAt: template.updatedAt.toISOString(),
+          archivedAt: template.deletedAt ? template.deletedAt.toISOString() : null,
+          latestVersion: this.mapVersion(latestVersion),
+          criterionCount: countByVersion.get(latestVersion._id) ?? 0,
+          templateCode: template.templateCode,
+          templateKind: template.templateKind,
+        },
+      ];
     });
   }
 
@@ -325,9 +329,7 @@ export class ScoringService {
     };
   }
 
-  async listSystemTemplatesForManagement(
-    user: AuthUser,
-  ): Promise<SystemScoringTemplateResponse[]> {
+  async listSystemTemplatesForManagement(user: AuthUser): Promise<SystemScoringTemplateResponse[]> {
     this.assertSystemAdministrator(user);
     const templates = await this.ruleSetModel
       .find({ deletedAt: null, isSystemTemplate: true })
@@ -352,34 +354,38 @@ export class ScoringService {
     }
     const latestVersionIds = [...latestBySet.values()].map((version) => version._id);
     const counts = latestVersionIds.length
-      ? await this.criterionModel.aggregate<{ _id: string; count: number }>([
-        { $match: { scoringRuleSetVersionId: { $in: latestVersionIds } } },
-        { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
-      ]).exec()
+      ? await this.criterionModel
+          .aggregate<{ _id: string; count: number }>([
+            { $match: { scoringRuleSetVersionId: { $in: latestVersionIds } } },
+            { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
+          ])
+          .exec()
       : [];
     const countByVersion = new Map(counts.map((item) => [item._id, item.count]));
 
     return templates.flatMap((template) => {
       const latestVersion = latestBySet.get(template._id);
       if (!latestVersion || !template.templateCode || !template.templateKind) return [];
-      return [{
-        id: template._id,
-        programId: template.programId,
-        name: template.name,
-        description: template.description,
-        isActive: template.isActive !== false,
-        publicationScope: template.publicationScope ?? PublicationScope.SCHOOL_WIDE,
-        managingDepartment: template.managingDepartment,
-        majorName: template.majorName,
-        majorCode: template.majorCode,
-        createdAt: template.createdAt.toISOString(),
-        updatedAt: template.updatedAt.toISOString(),
-        archivedAt: template.deletedAt ? template.deletedAt.toISOString() : null,
-        latestVersion: this.mapVersion(latestVersion),
-        criterionCount: countByVersion.get(latestVersion._id) ?? 0,
-        templateCode: template.templateCode,
-        templateKind: template.templateKind,
-      }];
+      return [
+        {
+          id: template._id,
+          programId: template.programId,
+          name: template.name,
+          description: template.description,
+          isActive: template.isActive !== false,
+          publicationScope: template.publicationScope ?? PublicationScope.SCHOOL_WIDE,
+          managingDepartment: template.managingDepartment,
+          majorName: template.majorName,
+          majorCode: template.majorCode,
+          createdAt: template.createdAt.toISOString(),
+          updatedAt: template.updatedAt.toISOString(),
+          archivedAt: template.deletedAt ? template.deletedAt.toISOString() : null,
+          latestVersion: this.mapVersion(latestVersion),
+          criterionCount: countByVersion.get(latestVersion._id) ?? 0,
+          templateCode: template.templateCode,
+          templateKind: template.templateKind,
+        },
+      ];
     });
   }
 
@@ -403,11 +409,12 @@ export class ScoringService {
       .exec();
 
     if (deletedTemplate) {
-      return this.restoreDeletedSystemTemplate(
-        user,
-        deletedTemplate,
-        { name, description, templateKind: dto.templateKind, programId },
-      );
+      return this.restoreDeletedSystemTemplate(user, deletedTemplate, {
+        name,
+        description,
+        templateKind: dto.templateKind,
+        programId,
+      });
     }
 
     const ruleSetId = uuidv7();
@@ -416,27 +423,44 @@ export class ScoringService {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
-        await this.ruleSetModel.create([{
-          _id: ruleSetId,
-          programId,
-          ownerMajorHeadId: user.id,
-          name,
-          description,
-          publicationScope: PublicationScope.SCHOOL_WIDE,
-          isSystemTemplate: true,
-          templateCode,
-          templateKind: dto.templateKind,
-        }], { session });
-        await this.versionModel.create([{
-          _id: versionId,
-          scoringRuleSetId: ruleSetId,
-          versionNumber: 1,
-          status: 'DRAFT',
-        }], { session });
-        await this.createAudit(user, 'CREATE', 'SystemScoringTemplate', ruleSetId, {
-          templateCode,
-          templateKind: dto.templateKind,
-        }, session);
+        await this.ruleSetModel.create(
+          [
+            {
+              _id: ruleSetId,
+              programId,
+              ownerMajorHeadId: user.id,
+              name,
+              description,
+              publicationScope: PublicationScope.SCHOOL_WIDE,
+              isSystemTemplate: true,
+              templateCode,
+              templateKind: dto.templateKind,
+            },
+          ],
+          { session },
+        );
+        await this.versionModel.create(
+          [
+            {
+              _id: versionId,
+              scoringRuleSetId: ruleSetId,
+              versionNumber: 1,
+              status: 'DRAFT',
+            },
+          ],
+          { session },
+        );
+        await this.createAudit(
+          user,
+          'CREATE',
+          'SystemScoringTemplate',
+          ruleSetId,
+          {
+            templateCode,
+            templateKind: dto.templateKind,
+          },
+          session,
+        );
       });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {
@@ -450,8 +474,9 @@ export class ScoringService {
     } finally {
       await session.endSession();
     }
-    const template = (await this.listSystemTemplatesForManagement(user))
-      .find((item) => item.id === ruleSetId);
+    const template = (await this.listSystemTemplatesForManagement(user)).find(
+      (item) => item.id === ruleSetId,
+    );
     if (!template) throw new ConflictException('Không thể tải lại mẫu hệ thống vừa tạo.');
     return template;
   }
@@ -509,24 +534,37 @@ export class ScoringService {
           },
           { session },
         );
-        await this.versionModel.create([{
-          _id: draftVersionId,
-          scoringRuleSetId: template._id,
-          versionNumber: nextVersionNumber,
-          status: 'DRAFT',
-        }], { session });
-        await this.createAudit(user, 'RESTORE', 'SystemScoringTemplate', template._id, {
-          archivedVersionIds,
-          newDraftVersionId: draftVersionId,
-          restoredFromDeletedAt: template.deletedAt?.toISOString() ?? null,
-        }, session);
+        await this.versionModel.create(
+          [
+            {
+              _id: draftVersionId,
+              scoringRuleSetId: template._id,
+              versionNumber: nextVersionNumber,
+              status: 'DRAFT',
+            },
+          ],
+          { session },
+        );
+        await this.createAudit(
+          user,
+          'RESTORE',
+          'SystemScoringTemplate',
+          template._id,
+          {
+            archivedVersionIds,
+            newDraftVersionId: draftVersionId,
+            restoredFromDeletedAt: template.deletedAt?.toISOString() ?? null,
+          },
+          session,
+        );
       });
     } finally {
       await session.endSession();
     }
 
-    const restored = (await this.listSystemTemplatesForManagement(user))
-      .find((item) => item.id === template._id);
+    const restored = (await this.listSystemTemplatesForManagement(user)).find(
+      (item) => item.id === template._id,
+    );
     if (!restored) {
       throw new ConflictException('Không thể tải lại mẫu hệ thống vừa khôi phục.');
     }
@@ -635,15 +673,18 @@ export class ScoringService {
       await session.withTransaction(async () => {
         const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
         const ruleSet = isSystemAdmin
-          ? await this.ruleSetModel.findOne({ _id: ruleSetId, deletedAt: null }).session(session).exec()
-          : await this.ruleSetModel.findOne({
-              _id: ruleSetId,
-              deletedAt: null,
-              $or: [
-                { ownerMajorHeadId: user.id },
-                { programId: { $in: user.programCodes } },
-              ],
-            }).session(session).exec();
+          ? await this.ruleSetModel
+              .findOne({ _id: ruleSetId, deletedAt: null })
+              .session(session)
+              .exec()
+          : await this.ruleSetModel
+              .findOne({
+                _id: ruleSetId,
+                deletedAt: null,
+                $or: [{ ownerMajorHeadId: user.id }, { programId: { $in: user.programCodes } }],
+              })
+              .session(session)
+              .exec();
 
         if (!ruleSet) {
           throw new NotFoundException('Không tìm thấy bộ quy tắc.');
@@ -691,11 +732,11 @@ export class ScoringService {
           : 0;
 
         if (
-          nonDraftVersionCount > 0
-          || programVersionCount > 0
-          || evaluationCycleCount > 0
-          || applicationCount > 0
-          || externalRuleSourceReferenceCount > 0
+          nonDraftVersionCount > 0 ||
+          programVersionCount > 0 ||
+          evaluationCycleCount > 0 ||
+          applicationCount > 0 ||
+          externalRuleSourceReferenceCount > 0
         ) {
           throw new ConflictException({
             statusCode: 409,
@@ -723,14 +764,8 @@ export class ScoringService {
             { session },
           );
         }
-        await this.versionModel.deleteMany(
-          { scoringRuleSetId: ruleSet._id },
-          { session },
-        );
-        await this.ruleSetModel.deleteOne(
-          { _id: ruleSet._id },
-          { session },
-        );
+        await this.versionModel.deleteMany({ scoringRuleSetId: ruleSet._id }, { session });
+        await this.ruleSetModel.deleteOne({ _id: ruleSet._id }, { session });
         await this.createAudit(
           user,
           'DELETE',
@@ -756,15 +791,18 @@ export class ScoringService {
       await session.withTransaction(async () => {
         const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
         const ruleSet = isSystemAdmin
-          ? await this.ruleSetModel.findOne({ _id: ruleSetId, deletedAt: null }).session(session).exec()
-          : await this.ruleSetModel.findOne({
-              _id: ruleSetId,
-              deletedAt: null,
-              $or: [
-                { ownerMajorHeadId: user.id },
-                { programId: { $in: user.programCodes } },
-              ],
-            }).session(session).exec();
+          ? await this.ruleSetModel
+              .findOne({ _id: ruleSetId, deletedAt: null })
+              .session(session)
+              .exec()
+          : await this.ruleSetModel
+              .findOne({
+                _id: ruleSetId,
+                deletedAt: null,
+                $or: [{ ownerMajorHeadId: user.id }, { programId: { $in: user.programCodes } }],
+              })
+              .session(session)
+              .exec();
 
         if (!ruleSet) {
           throw new NotFoundException('Không tìm thấy bộ quy tắc.');
@@ -790,8 +828,9 @@ export class ScoringService {
       await session.endSession();
     }
 
-    const archived = (await this.listRuleSets(user, { lifecycle: RuleSetLifecycle.ARCHIVED })).items
-      .find((item) => item.id === ruleSetId);
+    const archived = (
+      await this.listRuleSets(user, { lifecycle: RuleSetLifecycle.ARCHIVED })
+    ).items.find((item) => item.id === ruleSetId);
     if (!archived) {
       throw new ConflictException('Không thể tải lại bộ tiêu chí vừa lưu trữ.');
     }
@@ -814,7 +853,10 @@ export class ScoringService {
       );
     }
     const sourceCriteria = reuseCriterionIds.length
-      ? await this.criterionModel.find({ _id: { $in: reuseCriterionIds } }).lean().exec()
+      ? await this.criterionModel
+          .find({ _id: { $in: reuseCriterionIds } })
+          .lean()
+          .exec()
       : [];
     if (sourceCriteria.length !== reuseCriterionIds.length) {
       throw new NotFoundException('Một hoặc nhiều tiêu chí dùng lại không còn tồn tại.');
@@ -833,13 +875,13 @@ export class ScoringService {
     }
     const systemProfile = dto.systemCriteriaProfileId
       ? await this.criteriaProfileModel
-        .findOne({
-          _id: dto.systemCriteriaProfileId,
-          isActive: true,
-          validationStatus: 'VALID',
-        })
-        .lean()
-        .exec()
+          .findOne({
+            _id: dto.systemCriteriaProfileId,
+            isActive: true,
+            validationStatus: 'VALID',
+          })
+          .lean()
+          .exec()
       : null;
     if (dto.systemCriteriaProfileId && !systemProfile) {
       throw new NotFoundException('Mẫu tiêu chí hệ thống không còn khả dụng.');
@@ -853,17 +895,19 @@ export class ScoringService {
     try {
       await session.withTransaction(async () => {
         await this.ruleSetModel.create(
-          [{
-            _id: ruleSetId,
-            programId: dto.programId.trim(),
-            ownerMajorHeadId: user.id,
-            name: dto.name.trim(),
-            description: dto.description?.trim() ?? '',
-            publicationScope: publication.publicationScope,
-            managingDepartment: publication.managingDepartment,
-            majorName: publication.majorName,
-            majorCode: publication.majorCode,
-          }],
+          [
+            {
+              _id: ruleSetId,
+              programId: dto.programId.trim(),
+              ownerMajorHeadId: user.id,
+              name: dto.name.trim(),
+              description: dto.description?.trim() ?? '',
+              publicationScope: publication.publicationScope,
+              managingDepartment: publication.managingDepartment,
+              majorName: publication.majorName,
+              majorCode: publication.majorCode,
+            },
+          ],
           { session },
         );
         await this.versionModel.create(
@@ -875,16 +919,18 @@ export class ScoringService {
         }
         for (const systemItem of systemItems) {
           await this.criterionModel.create(
-            [{
-              _id: uuidv7(),
-              scoringRuleSetVersionId: versionId,
-              code: systemItem.code,
-              name: systemItem.name,
-              description: this.systemCriterionDescription(systemItem),
-              maxScore: Types.Decimal128.fromString('0'),
-              weight: Types.Decimal128.fromString('1'),
-              fallbackScore: Types.Decimal128.fromString('0'),
-            }],
+            [
+              {
+                _id: uuidv7(),
+                scoringRuleSetVersionId: versionId,
+                code: systemItem.code,
+                name: systemItem.name,
+                description: this.systemCriterionDescription(systemItem),
+                maxScore: Types.Decimal128.fromString('0'),
+                weight: Types.Decimal128.fromString('1'),
+                fallbackScore: Types.Decimal128.fromString('0'),
+              },
+            ],
             { session },
           );
         }
@@ -945,16 +991,19 @@ export class ScoringService {
           .exec();
         const source = versions.find((version) => version.status !== 'ARCHIVED');
         if (!source) throw new NotFoundException('Bộ quy tắc chưa có phiên bản.');
+
         newVersionId = uuidv7();
         const latestVersionNumber = versions[0]?.versionNumber ?? source.versionNumber;
         const nextVersionNumber = (Math.round(latestVersionNumber * 10) + 1) / 10;
         await this.versionModel.create(
-          [{
-            _id: newVersionId,
-            scoringRuleSetId: ruleSetId,
-            versionNumber: nextVersionNumber,
-            status: 'DRAFT',
-          }],
+          [
+            {
+              _id: newVersionId,
+              scoringRuleSetId: ruleSetId,
+              versionNumber: nextVersionNumber,
+              status: 'DRAFT',
+            },
+          ],
           { session },
         );
         const criteria = await this.criterionModel
@@ -978,7 +1027,9 @@ export class ScoringService {
       await session.endSession();
     }
     const version = await this.versionModel.findById(newVersionId).lean().exec();
-    if (!version) throw new ConflictException('Không thể tạo phiên bản mới.');
+    if (!version) {
+      throw new ConflictException('Không thể tạo phiên bản mới.');
+    }
     return this.mapVersion(version);
   }
 
@@ -998,22 +1049,26 @@ export class ScoringService {
       throw new ConflictException('Phiên bản đã được lưu trữ trước đó.');
     }
     if (version.status === 'PUBLISHED') {
-      const hasAnotherPublishedVersion = await this.versionModel.exists({
-        _id: { $ne: versionId },
-        scoringRuleSetId: version.scoringRuleSetId,
-        status: 'PUBLISHED',
-      }).exec();
+      const hasAnotherPublishedVersion = await this.versionModel
+        .exists({
+          _id: { $ne: versionId },
+          scoringRuleSetId: version.scoringRuleSetId,
+          status: 'PUBLISHED',
+        })
+        .exec();
       if (!hasAnotherPublishedVersion) {
         throw new ConflictException(
           'Hãy công bố phiên bản mới trước khi lưu trữ phiên bản đã công bố duy nhất.',
         );
       }
     }
-    const hasRemainingVersion = await this.versionModel.exists({
-      _id: { $ne: versionId },
-      scoringRuleSetId: version.scoringRuleSetId,
-      status: { $ne: 'ARCHIVED' },
-    }).exec();
+    const hasRemainingVersion = await this.versionModel
+      .exists({
+        _id: { $ne: versionId },
+        scoringRuleSetId: version.scoringRuleSetId,
+        status: { $ne: 'ARCHIVED' },
+      })
+      .exec();
     if (!hasRemainingVersion) {
       throw new ConflictException('Không thể lưu trữ phiên bản khả dụng duy nhất của bộ tiêu chí.');
     }
@@ -1026,9 +1081,16 @@ export class ScoringService {
           { $set: { archivedAt: new Date(), status: 'ARCHIVED' } },
           { session },
         );
-        await this.createAudit(user, 'ARCHIVE', 'ScoringRuleSetVersion', versionId, {
-          previousStatus: version.status,
-        }, session);
+        await this.createAudit(
+          user,
+          'ARCHIVE',
+          'ScoringRuleSetVersion',
+          versionId,
+          {
+            previousStatus: version.status,
+          },
+          session,
+        );
       });
     } finally {
       await session.endSession();
@@ -1042,9 +1104,7 @@ export class ScoringService {
       .sort({ createdAt: 1 })
       .lean()
       .exec();
-    const sourceIds = [
-      ...new Set(criteria.map((item) => item.rulesSourceCriterionId ?? item._id)),
-    ];
+    const sourceIds = [...new Set(criteria.map((item) => item.rulesSourceCriterionId ?? item._id))];
     const rules = await this.ruleModel
       .find({ evaluationCriterionId: { $in: sourceIds } })
       .sort({ createdAt: 1 })
@@ -1056,10 +1116,12 @@ export class ScoringService {
       items.push(this.mapRule(rule));
       rulesByCriterion.set(rule.evaluationCriterionId, items);
     }
-    return criteria.map((criterion) => this.mapCriterion(
-      criterion,
-      rulesByCriterion.get(criterion.rulesSourceCriterionId ?? criterion._id) ?? [],
-    ));
+    return criteria.map((criterion) =>
+      this.mapCriterion(
+        criterion,
+        rulesByCriterion.get(criterion.rulesSourceCriterionId ?? criterion._id) ?? [],
+      ),
+    );
   }
 
   async createCriterion(
@@ -1079,13 +1141,15 @@ export class ScoringService {
     try {
       await session.withTransaction(async () => {
         await this.criterionModel.create(
-          [{
-            _id: criterionId,
-            scoringRuleSetVersionId: versionId,
-            rulesContentHash: rulesHash,
-            rulesSourceCriterionId: null,
-            ...this.criterionFields(normalizedDto, definition),
-          }],
+          [
+            {
+              _id: criterionId,
+              scoringRuleSetVersionId: versionId,
+              rulesContentHash: rulesHash,
+              rulesSourceCriterionId: null,
+              ...this.criterionFields(normalizedDto, definition),
+            },
+          ],
           { session },
         );
         if (normalizedDto.rules.length) {
@@ -1153,12 +1217,12 @@ export class ScoringService {
     }
     const existingTypeCodes = sourceTypeCodes.length
       ? await this.criterionModel
-        .find({
-          scoringRuleSetVersionId: targetVersionId,
-          criterionTypeCode: { $in: sourceTypeCodes },
-        })
-        .distinct('criterionTypeCode')
-        .exec()
+          .find({
+            scoringRuleSetVersionId: targetVersionId,
+            criterionTypeCode: { $in: sourceTypeCodes },
+          })
+          .distinct('criterionTypeCode')
+          .exec()
       : [];
     if (existingTypeCodes.length) {
       throw new ConflictException(
@@ -1289,8 +1353,9 @@ export class ScoringService {
     } finally {
       await session.endSession();
     }
-    return (await this.listCriteria(user, criterion.scoringRuleSetVersionId))
-      .find((item) => item.id === criterionId)!;
+    return (await this.listCriteria(user, criterion.scoringRuleSetVersionId)).find(
+      (item) => item.id === criterionId,
+    )!;
   }
 
   async deleteCriterion(user: AuthUser, criterionId: string): Promise<null> {
@@ -1381,17 +1446,16 @@ export class ScoringService {
     }
   }
 
-  private async requireVisibleRuleSet(
-    user: AuthUser,
-    id: string,
-  ): Promise<ScoringRuleSetDocument> {
+  private async requireVisibleRuleSet(user: AuthUser, id: string): Promise<ScoringRuleSetDocument> {
     this.assertRuleSetViewer(user);
     const scopeFilter = await this.getRuleSetScopeFilter(user);
-    const ruleSet = await this.ruleSetModel.findOne({
-      _id: id,
-      ...scopeFilter,
-      deletedAt: null,
-    }).exec();
+    const ruleSet = await this.ruleSetModel
+      .findOne({
+        _id: id,
+        ...scopeFilter,
+        deletedAt: null,
+      })
+      .exec();
     if (!ruleSet) {
       throw new NotFoundException('Không tìm thấy bộ quy tắc trong phạm vi của bạn.');
     }
@@ -1402,9 +1466,11 @@ export class ScoringService {
     user: AuthUser,
     ruleSet: Pick<ScoringRuleSetDocument, 'ownerMajorHeadId' | 'programId'>,
   ): boolean {
-    return user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
-      || ruleSet.ownerMajorHeadId === user.id
-      || user.programCodes.includes(ruleSet.programId);
+    return (
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      ruleSet.ownerMajorHeadId === user.id ||
+      user.programCodes.includes(ruleSet.programId)
+    );
   }
 
   private async requireOwnedRuleSet(user: AuthUser, id: string): Promise<ScoringRuleSetDocument> {
@@ -1412,16 +1478,16 @@ export class ScoringService {
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const ruleSet = isSystemAdmin
       ? await this.ruleSetModel.findOne({ _id: id, deletedAt: null }).exec()
-      : await this.ruleSetModel.findOne({
-          _id: id,
-          deletedAt: null,
-          $or: [
-            { ownerMajorHeadId: user.id },
-            { programId: { $in: user.programCodes } },
-          ],
-        }).exec();
+      : await this.ruleSetModel
+          .findOne({
+            _id: id,
+            deletedAt: null,
+            $or: [{ ownerMajorHeadId: user.id }, { programId: { $in: user.programCodes } }],
+          })
+          .exec();
 
     if (!ruleSet) throw new NotFoundException('Không tìm thấy bộ quy tắc.');
+
     return ruleSet;
   }
 
@@ -1431,7 +1497,9 @@ export class ScoringService {
   ): Promise<ScoringRuleSetVersionDocument> {
     this.assertCriteriaManager(user);
     const version = await this.versionModel.findById(id).exec();
-    if (!version) throw new NotFoundException('Không tìm thấy phiên bản.');
+    if (!version) {
+      throw new NotFoundException('Không tìm thấy phiên bản.');
+    }
     await this.requireOwnedRuleSet(user, version.scoringRuleSetId);
     return version;
   }
@@ -1484,9 +1552,7 @@ export class ScoringService {
     }
     const visibleRuleSet = await this.requireVisibleRuleSet(user, ruleSet._id);
     if (!this.canManageRuleSet(user, visibleRuleSet) && version.status !== 'PUBLISHED') {
-      throw new NotFoundException(
-        'Không tìm thấy phiên bản tiêu chí nguồn trong phạm vi của bạn.',
-      );
+      throw new NotFoundException('Không tìm thấy phiên bản tiêu chí nguồn trong phạm vi của bạn.');
     }
     return version;
   }
@@ -1496,7 +1562,9 @@ export class ScoringService {
     id: string,
   ): Promise<EvaluationCriterionDocument> {
     const criterion = await this.criterionModel.findById(id).exec();
-    if (!criterion) throw new NotFoundException('Không tìm thấy tiêu chí.');
+    if (!criterion) {
+      throw new NotFoundException('Không tìm thấy tiêu chí.');
+    }
     await this.requireOwnedVersion(user, criterion.scoringRuleSetVersionId);
     return criterion;
   }
@@ -1508,15 +1576,15 @@ export class ScoringService {
   ): Record<string, unknown> {
     const gpaConfig = definition?.code === 'GPA' ? dto.gpaConfig! : null;
     const creditConfig = definition?.code === 'CREDIT_REGULATION' ? dto.creditConfig! : null;
-    const professionalTrainingConfig = definition?.code === 'PROFESSIONAL_TRAINING'
-      ? dto.professionalTrainingConfig!
-      : null;
+    const professionalTrainingConfig =
+      definition?.code === 'PROFESSIONAL_TRAINING' ? dto.professionalTrainingConfig! : null;
     const maxScore = gpaConfig
       ? this.calculateGpaMaximumScore(gpaConfig)
       : creditConfig
         ? creditConfig.baseBonusScore + (creditConfig.additionalBonusScore ?? 0)
         : professionalTrainingConfig
-          ? professionalTrainingConfig.baseBonusScore + (professionalTrainingConfig.additionalBonusScore ?? 0)
+          ? professionalTrainingConfig.baseBonusScore +
+            (professionalTrainingConfig.additionalBonusScore ?? 0)
           : dto.maxScore;
     return {
       code: definition?.code ?? dto.code!.trim().toUpperCase(),
@@ -1526,7 +1594,9 @@ export class ScoringService {
       description: dto.description.trim(),
       maxScore: Types.Decimal128.fromString(String(maxScore)),
       weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
-      fallbackScore: Types.Decimal128.fromString(String(gpaConfig || creditConfig || professionalTrainingConfig ? 0 : dto.fallbackScore)),
+      fallbackScore: Types.Decimal128.fromString(
+        String(gpaConfig || creditConfig || professionalTrainingConfig ? 0 : dto.fallbackScore),
+      ),
       isMandatory: dto.isMandatory ?? existingIsMandatory,
       gpaConfig,
       creditConfig,
@@ -1536,7 +1606,9 @@ export class ScoringService {
 
   private requireCriterionDefinition(dto: CriterionDto): CriterionTypeDefinition {
     if (!dto.categoryCode?.trim() || !dto.criterionTypeCode?.trim()) {
-      throw new BadRequestException('Vui lòng chọn nhóm tiêu chí và loại tiêu chí từ danh mục hệ thống.');
+      throw new BadRequestException(
+        'Vui lòng chọn nhóm tiêu chí và loại tiêu chí từ danh mục hệ thống.',
+      );
     }
     const definition = findCriterionType(dto.criterionTypeCode);
     if (!definition || definition.categoryCode !== dto.categoryCode.trim().toUpperCase()) {
@@ -1571,10 +1643,7 @@ export class ScoringService {
     return definition;
   }
 
-  private validateRulesForDefinition(
-    dto: CriterionDto,
-    definition: CriterionTypeDefinition,
-  ): void {
+  private validateRulesForDefinition(dto: CriterionDto, definition: CriterionTypeDefinition): void {
     if (definition.code === 'GPA') {
       this.validateGpaConfig(dto.gpaConfig);
       return;
@@ -1626,7 +1695,9 @@ export class ScoringService {
 
   private validateGpaConfig(dto: CriterionDto['gpaConfig']): void {
     if (!dto) {
-      throw new BadRequestException('Vui lòng cấu hình GPA tối thiểu, đơn vị tăng, GPA tối đa và điểm quy đổi.');
+      throw new BadRequestException(
+        'Vui lòng cấu hình GPA tối thiểu, đơn vị tăng, GPA tối đa và điểm quy đổi.',
+      );
     }
     if (
       dto.minimumGpa >= dto.maximumGpa ||
@@ -1636,11 +1707,15 @@ export class ScoringService {
       dto.baseScore < 0 ||
       dto.pointsPerIncrement < 0
     ) {
-      throw new BadRequestException('Cấu hình GPA không hợp lệ. GPA tối thiểu phải nhỏ hơn thang điểm đã chọn, GPA tối đa phải bằng thang điểm đã chọn và đơn vị tăng phải lớn hơn 0.');
+      throw new BadRequestException(
+        'Cấu hình GPA không hợp lệ. GPA tối thiểu phải nhỏ hơn thang điểm đã chọn, GPA tối đa phải bằng thang điểm đã chọn và đơn vị tăng phải lớn hơn 0.',
+      );
     }
     const steps = (dto.maximumGpa - dto.minimumGpa) / dto.gpaIncrement;
     if (Math.abs(steps - Math.round(steps)) > 0.0000001) {
-      throw new BadRequestException('Khoảng từ GPA tối thiểu đến GPA tối đa phải chia hết cho đơn vị tăng GPA.');
+      throw new BadRequestException(
+        'Khoảng từ GPA tối thiểu đến GPA tối đa phải chia hết cho đơn vị tăng GPA.',
+      );
     }
   }
 
@@ -1674,7 +1749,9 @@ export class ScoringService {
   }
 
   private assertMajorHead(user: AuthUser): void {
-    if (!user.roleCodes.some((roleCode) => ['MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR'].includes(roleCode))) {
+    if (
+      !user.roleCodes.some((roleCode) => ['MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR'].includes(roleCode))
+    ) {
       throw new ForbiddenException('Bạn không có quyền xóa bộ tiêu chí.');
     }
   }
@@ -1687,8 +1764,8 @@ export class ScoringService {
 
   private async getRuleSetScopeFilter(user: AuthUser): Promise<Record<string, unknown>> {
     if (
-      user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
-      || user.roleCodes.includes('SCHOOL_LEADERSHIP')
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      user.roleCodes.includes('SCHOOL_LEADERSHIP')
     ) {
       return {};
     }
@@ -1767,7 +1844,8 @@ export class ScoringService {
     let faculty = requestedDepartment
       ? faculties.find((item) =>
           [item.code, item.name].some(
-            (value) => value.localeCompare(requestedDepartment, 'vi', { sensitivity: 'accent' }) === 0,
+            (value) =>
+              value.localeCompare(requestedDepartment, 'vi', { sensitivity: 'accent' }) === 0,
           ),
         )
       : undefined;
@@ -1779,10 +1857,14 @@ export class ScoringService {
       throw new BadRequestException('Khoa/viện chủ quản không tồn tại hoặc đã ngừng hoạt động.');
     }
     if (publicationScope !== PublicationScope.SCHOOL_WIDE && !faculty) {
-      throw new BadRequestException('Phạm vi ngành hoặc khoa yêu cầu một khoa/viện chủ quản hợp lệ.');
+      throw new BadRequestException(
+        'Phạm vi ngành hoặc khoa yêu cầu một khoa/viện chủ quản hợp lệ.',
+      );
     }
     if (faculty && !isSystemAdministrator && !userScope.facultyCodes.includes(faculty.code)) {
-      throw new ForbiddenException('Bạn không được tạo bộ tiêu chí ngoài khoa/viện được phân công.');
+      throw new ForbiddenException(
+        'Bạn không được tạo bộ tiêu chí ngoài khoa/viện được phân công.',
+      );
     }
 
     const requestedMajorCode = dto.majorCode?.trim().toUpperCase();
@@ -1790,16 +1872,20 @@ export class ScoringService {
     const facultyMajors = faculty
       ? majors.filter((item) => item.facultyCode === faculty.code)
       : majors;
-    let major = requestedMajorCode || requestedMajorName
-      ? facultyMajors.find((item) =>
-          (!requestedMajorCode || item.code === requestedMajorCode)
-          && (!requestedMajorName
-            || item.name.localeCompare(requestedMajorName, 'vi', { sensitivity: 'accent' }) === 0),
-        )
-      : undefined;
+    let major =
+      requestedMajorCode || requestedMajorName
+        ? facultyMajors.find(
+            (item) =>
+              (!requestedMajorCode || item.code === requestedMajorCode) &&
+              (!requestedMajorName ||
+                item.name.localeCompare(requestedMajorName, 'vi', { sensitivity: 'accent' }) === 0),
+          )
+        : undefined;
 
     if (!major && !requestedMajorCode && !requestedMajorName) {
-      const assignedMajors = facultyMajors.filter((item) => userScope.majorCodes.includes(item.code));
+      const assignedMajors = facultyMajors.filter((item) =>
+        userScope.majorCodes.includes(item.code),
+      );
       if (assignedMajors.length === 1) major = assignedMajors[0];
     }
     if ((requestedMajorCode || requestedMajorName) && !major) {
@@ -1809,7 +1895,9 @@ export class ScoringService {
       throw new BadRequestException('Phạm vi ngành yêu cầu một ngành áp dụng hợp lệ.');
     }
     if (major && !isSystemAdministrator && !userScope.majorCodes.includes(major.code)) {
-      throw new ForbiddenException('Bạn không được tạo bộ tiêu chí ngoài ngành hoặc chương trình được phân công.');
+      throw new ForbiddenException(
+        'Bạn không được tạo bộ tiêu chí ngoài ngành hoặc chương trình được phân công.',
+      );
     }
 
     return {
@@ -1827,16 +1915,20 @@ export class ScoringService {
     const hasBonusThreshold = Number.isFinite(dto.bonusCreditThreshold);
     const hasAdditionalBonus = Number.isFinite(dto.additionalBonusScore);
     if (hasBonusThreshold !== hasAdditionalBonus) {
-      throw new BadRequestException('Tín chỉ thưởng thêm và điểm thưởng thêm phải được nhập cùng nhau.');
+      throw new BadRequestException(
+        'Tín chỉ thưởng thêm và điểm thưởng thêm phải được nhập cùng nhau.',
+      );
     }
     if (hasBonusThreshold && dto.bonusCreditThreshold! <= dto.minimumPassedCredits) {
       throw new BadRequestException('Tín chỉ thưởng thêm phải lớn hơn số tín chỉ tối thiểu.');
     }
-    if (dto.allowFailedCredits && (
-      !Number.isFinite(dto.allowedFailedCredits) ||
-      !Number.isFinite(dto.penaltyPerFailedCredit)
-    )) {
-      throw new BadRequestException('Vui lòng nhập giới hạn tín chỉ rớt và điểm trừ theo mỗi tín chỉ.');
+    if (
+      dto.allowFailedCredits &&
+      (!Number.isFinite(dto.allowedFailedCredits) || !Number.isFinite(dto.penaltyPerFailedCredit))
+    ) {
+      throw new BadRequestException(
+        'Vui lòng nhập giới hạn tín chỉ rớt và điểm trừ theo mỗi tín chỉ.',
+      );
     }
   }
 
@@ -1852,12 +1944,11 @@ export class ScoringService {
     const hasAdditionalHours = Number.isFinite(dto.additionalBonusDurationHours);
     const hasAdditionalBonus = Number.isFinite(dto.additionalBonusScore);
     if (hasAdditionalHours !== hasAdditionalBonus) {
-      throw new BadRequestException('Số giờ thưởng thêm và điểm thưởng thêm phải được nhập cùng nhau.');
+      throw new BadRequestException(
+        'Số giờ thưởng thêm và điểm thưởng thêm phải được nhập cùng nhau.',
+      );
     }
-    if (
-      hasAdditionalHours &&
-      dto.additionalBonusDurationHours! <= dto.minimumDurationHours
-    ) {
+    if (hasAdditionalHours && dto.additionalBonusDurationHours! <= dto.minimumDurationHours) {
       throw new BadRequestException('Số giờ thưởng thêm phải lớn hơn số giờ tối thiểu.');
     }
   }
@@ -1872,9 +1963,12 @@ export class ScoringService {
         ...dto.rules
           .filter((rule) => {
             const metricCode = rule.metricCode.trim().toUpperCase();
-            return metricCode === 'LANGUAGE_CERTIFICATE_LEVEL' || metricCode === 'LANGUAGE_CERTIFICATE_SCORE';
+            return (
+              metricCode === 'LANGUAGE_CERTIFICATE_LEVEL' ||
+              metricCode === 'LANGUAGE_CERTIFICATE_SCORE'
+            );
           })
-          .map((rule) => Number.isFinite(rule.convertedScore) ? rule.convertedScore : 0),
+          .map((rule) => (Number.isFinite(rule.convertedScore) ? rule.convertedScore : 0)),
       );
       // Bonus milestones are mutually exclusive alternatives. A student can
       // receive the highest matching bonus, rather than an unbounded sum.
@@ -1882,7 +1976,7 @@ export class ScoringService {
         0,
         ...dto.rules
           .filter((rule) => rule.metricCode.trim().toUpperCase() === 'LANGUAGE_CERTIFICATE_BONUS')
-          .map((rule) => Number.isFinite(rule.convertedScore) ? rule.convertedScore : 0),
+          .map((rule) => (Number.isFinite(rule.convertedScore) ? rule.convertedScore : 0)),
       );
       return {
         ...dto,
@@ -1897,13 +1991,13 @@ export class ScoringService {
       0,
       ...dto.rules
         .filter((rule) => rule.metricCode.trim().toUpperCase() === 'PUBLICATION_TYPE_STATUS')
-        .map((rule) => Number.isFinite(rule.convertedScore) ? rule.convertedScore : 0),
+        .map((rule) => (Number.isFinite(rule.convertedScore) ? rule.convertedScore : 0)),
     );
     const maximumAuthorRoleScore = Math.max(
       0,
       ...dto.rules
         .filter((rule) => rule.metricCode.trim().toUpperCase() === 'AUTHOR_ROLE')
-        .map((rule) => Number.isFinite(rule.convertedScore) ? rule.convertedScore : 0),
+        .map((rule) => (Number.isFinite(rule.convertedScore) ? rule.convertedScore : 0)),
     );
 
     return {
@@ -1921,10 +2015,14 @@ export class ScoringService {
       (rule) => rule.metricCode.trim().toUpperCase() === 'AUTHOR_ROLE',
     );
     if (!baseRules.length) {
-      throw new BadRequestException('Vui lòng cấu hình ít nhất một mức điểm theo loại và trạng thái công bố.');
+      throw new BadRequestException(
+        'Vui lòng cấu hình ít nhất một mức điểm theo loại và trạng thái công bố.',
+      );
     }
     if (!authorRoleRules.length) {
-      throw new BadRequestException('Vui lòng cấu hình ít nhất một mức điểm cộng theo vai trò tác giả.');
+      throw new BadRequestException(
+        'Vui lòng cấu hình ít nhất một mức điểm cộng theo vai trò tác giả.',
+      );
     }
 
     for (const [index, rule] of baseRules.entries()) {
@@ -1943,7 +2041,9 @@ export class ScoringService {
           throw new Error('invalid publication rule');
         }
       } catch {
-        throw new BadRequestException(`Mức công bố ${index + 1} chưa có loại hoặc trạng thái hợp lệ.`);
+        throw new BadRequestException(
+          `Mức công bố ${index + 1} chưa có loại hoặc trạng thái hợp lệ.`,
+        );
       }
     }
     for (const [index, rule] of authorRoleRules.entries()) {
@@ -1973,7 +2073,9 @@ export class ScoringService {
     ]);
     const baseRules = dto.rules.filter((rule) => {
       const metricCode = rule.metricCode.trim().toUpperCase();
-      return metricCode === 'LANGUAGE_CERTIFICATE_LEVEL' || metricCode === 'LANGUAGE_CERTIFICATE_SCORE';
+      return (
+        metricCode === 'LANGUAGE_CERTIFICATE_LEVEL' || metricCode === 'LANGUAGE_CERTIFICATE_SCORE'
+      );
     });
     if (!baseRules.length) {
       throw new BadRequestException(
@@ -2020,18 +2122,14 @@ export class ScoringService {
       try {
         condition = JSON.parse(rawCondition);
       } catch {
-        throw new BadRequestException(
-          `Quy tắc chứng chỉ ${index + 1} có điều kiện không hợp lệ.`,
-        );
+        throw new BadRequestException(`Quy tắc chứng chỉ ${index + 1} có điều kiện không hợp lệ.`);
       }
       if (
         !Array.isArray(condition) ||
         condition.length !== 4 ||
         !condition.every((item) => typeof item === 'string')
       ) {
-        throw new BadRequestException(
-          `Quy tắc chứng chỉ ${index + 1} có điều kiện không hợp lệ.`,
-        );
+        throw new BadRequestException(`Quy tắc chứng chỉ ${index + 1} có điều kiện không hợp lệ.`);
       }
 
       const [certificateTypeId, customCertificateName, minimumScore, recognizedLevel] =
@@ -2051,8 +2149,9 @@ export class ScoringService {
         const componentMaximums = [495, 495, 200, 200];
         if (
           componentScores.length !== componentMaximums.length ||
-          componentScores.some((score, scoreIndex) =>
-            !Number.isFinite(score) || score < 0 || score > componentMaximums[scoreIndex],
+          componentScores.some(
+            (score, scoreIndex) =>
+              !Number.isFinite(score) || score < 0 || score > componentMaximums[scoreIndex],
           )
         ) {
           throw new BadRequestException(
@@ -2063,9 +2162,7 @@ export class ScoringService {
         ['IELTS', 'TOEIC_2K', 'TOEFL_IBT', 'TOEFL_ITP', 'VSTEP'].includes(certificateTypeId) &&
         (!Number.isFinite(Number(minimumScore)) || Number(minimumScore) < 0)
       ) {
-        throw new BadRequestException(
-          `Mốc điểm ở quy tắc chứng chỉ ${index + 1} phải là số.`,
-        );
+        throw new BadRequestException(`Mốc điểm ở quy tắc chứng chỉ ${index + 1} phải là số.`);
       }
 
       const duplicateKey = [
@@ -2107,9 +2204,16 @@ export class ScoringService {
     }
   }
 
-
   private resolveSystemCriteria(
-    profile: { items: Array<{ code: string; name: string; condition: string; pointsDescription: string; evidence: string }> },
+    profile: {
+      items: Array<{
+        code: string;
+        name: string;
+        condition: string;
+        pointsDescription: string;
+        evidence: string;
+      }>;
+    },
     requestedCodes: string[],
   ) {
     const itemsByCode = new Map(profile.items.map((item) => [item.code, item]));
@@ -2117,12 +2221,14 @@ export class ScoringService {
     if (selectedItems.some((item) => !item)) {
       throw new NotFoundException('Một hoặc nhiều tiêu chí hệ thống không còn khả dụng.');
     }
-    return selectedItems as NonNullable<(typeof selectedItems)[number]>[];
+    return selectedItems as Array<NonNullable<(typeof selectedItems)[number]>>;
   }
 
-  private systemCriterionDescription(
-    item: { condition: string; evidence: string; pointsDescription: string },
-  ): string {
+  private systemCriterionDescription(item: {
+    condition: string;
+    evidence: string;
+    pointsDescription: string;
+  }): string {
     return [
       `Mẫu hệ thống. Điều kiện: ${item.condition}`,
       `Điểm nguồn: ${item.pointsDescription}`,
@@ -2136,7 +2242,9 @@ export class ScoringService {
     dto: CriterionDto,
     session: ClientSession,
   ): Promise<void> {
-    if (!dto.rules.length) return;
+    if (!dto.rules.length) {
+      return;
+    }
     await this.ruleModel.insertMany(
       dto.rules.map((rule) => ({
         _id: uuidv7(),
@@ -2176,27 +2284,29 @@ export class ScoringService {
     }
 
     const criterionId = uuidv7();
-    const rulesContentHash = sourceCriterion.rulesContentHash
-      ?? this.computeRulesContentHash(sourceRules);
+    const rulesContentHash =
+      sourceCriterion.rulesContentHash ?? this.computeRulesContentHash(sourceRules);
     await this.criterionModel.create(
-      [{
-        _id: criterionId,
-        scoringRuleSetVersionId: targetVersionId,
-        code: sourceCriterion.code,
-        categoryCode: sourceCriterion.categoryCode ?? null,
-        criterionTypeCode: sourceCriterion.criterionTypeCode ?? null,
-        name: sourceCriterion.name,
-        description: sourceCriterion.description,
-        maxScore: sourceCriterion.maxScore,
-        weight: sourceCriterion.weight,
-        fallbackScore: sourceCriterion.fallbackScore,
-        isMandatory: sourceCriterion.isMandatory ?? false,
-        gpaConfig: sourceCriterion.gpaConfig ?? null,
-        creditConfig: sourceCriterion.creditConfig ?? null,
-        professionalTrainingConfig: sourceCriterion.professionalTrainingConfig ?? null,
-        rulesContentHash,
-        rulesSourceCriterionId: null,
-      }],
+      [
+        {
+          _id: criterionId,
+          scoringRuleSetVersionId: targetVersionId,
+          code: sourceCriterion.code,
+          categoryCode: sourceCriterion.categoryCode ?? null,
+          criterionTypeCode: sourceCriterion.criterionTypeCode ?? null,
+          name: sourceCriterion.name,
+          description: sourceCriterion.description,
+          maxScore: sourceCriterion.maxScore,
+          weight: sourceCriterion.weight,
+          fallbackScore: sourceCriterion.fallbackScore,
+          isMandatory: sourceCriterion.isMandatory ?? false,
+          gpaConfig: sourceCriterion.gpaConfig ?? null,
+          creditConfig: sourceCriterion.creditConfig ?? null,
+          professionalTrainingConfig: sourceCriterion.professionalTrainingConfig ?? null,
+          rulesContentHash,
+          rulesSourceCriterionId: null,
+        },
+      ],
       { session },
     );
 
@@ -2222,7 +2332,11 @@ export class ScoringService {
   }
 
   private async touchVersion(id: string, session: ClientSession): Promise<void> {
-    await this.versionModel.updateOne({ _id: id }, { $set: { updatedAt: new Date() } }, { session });
+    await this.versionModel.updateOne(
+      { _id: id },
+      { $set: { updatedAt: new Date() } },
+      { session },
+    );
   }
 
   private async createAudit(
@@ -2234,15 +2348,17 @@ export class ScoringService {
     session: ClientSession,
   ): Promise<void> {
     await this.auditModel.create(
-      [{
-        _id: uuidv7(),
-        actorUserId: actor.id,
-        actorRole: actor.roleCodes[0],
-        action,
-        entityType,
-        entityId,
-        metadata: details,
-      }],
+      [
+        {
+          _id: uuidv7(),
+          actorUserId: actor.id,
+          actorRole: actor.roleCodes[0],
+          action,
+          entityType,
+          entityId,
+          metadata: details,
+        },
+      ],
       { session },
     );
   }
@@ -2286,11 +2402,7 @@ export class ScoringService {
   ): Promise<void> {
     if (!criterionIds.length) return;
     for (const id of criterionIds) {
-      const criterion = await this.criterionModel
-        .findById(id)
-        .session(session)
-        .lean()
-        .exec();
+      const criterion = await this.criterionModel.findById(id).session(session).lean().exec();
       if (!criterion) continue;
 
       const isOwner = !criterion.rulesSourceCriterionId;

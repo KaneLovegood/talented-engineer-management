@@ -25,6 +25,12 @@ export class AchievementTypeEntity {
   @Prop({ default: [], type: [Object] })
   attributesSchema!: AchievementAttributeField[];
 
+  @Prop({ default: [], type: [Object] })
+  schemas!: Array<{ version: number; fields: AchievementAttributeField[] }>;
+
+  @Prop({ default: 1, min: 1, required: true })
+  currentSchemaVersion!: number;
+
   createdAt!: Date;
   updatedAt!: Date;
 }

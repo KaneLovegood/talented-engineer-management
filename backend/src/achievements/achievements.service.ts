@@ -1,3 +1,10 @@
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { copyFile, mkdir, open, rename, unlink } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+
 import {
   BadRequestException,
   ConflictException,
@@ -7,73 +14,65 @@ import {
   OnModuleInit,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
-import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import {
-  copyFile,
-  mkdir,
-  open,
-  rename,
-  unlink,
-} from 'node:fs/promises';
-import { basename, extname, join } from 'node:path';
-import { pipeline } from 'node:stream/promises';
-import { Transform } from 'node:stream';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
 import {
-  EvaluationCriterionEntity,
   type EvaluationCriterionDocument,
+  EvaluationCriterionEntity,
 } from '../scoring/schemas/evaluation-criterion.schema';
 import {
-  ScoringRuleSetEntity,
-  type ScoringRuleSetDocument,
-} from '../scoring/schemas/scoring-rule-set.schema';
-import {
-  ScoringRuleSetVersionEntity,
   type ScoringRuleSetVersionDocument,
+  ScoringRuleSetVersionEntity,
 } from '../scoring/schemas/scoring-rule-set-version.schema';
+import {
+  type ScoringRuleSetDocument,
+  ScoringRuleSetEntity,
+} from '../scoring/schemas/scoring-rule-set.schema';
+
 import type {
-  ActiveCycleResponse,
   AchievementAttributeField,
   AchievementEvidenceResponse,
   AchievementTypeResponse,
+  ActiveCycleResponse,
   StudentAchievementResponse,
   StudentApplicationResponse,
 } from './achievement.types';
-import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
+import { LOCKING_APPLICATION_STATUSES } from './constants/application-status.constants';
 import { CreateAchievementDto } from './dto/create-achievement.dto';
+import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
 import { UpdateAchievementDto } from './dto/update-achievement.dto';
 import {
-  AchievementFileEntity,
   type AchievementFileDocument,
+  AchievementFileEntity,
 } from './schemas/achievement-file.schema';
 import {
-  AchievementHistoryEntity,
   type AchievementHistoryDocument,
+  AchievementHistoryEntity,
 } from './schemas/achievement-history.schema';
 import {
-  AchievementTypeEntity,
   type AchievementTypeDocument,
+  AchievementTypeEntity,
 } from './schemas/achievement-type.schema';
-import { FileEntity, type FileDocument } from './schemas/file.schema';
 import {
-  StudentAchievementEntity,
-  type StudentAchievementDocument,
-} from './schemas/student-achievement.schema';
-import {
-  ApplicationAchievementEntity,
   type ApplicationAchievementDocument,
+  ApplicationAchievementEntity,
 } from './schemas/application-achievement.schema';
-import { ApplicationEntity, type ApplicationDocument } from './schemas/application.schema';
+import { type ApplicationDocument, ApplicationEntity } from './schemas/application.schema';
 import {
-  EvaluationCycleEntity,
   type EvaluationCycleDocument,
+  EvaluationCycleEntity,
 } from './schemas/evaluation-cycle.schema';
+import { type FileDocument, FileEntity } from './schemas/file.schema';
+import {
+  type StudentAchievementDocument,
+  StudentAchievementEntity,
+} from './schemas/student-achievement.schema';
+import { AchievementAttributesValidatorService } from './services/achievement-attributes-validator.service';
+import { AchievementEditPolicyService } from './services/achievement-edit-policy.service';
 
 const DEFAULT_ACHIEVEMENT_TYPES: Array<{
   code: string;
@@ -135,6 +134,12 @@ interface UploadedFile {
   size: number;
 }
 
+export interface EvidenceDownload {
+  path: string;
+  mimeType: string;
+  originalName: string;
+}
+
 @Injectable()
 export class AchievementsService implements OnModuleInit {
   private readonly uploadDirectory: string;
@@ -163,9 +168,14 @@ export class AchievementsService implements OnModuleInit {
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     @InjectModel(ScoringRuleSetVersionEntity.name)
     private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
+    private readonly attributesValidator: AchievementAttributesValidatorService,
+    private readonly editPolicy: AchievementEditPolicyService,
+
     configService: ConfigService,
   ) {
-    this.uploadDirectory = configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ?? join(process.cwd(), 'uploads', 'achievements');
+    this.uploadDirectory =
+      configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ??
+      join(process.cwd(), 'uploads', 'achievements');
   }
 
   async onModuleInit(): Promise<void> {
@@ -174,7 +184,14 @@ export class AchievementsService implements OnModuleInit {
       DEFAULT_ACHIEVEMENT_TYPES.map((type) => ({
         updateOne: {
           filter: { code: type.code },
-          update: { $setOnInsert: { ...type, _id: uuidv7() } },
+          update: {
+            $setOnInsert: {
+              ...type,
+              _id: uuidv7(),
+              currentSchemaVersion: 1,
+              schemas: [{ version: 1, fields: type.attributesSchema }],
+            },
+          },
           upsert: true,
         },
       })),
@@ -202,6 +219,7 @@ export class AchievementsService implements OnModuleInit {
     const cycle = await this.ensureActiveCycle();
     const profile = await this.getCycleCriteria(cycle);
     if (!profile) throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
+
     return this.mapActiveCycle(cycle, profile);
   }
 
@@ -234,10 +252,12 @@ export class AchievementsService implements OnModuleInit {
     this.assertCycleAcceptsApplications(cycle);
     const { profile, selections } = await this.validateSelections(user.id, cycle, dto);
     void profile;
-    const existing = await this.applicationModel.findOne({
-      evaluationCycleId: cycle._id,
-      studentId: user.id,
-    }).exec();
+    const existing = await this.applicationModel
+      .findOne({
+        evaluationCycleId: cycle._id,
+        studentId: user.id,
+      })
+      .exec();
     if (existing && existing.status !== 'DRAFT') {
       throw new ConflictException('Hồ sơ đã nộp không thể chỉnh sửa.');
     }
@@ -247,21 +267,18 @@ export class AchievementsService implements OnModuleInit {
       await session.withTransaction(async () => {
         if (!existing) {
           await this.applicationModel.create(
-            [{
-              _id: applicationId,
-              studentId: user.id,
-              evaluationCycleId: cycle._id,
-              status: 'DRAFT',
-            }],
+            [
+              {
+                _id: applicationId,
+                studentId: user.id,
+                evaluationCycleId: cycle._id,
+                status: 'DRAFT',
+              },
+            ],
             { session },
           );
         }
-        await this.replaceApplicationSelections(
-          applicationId,
-          user.id,
-          selections,
-          session,
-        );
+        await this.replaceApplicationSelections(applicationId, user.id, selections, session);
         await this.applicationModel.updateOne(
           { _id: applicationId },
           { $set: { updatedAt: new Date() } },
@@ -281,11 +298,14 @@ export class AchievementsService implements OnModuleInit {
     this.assertCycleAcceptsApplications(cycle);
     const profile = await this.getCycleCriteria(cycle);
     if (!profile) throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
-    const application = await this.applicationModel.findOne({
-      evaluationCycleId: cycle._id,
-      studentId: user.id,
-      status: 'DRAFT',
-    }).exec();
+
+    const application = await this.applicationModel
+      .findOne({
+        evaluationCycleId: cycle._id,
+        studentId: user.id,
+        status: 'DRAFT',
+      })
+      .exec();
     if (!application) {
       throw new BadRequestException('Vui lòng lưu hồ sơ nháp trước khi nộp.');
     }
@@ -294,11 +314,7 @@ export class AchievementsService implements OnModuleInit {
       .lean()
       .exec();
     const selectedCodes = new Set(links.map((link) => link.criterionCode));
-    const missing = profile.filter(
-      (item) =>
-        item.isMandatory &&
-        !selectedCodes.has(item.code),
-    );
+    const missing = profile.filter((item) => item.isMandatory && !selectedCodes.has(item.code));
     if (missing.length) {
       throw new BadRequestException(
         `Vui lòng bổ sung tiêu chí bắt buộc: ${missing.map((item) => item.name).join(', ')}.`,
@@ -315,13 +331,41 @@ export class AchievementsService implements OnModuleInit {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
-        const result = await this.applicationModel.updateOne(
+        const currentLinks = await this.applicationAchievementModel
+          .find({ applicationId: application._id })
+          .session(session)
+          .lean()
+          .exec();
+        const selectedAchievementIds = [
+          ...new Set(currentLinks.map((link) => link.sourceAchievementId)),
+        ];
+        const evidenceLinks = await this.achievementFileModel
+          .find({ achievementId: { $in: selectedAchievementIds }, deletedAt: null })
+          .select({ achievementId: 1 })
+          .session(session)
+          .lean()
+          .exec();
+        const withEvidence = new Set(evidenceLinks.map((link) => link.achievementId));
+        const missingEvidenceAchievementIds = selectedAchievementIds.filter(
+          (id) => !withEvidence.has(id),
+        );
+        if (missingEvidenceAchievementIds.length) {
+          throw new BadRequestException({
+            code: 'APPLICATION_EVIDENCE_REQUIRED',
+            message: 'Một số thành tích chưa có tệp minh chứng.',
+            achievementIds: missingEvidenceAchievementIds,
+          });
+        }
+        const result = await this.applicationModel.findOneAndUpdate(
           { _id: application._id, status: 'DRAFT' },
           { $set: { status: 'SUBMITTED', submittedAt: new Date() } },
-          { session },
+          { new: true, session },
         );
-        if (result.modifiedCount !== 1) {
-          throw new ConflictException('Hồ sơ vừa được thay đổi. Vui lòng tải lại.');
+        if (!result) {
+          throw new ConflictException({
+            code: 'APPLICATION_ALREADY_SUBMITTED',
+            message: 'Hồ sơ đã được nộp hoặc không còn quyền chỉnh sửa.',
+          });
         }
         await this.studentAchievementModel.updateMany(
           { _id: { $in: draftIds }, studentId: user.id, status: 'DRAFT' },
@@ -350,13 +394,14 @@ export class AchievementsService implements OnModuleInit {
     return this.mapApplication(submitted!);
   }
 
-  async create(
-    user: AuthUser,
-    dto: CreateAchievementDto,
-  ): Promise<StudentAchievementResponse> {
+  async create(user: AuthUser, dto: CreateAchievementDto): Promise<StudentAchievementResponse> {
     this.assertStudent(user);
     const type = await this.requireType(dto.achievementTypeId);
-    this.validateAttributes(type.attributesSchema, dto.attributes ?? {});
+    const schemaVersion = type.currentSchemaVersion ?? 1;
+    this.attributesValidator.validate(
+      this.attributesValidator.schemaFor(type, schemaVersion),
+      dto.attributes ?? {},
+    );
 
     const achievementId = uuidv7();
     const session = await this.connection.startSession();
@@ -375,6 +420,7 @@ export class AchievementsService implements OnModuleInit {
               textValue: dto.textValue?.trim() || null,
               level: dto.level?.trim() || null,
               attributes: dto.attributes ?? {},
+              attributesSchemaVersion: schemaVersion,
               status: 'DRAFT',
             },
           ],
@@ -406,21 +452,36 @@ export class AchievementsService implements OnModuleInit {
     dto: UpdateAchievementDto,
   ): Promise<StudentAchievementResponse> {
     this.assertStudent(user);
-    const current = await this.requireOwnedEditable(user.id, id);
+    const current = await this.editPolicy.assertAchievementEditable(id, user.id);
     const type = await this.requireType(dto.achievementTypeId ?? current.achievementTypeId);
     const attributes = dto.attributes ?? current.attributes;
-    this.validateAttributes(type.attributesSchema, attributes);
+    this.attributesValidator.validate(
+      this.attributesValidator.schemaFor(type, current.attributesSchemaVersion ?? 1),
+      attributes,
+    );
 
     const update: Record<string, unknown> = {
       achievementTypeId: type._id,
       attributes,
     };
-    if (dto.title !== undefined) update.title = dto.title.trim();
-    if (dto.issuer !== undefined) update.issuer = dto.issuer.trim();
-    if (dto.issuedDate !== undefined) update.issuedDate = new Date(dto.issuedDate);
-    if (dto.numericValue !== undefined) update.numericValue = dto.numericValue;
-    if (dto.textValue !== undefined) update.textValue = dto.textValue.trim() || null;
-    if (dto.level !== undefined) update.level = dto.level.trim() || null;
+    if (dto.title !== undefined) {
+      update.title = dto.title.trim();
+    }
+    if (dto.issuer !== undefined) {
+      update.issuer = dto.issuer.trim();
+    }
+    if (dto.issuedDate !== undefined) {
+      update.issuedDate = new Date(dto.issuedDate);
+    }
+    if (dto.numericValue !== undefined) {
+      update.numericValue = dto.numericValue;
+    }
+    if (dto.textValue !== undefined) {
+      update.textValue = dto.textValue.trim() || null;
+    }
+    if (dto.level !== undefined) {
+      update.level = dto.level.trim() || null;
+    }
 
     const session = await this.connection.startSession();
     try {
@@ -448,7 +509,7 @@ export class AchievementsService implements OnModuleInit {
 
   async remove(user: AuthUser, id: string): Promise<null> {
     this.assertStudent(user);
-    const current = await this.requireOwnedEditable(user.id, id);
+    const current = await this.editPolicy.assertAchievementEditable(id, user.id);
     const links = await this.achievementFileModel.find({ achievementId: id }).lean().exec();
     const session = await this.connection.startSession();
     try {
@@ -478,10 +539,16 @@ export class AchievementsService implements OnModuleInit {
 
   async submit(user: AuthUser, id: string): Promise<StudentAchievementResponse> {
     this.assertStudent(user);
-    const current = await this.requireOwnedEditable(user.id, id);
+    const current = await this.editPolicy.assertAchievementEditable(id, user.id);
     const type = await this.requireType(current.achievementTypeId);
-    this.validateAttributes(type.attributesSchema, current.attributes);
-    const evidenceCount = await this.achievementFileModel.countDocuments({ achievementId: id });
+    this.attributesValidator.validate(
+      this.attributesValidator.schemaFor(type, current.attributesSchemaVersion ?? 1),
+      current.attributes,
+    );
+    const evidenceCount = await this.achievementFileModel.countDocuments({
+      achievementId: id,
+      deletedAt: null,
+    });
     if (evidenceCount === 0) {
       throw new BadRequestException('Vui lòng tải lên ít nhất một tệp minh chứng trước khi nộp.');
     }
@@ -529,7 +596,7 @@ export class AchievementsService implements OnModuleInit {
     }
 
     try {
-      await this.requireOwnedEditable(user.id, achievementId);
+      await this.editPolicy.assertAchievementEditable(achievementId, user.id);
       const mimeType = await this.detectMimeType(uploadedFile.path);
       const checksum = await this.calculateChecksum(uploadedFile.path);
       let file = await this.fileModel.findOne({ checksum, deletedAt: null }).lean().exec();
@@ -556,9 +623,13 @@ export class AchievementsService implements OnModuleInit {
           ).toObject();
         } catch (error) {
           await this.safeUnlink(destination);
-          if ((error as { code?: number }).code !== 11000) throw error;
+          if ((error as { code?: number }).code !== 11000) {
+            throw error;
+          }
           file = await this.fileModel.findOne({ checksum, deletedAt: null }).lean().exec();
-          if (!file) throw error;
+          if (!file) {
+            throw error;
+          }
         }
       }
 
@@ -566,21 +637,136 @@ export class AchievementsService implements OnModuleInit {
         .findOne({ achievementId, fileId: file._id })
         .lean()
         .exec();
-      if (existingLink) {
+      if (existingLink && !existingLink.deletedAt) {
         throw new ConflictException('Tệp minh chứng này đã được đính kèm vào thành tích.');
       }
-      const link = await this.achievementFileModel.create({
-        _id: uuidv7(),
-        achievementId,
-        fileId: file._id,
-        documentType: documentType.trim(),
-        verificationStatus: 'PENDING',
-      });
-      return this.mapEvidence(link.toObject(), file);
+      const session = await this.connection.startSession();
+      let link: AchievementFileDocument | undefined;
+      try {
+        await session.withTransaction(async () => {
+          const activeLinks = await this.achievementFileModel
+            .find({ achievementId, deletedAt: null })
+            .select({ slot: 1 })
+            .session(session);
+          if (activeLinks.length >= 5) {
+            throw new BadRequestException({
+              code: 'EVIDENCE_LIMIT_EXCEEDED',
+              message: 'Mỗi thành tích chỉ được tải lên tối đa 5 tệp minh chứng.',
+            });
+          }
+          const usedSlots = new Set(
+            activeLinks.map((item) => item.slot).filter((slot): slot is number => slot !== null),
+          );
+          const slot = [0, 1, 2, 3, 4].find((candidate) => !usedSlots.has(candidate));
+          if (slot === undefined) {
+            throw new ConflictException({
+              code: 'EVIDENCE_UPLOAD_CONFLICT',
+              message: 'Danh sách minh chứng vừa thay đổi. Vui lòng thử lại.',
+            });
+          }
+          if (existingLink) {
+            link =
+              (await this.achievementFileModel.findOneAndUpdate(
+                { _id: existingLink._id, deletedAt: { $ne: null } },
+                {
+                  $set: {
+                    deletedAt: null,
+                    documentType: documentType.trim(),
+                    slot,
+                    verificationStatus: 'PENDING',
+                  },
+                },
+                { new: true, session },
+              )) ?? undefined;
+          } else {
+            [link] = await this.achievementFileModel.create(
+              [
+                {
+                  _id: uuidv7(),
+                  achievementId,
+                  fileId: file!._id,
+                  documentType: documentType.trim(),
+                  slot,
+                  verificationStatus: 'PENDING',
+                },
+              ],
+              { session },
+            );
+          }
+        });
+      } finally {
+        await session.endSession();
+      }
+      return this.mapEvidence(link!.toObject(), file);
     } catch (error) {
       await this.safeUnlink(uploadedFile.path);
       throw error;
     }
+  }
+
+  async deleteEvidence(user: AuthUser, fileId: string): Promise<null> {
+    this.assertStudent(user);
+    const link = await this.achievementFileModel.findOne({ fileId, deletedAt: null }).exec();
+    if (!link) {
+      throw new NotFoundException('Không tìm thấy tệp minh chứng.');
+    }
+    await this.editPolicy.assertAchievementEditable(link.achievementId, user.id);
+    link.deletedAt = new Date();
+    await link.save();
+    await this.removeUnreferencedFile(fileId);
+    return null;
+  }
+
+  async getEvidenceDownload(user: AuthUser, fileId: string): Promise<EvidenceDownload> {
+    const link = await this.achievementFileModel.findOne({ fileId, deletedAt: null }).lean().exec();
+    if (!link) {
+      throw new NotFoundException('Không tìm thấy tệp minh chứng.');
+    }
+    const achievement = await this.studentAchievementModel
+      .findById(link.achievementId)
+      .lean()
+      .exec();
+    if (!achievement) {
+      throw new NotFoundException('Không tìm thấy thành tích của tệp minh chứng.');
+    }
+    let authorized =
+      achievement.studentId === user.id || user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    if (
+      !authorized &&
+      user.roleCodes.some((role) => role === 'MAJOR_HEAD' || role === 'KSTN_PROGRAM_COORDINATOR')
+    ) {
+      const links = await this.applicationAchievementModel
+        .find({ sourceAchievementId: achievement._id })
+        .select({ applicationId: 1 })
+        .lean()
+        .exec();
+      const applications = await this.applicationModel
+        .find({ _id: { $in: links.map((item) => item.applicationId) } })
+        .select({ evaluationCycleId: 1 })
+        .lean()
+        .exec();
+      const cycles = await this.evaluationCycleModel
+        .find({ _id: { $in: applications.map((item) => item.evaluationCycleId) } })
+        .select({ programId: 1 })
+        .lean()
+        .exec();
+      authorized = cycles.some((cycle) => user.programCodes.includes(cycle.programId));
+    }
+    if (!authorized) {
+      throw new ForbiddenException('Bạn không có quyền tải tệp minh chứng này.');
+    }
+    const file = await this.fileModel
+      .findOne({ _id: fileId, deletedAt: null })
+      .select('+storageKey')
+      .exec();
+    if (!file) {
+      throw new NotFoundException('Tệp minh chứng không còn khả dụng.');
+    }
+    return {
+      path: join(this.uploadDirectory, file.storageKey),
+      mimeType: file.mimeType,
+      originalName: file.originalName,
+    };
   }
 
   private assertStudent(user: AuthUser): void {
@@ -591,7 +777,9 @@ export class AchievementsService implements OnModuleInit {
 
   private async requireType(id: string): Promise<AchievementTypeDocument> {
     const type = await this.achievementTypeModel.findById(id).exec();
-    if (!type) throw new BadRequestException('Loại thành tích không tồn tại.');
+    if (!type) {
+      throw new BadRequestException('Loại thành tích không tồn tại.');
+    }
     return type;
   }
 
@@ -600,7 +788,9 @@ export class AchievementsService implements OnModuleInit {
     id: string,
   ): Promise<StudentAchievementDocument> {
     const achievement = await this.studentAchievementModel.findOne({ _id: id, studentId }).exec();
-    if (!achievement) throw new NotFoundException('Không tìm thấy thành tích.');
+    if (!achievement) {
+      throw new NotFoundException('Không tìm thấy thành tích.');
+    }
     if ((await this.applicationAchievementModel.countDocuments({ sourceAchievementId: id })) > 0) {
       throw new ConflictException('Thành tích đang được sử dụng trong hồ sơ nên đã bị khóa.');
     }
@@ -625,7 +815,9 @@ export class AchievementsService implements OnModuleInit {
       if (field.required && (value === undefined || value === null || value === '')) {
         throw new BadRequestException(`Vui lòng nhập "${field.label}".`);
       }
-      if (value === undefined || value === null || value === '') continue;
+      if (value === undefined || value === null || value === '') {
+        continue;
+      }
       if (field.type === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) {
         throw new BadRequestException(`"${field.label}" phải là số hợp lệ.`);
       }
@@ -638,28 +830,57 @@ export class AchievementsService implements OnModuleInit {
     }
   }
 
-  private async getOwnedResponse(studentId: string, id: string): Promise<StudentAchievementResponse> {
-    const achievement = await this.studentAchievementModel.findOne({ _id: id, studentId }).lean().exec();
-    if (!achievement) throw new NotFoundException('Không tìm thấy thành tích.');
+  private async getOwnedResponse(
+    studentId: string,
+    id: string,
+  ): Promise<StudentAchievementResponse> {
+    const achievement = await this.studentAchievementModel
+      .findOne({ _id: id, studentId })
+      .lean()
+      .exec();
+    if (!achievement) {
+      throw new NotFoundException('Không tìm thấy thành tích.');
+    }
     return (await this.hydrateAchievements([achievement]))[0];
   }
 
   private async hydrateAchievements(
     achievements: Array<Record<string, any>>,
   ): Promise<StudentAchievementResponse[]> {
-    if (achievements.length === 0) return [];
+    if (achievements.length === 0) {
+      return [];
+    }
     const typeIds = [...new Set(achievements.map((item) => item.achievementTypeId))];
     const achievementIds = achievements.map((item) => item._id);
     const [types, links, applicationLinks] = await Promise.all([
-      this.achievementTypeModel.find({ _id: { $in: typeIds } }).lean().exec(),
-      this.achievementFileModel.find({ achievementId: { $in: achievementIds } }).lean().exec(),
+      this.achievementTypeModel
+        .find({ _id: { $in: typeIds } })
+        .lean()
+        .exec(),
+      this.achievementFileModel
+        .find({ achievementId: { $in: achievementIds }, deletedAt: null })
+        .lean()
+        .exec(),
       this.applicationAchievementModel
         .find({ sourceAchievementId: { $in: achievementIds } })
-        .select({ sourceAchievementId: 1 })
+        .select({ sourceAchievementId: 1, applicationId: 1 })
         .lean()
         .exec(),
     ]);
-    const lockedIds = new Set(applicationLinks.map((link) => link.sourceAchievementId));
+    const lockingApplications = await this.applicationModel
+      .find({
+        _id: { $in: applicationLinks.map((link) => link.applicationId) },
+        status: { $in: LOCKING_APPLICATION_STATUSES },
+      })
+      .select({ _id: 1 })
+      .lean()
+      .exec();
+    const lockingApplicationIds = new Set(lockingApplications.map((item) => item._id));
+    const lockedIds = new Set(
+      applicationLinks
+        .filter((link) => lockingApplicationIds.has(link.applicationId))
+        .map((link) => link.sourceAchievementId),
+    );
     const files = await this.fileModel
       .find({ _id: { $in: links.map((link) => link.fileId) }, deletedAt: null })
       .lean()
@@ -669,7 +890,9 @@ export class AchievementsService implements OnModuleInit {
     const linksByAchievement = new Map<string, AchievementEvidenceResponse[]>();
     for (const link of links) {
       const file = fileById.get(link.fileId);
-      if (!file) continue;
+      if (!file) {
+        continue;
+      }
       const evidence = linksByAchievement.get(link.achievementId) ?? [];
       evidence.push(this.mapEvidence(link, file));
       linksByAchievement.set(link.achievementId, evidence);
@@ -677,7 +900,9 @@ export class AchievementsService implements OnModuleInit {
 
     return achievements.map((achievement) => {
       const type = typeById.get(achievement.achievementTypeId);
-      if (!type) throw new ConflictException('Loại thành tích đã bị thiếu khỏi hệ thống.');
+      if (!type) {
+        throw new ConflictException('Loại thành tích đã bị thiếu khỏi hệ thống.');
+      }
       return {
         id: achievement._id,
         achievementType: this.mapType(type),
@@ -711,28 +936,31 @@ export class AchievementsService implements OnModuleInit {
     const profile: any = await this.ruleSetVersionModel
       .findOne({ scoringRuleSetId: { $in: activeRuleSetIds }, status: 'PUBLISHED' })
       .sort({ publishedAt: -1, versionNumber: -1 })
+
       .exec();
     if (!profile) {
       throw new NotFoundException('Hiện chưa có đợt xét tuyển đang mở.');
     }
     const now = new Date();
-    return this.evaluationCycleModel.findOneAndUpdate(
-      { name: `Đợt xét tuyển ${profile.code} ${profile.versionCode}` },
-      {
-        $setOnInsert: {
-          _id: uuidv7(),
-          type: 'ADMISSION',
-          scoringRuleSetVersionId: profile._id,
-          programId: profile.scoringRuleSetId,
-          academicYear: String(new Date().getFullYear()),
-          eligibleUniversityYear: 1,
-          applicationStartAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
-          applicationEndAt: new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000),
-          status: 'OPEN',
+    return this.evaluationCycleModel
+      .findOneAndUpdate(
+        { name: `Đợt xét tuyển ${profile.code} ${profile.versionCode}` },
+        {
+          $setOnInsert: {
+            _id: uuidv7(),
+            type: 'ADMISSION',
+            scoringRuleSetVersionId: profile._id,
+            programId: profile.scoringRuleSetId,
+            academicYear: String(new Date().getFullYear()),
+            eligibleUniversityYear: 1,
+            applicationStartAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
+            applicationEndAt: new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000),
+            status: 'OPEN',
+          },
         },
-      },
-      { new: true, upsert: true },
-    ).exec();
+        { new: true, upsert: true },
+      )
+      .exec();
   }
 
   private async getCycleCriteria(cycle: EvaluationCycleDocument) {
@@ -769,6 +997,7 @@ export class AchievementsService implements OnModuleInit {
     const profile = await this.getCycleCriteria(cycle);
     if (!profile) throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
     const allowedCodes = new Set(profile.map((item) => item.code));
+
     const seenCodes = new Set<string>();
     const seenPairs = new Set<string>();
     const selections = dto.selections.map((selection) => ({
@@ -777,7 +1006,9 @@ export class AchievementsService implements OnModuleInit {
     }));
     for (const selection of selections) {
       if (!allowedCodes.has(selection.criterionCode)) {
-        throw new BadRequestException(`Tiêu chí ${selection.criterionCode} không thuộc đợt xét tuyển.`);
+        throw new BadRequestException(
+          `Tiêu chí ${selection.criterionCode} không thuộc đợt xét tuyển.`,
+        );
       }
       if (seenCodes.has(selection.criterionCode)) {
         throw new BadRequestException(`Tiêu chí ${selection.criterionCode} bị khai báo lặp.`);
@@ -785,7 +1016,9 @@ export class AchievementsService implements OnModuleInit {
       seenCodes.add(selection.criterionCode);
       for (const id of selection.achievementIds) {
         const pair = `${selection.criterionCode}:${id}`;
-        if (seenPairs.has(pair)) throw new BadRequestException('Thành tích bị chọn trùng.');
+        if (seenPairs.has(pair)) {
+          throw new BadRequestException('Thành tích bị chọn trùng.');
+        }
         seenPairs.add(pair);
       }
     }
@@ -816,7 +1049,9 @@ export class AchievementsService implements OnModuleInit {
           .session(session)
           .lean()
           .exec();
-        if (!achievement) throw new ConflictException('Thành tích vừa bị thay đổi.');
+        if (!achievement) {
+          throw new ConflictException('Thành tích vừa bị thay đổi.');
+        }
         const links = await this.achievementFileModel
           .find({ achievementId })
           .session(session)
@@ -852,7 +1087,9 @@ export class AchievementsService implements OnModuleInit {
         });
       }
     }
-    if (rows.length) await this.applicationAchievementModel.insertMany(rows, { session });
+    if (rows.length) {
+      await this.applicationAchievementModel.insertMany(rows, { session });
+    }
   }
 
   private async mapApplication(
@@ -873,9 +1110,7 @@ export class AchievementsService implements OnModuleInit {
       id: application._id,
       cycleId: application.evaluationCycleId,
       status: application.status,
-      submittedAt: application.submittedAt
-        ? new Date(application.submittedAt).toISOString()
-        : null,
+      submittedAt: application.submittedAt ? new Date(application.submittedAt).toISOString() : null,
       updatedAt: application.updatedAt ? new Date(application.updatedAt).toISOString() : null,
       selections: [...grouped].map(([criterionCode, achievementIds]) => ({
         criterionCode,
@@ -948,9 +1183,18 @@ export class AchievementsService implements OnModuleInit {
       const buffer = Buffer.alloc(4100);
       const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
       const header = buffer.subarray(0, bytesRead);
-      if (header.subarray(0, 5).toString('ascii') === '%PDF-') return 'application/pdf';
-      if (header.length >= 8 && header.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png';
-      if (header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) return 'image/jpeg';
+      if (header.subarray(0, 5).toString('ascii') === '%PDF-') {
+        return 'application/pdf';
+      }
+      if (
+        header.length >= 8 &&
+        header.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+      ) {
+        return 'image/png';
+      }
+      if (header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) {
+        return 'image/jpeg';
+      }
       throw new UnsupportedMediaTypeException('Chỉ chấp nhận tệp PDF, PNG hoặc JPEG hợp lệ.');
     } finally {
       await handle.close();
@@ -977,8 +1221,12 @@ export class AchievementsService implements OnModuleInit {
   }
 
   private extensionForMime(mimeType: string): string {
-    if (mimeType === 'application/pdf') return '.pdf';
-    if (mimeType === 'image/png') return '.png';
+    if (mimeType === 'application/pdf') {
+      return '.pdf';
+    }
+    if (mimeType === 'image/png') {
+      return '.png';
+    }
     return '.jpg';
   }
 
@@ -986,7 +1234,9 @@ export class AchievementsService implements OnModuleInit {
     try {
       await rename(source, destination);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'EXDEV') {
+        throw error;
+      }
       await copyFile(source, destination);
       await unlink(source);
     }
@@ -996,14 +1246,20 @@ export class AchievementsService implements OnModuleInit {
     try {
       await unlink(path);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw error;
+      }
     }
   }
 
   private async removeUnreferencedFile(fileId: string): Promise<void> {
-    if ((await this.achievementFileModel.countDocuments({ fileId })) > 0) return;
+    if ((await this.achievementFileModel.countDocuments({ fileId, deletedAt: null })) > 0) {
+      return;
+    }
     const file = await this.fileModel.findById(fileId).select('+storageKey').exec();
-    if (!file || file.deletedAt) return;
+    if (!file || file.deletedAt) {
+      return;
+    }
     file.deletedAt = new Date();
     await file.save();
     await this.safeUnlink(join(this.uploadDirectory, file.storageKey));

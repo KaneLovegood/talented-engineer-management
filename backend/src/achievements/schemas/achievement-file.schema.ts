@@ -16,14 +16,25 @@ export class AchievementFileEntity {
   @Prop({ required: true, trim: true })
   documentType!: string;
 
+  @Prop({ default: null, max: 4, min: 0, type: Number })
+  slot!: number | null;
+
   @Prop({
     default: 'PENDING',
     enum: ['PENDING', 'VERIFIED', 'REJECTED'],
     required: true,
   })
   verificationStatus!: 'PENDING' | 'VERIFIED' | 'REJECTED';
+
+  @Prop({ default: null, index: true, type: Date })
+  deletedAt!: Date | null;
 }
 
 export type AchievementFileDocument = HydratedDocument<AchievementFileEntity>;
 export const AchievementFileSchema = SchemaFactory.createForClass(AchievementFileEntity);
 AchievementFileSchema.index({ achievementId: 1, fileId: 1 }, { unique: true });
+AchievementFileSchema.index({ achievementId: 1, deletedAt: 1 });
+AchievementFileSchema.index(
+  { achievementId: 1, slot: 1 },
+  { unique: true, partialFilterExpression: { deletedAt: null, slot: { $type: 'number' } } },
+);

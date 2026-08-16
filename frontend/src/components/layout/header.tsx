@@ -1,11 +1,11 @@
-"use client";
+'use client';
 
-import { Bell, CircleHelp } from "lucide-react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Bell, CircleHelp } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
-import { canAccessDashboardPath } from "@/features/auth/authorization";
-import type { RoleCode } from "@/features/auth/types/auth.types";
+import { canAccessDashboardPath } from '@/features/auth/authorization';
+import type { RoleCode } from '@/features/auth/types/auth.types';
 
 interface DashboardHeaderProps {
   roleCodes: readonly RoleCode[];
@@ -14,11 +14,8 @@ interface DashboardHeaderProps {
 
 export function DashboardHeader({ roleCodes, userName }: DashboardHeaderProps) {
   const pathname = usePathname();
-  const isOverview = pathname === "/dashboard";
-  const canViewPrograms = canAccessDashboardPath(
-    roleCodes,
-    "/dashboard/programs",
-  );
+  const isOverview = pathname === '/dashboard';
+  const canViewPrograms = canAccessDashboardPath(roleCodes, '/dashboard/programs');
 
   return (
     <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center border-b border-[#c4c6d2]/70 bg-[#f7f9fc] shadow-[0_1px_1px_rgba(0,0,0,0.05)]">
@@ -42,11 +39,11 @@ export function DashboardHeader({ roleCodes, userName }: DashboardHeaderProps) {
       >
         <Link
           href="/dashboard"
-          aria-current={isOverview ? "page" : undefined}
+          aria-current={isOverview ? 'page' : undefined}
           className={`hidden h-full items-center border-b-2 outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 focus-visible:ring-inset sm:flex ${
             isOverview
-              ? "border-[#002b6b] font-semibold text-[#002b6b]"
-              : "border-transparent hover:text-[#002b6b]"
+              ? 'border-[#002b6b] font-semibold text-[#002b6b]'
+              : 'border-transparent hover:text-[#002b6b]'
           }`}
         >
           Trang chủ

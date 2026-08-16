@@ -1,15 +1,10 @@
-"use client";
+'use client';
 
+import { useEffect } from 'react';
 
-
-import { useEffect } from "react";
-
-import { CriterionErrorBoundary } from "@/features/scoring/components/criterion-error-boundary";
-import { CriterionForm } from "@/features/scoring/components/criterion-form";
-import type {
-  CriterionInput,
-  EvaluationCriterion,
-} from "@/features/scoring/types/scoring.types";
+import { CriterionErrorBoundary } from '@/features/scoring/components/criterion-error-boundary';
+import { CriterionForm } from '@/features/scoring/components/criterion-form';
+import type { CriterionInput, EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 
 export function CriterionFormDialog({
   criterion,
@@ -24,10 +19,12 @@ export function CriterionFormDialog({
 }) {
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {onClose();}
+      if (event.key === 'Escape') {
+        onClose();
+      }
     };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
   }, [onClose]);
 
   return (
@@ -38,13 +35,13 @@ export function CriterionFormDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={criterion ? "Chỉnh sửa tiêu chí" : "Thêm tiêu chí đánh giá"}
+        aria-label={criterion ? 'Chỉnh sửa tiêu chí' : 'Thêm tiêu chí đánh giá'}
         onMouseDown={(event) => event.stopPropagation()}
         className="max-h-[90dvh] w-full max-w-6xl overflow-y-auto rounded-xl"
       >
         <CriterionErrorBoundary>
           <CriterionForm
-            key={criterion?.id ?? "new"}
+            key={criterion?.id ?? 'new'}
             criterion={criterion}
             existingCriteria={existingCriteria}
             onCancel={onClose}

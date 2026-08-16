@@ -8,29 +8,30 @@ const indexKey = { ownerMajorHeadId: 1, programId: 1, name: 1 };
 const partialFilterExpression = { deletedAt: null };
 
 function hasMatchingKey(key: Record<string, number>): boolean {
-  return Object.entries(indexKey).every(([field, direction]) => key[field] === direction)
-    && Object.keys(key).length === Object.keys(indexKey).length;
+  return (
+    Object.entries(indexKey).every(([field, direction]) => key[field] === direction) &&
+    Object.keys(key).length === Object.keys(indexKey).length
+  );
 }
 
-function hasMatchingPartialFilter(
-  filter: Record<string, unknown> | undefined,
-): boolean {
+function hasMatchingPartialFilter(filter: Record<string, unknown> | undefined): boolean {
   return filter?.deletedAt === null && Object.keys(filter).length === 1;
 }
 
 async function migrate(): Promise<void> {
-  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/talented-engineer-management';
+  const mongoUri =
+    process.env.MONGODB_URI || 'mongodb://localhost:27017/talented-engineer-management';
   const client = new MongoClient(mongoUri);
 
   try {
     await client.connect();
     const collection = client.db().collection(collectionName);
     const indexes = await collection.indexes();
-    const matchingIndexes = indexes.filter((index) =>
-      index.name !== '_id_' && hasMatchingKey(index.key as Record<string, number>),
+    const matchingIndexes = indexes.filter(
+      (index) => index.name !== '_id_' && hasMatchingKey(index.key as Record<string, number>),
     );
-    const hasRequiredIndex = matchingIndexes.some((index) =>
-      index.unique === true && hasMatchingPartialFilter(index.partialFilterExpression),
+    const hasRequiredIndex = matchingIndexes.some(
+      (index) => index.unique === true && hasMatchingPartialFilter(index.partialFilterExpression),
     );
 
     if (hasRequiredIndex) {

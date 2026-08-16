@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { AlertTriangle } from "lucide-react";
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import { AlertTriangle } from 'lucide-react';
+import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 export class AchievementErrorBoundary extends Component<
   { children: ReactNode },
@@ -14,7 +14,7 @@ export class AchievementErrorBoundary extends Component<
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("Achievement form rendering failed", error, info);
+    console.error('Achievement form rendering failed', error, info);
   }
 
   render() {
@@ -26,9 +26,7 @@ export class AchievementErrorBoundary extends Component<
         >
           <AlertTriangle aria-hidden="true" className="mb-3 size-6" />
           <h2 className="font-semibold">Không thể mở biểu mẫu</h2>
-          <p className="mt-1 text-sm">
-            Biểu mẫu khai báo đang được bảo trì. Vui lòng thử lại sau.
-          </p>
+          <p className="mt-1 text-sm">Biểu mẫu khai báo đang được bảo trì. Vui lòng thử lại sau.</p>
         </div>
       );
     }

@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions } from '@tanstack/react-query';
 
 import {
   getCriterionCatalog,
@@ -9,33 +9,30 @@ import {
   listSystemTemplates,
   listSystemTemplatesForManagement,
   listVersions,
-} from "@/features/scoring/api/scoring.api";
-import type { RuleSetListParams } from "@/features/scoring/types/scoring.types";
+} from '@/features/scoring/api/scoring.api';
+import type { RuleSetListParams } from '@/features/scoring/types/scoring.types';
 
 export const scoringQueryKeys = {
-  all: ["scoring"] as const,
-  criterionCatalog: () => ["scoring", "criterion-catalog"] as const,
-  criteria: (versionId: string) =>
-    ["scoring", "criteria", versionId] as const,
-  ruleSetsRoot: () => ["scoring", "rule-sets"] as const,
-  ruleSet: (ruleSetId: string) =>
-    ["scoring", "rule-set", ruleSetId] as const,
+  all: ['scoring'] as const,
+  criterionCatalog: () => ['scoring', 'criterion-catalog'] as const,
+  criteria: (versionId: string) => ['scoring', 'criteria', versionId] as const,
+  ruleSetsRoot: () => ['scoring', 'rule-sets'] as const,
+  ruleSet: (ruleSetId: string) => ['scoring', 'rule-set', ruleSetId] as const,
   ruleSets: (params: RuleSetListParams = {}) =>
     [
       ...scoringQueryKeys.ruleSetsRoot(),
       {
-        lifecycle: params.lifecycle ?? "ACTIVE",
+        lifecycle: params.lifecycle ?? 'ACTIVE',
         cohort: params.cohort ?? null,
         page: params.page ?? 1,
         limit: params.limit ?? 20,
       },
     ] as const,
   systemTemplateCriteria: (templateId: string) =>
-    ["scoring", "system-templates", templateId, "criteria"] as const,
-  systemTemplates: () => ["scoring", "system-templates"] as const,
-  systemTemplatesManagement: () => ["scoring", "system-templates", "manage"] as const,
-  versions: (ruleSetId: string) =>
-    ["scoring", "versions", ruleSetId] as const,
+    ['scoring', 'system-templates', templateId, 'criteria'] as const,
+  systemTemplates: () => ['scoring', 'system-templates'] as const,
+  systemTemplatesManagement: () => ['scoring', 'system-templates', 'manage'] as const,
+  versions: (ruleSetId: string) => ['scoring', 'versions', ruleSetId] as const,
 };
 
 export const criterionCatalogQueryOptions = () =>
@@ -45,10 +42,7 @@ export const criterionCatalogQueryOptions = () =>
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-export const ruleSetsQueryOptions = (
-  params: RuleSetListParams = {},
-  enabled = true,
-) =>
+export const ruleSetsQueryOptions = (params: RuleSetListParams = {}, enabled = true) =>
   queryOptions({
     enabled,
     queryFn: () => listRuleSets(params),
@@ -63,8 +57,6 @@ export const ruleSetQueryOptions = (ruleSetId: string, enabled = true) =>
     queryKey: scoringQueryKeys.ruleSet(ruleSetId),
     staleTime: 30_000,
   });
-
-
 
 export const systemTemplatesQueryOptions = (enabled = true) =>
   queryOptions({
@@ -81,10 +73,7 @@ export const systemTemplatesManagementQueryOptions = (enabled = true) =>
     queryKey: scoringQueryKeys.systemTemplatesManagement(),
   });
 
-export const systemTemplateCriteriaQueryOptions = (
-  templateId: string,
-  enabled = true,
-) =>
+export const systemTemplateCriteriaQueryOptions = (templateId: string, enabled = true) =>
   queryOptions({
     enabled: enabled && Boolean(templateId),
     queryFn: () => listSystemTemplateCriteria(templateId),

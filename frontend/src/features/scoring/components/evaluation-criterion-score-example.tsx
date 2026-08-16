@@ -1,29 +1,25 @@
-"use client";
+'use client';
 
-import {
-  X,
-} from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
-import type {
-  CriteriaProfileDetail,
-} from "@/features/programs/types/programs.types";
+import type { CriteriaProfileDetail } from '@/features/programs/types/programs.types';
 import {
   AWARD_LEVELS,
   AWARD_RANKS,
-} from "@/features/scoring/components/criterion-form/competition-award-configuration";
-import { formatLanguageRuleCondition } from "@/features/scoring/components/criterion-form/foreign-language-configuration";
+} from '@/features/scoring/components/criterion-form/competition-award-configuration';
+import { formatLanguageRuleCondition } from '@/features/scoring/components/criterion-form/foreign-language-configuration';
 import type {
   EvaluationCriterion,
   GpaIncrementConfig,
-} from "@/features/scoring/types/scoring.types";
+} from '@/features/scoring/types/scoring.types';
 
 const fieldClass =
-  "h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20";
+  'h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20';
 
 const metricLabels: Record<string, string> = {
-  CONDUCT_SCORE: "Điểm rèn luyện",
-  GPA: "Điểm trung bình",
+  CONDUCT_SCORE: 'Điểm rèn luyện',
+  GPA: 'Điểm trung bình',
 };
 
 function metricLabel(metricCode: string): string {
@@ -31,11 +27,11 @@ function metricLabel(metricCode: string): string {
 }
 
 function toSystemTemplateCriterion(
-  item: CriteriaProfileDetail["items"][number],
+  item: CriteriaProfileDetail['items'][number],
 ): EvaluationCriterion {
   return {
     id: item.code,
-    versionId: "SYSTEM",
+    versionId: 'SYSTEM',
     code: item.code,
     categoryCode: null,
     criterionTypeCode: null,
@@ -49,8 +45,8 @@ function toSystemTemplateCriterion(
     creditConfig: null,
     professionalTrainingConfig: null,
     rules: [],
-    createdAt: "",
-    updatedAt: "",
+    createdAt: '',
+    updatedAt: '',
   };
 }
 
@@ -63,10 +59,12 @@ export function CriterionScoreExampleDialog({
 }) {
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {onClose();}
+      if (event.key === 'Escape') {
+        onClose();
+      }
     };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
   }, [onClose]);
 
   return (
@@ -109,18 +107,13 @@ export function CriterionScoreExampleDialog({
   );
 }
 
-function CriterionScoreExample({
-  criterion,
-}: {
-  criterion: EvaluationCriterion;
-}) {
+function CriterionScoreExample({ criterion }: { criterion: EvaluationCriterion }) {
   const isGpa = Boolean(criterion.gpaConfig);
   const isCompetitionAward =
-    criterion.criterionTypeCode === "COMPETITION_AWARD" ||
-    criterion.code === "COMPETITION_AWARD";
+    criterion.criterionTypeCode === 'COMPETITION_AWARD' || criterion.code === 'COMPETITION_AWARD';
 
   const metricCodes = [...new Set(criterion.rules.map((rule) => rule.metricCode))];
-  const [metricCode, setMetricCode] = useState(metricCodes[0] ?? "");
+  const [metricCode, setMetricCode] = useState(metricCodes[0] ?? '');
   const [value, setValue] = useState(() => initialExampleValue(criterion));
 
   const [awardLevelCode, setAwardLevelCode] = useState(() => {
@@ -129,7 +122,9 @@ function CriterionScoreExample({
       const foundLevel = AWARD_LEVELS.find((l) =>
         firstRule.categoryValue?.toLowerCase().includes(l.label.toLowerCase()),
       );
-      if (foundLevel) {return foundLevel.code;}
+      if (foundLevel) {
+        return foundLevel.code;
+      }
     }
     return AWARD_LEVELS[0].code;
   });
@@ -140,7 +135,9 @@ function CriterionScoreExample({
       const foundRank = AWARD_RANKS.find((r) =>
         firstRule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
       );
-      if (foundRank) {return foundRank.id;}
+      if (foundRank) {
+        return foundRank.id;
+      }
     }
     return AWARD_RANKS[0].id;
   });
@@ -158,7 +155,7 @@ function CriterionScoreExample({
   const categoryOptions = useMemo(() => {
     const options: Array<{ label: string; value: string }> = [];
     criterion.rules.forEach((rule) => {
-      if (rule.categoryValue && rule.categoryValue.trim() !== "") {
+      if (rule.categoryValue && rule.categoryValue.trim() !== '') {
         const trimmed = rule.categoryValue.trim();
         if (!options.some((option) => option.value === trimmed)) {
           options.push({
@@ -171,7 +168,7 @@ function CriterionScoreExample({
     return options;
   }, [criterion.rules]);
 
-  const isNumericInput = isGpa || criterion.rules.some((rule) => rule.ruleType === "NUMERIC_RANGE");
+  const isNumericInput = isGpa || criterion.rules.some((rule) => rule.ruleType === 'NUMERIC_RANGE');
 
   return (
     <div className="p-5">
@@ -204,14 +201,14 @@ function CriterionScoreExample({
                 className={fieldClass}
               >
                 <optgroup label="Hạng giải">
-                  {AWARD_RANKS.filter((r) => r.group === "PRIZE").map((rank) => (
+                  {AWARD_RANKS.filter((r) => r.group === 'PRIZE').map((rank) => (
                     <option key={rank.id} value={rank.id}>
                       {rank.label}
                     </option>
                   ))}
                 </optgroup>
                 <optgroup label="Huy chương">
-                  {AWARD_RANKS.filter((r) => r.group === "MEDAL").map((rank) => (
+                  {AWARD_RANKS.filter((r) => r.group === 'MEDAL').map((rank) => (
                     <option key={rank.id} value={rank.id}>
                       {rank.label}
                     </option>
@@ -233,19 +230,21 @@ function CriterionScoreExample({
                   className={fieldClass}
                 >
                   {metricCodes.map((code) => (
-                    <option key={code} value={code}>{metricLabel(code)}</option>
+                    <option key={code} value={code}>
+                      {metricLabel(code)}
+                    </option>
                   ))}
                 </select>
               </label>
             ) : null}
-            <label className={`block ${metricCodes.length > 1 ? "" : "sm:col-span-2"}`}>
+            <label className={`block ${metricCodes.length > 1 ? '' : 'sm:col-span-2'}`}>
               <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651]">
-                {isGpa ? "GPA THỰC TẾ" : "GIÁ TRỊ CẦN KIỂM TRA"}
+                {isGpa ? 'GPA THỰC TẾ' : 'GIÁ TRỊ CẦN KIỂM TRA'}
               </span>
               {isNumericInput ? (
                 <input
                   type="number"
-                  step={isGpa ? "0.01" : "any"}
+                  step={isGpa ? '0.01' : 'any'}
                   value={value}
                   onChange={(event) => setValue(event.target.value)}
                   className={fieldClass}
@@ -275,9 +274,12 @@ function CriterionScoreExample({
         )}
       </div>
 
-      <aside aria-live="polite" className="mt-5 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4">
+      <aside
+        aria-live="polite"
+        className="mt-5 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4"
+      >
         <h3 className="text-sm font-semibold text-[#002b6b]">
-          {isGpa ? "Minh họa theo cấu hình hiện tại" : "Kết quả minh họa"}
+          {isGpa ? 'Minh họa theo cấu hình hiện tại' : 'Kết quả minh họa'}
         </h3>
         {isGpa && criterion.gpaConfig ? (
           <GpaScoreExplanation
@@ -297,7 +299,8 @@ function CriterionScoreExample({
       </aside>
 
       <p className="mt-4 text-[12px] leading-4 text-[#62656f]">
-        Đây là minh họa phía giao diện dựa trên cấu hình đang lưu; khi công bố, server vẫn kiểm tra lại toàn bộ quy tắc.
+        Đây là minh họa phía giao diện dựa trên cấu hình đang lưu; khi công bố, server vẫn kiểm tra
+        lại toàn bộ quy tắc.
       </p>
     </div>
   );
@@ -318,14 +321,21 @@ function GpaScoreExplanation({
 
   return (
     <div className="mt-2 grid gap-1 text-sm leading-5 text-[#273142]">
-      <p>GPA {config.minimumGpa} nhận {config.baseScore} điểm quy đổi.</p>
-      <p>Mỗi tăng {config.gpaIncrement} GPA cộng thêm {config.pointsPerIncrement} điểm.</p>
+      <p>
+        GPA {config.minimumGpa} nhận {config.baseScore} điểm quy đổi.
+      </p>
+      <p>
+        Mỗi tăng {config.gpaIncrement} GPA cộng thêm {config.pointsPerIncrement} điểm.
+      </p>
       <p>
         Trọng số: (Điểm quy đổi) × (Trọng số) = <strong>Điểm cuối cùng</strong>.
       </p>
       {canShowExample ? (
         <p>
-          Ví dụ GPA {gpa}: <strong>{result.convertedScore} × {weight} = {result.finalScore} điểm.</strong>
+          Ví dụ GPA {gpa}:{' '}
+          <strong>
+            {result.convertedScore} × {weight} = {result.finalScore} điểm.
+          </strong>
         </p>
       ) : (
         <p>{result.explanation}</p>
@@ -335,12 +345,16 @@ function GpaScoreExplanation({
 }
 
 function initialExampleValue(criterion: EvaluationCriterion): string {
-  if (criterion.gpaConfig) {return String(criterion.gpaConfig.minimumGpa);}
+  if (criterion.gpaConfig) {
+    return String(criterion.gpaConfig.minimumGpa);
+  }
   const firstRule = criterion.rules[0];
-  if (!firstRule) {return "";}
-  return firstRule.ruleType === "NUMERIC_RANGE"
-    ? String(firstRule.minValue ?? "")
-    : (firstRule.categoryValue ?? "");
+  if (!firstRule) {
+    return '';
+  }
+  return firstRule.ruleType === 'NUMERIC_RANGE'
+    ? String(firstRule.minValue ?? '')
+    : (firstRule.categoryValue ?? '');
 }
 
 function calculateGpaExample(criterion: EvaluationCriterion, value: string) {
@@ -348,7 +362,7 @@ function calculateGpaExample(criterion: EvaluationCriterion, value: string) {
   const gpa = Number(value);
   if (!config || !Number.isFinite(gpa)) {
     return {
-      explanation: "Nhập GPA hợp lệ để xem kết quả.",
+      explanation: 'Nhập GPA hợp lệ để xem kết quả.',
       finalScore: 0,
       convertedScore: undefined,
     };
@@ -362,7 +376,9 @@ function calculateGpaExample(criterion: EvaluationCriterion, value: string) {
     };
   }
   const increments = Math.floor((gpa - config.minimumGpa) / config.gpaIncrement + 1e-9);
-  const convertedScore = Number((config.baseScore + increments * config.pointsPerIncrement).toFixed(4));
+  const convertedScore = Number(
+    (config.baseScore + increments * config.pointsPerIncrement).toFixed(4),
+  );
   const finalScore = Number((convertedScore * criterion.weight).toFixed(4));
   return {
     explanation: `Điểm cuối = [${config.baseScore} + ⌊(${gpa} − ${config.minimumGpa}) / ${config.gpaIncrement}⌋ × ${config.pointsPerIncrement}] × ${criterion.weight} = [${config.baseScore} + ${increments} × ${config.pointsPerIncrement}] × ${criterion.weight} = ${finalScore} điểm.`,
@@ -371,21 +387,25 @@ function calculateGpaExample(criterion: EvaluationCriterion, value: string) {
   };
 }
 
-function calculateRuleExample(
-  criterion: EvaluationCriterion,
-  metricCode: string,
-  value: string,
-) {
+function calculateRuleExample(criterion: EvaluationCriterion, metricCode: string, value: string) {
   const matchedRule = criterion.rules.find((rule) => {
-    if (rule.metricCode !== metricCode) {return false;}
-    if (rule.ruleType === "NUMERIC_RANGE") {
+    if (rule.metricCode !== metricCode) {
+      return false;
+    }
+    if (rule.ruleType === 'NUMERIC_RANGE') {
       const numericValue = Number(value);
-      if (!Number.isFinite(numericValue) || rule.minValue === null || rule.maxValue === null) {return false;}
-      const meetsLower = rule.minInclusive ? numericValue >= rule.minValue : numericValue > rule.minValue;
-      const meetsUpper = rule.maxInclusive ? numericValue <= rule.maxValue : numericValue < rule.maxValue;
+      if (!Number.isFinite(numericValue) || rule.minValue === null || rule.maxValue === null) {
+        return false;
+      }
+      const meetsLower = rule.minInclusive
+        ? numericValue >= rule.minValue
+        : numericValue > rule.minValue;
+      const meetsUpper = rule.maxInclusive
+        ? numericValue <= rule.maxValue
+        : numericValue < rule.maxValue;
       return meetsLower && meetsUpper;
     }
-    return value.trim() === (rule.categoryValue ?? "").trim();
+    return value.trim() === (rule.categoryValue ?? '').trim();
   });
   const convertedScore = matchedRule?.convertedScore ?? criterion.fallbackScore;
   const finalScore = Number((convertedScore * criterion.weight).toFixed(4));
@@ -399,19 +419,21 @@ function calculateRuleExample(
   };
 }
 
-export function ruleTypeLabel(
-  ruleType: EvaluationCriterion["rules"][number]["ruleType"],
-): string {
-  if (ruleType === "NUMERIC_RANGE") {return "Khoảng số";}
-  if (ruleType === "CATEGORY_MATCH") {return "Khớp danh mục";}
-  return "Giá trị chính xác";
+export function ruleTypeLabel(ruleType: EvaluationCriterion['rules'][number]['ruleType']): string {
+  if (ruleType === 'NUMERIC_RANGE') {
+    return 'Khoảng số';
+  }
+  if (ruleType === 'CATEGORY_MATCH') {
+    return 'Khớp danh mục';
+  }
+  return 'Giá trị chính xác';
 }
 
-function ruleCondition(rule: EvaluationCriterion["rules"][number]): string {
-  if (rule.ruleType !== "NUMERIC_RANGE") {
+function ruleCondition(rule: EvaluationCriterion['rules'][number]): string {
+  if (rule.ruleType !== 'NUMERIC_RANGE') {
     return formatLanguageRuleCondition(rule.categoryValue ?? undefined);
   }
-  const lowerOperator = rule.minInclusive ? "≤" : "<";
-  const upperOperator = rule.maxInclusive ? "≤" : "<";
-  return `${rule.minValue ?? "−∞"} ${lowerOperator} ${metricLabel(rule.metricCode)} ${upperOperator} ${rule.maxValue ?? "+∞"}`;
+  const lowerOperator = rule.minInclusive ? '≤' : '<';
+  const upperOperator = rule.maxInclusive ? '≤' : '<';
+  return `${rule.minValue ?? '−∞'} ${lowerOperator} ${metricLabel(rule.metricCode)} ${upperOperator} ${rule.maxValue ?? '+∞'}`;
 }

@@ -1,3 +1,6 @@
+import { tmpdir } from 'node:os';
+import { extname } from 'node:path';
+
 import {
   Body,
   Controller,
@@ -12,8 +15,6 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
-import { tmpdir } from 'node:os';
-import { extname } from 'node:path';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
@@ -101,11 +102,6 @@ export class AchievementsController {
     @Body() dto: UploadEvidenceDto,
     @UploadedFile() file: EvidenceUpload | undefined,
   ): Promise<AchievementEvidenceResponse> {
-    return this.achievementsService.uploadEvidence(
-      user,
-      dto.achievementId,
-      dto.documentType,
-      file,
-    );
+    return this.achievementsService.uploadEvidence(user, dto.achievementId, dto.documentType, file);
   }
 }

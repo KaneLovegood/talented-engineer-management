@@ -1,56 +1,56 @@
-"use client";
+'use client';
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, LoaderCircle, Plus } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, LoaderCircle, Plus } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
 
-import { Button } from "@/components/ui/button";
-import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
-import { InputAddon, InputGroup, InputGroupInput } from "@/components/ui/input-group";
-import { SearchableSelect } from "@/components/ui/searchable-select";
-import { Select } from "@/components/ui/select";
-import { SelectionCard } from "@/components/ui/selection-card";
-import { FormSkeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
-import { useAuthSession } from "@/features/auth/components/auth-session-provider";
-import { createProgram } from "@/features/programs/api/programs.api";
+import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
+import { InputAddon, InputGroup, InputGroupInput } from '@/components/ui/input-group';
+import { SearchableSelect } from '@/components/ui/searchable-select';
+import { Select } from '@/components/ui/select';
+import { SelectionCard } from '@/components/ui/selection-card';
+import { FormSkeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
+import { useAuthSession } from '@/features/auth/components/auth-session-provider';
+import { createProgram } from '@/features/programs/api/programs.api';
 import {
   programCreationOptionsQueryOptions,
   programQueryKeys,
-} from "@/features/programs/hooks/programs.queries";
-import type { MajorOption } from "@/features/programs/types/programs.types";
-import { getApiErrorMessage } from "@/lib/api-error";
-import { notification } from "@/lib/notification";
+} from '@/features/programs/hooks/programs.queries';
+import type { MajorOption } from '@/features/programs/types/programs.types';
+import { getApiErrorMessage } from '@/lib/api-error';
+import { notification } from '@/lib/notification';
 
 export function ProgramCreateView() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useAuthSession();
   const optionsQuery = useQuery(programCreationOptionsQueryOptions());
-  const [facultyCode, setFacultyCode] = useState("");
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [majorCode, setMajorCode] = useState("");
-  const [cohortYear, setCohortYear] = useState("18");
+  const [facultyCode, setFacultyCode] = useState('');
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [majorCode, setMajorCode] = useState('');
+  const [cohortYear, setCohortYear] = useState('18');
   const [versionIds, setVersionIds] = useState<string[]>([]);
-  const [adminReason, setAdminReason] = useState("");
+  const [adminReason, setAdminReason] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const mutation = useMutation({
     mutationFn: createProgram,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
-      notification.success("Đã tạo chương trình KSTN mới.");
-      router.push("/dashboard/programs");
+      notification.success('Đã tạo chương trình KSTN mới.');
+      router.push('/dashboard/programs');
       router.refresh();
     },
   });
 
   const options = optionsQuery.data;
-  const isSystemAdministrator = user.roleCodes.includes("SYSTEM_ADMINISTRATOR");
+  const isSystemAdministrator = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
 
   const facultyOptions = useMemo(
     () =>
@@ -64,12 +64,11 @@ export function ProgramCreateView() {
 
   const effectiveFacultyCode = useMemo(() => {
     if (facultyCode) return facultyCode;
-    if (!options?.faculties || options.faculties.length === 0) return "";
+    if (!options?.faculties || options.faculties.length === 0) return '';
 
     if (isSystemAdministrator) {
       const fit = options.faculties.find(
-        (f) =>
-          f.code === "FIT" || f.name.toLowerCase().includes("công nghệ thông tin"),
+        (f) => f.code === 'FIT' || f.name.toLowerCase().includes('công nghệ thông tin'),
       );
       return fit?.code ?? options.faculties[0].code;
     }
@@ -78,10 +77,10 @@ export function ProgramCreateView() {
     const match = options.faculties.find(
       (f) =>
         (userFacCode && f.code === userFacCode) ||
-        f.code === "FIT" ||
-        f.name.toLowerCase().includes("công nghệ thông tin"),
+        f.code === 'FIT' ||
+        f.name.toLowerCase().includes('công nghệ thông tin'),
     );
-    return match?.code ?? options.faculties[0]?.code ?? "FIT";
+    return match?.code ?? options.faculties[0]?.code ?? 'FIT';
   }, [facultyCode, options?.faculties, isSystemAdministrator, user.facultyCodes]);
 
   const availableMajors = useMemo<MajorOption[]>(() => {
@@ -99,35 +98,25 @@ export function ProgramCreateView() {
   if (!options) {
     return (
       <main className="min-h-dvh bg-[#f7f9fc] px-4 pt-24 pb-12 lg:pl-20">
-        <p className="p-6 text-sm text-[#ba1a1a]">
-          {getApiErrorMessage(optionsQuery.error)}
-        </p>
+        <p className="p-6 text-sm text-[#ba1a1a]">{getApiErrorMessage(optionsQuery.error)}</p>
       </main>
     );
   }
 
   const toggleVersion = (id: string) =>
     setVersionIds((current) =>
-      current.includes(id)
-        ? current.filter((value) => value !== id)
-        : [...current, id],
+      current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
     );
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    if (
-      !majorCode ||
-      !name.trim() ||
-      !versionIds.length
-    ) {
-      setError(
-        "Nhập đủ thông tin và chọn ít nhất một phiên bản bộ tiêu chí đã công bố.",
-      );
+    if (!majorCode || !name.trim() || !versionIds.length) {
+      setError('Nhập đủ thông tin và chọn ít nhất một phiên bản bộ tiêu chí đã công bố.');
       return;
     }
     if (isSystemAdministrator && !adminReason.trim()) {
-      setError("Quản trị viên hệ thống phải nêu lý do tạo chương trình.");
+      setError('Quản trị viên hệ thống phải nêu lý do tạo chương trình.');
       return;
     }
     try {
@@ -196,11 +185,7 @@ export function ProgramCreateView() {
               />
             </FormField>
 
-            <FormField
-              label="KHÓA ÁP DỤNG"
-              required
-              helper="Nhập số khóa, ví dụ 18 tương ứng K18."
-            >
+            <FormField label="KHÓA ÁP DỤNG" required helper="Nhập số khóa, ví dụ 18 tương ứng K18.">
               <InputGroup>
                 <InputAddon>K</InputAddon>
                 <InputGroupInput
@@ -220,12 +205,10 @@ export function ProgramCreateView() {
               required
               helper={
                 !isSystemAdministrator
-                  ? "Đơn vị mặc định của tài khoản (không thể đổi)."
+                  ? 'Đơn vị mặc định của tài khoản (không thể đổi).'
                   : undefined
               }
-              error={
-                optionsQuery.error ? getApiErrorMessage(optionsQuery.error) : null
-              }
+              error={optionsQuery.error ? getApiErrorMessage(optionsQuery.error) : null}
             >
               <SearchableSelect
                 options={facultyOptions}
@@ -238,7 +221,7 @@ export function ProgramCreateView() {
                       (m) => m.facultyCode === newFaculty && m.code === majorCode,
                     )
                   ) {
-                    setMajorCode("");
+                    setMajorCode('');
                   }
                 }}
                 disabled={!isSystemAdministrator}
@@ -253,7 +236,7 @@ export function ProgramCreateView() {
               required
               helper={
                 !effectiveFacultyCode
-                  ? "Cần chọn Khoa / Đơn vị quản lý trước để chọn ngành."
+                  ? 'Cần chọn Khoa / Đơn vị quản lý trước để chọn ngành.'
                   : undefined
               }
             >
@@ -286,7 +269,7 @@ export function ProgramCreateView() {
 
             <FormField
               label="MÔ TẢ"
-            
+
               helper="Mô tả mục tiêu và đối tượng đào tạo."
               className="sm:col-span-2"
             >
@@ -320,7 +303,8 @@ export function ProgramCreateView() {
                 </div>
               ) : (
                 <p className="rounded-lg border border-dashed border-[#c4c6d2] bg-white p-4 text-center text-sm text-[#434651]">
-                  Chưa có phiên bản bộ tiêu chí nào được công bố. Vui lòng công bố một phiên bản trước.
+                  Chưa có phiên bản bộ tiêu chí nào được công bố. Vui lòng công bố một phiên bản
+                  trước.
                 </p>
               )}
             </div>

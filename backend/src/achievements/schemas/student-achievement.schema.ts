@@ -40,6 +40,9 @@ export class StudentAchievementEntity {
   @Prop({ default: {}, type: Object })
   attributes!: Record<string, unknown>;
 
+  @Prop({ default: 1, min: 1, required: true })
+  attributesSchemaVersion!: number;
+
   @Prop({ default: 'DRAFT', enum: [...ACHIEVEMENT_STATUSES], index: true, required: true })
   status!: AchievementStatus;
 

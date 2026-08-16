@@ -1,18 +1,18 @@
-"use client";
+'use client';
 
-import { create } from "zustand";
+import { create } from 'zustand';
 
-import type { AuthUser } from "@/features/auth/types/auth.types";
+import type { AuthUser } from '@/features/auth/types/auth.types';
 
 export type AuthSessionSnapshot =
-  | { status: "authenticated"; user: AuthUser }
-  | { status: "unauthenticated"; user: null }
-  | { status: "unknown"; user: null };
+  | { status: 'authenticated'; user: AuthUser }
+  | { status: 'unauthenticated'; user: null }
+  | { status: 'unknown'; user: null };
 
 interface AuthSessionState {
   cachedAt: number;
   revision: number;
-  status: AuthSessionSnapshot["status"];
+  status: AuthSessionSnapshot['status'];
   user: AuthUser | null;
   setAuthenticated: (user: AuthUser) => void;
   setUnauthenticated: () => void;
@@ -22,27 +22,27 @@ interface AuthSessionState {
 export const useAuthSessionStore = create<AuthSessionState>()((set) => ({
   cachedAt: 0,
   revision: 0,
-  status: "unknown",
+  status: 'unknown',
   user: null,
   setAuthenticated: (user) =>
     set((state) => ({
       cachedAt: Date.now(),
       revision: state.revision + 1,
-      status: "authenticated",
+      status: 'authenticated',
       user,
     })),
   setUnauthenticated: () =>
     set((state) => ({
       cachedAt: Date.now(),
       revision: state.revision + 1,
-      status: "unauthenticated",
+      status: 'unauthenticated',
       user: null,
     })),
   setUnknown: () =>
     set((state) => ({
       cachedAt: 0,
       revision: state.revision + 1,
-      status: "unknown",
+      status: 'unknown',
       user: null,
     })),
 }));
@@ -50,13 +50,11 @@ export const useAuthSessionStore = create<AuthSessionState>()((set) => ({
 export function getAuthSessionSnapshot(): AuthSessionSnapshot {
   const { status, user } = useAuthSessionStore.getState();
 
-  if (status === "authenticated" && user) {
+  if (status === 'authenticated' && user) {
     return { status, user };
   }
 
-  return status === "unauthenticated"
-    ? { status, user: null }
-    : { status: "unknown", user: null };
+  return status === 'unauthenticated' ? { status, user: null } : { status: 'unknown', user: null };
 }
 
 export function subscribeToAuthSession(

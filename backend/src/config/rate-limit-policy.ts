@@ -16,4 +16,3 @@ export const RATE_LIMIT_POLICY = {
     ttl: 60_000,
   },
 } as const;
-
