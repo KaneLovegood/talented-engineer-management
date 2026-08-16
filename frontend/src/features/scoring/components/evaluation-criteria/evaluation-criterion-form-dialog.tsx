@@ -2,8 +2,8 @@
 
 import { useEffect } from 'react';
 
-import { CriterionErrorBoundary } from '@/features/scoring/components/criterion-error-boundary';
-import { CriterionForm } from '@/features/scoring/components/criterion-form';
+import { CriterionErrorBoundary } from './criterion-error-boundary';
+import { CriterionForm } from '../criterion-form';
 import type { CriterionInput, EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 
 export function CriterionFormDialog({

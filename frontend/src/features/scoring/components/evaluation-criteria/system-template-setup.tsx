@@ -8,9 +8,21 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useAuthSession } from '@/features/auth/components/auth-session-provider';
 import { createSystemTemplate, scoringErrorMessage } from '@/features/scoring/api/scoring.api';
 import type { SystemScoringTemplate } from '@/features/scoring/types/scoring.types';
 import { notification } from '@/lib/notification';
+
+const ROLE_TITLE_LABELS: Record<string, string> = {
+  STUDENT: 'Sinh viên',
+  SCHOOL_LEADERSHIP: 'Ban Giám hiệu',
+  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'Phòng Đào tạo',
+  KSTN_PROGRAM_COORDINATOR: 'Chủ nhiệm chương trình KSTN',
+  MAJOR_HEAD: 'Chủ nhiệm ngành',
+  FACULTY_LEADERSHIP_REPRESENTATIVE: 'Ban Chủ nhiệm Khoa',
+  FACULTY_ADMINISTRATOR: 'Quản trị viên Khoa',
+  SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
+};
 
 export function SystemTemplateSetup({
   onCancel,
@@ -19,10 +31,16 @@ export function SystemTemplateSetup({
   onCancel: () => void;
   onCreated: (template: SystemScoringTemplate) => void;
 }) {
+  const { user } = useAuthSession();
+  const defaultAuthorRole = user.roleCodes?.[0]
+    ? (ROLE_TITLE_LABELS[user.roleCodes[0]] ?? user.roleCodes[0])
+    : '';
   const [templateKind, setTemplateKind] =
     useState<SystemScoringTemplate['templateKind']>('ADMISSION');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [authorName, setAuthorName] = useState(user?.name ?? '');
+  const [authorRole, setAuthorRole] = useState(defaultAuthorRole);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -35,6 +53,8 @@ export function SystemTemplateSetup({
         templateKind,
         name,
         description,
+        authorName: authorName.trim(),
+        authorRole: authorRole.trim(),
       });
       notification.success('Đã tạo mẫu hệ thống ở trạng thái bản nháp.');
       onCreated(template);
@@ -76,6 +96,20 @@ export function SystemTemplateSetup({
             </FormField>
             <FormField label="TÊN MẪU" required className="sm:col-span-2">
               <Input required value={name} onChange={(event) => setName(event.target.value)} />
+            </FormField>
+            <FormField label="TÁC GIẢ (HỌ VÀ TÊN)" helper="Họ và tên người biên soạn hoặc phụ trách mẫu.">
+              <Input
+                value={authorName}
+                onChange={(event) => setAuthorName(event.target.value)}
+                placeholder="Ví dụ: TS. Nguyễn Văn A"
+              />
+            </FormField>
+            <FormField label="CHỨC VỤ" helper="Chức vụ hoặc vai trò của tác giả.">
+              <Input
+                value={authorRole}
+                onChange={(event) => setAuthorRole(event.target.value)}
+                placeholder="Ví dụ: Quản trị viên hệ thống"
+              />
             </FormField>
             <FormField label="MÔ TẢ" className="sm:col-span-2">
               <Textarea

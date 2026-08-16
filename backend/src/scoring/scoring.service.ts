@@ -36,6 +36,18 @@ import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
 import { CriterionDto } from './dto/criterion.dto';
 import { ListRuleSetsQueryDto } from './dto/list-rule-sets-query.dto';
+import { UpdateRuleSetDto } from './dto/update-rule-set.dto';
+
+const DEFAULT_ROLE_LABELS: Record<string, string> = {
+  STUDENT: 'Sinh viên',
+  SCHOOL_LEADERSHIP: 'Ban Giám hiệu',
+  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'Phòng Đào tạo',
+  KSTN_PROGRAM_COORDINATOR: 'Chủ nhiệm chương trình KSTN',
+  MAJOR_HEAD: 'Chủ nhiệm ngành',
+  FACULTY_LEADERSHIP_REPRESENTATIVE: 'Ban Chủ nhiệm Khoa',
+  FACULTY_ADMINISTRATOR: 'Quản trị viên Khoa',
+  SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
+};
 import {
   EvaluationCriterionEntity,
   type EvaluationCriterionDocument,
@@ -154,6 +166,8 @@ export class ScoringService {
           ownerMajorHeadId: 1,
           name: 1,
           description: 1,
+          authorName: 1,
+          authorRole: 1,
           publicationScope: 1,
           managingDepartment: 1,
           majorName: 1,
@@ -212,6 +226,8 @@ export class ScoringService {
       programId: ruleSet.programId,
       name: ruleSet.name,
       description: ruleSet.description,
+      authorName: ruleSet.authorName ?? '',
+      authorRole: ruleSet.authorRole ?? '',
       isActive: ruleSet.isActive !== false,
       publicationScope: ruleSet.publicationScope ?? PublicationScope.DEPARTMENT,
       managingDepartment: ruleSet.managingDepartment,
@@ -282,6 +298,8 @@ export class ScoringService {
           programId: template.programId,
           name: template.name,
           description: template.description,
+          authorName: template.authorName ?? '',
+          authorRole: template.authorRole ?? '',
           isActive: true,
           publicationScope: template.publicationScope ?? PublicationScope.SCHOOL_WIDE,
           managingDepartment: template.managingDepartment,
@@ -317,6 +335,8 @@ export class ScoringService {
       programId: ruleSet.programId,
       name: ruleSet.name,
       description: ruleSet.description,
+      authorName: ruleSet.authorName ?? '',
+      authorRole: ruleSet.authorRole ?? '',
       isActive: ruleSet.isActive !== false,
       publicationScope: ruleSet.publicationScope ?? PublicationScope.DEPARTMENT,
       managingDepartment: ruleSet.managingDepartment,
@@ -372,6 +392,8 @@ export class ScoringService {
           programId: template.programId,
           name: template.name,
           description: template.description,
+          authorName: template.authorName ?? '',
+          authorRole: template.authorRole ?? '',
           isActive: template.isActive !== false,
           publicationScope: template.publicationScope ?? PublicationScope.SCHOOL_WIDE,
           managingDepartment: template.managingDepartment,
@@ -396,6 +418,11 @@ export class ScoringService {
     this.assertSystemAdministrator(user);
     const name = dto.name.trim();
     const description = dto.description.trim();
+    const authorName =
+      dto.authorName?.trim() || user.name || '';
+    const authorRole =
+      dto.authorRole?.trim() ||
+      (user.roleCodes?.[0] ? (DEFAULT_ROLE_LABELS[user.roleCodes[0]] ?? user.roleCodes[0]) : '');
     const programId = `SYSTEM_${dto.templateKind}`;
     const deletedTemplate = await this.ruleSetModel
       .findOne({
@@ -431,6 +458,8 @@ export class ScoringService {
               ownerMajorHeadId: user.id,
               name,
               description,
+              authorName,
+              authorRole,
               publicationScope: PublicationScope.SCHOOL_WIDE,
               isSystemTemplate: true,
               templateCode,
@@ -889,6 +918,11 @@ export class ScoringService {
     const systemItems = systemProfile
       ? this.resolveSystemCriteria(systemProfile, systemCriterionCodes)
       : [];
+    const authorName =
+      dto.authorName?.trim() || user.name || '';
+    const authorRole =
+      dto.authorRole?.trim() ||
+      (user.roleCodes?.[0] ? (DEFAULT_ROLE_LABELS[user.roleCodes[0]] ?? user.roleCodes[0]) : '');
     const ruleSetId = uuidv7();
     const versionId = uuidv7();
     const session = await this.connection.startSession();
@@ -902,6 +936,8 @@ export class ScoringService {
               ownerMajorHeadId: user.id,
               name: dto.name.trim(),
               description: dto.description?.trim() ?? '',
+              authorName,
+              authorRole,
               publicationScope: publication.publicationScope,
               managingDepartment: publication.managingDepartment,
               majorName: publication.majorName,
@@ -960,6 +996,73 @@ export class ScoringService {
       await session.endSession();
     }
     return (await this.listRuleSets(user)).items.find((item) => item.id === ruleSetId)!;
+  }
+
+  async updateRuleSet(
+    user: AuthUser,
+    ruleSetId: string,
+    dto: UpdateRuleSetDto,
+  ): Promise<ScoringRuleSetResponse> {
+    this.assertCriteriaManager(user);
+    await this.requireOwnedRuleSet(user, ruleSetId);
+
+    const updateFields: Record<string, any> = {};
+    if (dto.name !== undefined) {
+      updateFields.name = dto.name.trim();
+    }
+    if (dto.description !== undefined) {
+      updateFields.description = dto.description.trim();
+    }
+    if (dto.authorName !== undefined) {
+      updateFields.authorName = dto.authorName.trim();
+    }
+    if (dto.authorRole !== undefined) {
+      updateFields.authorRole = dto.authorRole.trim();
+    }
+    if (dto.publicationScope !== undefined) {
+      updateFields.publicationScope = dto.publicationScope;
+    }
+    if (dto.managingDepartment !== undefined) {
+      updateFields.managingDepartment = dto.managingDepartment.trim();
+    }
+    if (dto.majorName !== undefined) {
+      updateFields.majorName = dto.majorName.trim();
+    }
+    if (dto.majorCode !== undefined) {
+      updateFields.majorCode = dto.majorCode.trim().toUpperCase();
+    }
+
+    if (Object.keys(updateFields).length === 0) {
+      return this.getRuleSet(user, ruleSetId);
+    }
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.ruleSetModel.updateOne(
+          { _id: ruleSetId },
+          { $set: updateFields },
+          { session },
+        );
+        await this.createAudit(
+          user,
+          'UPDATE',
+          'ScoringRuleSet',
+          ruleSetId,
+          { updatedFields: updateFields },
+          session,
+        );
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        throw new ConflictException('Bộ tiêu chí cùng tên đã tồn tại trong chương trình.');
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+
+    return this.getRuleSet(user, ruleSetId);
   }
 
   async listVersions(user: AuthUser, ruleSetId: string): Promise<RuleSetVersionResponse[]> {

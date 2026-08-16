@@ -6,9 +6,9 @@ import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { DetailSkeleton } from '@/components/ui/skeleton';
-import { CriteriaSummaryStickyBar } from '@/features/scoring/components/criteria-summary-sticky-bar';
-import { CriterionConfigurationCard } from '@/features/scoring/components/evaluation-criterion-card';
-import { CriterionScoreExampleDialog } from '@/features/scoring/components/evaluation-criterion-score-example';
+import { CriteriaSummaryStickyBar } from './criteria-summary-sticky-bar';
+import { CriterionConfigurationCard } from './evaluation-criterion-card';
+import { CriterionScoreExampleDialog } from './evaluation-criterion-score-example';
 import {
   criterionCatalogQueryOptions,
   systemTemplateCriteriaQueryOptions,

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DetailSkeleton } from '@/components/ui/skeleton';
 import { copyCriteria, scoringErrorMessage } from '@/features/scoring/api/scoring.api';
-import { CriterionConfigurationDetails } from '@/features/scoring/components/evaluation-criterion-details';
+import { CriterionConfigurationDetails } from './evaluation-criterion-details';
 import {
   criteriaQueryOptions,
   criterionCatalogQueryOptions,

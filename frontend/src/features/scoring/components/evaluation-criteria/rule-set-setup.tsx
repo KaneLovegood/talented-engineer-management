@@ -13,6 +13,7 @@ import { Select } from '@/components/ui/select';
 import { SelectionCard } from '@/components/ui/selection-card';
 import { DetailSkeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { useAuthSession } from '@/features/auth/components/auth-session-provider';
 import { programCreationOptionsQueryOptions } from '@/features/programs/hooks/programs.queries';
 import {
   createRuleSet,
@@ -23,7 +24,7 @@ import {
   listVersions,
   scoringErrorMessage,
 } from '@/features/scoring/api/scoring.api';
-import { SourceCriteriaDetailDialog } from '@/features/scoring/components/source-criteria-detail-dialog';
+import { SourceCriteriaDetailDialog } from './source-criteria-detail-dialog';
 import type {
   EvaluationCriterion,
   PublicationScope,
@@ -33,6 +34,17 @@ import type {
 } from '@/features/scoring/types/scoring.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
+
+const ROLE_TITLE_LABELS: Record<string, string> = {
+  STUDENT: 'Sinh viên',
+  SCHOOL_LEADERSHIP: 'Ban Giám hiệu',
+  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'Phòng Đào tạo',
+  KSTN_PROGRAM_COORDINATOR: 'Chủ nhiệm chương trình KSTN',
+  MAJOR_HEAD: 'Chủ nhiệm ngành',
+  FACULTY_LEADERSHIP_REPRESENTATIVE: 'Ban Chủ nhiệm Khoa',
+  FACULTY_ADMINISTRATOR: 'Quản trị viên Khoa',
+  SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
+};
 
 const metricLabels: Record<string, string> = {
   CONDUCT_SCORE: 'Điểm rèn luyện',
@@ -52,9 +64,15 @@ export function RuleSetSetup({
   onCreated: (ruleSet: ScoringRuleSet) => Promise<void>;
   onCancel?: () => void;
 }) {
+  const { user } = useAuthSession();
+  const defaultAuthorRole = user.roleCodes?.[0]
+    ? (ROLE_TITLE_LABELS[user.roleCodes[0]] ?? user.roleCodes[0])
+    : '';
   const [applicableCohort, setApplicableCohort] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [authorName, setAuthorName] = useState(user?.name ?? '');
+  const [authorRole, setAuthorRole] = useState(defaultAuthorRole);
   const [managingDepartment, setManagingDepartment] = useState('');
   const [majorCode, setMajorCode] = useState<string>('');
   const [majorName, setMajorName] = useState<string>('Kỹ thuật Phần mềm');
@@ -137,7 +155,10 @@ export function RuleSetSetup({
         const ruleSets = ruleSetPage.items;
         setSourceRuleSets(ruleSets.filter((ruleSet) => ruleSet.isActive));
         setSystemTemplates(templates);
-        if (templates[0]) {
+        if (initialSystemTemplateId && templates.some((t) => t.id === initialSystemTemplateId)) {
+          setSourceKind('SYSTEM');
+          setSourceRuleSetId(initialSystemTemplateId);
+        } else if (templates[0]) {
           setSourceKind('SYSTEM');
           setSourceRuleSetId(templates[0].id);
         } else {
@@ -150,7 +171,7 @@ export function RuleSetSetup({
         setSourcesLoaded(true);
         setLoadingSources(false);
       });
-  }, [reuseEnabled, sourcesLoaded]);
+  }, [initialSystemTemplateId, reuseEnabled, sourcesLoaded]);
 
   useEffect(() => {
     setSourceVersions([]);
@@ -215,6 +236,8 @@ export function RuleSetSetup({
             programId: `K${applicableCohort}`,
             name,
             description,
+            authorName: authorName.trim(),
+            authorRole: authorRole.trim(),
             managingDepartment: selectedFaculty?.name ?? managingDepartment,
             majorCode: selectedMajor?.code ?? majorCode,
             majorName: selectedMajor?.name ?? majorName,
@@ -258,6 +281,22 @@ export function RuleSetSetup({
               aria-label="Số khóa áp dụng"
             />
           </InputGroup>
+        </FormField>
+
+        <FormField label="TÁC GIẢ (HỌ VÀ TÊN)" helper="Họ và tên người biên soạn hoặc phụ trách bộ tiêu chí.">
+          <Input
+            value={authorName}
+            onChange={(event) => setAuthorName(event.target.value)}
+            placeholder="Ví dụ: TS. Nguyễn Văn A"
+          />
+        </FormField>
+
+        <FormField label="CHỨC VỤ" helper="Chức vụ hoặc vai trò của tác giả.">
+          <Input
+            value={authorRole}
+            onChange={(event) => setAuthorRole(event.target.value)}
+            placeholder="Ví dụ: Chủ nhiệm ngành Kỹ thuật Phần mềm"
+          />
         </FormField>
 
         <FormField
@@ -372,31 +411,6 @@ export function RuleSetSetup({
           {error}
         </p>
       )}
-      <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        {onCancel ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={saving}
-            onClick={onCancel}
-            className="h-10"
-          >
-            Hủy
-          </Button>
-        ) : null}
-        <Button
-          type="submit"
-          disabled={saving}
-          className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
-        >
-          {saving ? (
-            <LoaderCircle aria-hidden="true" className="animate-spin" />
-          ) : (
-            <Plus aria-hidden="true" />
-          )}
-          Tạo bộ tiêu chí
-        </Button>
-      </div>
 
       <section className="mt-6 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4">
         <label className="flex cursor-pointer items-start gap-3">
@@ -404,7 +418,9 @@ export function RuleSetSetup({
             type="checkbox"
             checked={reuseEnabled}
             onChange={(event) => {
-              if (!event.target.checked) {
+              const checked = event.target.checked;
+              setReuseEnabled(checked);
+              if (!checked) {
                 setSelectedCriterionIds([]);
               }
             }}
@@ -492,15 +508,17 @@ export function RuleSetSetup({
                   <Button
                     type="button"
                     variant="outline"
+                    size="sm"
                     onClick={() => setShowDetailDialog(true)}
-                    className="h-8 border-[#395ca5] bg-white text-xs font-semibold text-[#002b6b] hover:bg-[#e9efff]"
+                    className="border-[#395ca5] bg-white text-[#002b6b] hover:bg-[#e9efff]"
                   >
                     <Eye aria-hidden="true" className="mr-1.5 size-3.5 text-[#002b6b]" />
                     Xem chi tiết
                   </Button>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="navy"
+                    size="sm"
                     onClick={() =>
                       setSelectedCriterionIds(
                         allSourceCriteriaSelected
@@ -508,7 +526,6 @@ export function RuleSetSetup({
                           : sourceCriteria.map((criterion) => criterion.id),
                       )
                     }
-                    className="h-8 text-xs text-[#002b6b]"
                   >
                     {allSourceCriteriaSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
                   </Button>
@@ -566,6 +583,32 @@ export function RuleSetSetup({
           </div>
         ) : null}
       </section>
+
+      <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        {onCancel ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={onCancel}
+            className="h-10"
+          >
+            Hủy
+          </Button>
+        ) : null}
+        <Button
+          type="submit"
+          disabled={saving}
+          className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
+        >
+          {saving ? (
+            <LoaderCircle aria-hidden="true" className="animate-spin" />
+          ) : (
+            <Plus aria-hidden="true" />
+          )}
+          Tạo bộ tiêu chí
+        </Button>
+      </div>
 
       {showDetailDialog && sourceCriteria.length ? (
         <SourceCriteriaDetailDialog

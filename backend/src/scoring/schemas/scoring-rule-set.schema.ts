@@ -25,6 +25,12 @@ export class ScoringRuleSetEntity {
   @Prop({ default: '', trim: true })
   description!: string;
 
+  @Prop({ default: '', trim: true, type: String })
+  authorName?: string;
+
+  @Prop({ default: '', trim: true, type: String })
+  authorRole?: string;
+
   @Prop({
     default: PublicationScope.DEPARTMENT,
     enum: Object.values(PublicationScope),

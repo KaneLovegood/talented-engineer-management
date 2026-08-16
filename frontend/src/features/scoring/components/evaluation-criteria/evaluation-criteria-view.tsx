@@ -55,6 +55,7 @@ import {
 import { CriterionConfigurationCard } from './evaluation-criterion-card';
 import { CriterionFormDialog } from './evaluation-criterion-form-dialog';
 import { CriterionScoreExampleDialog } from './evaluation-criterion-score-example';
+import { EditRuleSetDialog } from './edit-rule-set-dialog';
 import { RuleSetSetup } from './rule-set-setup';
 import { SystemTemplateSetup } from './system-template-setup';
 
@@ -123,6 +124,7 @@ function EvaluationCriteriaManageView({
   const [previewing, setPreviewing] = useState<EvaluationCriterion | null>(null);
   const [showReuseLibrary, setShowReuseLibrary] = useState(openReuseLibrary);
   const [showForm, setShowForm] = useState(false);
+  const [editingRuleSet, setEditingRuleSet] = useState(false);
   const [isScrollable, setIsScrollable] = useState(false);
   useEffect(() => {
     const checkScrollable = () => {
@@ -493,6 +495,12 @@ function EvaluationCriteriaManageView({
                       Ngành: {selectedRuleSet.majorName}
                     </span>
                   ) : null}
+                  {selectedRuleSet.authorName ? (
+                    <span className="rounded bg-[#e9efff] px-2 py-0.5 font-medium text-[#002b6b]">
+                      Tác giả: {selectedRuleSet.authorName}
+                      {selectedRuleSet.authorRole ? ` (${selectedRuleSet.authorRole})` : ''}
+                    </span>
+                  ) : null}
                   <span
                     className={`rounded px-2 py-0.5 font-semibold ${
                       selectedRuleSet.publicationScope === 'SCHOOL_WIDE'
@@ -509,6 +517,15 @@ function EvaluationCriteriaManageView({
                         ? 'Cấp Ngành'
                         : 'Cấp Khoa'}
                   </span>
+                  {!isSystemTemplate && canManage ? (
+                    <button
+                      type="button"
+                      onClick={() => setEditingRuleSet(true)}
+                      className="ml-auto inline-flex items-center gap-1 rounded border border-[#395ca5]/30 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-[#e9efff]"
+                    >
+                      <Pencil className="size-3" /> Sửa thông tin
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </label>
@@ -669,6 +686,21 @@ function EvaluationCriteriaManageView({
             await refreshSelection();
             setShowReuseLibrary(false);
             notification.success(`Đã sao chép ${copiedCount} tiêu chí vào phiên bản nháp.`);
+          }}
+        />
+      ) : null}
+      {editingRuleSet && selectedRuleSet ? (
+        <EditRuleSetDialog
+          ruleSet={selectedRuleSet}
+          onClose={() => setEditingRuleSet(false)}
+          onUpdated={async (updated) => {
+            queryClient.setQueryData<ScoringRuleSet>(
+              scoringQueryKeys.ruleSet(updated.id),
+              updated,
+            );
+            await queryClient.invalidateQueries({
+              queryKey: scoringQueryKeys.ruleSetsRoot(),
+            });
           }}
         />
       ) : null}
