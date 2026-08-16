@@ -19,11 +19,13 @@ import {
   Plus,
   RefreshCw,
   Trash2,
+  UserCheck,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { CardGridSkeleton, SearchLoadingSkeleton } from '@/components/ui/skeleton';
+import { useAuthSession } from '@/features/auth/components/auth-session-provider';
 import { CriteriaProfileDetailDialog } from '@/features/programs/components/criteria-profile-detail-dialog';
 import { criteriaProfilesQueryOptions } from '@/features/programs/hooks/programs.queries';
 import type { CriteriaProfileDetail } from '@/features/programs/types/programs.types';
@@ -54,6 +56,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
 
+import { AssignCoordinatorsDialog } from './assign-coordinators-dialog';
 import { RuleSetSetup } from './rule-set-setup';
 import { SystemTemplateCriteriaDetail } from './system-template-detail-dialog';
 
@@ -250,6 +253,11 @@ export function EvaluationCriteriaManagerList({
   const [page, setPage] = useState(1);
   const debouncedCriteriaCohort = useDebounce(criteriaCohort, 300);
   const [showSamples, setShowSamples] = useState(false);
+  const { user: currentUser } = useAuthSession();
+  const isMajorHeadOrAdmin =
+    currentUser?.roleCodes.includes('MAJOR_HEAD') ||
+    currentUser?.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+  const [delegatingRuleSet, setDelegatingRuleSet] = useState<ScoringRuleSet | null>(null);
   const [pendingStatusChange, setPendingStatusChange] = useState<{
     ruleSet: ScoringRuleSet;
     nextStatus: RuleSetCardStatus;
@@ -807,6 +815,35 @@ export function EvaluationCriteriaManagerList({
                         >
                           {ruleSet.publicationScope === 'SCHOOL_WIDE' ? 'Toàn trường' : 'Cấp Khoa'}
                         </span>
+                        {ruleSet.accessScope ? (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
+                              ruleSet.accessScope === 'OWN'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : ruleSet.accessScope === 'DELEGATED'
+                                  ? 'bg-purple-100 text-purple-800'
+                                  : ruleSet.accessScope === 'PROGRAM_ASSIGNED'
+                                    ? 'bg-indigo-100 text-indigo-800'
+                                    : ruleSet.accessScope === 'MAJOR_WIDE'
+                                      ? 'bg-blue-100 text-blue-800'
+                                      : ruleSet.accessScope === 'SYSTEM'
+                                        ? 'bg-rose-100 text-rose-800'
+                                        : 'bg-gray-100 text-gray-700'
+                            }`}
+                          >
+                            {ruleSet.accessScope === 'OWN'
+                              ? 'Của bạn'
+                              : ruleSet.accessScope === 'DELEGATED'
+                                ? 'Được ủy quyền'
+                                : ruleSet.accessScope === 'PROGRAM_ASSIGNED'
+                                  ? 'Theo chương trình'
+                                  : ruleSet.accessScope === 'MAJOR_WIDE'
+                                    ? 'Toàn ngành'
+                                    : ruleSet.accessScope === 'SYSTEM'
+                                      ? 'Hệ thống'
+                                      : 'Chỉ xem'}
+                          </span>
+                        ) : null}
                       </div>
                       <h3 className="mt-1 text-xl leading-6 font-bold">{ruleSet.name}</h3>
                       <p className="mt-1 text-xs font-medium text-[#395ca5]">
@@ -832,7 +869,7 @@ export function EvaluationCriteriaManagerList({
                       ) : null}
                       {!isArchived ? (
                         <div className="mt-auto grid gap-2 pt-5">
-                          {canManage ? (
+                          {ruleSet.isManageable !== false && canManage ? (
                             <Button
                               type="button"
                               onClick={() => onManage(ruleSet.id)}
@@ -841,8 +878,29 @@ export function EvaluationCriteriaManagerList({
                               <Pencil aria-hidden="true" />
                               Quản lý và thêm tiêu chí
                             </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => onManage(ruleSet.id)}
+                              className="h-10 border-[#395ca5] text-[#002b6b] hover:bg-[#e9efff]"
+                            >
+                              <Eye aria-hidden="true" />
+                              Xem chi tiết tiêu chí
+                            </Button>
+                          )}
+                          {isMajorHeadOrAdmin && ruleSet.isManageable !== false ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => setDelegatingRuleSet(ruleSet)}
+                              className="h-10 border-[#002b6b]/40 text-[#002b6b] hover:bg-[#d9e2ff]/30"
+                            >
+                              <UserCheck aria-hidden="true" />
+                              Phân quyền Người phụ trách
+                            </Button>
                           ) : null}
-                          {canManage ? (
+                          {ruleSet.isManageable !== false && canManage ? (
                             <Button
                               type="button"
                               variant="outline"
@@ -853,16 +911,18 @@ export function EvaluationCriteriaManagerList({
                               Bổ sung từ tiêu chí cũ
                             </Button>
                           ) : null}
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setArchiveConfirm({ ruleSet })}
-                            className="h-10 border-[#475569]/30 text-[#334155] hover:bg-[#f1f5f9]"
-                          >
-                            <Archive aria-hidden="true" />
-                            Lưu trữ bộ tiêu chí
-                          </Button>
-                          {canDelete ? (
+                          {ruleSet.isManageable !== false && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => setArchiveConfirm({ ruleSet })}
+                              className="h-10 border-[#475569]/30 text-[#334155] hover:bg-[#f1f5f9]"
+                            >
+                              <Archive aria-hidden="true" />
+                              Lưu trữ bộ tiêu chí
+                            </Button>
+                          )}
+                          {ruleSet.isManageable !== false && canDelete ? (
                             <Button
                               type="button"
                               variant="outline"
@@ -1296,6 +1356,12 @@ export function EvaluationCriteriaManagerList({
           </section>
         </div>
       ) : null}
+
+      <AssignCoordinatorsDialog
+        isOpen={Boolean(delegatingRuleSet)}
+        onClose={() => setDelegatingRuleSet(null)}
+        ruleSet={delegatingRuleSet}
+      />
     </Page>
   );
 }

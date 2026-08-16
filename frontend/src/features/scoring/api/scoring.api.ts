@@ -149,6 +149,27 @@ export async function publishVersion(version: RuleSetVersion): Promise<RuleSetVe
   ).data;
 }
 
+export async function delegateRuleSetCoordinators(
+  ruleSetId: string,
+  coordinatorIds: string[],
+): Promise<ScoringRuleSet> {
+  return (
+    await apiClient.put<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}/coordinators`, {
+      coordinatorIds,
+    })
+  ).data;
+}
+
+export async function getRuleSetCoordinators(
+  ruleSetId: string,
+): Promise<Array<{ email: string; id: string; majorCodes: string[]; name: string }>> {
+  return (
+    await apiClient.get<Array<{ email: string; id: string; majorCodes: string[]; name: string }>>(
+      `/scoring/rule-sets/${ruleSetId}/coordinators`,
+    )
+  ).data;
+}
+
 export function scoringErrorMessage(error: unknown): string {
   if (!axios.isAxiosError(error)) {
     return 'Đã xảy ra lỗi. Vui lòng thử lại.';

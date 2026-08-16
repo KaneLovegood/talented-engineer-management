@@ -27,6 +27,6 @@ import { AuthUserEntity, AuthUserSchema } from './schemas/auth-user.schema';
     LoginAttemptsService,
     UsersRepository,
   ],
-  exports: [AccessTokenGuard, AuthService],
+  exports: [AccessTokenGuard, AuthService, UsersRepository],
 })
 export class AuthModule {}

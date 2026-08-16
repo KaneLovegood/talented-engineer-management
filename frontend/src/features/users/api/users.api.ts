@@ -1,0 +1,59 @@
+import { apiClient } from '@/features/auth/api/auth.api';
+import type {
+  AssignCoordinatorDelegationInput,
+  CoordinatorDelegation,
+  CreateUserInput,
+  ListUsersQuery,
+  ListUsersResponse,
+  UpdateUserInput,
+  User,
+  UserCreationOptions,
+} from '../types/users.types';
+
+export async function listUsers(query: ListUsersQuery = {}): Promise<ListUsersResponse> {
+  return (
+    await apiClient.get<ListUsersResponse>('/users', {
+      params: {
+        facultyCode: query.facultyCode,
+        limit: query.limit ?? 20,
+        majorCode: query.majorCode,
+        page: query.page ?? 1,
+        role: query.role,
+        search: query.search,
+        status: query.status,
+      },
+    })
+  ).data;
+}
+
+export async function getUser(id: string): Promise<User> {
+  return (await apiClient.get<User>(`/users/${id}`)).data;
+}
+
+export async function createUser(input: CreateUserInput): Promise<User> {
+  return (await apiClient.post<User>('/users', input)).data;
+}
+
+export async function updateUser(id: string, input: UpdateUserInput): Promise<User> {
+  return (await apiClient.put<User>(`/users/${id}`, input)).data;
+}
+
+export async function listCoordinators(): Promise<CoordinatorDelegation[]> {
+  return (await apiClient.get<CoordinatorDelegation[]>('/users/coordinators')).data;
+}
+
+export async function assignCoordinatorDelegation(
+  coordinatorId: string,
+  input: AssignCoordinatorDelegationInput,
+): Promise<CoordinatorDelegation> {
+  return (
+    await apiClient.put<CoordinatorDelegation>(
+      `/users/coordinators/${coordinatorId}/delegation`,
+      input,
+    )
+  ).data;
+}
+
+export async function getUserCreationOptions(): Promise<UserCreationOptions> {
+  return (await apiClient.get<UserCreationOptions>('/users/creation-options')).data;
+}

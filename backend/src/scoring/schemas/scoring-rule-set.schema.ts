@@ -69,6 +69,9 @@ export class ScoringRuleSetEntity {
   })
   templateKind!: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | null;
 
+  @Prop({ default: [], index: true, type: [String] })
+  allowedCoordinatorIds!: string[];
+
   createdAt!: Date;
   updatedAt!: Date;
 }

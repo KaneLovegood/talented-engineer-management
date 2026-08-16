@@ -16,6 +16,7 @@ import { DatabaseModule } from './database/database.module';
 import { ExtractionModule } from './extraction/extraction.module';
 import { ProgramsModule } from './programs/programs.module';
 import { ScoringModule } from './scoring/scoring.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { ScoringModule } from './scoring/scoring.module';
     ScheduleModule.forRoot(),
     DatabaseModule,
     AuthModule,
+    UsersModule,
     ScoringModule,
     AchievementsModule,
     ProgramsModule,

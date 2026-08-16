@@ -211,7 +211,8 @@ function EvaluationCriteriaManageView({
 
   const selectedVersion = versions.find((item) => item.id === selectedVersionId) ?? null;
   const selectedRuleSet = ruleSets.find((item) => item.id === selectedRuleSetId) ?? null;
-  const isDraft = selectedVersion?.status === 'DRAFT';
+  const isManageable = selectedRuleSet ? selectedRuleSet.isManageable !== false : true;
+  const isDraft = selectedVersion?.status === 'DRAFT' && isManageable;
   const saveMutation = useMutation({
     mutationFn: ({ id, input }: { id?: string; input: CriterionInput }) =>
       saveCriterion(selectedVersionId, input, id),
