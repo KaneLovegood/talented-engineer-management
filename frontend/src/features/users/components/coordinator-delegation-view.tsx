@@ -15,6 +15,7 @@ import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { useAuthSession } from '@/features/auth/components/auth-session-provider';
 import { coordinatorsQueryOptions } from '../hooks/users.queries';
 import type { CoordinatorDelegation } from '../types/users.types';
@@ -36,15 +37,19 @@ export function CoordinatorDelegationView() {
 
   if (!isMajorHeadOrAdmin) {
     return (
-      <div className="mx-auto my-12 max-w-lg rounded-2xl border border-red-200 bg-red-50/50 p-8 text-center">
-        <div className="mx-auto grid size-12 place-items-center rounded-xl bg-red-100 text-red-600">
-          <Shield className="size-6" />
+      <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-16">
+        <div className="mx-auto max-w-[1440px] px-4 pt-24 sm:px-6 lg:px-8">
+          <div className="mx-auto my-12 max-w-lg rounded-2xl border border-red-200 bg-red-50/50 p-8 text-center">
+            <div className="mx-auto grid size-12 place-items-center rounded-xl bg-red-100 text-red-600">
+              <Shield className="size-6" />
+            </div>
+            <h2 className="mt-4 text-lg font-bold text-red-950">Không có quyền truy cập</h2>
+            <p className="mt-2 text-sm text-red-700">
+              Chức năng Quản lý & Phân quyền Người phụ trách chỉ dành cho Chủ nhiệm ngành hoặc Quản trị hệ thống.
+            </p>
+          </div>
         </div>
-        <h2 className="mt-4 text-lg font-bold text-red-950">Không có quyền truy cập</h2>
-        <p className="mt-2 text-sm text-red-700">
-          Chức năng Quản lý & Phân quyền Người phụ trách chỉ dành cho Chủ nhiệm ngành hoặc Quản trị hệ thống.
-        </p>
-      </div>
+      </main>
     );
   }
 
@@ -59,7 +64,9 @@ export function CoordinatorDelegationView() {
   });
 
   return (
-    <div className="space-y-6">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-16">
+      <div className="mx-auto max-w-[1440px] px-4 pt-24 sm:px-6 lg:px-8">
+        <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="space-y-1">
@@ -95,24 +102,7 @@ export function CoordinatorDelegationView() {
 
       {/* Grid of Coordinators */}
       {coordinatorsQuery.isLoading ? (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          {[...Array(4)].map((_, i) => (
-            <div
-              key={i}
-              className="space-y-4 rounded-2xl border border-[#e0e3e6] bg-white p-6 shadow-xs"
-            >
-              <div className="flex items-center gap-3">
-                <div className="size-12 animate-pulse rounded-full bg-gray-200" />
-                <div className="space-y-2">
-                  <div className="h-4 w-32 animate-pulse rounded-sm bg-gray-200" />
-                  <div className="h-3 w-44 animate-pulse rounded-sm bg-gray-200" />
-                </div>
-              </div>
-              <div className="h-16 animate-pulse rounded-xl bg-gray-100" />
-              <div className="h-9 w-full animate-pulse rounded-lg bg-gray-200" />
-            </div>
-          ))}
-        </div>
+        <CardGridSkeleton count={4} label="Đang tải danh sách Người phụ trách..." className="grid-cols-1 md:grid-cols-2" />
       ) : filteredCoordinators.length === 0 ? (
         <div className="rounded-2xl border border-[#e0e3e6] bg-white p-12 text-center shadow-xs">
           <div className="mx-auto grid size-12 place-items-center rounded-xl bg-gray-100 text-gray-400">
@@ -237,12 +227,15 @@ export function CoordinatorDelegationView() {
         </div>
       )}
 
+        </div>
+      </div>
+
       {/* Assignment Dialog */}
       <CoordinatorAssignmentDialog
         isOpen={Boolean(assigningCoordinator)}
         onClose={() => setAssigningCoordinator(null)}
         coordinator={assigningCoordinator}
       />
-    </div>
+    </main>
   );
 }
