@@ -1,6 +1,4 @@
 # Project instructions
-
-
 ## Verification rules
 
 After completing a frontend implementation, verify it before considering the task complete.
@@ -32,3 +30,11 @@ For either application, both commands must complete successfully with no errors.
 - Show a layout-matched skeleton while UI data is loading; do not leave an empty content area or only a generic spinner.
 - On long pages with several independently loaded sections or many API calls, defer each non-critical section's request until it approaches the viewport (for example, with `IntersectionObserver`). Load above-the-fold and user-requested data immediately.
 - Do not add viewport-based lazy loading to short pages or simple views where it provides no material reduction in initial API traffic. Avoid duplicate requests and retain already loaded section data while the user scrolls.
+
+## fix-bug
+1. Search error/symbol
+2. Trace caller/dependency
+3. Read minimal relevant code
+4. Identify root cause
+5. Make smallest safe fix
+6. Run relevant tests/typecheck
