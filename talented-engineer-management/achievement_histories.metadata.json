@@ -1,1 +1,0 @@
-{"indexes":[{"v":{"$numberInt":"2"},"key":{"_id":{"$numberInt":"1"}},"name":"_id_"},{"v":{"$numberInt":"2"},"key":{"achievementId":{"$numberInt":"1"}},"name":"achievementId_1"},{"v":{"$numberInt":"2"},"key":{"timestamp":{"$numberInt":"1"}},"name":"timestamp_1"}],"uuid":"67d187f1cb1340d59ea09c820bb6d790","collectionName":"achievement_histories","type":"collection"}
