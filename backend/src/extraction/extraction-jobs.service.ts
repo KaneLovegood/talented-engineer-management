@@ -18,6 +18,10 @@ import {
   type AchievementFileDocument,
   AchievementFileEntity,
 } from '../achievements/schemas/achievement-file.schema';
+import {
+  type AchievementTypeDocument,
+  AchievementTypeEntity,
+} from '../achievements/schemas/achievement-type.schema';
 import { type FileDocument, FileEntity } from '../achievements/schemas/file.schema';
 import {
   type StudentAchievementDocument,
@@ -31,6 +35,12 @@ import type {
   FailExtractionJobDto,
   SubmitVerificationRevisionDto,
 } from './dto/extraction-job.dto';
+import {
+  PinnedSelectionError,
+  resolveExtractionTerminalStatus,
+  resolvePinnedSelection,
+} from './extraction-completion-policy';
+import { buildWorkerExtractionInput } from './extraction-input';
 import { type ExtractionError, type ExtractionJobStatus, LeaseLostError } from './extraction.types';
 import {
   type ClassificationDecisionDocument,
@@ -98,6 +108,8 @@ export class ExtractionJobsService {
     private readonly verificationRevisions: Model<VerificationRevisionDocument>,
     @InjectModel(AchievementFileEntity.name)
     private readonly achievementFiles: Model<AchievementFileDocument>,
+    @InjectModel(AchievementTypeEntity.name)
+    private readonly achievementTypes: Model<AchievementTypeDocument>,
     @InjectModel(StudentAchievementEntity.name)
     private readonly achievements: Model<StudentAchievementDocument>,
     @InjectModel(FileEntity.name) private readonly files: Model<FileDocument>,
@@ -246,12 +258,48 @@ export class ExtractionJobsService {
       return null;
     }
 
-    // Ensure early ExecutionManifest is created with current catalog snapshot
-    const activeCatalog = await this.catalogs.findOne({ isCurrentActive: true }).lean().exec();
-    const catalogSnapshotId = activeCatalog?.snapshotId ?? 'catalog_20260812_01';
-    const catalogHash = activeCatalog?.catalogHash ?? 'sha256_catalog';
-
     const existingManifest = await this.manifests.findOne({ jobId: job._id }).lean().exec();
+    if (existingManifest?.extractionInput) {
+      return { ...this.workerJob(job), extractionInput: existingManifest.extractionInput };
+    }
+    const activeOrPinnedCatalog = existingManifest
+      ? await this.catalogs
+          .findOne({ snapshotId: existingManifest.catalog.snapshotId })
+          .lean()
+          .exec()
+      : await this.catalogs.findOne({ isCurrentActive: true }).lean().exec();
+    const emptyCatalogHash = createHash('sha256').update('[]').digest('hex');
+    const catalogSnapshotId =
+      existingManifest?.catalog.snapshotId ?? activeOrPinnedCatalog?.snapshotId ?? 'catalog_empty';
+    const catalogHash =
+      existingManifest?.catalog.hash ?? activeOrPinnedCatalog?.catalogHash ?? emptyCatalogHash;
+
+    const definitionPointers = activeOrPinnedCatalog?.definitions ?? [];
+    const [definitionRecords, achievementTypeRecords] = await Promise.all([
+      definitionPointers.length
+        ? this.definitions
+            .find({
+              $or: definitionPointers.map((pointer) => ({
+                definitionHash: pointer.definitionHash,
+                definitionId: pointer.definitionId,
+                version: pointer.version,
+              })),
+            })
+            .lean()
+            .exec()
+        : [],
+      this.achievementTypes.find().sort({ code: 1 }).lean().exec(),
+    ]);
+    const extractionInput = buildWorkerExtractionInput(
+      {
+        catalogHash,
+        definitions: definitionPointers,
+        snapshotId: catalogSnapshotId,
+      },
+      definitionRecords,
+      achievementTypeRecords,
+    );
+
     if (!existingManifest) {
       const file = await this.files
         .findOne({ _id: job.fileId })
@@ -281,13 +329,14 @@ export class ExtractionJobsService {
           originalName: file?.originalName ?? 'document.pdf',
         },
         runtime: {
-          pipelineVersion: '3.0.0',
+          pipelineVersion: '4.0.0',
           pythonVersion: '3.12',
         },
         catalog: {
           snapshotId: catalogSnapshotId,
           hash: catalogHash,
         },
+        extractionInput,
         ocr: {
           engine: 'PaddleOCR',
         },
@@ -295,9 +344,14 @@ export class ExtractionJobsService {
           engine: 'PyMuPDF',
         },
       });
+    } else {
+      await this.manifests.updateOne(
+        { jobId: job._id, extractionInput: null },
+        { $set: { extractionInput } },
+      );
     }
 
-    return this.workerJob(job);
+    return { ...this.workerJob(job), extractionInput };
   }
 
   async heartbeat(jobId: string, workerId: string, leaseToken: string): Promise<void> {
@@ -380,6 +434,25 @@ export class ExtractionJobsService {
           throw new LeaseLostError(jobId);
         }
 
+        const manifest = await this.manifests.findOne({ jobId }).session(session).lean().exec();
+        if (!manifest?.extractionInput) {
+          throw new ConflictException({
+            code: 'EXTRACTION_INPUT_NOT_PINNED',
+            message: 'Tác vụ chưa có dữ liệu trích xuất được cố định.',
+          });
+        }
+        let pinnedSelection: ReturnType<typeof resolvePinnedSelection>;
+        try {
+          pinnedSelection = resolvePinnedSelection(manifest.extractionInput, dto);
+        } catch (error) {
+          if (error instanceof PinnedSelectionError) {
+            throw new ConflictException({ code: error.code, message: error.message });
+          }
+          throw error;
+        }
+        const { selectedAchievementType, selectedDefinition } = pinnedSelection;
+        const selectedAchievementTypeId = selectedAchievementType?.id ?? null;
+
         // Save extraction result
         await this.results.updateOne(
           { jobId },
@@ -389,6 +462,7 @@ export class ExtractionJobsService {
               fields: dto.fields,
               warnings: dto.warnings,
               overallConfidence: dto.overallConfidence ?? null,
+              ocrOutput: dto.ocrOutput ?? { pages: [], truncated: false },
               pipelineVersion: dto.pipelineVersion,
             },
             $setOnInsert: { _id: uuidv7() },
@@ -404,6 +478,7 @@ export class ExtractionJobsService {
               jobId,
               machineResult: dto.classificationResult,
               candidates: dto.candidates ?? [],
+              selectedAchievementTypeId,
               selectedDefinitionId: dto.selectedDefinitionId ?? null,
               selectedDefinitionVersion: dto.selectedDefinitionVersion ?? null,
               decisionSource: 'MACHINE',
@@ -412,61 +487,63 @@ export class ExtractionJobsService {
           { session },
         );
 
-        // Update ExecutionManifest with classification outcome and definition pointer
-        if (dto.selectedDefinitionId) {
-          const def = await this.definitions
-            .findOne({
-              definitionId: dto.selectedDefinitionId,
-              version: dto.selectedDefinitionVersion ?? 1,
-            })
-            .lean()
-            .exec();
-
-          await this.manifests.updateOne(
-            { jobId },
-            {
-              $set: {
-                classification: {
-                  profileSetHash: 'sha256_profiles',
-                  result: dto.classificationResult,
-                  candidates: dto.candidates ?? [],
-                },
-                selectedDefinition: {
-                  id: dto.selectedDefinitionId,
-                  version: dto.selectedDefinitionVersion ?? 1,
-                  hash: dto.definitionHash ?? def?.definitionHash ?? 'sha256_def',
-                },
-                qualityProfile: def?.verificationPolicy
-                  ? {
-                      id: def.verificationPolicy.id,
-                      version: def.verificationPolicy.version,
-                      hash: def.verificationPolicy.hash,
-                    }
-                  : null,
-                identityPolicy: def?.identityPolicy
-                  ? {
-                      id: def.identityPolicy.id,
-                      version: def.identityPolicy.version,
-                      hash: def.identityPolicy.hash,
-                    }
-                  : null,
-                verificationPolicy: def?.verificationPolicy
-                  ? {
-                      id: def.verificationPolicy.id,
-                      version: def.verificationPolicy.version,
-                      hash: def.verificationPolicy.hash,
-                    }
-                  : null,
+        const classificationHash = createHash('sha256')
+          .update(JSON.stringify(dto.candidates ?? []))
+          .digest('hex');
+        await this.manifests.updateOne(
+          { jobId },
+          {
+            $set: {
+              classification: {
+                profileSetHash: classificationHash,
+                result: dto.classificationResult,
+                candidates: dto.candidates ?? [],
               },
+              selectedAchievementType: selectedAchievementType
+                ? {
+                    id: selectedAchievementType.id,
+                    code: selectedAchievementType.code,
+                    schemaVersion: selectedAchievementType.currentSchemaVersion,
+                  }
+                : null,
+              selectedDefinition: selectedDefinition
+                ? {
+                    id: selectedDefinition.definitionId,
+                    version: selectedDefinition.version,
+                    hash: selectedDefinition.definitionHash,
+                  }
+                : null,
+              qualityProfile: selectedDefinition?.verificationPolicy
+                ? {
+                    id: selectedDefinition.verificationPolicy.id,
+                    version: selectedDefinition.verificationPolicy.version,
+                    hash: selectedDefinition.verificationPolicy.hash,
+                  }
+                : null,
+              identityPolicy: selectedDefinition?.identityPolicy
+                ? {
+                    id: selectedDefinition.identityPolicy.id,
+                    version: selectedDefinition.identityPolicy.version,
+                    hash: selectedDefinition.identityPolicy.hash,
+                  }
+                : null,
+              verificationPolicy: selectedDefinition?.verificationPolicy
+                ? {
+                    id: selectedDefinition.verificationPolicy.id,
+                    version: selectedDefinition.verificationPolicy.version,
+                    hash: selectedDefinition.verificationPolicy.hash,
+                  }
+                : null,
             },
-            { session },
-          );
-        }
+          },
+          { session },
+        );
 
-        const finalStatus =
-          dto.classificationResult === 'MATCH' && dto.finalStatus === 'COMPLETED'
-            ? 'COMPLETED'
-            : 'NEEDS_REVIEW';
+        const finalStatus = resolveExtractionTerminalStatus({
+          classificationResult: dto.classificationResult,
+          requestedStatus: dto.finalStatus,
+          selectedDefinitionId: selectedDefinition?.definitionId,
+        });
 
         const updated = await this.jobs.updateOne(
           {

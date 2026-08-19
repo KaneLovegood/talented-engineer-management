@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 import threading
 import time
+from math import isfinite
+from numbers import Real
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Dict, Optional, Protocol
@@ -12,112 +14,16 @@ from typing import Any, Dict, Optional, Protocol
 import requests
 from dotenv import load_dotenv
 
+from src.classifiers.achievement_type_classifier import AchievementTypeClassifier
 from src.classifiers.global_candidate_classifier import GlobalCandidateClassifier
 from src.confidence.multi_factor import MultiFactorQualityCalculator
-from src.evaluator.digital_quality import DigitalQualityEvaluator
+from src.extractors.generic_achievement import GenericAchievementExtractor
 from src.extractors.primitives import FieldPrimitivesExtractor
+from src.parsers.hybrid_document_parser import HybridDocumentParser
 from src.parsers.paddleocr_parser import PaddleOcrParser
 from src.parsers.pymupdf_parser import PyMuPDFParser
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
-
-# Default published catalog definition used until the backend exposes catalog snapshots to workers.
-DEFAULT_IELTS_DEF = {
-    "definitionId": "IELTS",
-    "version": 3,
-    "category": "ENGLISH_CERTIFICATE",
-    "status": "PUBLISHED",
-    "classificationProfile": {
-        "id": "IELTS_CLASS_V3",
-        "version": 3,
-        "hash": "sha256_class_v3",
-        "requiredPatterns": [],
-        "indicatorPatterns": [
-            {"pattern": "IELTS", "weight": 0.45},
-            {"pattern": "ENGLISH LANGUAGE TESTING SYSTEM", "weight": 0.45},
-            {"pattern": "Test Report Form", "weight": 0.25},
-            {"pattern": "Test Results", "weight": 0.10},
-            {"pattern": "Overall Band Score", "weight": 0.20},
-            {"pattern": "Listening", "weight": 0.05},
-            {"pattern": "Reading", "weight": 0.05},
-        ],
-        "negativePatterns": [{"pattern": "TOEIC", "penalty": 0.80}],
-        "threshold": 0.85,
-        "margin": 0.15,
-    },
-    "fields": [
-        {
-            "key": "candidate_name",
-            "type": "string",
-            "required": True,
-            "strategy": "nearest_right",
-            "anchors": ["Candidate Name", "Family Name", "Name"],
-        },
-        {
-            "key": "overall_score",
-            "type": "decimal",
-            "required": True,
-            "strategy": "nearest_right",
-            "anchors": ["Overall Band Score", "Overall Score", "Overall"],
-            "validation": {"min": 0, "max": 9, "step": 0.5},
-        },
-        {
-            "key": "listening_score",
-            "type": "decimal",
-            "required": False,
-            "strategy": "nearest_right",
-            "anchors": ["Listening"],
-            "validation": {"min": 0, "max": 9, "step": 0.5},
-        },
-        {
-            "key": "reading_score",
-            "type": "decimal",
-            "required": False,
-            "strategy": "nearest_right",
-            "anchors": ["Reading"],
-            "validation": {"min": 0, "max": 9, "step": 0.5},
-        },
-        {
-            "key": "writing_score",
-            "type": "decimal",
-            "required": False,
-            "strategy": "nearest_right",
-            "anchors": ["Writing"],
-            "validation": {"min": 0, "max": 9, "step": 0.5},
-        },
-        {
-            "key": "speaking_score",
-            "type": "decimal",
-            "required": False,
-            "strategy": "nearest_right",
-            "anchors": ["Speaking"],
-            "validation": {"min": 0, "max": 9, "step": 0.5},
-        },
-        {
-            "key": "level",
-            "type": "enum",
-            "required": False,
-            "strategy": "nearest_right",
-            "anchors": ["CEFR Level", "CEFR"],
-            "validation": {"allowed_values": ["A1", "A2", "B1", "B2", "C1", "C2"]},
-        },
-    ],
-    "verificationPolicy": {
-        "id": "IELTS_VERIFY_V1",
-        "version": 1,
-        "hash": "sha256_verify_v1",
-        "mode": "AUTO_IF_CONFIDENT",
-        "requiredQualityScore": 0.90,
-        "identityMatch": "REQUIRED",
-    },
-    "identityPolicy": {
-        "id": "IELTS_IDENTITY_V1",
-        "version": 1,
-        "hash": "sha256_identity_v1",
-        "requiredEvidence": [{"type": "NAME", "match": "NORMALIZED"}],
-    },
-}
-
 
 class BackendGateway(Protocol):
     def acquire_job(self, job_id: Optional[str] = None) -> Optional[Dict[str, Any]]: ...
@@ -132,7 +38,11 @@ class BackendGateway(Protocol):
 
 
 class ExtractionPipeline(Protocol):
-    def extract(self, source_path: Path) -> Dict[str, Any]: ...
+    def extract(
+        self,
+        source_path: Path,
+        extraction_input: Dict[str, Any],
+    ) -> Dict[str, Any]: ...
 
 
 class LayoutParser(Protocol):
@@ -219,78 +129,222 @@ class RequestsBackendGateway:
         response.raise_for_status()
 
 
-class IeltsExtractionPipeline:
-    """Current extraction pipeline; transport and lease concerns stay outside this class."""
+class CatalogExtractionPipeline:
+    """Extract a document using the immutable catalog supplied with the job."""
+
+    MAX_OCR_TEXT_CHARS_PER_PAGE = 20_000
+    MAX_OCR_OUTPUT_PAGES = 100
 
     def __init__(
         self,
         native_parser: Optional[LayoutParser] = None,
         ocr_parser: Optional[OcrParser] = None,
+        ocr_review_confidence: Optional[float] = None,
     ):
         self.native_parser = native_parser or PyMuPDFParser()
         self.ocr_parser = ocr_parser or PaddleOcrParser()
+        review_confidence = (
+            float(os.getenv("OCR_REVIEW_PAGE_CONFIDENCE", "0.75"))
+            if ocr_review_confidence is None
+            else ocr_review_confidence
+        )
+        self.document_parser = HybridDocumentParser(
+            self.native_parser,
+            self.ocr_parser,
+            review_confidence,
+        )
 
-    def extract(self, source_path: Path) -> Dict[str, Any]:
-        pages_layout = self.native_parser.extract_layout(str(source_path))
-        full_text = "\n".join(page["text"] for page in pages_layout)
-        digital_quality = DigitalQualityEvaluator.evaluate_page_text(full_text)
-        warnings: list[str] = []
-        used_ocr = False
+    def extract(
+        self,
+        source_path: Path,
+        extraction_input: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        parsed_document = self.document_parser.parse(source_path)
+        pages_layout = parsed_document.pages_layout
+        full_text = parsed_document.full_text
+        warnings = list(parsed_document.warnings)
+        ocr_output = self._build_ocr_output(parsed_document.ocr_pages_layout)
 
-        if not digital_quality["is_digital"]:
-            try:
-                ocr_layout = self.ocr_parser.extract_layout(source_path)
-                ocr_text = "\n".join(page["text"] for page in ocr_layout)
-                if ocr_text.strip():
-                    pages_layout = ocr_layout
-                    full_text = ocr_text
-                    used_ocr = True
-                else:
-                    warnings.append("OCR không nhận diện được nội dung trong tệp minh chứng.")
-            except Exception:
-                warnings.append("OCR tạm thời không khả dụng; vui lòng kiểm tra và nhập dữ liệu thủ công.")
-
-        classification = GlobalCandidateClassifier.classify(full_text, [DEFAULT_IELTS_DEF])
+        catalog = extraction_input.get("catalog") or {}
+        definitions = catalog.get("definitions") or []
+        classification = GlobalCandidateClassifier.classify(full_text, definitions)
         if classification["result"] != "MATCH":
+            achievement_types = extraction_input.get("achievementTypes") or []
+            type_classification = AchievementTypeClassifier.classify(
+                full_text, achievement_types
+            )
+            selected_type = AchievementTypeClassifier.selected_type(
+                type_classification, achievement_types
+            )
+            fields = GenericAchievementExtractor.extract(
+                full_text, pages_layout, selected_type
+            )
+            self._mark_ocr_provenance(fields, parsed_document.ocr_page_numbers)
+            overall_quality = MultiFactorQualityCalculator.calculate_overall(fields)
             return {
                 "finalStatus": "NEEDS_REVIEW",
-                "classificationResult": classification["result"],
-                "candidates": classification["candidates"],
-                "fields": [],
-                "warnings": warnings + [
-                    f"Tài liệu không khớp định nghĩa đã công bố ({classification['result']})."
+                "classificationResult": type_classification["result"],
+                "candidates": type_classification["candidates"],
+                "selectedDefinitionId": None,
+                "selectedDefinitionVersion": None,
+                "selectedAchievementTypeId": type_classification.get(
+                    "selectedAchievementTypeId"
+                ),
+                "definitionHash": None,
+                "fields": fields,
+                "warnings": warnings
+                + [
+                    "Không có định nghĩa tài liệu khớp hoàn toàn; dữ liệu tổng quát cần được kiểm tra."
                 ],
-                "pipelineVersion": "3.0.0",
+                "overallConfidence": overall_quality,
+                "ocrOutput": ocr_output,
+                "pipelineVersion": "4.1.0",
             }
 
-        fields = [
-            FieldPrimitivesExtractor.extract_field(field, full_text, pages_layout)
-            for field in DEFAULT_IELTS_DEF["fields"]
+        selected_definition = next(
+            definition
+            for definition in definitions
+            if definition.get("definitionId")
+            == classification["selectedDefinitionId"]
+            and definition.get("version", 1)
+            == classification["selectedDefinitionVersion"]
+        )
+        definition_by_id = {
+            definition.get("definitionId"): definition for definition in definitions
+        }
+        candidates = [
+            {
+                **candidate,
+                "achievementTypeId": definition_by_id.get(
+                    candidate.get("definitionId"), {}
+                ).get("achievementTypeId"),
+            }
+            for candidate in classification["candidates"]
         ]
-        if used_ocr:
-            for field in fields:
-                for provenance in field["provenance"]:
-                    provenance["method"] = "OCR"
-        overall_quality = MultiFactorQualityCalculator.calculate_overall(fields)
+        configured_fields = [
+            FieldPrimitivesExtractor.extract_field(field, full_text, pages_layout)
+            for field in selected_definition.get("fields", [])
+        ]
+        selected_type = next(
+            (
+                item
+                for item in extraction_input.get("achievementTypes") or []
+                if item.get("id") == selected_definition.get("achievementTypeId")
+            ),
+            None,
+        )
+        generic_fields = GenericAchievementExtractor.extract(
+            full_text, pages_layout, selected_type
+        )
+        field_by_key = {field["key"]: field for field in generic_fields}
+        for field in configured_fields:
+            generic_field = field_by_key.get(field["key"])
+            if field.get("extractedValue") is not None or generic_field is None:
+                field_by_key[field["key"]] = field
+        fields = list(field_by_key.values())
+        self._mark_ocr_provenance(fields, parsed_document.ocr_page_numbers)
+
+        required_fields = [
+            field["key"]
+            for field in selected_definition.get("fields", [])
+            if field.get("required")
+        ]
+        overall_quality = MultiFactorQualityCalculator.calculate_overall(configured_fields)
         passes_gates = MultiFactorQualityCalculator.passes_critical_gates(
-            fields, ["candidate_name", "overall_score"]
+            configured_fields, required_fields
+        )
+        identity_required = bool(
+            selected_definition.get("identityPolicy", {}).get("requiredEvidence")
+        ) or (
+            selected_definition.get("verificationPolicy", {}).get("identityMatch")
+            == "REQUIRED"
+        )
+        identity_verified = (
+            extraction_input.get("identityVerification", {}).get("outcome") == "MATCH"
+        )
+        passes_identity_gate = not identity_required or identity_verified
+        passes_ocr_gate = not parsed_document.requires_review
+        required_quality = (
+            selected_definition.get("verificationPolicy", {}).get(
+                "requiredQualityScore", 0.9
+            )
         )
         final_status = (
-            "COMPLETED" if overall_quality >= 0.90 and passes_gates else "NEEDS_REVIEW"
+            "COMPLETED"
+            if overall_quality >= required_quality
+            and passes_gates
+            and passes_identity_gate
+            and passes_ocr_gate
+            else "NEEDS_REVIEW"
         )
+        result_warnings = list(warnings)
+        if not passes_gates:
+            result_warnings.append("Dữ liệu bắt buộc chưa đạt ngưỡng tin cậy.")
+        if not passes_identity_gate:
+            result_warnings.append(
+                "Chưa có kết quả đối chiếu danh tính đạt yêu cầu; cần kiểm tra thủ công."
+            )
         return {
             "finalStatus": final_status,
             "classificationResult": "MATCH",
-            "candidates": classification["candidates"],
-            "selectedDefinitionId": DEFAULT_IELTS_DEF["definitionId"],
-            "selectedDefinitionVersion": DEFAULT_IELTS_DEF["version"],
+            "candidates": candidates,
+            "selectedDefinitionId": selected_definition["definitionId"],
+            "selectedDefinitionVersion": selected_definition.get("version", 1),
+            "selectedAchievementTypeId": selected_definition.get(
+                "achievementTypeId"
+            ),
+            "definitionHash": selected_definition.get("definitionHash"),
             "fields": fields,
-            "warnings": warnings
-            if passes_gates
-            else warnings + ["Độ tin cậy trích xuất dưới ngưỡng 90%."],
+            "warnings": result_warnings,
             "overallConfidence": overall_quality,
-            "pipelineVersion": "3.0.0",
+            "ocrOutput": ocr_output,
+            "pipelineVersion": "4.1.0",
         }
+
+    @classmethod
+    def _build_ocr_output(cls, pages_layout: list[Dict[str, Any]]) -> Dict[str, Any]:
+        pages: list[Dict[str, Any]] = []
+        ocr_pages = [page for page in pages_layout if page.get("sourceMethod") == "OCR"]
+        for page in ocr_pages[: cls.MAX_OCR_OUTPUT_PAGES]:
+            full_text = str(page.get("text") or "")
+            confidence = page.get("averageConfidence")
+            normalized_confidence = (
+                float(confidence)
+                if not isinstance(confidence, bool)
+                and isinstance(confidence, Real)
+                and isfinite(float(confidence))
+                and 0.0 <= float(confidence) <= 1.0
+                else None
+            )
+            discarded_line_count = page.get("discardedLineCount")
+            pages.append(
+                {
+                    "averageConfidence": normalized_confidence,
+                    "discardedLineCount": (
+                        discarded_line_count
+                        if isinstance(discarded_line_count, int)
+                        and not isinstance(discarded_line_count, bool)
+                        and discarded_line_count >= 0
+                        else 0
+                    ),
+                    "page": int(page.get("page") or 1),
+                    "text": full_text[: cls.MAX_OCR_TEXT_CHARS_PER_PAGE],
+                    "truncated": len(full_text) > cls.MAX_OCR_TEXT_CHARS_PER_PAGE,
+                }
+            )
+        return {
+            "pages": pages,
+            "truncated": len(ocr_pages) > cls.MAX_OCR_OUTPUT_PAGES,
+        }
+
+    @staticmethod
+    def _mark_ocr_provenance(
+        fields: list[Dict[str, Any]], ocr_page_numbers: frozenset[int]
+    ) -> None:
+        for field in fields:
+            for provenance in field.get("provenance", []):
+                if provenance.get("sourcePage") in ocr_page_numbers:
+                    provenance["method"] = "OCR"
 
 
 class LeaseHeartbeat:
@@ -348,7 +402,7 @@ class ExtractionWorker:
             resolved_backend_url, self.worker_id
         )
         self.backend_url = getattr(self.backend, "backend_url", resolved_backend_url.rstrip("/"))
-        self.pipeline = pipeline or IeltsExtractionPipeline()
+        self.pipeline = pipeline or CatalogExtractionPipeline()
         self.temp_directory = Path(temp_directory) if temp_directory else None
         self.heartbeat_interval_seconds = float(
             os.getenv("EXTRACTION_HEARTBEAT_INTERVAL_SECONDS", "60")
@@ -385,7 +439,10 @@ class ExtractionWorker:
                 self.heartbeat_interval_seconds,
             )
             heartbeat.start()
-            result = self.pipeline.extract(temp_path)
+            extraction_input = job.get("extractionInput")
+            if not isinstance(extraction_input, dict):
+                extraction_input = {}
+            result = self.pipeline.extract(temp_path, extraction_input)
             heartbeat.stop()
             if heartbeat.error:
                 raise RuntimeError("Extraction lease heartbeat failed") from heartbeat.error

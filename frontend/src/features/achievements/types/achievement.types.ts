@@ -147,6 +147,16 @@ export interface AiExtractionResult {
   }>;
   warnings: string[];
   overallConfidence: number | null;
+  ocrOutput: {
+    pages: Array<{
+      page: number;
+      text: string;
+      averageConfidence: number | null;
+      discardedLineCount: number;
+      truncated: boolean;
+    }>;
+    truncated: boolean;
+  };
   pipelineVersion: string;
 }
 

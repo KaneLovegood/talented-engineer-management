@@ -30,10 +30,6 @@ import type {
   AiIntakeStore,
 } from './ai-achievement-intake.types';
 
-const DEFINITION_TO_ACHIEVEMENT_TYPE_CODE: Record<string, string> = {
-  IELTS: 'CERTIFICATE',
-};
-
 @Injectable()
 export class MongooseAiIntakeStore implements AiIntakeStore {
   constructor(
@@ -225,7 +221,7 @@ export class MongooseAiIntakeStore implements AiIntakeStore {
     }
     const jobIds = jobs.map((job) => job._id);
     const fileIds = jobs.map((job) => job.fileId);
-    const [files, results, decisions, types] = await Promise.all([
+    const [files, results, decisions] = await Promise.all([
       this.files
         .find({ _id: { $in: fileIds }, deletedAt: null })
         .lean()
@@ -239,15 +235,24 @@ export class MongooseAiIntakeStore implements AiIntakeStore {
         .sort({ createdAt: 1 })
         .lean()
         .exec(),
-      this.achievementTypes
-        .find({ code: { $in: Object.values(DEFINITION_TO_ACHIEVEMENT_TYPE_CODE) } })
-        .lean()
-        .exec(),
     ]);
+    const selectedTypeIds = [
+      ...new Set(
+        decisions.flatMap((decision) =>
+          decision.selectedAchievementTypeId ? [decision.selectedAchievementTypeId] : [],
+        ),
+      ),
+    ];
+    const types = selectedTypeIds.length
+      ? await this.achievementTypes
+          .find({ _id: { $in: selectedTypeIds } })
+          .lean()
+          .exec()
+      : [];
     const fileById = new Map(files.map((file) => [file._id, file]));
     const resultByJobId = new Map(results.map((result) => [result.jobId, result]));
     const decisionByJobId = new Map(decisions.map((decision) => [decision.jobId, decision]));
-    const typeByCode = new Map(types.map((type) => [type.code, type._id]));
+    const availableTypeIds = new Set(types.map((type) => type._id));
 
     return jobs.map((job) => {
       const file = fileById.get(job.fileId);
@@ -258,12 +263,14 @@ export class MongooseAiIntakeStore implements AiIntakeStore {
         });
       }
       const result = resultByJobId.get(job._id);
-      const selectedDefinitionId = decisionByJobId.get(job._id)?.selectedDefinitionId ?? null;
-      const typeCode = selectedDefinitionId
-        ? DEFINITION_TO_ACHIEVEMENT_TYPE_CODE[selectedDefinitionId.toUpperCase()]
-        : undefined;
+      const decision = decisionByJobId.get(job._id);
+      const selectedDefinitionId = decision?.selectedDefinitionId ?? null;
+      const selectedAchievementTypeId = decision?.selectedAchievementTypeId ?? null;
       return {
-        achievementTypeId: typeCode ? (typeByCode.get(typeCode) ?? null) : null,
+        achievementTypeId:
+          selectedAchievementTypeId && availableTypeIds.has(selectedAchievementTypeId)
+            ? selectedAchievementTypeId
+            : null,
         attemptCount: job.attemptCount,
         batchId: job.batchId,
         confirmedAchievementId: job.confirmedAchievementId ?? null,
@@ -279,6 +286,7 @@ export class MongooseAiIntakeStore implements AiIntakeStore {
           ? {
               fields: result.fields,
               overallConfidence: result.overallConfidence ?? null,
+              ocrOutput: result.ocrOutput ?? { pages: [], truncated: false },
               pipelineVersion: result.pipelineVersion,
               warnings: result.warnings,
             }

@@ -80,12 +80,19 @@ const DEFAULT_ACHIEVEMENT_TYPES: Array<{
   code: string;
   name: string;
   description: string;
+  classificationAliases: string[];
   attributesSchema: AchievementAttributeField[];
 }> = [
   {
     code: 'RESEARCH_PUBLICATION',
     name: 'Bài báo khoa học',
     description: 'Công bố khoa học trên tạp chí hoặc hội nghị.',
+    classificationAliases: [
+      'Công bố khoa học',
+      'Research paper',
+      'Journal article',
+      'Conference paper',
+    ],
     attributesSchema: [
       { key: 'publicationName', label: 'Tên tạp chí / hội nghị', required: true, type: 'text' },
       {
@@ -102,6 +109,12 @@ const DEFAULT_ACHIEVEMENT_TYPES: Array<{
     code: 'ACADEMIC_AWARD',
     name: 'Giải thưởng học thuật',
     description: 'Giải thưởng từ cuộc thi học thuật, nghiên cứu hoặc đổi mới sáng tạo.',
+    classificationAliases: [
+      'Giấy chứng nhận đạt giải',
+      'Giải nghiên cứu khoa học',
+      'Academic award',
+      'Research award',
+    ],
     attributesSchema: [
       {
         key: 'awardRank',
@@ -123,9 +136,54 @@ const DEFAULT_ACHIEVEMENT_TYPES: Array<{
     code: 'CERTIFICATE',
     name: 'Chứng chỉ chuyên môn',
     description: 'Chứng chỉ ngoại ngữ, công nghệ hoặc chuyên môn còn giá trị.',
+    classificationAliases: [
+      'Chứng chỉ ngoại ngữ',
+      'Phiếu điểm ngoại ngữ',
+      'Score report',
+      'Certificate of proficiency',
+      'IELTS',
+      'TOEIC',
+      'TOEFL',
+      'VSTEP',
+      'Cambridge English',
+    ],
     attributesSchema: [
       { key: 'certificateCode', label: 'Mã chứng chỉ', type: 'text' },
+      { key: 'score', label: 'Điểm', type: 'number' },
+      { key: 'certificateLevel', label: 'Cấp độ', type: 'text' },
       { key: 'expiryDate', label: 'Ngày hết hạn', type: 'date' },
+    ],
+  },
+  {
+    code: 'ACADEMIC_TRANSCRIPT',
+    name: 'Bảng điểm học tập',
+    description: 'Bảng điểm, phiếu điểm học kỳ hoặc kết quả học tập của sinh viên.',
+    classificationAliases: [
+      'Phiếu điểm học kỳ',
+      'Bảng điểm',
+      'Academic transcript',
+      'Grade report',
+      'Statement of results',
+    ],
+    attributesSchema: [
+      { key: 'semesterAverage', label: 'TB các môn', type: 'number' },
+      { key: 'gradePointAverage', label: 'Điểm trung bình', type: 'number' },
+      { key: 'academicClassification', label: 'Xếp loại', type: 'text' },
+    ],
+  },
+  {
+    code: 'CONDUCT_SCORE',
+    name: 'Điểm rèn luyện',
+    description: 'Kết quả đánh giá điểm rèn luyện của sinh viên.',
+    classificationAliases: [
+      'Kết quả rèn luyện',
+      'Phiếu đánh giá kết quả rèn luyện',
+      'Conduct score',
+      'Student conduct assessment',
+    ],
+    attributesSchema: [
+      { key: 'conductScore', label: 'Điểm rèn luyện', type: 'number' },
+      { key: 'conductClassification', label: 'Xếp loại', type: 'text' },
     ],
   },
 ];
@@ -183,10 +241,13 @@ export class AchievementsService implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     await mkdir(this.uploadDirectory, { recursive: true });
     await this.achievementTypeModel.bulkWrite(
-      DEFAULT_ACHIEVEMENT_TYPES.map((type) => ({
+      DEFAULT_ACHIEVEMENT_TYPES.map(({ classificationAliases, ...type }) => ({
         updateOne: {
           filter: { code: type.code },
           update: {
+            $addToSet: {
+              classificationAliases: { $each: classificationAliases },
+            },
             $setOnInsert: {
               ...type,
               _id: uuidv7(),

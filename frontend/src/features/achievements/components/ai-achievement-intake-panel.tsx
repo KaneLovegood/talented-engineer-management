@@ -48,6 +48,8 @@ import type {
 } from '@/features/achievements/types/achievement.types';
 import { notification, notifyApiError } from '@/lib/notification';
 
+import { OcrOutputPanel } from './ocr-output-panel';
+
 const MAX_BATCH_FILES = 10;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const AI_BATCH_STORAGE_KEY = 'talent-achievements:last-ai-batch';
@@ -690,6 +692,8 @@ function ReviewItem({
           </div>
         )}
       </div>
+
+      {item.result && <OcrOutputPanel idPrefix={item.id} output={item.result.ocrOutput} />}
 
       {active ? (
         <div className="mt-4 grid grid-cols-[auto_1fr] items-center gap-3 rounded-lg bg-[#f2f4f7] p-4 text-sm text-[#434651]">

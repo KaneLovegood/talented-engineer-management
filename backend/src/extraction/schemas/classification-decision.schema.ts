@@ -16,13 +16,16 @@ export class ClassificationDecisionEntity {
   machineResult!: ClassificationResult;
 
   @Prop({ default: [], type: [SchemaTypes.Mixed] })
-  candidates!: Array<{ definitionId: string; score: number }>;
+  candidates!: Array<{ definitionId: string; achievementTypeId?: string; score: number }>;
 
   @Prop({ default: null, type: String })
   selectedDefinitionId!: string | null;
 
   @Prop({ default: null, type: Number })
   selectedDefinitionVersion!: number | null;
+
+  @Prop({ default: null, index: true, type: String })
+  selectedAchievementTypeId!: string | null;
 
   @Prop({ default: 'MACHINE', enum: ['MACHINE', 'HUMAN'], required: true })
   decisionSource!: 'MACHINE' | 'HUMAN';

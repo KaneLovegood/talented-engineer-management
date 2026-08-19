@@ -13,7 +13,12 @@ Base URL is `BACKEND_URL` with `/api` appended when absent. Every request uses:
 {"workerId":"python_worker_01"}
 ```
 
-Returns a leased job or an empty response when no job is available. The response contains `id` and `leaseToken`.
+Returns a leased job or an empty response when no job is available. The response contains `id`, `leaseToken`, and `extractionInput`:
+
+- `catalog`: the pinned snapshot ID/hash and its complete published document definitions.
+- `achievementTypes`: the persisted business types, classification aliases, schema version, and attribute schema.
+
+Treat `extractionInput` as the source of truth for classification and field extraction. The backend stores this full input in the execution manifest and reuses it on retries. A worker does not own a document or achievement taxonomy.
 
 RabbitMQ consumers claim the job named by a request message with `POST /internal/extraction-worker/{jobId}/acquire` and the same body. This prevents a request message from leasing an unrelated job.
 
@@ -31,13 +36,15 @@ Send the worker ID and lease token periodically while parsing or OCR is in progr
 {"workerId":"python_worker_01","leaseToken":"..."}
 ```
 
-Returns the source PDF bytes. A lost lease must stop processing.
+Returns the source PDF or image bytes. A lost lease must stop processing.
 
 ## Complete
 
 `POST /internal/extraction-worker/{jobId}/complete`
 
-Send worker ID, lease token, final status, classification result, candidates, fields, warnings, confidence, selected definition metadata, and `pipelineVersion`.
+Send worker ID, lease token, final status, classification result, candidates, fields, warnings, confidence, `selectedAchievementTypeId`, selected definition metadata when present, and `pipelineVersion`.
+
+The backend validates selected definition ID/version/hash and achievement type against the pinned `extractionInput`. Type-only generic extraction remains `NEEDS_REVIEW`.
 
 Use `NEEDS_REVIEW` for unknown/ambiguous classifications or failed confidence gates.
 

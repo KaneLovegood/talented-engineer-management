@@ -45,12 +45,36 @@ class FakePipeline:
         self.error = error
         self.paths: list[Path] = []
 
-    def extract(self, source_path: Path) -> Dict[str, Any]:
+    def extract(
+        self,
+        source_path: Path,
+        _extraction_input: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         self.paths.append(source_path)
         assert source_path.exists()
         if self.error:
             raise self.error
         return self.result
+
+
+class InputAwarePipeline:
+    def __init__(self):
+        self.received_input: Optional[Dict[str, Any]] = None
+
+    def extract(
+        self,
+        _source_path: Path,
+        extraction_input: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        self.received_input = extraction_input
+        return {
+            "finalStatus": "NEEDS_REVIEW",
+            "classificationResult": "UNKNOWN",
+            "candidates": [],
+            "fields": [],
+            "warnings": [],
+            "pipelineVersion": "4.0.0",
+        }
 
 
 def test_run_once_completes_a_leased_job_and_removes_the_temp_file(tmp_path: Path):
@@ -108,6 +132,33 @@ def test_run_once_returns_false_when_no_job_is_available(tmp_path: Path):
     )
 
     assert worker.run_once() is False
+
+
+def test_worker_passes_the_backend_extraction_input_to_the_pipeline(tmp_path: Path):
+    extraction_input = {
+        "catalog": {"snapshotId": "catalog-7", "hash": "hash-7", "definitions": []},
+        "achievementTypes": [{"id": "type-1", "code": "GPA"}],
+    }
+    backend = FakeBackend(
+        {
+            "id": "job-1",
+            "leaseToken": "lease-1",
+            "extractionInput": extraction_input,
+        }
+    )
+    pipeline = InputAwarePipeline()
+    worker = ExtractionWorker(
+        backend_gateway=backend,
+        pipeline=pipeline,
+        temp_directory=tmp_path,
+        worker_id="worker-1",
+    )
+
+    assert worker.run_once() is True
+
+    assert pipeline.received_input == extraction_input
+    assert backend.failed == []
+    assert backend.completed[0][1]["pipelineVersion"] == "4.0.0"
 
 
 def test_empty_source_is_reported_as_a_permanent_failure(tmp_path: Path):

@@ -3,6 +3,8 @@ Global Candidate Classifier with threshold and margin gating.
 """
 from typing import List, Dict, Any, Tuple
 
+from src.classifiers.achievement_type_classifier import normalize_text, phrase_similarity
+
 class GlobalCandidateClassifier:
     @staticmethod
     def classify(document_text: str, catalog_definitions: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -11,13 +13,18 @@ class GlobalCandidateClassifier:
         Returns:
         {
           "result": "MATCH" | "UNKNOWN" | "AMBIGUOUS" | "UNSUPPORTED",
-          "candidates": [{"definitionId": "IELTS", "score": 0.95}],
-          "selectedDefinitionId": "IELTS",
+          "candidates": [{"definitionId": "DOCUMENT_KIND", "score": 0.95}],
+          "selectedDefinitionId": "DOCUMENT_KIND",
           "selectedDefinitionVersion": 1
         }
         """
-        text_upper = " ".join(document_text.upper().split())
+        normalized_document = normalize_text(document_text)
         scores: List[Tuple[Dict[str, Any], float]] = []
+
+        def match_factor(pattern: str) -> float:
+            normalized_pattern = normalize_text(pattern)
+            similarity = phrase_similarity(normalized_pattern, normalized_document)
+            return similarity if similarity >= 0.82 else 0.0
 
         for def_item in catalog_definitions:
             profile = def_item.get("classificationProfile", {})
@@ -31,10 +38,10 @@ class GlobalCandidateClassifier:
             # Check required
             has_required = True
             for req in required_patterns:
-                pat = " ".join(req.get("pattern", "").upper().split())
+                factor = match_factor(req.get("pattern", ""))
                 weight = req.get("weight", 0.3)
-                if pat in text_upper:
-                    score += weight
+                if factor:
+                    score += weight * factor
                 else:
                     has_required = False
 
@@ -43,16 +50,16 @@ class GlobalCandidateClassifier:
                 continue
 
             for ind in indicator_patterns:
-                pat = " ".join(ind.get("pattern", "").upper().split())
+                factor = match_factor(ind.get("pattern", ""))
                 weight = ind.get("weight", 0.1)
-                if pat in text_upper:
-                    score += weight
+                if factor:
+                    score += weight * factor
 
             for neg in negative_patterns:
-                pat = " ".join(neg.get("pattern", "").upper().split())
+                factor = match_factor(neg.get("pattern", ""))
                 penalty = neg.get("penalty", 0.5)
-                if pat in text_upper:
-                    score -= penalty
+                if factor:
+                    score -= penalty * factor
 
             score = max(0.0, min(1.0, score))
             scores.append((def_item, score))

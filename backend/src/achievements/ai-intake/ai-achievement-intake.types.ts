@@ -1,4 +1,8 @@
-import type { ExtractionError, ExtractionJobStatus } from '../../extraction/extraction.types';
+import type {
+  ExtractionError,
+  ExtractionJobStatus,
+  OcrOutput,
+} from '../../extraction/extraction.types';
 import type { AiBatchStatus, AiExtractedFieldSnapshot } from './ai-achievement-intake.domain';
 
 export interface TemporaryEvidenceUpload {
@@ -28,6 +32,7 @@ export interface AiIntakeJobRecord {
     fields: AiExtractedFieldSnapshot[];
     warnings: string[];
     overallConfidence: number | null;
+    ocrOutput: OcrOutput;
     pipelineVersion: string;
   } | null;
 }

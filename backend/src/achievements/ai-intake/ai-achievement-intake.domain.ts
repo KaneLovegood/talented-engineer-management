@@ -100,7 +100,6 @@ export function buildAchievementCandidate(input: {
 }): AchievementCandidate {
   const byKey = new Map(input.fields.map((field) => [field.key, field]));
   const value = (key: string) => effectiveValue(byKey.get(key));
-  const isIelts = input.selectedDefinitionId?.toUpperCase() === 'IELTS';
 
   const reservedKeys = new Set([
     'achievement_title',
@@ -110,6 +109,7 @@ export function buildAchievementCandidate(input: {
     'issuing_organization',
     'level',
     'numeric_value',
+    'overall_score',
     'score',
     'text_value',
     'title',
@@ -125,21 +125,23 @@ export function buildAchievementCandidate(input: {
     stringValue(value('achievement_title')) ||
     stringValue(value('certificate_name'));
   const genericIssuer = stringValue(value('issuer')) || stringValue(value('issuing_organization'));
-  const genericNumeric = numberValue(value('numeric_value')) ?? numberValue(value('score')) ?? null;
+  const genericNumeric =
+    numberValue(value('numeric_value')) ??
+    numberValue(value('score')) ??
+    numberValue(value('overall_score')) ??
+    null;
 
   return {
     achievementTypeId: input.achievementTypeId ?? '',
-    attributes: isIelts ? {} : attributes,
+    attributes,
     issuedDate: stringValue(value('issued_date')),
-    issuer: isIelts
-      ? genericIssuer || 'International English Language Testing System'
-      : genericIssuer,
+    issuer: genericIssuer,
     level: stringValue(value('level')),
     lowConfidenceFields: input.fields
       .filter((field) => field.confidenceLevel === 'LOW' || field.qualityScore < 0.7)
       .map((field) => field.key),
-    numericValue: isIelts ? numberValue(value('overall_score')) : genericNumeric,
+    numericValue: genericNumeric,
     textValue: stringValue(value('text_value')),
-    title: isIelts ? genericTitle || 'Chứng chỉ IELTS' : genericTitle,
+    title: genericTitle,
   };
 }

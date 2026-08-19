@@ -54,7 +54,7 @@ describe('AI achievement intake domain', () => {
   });
 
   describe('buildAchievementCandidate', () => {
-    it('maps IELTS extraction fields and prefers a human correction', () => {
+    it('maps canonical extraction fields without document-specific defaults', () => {
       const candidate = buildAchievementCandidate({
         achievementTypeId: 'certificate-type',
         fields: [
@@ -62,8 +62,20 @@ describe('AI achievement intake domain', () => {
             confidenceLevel: 'HIGH',
             correctedValue: 8,
             extractedValue: 7.5,
-            key: 'overall_score',
+            key: 'numeric_value',
             qualityScore: 0.94,
+          },
+          {
+            confidenceLevel: 'HIGH',
+            extractedValue: 'Chứng chỉ ngoại ngữ',
+            key: 'title',
+            qualityScore: 0.93,
+          },
+          {
+            confidenceLevel: 'HIGH',
+            extractedValue: 'Đơn vị khảo thí',
+            key: 'issuer',
+            qualityScore: 0.91,
           },
           {
             confidenceLevel: 'LOW',
@@ -71,22 +83,16 @@ describe('AI achievement intake domain', () => {
             key: 'candidate_name',
             qualityScore: 0.52,
           },
-          {
-            confidenceLevel: 'MEDIUM',
-            extractedValue: 7,
-            key: 'listening_score',
-            qualityScore: 0.78,
-          },
         ],
-        selectedDefinitionId: 'IELTS',
+        selectedDefinitionId: 'LANGUAGE_CERTIFICATE',
       });
 
       expect(candidate).toMatchObject({
         achievementTypeId: 'certificate-type',
-        attributes: {},
-        issuer: 'International English Language Testing System',
+        attributes: { candidateName: 'NGUYEN VAN A' },
+        issuer: 'Đơn vị khảo thí',
         numericValue: 8,
-        title: 'Chứng chỉ IELTS',
+        title: 'Chứng chỉ ngoại ngữ',
       });
       expect(candidate.lowConfidenceFields).toEqual(['candidate_name']);
     });

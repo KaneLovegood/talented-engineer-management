@@ -3,6 +3,7 @@ import {
   Allow,
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -165,8 +166,46 @@ export class ClassificationCandidateDto {
   @IsString()
   definitionId!: string;
 
+  @IsOptional()
+  @IsString()
+  achievementTypeId?: string;
+
   @IsNumber()
   score!: number;
+}
+
+export class OcrPageOutputDto {
+  @IsInt()
+  @Min(1)
+  page!: number;
+
+  @IsString()
+  @MaxLength(20_000)
+  text!: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1)
+  averageConfidence?: number | null;
+
+  @IsInt()
+  @Min(0)
+  discardedLineCount!: number;
+
+  @IsBoolean()
+  truncated!: boolean;
+}
+
+export class OcrOutputDto {
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => OcrPageOutputDto)
+  pages!: OcrPageOutputDto[];
+
+  @IsBoolean()
+  truncated!: boolean;
 }
 
 export class CompleteExtractionJobDto extends LeaseDto {
@@ -191,6 +230,10 @@ export class CompleteExtractionJobDto extends LeaseDto {
 
   @IsOptional()
   @IsString()
+  selectedAchievementTypeId?: string;
+
+  @IsOptional()
+  @IsString()
   definitionHash?: string;
 
   @IsArray()
@@ -209,6 +252,11 @@ export class CompleteExtractionJobDto extends LeaseDto {
   @Max(1)
   @IsOptional()
   overallConfidence?: number;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => OcrOutputDto)
+  ocrOutput?: OcrOutputDto;
 
   @IsString()
   @IsNotEmpty()
