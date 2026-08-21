@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Copy,
+  FilePlus,
   LoaderCircle,
   LockKeyhole,
   Pencil,
@@ -16,6 +17,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { DetailSkeleton, Skeleton, TableSkeleton } from '@/components/ui/skeleton';
 import { useAuthSession } from '@/features/auth/components/auth-session-provider';
 import type { CriteriaProfileDetail } from '@/features/programs/types/programs.types';
@@ -107,11 +109,13 @@ function toSystemTemplateCriterion(
 
 function EvaluationCriteriaManageView({
   initialRuleSetId,
+  initialVersionId,
   onExit,
   openReuseLibrary = false,
   isSystemTemplate = false,
 }: {
   initialRuleSetId?: string;
+  initialVersionId?: string;
   onExit?: () => void;
   openReuseLibrary?: boolean;
   isSystemTemplate?: boolean;
@@ -119,12 +123,16 @@ function EvaluationCriteriaManageView({
   const { user } = useAuthSession();
   const queryClient = useQueryClient();
   const [selectedRuleSetId, setSelectedRuleSetId] = useState(initialRuleSetId ?? '');
-  const [selectedVersionId, setSelectedVersionId] = useState('');
+  const [selectedVersionId, setSelectedVersionId] = useState(initialVersionId ?? '');
   const [editing, setEditing] = useState<EvaluationCriterion | null>(null);
   const [previewing, setPreviewing] = useState<EvaluationCriterion | null>(null);
   const [showReuseLibrary, setShowReuseLibrary] = useState(openReuseLibrary);
   const [showForm, setShowForm] = useState(false);
   const [editingRuleSet, setEditingRuleSet] = useState(false);
+  const [showCloneConfirmModal, setShowCloneConfirmModal] = useState(false);
+  const [deleteCriterionId, setDeleteCriterionId] = useState<string | null>(null);
+  const [showArchiveVersionConfirm, setShowArchiveVersionConfirm] = useState(false);
+  const [showPublishConfirm, setShowPublishConfirm] = useState(false);
   const [isScrollable, setIsScrollable] = useState(false);
   useEffect(() => {
     const checkScrollable = () => {
@@ -204,10 +212,13 @@ function EvaluationCriteriaManageView({
       return;
     }
 
-    setSelectedVersionId((current) =>
-      versions.some((item) => item.id === current) ? current : (versions[0]?.id ?? ''),
-    );
-  }, [versions, versionsQuery.data]);
+    setSelectedVersionId((current) => {
+      if (initialVersionId && versions.some((item) => item.id === initialVersionId)) {
+        return initialVersionId;
+      }
+      return versions.some((item) => item.id === current) ? current : (versions[0]?.id ?? '');
+    });
+  }, [initialVersionId, versions, versionsQuery.data]);
 
   const selectedVersion = versions.find((item) => item.id === selectedVersionId) ?? null;
   const selectedRuleSet = ruleSets.find((item) => item.id === selectedRuleSetId) ?? null;
@@ -278,12 +289,10 @@ function EvaluationCriteriaManageView({
   }
 
   async function remove(id: string) {
-    if (!window.confirm('Xóa tiêu chí và toàn bộ quy tắc đi kèm?')) {
-      return;
-    }
     try {
       await deleteMutation.mutateAsync(id);
       notification.success('Đã xóa tiêu chí.');
+      setDeleteCriterionId(null);
       await queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.versions(selectedRuleSetId),
       });
@@ -315,15 +324,9 @@ function EvaluationCriteriaManageView({
     if (!selectedVersion || !selectedRuleSet) {
       return;
     }
-    if (
-      !window.confirm(
-        `Lưu trữ phiên bản ${selectedVersion.versionNumber}? Phiên bản sẽ ẩn khỏi danh sách nhưng dữ liệu lịch sử vẫn được giữ nguyên.`,
-      )
-    ) {
-      return;
-    }
     try {
       await deleteVersionMutation.mutateAsync(selectedVersion.id);
+      setShowArchiveVersionConfirm(false);
       await queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.versions(selectedRuleSetId),
       });
@@ -337,10 +340,7 @@ function EvaluationCriteriaManageView({
   }
 
   async function publish() {
-    if (
-      !selectedVersion ||
-      !window.confirm('Sau khi công bố, phiên bản sẽ bị khóa chỉnh sửa. Tiếp tục?')
-    ) {
+    if (!selectedVersion) {
       return;
     }
     try {
@@ -348,10 +348,12 @@ function EvaluationCriteriaManageView({
       const currentVersion = currentVersions.find((version) => version.id === selectedVersion.id);
       if (!currentVersion || currentVersion.status !== 'DRAFT') {
         await refreshSelection();
+        setShowPublishConfirm(false);
         notification.error('Phiên bản đã thay đổi. Vui lòng kiểm tra lại trước khi công bố.');
         return;
       }
       const published = await publishMutation.mutateAsync(currentVersion);
+      setShowPublishConfirm(false);
       queryClient.setQueryData<RuleSetVersion[]>(
         scoringQueryKeys.versions(selectedRuleSetId),
         (current = []) => current.map((item) => (item.id === published.id ? published : item)),
@@ -410,8 +412,8 @@ function EvaluationCriteriaManageView({
               type="button"
               variant="outline"
               disabled={isBusy}
-              onClick={() => void clone()}
-              className="h-10"
+              onClick={() => setShowCloneConfirmModal(true)}
+              className="h-10 border-[#395ca5]/50 text-[#002b6b] hover:bg-[#e9efff]/60"
             >
               <Pencil aria-hidden="true" /> Chỉnh sửa bộ tiêu chí
             </Button>
@@ -465,105 +467,110 @@ function EvaluationCriteriaManageView({
         <>
           <section
             aria-label="Chọn bộ tiêu chí và phiên bản"
-            className="mt-6 grid gap-4 rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] md:grid-cols-2"
+            className="mt-6 rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
           >
-            <label>
-              <span className="mb-1.5 block text-[12px] font-semibold text-[#434651]">
-                BỘ TIÊU CHÍ
-              </span>
-              <select
-                value={selectedRuleSetId}
-                onChange={(event) => setSelectedRuleSetId(event.target.value)}
-                className={fieldClass}
-              >
-                {ruleSets.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                    {isSystemTemplate ? '' : ` · ${item.programId}`}
-                  </option>
-                ))}
-              </select>
-              <span className="mt-1 block text-xs text-[#747782]">
-                {selectedRuleSet?.description}
-              </span>
-              {selectedRuleSet ? (
-                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                  <span className="rounded bg-[#f2f4f7] px-2 py-0.5 font-medium text-[#434651]">
-                    {selectedRuleSet.managingDepartment || 'Khoa Công nghệ thông tin'}
+            {selectedRuleSet ? (
+              <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3.5 text-xs">
+                <span className="rounded-md bg-[#f2f4f7] px-2.5 py-1 font-medium text-[#434651]">
+                  {selectedRuleSet.managingDepartment || 'Khoa Công nghệ thông tin'}
+                </span>
+                {selectedRuleSet.majorName ? (
+                  <span className="rounded-md bg-[#f2f4f7] px-2.5 py-1 font-medium text-[#434651]">
+                    Ngành: {selectedRuleSet.majorName}
                   </span>
-                  {selectedRuleSet.majorName ? (
-                    <span className="rounded bg-[#f2f4f7] px-2 py-0.5 font-medium text-[#434651]">
-                      Ngành: {selectedRuleSet.majorName}
-                    </span>
-                  ) : null}
-                  {selectedRuleSet.authorName ? (
-                    <span className="rounded bg-[#e9efff] px-2 py-0.5 font-medium text-[#002b6b]">
-                      Tác giả: {selectedRuleSet.authorName}
-                      {selectedRuleSet.authorRole ? ` (${selectedRuleSet.authorRole})` : ''}
-                    </span>
-                  ) : null}
-                  <span
-                    className={`rounded px-2 py-0.5 font-semibold ${
-                      selectedRuleSet.publicationScope === 'SCHOOL_WIDE'
-                        ? 'bg-[#d9e2ff] text-[#001944]'
-                        : selectedRuleSet.publicationScope === 'SECTOR'
-                          ? 'bg-[#fff3e0] text-[#735a00]'
-                          : 'bg-[#e8edf5] text-[#395ca5]'
-                    }`}
-                  >
-                    Phạm vi:{' '}
-                    {selectedRuleSet.publicationScope === 'SCHOOL_WIDE'
-                      ? 'Toàn trường'
+                ) : null}
+                {selectedRuleSet.authorName ? (
+                  <span className="rounded-md bg-[#e9efff] px-2.5 py-1 font-medium text-[#002b6b]">
+                    Tác giả: {selectedRuleSet.authorName}
+                    {selectedRuleSet.authorRole ? ` (${selectedRuleSet.authorRole})` : ''}
+                  </span>
+                ) : null}
+                <span
+                  className={`rounded-md px-2.5 py-1 font-semibold ${
+                    selectedRuleSet.publicationScope === 'SCHOOL_WIDE'
+                      ? 'bg-[#d9e2ff] text-[#001944]'
                       : selectedRuleSet.publicationScope === 'SECTOR'
-                        ? 'Cấp Ngành'
-                        : 'Cấp Khoa'}
-                  </span>
-                  {!isSystemTemplate && canManage ? (
-                    <button
-                      type="button"
-                      onClick={() => setEditingRuleSet(true)}
-                      className="ml-auto inline-flex items-center gap-1 rounded border border-[#395ca5]/30 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-[#e9efff]"
-                    >
-                      <Pencil className="size-3" /> Sửa thông tin
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-            </label>
-            <label>
-              <span className="mb-1.5 block text-[12px] font-semibold text-[#434651]">
-                PHIÊN BẢN
-              </span>
-              {versionsQuery.isPending ? (
-                <div role="status">
-                  <span className="sr-only">Đang tải phiên bản tiêu chí</span>
-                  <Skeleton className="h-10 w-full" />
-                </div>
-              ) : (
+                        ? 'bg-[#fff3e0] text-[#735a00]'
+                        : 'bg-[#e8edf5] text-[#395ca5]'
+                  }`}
+                >
+                  Phạm vi:{' '}
+                  {selectedRuleSet.publicationScope === 'SCHOOL_WIDE'
+                    ? 'Toàn trường'
+                    : selectedRuleSet.publicationScope === 'SECTOR'
+                      ? 'Cấp Ngành'
+                      : 'Cấp Khoa'}
+                </span>
+                {!isSystemTemplate && canManage ? (
+                  <button
+                    type="button"
+                    onClick={() => setEditingRuleSet(true)}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#395ca5]/40 bg-white px-2.5 py-1 text-xs font-semibold text-[#002b6b] transition hover:border-[#002b6b] hover:bg-[#e9efff]/60"
+                  >
+                    <Pencil className="size-3.5" /> Sửa thông tin
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <label>
+                <span className="mb-1.5 block text-[12px] font-semibold text-[#434651]">
+                  BỘ TIÊU CHÍ
+                </span>
                 <select
-                  value={selectedVersionId}
-                  onChange={(event) => setSelectedVersionId(event.target.value)}
+                  value={selectedRuleSetId}
+                  onChange={(event) => setSelectedRuleSetId(event.target.value)}
                   className={fieldClass}
                 >
-                  {versions.map((item) => (
+                  {ruleSets.map((item) => (
                     <option key={item.id} value={item.id}>
-                      Phiên bản {item.versionNumber} · {versionStatusLabel(item, selectedRuleSet)}
+                      {item.name}
+                      {isSystemTemplate ? '' : ` · ${item.programId}`}
                     </option>
                   ))}
                 </select>
-              )}
-              {versions.length > 1 ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isBusy || !selectedVersion}
-                  onClick={() => void removeSelectedVersion()}
-                  className="mt-3 h-9 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
-                >
-                  <Trash2 aria-hidden="true" /> Lưu trữ phiên bản này
-                </Button>
-              ) : null}
-            </label>
+                <span className="mt-1.5 block text-xs text-[#747782]">
+                  {selectedRuleSet?.description}
+                </span>
+              </label>
+              <label>
+                <span className="mb-1.5 block text-[12px] font-semibold text-[#434651]">
+                  PHIÊN BẢN
+                </span>
+                {versionsQuery.isPending ? (
+                  <div role="status">
+                    <span className="sr-only">Đang tải phiên bản tiêu chí</span>
+                    <Skeleton className="h-10 w-full" />
+                  </div>
+                ) : (
+                  <select
+                    value={selectedVersionId}
+                    onChange={(event) => setSelectedVersionId(event.target.value)}
+                    className={fieldClass}
+                  >
+                    {versions.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        Phiên bản {item.versionNumber} · {versionStatusLabel(item, selectedRuleSet)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {versions.length > 1 ? (
+                  <div className="mt-3 flex justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isBusy || !selectedVersion}
+                      onClick={() => setShowArchiveVersionConfirm(true)}
+                      className="h-9 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
+                    >
+                      <Trash2 aria-hidden="true" /> Lưu trữ phiên bản này
+                    </Button>
+                  </div>
+                ) : null}
+              </label>
+            </div>
           </section>
 
           <CriteriaSummaryStickyBar criteria={criteria} />
@@ -639,7 +646,7 @@ function EvaluationCriteriaManageView({
                     onCancelEdit={() => setEditing(null)}
                     onEdit={() => setEditing(criterion)}
                     onPreview={() => setPreviewing(criterion)}
-                    onRemove={() => void remove(criterion.id)}
+                    onRemove={() => setDeleteCriterionId(criterion.id)}
                     onSave={save}
                   />
                 ))}
@@ -650,7 +657,7 @@ function EvaluationCriteriaManageView({
                 <Button
                   type="button"
                   disabled={isBusy || criteria.length === 0}
-                  onClick={() => void publish()}
+                  onClick={() => setShowPublishConfirm(true)}
                   className="h-12 bg-[#0b6b3e] px-4 text-white hover:bg-[#07522f]"
                 >
                   {isBusy ? (
@@ -705,6 +712,61 @@ function EvaluationCriteriaManageView({
           }}
         />
       ) : null}
+      <ConfirmationModal
+        isOpen={showCloneConfirmModal}
+        onClose={() => setShowCloneConfirmModal(false)}
+        variant="edit"
+        title="Tạo bản nháp để chỉnh sửa"
+        description={
+          <>
+            Bộ tiêu chí này đã được công bố. Để chỉnh sửa, hệ thống sẽ tạo một{' '}
+            <strong>bản nháp mới</strong> dựa trên phiên bản hiện tại mà không làm ảnh hưởng đến
+            phiên bản đang áp dụng.
+          </>
+        }
+        note="Thay đổi trên bản nháp chỉ có hiệu lực chính thức sau khi bạn nhấn Công bố phiên bản."
+        confirmText="Tạo bản nháp"
+        isLoading={cloneMutation.isPending}
+        onConfirm={async () => {
+          setShowCloneConfirmModal(false);
+          await clone();
+        }}
+      />
+      <ConfirmationModal
+        isOpen={Boolean(deleteCriterionId)}
+        onClose={() => setDeleteCriterionId(null)}
+        variant="danger"
+        title="Xác nhận xóa tiêu chí"
+        description="Xóa tiêu chí này và toàn bộ quy tắc đi kèm? Thao tác này không thể hoàn tác."
+        confirmText="Xóa tiêu chí"
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (deleteCriterionId) {
+            void remove(deleteCriterionId);
+          }
+        }}
+      />
+      <ConfirmationModal
+        isOpen={showArchiveVersionConfirm}
+        onClose={() => setShowArchiveVersionConfirm(false)}
+        variant="archive"
+        title="Xác nhận lưu trữ phiên bản"
+        description={`Lưu trữ phiên bản ${selectedVersion?.versionNumber}? Phiên bản sẽ ẩn khỏi danh sách sử dụng nhưng dữ liệu lịch sử vẫn được giữ nguyên.`}
+        confirmText="Lưu trữ phiên bản"
+        isLoading={deleteVersionMutation.isPending}
+        onConfirm={removeSelectedVersion}
+      />
+      <ConfirmationModal
+        isOpen={showPublishConfirm}
+        onClose={() => setShowPublishConfirm(false)}
+        variant="success"
+        title="Xác nhận công bố phiên bản"
+        description={`Công bố phiên bản ${selectedVersion?.versionNumber}? Sau khi công bố, cấu hình tiêu chí của phiên bản này sẽ được khóa chỉnh sửa để đảm bảo tính an toàn dữ liệu.`}
+        note="Nếu cần thay đổi sau khi công bố, bạn có thể tạo một bản nháp mới bất kỳ lúc nào."
+        confirmText="Xác nhận công bố"
+        isLoading={publishMutation.isPending}
+        onConfirm={publish}
+      />
       {isScrollable && onExit ? (
         <div className="mt-8 flex justify-end border-t border-[#e0e3e6]/60 pt-6">
           <Button
@@ -731,9 +793,9 @@ export function EvaluationCriteriaView() {
   const [route, setRoute] = useState<
     | { mode: 'list' }
     | { mode: 'create'; systemTemplateId?: string }
-    | { mode: 'manage'; ruleSetId: string; openReuseLibrary: boolean }
+    | { mode: 'manage'; ruleSetId?: string; versionId?: string; openReuseLibrary?: boolean }
     | { mode: 'system-template-create' }
-    | { mode: 'system-template-manage'; ruleSetId: string }
+    | { mode: 'system-template-manage'; ruleSetId: string; versionId?: string }
   >({ mode: 'list' });
   const canManage = user.roleCodes.some((roleCode) =>
     ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR'].includes(roleCode),
@@ -772,8 +834,9 @@ export function EvaluationCriteriaView() {
   if (route.mode === 'manage') {
     return (
       <EvaluationCriteriaManageView
-        key={route.ruleSetId}
+        key={`${route.ruleSetId}-${route.versionId ?? 'default'}`}
         initialRuleSetId={route.ruleSetId}
+        initialVersionId={route.versionId}
         openReuseLibrary={route.openReuseLibrary}
         onExit={() => setRoute({ mode: 'list' })}
       />
@@ -800,8 +863,9 @@ export function EvaluationCriteriaView() {
   if (route.mode === 'system-template-manage') {
     return (
       <EvaluationCriteriaManageView
-        key={route.ruleSetId}
+        key={`${route.ruleSetId}-${route.versionId ?? 'default'}`}
         initialRuleSetId={route.ruleSetId}
+        initialVersionId={route.versionId}
         isSystemTemplate
         onExit={() => setRoute({ mode: 'list' })}
       />
@@ -815,8 +879,12 @@ export function EvaluationCriteriaView() {
       canDelete={canDelete}
       canManage={canManage}
       onCreate={(systemTemplateId) => setRoute({ mode: 'create', systemTemplateId })}
-      onManage={(ruleSetId) => setRoute({ mode: 'manage', ruleSetId, openReuseLibrary: false })}
-      onReuse={(ruleSetId) => setRoute({ mode: 'manage', ruleSetId, openReuseLibrary: true })}
+      onManage={(ruleSetId, versionId) =>
+        setRoute({ mode: 'manage', ruleSetId, versionId, openReuseLibrary: false })
+      }
+      onReuse={(ruleSetId, versionId) =>
+        setRoute({ mode: 'manage', ruleSetId, versionId, openReuseLibrary: true })
+      }
       canManageSystemTemplates={canManageSystemTemplates}
       onCreateSystemTemplate={() => setRoute({ mode: 'system-template-create' })}
       onManageSystemTemplate={(ruleSetId) =>
