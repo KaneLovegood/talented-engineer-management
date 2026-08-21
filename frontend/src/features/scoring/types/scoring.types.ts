@@ -160,7 +160,7 @@ export interface RuleSetListParams {
 }
 
 export interface ScoringRuleSetBlockers {
-  nonDraftVersionCount: number;
+  publishedVersionCount: number;
   programVersionCount: number;
   evaluationCycleCount: number;
   applicationCount: number;

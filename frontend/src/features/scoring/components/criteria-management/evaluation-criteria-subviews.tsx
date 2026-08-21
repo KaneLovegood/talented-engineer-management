@@ -303,13 +303,13 @@ export function EvaluationCriteriaManagerList({
       void queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.ruleSetsRoot(),
       });
-      notification.success(`Đã tạo bản nháp mới Phiên bản ${version.versionNumber}.`);
+      notification.success(`Đã tạo phiên bản mới (Phiên bản ${version.versionNumber}).`);
       setCloneConfirm(null);
       onManage(ruleSetId, version.id);
     },
     onError: (error) => {
       notifyApiError(error, {
-        fallback: 'Không thể tạo bản nháp. Vui lòng thử lại.',
+        fallback: 'Không thể tạo phiên bản mới. Vui lòng thử lại.',
         id: 'clone-version-from-list-error',
       });
     },
@@ -479,7 +479,7 @@ export function EvaluationCriteriaManagerList({
         queryKey: scoringQueryKeys.versions(ruleSetId),
       });
       setDeleteConfirm(null);
-      notification.success('Đã xóa vĩnh viễn bộ tiêu chí nháp.');
+      notification.success('Đã xóa vĩnh viễn bộ tiêu chí không còn được sử dụng.');
     },
   });
 
@@ -537,7 +537,7 @@ export function EvaluationCriteriaManagerList({
         setDeleteBlocked({
           ruleSet: targetRuleSet,
           blockers: payload.blockers ?? {
-            nonDraftVersionCount: 0,
+            publishedVersionCount: 0,
             programVersionCount: 0,
             evaluationCycleCount: 0,
             applicationCount: 0,
@@ -790,7 +790,8 @@ export function EvaluationCriteriaManagerList({
                   return (
                     <article
                       key={`${ruleSet.id}-${latestVersion?.id ?? 'default'}`}
-                      className={`group relative flex flex-col gap-5 rounded-2xl border p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${
+                      onClick={() => onManage(ruleSet.id, latestVersion?.id)}
+                      className={`group relative flex cursor-pointer flex-col gap-5 rounded-2xl border p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${
                         isArchived
                           ? 'border-slate-200/90 border-l-4 border-l-slate-400 bg-slate-50/40'
                           : status === 'PUBLISHED'
@@ -939,7 +940,10 @@ export function EvaluationCriteriaManagerList({
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pl-6 lg:pt-0">
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pl-6 lg:pt-0"
+                      >
                         {!isArchived ? (
                           ruleSet.isManageable !== false && canManage ? (
                             <>
@@ -959,7 +963,7 @@ export function EvaluationCriteriaManagerList({
                                 aria-label={`Quản lý bộ tiêu chí ${ruleSet.name}`}
                                 title={
                                   status === 'PUBLISHED'
-                                    ? 'Chỉnh sửa bộ tiêu chí (Tạo bản nháp)'
+                                    ? 'Chỉnh sửa bộ tiêu chí (Tạo phiên bản mới)'
                                     : 'Quản lý và thêm tiêu chí'
                                 }
                                 onClick={() => {
@@ -987,16 +991,31 @@ export function EvaluationCriteriaManagerList({
                             </Button>
                           )
                         ) : (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            aria-label={`Xem chi tiết bộ tiêu chí ${ruleSet.name}`}
-                            title="Xem chi tiết"
-                            onClick={() => onManage(ruleSet.id, latestVersion?.id)}
-                            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200/80 bg-slate-50/80 text-slate-700 transition hover:border-[#002b6b]/40 hover:bg-[#e9efff]/50 hover:text-[#002b6b]"
-                          >
-                            <Eye aria-hidden="true" className="size-4" />
-                          </Button>
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              aria-label={`Xem chi tiết bộ tiêu chí ${ruleSet.name}`}
+                              title="Xem chi tiết"
+                              onClick={() => onManage(ruleSet.id, latestVersion?.id)}
+                              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200/80 bg-slate-50/80 text-slate-700 transition hover:border-[#002b6b]/40 hover:bg-[#e9efff]/50 hover:text-[#002b6b]"
+                            >
+                              <Eye aria-hidden="true" className="size-4" />
+                            </Button>
+                            {ruleSet.isManageable !== false && canDelete ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                aria-label={`Xóa vĩnh viễn bộ tiêu chí ${ruleSet.name}`}
+                                title="Xóa vĩnh viễn nếu chưa từng được sử dụng"
+                                disabled={deleteMutation.isPending}
+                                onClick={() => setDeleteConfirm({ ruleSet })}
+                                className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-rose-200 bg-rose-50 text-rose-700 transition hover:border-rose-300 hover:bg-rose-100"
+                              >
+                                <Trash2 aria-hidden="true" className="size-4" />
+                              </Button>
+                            ) : null}
+                          </>
                         )}
 
                         {hasMoreActions ? (
@@ -1206,7 +1225,12 @@ export function EvaluationCriteriaManagerList({
                 return (
                   <article
                     key={template.id}
-                    className={`group relative flex flex-col gap-5 rounded-2xl border p-5 shadow-2xs transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${
+                    onClick={() =>
+                      canManageSystemTemplates
+                        ? onManageSystemTemplate(template.id)
+                        : setSelectedSample(template)
+                    }
+                    className={`group relative flex cursor-pointer flex-col gap-5 rounded-2xl border p-5 shadow-2xs transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${
                       isPublished
                         ? 'border-slate-200/90 border-l-4 border-l-emerald-500 bg-[#f8fafc]/60 hover:border-l-emerald-600'
                         : 'border-slate-200/90 border-l-4 border-l-slate-400 bg-slate-50/40'
@@ -1268,7 +1292,10 @@ export function EvaluationCriteriaManagerList({
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-200/80 lg:pl-6 lg:pt-0">
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="flex shrink-0 flex-wrap items-center gap-3 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-200/80 lg:pl-6 lg:pt-0"
+                    >
                       {canCreate ? (
                         <Button
                           type="button"
@@ -1374,7 +1401,11 @@ export function EvaluationCriteriaManagerList({
         onClose={() => setDeleteConfirm(null)}
         variant="danger"
         title="Xác nhận xóa vĩnh viễn"
-        description="Xóa vĩnh viễn bộ tiêu chí nháp chưa từng được sử dụng. Thao tác này không thể hoàn tác."
+        description={
+          deleteConfirm?.ruleSet.archivedAt
+            ? 'Xóa vĩnh viễn bộ tiêu chí đã lưu trữ nếu chưa từng được công bố hoặc sử dụng. Toàn bộ phiên bản nháp, tiêu chí và quy tắc đi kèm sẽ bị xóa và không thể hoàn tác.'
+            : 'Xóa vĩnh viễn bộ tiêu chí nháp chưa từng được công bố hoặc sử dụng. Thao tác này không thể hoàn tác.'
+        }
         confirmText="Xóa vĩnh viễn"
         isLoading={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}
@@ -1385,11 +1416,19 @@ export function EvaluationCriteriaManagerList({
         onClose={() => setDeleteBlocked(null)}
         variant="warning"
         title="Không thể xóa vĩnh viễn"
-        description="Bộ tiêu chí đã có dữ liệu liên kết nên không thể xóa vĩnh viễn. Hãy lưu trữ để bảo toàn lịch sử."
+        description={
+          deleteBlocked?.ruleSet.archivedAt
+            ? 'Bộ tiêu chí đã từng được công bố hoặc có dữ liệu liên kết nên phải tiếp tục được lưu trữ.'
+            : 'Bộ tiêu chí đã từng được công bố hoặc có dữ liệu liên kết nên không thể xóa vĩnh viễn. Hãy lưu trữ để bảo toàn lịch sử.'
+        }
         cancelText="Quay lại"
-        confirmText="Lưu trữ bộ tiêu chí"
+        confirmText={deleteBlocked?.ruleSet.archivedAt ? 'Đóng' : 'Lưu trữ bộ tiêu chí'}
         onConfirm={() => {
           if (!deleteBlocked) return;
+          if (deleteBlocked.ruleSet.archivedAt) {
+            setDeleteBlocked(null);
+            return;
+          }
           const target = deleteBlocked.ruleSet;
           setDeleteBlocked(null);
           setArchiveConfirm({ ruleSet: target });
@@ -1399,9 +1438,9 @@ export function EvaluationCriteriaManagerList({
           <div className="rounded-xl bg-[#f7f9fc] p-3 text-xs text-[#434651]">
             <p className="font-semibold text-[#191c1e]">Dữ liệu liên kết được ghi nhận:</p>
             <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#5d5f68]">
-              {deleteBlocked.blockers.nonDraftVersionCount > 0 ? (
+              {deleteBlocked.blockers.publishedVersionCount > 0 ? (
                 <li>
-                  {deleteBlocked.blockers.nonDraftVersionCount} phiên bản đã công bố hoặc lưu trữ
+                  {deleteBlocked.blockers.publishedVersionCount} phiên bản đã từng được công bố
                 </li>
               ) : null}
               {deleteBlocked.blockers.programVersionCount > 0 ? (
@@ -1441,18 +1480,18 @@ export function EvaluationCriteriaManagerList({
         isOpen={Boolean(cloneConfirm)}
         onClose={() => setCloneConfirm(null)}
         variant="edit"
-        title="Tạo bản nháp để chỉnh sửa"
+        title="Tạo phiên bản mới để chỉnh sửa"
         description={
           cloneConfirm ? (
             <>
               Bộ tiêu chí <strong>&quot;{cloneConfirm.ruleSet.name}&quot;</strong> đã được công bố.
-              Để chỉnh sửa, hệ thống sẽ tạo một <strong>bản nháp mới</strong> dựa trên phiên bản
+              Để chỉnh sửa, hệ thống sẽ tạo một <strong>phiên bản mới</strong> dựa trên phiên bản
               này mà không ảnh hưởng tới phiên bản đang áp dụng.
             </>
           ) : null
         }
-        note="Bạn có muốn tạo bản nháp mới để bắt đầu chỉnh sửa tiêu chí?"
-        confirmText="Tạo bản nháp"
+        note="Bạn có muốn tạo phiên bản mới để bắt đầu chỉnh sửa tiêu chí?"
+        confirmText="Tạo phiên bản mới"
         isLoading={cloneMutation.isPending}
         onConfirm={() => {
           if (cloneConfirm) {

@@ -171,6 +171,14 @@ function EvaluationCriteriaManageView({
     : ruleSetQuery.data && !listedRuleSets.some((item) => item.id === ruleSetQuery.data.id)
       ? [ruleSetQuery.data, ...listedRuleSets]
       : listedRuleSets;
+  const uniqueRuleSets = useMemo(() => {
+    const seen = new Set<string>();
+    return ruleSets.filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+  }, [ruleSets]);
   const criterionCatalogQuery = useQuery(criterionCatalogQueryOptions());
   const criterionCatalog = criterionCatalogQuery.data ?? [];
   const versionsQuery = useQuery(versionsQueryOptions(selectedRuleSetId));
@@ -224,6 +232,9 @@ function EvaluationCriteriaManageView({
   const selectedRuleSet = ruleSets.find((item) => item.id === selectedRuleSetId) ?? null;
   const isManageable = selectedRuleSet ? selectedRuleSet.isManageable !== false : true;
   const isDraft = selectedVersion?.status === 'DRAFT' && isManageable;
+  const isPermanentVersionDelete =
+    (selectedVersion?.status === 'DRAFT' || selectedVersion?.status === 'ARCHIVED') &&
+    !selectedVersion.publishedAt;
   const saveMutation = useMutation({
     mutationFn: ({ id, input }: { id?: string; input: CriterionInput }) =>
       saveCriterion(selectedVersionId, input, id),
@@ -314,7 +325,7 @@ function EvaluationCriteriaManageView({
       notification.success(`Đã tạo phiên bản chỉnh sửa ${version.versionNumber}.`);
     } catch (error) {
       notifyApiError(error, {
-        fallback: 'Không thể tạo phiên bản nháp. Vui lòng thử lại.',
+        fallback: 'Không thể tạo phiên bản mới. Vui lòng thử lại.',
         id: 'clone-scoring-version-error',
       });
     }
@@ -327,13 +338,21 @@ function EvaluationCriteriaManageView({
     try {
       await deleteVersionMutation.mutateAsync(selectedVersion.id);
       setShowArchiveVersionConfirm(false);
+      setSelectedVersionId(versions.find((item) => item.id !== selectedVersion.id)?.id ?? '');
+      queryClient.removeQueries({ queryKey: scoringQueryKeys.criteria(selectedVersion.id) });
       await queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.versions(selectedRuleSetId),
       });
-      notification.success(`Đã lưu trữ phiên bản ${selectedVersion.versionNumber}.`);
+      notification.success(
+        isPermanentVersionDelete
+          ? `Đã xóa vĩnh viễn phiên bản ${selectedVersion.versionNumber}.`
+          : `Đã lưu trữ phiên bản ${selectedVersion.versionNumber}.`,
+      );
     } catch (error) {
       notifyApiError(error, {
-        fallback: 'Không thể lưu trữ phiên bản này.',
+        fallback: isPermanentVersionDelete
+          ? 'Không thể xóa vĩnh viễn phiên bản này.'
+          : 'Không thể lưu trữ phiên bản này.',
         id: 'delete-scoring-version-error',
       });
     }
@@ -523,7 +542,7 @@ function EvaluationCriteriaManageView({
                   onChange={(event) => setSelectedRuleSetId(event.target.value)}
                   className={fieldClass}
                 >
-                  {ruleSets.map((item) => (
+                  {uniqueRuleSets.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
                       {isSystemTemplate ? '' : ` · ${item.programId}`}
@@ -556,7 +575,9 @@ function EvaluationCriteriaManageView({
                     ))}
                   </select>
                 )}
-                {versions.length > 1 ? (
+                {versions.length > 1 &&
+                selectedVersion &&
+                (selectedVersion.status !== 'ARCHIVED' || isPermanentVersionDelete) ? (
                   <div className="mt-3 flex justify-end">
                     <Button
                       type="button"
@@ -565,7 +586,10 @@ function EvaluationCriteriaManageView({
                       onClick={() => setShowArchiveVersionConfirm(true)}
                       className="h-9 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
                     >
-                      <Trash2 aria-hidden="true" /> Lưu trữ phiên bản này
+                      <Trash2 aria-hidden="true" />{' '}
+                      {isPermanentVersionDelete
+                        ? 'Xóa phiên bản này'
+                        : 'Lưu trữ phiên bản này'}
                     </Button>
                   </div>
                 ) : null}
@@ -716,16 +740,16 @@ function EvaluationCriteriaManageView({
         isOpen={showCloneConfirmModal}
         onClose={() => setShowCloneConfirmModal(false)}
         variant="edit"
-        title="Tạo bản nháp để chỉnh sửa"
+        title="Tạo phiên bản mới để chỉnh sửa"
         description={
           <>
             Bộ tiêu chí này đã được công bố. Để chỉnh sửa, hệ thống sẽ tạo một{' '}
-            <strong>bản nháp mới</strong> dựa trên phiên bản hiện tại mà không làm ảnh hưởng đến
+            <strong>phiên bản mới</strong> dựa trên phiên bản hiện tại mà không làm ảnh hưởng đến
             phiên bản đang áp dụng.
           </>
         }
-        note="Thay đổi trên bản nháp chỉ có hiệu lực chính thức sau khi bạn nhấn Công bố phiên bản."
-        confirmText="Tạo bản nháp"
+        note="Thay đổi trên phiên bản mới chỉ có hiệu lực chính thức sau khi bạn nhấn Công bố phiên bản."
+        confirmText="Tạo phiên bản mới"
         isLoading={cloneMutation.isPending}
         onConfirm={async () => {
           setShowCloneConfirmModal(false);
@@ -749,10 +773,18 @@ function EvaluationCriteriaManageView({
       <ConfirmationModal
         isOpen={showArchiveVersionConfirm}
         onClose={() => setShowArchiveVersionConfirm(false)}
-        variant="archive"
-        title="Xác nhận lưu trữ phiên bản"
-        description={`Lưu trữ phiên bản ${selectedVersion?.versionNumber}? Phiên bản sẽ ẩn khỏi danh sách sử dụng nhưng dữ liệu lịch sử vẫn được giữ nguyên.`}
-        confirmText="Lưu trữ phiên bản"
+        variant={isPermanentVersionDelete ? 'danger' : 'archive'}
+        title={
+          isPermanentVersionDelete
+            ? 'Xác nhận xóa phiên bản'
+            : 'Xác nhận lưu trữ phiên bản'
+        }
+        description={
+          isPermanentVersionDelete
+            ? `Xóa phiên bản ${selectedVersion?.versionNumber} và toàn bộ tiêu chí, quy tắc đi kèm? Thao tác này không thể hoàn tác.`
+            : `Lưu trữ phiên bản ${selectedVersion?.versionNumber}? Phiên bản sẽ ẩn khỏi danh sách sử dụng nhưng dữ liệu lịch sử vẫn được giữ nguyên.`
+        }
+        confirmText={isPermanentVersionDelete ? 'Xóa phiên bản' : 'Lưu trữ phiên bản'}
         isLoading={deleteVersionMutation.isPending}
         onConfirm={removeSelectedVersion}
       />
@@ -762,7 +794,7 @@ function EvaluationCriteriaManageView({
         variant="success"
         title="Xác nhận công bố phiên bản"
         description={`Công bố phiên bản ${selectedVersion?.versionNumber}? Sau khi công bố, cấu hình tiêu chí của phiên bản này sẽ được khóa chỉnh sửa để đảm bảo tính an toàn dữ liệu.`}
-        note="Nếu cần thay đổi sau khi công bố, bạn có thể tạo một bản nháp mới bất kỳ lúc nào."
+        note="Nếu cần thay đổi sau khi công bố, bạn có thể tạo một phiên bản mới bất kỳ lúc nào."
         confirmText="Xác nhận công bố"
         isLoading={publishMutation.isPending}
         onConfirm={publish}

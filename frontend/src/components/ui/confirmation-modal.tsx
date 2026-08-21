@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  AlertCircle,
+  AlertOctagon,
   AlertTriangle,
   Archive,
   CheckCircle2,
@@ -47,6 +49,7 @@ const variantConfig: Record<
     defaultIcon: React.ReactNode;
     confirmButtonClass: string;
     defaultConfirmText: string;
+    borderClass: string;
   }
 > = {
   info: {
@@ -54,42 +57,49 @@ const variantConfig: Record<
     defaultIcon: <Info aria-hidden="true" className="size-5" />,
     confirmButtonClass: 'bg-[#002b6b] text-white hover:bg-[#1a428a]',
     defaultConfirmText: 'Xác nhận',
+    borderClass: 'border-slate-100',
   },
   edit: {
     iconBadgeClass: 'bg-[#e9efff] text-[#002b6b]',
     defaultIcon: <Pencil aria-hidden="true" className="size-5" />,
     confirmButtonClass: 'bg-[#002b6b] text-white hover:bg-[#1a428a]',
-    defaultConfirmText: 'Tạo bản nháp',
+    defaultConfirmText: 'Tạo phiên bản mới',
+    borderClass: 'border-slate-100',
   },
   danger: {
-    iconBadgeClass: 'bg-[#ffdad6] text-[#ba1a1a]',
-    defaultIcon: <Trash2 aria-hidden="true" className="size-5" />,
+    iconBadgeClass: 'bg-[#ffdad6] text-[#ba1a1a] ring-4 ring-[#ffdad6]/60 shadow-xs',
+    defaultIcon: <AlertTriangle aria-hidden="true" className="size-6 stroke-[2.2]" />,
     confirmButtonClass: 'bg-[#ba1a1a] text-white hover:bg-[#93000a]',
     defaultConfirmText: 'Xóa vĩnh viễn',
+    borderClass: 'border-red-200/80 shadow-red-500/10',
   },
   destructive: {
-    iconBadgeClass: 'bg-[#ffdad6] text-[#ba1a1a]',
-    defaultIcon: <Trash2 aria-hidden="true" className="size-5" />,
+    iconBadgeClass: 'bg-[#ffdad6] text-[#ba1a1a] ring-4 ring-[#ffdad6]/60 shadow-xs',
+    defaultIcon: <AlertOctagon aria-hidden="true" className="size-6 stroke-[2.2]" />,
     confirmButtonClass: 'bg-[#ba1a1a] text-white hover:bg-[#93000a]',
     defaultConfirmText: 'Xóa vĩnh viễn',
+    borderClass: 'border-red-200/80 shadow-red-500/10',
   },
   warning: {
-    iconBadgeClass: 'bg-[#fff3e0] text-[#735a00]',
-    defaultIcon: <AlertTriangle aria-hidden="true" className="size-5" />,
+    iconBadgeClass: 'bg-[#fff3e0] text-[#b25900] ring-4 ring-[#ffe8cc]/70 shadow-xs',
+    defaultIcon: <AlertTriangle aria-hidden="true" className="size-6 stroke-[2.2]" />,
     confirmButtonClass: 'bg-[#002b6b] text-white hover:bg-[#1a428a]',
     defaultConfirmText: 'Tiếp tục',
+    borderClass: 'border-amber-200/80 shadow-amber-500/10',
   },
   success: {
     iconBadgeClass: 'bg-[#d1f2d9] text-[#006e33]',
     defaultIcon: <CheckCircle2 aria-hidden="true" className="size-5" />,
     confirmButtonClass: 'bg-[#006e33] text-white hover:bg-[#005325]',
     defaultConfirmText: 'Đồng ý',
+    borderClass: 'border-emerald-100',
   },
   archive: {
     iconBadgeClass: 'bg-[#d9e2ff] text-[#002b6b]',
     defaultIcon: <Archive aria-hidden="true" className="size-5" />,
     confirmButtonClass: 'bg-[#002b6b] text-white hover:bg-[#1a428a]',
     defaultConfirmText: 'Lưu trữ',
+    borderClass: 'border-slate-100',
   },
 };
 
@@ -142,7 +152,7 @@ export function ConfirmationModal({
       onClick={closeOnBackdropClick ? onClose : undefined}
     >
       <section
-        className={`relative w-full ${maxWidthClasses[maxWidth]} rounded-[26px] bg-white p-6 sm:p-7 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150`}
+        className={`relative w-full ${maxWidthClasses[maxWidth]} rounded-[26px] bg-white p-6 sm:p-7 shadow-2xl border ${config.borderClass} animate-in zoom-in-95 duration-150`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Header ở trên: Icon bo góc + Tiêu đề */}

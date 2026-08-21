@@ -10,7 +10,7 @@ export enum RuleSetLifecycle {
 }
 
 export interface ScoringRuleSetBlockers {
-  nonDraftVersionCount: number;
+  publishedVersionCount: number;
   programVersionCount: number;
   evaluationCycleCount: number;
   applicationCount: number;
