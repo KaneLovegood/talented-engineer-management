@@ -59,7 +59,7 @@ const variantConfig: Record<
     iconBadgeClass: 'bg-[#e9efff] text-[#002b6b]',
     defaultIcon: <Pencil aria-hidden="true" className="size-5" />,
     confirmButtonClass: 'bg-[#002b6b] text-white hover:bg-[#1a428a]',
-    defaultConfirmText: 'Tạo bản nháp',
+    defaultConfirmText: 'Tạo phiên bản mới',
   },
   danger: {
     iconBadgeClass: 'bg-[#ffdad6] text-[#ba1a1a]',

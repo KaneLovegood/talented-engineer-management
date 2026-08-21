@@ -4,8 +4,8 @@
 
 Implement the criteria-set lifecycle selected by the product owner:
 
-- permanently delete a criteria set only when it is an unused, entirely draft
-  set with no inbound dependency;
+- permanently delete an available or archived criteria set only when none of
+  its versions has ever been published and it has no inbound dependency;
 - otherwise reject permanent deletion and require archival;
 - preserve every program, cycle, application, score breakdown, and published
   criteria version.
@@ -23,7 +23,7 @@ existing fields express the required states:
 | --- | --- | --- | --- |
 | available | `deletedAt = null` | subject to active/version/scope checks | only if all delete checks pass |
 | deactivated | `deletedAt = null`, `isActive = false` | no, until reactivated | only if all delete checks pass |
-| archived | `deletedAt != null`, `isActive = false` | no | never |
+| archived | `deletedAt != null`, `isActive = false` | no | only when every version has never been published and all delete checks pass |
 
 Deactivation and archival are different operations. Keep the existing
 activate/deactivate semantics; do not treat deactivation as archival.
@@ -78,6 +78,21 @@ DELETE /scoring/rule-sets/:ruleSetId
 - Delete ineligible: `409 Conflict` with code
   `SCORING_RULE_SET_DELETE_BLOCKED` and a safe count-only `blockers` object.
 
+The endpoint may also permanently delete an archived set when every version has
+`publishedAt = null` and there is no inbound dependency. Archival alone is not a
+reason to preserve an unused draft forever.
+
+### Permanently delete an unused draft version
+
+```text
+DELETE /scoring/versions/:versionId
+```
+
+A `DRAFT` version, or an `ARCHIVED` version with `publishedAt = null`, is deleted
+with its criteria and scoring rules when it has no program, cycle, application,
+or external rule-source reference. A published version remains immutable; the
+existing archive operation for a superseded published version is preserved.
+
 Suggested response payload for `409`:
 
 ```json
@@ -86,7 +101,7 @@ Suggested response payload for `409`:
   "code": "SCORING_RULE_SET_DELETE_BLOCKED",
   "message": "Criteria set cannot be permanently deleted because it has dependencies.",
   "blockers": {
-    "nonDraftVersionCount": 1,
+    "publishedVersionCount": 1,
     "programVersionCount": 2,
     "evaluationCycleCount": 1,
     "applicationCount": 18,
@@ -123,8 +138,7 @@ the deletion. A set is eligible only when every count below is zero.
 
 | Blocker | Query concept | Why it blocks |
 | --- | --- | --- |
-| archived set | `ruleSet.deletedAt != null` | archival/history is irreversible in this workflow |
-| non-draft version | versions whose status is not `DRAFT` | published and archived versions are historical records |
+| previously published version | version has `status = PUBLISHED` or `publishedAt != null` | published versions are historical records |
 | program attachment | `ProgramVersion.scoringRuleSetVersionIds` contains a target version ID | a program version pins criteria history |
 | evaluation cycle | `EvaluationCycle.scoringRuleSetVersionId` is a target version ID | a cycle pins the exact scoring version |
 | application | `Application.scoringRuleSetVersionId` is a target version ID | application scoring snapshots must remain reproducible |
@@ -141,8 +155,8 @@ expanding unrelated controller logic.
 
 Within a MongoDB session transaction:
 
-1. Fetch the target set with `deletedAt: null` and the caller's database scope
-   predicate. If absent, throw `NotFoundException`.
+1. Fetch the target set, whether available or archived, with the caller's
+   database scope predicate. If absent, throw `NotFoundException`.
 2. Fetch its version IDs and criterion IDs in the same session.
 3. Aggregate every blocker count in the same session. Short-circuit only after
    collecting the safe counts needed for the `409` response.
@@ -224,8 +238,10 @@ status, so an archived set cannot become a source for a new draft set.
 
 - deletes one unreferenced rule set with only draft versions, and all of its
   rules/criteria/versions disappear;
-- returns `409` for a published version, an archived version, program attachment,
-  cycle attachment, application attachment, and external rule-source reference;
+- returns `409` for a previously published version, program attachment, cycle
+  attachment, application attachment, and external rule-source reference;
+- permanently deletes an unreferenced draft version and an archived version
+  whose `publishedAt` is null, including their criteria and scoring rules;
 - archived sets are returned only by `lifecycle=ARCHIVED`, are excluded from
   reuse, and retain all child documents;
 - caller outside scope gets `404` and receives no blocker counts;
