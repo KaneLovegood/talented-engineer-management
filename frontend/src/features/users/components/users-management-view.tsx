@@ -35,7 +35,7 @@ import {
   usersQueryKeys,
   usersQueryOptions,
 } from '../hooks/users.queries';
-import type { User } from '../types/users.types';
+import type { User, UserStatus } from '../types/users.types';
 import { CreateUserDialog } from './create-user-dialog';
 import { EditUserDialog } from './edit-user-dialog';
 import { notification, notifyApiError } from '@/lib/notification';
@@ -103,7 +103,7 @@ export function UsersManagementView() {
   const [search, setSearch] = useState('');
   const [selectedRole, setSelectedRole] = useState<RoleCode | undefined>(undefined);
   const [selectedMajor, setSelectedMajor] = useState<string | undefined>(undefined);
-  const [selectedStatus, setSelectedStatus] = useState<'ACTIVE' | 'DISABLED' | undefined>(undefined);
+  const [selectedStatus, setSelectedStatus] = useState<UserStatus | undefined>(undefined);
   const [page, setPage] = useState(1);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
