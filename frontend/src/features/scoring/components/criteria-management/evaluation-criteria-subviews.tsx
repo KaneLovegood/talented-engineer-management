@@ -790,7 +790,8 @@ export function EvaluationCriteriaManagerList({
                   return (
                     <article
                       key={`${ruleSet.id}-${latestVersion?.id ?? 'default'}`}
-                      className={`group relative flex flex-col gap-5 rounded-2xl border p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${
+                      onClick={() => onManage(ruleSet.id, latestVersion?.id)}
+                      className={`group relative flex cursor-pointer flex-col gap-5 rounded-2xl border p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${
                         isArchived
                           ? 'border-slate-200/90 border-l-4 border-l-slate-400 bg-slate-50/40'
                           : status === 'PUBLISHED'
@@ -939,7 +940,10 @@ export function EvaluationCriteriaManagerList({
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pl-6 lg:pt-0">
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pl-6 lg:pt-0"
+                      >
                         {!isArchived ? (
                           ruleSet.isManageable !== false && canManage ? (
                             <>
@@ -1221,7 +1225,12 @@ export function EvaluationCriteriaManagerList({
                 return (
                   <article
                     key={template.id}
-                    className={`group relative flex flex-col gap-5 rounded-2xl border p-5 shadow-2xs transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${
+                    onClick={() =>
+                      canManageSystemTemplates
+                        ? onManageSystemTemplate(template.id)
+                        : setSelectedSample(template)
+                    }
+                    className={`group relative flex cursor-pointer flex-col gap-5 rounded-2xl border p-5 shadow-2xs transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${
                       isPublished
                         ? 'border-slate-200/90 border-l-4 border-l-emerald-500 bg-[#f8fafc]/60 hover:border-l-emerald-600'
                         : 'border-slate-200/90 border-l-4 border-l-slate-400 bg-slate-50/40'
@@ -1283,7 +1292,10 @@ export function EvaluationCriteriaManagerList({
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-200/80 lg:pl-6 lg:pt-0">
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="flex shrink-0 flex-wrap items-center gap-3 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-200/80 lg:pl-6 lg:pt-0"
+                    >
                       {canCreate ? (
                         <Button
                           type="button"

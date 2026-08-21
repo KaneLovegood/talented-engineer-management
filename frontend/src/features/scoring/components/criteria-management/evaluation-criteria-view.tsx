@@ -171,6 +171,14 @@ function EvaluationCriteriaManageView({
     : ruleSetQuery.data && !listedRuleSets.some((item) => item.id === ruleSetQuery.data.id)
       ? [ruleSetQuery.data, ...listedRuleSets]
       : listedRuleSets;
+  const uniqueRuleSets = useMemo(() => {
+    const seen = new Set<string>();
+    return ruleSets.filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+  }, [ruleSets]);
   const criterionCatalogQuery = useQuery(criterionCatalogQueryOptions());
   const criterionCatalog = criterionCatalogQuery.data ?? [];
   const versionsQuery = useQuery(versionsQueryOptions(selectedRuleSetId));
@@ -534,7 +542,7 @@ function EvaluationCriteriaManageView({
                   onChange={(event) => setSelectedRuleSetId(event.target.value)}
                   className={fieldClass}
                 >
-                  {ruleSets.map((item) => (
+                  {uniqueRuleSets.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
                       {isSystemTemplate ? '' : ` · ${item.programId}`}
@@ -580,7 +588,7 @@ function EvaluationCriteriaManageView({
                     >
                       <Trash2 aria-hidden="true" />{' '}
                       {isPermanentVersionDelete
-                        ? 'Xóa vĩnh viễn phiên bản này'
+                        ? 'Xóa phiên bản này'
                         : 'Lưu trữ phiên bản này'}
                     </Button>
                   </div>
@@ -768,15 +776,15 @@ function EvaluationCriteriaManageView({
         variant={isPermanentVersionDelete ? 'danger' : 'archive'}
         title={
           isPermanentVersionDelete
-            ? 'Xác nhận xóa vĩnh viễn phiên bản'
+            ? 'Xác nhận xóa phiên bản'
             : 'Xác nhận lưu trữ phiên bản'
         }
         description={
           isPermanentVersionDelete
-            ? `Xóa vĩnh viễn phiên bản ${selectedVersion?.versionNumber} và toàn bộ tiêu chí, quy tắc đi kèm? Thao tác này không thể hoàn tác.`
+            ? `Xóa phiên bản ${selectedVersion?.versionNumber} và toàn bộ tiêu chí, quy tắc đi kèm? Thao tác này không thể hoàn tác.`
             : `Lưu trữ phiên bản ${selectedVersion?.versionNumber}? Phiên bản sẽ ẩn khỏi danh sách sử dụng nhưng dữ liệu lịch sử vẫn được giữ nguyên.`
         }
-        confirmText={isPermanentVersionDelete ? 'Xóa vĩnh viễn phiên bản' : 'Lưu trữ phiên bản'}
+        confirmText={isPermanentVersionDelete ? 'Xóa phiên bản' : 'Lưu trữ phiên bản'}
         isLoading={deleteVersionMutation.isPending}
         onConfirm={removeSelectedVersion}
       />
