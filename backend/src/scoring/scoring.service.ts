@@ -208,7 +208,7 @@ export class ScoringService {
           .lean()
           .exec()
         : [];
-    const latestBySet = new Map<string, Record<string, any>>();
+    const versionsBySet = new Map<string, Record<string, any>[]>();
     const ruleSetById = new Map(ruleSets.map((ruleSet) => [ruleSet._id, ruleSet]));
     for (const version of versions) {
       const ruleSet = ruleSetById.get(version.scoringRuleSetId);
@@ -224,11 +224,11 @@ export class ScoringService {
           continue;
         }
       }
-      if (!latestBySet.has(version.scoringRuleSetId)) {
-        latestBySet.set(version.scoringRuleSetId, version);
-      }
+      const list = versionsBySet.get(version.scoringRuleSetId) ?? [];
+      list.push(version);
+      versionsBySet.set(version.scoringRuleSetId, list);
     }
-    const items = await Promise.all(
+    const itemsNested = await Promise.all(
       ruleSets.map(async (ruleSet) => {
         const canManage = await this.isRuleSetManageableByUser(
           user,
@@ -241,7 +241,33 @@ export class ScoringService {
           canManage,
           programLinkedRuleSetIds,
         );
-        return {
+        const ruleSetVersions = versionsBySet.get(ruleSet._id) ?? [];
+        if (!ruleSetVersions.length) {
+          return [
+            {
+              id: ruleSet._id,
+              programId: ruleSet.programId,
+              name: ruleSet.name,
+              description: ruleSet.description,
+              authorName: ruleSet.authorName ?? '',
+              authorRole: ruleSet.authorRole ?? '',
+              isActive: ruleSet.isActive !== false,
+              publicationScope: ruleSet.publicationScope ?? PublicationScope.DEPARTMENT,
+              managingDepartment: ruleSet.managingDepartment,
+              majorName: ruleSet.majorName,
+              majorCode: ruleSet.majorCode,
+              allowedCoordinatorIds: ruleSet.allowedCoordinatorIds ?? [],
+              isManageable: canManage,
+              accessScope,
+              createdAt: ruleSet.createdAt.toISOString(),
+              updatedAt: ruleSet.updatedAt.toISOString(),
+              archivedAt: ruleSet.deletedAt ? ruleSet.deletedAt.toISOString() : null,
+              latestVersion: null,
+            },
+          ];
+        }
+
+        return ruleSetVersions.map((version) => ({
           id: ruleSet._id,
           programId: ruleSet.programId,
           name: ruleSet.name,
@@ -259,20 +285,20 @@ export class ScoringService {
           createdAt: ruleSet.createdAt.toISOString(),
           updatedAt: ruleSet.updatedAt.toISOString(),
           archivedAt: ruleSet.deletedAt ? ruleSet.deletedAt.toISOString() : null,
-          latestVersion: latestBySet.has(ruleSet._id)
-            ? this.mapVersion(latestBySet.get(ruleSet._id)!)
-            : null,
-        };
+          latestVersion: this.mapVersion(version),
+        }));
       }),
     );
-    const totalPages = Math.ceil(total / limit);
+    const items = itemsNested.flat();
+    const totalCount = Math.max(total, items.length);
+    const totalPages = Math.ceil(totalCount / limit);
 
     return {
       items,
       pagination: {
         page,
         limit,
-        total,
+        total: totalCount,
         totalPages,
         hasNextPage: page < totalPages,
         hasPreviousPage: page > 1,

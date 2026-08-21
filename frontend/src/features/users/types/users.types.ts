@@ -1,5 +1,7 @@
 import type { RoleCode } from '@/features/auth/types/auth.types';
 
+export type UserStatus = 'ACTIVE' | 'DISABLED' | 'BUSY';
+
 export interface User {
   createdAt: string;
   email: string;
@@ -10,7 +12,7 @@ export interface User {
   name: string;
   programCodes: string[];
   role: RoleCode;
-  status: 'ACTIVE' | 'DISABLED';
+  status: UserStatus;
 }
 
 export interface ListUsersQuery {
@@ -20,7 +22,7 @@ export interface ListUsersQuery {
   page?: number;
   role?: RoleCode;
   search?: string;
-  status?: 'ACTIVE' | 'DISABLED';
+  status?: UserStatus;
 }
 
 export interface ListUsersResponse {
@@ -44,7 +46,7 @@ export interface CreateUserInput {
   password: string;
   programCodes?: string[];
   role: RoleCode;
-  status?: 'ACTIVE' | 'DISABLED';
+  status?: UserStatus;
 }
 
 export interface UpdateUserInput {
@@ -55,7 +57,7 @@ export interface UpdateUserInput {
   password?: string;
   programCodes?: string[];
   role?: RoleCode;
-  status?: 'ACTIVE' | 'DISABLED';
+  status?: UserStatus;
 }
 
 export interface CoordinatorDelegation extends User {

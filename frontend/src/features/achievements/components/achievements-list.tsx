@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 
 import { Button } from '@/components/ui/button';
+import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { downloadAchievementEvidence } from '@/features/achievements/api/achievements.api';
 import type { PendingEvidenceUpload } from '@/features/achievements/hooks/use-save-achievement';
 import type {
@@ -291,35 +292,29 @@ function AchievementCard({
       </div>
       {editable && (
         <div className="mt-5 flex flex-col gap-3 border-t border-[#e0e3e6] pt-4 sm:flex-row sm:items-center sm:justify-between">
-          {confirmingDelete ? (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center gap-2 text-[13px] text-[#93000a]"
-            >
-              <span>Xóa vĩnh viễn bản nháp này?</span>
-              <Button
-                type="button"
-                variant="destructive"
-                disabled={busy}
-                onClick={() => void onDelete(achievement.id)}
-              >
-                Xác nhận xóa
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setConfirmingDelete(false)}>
-                Hủy
-              </Button>
-            </div>
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => setConfirmingDelete(true)}
-              className="self-start text-[#93000a] hover:bg-[#ffdad6]"
-            >
-              <Trash2 aria-hidden="true" /> Xóa bản nháp
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => setConfirmingDelete(true)}
+            className="self-start text-[#93000a] hover:bg-[#ffdad6]"
+          >
+            <Trash2 aria-hidden="true" /> Xóa bản nháp
+          </Button>
+
+          <ConfirmationModal
+            isOpen={confirmingDelete}
+            onClose={() => setConfirmingDelete(false)}
+            variant="danger"
+            title="Xác nhận xóa bản nháp thành tích"
+            description={`Xóa vĩnh viễn bản nháp "${achievement.title || achievement.achievementType?.name || 'thành tích này'}"? Thao tác này không thể hoàn tác.`}
+            confirmText="Xóa bản nháp"
+            isLoading={busy}
+            onConfirm={async () => {
+              await onDelete(achievement.id);
+              setConfirmingDelete(false);
+            }}
+          />
         </div>
       )}
     </article>

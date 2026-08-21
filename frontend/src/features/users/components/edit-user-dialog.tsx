@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { ROLE_CODES, type RoleCode } from '@/features/auth/types/auth.types';
 import { updateUser } from '../api/users.api';
 import { userCreationOptionsQueryOptions, usersQueryKeys } from '../hooks/users.queries';
-import type { User } from '../types/users.types';
+import type { User, UserStatus } from '../types/users.types';
 import { notification, notifyApiError } from '@/lib/notification';
 
 const ROLE_LABELS: Record<RoleCode, string> = {
@@ -40,7 +40,7 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
   const [selectedFaculties, setSelectedFaculties] = useState<string[]>([]);
   const [selectedMajors, setSelectedMajors] = useState<string[]>([]);
   const [selectedPrograms, setSelectedPrograms] = useState<string[]>([]);
-  const [status, setStatus] = useState<'ACTIVE' | 'DISABLED'>('ACTIVE');
+  const [status, setStatus] = useState<UserStatus>('ACTIVE');
 
   useEffect(() => {
     if (user) {

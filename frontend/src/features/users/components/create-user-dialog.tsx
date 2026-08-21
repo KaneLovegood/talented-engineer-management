@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { ROLE_CODES, type RoleCode } from '@/features/auth/types/auth.types';
 import { createUser } from '../api/users.api';
 import { userCreationOptionsQueryOptions, usersQueryKeys } from '../hooks/users.queries';
+import type { CreateUserInput, UserStatus } from '../types/users.types';
 import { notification, notifyApiError } from '@/lib/notification';
 
 const ROLE_LABELS: Record<RoleCode, string> = {
@@ -39,7 +40,7 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
   const [selectedFaculties, setSelectedFaculties] = useState<string[]>([]);
   const [selectedMajors, setSelectedMajors] = useState<string[]>([]);
   const [selectedPrograms, setSelectedPrograms] = useState<string[]>([]);
-  const [status, setStatus] = useState<'ACTIVE' | 'DISABLED'>('ACTIVE');
+  const [status, setStatus] = useState<UserStatus>('ACTIVE');
 
   const createMutation = useMutation({
     mutationFn: createUser,
