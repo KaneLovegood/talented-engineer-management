@@ -9,6 +9,8 @@ from numbers import Real
 from pathlib import Path
 from typing import Any, Protocol
 
+os.environ["PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK"] = "True"
+
 from src.domain.text import normalize_vietnamese_text
 
 
@@ -21,6 +23,14 @@ def _environment_flag(name: str, default: bool) -> bool:
     if value is None:
         return default
     return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def safe_print(*args: Any, **kwargs: Any) -> None:
+    try:
+        print(*args, **kwargs)
+    except Exception:
+        encoded = " ".join(str(a) for a in args).encode("ascii", "backslashreplace").decode("ascii")
+        print(encoded, **kwargs)
 
 
 def _confidence(value: Any) -> float | None:
@@ -45,6 +55,66 @@ def _environment_confidence(name: str, default: float) -> float:
     raw_value = os.getenv(name)
     value = default if raw_value is None else float(raw_value)
     return _validated_confidence(value, name)
+
+
+def _reconstruct_spatial_layout(words: list[dict[str, Any]]) -> str:
+    """
+    Reconstruct document layout preserving both table structure (columns separated by tabs)
+    and paragraph text outside tables in reading order (top-to-bottom, left-to-right).
+    """
+    if not words:
+        return ""
+
+    has_bboxes = any("bbox" in w and isinstance(w.get("bbox"), dict) for w in words)
+    if not has_bboxes:
+        return "\n".join(str(w.get("text", "")).strip() for w in words if str(w.get("text", "")).strip())
+
+    lines: list[dict[str, Any]] = []
+    for w in words:
+        bbox = w.get("bbox", {})
+        ymin = bbox.get("ymin", 0.0)
+        ymax = bbox.get("ymax", 0.0)
+        xmin = bbox.get("xmin", 0.0)
+        xmax = bbox.get("xmax", 0.0)
+        text = str(w.get("text", "")).strip()
+        if not text:
+            continue
+
+        cy = (ymin + ymax) / 2.0
+        h = ymax - ymin
+
+        placed = False
+        for line in lines:
+            if abs(line["cy"] - cy) < max(0.015, h * 0.5):
+                line["words"].append({"text": text, "xmin": xmin, "xmax": xmax})
+                line["cy"] = (line["cy"] * line["count"] + cy) / (line["count"] + 1)
+                line["count"] += 1
+                placed = True
+                break
+        if not placed:
+            lines.append({
+                "cy": cy,
+                "count": 1,
+                "words": [{"text": text, "xmin": xmin, "xmax": xmax}],
+            })
+
+    lines.sort(key=lambda l: l["cy"])
+
+    formatted_rows: list[str] = []
+    for line in lines:
+        line["words"].sort(key=lambda item: item["xmin"])
+        row_str = ""
+        prev_xmax = None
+        for item in line["words"]:
+            # If there's a spatial gap between words on the same line, format with tabs (\t) for table columns
+            if prev_xmax is not None and (item["xmin"] - prev_xmax) > 0.02:
+                row_str += " \t " + item["text"]
+            else:
+                row_str += (" " if row_str else "") + item["text"]
+            prev_xmax = item["xmax"]
+        formatted_rows.append(row_str)
+
+    return "\n".join(formatted_rows)
 
 
 class PaddleOcrParser:
@@ -102,28 +172,28 @@ class PaddleOcrParser:
                         save_images_enabled = _environment_flag(
                             "PREPROCESSING_SAVE_IMAGES", False
                         )
-                        print("\n" + "=" * 55)
-                        print(" [PREPROCESSING] KẾT QUẢ TIỀN XỬ LÝ HÌNH ẢNH:")
-                        print("=" * 55)
-                        print(f" - Kích thước ban đầu: {report.width}x{report.height}")
-                        print(
+                        safe_print("\n" + "=" * 55)
+                        safe_print(" [PREPROCESSING] KẾT QUẢ TIỀN XỬ LÝ HÌNH ẢNH:")
+                        safe_print("=" * 55)
+                        safe_print(f" - Kích thước ban đầu: {report.width}x{report.height}")
+                        safe_print(
                             f" - Độ mờ (Blur score): {report.blur_score:.2f} ({'Mờ' if report.is_blurry else 'Rõ nét'})"
                         )
-                        print(
+                        safe_print(
                             f" - Độ tương phản: {report.contrast_score:.2f} ({'Thấp' if report.is_low_contrast else 'Tốt'})"
                         )
-                        print(f" - Độ nghiêng (Skew angle): {report.skew_angle:.2f}°")
-                        print(
+                        safe_print(f" - Độ nghiêng (Skew angle): {report.skew_angle:.2f}°")
+                        safe_print(
                             f" - Phối cảnh (Perspective): {'Có biến dạng' if report.has_perspective else 'Phẳng'})"
                         )
-                        print(f" - Pipeline áp dụng: {report.recommended_pipeline}")
+                        safe_print(f" - Pipeline áp dụng: {report.recommended_pipeline}")
                         steps_str = (
                             ", ".join(report.recommended_steps)
                             if report.recommended_steps
                             else "Không cần biến đổi"
                         )
-                        print(f" - Các bước thực hiện: {steps_str}")
-                        print(
+                        safe_print(f" - Các bước thực hiện: {steps_str}")
+                        safe_print(
                             f" - Kích thước sau xử lý: {processed_img.shape[1]}x{processed_img.shape[0]}"
                         )
                         if save_images_enabled:
@@ -133,12 +203,12 @@ class PaddleOcrParser:
                                 pipeline_name=report.recommended_pipeline,
                                 source_name=path_obj.stem,
                             )
-                            print(" [THÀNH CÔNG] ĐÃ LƯU ẢNH TIỀN XỬ LÝ TẠI:")
-                            print(f"   -> {latest_path}")
+                            safe_print(" [THÀNH CÔNG] ĐÃ LƯU ẢNH TIỀN XỬ LÝ TẠI:")
+                            safe_print(f"   -> {latest_path}")
                             ocr_source: Any = str(latest_path)
                         else:
                             ocr_source = processed_img
-                        print("=" * 55 + "\n")
+                        safe_print("=" * 55 + "\n")
                     else:
                         processed_img = image
                         ocr_source = str(path_obj)
@@ -156,7 +226,7 @@ class PaddleOcrParser:
                     # Bounding Box Cropping & Annotation
                     for page in pages:
                         words = page.get("words", [])
-                        crops = crop_and_save_bboxes(
+                        crop_and_save_bboxes(
                             processed_img,
                             words,
                             page_number=page.get("page", 1),
@@ -168,13 +238,11 @@ class PaddleOcrParser:
                             page_number=page.get("page", 1),
                             source_name=path_obj.stem,
                         )
-                        if crops:
-                            print("=" * 55)
-                            print(f" [BOUNDING BOX] ĐÃ TÁCH {len(crops)} ẢNH BOUNDING BOX:")
-                            print("=" * 55)
-                            print(f" - Thư mục chứa từng box : {crops[0].parent}")
-                            print(f" - Ảnh tổng quan vẽ box   : {latest_ann}")
-                            print("=" * 55 + "\n")
+                        safe_print("=" * 55)
+                        safe_print(f" [BOUNDING BOX] ĐÃ VẼ {len(words)} KHUNG CHỮ:")
+                        safe_print("=" * 55)
+                        safe_print(f" - Ảnh tổng quan vẽ box : {latest_ann}")
+                        safe_print("=" * 55 + "\n")
 
                     return pages
             except Exception as prep_err:
@@ -360,7 +428,7 @@ class PaddleOcrParser:
                         word["bbox"] = bbox
                 words.append(word)
 
-            raw_page_text = "\n".join(word["text"] for word in words)
+            raw_page_text = _reconstruct_spatial_layout(words)
             page: dict[str, Any] = {
                 "page": page_number,
                 "text": normalize_vietnamese_text(raw_page_text),
@@ -498,7 +566,9 @@ class PaddleOcrParser:
                 self._vietocr_predictor = VietOcrPredictor()
 
             h, w = image.shape[:2]
-            refined_count = 0
+            crops_to_predict: list[np.ndarray] = []
+            target_words: list[dict[str, Any]] = []
+
             for word in words:
                 bbox = word.get("bbox")
                 if not bbox or not isinstance(bbox, dict):
@@ -515,26 +585,29 @@ class PaddleOcrParser:
 
                 cropped = _tight_crop_box(cropped, margin=1)
 
-                # Rotate vertical crops if height > width * 1.2
                 ch, cw = cropped.shape[:2]
                 if ch > cw * 1.2:
                     cropped = cv2.rotate(cropped, cv2.ROTATE_90_COUNTERCLOCKWISE)
 
-                # Add white margin for VietOCR transformer input
                 padded = cv2.copyMakeBorder(
                     cropped, 5, 5, 10, 10, cv2.BORDER_CONSTANT, value=[255, 255, 255]
                 )
 
-                viet_text = self._vietocr_predictor.predict_crop(padded)
-                if viet_text:
-                    word["text"] = viet_text
-                    refined_count += 1
-            if refined_count > 0:
-                page["text"] = normalize_vietnamese_text(
-                    "\n".join(word["text"] for word in words)
-                )
-                print(
-                    f" [VietOCR Engine] Đã nhận diện lại {refined_count} khung chữ với VietOCR."
-                )
+                crops_to_predict.append(padded)
+                target_words.append(word)
+
+            if crops_to_predict:
+                viet_texts = self._vietocr_predictor.predict_crops_batch(crops_to_predict)
+                refined_count = 0
+                for w_obj, txt in zip(target_words, viet_texts):
+                    if txt:
+                        w_obj["text"] = txt
+                        refined_count += 1
+
+                if refined_count > 0:
+                    page["text"] = normalize_vietnamese_text(_reconstruct_spatial_layout(words))
+                    safe_print(
+                        f" [VietOCR Engine] Đã nhận diện lại {refined_count} khung chữ với VietOCR (Batch)."
+                    )
         except Exception as err:
             print(f"[PaddleOcrParser] VietOCR recognition notice: {err}")

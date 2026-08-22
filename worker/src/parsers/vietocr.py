@@ -74,3 +74,38 @@ class VietOcrPredictor:
         detector = self._get_detector()
         result_text = detector.predict(pil_img)
         return str(result_text).strip()
+
+    def predict_crops_batch(self, crop_images: list[np.ndarray | Image.Image]) -> list[str]:
+        """
+        Predict Vietnamese text from a list of cropped bounding box image patches in a single batch call.
+        Significantly faster than single-crop sequential prediction on CPU.
+        """
+        if not crop_images:
+            return []
+
+        pil_images: list[Image.Image] = []
+        for crop in crop_images:
+            if crop is None:
+                continue
+            if isinstance(crop, np.ndarray):
+                if crop.size == 0:
+                    continue
+                if len(crop.shape) == 3 and crop.shape[2] == 3:
+                    rgb_img = crop[:, :, ::-1]
+                    pil_img = Image.fromarray(rgb_img)
+                elif len(crop.shape) == 2:
+                    pil_img = Image.fromarray(crop).convert("RGB")
+                else:
+                    pil_img = Image.fromarray(crop)
+            elif isinstance(crop, Image.Image):
+                pil_img = crop.convert("RGB")
+            else:
+                continue
+            pil_images.append(pil_img)
+
+        if not pil_images:
+            return [""] * len(crop_images)
+
+        detector = self._get_detector()
+        results = detector.predict_batch(pil_images)
+        return [str(res).strip() for res in results]

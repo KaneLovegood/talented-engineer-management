@@ -241,6 +241,11 @@ class AdaptivePreprocessor:
 
         pipeline = pipeline_override or report.recommended_pipeline
         processed = image.copy()
+
+        # Step 1: Rotate entire full-page image if it is oriented vertically
+        if report.is_vertical:
+            processed = cv2.rotate(processed, cv2.ROTATE_90_COUNTERCLOCKWISE)
+
         h, w = processed.shape[:2]
         # Low-resolution check: avoid denoise blurring on small text / fine diacritics
         is_low_res = min(h, w) < 900

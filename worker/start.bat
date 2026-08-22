@@ -7,6 +7,7 @@ echo ===================================================
 
 cd /d "%~dp0"
 
+set PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True
 if not exist ".env" copy ".env.example" ".env" >nul
 
 if not exist ".venv\Scripts\python.exe" (
