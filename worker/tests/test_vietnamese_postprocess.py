@@ -1,12 +1,11 @@
 """Unit tests for Vietnamese post-processing and scoring."""
 
-import pytest
-from src.ocr.postprocess.vietnamese_normalizer import normalize_vietnamese_text
-from src.ocr.postprocess.context_corrector import (
-    disambiguate_numeric_field,
+from src.domain.quality import calculate_result_quality_score
+from src.domain.text import (
     correct_field_by_context,
+    disambiguate_numeric_field,
+    normalize_vietnamese_text,
 )
-from src.ocr.scoring.result_evaluator import calculate_result_quality_score
 
 
 def test_normalize_vietnamese_text():
@@ -35,12 +34,24 @@ def test_calculate_result_quality_score():
                 {
                     "text": "TRƯỜNG",
                     "confidence": 0.98,
-                    "bbox": {"page": 1, "ymin": 0.1, "xmin": 0.1, "ymax": 0.2, "xmax": 0.3},
+                    "bbox": {
+                        "page": 1,
+                        "ymin": 0.1,
+                        "xmin": 0.1,
+                        "ymax": 0.2,
+                        "xmax": 0.3,
+                    },
                 },
                 {
                     "text": "ĐẠI HỌC",
                     "confidence": 0.95,
-                    "bbox": {"page": 1, "ymin": 0.1, "xmin": 0.35, "ymax": 0.2, "xmax": 0.6},
+                    "bbox": {
+                        "page": 1,
+                        "ymin": 0.1,
+                        "xmin": 0.35,
+                        "ymax": 0.2,
+                        "xmax": 0.6,
+                    },
                 },
             ],
         }

@@ -1,16 +1,18 @@
 """Unit tests for OCR preprocessing modules."""
 
 import numpy as np
-import cv2
-import pytest
 
-from src.ocr.preprocessing.scaler import scale_image, fit_dimensions
-from src.ocr.preprocessing.deskew import rotate_image
-from src.ocr.preprocessing.perspective import rectify_perspective
-from src.ocr.preprocessing.contrast import apply_clahe
-from src.ocr.preprocessing.binarization import otsu_threshold, adaptive_gaussian_threshold
-from src.ocr.preprocessing.denoise import bilateral_denoise, median_denoise
-from src.ocr.preprocessing.sharpen import unsharp_mask
+from src.image.preprocessor import (
+    adaptive_gaussian_threshold,
+    apply_clahe,
+    bilateral_denoise,
+    fit_dimensions,
+    median_denoise,
+    otsu_threshold,
+    rotate_image,
+    scale_image,
+    unsharp_mask,
+)
 
 
 def test_scale_image():
@@ -63,13 +65,28 @@ def test_denoise_and_sharpen():
     assert sharpened.shape == img.shape
 
 
-def test_save_preprocessed_image(tmp_path):
-    from src.ocr.preprocessing.image_saver import save_preprocessed_image
+def test_save_preprocessed_image(monkeypatch):
+    from src.image.storage import save_preprocessed_image
 
+    monkeypatch.setenv("PREPROCESSING_SAVE_IMAGES", "true")
     img = np.ones((100, 100, 3), dtype=np.uint8) * 200
-    latest_path, history_path = save_preprocessed_image(img, page_number=1, pipeline_name="test_pipeline")
+    latest_path, history_path = save_preprocessed_image(
+        img, page_number=1, pipeline_name="test_pipeline", save_history=True
+    )
 
     assert latest_path.exists()
     assert history_path.exists()
     assert latest_path.name == "latest_preprocessed.png"
     assert "test_pipeline" in history_path.name
+
+
+def test_normalize_text_line_orientation():
+    from src.image import normalize_text_line_orientation
+
+    # Horizontal crop (w > h): should remain unchanged
+    horiz = np.zeros((30, 200, 3), dtype=np.uint8)
+    assert normalize_text_line_orientation(horiz).shape == (30, 200, 3)
+
+    # Vertical crop (h > w * 1.2): should be rotated 90 degrees CCW to become (30, 200, 3)
+    vert = np.zeros((200, 30, 3), dtype=np.uint8)
+    assert normalize_text_line_orientation(vert).shape == (30, 200, 3)

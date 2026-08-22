@@ -33,6 +33,15 @@ coverage/
 **/__pycache__/
 *.py[cod]
 .venv/
+pytest_tmp/
+.pytest_cache/
+
+# Worker Outputs
+worker/output/
+worker/extracted_crops/
+worker/extracted_texts/
+worker/preprocessed_images/
+worker/benchmark_reports/
 
 # ======================================================
 # Environment

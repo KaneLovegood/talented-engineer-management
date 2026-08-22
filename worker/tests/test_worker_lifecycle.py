@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 import pytest
 
@@ -7,14 +7,14 @@ from src.worker import ExtractionWorker
 
 
 class FakeBackend:
-    def __init__(self, job: Optional[Dict[str, Any]], source: bytes = b"%PDF-1.7 fake"):
+    def __init__(self, job: dict[str, Any] | None, source: bytes = b"%PDF-1.7 fake"):
         self.job = job
         self.source = source
-        self.completed: list[tuple[str, Dict[str, Any]]] = []
-        self.failed: list[tuple[str, Dict[str, Any]]] = []
+        self.completed: list[tuple[str, dict[str, Any]]] = []
+        self.failed: list[tuple[str, dict[str, Any]]] = []
         self.heartbeats: list[tuple[str, str]] = []
 
-    def acquire_job(self) -> Optional[Dict[str, Any]]:
+    def acquire_job(self) -> dict[str, Any] | None:
         return self.job
 
     def fetch_source(self, job_id: str, lease_token: str) -> bytes:
@@ -25,15 +25,15 @@ class FakeBackend:
     def heartbeat(self, job_id: str, lease_token: str) -> None:
         self.heartbeats.append((job_id, lease_token))
 
-    def complete_job(self, job_id: str, payload: Dict[str, Any]) -> None:
+    def complete_job(self, job_id: str, payload: dict[str, Any]) -> None:
         self.completed.append((job_id, payload))
 
-    def fail_job(self, job_id: str, payload: Dict[str, Any]) -> None:
+    def fail_job(self, job_id: str, payload: dict[str, Any]) -> None:
         self.failed.append((job_id, payload))
 
 
 class FakePipeline:
-    def __init__(self, result: Optional[Dict[str, Any]] = None, error: Exception | None = None):
+    def __init__(self, result: dict[str, Any] | None = None, error: Exception | None = None):
         self.result = result or {
             "finalStatus": "COMPLETED",
             "classificationResult": "MATCH",
@@ -48,8 +48,8 @@ class FakePipeline:
     def extract(
         self,
         source_path: Path,
-        _extraction_input: Optional[Dict[str, Any]] = None,
-    ) -> Dict[str, Any]:
+        _extraction_input: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         self.paths.append(source_path)
         assert source_path.exists()
         if self.error:
@@ -59,13 +59,13 @@ class FakePipeline:
 
 class InputAwarePipeline:
     def __init__(self):
-        self.received_input: Optional[Dict[str, Any]] = None
+        self.received_input: dict[str, Any] | None = None
 
     def extract(
         self,
         _source_path: Path,
-        extraction_input: Dict[str, Any],
-    ) -> Dict[str, Any]:
+        extraction_input: dict[str, Any],
+    ) -> dict[str, Any]:
         self.received_input = extraction_input
         return {
             "finalStatus": "NEEDS_REVIEW",

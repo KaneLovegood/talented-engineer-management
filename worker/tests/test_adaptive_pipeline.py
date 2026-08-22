@@ -1,11 +1,9 @@
 """Unit tests for Adaptive OCR Engine and Selector."""
 
 import numpy as np
-import pytest
 
-from src.ocr.pipeline.adaptive_selector import AdaptivePreprocessor
-from src.ocr.pipeline.ocr_pipeline import AdaptiveOcrEngine
-from src.ocr.analyzer.image_analyzer import QualityReport
+from src.image.analyzer import QualityReport
+from src.image.preprocessor import AdaptiveOcrEngine, AdaptivePreprocessor
 
 
 def test_adaptive_preprocessor_execution():

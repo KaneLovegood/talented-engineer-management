@@ -1,14 +1,13 @@
+import sys
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Dict, List
-import sys
+from typing import Any
 
 import pytest
 
 from src.parsers.paddleocr_parser import PaddleOcrParser
 from src.worker import CatalogExtractionPipeline
-
 
 IELTS_TEXT = """INTERNATIONAL ENGLISH LANGUAGE TESTING SYSTEM
 Test Report Form
@@ -122,7 +121,7 @@ class FakeNativeParser:
         self.text = text
         self.paths: list[str] = []
 
-    def extract_layout(self, file_path: str) -> List[Dict[str, Any]]:
+    def extract_layout(self, file_path: str) -> list[dict[str, Any]]:
         self.paths.append(file_path)
         return [{"page": 1, "text": self.text, "width": 600, "height": 800, "words": []}]
 
@@ -139,7 +138,7 @@ class FakeOcrParser:
         self.average_confidence = average_confidence
         self.paths: list[Path] = []
 
-    def extract_layout(self, source_path: Path) -> List[Dict[str, Any]]:
+    def extract_layout(self, source_path: Path) -> list[dict[str, Any]]:
         self.paths.append(source_path)
         if self.error:
             raise self.error
@@ -150,11 +149,11 @@ class FakeOcrParser:
 
 
 class FakePagesParser:
-    def __init__(self, pages: List[Dict[str, Any]]):
+    def __init__(self, pages: list[dict[str, Any]]):
         self.pages = pages
         self.paths: list[Any] = []
 
-    def extract_layout(self, source_path: Any) -> List[Dict[str, Any]]:
+    def extract_layout(self, source_path: Any) -> list[dict[str, Any]]:
         self.paths.append(source_path)
         return deepcopy(self.pages)
 
@@ -171,9 +170,12 @@ def test_pipeline_uses_ocr_when_the_native_text_layer_is_empty(tmp_path: Path):
 
     assert ocr.paths == [source]
     assert result["classificationResult"] == "MATCH"
-    assert next(field for field in result["fields"] if field["key"] == "numeric_value")[
-        "extractedValue"
-    ] == 7.5
+    assert (
+        next(field for field in result["fields"] if field["key"] == "numeric_value")[
+            "extractedValue"
+        ]
+        == 7.5
+    )
     assert all(
         provenance["method"] == "OCR"
         for field in result["fields"]
@@ -189,7 +191,7 @@ def test_pipeline_uses_ocr_when_the_native_text_layer_is_empty(tmp_path: Path):
                 "text": IELTS_TEXT,
                 "truncated": False,
             }
-        ]
+        ],
     }
 
 
@@ -212,9 +214,9 @@ def test_pipeline_replaces_only_low_quality_pages_with_ocr(tmp_path: Path):
     source = tmp_path / "hybrid.pdf"
     source.write_bytes(b"%PDF-1.7")
     extraction_input = deepcopy(IELTS_EXTRACTION_INPUT)
-    extraction_input["catalog"]["definitions"][0]["fields"] = extraction_input[
-        "catalog"
-    ]["definitions"][0]["fields"][:2]
+    extraction_input["catalog"]["definitions"][0]["fields"] = extraction_input["catalog"][
+        "definitions"
+    ][0]["fields"][:2]
     native = FakePagesParser(
         [
             {
@@ -279,8 +281,8 @@ def test_pipeline_replaces_only_low_quality_pages_with_ocr(tmp_path: Path):
                 "page": 2,
                 "text": "Overall Band Score: 7.5",
                 "truncated": False,
-            }
-        ]
+            },
+        ],
     }
 
 
@@ -308,9 +310,9 @@ def test_pipeline_requires_review_when_identity_evidence_is_not_verified(
     extraction_input["catalog"]["definitions"][0]["identityPolicy"] = {
         "requiredEvidence": [{"type": "NAME", "match": "NORMALIZED"}]
     }
-    extraction_input["catalog"]["definitions"][0]["verificationPolicy"][
-        "identityMatch"
-    ] = "REQUIRED"
+    extraction_input["catalog"]["definitions"][0]["verificationPolicy"]["identityMatch"] = (
+        "REQUIRED"
+    )
 
     result = CatalogExtractionPipeline(
         native_parser=FakeNativeParser(IELTS_TEXT),
@@ -439,9 +441,9 @@ def test_paddleocr_parser_preserves_scores_and_normalized_real_boxes():
                 }
             ]
 
-    pages = PaddleOcrParser(
-        predictor=FakePredictor(), min_line_confidence=0.6
-    ).extract_layout(Path("evidence.jpg"))
+    pages = PaddleOcrParser(predictor=FakePredictor(), min_line_confidence=0.6).extract_layout(
+        Path("evidence.jpg")
+    )
 
     assert pages[0]["text"] == "Candidate Name"
     assert pages[0]["averageConfidence"] == 0.68
@@ -467,7 +469,7 @@ def test_paddleocr_parser_rejects_an_invalid_line_confidence_threshold():
 
 
 def test_paddleocr_parser_disables_mkldnn_by_default(monkeypatch):
-    received_options: Dict[str, Any] = {}
+    received_options: dict[str, Any] = {}
 
     class FakePaddleOcr:
         def __init__(self, **options: Any):

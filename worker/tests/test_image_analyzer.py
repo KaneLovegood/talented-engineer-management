@@ -1,14 +1,15 @@
 """Unit tests for Image Quality Analyzer modules."""
 
-import numpy as np
 import cv2
-import pytest
+import numpy as np
 
-from src.ocr.analyzer.blur_detector import compute_blur_score, is_blurry
-from src.ocr.analyzer.contrast_analyzer import analyze_contrast_and_brightness
-from src.ocr.analyzer.skew_detector import detect_skew_angle
-from src.ocr.analyzer.perspective_detector import detect_document_corners
-from src.ocr.analyzer.image_analyzer import ImageQualityAnalyzer
+from src.image.analyzer import (
+    ImageQualityAnalyzer,
+    analyze_contrast_and_brightness,
+    compute_blur_score,
+    detect_skew_angle,
+    is_blurry,
+)
 
 
 def test_blur_detector():
@@ -45,7 +46,15 @@ def test_contrast_analyzer():
 def test_skew_detector_flat():
     # Horizontal flat image
     img = np.ones((200, 400, 3), dtype=np.uint8) * 255
-    cv2.putText(img, "TEST HORIZONTAL LINE", (20, 100), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 0), 2)
+    cv2.putText(
+        img,
+        "TEST HORIZONTAL LINE",
+        (20, 100),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        1,
+        (0, 0, 0),
+        2,
+    )
     angle = detect_skew_angle(img)
     assert abs(angle) < 1.0
 
@@ -55,7 +64,15 @@ def test_image_quality_analyzer_recommendation():
 
     # Normal clean image
     clean_img = np.ones((800, 600, 3), dtype=np.uint8) * 255
-    cv2.putText(clean_img, "CLEAN DOCUMENT", (50, 100), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 0), 2)
+    cv2.putText(
+        clean_img,
+        "CLEAN DOCUMENT",
+        (50, 100),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        1,
+        (0, 0, 0),
+        2,
+    )
 
     report = analyzer.analyze(clean_img)
     assert report.width == 600

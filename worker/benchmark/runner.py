@@ -6,12 +6,12 @@ import argparse
 import json
 import time
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
-from benchmark.metrics import calculate_cer, calculate_wer, evaluate_batch
+from benchmark.metrics import evaluate_batch
 
 
-def run_benchmark(dataset_file: Path, output_file: Path | None = None) -> Dict[str, Any]:
+def run_benchmark(dataset_file: Path, output_file: Path | None = None) -> dict[str, Any]:
     """
     Run evaluation on a JSON dataset file containing list of samples:
     [
@@ -22,15 +22,16 @@ def run_benchmark(dataset_file: Path, output_file: Path | None = None) -> Dict[s
     if not dataset_file.exists():
         raise FileNotFoundError(f"Dataset file not found: {dataset_file}")
 
-    with open(dataset_file, "r", encoding="utf-8") as f:
+    with open(dataset_file, encoding="utf-8") as f:
         dataset = json.load(f)
 
     # Initialize parser
     from src.parsers.paddleocr_parser import PaddleOcrParser
+
     parser = PaddleOcrParser()
 
-    category_results: Dict[str, List[tuple[str, str, float]]] = {}
-    all_results: List[tuple[str, str, float]] = []
+    category_results: dict[str, list[tuple[str, str, float]]] = {}
+    all_results: list[tuple[str, str, float]] = []
 
     for item in dataset:
         img_path = Path(item["image"])
@@ -74,7 +75,9 @@ def run_benchmark(dataset_file: Path, output_file: Path | None = None) -> Dict[s
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="OCR Benchmark Runner")
-    parser.add_argument("--dataset", type=Path, required=True, help="Path to benchmark JSON dataset")
+    parser.add_argument(
+        "--dataset", type=Path, required=True, help="Path to benchmark JSON dataset"
+    )
     parser.add_argument("--output", type=Path, default=None, help="Output JSON path")
     args = parser.parse_args()
 

@@ -1,7 +1,7 @@
 import json
-from typing import Any, Dict, Optional
+from typing import Any
 
-from src.rabbitmq_runner import (
+from src.adapters.rabbitmq import (
     ACHIEVEMENT_EXCHANGE,
     EXTRACTION_COMPLETED_ROUTING_KEY,
     EXTRACTION_FAILED_ROUTING_KEY,
@@ -15,7 +15,7 @@ from src.rabbitmq_runner import (
 class FakeHttp:
     backend_url = "http://localhost:3000/api"
 
-    def acquire_job(self, job_id: Optional[str] = None):
+    def acquire_job(self, job_id: str | None = None):
         return {"id": job_id, "leaseToken": "lease-1"}
 
     def fetch_source(self, job_id: str, lease_token: str) -> bytes:
@@ -27,7 +27,7 @@ class FakeHttp:
 
 class FakeChannel:
     def __init__(self):
-        self.published: list[Dict[str, Any]] = []
+        self.published: list[dict[str, Any]] = []
 
     def basic_publish(self, **kwargs):
         self.published.append(kwargs)
@@ -88,7 +88,9 @@ def test_topology_routes_only_terminal_results_to_the_result_queue():
     runner._configure_topology(channel)  # type: ignore[arg-type]
 
     assert channel.exchange == (ACHIEVEMENT_EXCHANGE, "topic", True)
-    result_bindings = {binding for binding in channel.bindings if binding[0] == EXTRACTION_RESULT_QUEUE}
+    result_bindings = {
+        binding for binding in channel.bindings if binding[0] == EXTRACTION_RESULT_QUEUE
+    }
     assert result_bindings == {
         (EXTRACTION_RESULT_QUEUE, EXTRACTION_COMPLETED_ROUTING_KEY),
         (EXTRACTION_RESULT_QUEUE, EXTRACTION_FAILED_ROUTING_KEY),

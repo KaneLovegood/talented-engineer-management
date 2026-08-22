@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import unicodedata
-from typing import Dict, List, Sequence, Tuple
+from collections.abc import Sequence
 
 
 def _normalize_text(text: str) -> str:
@@ -32,9 +32,9 @@ def levenshtein_distance(s1: Sequence[str] | str, s2: Sequence[str] | str) -> in
         for j in range(1, n + 1):
             cost = 0 if s1[i - 1] == s2[j - 1] else 1
             current_row[j] = min(
-                previous_row[j] + 1,        # deletion
-                current_row[j - 1] + 1,     # insertion
-                previous_row[j - 1] + cost  # substitution
+                previous_row[j] + 1,  # deletion
+                current_row[j - 1] + 1,  # insertion
+                previous_row[j - 1] + cost,  # substitution
             )
         previous_row[:] = current_row[:]
 
@@ -75,8 +75,8 @@ def calculate_wer(reference: str, hypothesis: str, normalize: bool = True) -> fl
 
 
 def evaluate_batch(
-    samples: List[Tuple[str, str, float]]  # (reference, hypothesis, latency_ms)
-) -> Dict[str, float]:
+    samples: list[tuple[str, str, float]],  # (reference, hypothesis, latency_ms)
+) -> dict[str, float]:
     """Evaluate batch of OCR predictions against ground truth references."""
     if not samples:
         return {

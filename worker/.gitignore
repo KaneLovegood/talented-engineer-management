@@ -1,0 +1,14 @@
+# Pytest & Cache
+__pycache__/
+*.py[cod]
+.venv/
+pytest_tmp/
+.pytest_cache/
+
+# Worker Processing Outputs
+output/
+extracted_crops/
+extracted_texts/
+preprocessed_images/
+benchmark_reports/
+*.log
