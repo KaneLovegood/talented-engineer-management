@@ -28,3 +28,14 @@ export async function getPrograms(): Promise<ProgramSummary[]> {
 export async function createProgram(input: CreateProgramInput): Promise<CreatedProgram> {
   return (await apiClient.post<CreatedProgram>('/programs', input)).data;
 }
+
+export async function updateProgramStatus(
+  id: string,
+  status: 'DRAFT' | 'ACTIVE' | 'INACTIVE',
+): Promise<void> {
+  await apiClient.patch(`/programs/${id}/status`, { status });
+}
+
+export async function deleteProgram(id: string): Promise<void> {
+  await apiClient.delete(`/programs/${id}`);
+}

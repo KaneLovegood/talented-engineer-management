@@ -58,7 +58,7 @@ export class ScoringRuleSetEntity {
   @Prop({ default: false, index: true, required: true, type: Boolean })
   isSystemTemplate!: boolean;
 
-  @Prop({ default: null, index: true, trim: true, type: String, uppercase: true })
+  @Prop({ default: null, trim: true, type: String, uppercase: true })
   templateCode!: string | null;
 
   @Prop({

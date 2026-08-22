@@ -1,6 +1,11 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { ApplicationEntity, ApplicationSchema } from '../achievements/schemas/application.schema';
+import {
+  EvaluationCycleEntity,
+  EvaluationCycleSchema,
+} from '../achievements/schemas/evaluation-cycle.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import {
   ScoringRuleSetVersionEntity,
@@ -28,6 +33,8 @@ import { ProgramEntity, ProgramSchema } from './schemas/program.schema';
       { name: ProgramVersionEntity.name, schema: ProgramVersionSchema },
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
+      { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
+      { name: ApplicationEntity.name, schema: ApplicationSchema },
     ]),
   ],
   controllers: [ProgramsController],
