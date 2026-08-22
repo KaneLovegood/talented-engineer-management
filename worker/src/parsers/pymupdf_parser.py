@@ -15,7 +15,7 @@ class PyMuPDFParser:
         pages_layout = []
         
         try:
-            import fitz  # PyMuPDF
+            import pymupdf as fitz  # PyMuPDF
             doc = fitz.open(file_path)
             for page_idx, page in enumerate(doc):
                 width = page.rect.width
@@ -45,11 +45,11 @@ class PyMuPDFParser:
             return pages_layout
         except Exception:
             # Plain text or fallback mode for text files
-            if os.path.exists(file_path):
+            if os.path.isfile(file_path):
                 with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                     content = f.read()
             else:
-                content = str(file_path)
+                content = ""
                 
             return [{
                 "page": 1,

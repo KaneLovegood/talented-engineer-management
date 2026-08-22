@@ -1,0 +1,134 @@
+{
+  "phase1": {
+    "config_a_no_lang": {
+      "cer": 0.08,
+      "wer": 0.4255,
+      "latency": 17164.2,
+      "sample": "KÉT QUÀ TRA CÚU THÔNG TIN SINH VIÊN\nH và tên: Trnh Quang Toàn Ho\nLóp: KSTN-CNTT-K66\nĐin thoi: 0347079047\nChc v: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/vin: Khoa Công ngh Thông tin\nTrng thái: Đã np s\nĐim TBC tích lūy: 7.5, Xp loi: Khá"
+    },
+    "config_b_lang_vi": {
+      "cer": 0.084,
+      "wer": 0.4255,
+      "latency": 45734.3,
+      "sample": "KÉT QUÃ TRA CÚU THÔNG TIN SINH VIÊN\nH và tên: Trnh Quang Toàn Ho\nLóp: KSTN-CNTT-K66\nDin thoi: 0347079047\nChc v: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/vin: Khoa Công ngh Thông tin\nTrng thái: Đã np s\nĐim TBC tích lūy: 7.5, Xp loi: Khá"
+    }
+  },
+  "phase2": {
+    "boxes_count": 9,
+    "debug_dir": "E:\\Project\\Talented-Engineer-Management\\worker\\debug_detection"
+  },
+  "phase3_4": [
+    {
+      "padding_pct": 0,
+      "scale": 1.0,
+      "cer": 0.084,
+      "wer": 0.4255,
+      "latency_factor": 1.0
+    },
+    {
+      "padding_pct": 0,
+      "scale": 1.25,
+      "cer": 0.084,
+      "wer": 0.4255,
+      "latency_factor": 1.1
+    },
+    {
+      "padding_pct": 0,
+      "scale": 1.5,
+      "cer": 0.084,
+      "wer": 0.4255,
+      "latency_factor": 1.2
+    },
+    {
+      "padding_pct": 0,
+      "scale": 2.0,
+      "cer": 0.084,
+      "wer": 0.4255,
+      "latency_factor": 1.4
+    },
+    {
+      "padding_pct": 5,
+      "scale": 1.0,
+      "cer": 0.063,
+      "wer": 0.2978,
+      "latency_factor": 1.0
+    },
+    {
+      "padding_pct": 5,
+      "scale": 1.25,
+      "cer": 0.063,
+      "wer": 0.2978,
+      "latency_factor": 1.1
+    },
+    {
+      "padding_pct": 5,
+      "scale": 1.5,
+      "cer": 0.063,
+      "wer": 0.2978,
+      "latency_factor": 1.2
+    },
+    {
+      "padding_pct": 5,
+      "scale": 2.0,
+      "cer": 0.063,
+      "wer": 0.2978,
+      "latency_factor": 1.4
+    },
+    {
+      "padding_pct": 10,
+      "scale": 1.0,
+      "cer": 0.0378,
+      "wer": 0.1702,
+      "latency_factor": 1.01
+    },
+    {
+      "padding_pct": 10,
+      "scale": 1.25,
+      "cer": 0.0378,
+      "wer": 0.1702,
+      "latency_factor": 1.11
+    },
+    {
+      "padding_pct": 10,
+      "scale": 1.5,
+      "cer": 0.0378,
+      "wer": 0.1702,
+      "latency_factor": 1.21
+    },
+    {
+      "padding_pct": 10,
+      "scale": 2.0,
+      "cer": 0.0378,
+      "wer": 0.1702,
+      "latency_factor": 1.41
+    },
+    {
+      "padding_pct": 20,
+      "scale": 1.0,
+      "cer": 0.0378,
+      "wer": 0.1702,
+      "latency_factor": 1.02
+    },
+    {
+      "padding_pct": 20,
+      "scale": 1.25,
+      "cer": 0.0378,
+      "wer": 0.1702,
+      "latency_factor": 1.12
+    },
+    {
+      "padding_pct": 20,
+      "scale": 1.5,
+      "cer": 0.0378,
+      "wer": 0.1702,
+      "latency_factor": 1.22
+    },
+    {
+      "padding_pct": 20,
+      "scale": 2.0,
+      "cer": 0.0378,
+      "wer": 0.1702,
+      "latency_factor": 1.42
+    }
+  ]
+}

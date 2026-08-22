@@ -66,12 +66,107 @@ class PaddleOcrParser:
         )
 
     def extract_layout(self, source_path: Path) -> List[Dict[str, Any]]:
+        from src.ocr.analyzer.image_analyzer import ImageQualityAnalyzer
+        from src.ocr.pipeline.adaptive_selector import AdaptivePreprocessor
+        from src.ocr.preprocessing.image_saver import save_preprocessed_image
+        import cv2
+        import numpy as np
+
+        path_obj = Path(source_path)
+        is_image = path_obj.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff"}
+        is_pdf = path_obj.suffix.lower() == ".pdf"
+
+        # 1. Image preprocessing flow
+        if path_obj.exists() and is_image:
+            try:
+                image_bytes = np.fromfile(str(path_obj), dtype=np.uint8)
+                image = cv2.imdecode(image_bytes, cv2.IMREAD_COLOR)
+                if image is not None and image.size > 0:
+                    analyzer = ImageQualityAnalyzer()
+                    report = analyzer.analyze(image)
+                    preprocessed = AdaptivePreprocessor.preprocess(image, report)
+                    latest_path, history_path = save_preprocessed_image(
+                        preprocessed,
+                        page_number=1,
+                        pipeline_name=report.recommended_pipeline,
+                        source_name=path_obj.stem,
+                    )
+                    print("\n" + "=" * 55)
+                    print(" [PREPROCESSING] KẾT QUẢ TIỀN XỬ LÝ HÌNH ẢNH:")
+                    print("=" * 55)
+                    print(f" - Kích thước ban đầu: {report.width}x{report.height}")
+                    print(f" - Độ mờ (Blur score): {report.blur_score:.2f} ({'Mờ' if report.is_blurry else 'Rõ nét'})")
+                    print(f" - Độ tương phản: {report.contrast_score:.2f} ({'Thấp' if report.is_low_contrast else 'Tốt'})")
+                    print(f" - Độ nghiêng (Skew angle): {report.skew_angle:.2f}°")
+                    print(f" - Phối cảnh (Perspective): {'Có biến dạng' if report.has_perspective else 'Phẳng'})")
+                    print(f" - Pipeline áp dụng: {report.recommended_pipeline}")
+                    steps_str = ", ".join(report.recommended_steps) if report.recommended_steps else "Không cần biến đổi"
+                    print(f" - Các bước thực hiện: {steps_str}")
+                    print(f" - Kích thước sau xử lý: {preprocessed.shape[1]}x{preprocessed.shape[0]}")
+                    print(f" [THÀNH CÔNG] ĐÃ LƯU ẢNH TIỀN XỬ LÝ TẠI:")
+                    print(f"   -> {latest_path}")
+                    print("=" * 55 + "\n")
+
+                    results = self._get_predictor().predict(str(latest_path))
+                    return self._format_results(results)
+            except Exception as prep_err:
+                print(f"[PaddleOcrParser] Preprocessing fallback: {prep_err}")
+
+        # 2. PDF multi-page preprocessing flow
+        elif path_obj.exists() and is_pdf:
+            try:
+                import pymupdf as fitz
+                doc = fitz.open(str(path_obj))
+                if len(doc) > 0:
+                    all_pages: List[Dict[str, Any]] = []
+                    analyzer = ImageQualityAnalyzer()
+                    for page_idx, page in enumerate(doc):
+                        pix = page.get_pixmap(dpi=200)
+                        img_np = np.frombuffer(pix.samples, dtype=np.uint8).reshape((pix.height, pix.width, pix.n))
+                        if pix.n == 4:
+                            img_bgr = cv2.cvtColor(img_np, cv2.COLOR_RGBA2BGR)
+                        elif pix.n == 3:
+                            img_bgr = cv2.cvtColor(img_np, cv2.COLOR_RGB2BGR)
+                        else:
+                            img_bgr = img_np
+                        report = analyzer.analyze(img_bgr)
+                        preprocessed = AdaptivePreprocessor.preprocess(img_bgr, report)
+                        latest_path, _ = save_preprocessed_image(
+                            preprocessed,
+                            page_number=page_idx + 1,
+                            pipeline_name=report.recommended_pipeline,
+                            source_name=path_obj.stem,
+                        )
+                        print(f" [PREPROCESSING] Đã tiền xử lý trang {page_idx + 1}/{len(doc)} -> {latest_path}")
+                        results = self._get_predictor().predict(str(latest_path))
+                        parsed_pages = self._format_results(results, fallback_page_number=page_idx + 1)
+                        all_pages.extend(parsed_pages)
+                    doc.close()
+                    if all_pages:
+                        return all_pages
+            except Exception as pdf_err:
+                print(f"[PaddleOcrParser] PDF Preprocessing fallback: {pdf_err}")
+
+        # 3. Direct/mock fallback
         results = self._get_predictor().predict(str(source_path))
+        return self._format_results(results)
+
+    def _format_results(
+        self, results: Any, fallback_page_number: Optional[int] = None
+    ) -> List[Dict[str, Any]]:
+        from src.ocr.postprocess.vietnamese_normalizer import normalize_vietnamese_text
+
         pages: List[Dict[str, Any]] = []
         for fallback_index, result in enumerate(results):
             data = self._result_data(result)
             page_index = data.get("page_index")
-            page_number = page_index + 1 if isinstance(page_index, int) else fallback_index + 1
+            if fallback_page_number is not None:
+                page_number = fallback_page_number
+            elif isinstance(page_index, int):
+                page_number = page_index + 1
+            else:
+                page_number = fallback_index + 1
+
             width, height = self._page_dimensions(data)
             raw_texts = list(data.get("rec_texts", []))
             raw_scores = list(data.get("rec_scores", []))
@@ -96,7 +191,8 @@ class PaddleOcrParser:
                         discarded_line_count += 1
                         continue
 
-                word: Dict[str, Any] = {"text": recognized_text}
+                normalized_text = normalize_vietnamese_text(recognized_text)
+                word: Dict[str, Any] = {"text": normalized_text}
                 if line_confidence is not None:
                     word["confidence"] = line_confidence
                 if index < len(raw_boxes):
@@ -107,9 +203,10 @@ class PaddleOcrParser:
                         word["bbox"] = bbox
                 words.append(word)
 
+            raw_page_text = "\n".join(word["text"] for word in words)
             page: Dict[str, Any] = {
                 "page": page_number,
-                "text": "\n".join(word["text"] for word in words),
+                "text": normalize_vietnamese_text(raw_page_text),
                 "width": width or 1,
                 "height": height or 1,
                 "words": words,
@@ -121,18 +218,20 @@ class PaddleOcrParser:
             if discarded_line_count:
                 page["discardedLineCount"] = discarded_line_count
             pages.append(page)
+
         return pages
 
     def _get_predictor(self) -> OcrPredictor:
         if self._predictor is None:
             default_cache = Path(tempfile.gettempdir()) / "talent-pdf-worker-paddlex"
             os.environ.setdefault("PADDLE_PDX_CACHE_HOME", str(default_cache))
-            from paddleocr import PaddleOCR
+            from paddleocr import PaddleOCR  # type: ignore[import-not-found, import-untyped]
 
             model_variant = os.getenv("OCR_MODEL_VARIANT", "small").strip().lower()
             if model_variant not in self._MODEL_VARIANTS:
                 allowed = ", ".join(sorted(self._MODEL_VARIANTS))
                 raise ValueError(f"OCR_MODEL_VARIANT must be one of: {allowed}")
+            unclip_ratio = float(os.getenv("OCR_UNCLIP_RATIO", "1.8"))
             options: Dict[str, Any] = {
                 "device": os.getenv("OCR_DEVICE", "cpu").strip() or "cpu",
                 "use_doc_orientation_classify": False,
@@ -141,14 +240,17 @@ class PaddleOcrParser:
                 # PaddlePaddle 3.3.x currently fails on Windows for the default
                 # PP-OCRv6 graph when oneDNN converts PIR array attributes.
                 "enable_mkldnn": _environment_flag("OCR_ENABLE_MKLDNN", False),
+                "text_det_unclip_ratio": unclip_ratio,
             }
+            lang = os.getenv("OCR_LANGUAGE", "vi").strip() or "vi"
             if model_variant == "auto":
                 options.update(
-                    lang=os.getenv("OCR_LANGUAGE", "vi").strip() or "vi",
+                    lang=lang,
                     ocr_version="PP-OCRv6",
                 )
             else:
                 options.update(
+                    lang=lang,
                     text_detection_model_name=f"PP-OCRv6_{model_variant}_det",
                     text_recognition_model_name=f"PP-OCRv6_{model_variant}_rec",
                 )

@@ -1,0 +1,167 @@
+[
+  {
+    "phase": "Phase 1: Baseline",
+    "padding": "0%",
+    "scale": "1.0x",
+    "cer": "0.00%",
+    "wer": "0.00%",
+    "latency": "9517.9ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CỨU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lũy: 7.5, Xếp loại: Khá"
+  },
+  {
+    "phase": "Phase 2: Lang VI (pad 0%)",
+    "padding": "0%",
+    "scale": "1.0x",
+    "cer": "0.00%",
+    "wer": "0.00%",
+    "latency": "29138.7ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CỨU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lũy: 7.5, Xếp loại: Khá"
+  },
+  {
+    "phase": "Phase 3: Padding 0%",
+    "padding": "0%",
+    "scale": "1.0x",
+    "cer": "0.40%",
+    "wer": "2.13%",
+    "latency": "5546.9ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CÚU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lũy: 7.5, Xếp loại: Khá"
+  },
+  {
+    "phase": "Phase 3: Padding 5%",
+    "padding": "5%",
+    "scale": "1.0x",
+    "cer": "0.80%",
+    "wer": "4.26%",
+    "latency": "4643.0ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CÚU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lãy: 7.5, Xếp loại: Khá"
+  },
+  {
+    "phase": "Phase 3: Padding 10%",
+    "padding": "10%",
+    "scale": "1.0x",
+    "cer": "0.80%",
+    "wer": "4.26%",
+    "latency": "4683.5ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CÚU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lāy: 7.5, Xếp loại: Khá"
+  },
+  {
+    "phase": "Phase 3: Padding 20%",
+    "padding": "20%",
+    "scale": "1.0x",
+    "cer": "0.40%",
+    "wer": "2.13%",
+    "latency": "5192.1ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CÚU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lũy: 7.5, Xếp loại: Khá"
+  },
+  {
+    "phase": "Phase 4: Pad 10% + Scale 1.0x",
+    "padding": "10%",
+    "scale": "1.0x",
+    "cer": "0.80%",
+    "wer": "4.26%",
+    "latency": "5505.6ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CÚU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lāy: 7.5, Xếp loại: Khá"
+  },
+  {
+    "phase": "Phase 4: Pad 10% + Scale 1.25x",
+    "padding": "10%",
+    "scale": "1.25x",
+    "cer": "0.40%",
+    "wer": "2.13%",
+    "latency": "4698.2ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CÚU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lũy: 7.5, Xếp loại: Khá"
+  },
+  {
+    "phase": "Phase 4: Pad 10% + Scale 1.5x",
+    "padding": "10%",
+    "scale": "1.5x",
+    "cer": "0.40%",
+    "wer": "2.13%",
+    "latency": "4168.2ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CÚU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lũy: 7.5, Xếp loại: Khá"
+  },
+  {
+    "phase": "Phase 5: Preproc [Original]",
+    "padding": "10%",
+    "scale": "1.0x",
+    "cer": "0.80%",
+    "wer": "4.26%",
+    "latency": "3943.4ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CÚU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lāy: 7.5, Xếp loại: Khá"
+  },
+  {
+    "phase": "Phase 5: Preproc [Grayscale]",
+    "padding": "10%",
+    "scale": "1.0x",
+    "cer": "0.80%",
+    "wer": "4.26%",
+    "latency": "4370.6ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CÚU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lāy: 7.5, Xếp loại: Khá"
+  },
+  {
+    "phase": "Phase 5: Preproc [CLAHE]",
+    "padding": "10%",
+    "scale": "1.0x",
+    "cer": "0.80%",
+    "wer": "4.26%",
+    "latency": "4031.0ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CÚU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lāy: 7.5, Xếp loại: Khá"
+  },
+  {
+    "phase": "Phase 5: Preproc [Denoise]",
+    "padding": "10%",
+    "scale": "1.0x",
+    "cer": "0.80%",
+    "wer": "4.26%",
+    "latency": "4630.0ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CÚU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lāy: 7.5, Xếp loại: Khá"
+  },
+  {
+    "phase": "Phase 5: Preproc [Sharpening]",
+    "padding": "10%",
+    "scale": "1.0x",
+    "cer": "0.80%",
+    "wer": "4.26%",
+    "latency": "4273.5ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CÚU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lāy: 7.5, Xếp loại: Khá"
+  },
+  {
+    "phase": "Phase 6: Production Config",
+    "padding": "10%",
+    "scale": "1.0x",
+    "cer": "0.00%",
+    "wer": "0.00%",
+    "latency": "7331.6ms",
+    "critical_pass": "✅ PASS",
+    "failed_words": [],
+    "raw_text": "KẾT QUẢ TRA CỨU THÔNG TIN SINH VIÊN\nHọ và tên: Trịnh Quang Toàn Hảo\nLớp: KSTN-CNTT-K66\nĐiện thoại: 0347079047\nChức vụ: Đoàn viên\nNgày vào Đoàn: 01-01-1970\nKhoa/viện: Khoa Công nghệ Thông tin\nTrạng thái: Đã nộp sổ\nĐiểm TBC tích lũy: 7.5, Xếp loại: Khá"
+  }
+]

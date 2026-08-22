@@ -216,3 +216,23 @@ def test_worker_preserves_the_source_format_for_the_parser(
     worker.run_once()
 
     assert pipeline.paths[0].suffix == expected_suffix
+
+
+def test_worker_process_direct_invokes_pipeline(tmp_path: Path):
+    test_file = tmp_path / "sample.png"
+    test_file.write_bytes(b"\x89PNG\r\n\x1a\n")
+
+    pipeline = FakePipeline()
+    worker = ExtractionWorker(pipeline=pipeline)
+
+    result = worker.process_direct(test_file, {"custom": "input"})
+    assert result["finalStatus"] == "COMPLETED"
+    assert len(pipeline.paths) == 1
+    assert pipeline.paths[0] == test_file
+
+
+def test_run_direct_extraction_missing_file_raises():
+    from src.worker import run_direct_extraction
+
+    with pytest.raises(FileNotFoundError):
+        run_direct_extraction("non_existent_file_xyz.png")

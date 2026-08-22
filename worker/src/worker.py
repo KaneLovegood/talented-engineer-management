@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -129,6 +130,28 @@ class RequestsBackendGateway:
         response.raise_for_status()
 
 
+def _dump_extracted_text(full_text: str, source_hint: str = "") -> None:
+    try:
+        output_dir = Path(__file__).resolve().parents[1] / "extracted_texts"
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        latest_file = output_dir / "latest_extracted_text.txt"
+        latest_file.write_text(full_text, encoding="utf-8")
+
+        timestamp = time.strftime("%Y%m%d_%H%M%S")
+        history_file = output_dir / f"extracted_{timestamp}.txt"
+        history_file.write_text(full_text, encoding="utf-8")
+
+        print("\n" + "=" * 50)
+        print(" [WORKER OCR OUTPUT] NỘI DUNG ĐỌC ĐƯỢC:")
+        print("=" * 50)
+        print(full_text if full_text.strip() else "[RỖNG / KHÔNG TÌM THẤY TEXT]")
+        print("=" * 50)
+        print(f" [INFO] Đã lưu nội dung vào: {latest_file}\n")
+    except Exception as error:
+        print(f"[Worker] Không thể ghi debug txt file: {error}")
+
+
 class CatalogExtractionPipeline:
     """Extract a document using the immutable catalog supplied with the job."""
 
@@ -162,6 +185,7 @@ class CatalogExtractionPipeline:
         parsed_document = self.document_parser.parse(source_path)
         pages_layout = parsed_document.pages_layout
         full_text = parsed_document.full_text
+        _dump_extracted_text(full_text, str(source_path))
         warnings = list(parsed_document.warnings)
         ocr_output = self._build_ocr_output(parsed_document.ocr_pages_layout)
 
@@ -485,6 +509,13 @@ class ExtractionWorker:
             if temp_path:
                 temp_path.unlink(missing_ok=True)
 
+    def process_direct(
+        self,
+        source_path: Path | str,
+        extraction_input: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        return self.pipeline.extract(Path(source_path), extraction_input or {})
+
     def run_once(self) -> bool:
         job = self.backend.acquire_job()
         if not job:
@@ -508,27 +539,215 @@ class ExtractionWorker:
         return ".bin"
 
 
-if __name__ == "__main__":
-    try:
-        rabbitmq_url = os.getenv("RABBITMQ_URL", "").strip()
-        if rabbitmq_url:
-            from src.rabbitmq_runner import RabbitMqWorkerRunner
+def _run_single_direct_extraction(
+    file_path: Path,
+    catalog_path: Optional[str | Path] = None,
+    output_path: Optional[str | Path] = None,
+    worker_id: str = "direct_worker",
+) -> Dict[str, Any]:
+    """Execute end-to-end document extraction on a single file."""
+    print("\n" + "=" * 60)
+    print(" [DIRECT WORKER] BẮT ĐẦU XỬ LÝ MINH CHỨNG TRỰC TIẾP")
+    print("=" * 60)
+    print(f" * Tệp nguồn:  {file_path.name}")
+    print(f" * Đường dẫn:  {file_path}")
+    print(f" * Dung lượng: {file_path.stat().st_size:,} bytes")
+    print("=" * 60)
 
-            try:
-                RabbitMqWorkerRunner(
-                    rabbitmq_url=rabbitmq_url,
-                    backend_url=os.getenv("BACKEND_URL", "http://localhost:3000"),
-                    worker_id=os.getenv("EXTRACTION_WORKER_ID", "python_worker_01"),
-                ).run_forever()
-            except Exception as error:
-                print(f"[Worker] RabbitMQ unavailable; switching to HTTP polling: {error}")
+    extraction_input: Dict[str, Any] = {}
+    if catalog_path:
+        cat_file = Path(catalog_path).resolve()
+        if cat_file.exists():
+            with open(cat_file, "r", encoding="utf-8") as f:
+                extraction_input = json.load(f)
+            print(f" * Đã nạp cấu hình Catalog từ: {cat_file}")
+        else:
+            print(f" [CẢNH BÁO] Không tìm thấy file Catalog: {cat_file}")
+
+    pipeline = CatalogExtractionPipeline()
+    result = pipeline.extract(file_path, extraction_input)
+
+    # In kết quả phân loại & bóc tách trường dữ liệu
+    print("\n" + "=" * 60)
+    print(" [DIRECT WORKER] KẾT QUẢ BÓC TÁCH & PHÂN LOẠI:")
+    print("=" * 60)
+    print(f" Trạng thái cuối:       {result.get('finalStatus')}")
+    print(f" Kết quả phân loại:     {result.get('classificationResult')}")
+    print(f" Định nghĩa khớp:       {result.get('selectedDefinitionId') or '[Không có]'}")
+    print(f" Loại thành tích:       {result.get('selectedAchievementTypeId') or '[Chung / Generic]'}")
+    overall_conf = result.get("overallConfidence")
+    conf_label = f"{overall_conf:.2%}" if isinstance(overall_conf, (int, float)) else "N/A"
+    print(f" Độ tin cậy tổng thể:   {conf_label}")
+    print("-" * 60)
+    print(" CÁC TRƯỜNG DỮ LIỆU ĐÃ TRÍCH XUẤT:")
+    fields = result.get("fields", [])
+    if fields:
+        for idx, field in enumerate(fields, 1):
+            key = field.get("key", "unknown")
+            val = field.get("extractedValue")
+            conf = field.get("confidence")
+            conf_str = f"{conf:.2%}" if isinstance(conf, (int, float)) else "N/A"
+            req_mark = " (Bắt buộc)" if field.get("required") else ""
+            print(f"  {idx:2d}. {key:<22} : {str(val):<32} [Độ tin cậy: {conf_str}]{req_mark}")
+    else:
+        print("  [Không có trường dữ liệu nào được trích xuất]")
+
+    warnings = result.get("warnings", [])
+    if warnings:
+        print("-" * 60)
+        print(" CẢNH BÁO (WARNINGS):")
+        for w in warnings:
+            print(f"  ! {w}")
+
+    # Ghi kết quả JSON
+    output_dir = Path(__file__).resolve().parents[1] / "extracted_texts"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    resolved_output_path = (
+        Path(output_path)
+        if output_path
+        else output_dir / f"extraction_{file_path.stem}.json"
+    )
+    latest_output_path = output_dir / "latest_extraction_result.json"
+
+    with open(resolved_output_path, "w", encoding="utf-8") as f:
+        json.dump(result, f, ensure_ascii=False, indent=2)
+    with open(latest_output_path, "w", encoding="utf-8") as f:
+        json.dump(result, f, ensure_ascii=False, indent=2)
+
+    print("=" * 60)
+    print(f" [LƯU KẾT QUẢ JSON]: {resolved_output_path}")
+    print("=" * 60 + "\n")
+
+    return result
+
+
+def run_direct_extraction(
+    file_path: str | Path,
+    catalog_path: Optional[str | Path] = None,
+    output_path: Optional[str | Path] = None,
+    worker_id: str = "direct_worker",
+) -> Dict[str, Any] | list[Dict[str, Any]]:
+    """Execute end-to-end document extraction directly on a local file or directory."""
+    target_path = Path(file_path).resolve()
+    if not target_path.exists():
+        raise FileNotFoundError(f"Đường dẫn không tồn tại: {target_path}")
+
+    SUPPORTED_EXTS = {".pdf", ".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
+
+    if target_path.is_dir():
+        files = sorted(
+            [
+                p
+                for p in target_path.iterdir()
+                if p.is_file() and p.suffix.lower() in SUPPORTED_EXTS
+            ]
+        )
+        if not files:
+            raise FileNotFoundError(
+                f"Thư mục '{target_path}' không chứa tệp minh chứng hợp lệ nào ({', '.join(sorted(SUPPORTED_EXTS))})."
+            )
+        print("\n" + "=" * 60)
+        print(f" [DIRECT WORKER] PHÁT HIỆN THƯ MỤC: {target_path}")
+        print(f" * Tìm thấy {len(files)} tệp minh chứng hợp lệ:")
+        for idx, f in enumerate(files, 1):
+            print(f"   {idx}. {f.name}")
+        print("=" * 60)
+
+        results: list[Dict[str, Any]] = []
+        for idx, f in enumerate(files, 1):
+            print(f"\n>>> [{idx}/{len(files)}] ĐANG XỬ LÝ TỆP: {f.name}")
+            res = _run_single_direct_extraction(
+                file_path=f,
+                catalog_path=catalog_path,
+                output_path=None,
+                worker_id=worker_id,
+            )
+            results.append({"file": str(f), "result": res})
+        return results
+
+    return _run_single_direct_extraction(
+        file_path=target_path,
+        catalog_path=catalog_path,
+        output_path=output_path,
+        worker_id=worker_id,
+    )
+
+
+if __name__ == "__main__":
+    import argparse
+    import sys
+
+    # Set UTF-8 encoding for standard output
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8")
+
+    parser = argparse.ArgumentParser(
+        description="Talented Engineer Management OCR Extraction Worker"
+    )
+    parser.add_argument(
+        "file",
+        nargs="?",
+        default=None,
+        help="Đường dẫn tới tệp minh chứng (hình ảnh hoặc PDF) để xử lý trực tiếp",
+    )
+    parser.add_argument(
+        "-i",
+        "--input",
+        dest="input_file",
+        default=None,
+        help="Đường dẫn tới tệp minh chứng (tùy chọn)",
+    )
+    parser.add_argument(
+        "-c",
+        "--catalog",
+        dest="catalog_file",
+        default=None,
+        help="Đường dẫn tới tệp JSON Document Definitions Catalog (tùy chọn)",
+    )
+    parser.add_argument(
+        "-o",
+        "--output",
+        dest="output_file",
+        default=None,
+        help="Đường dẫn tệp JSON để lưu kết quả trích xuất",
+    )
+
+    args, unknown = parser.parse_known_args()
+    target_file = args.input_file or args.file
+
+    if target_file:
+        try:
+            run_direct_extraction(
+                file_path=target_file,
+                catalog_path=args.catalog_file,
+                output_path=args.output_file,
+            )
+        except Exception as err:
+            print(f"\n[LỖI TRÍCH XUẤT TRỰC TIẾP]: {err}")
+            sys.exit(1)
+    else:
+        try:
+            rabbitmq_url = os.getenv("RABBITMQ_URL", "").strip()
+            if rabbitmq_url:
+                from src.rabbitmq_runner import RabbitMqWorkerRunner
+
+                try:
+                    RabbitMqWorkerRunner(
+                        rabbitmq_url=rabbitmq_url,
+                        backend_url=os.getenv("BACKEND_URL", "http://localhost:3000"),
+                        worker_id=os.getenv("EXTRACTION_WORKER_ID", "python_worker_01"),
+                    ).run_forever()
+                except Exception as error:
+                    print(f"[Worker] RabbitMQ unavailable; switching to HTTP polling: {error}")
+                    worker = ExtractionWorker()
+                    poll_interval = float(os.getenv("EXTRACTION_POLL_INTERVAL_SECONDS", "2"))
+                    worker.run_forever(poll_interval)
+            else:
                 worker = ExtractionWorker()
                 poll_interval = float(os.getenv("EXTRACTION_POLL_INTERVAL_SECONDS", "2"))
+                print(f"Worker initialized. Polling {worker.backend_url} every {poll_interval:g}s.")
                 worker.run_forever(poll_interval)
-        else:
-            worker = ExtractionWorker()
-            poll_interval = float(os.getenv("EXTRACTION_POLL_INTERVAL_SECONDS", "2"))
-            print(f"Worker initialized. Polling {worker.backend_url} every {poll_interval:g}s.")
-            worker.run_forever(poll_interval)
-    except KeyboardInterrupt:
-        print("Worker stopped.")
+        except KeyboardInterrupt:
+            print("Worker stopped.")
