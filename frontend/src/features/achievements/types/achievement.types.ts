@@ -1,4 +1,5 @@
 export type AchievementStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
+export type AchievementSourceFlow = 'MANUAL' | 'AI_ASSISTED';
 
 export type AttributeFieldType = 'text' | 'number' | 'date' | 'select' | 'textarea';
 
@@ -29,6 +30,14 @@ export interface AchievementEvidence {
   verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED';
 }
 
+export interface AchievementAttachment {
+  id: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  duplicate?: boolean;
+}
+
 export interface StudentAchievement {
   id: string;
   achievementType: AchievementType;
@@ -40,6 +49,8 @@ export interface StudentAchievement {
   level: string | null;
   attributes: Record<string, unknown>;
   status: AchievementStatus;
+  sourceFlow: AchievementSourceFlow;
+  aiJobId: string | null;
   reviewerComment: string | null;
   evidence: AchievementEvidence[];
   locked: boolean;
@@ -91,4 +102,95 @@ export interface AchievementInput {
   textValue?: string;
   level?: string;
   attributes: Record<string, unknown>;
+}
+
+export interface SubmittedAchievementInput extends AchievementInput {
+  attachmentId: string;
+}
+
+export type AiExtractionJobStatus =
+  | 'QUEUED'
+  | 'PROCESSING'
+  | 'RETRY_SCHEDULED'
+  | 'COMPLETED'
+  | 'NEEDS_REVIEW'
+  | 'FAILED'
+  | 'CANCELLED';
+
+export type AiAchievementBatchStatus =
+  | 'PROCESSING'
+  | 'READY_FOR_REVIEW'
+  | 'PARTIAL_FAILED'
+  | 'PARTIALLY_CONFIRMED'
+  | 'COMPLETED'
+  | 'FAILED';
+
+export interface AiAchievementCandidate {
+  achievementTypeId: string;
+  title: string;
+  issuer: string;
+  issuedDate: string;
+  numericValue: number | null;
+  textValue: string;
+  level: string;
+  attributes: Record<string, unknown>;
+  lowConfidenceFields: string[];
+}
+
+export interface AiExtractionResult {
+  fields: Array<{
+    key: string;
+    extractedValue: unknown | null;
+    correctedValue?: unknown | null;
+    qualityScore: number;
+    confidenceLevel: 'HIGH' | 'MEDIUM' | 'LOW';
+  }>;
+  warnings: string[];
+  overallConfidence: number | null;
+  ocrOutput: {
+    pages: Array<{
+      page: number;
+      text: string;
+      averageConfidence: number | null;
+      discardedLineCount: number;
+      truncated: boolean;
+    }>;
+    truncated: boolean;
+  };
+  pipelineVersion: string;
+}
+
+export interface AiAchievementBatchItem {
+  id: string;
+  batchId: string;
+  status: AiExtractionJobStatus;
+  attemptCount: number;
+  error: {
+    code: string;
+    category: string;
+    retryable: boolean;
+    safeMessage: string;
+  } | null;
+  confirmedAchievementId: string | null;
+  selectedDefinitionId: string | null;
+  achievementTypeId?: string | null;
+  file: AchievementAttachment;
+  result: AiExtractionResult | null;
+  candidate: AiAchievementCandidate;
+}
+
+export interface AiAchievementBatch {
+  id: string;
+  status: AiAchievementBatchStatus;
+  progress: {
+    total: number;
+    queued: number;
+    processing: number;
+    ready: number;
+    failed: number;
+    confirmed: number;
+  };
+  items: AiAchievementBatchItem[];
+  createdAt: string;
+  updatedAt: string;
 }

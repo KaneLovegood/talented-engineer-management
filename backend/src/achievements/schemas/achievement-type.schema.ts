@@ -22,6 +22,9 @@ export class AchievementTypeEntity {
   @Prop({ default: '', trim: true })
   description!: string;
 
+  @Prop({ default: [], type: [String] })
+  classificationAliases!: string[];
+
   @Prop({ default: [], type: [Object] })
   attributesSchema!: AchievementAttributeField[];
 

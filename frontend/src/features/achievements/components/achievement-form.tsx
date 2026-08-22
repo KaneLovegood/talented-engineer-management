@@ -1,20 +1,21 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LoaderCircle, Save, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { FileCheck2, FileUp, LoaderCircle, Save, Send, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { type Resolver, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 
 import type {
+  AchievementAttachment,
   AchievementAttributeField,
   AchievementInput,
   AchievementType,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
-import { notifyApiError } from '@/lib/notification';
+import { notification, notifyApiError } from '@/lib/notification';
 
 interface AchievementFormValues {
   achievementTypeId: string;
@@ -91,15 +92,41 @@ function buildFormSchema(fields: AchievementAttributeField[]) {
 export function AchievementForm({
   achievement,
   achievementTypes,
+  directSubmission = false,
+  initialAttachment = null,
+  initialInput,
   onCancel,
   onSave,
+  onUploadAttachment,
 }: {
   achievement: StudentAchievement | null;
   achievementTypes: AchievementType[];
+  directSubmission?: boolean;
+  initialAttachment?: AchievementAttachment | null;
+  initialInput?: AchievementInput | null;
   onCancel: () => void;
-  onSave: (input: AchievementInput, id?: string) => Promise<void>;
+  onSave: (
+    input: AchievementInput,
+    id?: string,
+    evidence?: { attachmentId?: string },
+  ) => Promise<void>;
+  onUploadAttachment?: (
+    file: File,
+    onProgress: (percentage: number) => void,
+  ) => Promise<AchievementAttachment>;
 }) {
-  const selectedInitialType = achievement?.achievementType.id ?? achievementTypes[0]?.id ?? '';
+  const selectedInitialType =
+    achievement?.achievementType.id ??
+    initialInput?.achievementTypeId ??
+    achievementTypes[0]?.id ??
+    '';
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadedAttachment, setUploadedAttachment] = useState<AchievementAttachment | null>(
+    initialAttachment,
+  );
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [isUploading, setIsUploading] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
   const dynamicResolver: Resolver<AchievementFormValues> = (values, context, options) => {
     const type = achievementTypes.find((item) => item.id === values.achievementTypeId);
     const resolver = zodResolver(
@@ -108,22 +135,24 @@ export function AchievementForm({
     return resolver(values, context, options);
   };
   const {
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isValid },
     handleSubmit,
     register,
     reset,
     watch,
   } = useForm<AchievementFormValues>({
+    mode: 'onChange',
     resolver: dynamicResolver,
     defaultValues: {
       achievementTypeId: selectedInitialType,
-      title: achievement?.title ?? '',
-      issuer: achievement?.issuer ?? '',
-      issuedDate: achievement?.issuedDate.slice(0, 10) ?? '',
-      numericValue: achievement?.numericValue?.toString() ?? '',
-      textValue: achievement?.textValue ?? '',
-      level: achievement?.level ?? '',
-      attributes: achievement?.attributes ?? {},
+      title: achievement?.title ?? initialInput?.title ?? '',
+      issuer: achievement?.issuer ?? initialInput?.issuer ?? '',
+      issuedDate: achievement?.issuedDate.slice(0, 10) ?? initialInput?.issuedDate ?? '',
+      numericValue:
+        achievement?.numericValue?.toString() ?? initialInput?.numericValue?.toString() ?? '',
+      textValue: achievement?.textValue ?? initialInput?.textValue ?? '',
+      level: achievement?.level ?? initialInput?.level ?? '',
+      attributes: achievement?.attributes ?? initialInput?.attributes ?? {},
     },
   });
   const selectedTypeId = watch('achievementTypeId');
@@ -132,17 +161,60 @@ export function AchievementForm({
   useEffect(() => {
     reset({
       achievementTypeId: selectedInitialType,
-      title: achievement?.title ?? '',
-      issuer: achievement?.issuer ?? '',
-      issuedDate: achievement?.issuedDate.slice(0, 10) ?? '',
-      numericValue: achievement?.numericValue?.toString() ?? '',
-      textValue: achievement?.textValue ?? '',
-      level: achievement?.level ?? '',
-      attributes: achievement?.attributes ?? {},
+      title: achievement?.title ?? initialInput?.title ?? '',
+      issuer: achievement?.issuer ?? initialInput?.issuer ?? '',
+      issuedDate: achievement?.issuedDate.slice(0, 10) ?? initialInput?.issuedDate ?? '',
+      numericValue:
+        achievement?.numericValue?.toString() ?? initialInput?.numericValue?.toString() ?? '',
+      textValue: achievement?.textValue ?? initialInput?.textValue ?? '',
+      level: achievement?.level ?? initialInput?.level ?? '',
+      attributes: achievement?.attributes ?? initialInput?.attributes ?? {},
     });
-  }, [achievement, reset, selectedInitialType]);
+    setUploadedAttachment(initialAttachment);
+    setSelectedFile(null);
+    setUploadProgress(0);
+  }, [achievement, initialInput, reset, selectedInitialType]);
+
+  async function uploadSelectedFile(file: File) {
+    if (!onUploadAttachment) {
+      setFileError('Không thể tải tệp ở thời điểm này.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setSelectedFile(null);
+      setFileError('Tệp minh chứng không được vượt quá 10 MB.');
+      return;
+    }
+    setSelectedFile(file);
+    setFileError(null);
+    setUploadProgress(0);
+    setIsUploading(true);
+    try {
+      const attachment = await onUploadAttachment(file, setUploadProgress);
+      setUploadedAttachment(attachment);
+      setUploadProgress(100);
+      if (attachment.duplicate) {
+        notification.warning(
+          'Tệp này trùng với minh chứng bạn đã tải trước đó; hệ thống đã dùng lại tệp cũ.',
+          { id: 'duplicate-direct-achievement-attachment' },
+        );
+      }
+    } catch (error) {
+      setUploadedAttachment(null);
+      notifyApiError(error, {
+        fallback: 'Không thể tải tệp minh chứng. Vui lòng thử lại.',
+        id: 'upload-direct-achievement-attachment',
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  }
 
   async function submit(values: AchievementFormValues) {
+    if (directSubmission && !uploadedAttachment) {
+      setFileError('Vui lòng chọn tệp minh chứng.');
+      return;
+    }
     try {
       await onSave(
         {
@@ -156,6 +228,7 @@ export function AchievementForm({
           attributes: values.attributes,
         },
         achievement?.id,
+        directSubmission ? { attachmentId: uploadedAttachment?.id } : undefined,
       );
     } catch (error) {
       notifyApiError(error, {
@@ -175,10 +248,16 @@ export function AchievementForm({
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="font-[family-name:var(--font-hanken)] text-lg font-semibold">
-            {achievement ? 'Chỉnh sửa bản khai' : 'Khai báo thành tích'}
+            {achievement
+              ? 'Chỉnh sửa bản khai'
+              : directSubmission
+                ? 'Khai báo thành tích thủ công'
+                : 'Khai báo thành tích'}
           </h2>
           <p className="mt-1 text-[13px] text-[#434651]">
-            Các trường bổ sung thay đổi theo bộ tiêu chí được hệ thống cấu hình.
+            {directSubmission
+              ? 'Nhập thông tin, đính kèm minh chứng và nộp thẳng để xét duyệt.'
+              : 'Các trường bổ sung thay đổi theo bộ tiêu chí được hệ thống cấu hình.'}
           </p>
         </div>
         <button
@@ -205,6 +284,49 @@ export function AchievementForm({
             <span className="mt-1 block text-xs text-[#747782]">{activeType.description}</span>
           )}
         </label>
+        {directSubmission && (
+          <div className="sm:col-span-2">
+            <span className={labelClassName}>TỆP MINH CHỨNG *</span>
+            {uploadedAttachment ? (
+              <div className="flex min-h-10 items-center gap-3 rounded-lg border border-[#c4c6d2] bg-[#f2f4f7] px-3 text-sm">
+                <FileCheck2 aria-hidden="true" className="size-4 text-[#0b6b3e]" />
+                <span className="min-w-0 flex-1 truncate">{uploadedAttachment.originalName}</span>
+                <span className="text-xs text-[#747782]">Đã tải lên</span>
+              </div>
+            ) : (
+              <label className="flex min-h-20 cursor-pointer items-center justify-center gap-3 rounded-lg border border-dashed border-[#747782] bg-[#f7f9fc] px-4 text-sm text-[#434651] transition focus-within:ring-3 focus-within:ring-[#395ca5]/20 hover:bg-[#f2f4f7]">
+                <FileUp aria-hidden="true" className="size-5 text-[#395ca5]" />
+                <span className="min-w-0 truncate">
+                  {selectedFile?.name ?? 'Chọn PDF, PNG hoặc JPEG (tối đa 10 MB)'}
+                </span>
+                <input
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                  className="sr-only"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null;
+                    if (file) void uploadSelectedFile(file);
+                  }}
+                />
+              </label>
+            )}
+            {isUploading && (
+              <div className="mt-2" aria-live="polite">
+                <div className="flex justify-between text-xs text-[#434651]">
+                  <span>Đang tải {selectedFile?.name}</span>
+                  <span>{uploadProgress}%</span>
+                </div>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#e0e3e6]">
+                  <div
+                    className="h-full rounded-full bg-[#395ca5] transition-all"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            {fileError && <span className="mt-1 block text-xs text-[#ba1a1a]">{fileError}</span>}
+          </div>
+        )}
         <Field label="TÊN THÀNH TÍCH *" error={errors.title?.message}>
           <input {...register('title')} className={inputClassName} />
         </Field>
@@ -246,15 +368,25 @@ export function AchievementForm({
         </Button>
         <Button
           type="submit"
-          disabled={isSubmitting}
+          disabled={
+            isSubmitting || isUploading || !isValid || (directSubmission && !uploadedAttachment)
+          }
           className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
         >
           {isSubmitting ? (
             <LoaderCircle aria-hidden="true" className="animate-spin" />
+          ) : directSubmission ? (
+            <Send aria-hidden="true" />
           ) : (
             <Save aria-hidden="true" />
           )}
-          {isSubmitting ? 'Đang lưu...' : 'Lưu bản nháp'}
+          {isSubmitting
+            ? directSubmission
+              ? 'Đang nộp...'
+              : 'Đang lưu...'
+            : directSubmission
+              ? 'Nộp xét duyệt'
+              : 'Lưu bản nháp'}
         </Button>
       </div>
     </form>

@@ -79,6 +79,19 @@ export interface ExtractedField {
   correctedAt?: string | null;
 }
 
+export interface OcrPageOutput {
+  page: number;
+  text: string;
+  averageConfidence: number | null;
+  discardedLineCount: number;
+  truncated: boolean;
+}
+
+export interface OcrOutput {
+  pages: OcrPageOutput[];
+  truncated: boolean;
+}
+
 export interface ExtractionError {
   code: string;
   category: 'TRANSIENT' | 'PERMANENT' | 'REVIEW_REQUIRED' | 'SECURITY' | 'SYSTEM';
