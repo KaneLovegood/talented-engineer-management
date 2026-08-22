@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { type HydratedDocument, SchemaTypes } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
+import type { WorkerExtractionInput } from '../extraction-input';
 import type { ClassificationResult } from '../extraction.types';
 
 export interface ComponentPointer {
@@ -39,6 +40,9 @@ export class ExecutionManifestEntity {
     hash: string;
   };
 
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  extractionInput!: WorkerExtractionInput | null;
+
   @Prop({ required: true, type: SchemaTypes.Mixed })
   ocr!: {
     engine: string;
@@ -61,6 +65,13 @@ export class ExecutionManifestEntity {
 
   @Prop({ default: null, type: SchemaTypes.Mixed })
   selectedDefinition?: ComponentPointer | null;
+
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  selectedAchievementType?: {
+    id: string;
+    code: string;
+    schemaVersion: number;
+  } | null;
 
   @Prop({ default: null, type: SchemaTypes.Mixed })
   qualityProfile?: ComponentPointer | null;

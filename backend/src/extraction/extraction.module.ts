@@ -5,12 +5,17 @@ import {
   AchievementFileEntity,
   AchievementFileSchema,
 } from '../achievements/schemas/achievement-file.schema';
+import {
+  AchievementTypeEntity,
+  AchievementTypeSchema,
+} from '../achievements/schemas/achievement-type.schema';
 import { FileEntity, FileSchema } from '../achievements/schemas/file.schema';
 import {
   StudentAchievementEntity,
   StudentAchievementSchema,
 } from '../achievements/schemas/student-achievement.schema';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { DefinitionCatalogService } from './definition-catalog.service';
 import { ExtractionJobsController } from './extraction-jobs.controller';
 import { ExtractionJobsService } from './extraction-jobs.service';
 import { ExtractionReleaseGatesService } from './extraction-release-gates.service';
@@ -42,7 +47,6 @@ import {
   VerificationRevisionEntity,
   VerificationRevisionSchema,
 } from './schemas/verification-revision.schema';
-import { DefinitionsSeedService } from './seeds/definitions-seed';
 
 @Module({
   imports: [
@@ -56,6 +60,7 @@ import { DefinitionsSeedService } from './seeds/definitions-seed';
       { name: ClassificationDecisionEntity.name, schema: ClassificationDecisionSchema },
       { name: VerificationRevisionEntity.name, schema: VerificationRevisionSchema },
       { name: AchievementFileEntity.name, schema: AchievementFileSchema },
+      { name: AchievementTypeEntity.name, schema: AchievementTypeSchema },
       { name: StudentAchievementEntity.name, schema: StudentAchievementSchema },
       { name: FileEntity.name, schema: FileSchema },
     ]),
@@ -64,10 +69,10 @@ import { DefinitionsSeedService } from './seeds/definitions-seed';
   providers: [
     ExtractionJobsService,
     ExtractionReleaseGatesService,
-    DefinitionsSeedService,
+    DefinitionCatalogService,
     ExtractionWorkerGuard,
     RolesGuard,
   ],
-  exports: [ExtractionJobsService, ExtractionReleaseGatesService, DefinitionsSeedService],
+  exports: [ExtractionJobsService, ExtractionReleaseGatesService, DefinitionCatalogService],
 })
 export class ExtractionModule {}

@@ -46,6 +46,15 @@ export class StudentAchievementEntity {
   @Prop({ default: 'DRAFT', enum: [...ACHIEVEMENT_STATUSES], index: true, required: true })
   status!: AchievementStatus;
 
+  @Prop({ default: 'MANUAL', enum: ['MANUAL', 'AI_ASSISTED'], index: true, required: true })
+  sourceFlow!: 'MANUAL' | 'AI_ASSISTED';
+
+  @Prop({ default: null, type: String })
+  aiJobId!: string | null;
+
+  @Prop({ default: null, type: Date })
+  submittedAt!: Date | null;
+
   @Prop({ default: null, type: String })
   reviewerId!: string | null;
 
@@ -59,3 +68,7 @@ export class StudentAchievementEntity {
 export type StudentAchievementDocument = HydratedDocument<StudentAchievementEntity>;
 export const StudentAchievementSchema = SchemaFactory.createForClass(StudentAchievementEntity);
 StudentAchievementSchema.index({ studentId: 1, updatedAt: -1 });
+StudentAchievementSchema.index(
+  { aiJobId: 1 },
+  { unique: true, partialFilterExpression: { aiJobId: { $type: 'string' } } },
+);
