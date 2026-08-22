@@ -205,18 +205,36 @@ def _run_single_direct_extraction(
     print(f" * Tổng số dòng nhận diện : {len(lines)}")
     print(f" * Độ tin cậy OCR TB      : {avg_conf:.2%}")
     print("-" * 60)
-    print(" DANH SÁCH TỪNG DÒNG / BOUNDING BOX:")
-    for item in lines:
-        conf_val = item.get("confidence")
-        conf_str = f"{conf_val:.0%}" if isinstance(conf_val, (int, float)) else "N/A"
-        print(f"  #{item['index']:02d} [{conf_str:>4}] {item['text']}")
 
-    # Ghi kết quả TXT duy nhất
-    output_dir = Path(__file__).resolve().parents[1] / "output" / "extracted_texts"
+    # Ghi kết quả TXT với tên <tên_ảnh>_box.txt trong worker/output/
+    output_dir = Path(__file__).resolve().parents[1] / "output"
     output_dir.mkdir(parents=True, exist_ok=True)
-    txt_output_path = Path(output_path) if output_path else output_dir / "latest_extracted_text.txt"
+    name_stem = file_path.stem
+    txt_output_path = Path(output_path) if output_path else output_dir / f"{name_stem}_box.txt"
 
     txt_output_path.write_text(full_text, encoding="utf-8")
+
+    from src.metrics.evaluator import evaluate_ocr_output
+
+    metrics = evaluate_ocr_output(full_text, file_path, avg_confidence=avg_conf)
+
+    print("=" * 60)
+    print(" [ĐÁNH GIÁ ĐỘ CHÍNH XÁC OCR - ACCURACY METRICS]:")
+    print("=" * 60)
+    print(f" * Độ tin cậy OCR (Average Confidence) : {avg_conf:.2%}")
+
+    if metrics.get("hasGroundTruth"):
+        cer = metrics["cer"]
+        wer = metrics["wer"]
+        field_acc = metrics["fieldAccuracy"]
+        print(f" * CER  (Character Error Rate - Tỷ lệ lỗi ký tự) : {cer['cer_percent']:.2f}% (Độ chính xác ký tự: {cer['char_accuracy_percent']:.2f}%)")
+        print(f" * WER  (Word Error Rate - Tỷ lệ lỗi từ)      : {wer['wer_percent']:.2f}% (Độ chính xác từ: {wer['word_accuracy_percent']:.2f}%)")
+        print(f" * Field-Level Accuracy (Độ chính xác từng dòng) : {field_acc['field_accuracy_percent']:.2f}% ({field_acc['matched_fields']}/{field_acc['total_fields']} dòng khớp 100%)")
+        if "savedMetricsJson" in metrics:
+            print(f" * Đã xuất báo cáo JSON đánh giá tại            : {metrics['savedMetricsJson']}")
+    else:
+        print(" * CER / WER / Field Accuracy                   : Chưa có tệp Ground Truth chuẩn")
+        print(f"   -> Gợi ý: Tạo tệp '{name_stem}_gt.txt' cùng thư mục để tự động đo CER, WER & Field Accuracy!")
 
     print("=" * 60)
     print(f" [LƯU KẾT QUẢ TXT]: {txt_output_path}")

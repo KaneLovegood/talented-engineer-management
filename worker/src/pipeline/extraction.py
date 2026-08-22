@@ -18,18 +18,23 @@ from src.parsers.ocr import PaddleOcrParser
 
 def _dump_extracted_text(full_text: str, source_hint: str = "") -> None:
     try:
-        output_dir = Path(__file__).resolve().parents[2] / "output" / "extracted_texts"
+        output_dir = Path(__file__).resolve().parents[2] / "output"
         output_dir.mkdir(parents=True, exist_ok=True)
 
-        latest_file = output_dir / "latest_extracted_text.txt"
-        latest_file.write_text(full_text, encoding="utf-8")
+        if source_hint:
+            name_stem = Path(source_hint).stem
+            txt_file = output_dir / f"{name_stem}_box.txt"
+        else:
+            txt_file = output_dir / "extracted_box.txt"
+
+        txt_file.write_text(full_text, encoding="utf-8")
 
         print("\n" + "=" * 50)
         print(" [WORKER OCR OUTPUT] NỘI DUNG ĐỌC ĐƯỢC:")
         print("=" * 50)
         print(full_text if full_text.strip() else "[RỖNG / KHÔNG TÌM THẤY TEXT]")
         print("=" * 50)
-        print(f" [INFO] Đã lưu nội dung vào: {latest_file}\n")
+        print(f" [INFO] Đã lưu nội dung vào: {txt_file}\n")
     except Exception as error:
         print(f"[Worker] Không thể ghi debug txt file: {error}")
 

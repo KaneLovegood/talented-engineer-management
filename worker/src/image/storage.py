@@ -161,7 +161,7 @@ def crop_and_save_bboxes(
     if image is None or image.size == 0 or not words:
         return []
 
-    save_enabled = os.getenv("PREPROCESSING_SAVE_BBOX_CROPS", "true").strip().lower() in {
+    save_enabled = os.getenv("PREPROCESSING_SAVE_BBOX_CROPS", "false").strip().lower() in {
         "1",
         "true",
         "yes",
@@ -282,11 +282,11 @@ def save_annotated_bboxes_image(
             cv2.LINE_AA,
         )
 
-    base_dir = get_crops_output_dir(None)
-    source_dir = get_crops_output_dir(source_name)
+    output_dir = Path(__file__).resolve().parents[2] / "output"
+    output_dir.mkdir(parents=True, exist_ok=True)
 
-    latest_path = base_dir / "latest_annotated_bboxes.png"
-    history_path = source_dir / f"annotated_page_{page_number}.png"
+    name_stem = re.sub(r'[\\/*?:"<>| ]', "_", source_name).strip("_") if source_name else "annotated"
+    output_path = output_dir / f"{name_stem}_box.png"
 
     save_enabled = os.getenv("PREPROCESSING_SAVE_BBOX_ANNOTATED", "true").strip().lower() in {
         "1",
@@ -297,12 +297,9 @@ def save_annotated_bboxes_image(
     if save_enabled:
         is_success, encoded_img = cv2.imencode(".png", annotated)
         if is_success:
-            with open(latest_path, "wb") as f:
-                f.write(encoded_img.tobytes())
-            with open(history_path, "wb") as f:
+            with open(output_path, "wb") as f:
                 f.write(encoded_img.tobytes())
         else:
-            cv2.imwrite(str(latest_path), annotated)
-            cv2.imwrite(str(history_path), annotated)
+            cv2.imwrite(str(output_path), annotated)
 
-    return latest_path, history_path
+    return output_path, output_path

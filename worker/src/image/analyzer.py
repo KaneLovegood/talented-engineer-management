@@ -20,6 +20,7 @@ class QualityReport:
     is_low_contrast: bool
     skew_angle: float
     has_perspective: bool
+    is_vertical: bool = False
     perspective_corners: np.ndarray | None = None
     recommended_scale: float = 1.0
     recommended_pipeline: str = "fast"
@@ -124,8 +125,17 @@ def detect_document_corners(
     if image is None or image.size == 0:
         return False, None
 
+    enable_perspective = os.getenv("PREPROCESSING_ENABLE_PERSPECTIVE", "false").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    if not enable_perspective and min_area_ratio is None:
+        return False, None
+
     if min_area_ratio is None:
-        min_area_ratio = float(os.getenv("PREPROCESSING_PERSPECTIVE_MIN_AREA_RATIO", "0.25"))
+        min_area_ratio = float(os.getenv("PREPROCESSING_PERSPECTIVE_MIN_AREA_RATIO", "0.80"))
 
     h, w = image.shape[:2]
     total_area = h * w
@@ -162,6 +172,33 @@ def detect_document_corners(
             return True, ordered_pts
 
     return False, None
+
+
+def is_vertical_document_page(image: np.ndarray) -> bool:
+    """
+    Detect if the whole document page is rotated vertically (Sideways / Vertical text lines).
+    Compares projection variance along horizontal vs vertical axes.
+    If vertical projection variance is significantly higher than horizontal (v_var > h_var * 2.0),
+    the page is rotated 90 degrees and needs page-level rotation to become horizontal.
+    """
+    if image is None or image.size == 0:
+        return False
+
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if len(image.shape) == 3 else image
+    h, w = gray.shape[:2]
+    if max(h, w) > 1000:
+        scale = 1000.0 / max(h, w)
+        gray = cv2.resize(gray, (0, 0), fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+
+    _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+
+    h_sums = np.sum(binary > 0, axis=1)
+    v_sums = np.sum(binary > 0, axis=0)
+
+    h_var = float(np.var(h_sums))
+    v_var = float(np.var(v_sums))
+
+    return v_var > (h_var * 2.0)
 
 
 class ImageQualityAnalyzer:
@@ -207,6 +244,7 @@ class ImageQualityAnalyzer:
                 is_low_contrast=True,
                 skew_angle=0.0,
                 has_perspective=False,
+                is_vertical=False,
                 recommended_scale=1.0,
                 recommended_pipeline="fast",
                 recommended_steps=[],
@@ -219,6 +257,7 @@ class ImageQualityAnalyzer:
         contrast_score, brightness, low_contrast = analyze_contrast_and_brightness(image)
         skew_angle = detect_skew_angle(image, min_angle_threshold=self.min_skew_angle)
         has_perspective, corners = detect_document_corners(image)
+        is_vertical = is_vertical_document_page(image)
 
         min_dim = min(h, w)
         if min_dim < self.min_dimension:
@@ -231,6 +270,8 @@ class ImageQualityAnalyzer:
             recommended_scale = 1.0
 
         steps: list[str] = []
+        if is_vertical:
+            steps.append("rotate_page_horizontal")
         if recommended_scale != 1.0:
             steps.append("scale")
         if has_perspective:
@@ -242,7 +283,7 @@ class ImageQualityAnalyzer:
         if blurry:
             steps.append("unsharp_mask")
 
-        if has_perspective or abs(skew_angle) >= self.min_skew_angle:
+        if is_vertical or has_perspective or abs(skew_angle) >= self.min_skew_angle:
             pipeline_name = "geometric"
         elif low_contrast:
             pipeline_name = "contrast"
@@ -261,6 +302,7 @@ class ImageQualityAnalyzer:
             is_low_contrast=low_contrast,
             skew_angle=skew_angle,
             has_perspective=has_perspective,
+            is_vertical=is_vertical,
             perspective_corners=corners,
             recommended_scale=recommended_scale,
             recommended_pipeline=pipeline_name,
