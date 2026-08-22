@@ -23,14 +23,14 @@ export class CreateProgramDto {
   @Transform(uppercase)
   @IsString()
   @Length(3, 30)
-  @Matches(/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/, {
-    message: 'Mã chương trình chỉ gồm chữ in hoa, số và dấu gạch nối.',
+  @Matches(/^[A-Z0-9]+(?:[_-][A-Z0-9]+)*$/, {
+    message: 'Mã chương trình chỉ gồm chữ in hoa, số, dấu gạch dưới và dấu gạch nối.',
   })
   code!: string;
 
   @Transform(trim)
   @IsString()
-  @Length(5, 150)
+  @Length(2, 150)
   name!: string;
 
   @Transform(uppercase)

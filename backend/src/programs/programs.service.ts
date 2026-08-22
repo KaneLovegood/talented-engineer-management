@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,6 +9,7 @@ import {
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import type { CreateProgramDto } from './dto/create-program.dto';
 import { type ProgramScopeFilter, ProgramsRepository } from './programs.repository';
+import type { ProgramStatus } from './schemas/program.schema';
 
 const GLOBAL_READ_ROLES = new Set<RoleCode>([
   'SYSTEM_ADMINISTRATOR',
@@ -27,15 +29,17 @@ export class ProgramsService {
         : user.facultyCodes;
 
     const facultyCodes = isSystemAdministrator ? undefined : effectiveFacultyCodes;
-    const [faculties, majors, scoringRuleSetVersions] = await Promise.all([
+    const [faculties, majors, scoringRuleSetVersions, existingPrograms] = await Promise.all([
       this.programsRepository.findActiveFaculties(facultyCodes),
       this.programsRepository.findActiveMajors(facultyCodes),
       this.programsRepository.findPublishedScoringRuleSetVersionsByOwner(
         isSystemAdministrator ? undefined : user.id,
       ),
+      this.programsRepository.findPrograms({}),
     ]);
 
     return {
+      existingCodes: existingPrograms.map((program) => program.code),
       faculties: faculties.map((faculty) => ({ code: faculty.code, name: faculty.name })),
       majors: majors.map((major) => ({
         code: major.code,
@@ -157,6 +161,57 @@ export class ProgramsService {
       }
       throw error;
     }
+  }
+
+  async updateStatus(id: string, status: ProgramStatus, user: AuthUser) {
+    const program = await this.programsRepository.findProgramById(id);
+    if (!program) {
+      throw new NotFoundException('Chương trình không tồn tại.');
+    }
+
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const isMajorHead =
+      user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
+    const isCoordinator =
+      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
+      user.programCodes.includes(program.code);
+
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+      throw new ForbiddenException('Bạn không có quyền thay đổi trạng thái chương trình này.');
+    }
+
+    const updated = await this.programsRepository.updateProgramStatus(id, status);
+    return {
+      code: updated!.code,
+      id: updated!._id.toString(),
+      name: updated!.name,
+      status: updated!.status,
+    };
+  }
+
+  async deleteProgram(id: string, user: AuthUser) {
+    const program = await this.programsRepository.findProgramById(id);
+    if (!program) {
+      throw new NotFoundException('Chương trình không tồn tại.');
+    }
+
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const isMajorHead =
+      user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
+
+    if (!isSystemAdmin && !isMajorHead) {
+      throw new ForbiddenException('Bạn không có quyền xóa chương trình này.');
+    }
+
+    const hasApps = await this.programsRepository.hasApplications(program._id, program.code);
+    if (hasApps) {
+      throw new BadRequestException(
+        'Không thể xóa chương trình đã có hồ sơ sinh viên ứng tuyển.',
+      );
+    }
+
+    await this.programsRepository.deleteProgram(program._id);
+    return { message: 'Đã xóa chương trình thành công.' };
   }
 
   private buildScopeFilter(user: AuthUser): ProgramScopeFilter {

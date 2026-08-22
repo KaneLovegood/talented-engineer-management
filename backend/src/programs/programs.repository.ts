@@ -2,6 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 
+import {
+  ApplicationDocument,
+  ApplicationEntity,
+} from '../achievements/schemas/application.schema';
+import {
+  EvaluationCycleDocument,
+  EvaluationCycleEntity,
+} from '../achievements/schemas/evaluation-cycle.schema';
 import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
 import { MajorDocument, MajorEntity } from './schemas/major.schema';
@@ -57,7 +65,48 @@ export class ProgramsRepository {
     private readonly scoringRuleSetModel: Model<ScoringRuleSetDocument>,
     @InjectModel(ScoringRuleSetVersionEntity.name)
     private readonly scoringRuleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
+    @InjectModel(EvaluationCycleEntity.name)
+    private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
+    @InjectModel(ApplicationEntity.name)
+    private readonly applicationModel: Model<ApplicationDocument>,
   ) {}
+
+  findProgramById(id: string): Promise<ProgramDocument | null> {
+    if (!Types.ObjectId.isValid(id)) return Promise.resolve(null);
+    return this.programModel.findById(id).exec();
+  }
+
+  updateProgramStatus(id: string, status: ProgramStatus): Promise<ProgramDocument | null> {
+    return this.programModel.findByIdAndUpdate(id, { status }, { new: true }).exec();
+  }
+
+  async hasApplications(programId: Types.ObjectId, programCode: string): Promise<boolean> {
+    const cycles = await this.evaluationCycleModel
+      .find({ programId: { $in: [programCode, programId.toString()] } })
+      .select({ _id: 1 })
+      .exec();
+
+    const cycleIds = cycles.map((c) => c._id.toString());
+    if (cycleIds.length > 0) {
+      const count = await this.applicationModel.countDocuments({
+        evaluationCycleId: { $in: cycleIds },
+      });
+      if (count > 0) return true;
+    }
+    return false;
+  }
+
+  async deleteProgram(programId: Types.ObjectId): Promise<void> {
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.programVersionModel.deleteMany({ programId }, { session });
+        await this.programModel.findByIdAndDelete(programId, { session });
+      });
+    } finally {
+      await session.endSession();
+    }
+  }
 
   findActiveFaculties(codes?: string[]): Promise<FacultyDocument[]> {
     return this.facultyModel
@@ -114,8 +163,11 @@ export class ProgramsRepository {
         _id: 1,
         description: 1,
         isSystemTemplate: 1,
+        managingDepartment: 1,
+        majorCode: 1,
         name: 1,
         programId: 1,
+        publicationScope: 1,
         templateKind: 1,
       })
       .lean()
@@ -164,12 +216,15 @@ export class ProgramsRepository {
       }
       return [
         {
-          description: ruleSet.description,
           criterionCount: criterionCountByVersionId.get(version._id) ?? 0,
+          description: ruleSet.description,
           id: version._id,
           isSystemTemplate: ruleSet.isSystemTemplate === true,
+          majorCode: ruleSet.majorCode ?? null,
+          managingDepartment: ruleSet.managingDepartment ?? null,
           name: ruleSet.name,
           programId: ruleSet.programId,
+          publicationScope: ruleSet.publicationScope ?? null,
           templateKind: ruleSet.templateKind ?? null,
           versionNumber: version.versionNumber,
         },

@@ -44,13 +44,17 @@ export interface ScoringRuleSetVersionOption {
   description: string;
   id: string;
   isSystemTemplate: boolean;
+  majorCode?: string | null;
+  managingDepartment?: string | null;
   name: string;
   programId: string;
+  publicationScope?: 'SECTOR' | 'DEPARTMENT' | 'SCHOOL_WIDE' | null;
   templateKind: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | null;
   versionNumber: number;
 }
 
 export interface ProgramCreationOptions {
+  existingCodes?: string[];
   faculties: FacultyOption[];
   majors: MajorOption[];
   scoringRuleSetVersions: ScoringRuleSetVersionOption[];
