@@ -151,6 +151,19 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
       return {};
     }
 
+    // On mobile viewports, dock cleanly above the bottom navigation
+    if (window.innerWidth < 640) {
+      return {
+        bottom: '84px',
+        left: '16px',
+        maxHeight: 'calc(100vh - 120px)',
+        position: 'fixed' as const,
+        right: '16px',
+        width: 'calc(100vw - 32px)',
+        zIndex: 50,
+      };
+    }
+
     const popoverWidth = Math.min(420, window.innerWidth - 32);
     const isRightHalf = bubblePos.x > window.innerWidth / 2;
     const isBottomHalf = bubblePos.y > window.innerHeight / 2;

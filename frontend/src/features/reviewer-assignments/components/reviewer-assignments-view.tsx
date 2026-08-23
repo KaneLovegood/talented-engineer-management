@@ -1,32 +1,15 @@
 'use client';
 
 import {
-  BarChart3,
-  Bell,
-  ClipboardList,
-  FolderKanban,
-  HelpCircle,
-  House,
-  LayoutGrid,
-  LogOut,
-  type LucideIcon,
   Search,
-  Settings,
   SlidersHorizontal,
 } from 'lucide-react';
-import Link from 'next/link';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-
-interface NavigationItem {
-  href: string;
-  icon: LucideIcon;
-  label: string;
-}
 
 interface Application {
   faculty: string;
@@ -35,14 +18,6 @@ interface Application {
   name: string;
   status: 'Chờ phân công' | 'Đang đánh giá';
 }
-
-const navigationItems: NavigationItem[] = [
-  { href: '/dashboard', icon: House, label: 'Tổng quan hệ thống' },
-  { href: '/dashboard/programs', icon: LayoutGrid, label: 'Chương trình' },
-  { href: '/dashboard/evaluation-criteria', icon: ClipboardList, label: 'Tiêu chí đánh giá' },
-  { href: '#applications', icon: FolderKanban, label: 'Hồ sơ' },
-  { href: '#reports', icon: BarChart3, label: 'Báo cáo' },
-];
 
 const applications: Application[] = [
   {
@@ -75,120 +50,25 @@ const applications: Application[] = [
   },
 ];
 
-function AppNavigation({
-  isLoggingOut,
-  onLogout,
-}: {
-  isLoggingOut: boolean;
-  onLogout: () => Promise<void>;
-}) {
-  return null;
-
-  return (
-    <>
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-16 border-r border-[#c4c6d2] bg-[#eceef1] lg:flex lg:flex-col lg:items-center">
-        <nav
-          aria-label="Điều hướng chính"
-          className="mt-18 flex w-full flex-col items-center gap-4 px-2"
-        >
-          {navigationItems.map(({ href, icon: Icon, label }) => {
-            const isActive = href === '/dashboard';
-            const className = `grid size-10 place-items-center rounded-lg outline-none transition-colors focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 ${isActive ? 'border-l-4 border-[#002b6b] bg-[#1a428a] pl-1 text-white shadow-sm' : 'text-[#728287] hover:bg-[#e0e3e6] hover:text-[#002b6b]'}`;
-
-            return href.startsWith('/') ? (
-              <Link
-                key={label}
-                href={href}
-                title={label}
-                aria-current={isActive ? 'page' : undefined}
-                className={className}
-              >
-                <Icon aria-hidden="true" className="size-5" />
-                <span className="sr-only">{label}</span>
-              </Link>
-            ) : (
-              <a key={label} href={href} title={label} className={className}>
-                <Icon aria-hidden="true" className="size-5" />
-                <span className="sr-only">{label}</span>
-              </a>
-            );
-          })}
-        </nav>
-        <div className="mt-auto mb-6 flex flex-col items-center gap-4">
-          <button
-            type="button"
-            aria-label="Cài đặt"
-            className="grid size-10 place-items-center rounded-lg text-[#728287] transition-colors outline-none hover:bg-[#e0e3e6] hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
-          >
-            <Settings aria-hidden="true" className="size-5" />
-          </button>
-          <button
-            type="button"
-            aria-label="Đăng xuất"
-            disabled={isLoggingOut}
-            onClick={() => void onLogout()}
-            className="grid size-10 place-items-center rounded-lg text-[#728287] transition-colors outline-none hover:bg-[#ffdad6] hover:text-[#93000a] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <LogOut aria-hidden="true" className="size-5" />
-          </button>
-        </div>
-      </aside>
-      <nav
-        aria-label="Điều hướng nhanh"
-        className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-[#c4c6d2]/70 bg-white px-4 lg:hidden"
-      >
-        {navigationItems.slice(0, 4).map(({ href, icon: Icon, label }) => {
-          const isActive = href === '/dashboard';
-          const className = `grid size-10 place-items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 ${isActive ? 'bg-[#d9e2ff] text-[#002b6b]' : 'text-[#728287]'}`;
-          return href.startsWith('/') ? (
-            <Link
-              key={label}
-              href={href}
-              aria-current={isActive ? 'page' : undefined}
-              className={className}
-            >
-              <Icon aria-hidden="true" className="size-5" />
-              <span className="sr-only">{label}</span>
-            </Link>
-          ) : (
-            <a key={label} href={href} className={className}>
-              <Icon aria-hidden="true" className="size-5" />
-              <span className="sr-only">{label}</span>
-            </a>
-          );
-        })}
-      </nav>
-    </>
-  );
-}
-
 function MetricCard({ accent, label, value }: { accent?: 'danger'; label: string; value: string }) {
   return (
     <article
-      className={`relative rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-[0_1px_1px_rgba(0,0,0,0.05)] ${accent === 'danger' ? 'overflow-hidden' : ''}`}
+      className={`relative rounded-2xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] ${accent === 'danger' ? 'overflow-hidden' : ''}`}
     >
-      <p className="text-[12px] leading-4 font-semibold tracking-[0.05em] text-[#434651] uppercase">
+      <p className="text-[11px] leading-4 font-semibold tracking-[0.04em] text-[#434651] uppercase">
         {label}
       </p>
       <p
-        className={`mt-2 font-[family-name:var(--font-hanken)] text-[32px] leading-10 font-bold tracking-[-0.02em] ${accent === 'danger' ? 'text-[#ba1a1a]' : label === 'Tổng giảng viên tham gia' ? 'text-[#002b6b]' : 'text-[#191c1e]'}`}
+        className={`mt-2 font-[family-name:var(--font-hanken)] text-[28px] sm:text-[32px] leading-10 font-bold tracking-[-0.02em] ${accent === 'danger' ? 'text-[#ba1a1a]' : label === 'Tổng giảng viên tham gia' ? 'text-[#002b6b]' : 'text-[#191c1e]'}`}
       >
         {value}
       </p>
-      {accent === 'danger' ? <span className="absolute inset-y-0 left-0 w-1 bg-[#ba1a1a]" /> : null}
+      {accent === 'danger' ? <span className="absolute inset-y-0 left-0 w-1.5 bg-[#ba1a1a]" /> : null}
     </article>
   );
 }
 
-function ReviewerAssignmentsContent({
-  isLoggingOut,
-  onLogout,
-  userName,
-}: {
-  isLoggingOut: boolean;
-  onLogout: () => Promise<void>;
-  userName: string;
-}) {
+function ReviewerAssignmentsContent() {
   const [selectedIds, setSelectedIds] = useState<string[]>(['20123456', '20123457']);
   const selectedCount = selectedIds.length;
   const toggleApplication = (id: string) =>
@@ -197,77 +77,26 @@ function ReviewerAssignmentsContent({
     );
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-20 text-[#191c1e] lg:pb-0 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
-      <header
-        aria-hidden="true"
-        className="fixed inset-x-0 top-0 z-30 flex hidden h-16 items-center border-b border-[#c4c6d2] bg-[#f7f9fc] px-4 shadow-[0_1px_1px_rgba(0,0,0,0.05)] lg:left-64 lg:px-8"
-      >
-        <Link
-          href="/dashboard"
-          className="flex min-w-0 items-center gap-2 outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
-        >
-          <img
-            src="/figma-assets/brand-lockup.jpg"
-            alt=""
-            className="hidden h-8 w-[59px] shrink-0 object-contain sm:block"
-          />
-          <span className="truncate text-[16px] leading-6 font-bold text-[#002b6b] sm:text-lg">
-            Quản lý Kỹ sư tài năng
-          </span>
-        </Link>
-        <nav
-          aria-label="Điều hướng đầu trang"
-          className="ml-auto flex items-center gap-2 text-sm text-[#434651] sm:gap-6"
-        >
-          <Link
-            href="/dashboard"
-            className="hidden outline-none hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 sm:block"
-          >
-            Trang chủ
-          </Link>
-          <a
-            href="#notifications"
-            className="hidden outline-none hover:text-[#002b6b] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 sm:block"
-          >
-            Thông báo
-          </a>
-          <button
-            type="button"
-            aria-label="Thông báo"
-            className="grid size-9 place-items-center rounded-full outline-none hover:bg-[#e0e3e6] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
-          >
-            <Bell aria-hidden="true" className="size-5" />
-          </button>
-          <button
-            type="button"
-            aria-label="Trợ giúp"
-            className="hidden size-9 place-items-center rounded-full outline-none hover:bg-[#e0e3e6] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 sm:grid"
-          >
-            <HelpCircle aria-hidden="true" className="size-5" />
-          </button>
-          <span aria-label={`Tài khoản ${userName}`} className="rounded-full">
-            <img
-              src="/figma-assets/admin-avatar.jpg"
-              alt=""
-              className="size-8 rounded-full object-cover"
-            />
-          </span>
-        </nav>
-      </header>
-      <AppNavigation isLoggingOut={isLoggingOut} onLogout={onLogout} />
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <section
           aria-labelledby="reviewer-assignments-title"
-          className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_264px]"
+          className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_280px]"
         >
           <div className="space-y-5">
-            <h1
-              id="reviewer-assignments-title"
-              className="font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-semibold"
-            >
-              Phân công giảng viên đánh giá
-            </h1>
-            <section aria-label="Tổng quan phân công" className="grid gap-5 sm:grid-cols-3">
+            <div>
+              <h1
+                id="reviewer-assignments-title"
+                className="font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] sm:text-[28px] sm:leading-9 md:text-[32px] md:leading-10 text-[#002b6b]"
+              >
+                Phân công giảng viên đánh giá
+              </h1>
+              <p className="mt-1 text-xs sm:text-sm text-[#434651]">
+                Phân bổ hội đồng giảng viên thẩm định và chấm điểm hồ sơ xét tuyển.
+              </p>
+            </div>
+
+            <section aria-label="Tổng quan phân công" className="grid gap-4 grid-cols-1 sm:grid-cols-3">
               <MetricCard label="Tổng giảng viên tham gia" value="15" />
               <MetricCard accent="danger" label="Hồ sơ chưa phân công" value="45" />
               <MetricCard label="Hồ sơ đã phân công" value="80" />
@@ -456,13 +285,7 @@ export function ReviewerAssignmentsView() {
 
   return (
     <DashboardSession>
-      {({ user, isLoggingOut, logout }) => (
-        <ReviewerAssignmentsContent
-          userName={user.name}
-          isLoggingOut={isLoggingOut}
-          onLogout={logout}
-        />
-      )}
+      {() => <ReviewerAssignmentsContent />}
     </DashboardSession>
   );
 }

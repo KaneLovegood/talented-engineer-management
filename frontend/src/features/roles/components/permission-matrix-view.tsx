@@ -897,29 +897,29 @@ export function PermissionMatrixView() {
               </div>
 
               {/* Sticky Bottom Save Bar */}
-              <div className="sticky bottom-4 z-20 flex items-center justify-between gap-4 p-3.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg">
+              <div className="sticky bottom-20 lg:bottom-4 z-20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg">
                 <div className="flex items-center gap-2.5">
-                  <div className="grid size-8 place-items-center rounded-lg bg-blue-50 text-blue-700 font-bold text-xs">
+                  <div className="grid size-8 place-items-center rounded-lg bg-blue-50 text-blue-700 font-bold text-xs shrink-0">
                     <Lock className="size-4" />
                   </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate">
                       Đã cấu hình <span className="text-blue-700">{matrixState.size}</span> quyền hạn
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-slate-500 truncate">
                       Cho vai trò <strong className="text-slate-800">{roleDetail?.name}</strong>
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2.5 justify-end">
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     onClick={handleReset}
                     disabled={updateMutation.isPending}
-                    className="gap-1.5 text-xs border-slate-300 rounded-xl"
+                    className="gap-1.5 text-xs border-slate-300 rounded-xl flex-1 sm:flex-none"
                   >
                     <RotateCcw className="size-3.5" />
                     <span>Hoàn tác</span>
@@ -930,7 +930,7 @@ export function PermissionMatrixView() {
                     size="sm"
                     onClick={handleSave}
                     disabled={!canUpdateMatrix || updateMutation.isPending}
-                    className="gap-1.5 bg-[#002b6b] hover:bg-[#1a428a] text-white shadow-md rounded-xl font-semibold text-xs px-4 disabled:opacity-50"
+                    className="gap-1.5 bg-[#002b6b] hover:bg-[#1a428a] text-white shadow-md rounded-xl font-semibold text-xs px-4 flex-1 sm:flex-none disabled:opacity-50"
                   >
                     <Save className="size-3.5" />
                     <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu ma trận quyền'}</span>

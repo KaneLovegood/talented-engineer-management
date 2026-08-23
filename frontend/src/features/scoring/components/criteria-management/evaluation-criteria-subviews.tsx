@@ -567,7 +567,7 @@ export function EvaluationCriteriaManagerList({
 
   return (
     <Page>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="max-w-3xl">
           <p className="text-[12px] font-semibold tracking-[0.08em] text-[#395ca5] uppercase">
             Cấu hình xét chọn KSTN
@@ -579,7 +579,7 @@ export function EvaluationCriteriaManagerList({
             Tạo bộ mới, chỉnh sửa phiên bản nháp hoặc dùng lại tiêu chí từ phiên bản gần nhất.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           <span className="relative flex h-10 w-28 overflow-hidden rounded-lg border border-[#aeb8ca] bg-white shadow-[0_1px_2px_rgba(25,28,30,0.05)] transition focus-within:border-[#002b6b] focus-within:ring-3 focus-within:ring-[#395ca5]/20">
             <span
               aria-hidden="true"
@@ -660,7 +660,7 @@ export function EvaluationCriteriaManagerList({
             setActiveTab('ACTIVE');
             setPage(1);
           }}
-          className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${activeTab === 'ACTIVE'
+          className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition cursor-pointer ${activeTab === 'ACTIVE'
               ? 'border-[#002b6b] text-[#002b6b]'
               : 'border-transparent text-[#747782] hover:text-[#191c1e]'
             }`}
@@ -675,7 +675,7 @@ export function EvaluationCriteriaManagerList({
             setActiveTab('ARCHIVED');
             setPage(1);
           }}
-          className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${activeTab === 'ARCHIVED'
+          className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition cursor-pointer ${activeTab === 'ARCHIVED'
               ? 'border-[#002b6b] text-[#002b6b]'
               : 'border-transparent text-[#747782] hover:text-[#191c1e]'
             }`}

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import type { ReactNode } from 'react';
-import { SidebarProvider } from '@/components/layout/sidebar-context';
+
 import { DashboardSidebar } from '@/components/layout/sidebar';
+import { SidebarProvider } from '@/components/layout/sidebar-context';
 
 const meta = {
   title: 'Layout/DashboardSidebar',
