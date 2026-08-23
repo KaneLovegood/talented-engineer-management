@@ -4,15 +4,13 @@ import {
   Bell,
   ChevronDown,
   CircleHelp,
+  GraduationCap,
   LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
   Settings,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
-import { useSidebar } from '@/components/layout/sidebar-context';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 
 interface DashboardHeaderProps {
@@ -29,7 +27,6 @@ export function DashboardHeader({
   onLogout,
   userName,
 }: DashboardHeaderProps) {
-  const { isCollapsed, toggleSidebar } = useSidebar();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [avatarSrc, setAvatarSrc] = useState<string>(avatarUrl || '/default-avatar.svg');
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -49,62 +46,48 @@ export function DashboardHeader({
   }, []);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center border-b border-[#c4c6d2]/70 bg-[#f7f9fc] shadow-[0_1px_1px_rgba(0,0,0,0.05)]">
-      <div
-        className={`flex h-full items-center transition-[width] duration-200 border-r border-[#c4c6d2]/70 ${
-          isCollapsed ? 'w-16 justify-center px-0' : 'w-64 justify-between px-4'
-        }`}
-      >
-        {!isCollapsed && (
-          <Link
-            href="/dashboard"
-            className="flex min-w-0 items-center gap-2.5 outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
-          >
-            <img
-              src="/login/logo.webp"
-              alt="Logo IUH"
-              className="h-10 w-[150px] shrink-0 object-contain"
-            />
-          </Link>
-        )}
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          aria-label={isCollapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
-          title={isCollapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
-          className="grid size-10 shrink-0 place-items-center rounded-xl text-[#5a6067] hover:bg-[#e0e3e6] hover:text-[#002b6b] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#395ca5]"
+    <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#e0e3e6] bg-[#f7f9fc] px-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[padding-left] duration-200 sm:px-6 lg:pl-[calc(var(--sidebar-width)+1.5rem)] lg:pr-8">
+      {/* Mobile Branding */}
+      <div className="flex items-center gap-2 lg:hidden">
+        <Link
+          href="/dashboard"
+          className="flex items-center outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
         >
-          {isCollapsed ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
-        </button>
+          <img
+            src="/login/logo.webp"
+            alt="Logo IUH"
+            className="h-8 w-auto object-contain"
+          />
+        </Link>
       </div>
-
-      <div className="ml-auto flex h-full shrink-0 items-center pr-3 text-sm text-[#434651] sm:pr-8">
+      {/* Right Controls */}
+      <div className="ml-auto flex h-full shrink-0 items-center gap-1 text-sm text-[#434651]">
         <button
           type="button"
           aria-label="Thông báo"
-          className="grid size-10 place-items-center rounded-lg transition-colors outline-none hover:bg-[#e0e3e6] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
+          className="grid size-9 place-items-center rounded-lg transition-colors outline-none hover:bg-[#e0e3e6] focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
         >
-          <Bell aria-hidden="true" className="size-5" />
+          <Bell aria-hidden="true" className="size-[18px] text-[#5c6b73]" />
         </button>
         <button
           type="button"
           aria-label="Trợ giúp"
-          className="hidden size-10 place-items-center rounded-lg transition-colors outline-none hover:bg-[#e0e3e6] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35 md:grid"
+          className="hidden size-9 place-items-center rounded-lg transition-colors outline-none hover:bg-[#e0e3e6] focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 md:grid"
         >
-          <CircleHelp aria-hidden="true" className="size-5" />
+          <CircleHelp aria-hidden="true" className="size-[18px] text-[#5c6b73]" />
         </button>
 
-        {/* User Name & Avatar Dropdown Trigger */}
-        <div className="relative" ref={dropdownRef}>
+        {/* User Name & Avatar Dropdown */}
+        <div className="relative ml-2" ref={dropdownRef}>
           <button
             type="button"
             onClick={() => setIsDropdownOpen((prev) => !prev)}
             aria-expanded={isDropdownOpen}
             aria-haspopup="true"
             aria-label={`Tài khoản ${userName}`}
-            className="flex items-center gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-[#e0e3e6] outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
+            className="flex items-center gap-2 rounded-lg py-1 pl-2 pr-1.5 transition-colors hover:bg-[#e0e3e6] outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
           >
-            <span className="hidden text-sm font-semibold text-[#002b6b] sm:inline-block max-w-[160px] truncate">
+            <span className="hidden text-xs font-semibold text-[#002b6b] sm:inline-block max-w-[160px] truncate">
               {userName}
             </span>
             <img
@@ -115,13 +98,14 @@ export function DashboardHeader({
             />
             <ChevronDown
               aria-hidden="true"
-              className={`size-4 text-[#5a6067] transition-transform duration-200 ${isDropdownOpen ? 'rotate-180' : ''
-                }`}
+              className={`size-3.5 text-[#5a6067] transition-transform duration-200 ${
+                isDropdownOpen ? 'rotate-180' : ''
+              }`}
             />
           </button>
 
           {isDropdownOpen && (
-            <div className="absolute right-0 mt-2 w-56 rounded-xl border border-[#c4c6d2]/70 bg-white py-2 shadow-lg ring-1 ring-black/5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="absolute right-0 mt-2 w-56 rounded-xl border border-[#e0e3e6] bg-white py-2 shadow-lg ring-1 ring-black/5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="px-4 py-2 border-b border-[#e0e3e6]">
                 <p className="text-xs font-medium text-[#728287]">Tài khoản</p>
                 <p className="text-sm font-semibold text-[#002b6b] truncate">{userName}</p>
@@ -158,4 +142,3 @@ export function DashboardHeader({
     </header>
   );
 }
-

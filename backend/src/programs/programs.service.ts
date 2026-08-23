@@ -90,9 +90,6 @@ export class ProgramsService {
     const role = isSystemAdministrator
       ? 'SYSTEM_ADMINISTRATOR'
       : (user.roleCodes[0] ?? 'MAJOR_HEAD');
-    if (isSystemAdministrator && !dto.adminReason?.trim()) {
-      throw new BadRequestException('Quản trị viên hệ thống phải nhập lý do khi tạo chương trình.');
-    }
 
     const effectiveFacultyCodes =
       !isSystemAdministrator && (!user.facultyCodes || user.facultyCodes.length === 0)

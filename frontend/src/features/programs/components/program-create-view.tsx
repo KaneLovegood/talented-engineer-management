@@ -313,7 +313,6 @@ export function ProgramCreateView() {
   const [targetClasses, setTargetClasses] = useState('2');
   const [assignedCoordinatorIds, setAssignedCoordinatorIds] = useState<string[]>([]);
   const [isCoordinatorModalOpen, setIsCoordinatorModalOpen] = useState(false);
-  const [adminReason, setAdminReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{
     name?: boolean;
@@ -321,7 +320,6 @@ export function ProgramCreateView() {
     cohortYear?: boolean;
     facultyCode?: boolean;
     majorCode?: boolean;
-    adminReason?: boolean;
   }>({});
 
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -329,7 +327,6 @@ export function ProgramCreateView() {
   const cohortInputRef = useRef<HTMLInputElement>(null);
   const facultySelectRef = useRef<HTMLButtonElement>(null);
   const majorSelectRef = useRef<HTMLSelectElement>(null);
-  const adminReasonRef = useRef<HTMLTextAreaElement>(null);
 
   const mutation = useMutation({
     mutationFn: createProgram,
@@ -563,13 +560,7 @@ export function ProgramCreateView() {
         if (!focusTarget) focusTarget = codeInputRef.current;
       }
     }
-    if (isSystemAdministrator && !adminReason.trim()) {
-      newFieldErrors.adminReason = true;
-      if (!firstErrorMsg) {
-        firstErrorMsg = 'Quản trị viên hệ thống phải nêu lý do tạo chương trình.';
-        if (!focusTarget) focusTarget = adminReasonRef.current;
-      }
-    }
+
 
     setFieldErrors(newFieldErrors);
     setError(firstErrorMsg);
@@ -626,7 +617,6 @@ export function ProgramCreateView() {
     const finalCode = code.trim().toUpperCase();
     try {
       await mutation.mutateAsync({
-        ...(isSystemAdministrator ? { adminReason: adminReason.trim() } : {}),
         code: finalCode,
         cohortYear: Number(cohortYear),
         description: description.trim(),
@@ -1051,23 +1041,7 @@ export function ProgramCreateView() {
                       />
                     </FormField>
 
-                    {isSystemAdministrator ? (
-                      <FormField label="LÝ DO CAN THIỆP" required className="sm:col-span-2">
-                        <Textarea
-                          ref={adminReasonRef}
-                          required
-                          error={fieldErrors.adminReason}
-                          rows={3}
-                          value={adminReason}
-                          onChange={(event) => {
-                            setAdminReason(event.target.value);
-                            if (fieldErrors.adminReason)
-                              setFieldErrors((prev) => ({ ...prev, adminReason: false }));
-                          }}
-                          placeholder="Nêu lý do quản trị viên hệ thống tạo chương trình thay cho Khoa/Ngành..."
-                        />
-                      </FormField>
-                    ) : null}
+
                   </div>
 
                   {error ? (
