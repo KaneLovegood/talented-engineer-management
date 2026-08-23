@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, FilePenLine, RefreshCw, Sparkles } from 'lucide-react';
+import { AlertCircle, FilePenLine, RefreshCw, Shield, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import {
   uploadAchievementAttachment,
 } from '@/features/achievements/api/achievements.api';
 import { AchievementErrorBoundary } from '@/features/achievements/components/achievement-error-boundary';
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { AchievementForm } from '@/features/achievements/components/achievement-form';
 import { AchievementsList } from '@/features/achievements/components/achievements-list';
 import { AiAchievementIntakePanel } from '@/features/achievements/components/ai-achievement-intake-panel';
@@ -29,7 +30,7 @@ import type {
   AiAchievementBatchItem,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
-import { useAuthSession } from '@/features/auth/components/auth-session-provider';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { useViewportActivation } from '@/hooks/use-viewport-activation';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
@@ -37,11 +38,24 @@ import { notification, notifyApiError } from '@/lib/notification';
 type IntakeMode = 'MANUAL' | 'AI' | null;
 
 export function AchievementsView() {
-  const { user } = useAuthSession();
+  const { user, isSystemAdmin, canRead, canCreate, canUpdate, canDelete, canApprove } = useRbac();
   const queryClient = useQueryClient();
-  const isStudent = user.roleCodes.includes('STUDENT');
-  const achievementTypesQuery = useQuery(achievementTypesQueryOptions(isStudent));
-  const achievementsQuery = useQuery(myAchievementsQueryOptions(isStudent));
+  const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
+
+  const hasReadPermission = canRead('ACHIEVEMENT');
+  const canCreateAchievement = canCreate('ACHIEVEMENT');
+  const canUpdateAchievement = canUpdate('ACHIEVEMENT');
+  const canDeleteAchievement = canDelete('ACHIEVEMENT');
+  const canApproveAchievement = canApprove('ACHIEVEMENT');
+
+  const achievementTypesQuery = useQuery({
+    ...achievementTypesQueryOptions(isStudent),
+    enabled: hasReadPermission,
+  });
+  const achievementsQuery = useQuery({
+    ...myAchievementsQueryOptions(isStudent),
+    enabled: hasReadPermission,
+  });
   const achievementTypes = achievementTypesQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
   const [editing, setEditing] = useState<StudentAchievement | null>(null);
@@ -59,10 +73,18 @@ export function AchievementsView() {
     mutationFn: ({ id, input }: { id: string; input: AchievementInput }) =>
       updateAchievement(id, input),
     onSuccess: (saved) => {
-      addAchievements([saved]);
+      queryClient.setQueryData<StudentAchievement[]>(achievementQueryKeys.mine(), (current = []) =>
+        current.map((item) => (item.id === saved.id ? saved : item)),
+      );
+      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
       closeIntake();
-      notification.success('Đã cập nhật bản nháp.');
+      notification.success('Đã cập nhật thành tích.');
     },
+    onError: (error) =>
+      notifyApiError(error, {
+        fallback: 'Không thể cập nhật thành tích. Vui lòng thử lại.',
+        id: 'update-achievement-error',
+      }),
   });
 
   const directSubmissionMutation = useMutation({
@@ -79,6 +101,7 @@ export function AchievementsView() {
     },
     onSuccess: (created) => {
       addAchievements([created]);
+      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
       closeIntake();
       notification.success('Đã nộp thành tích để xét duyệt.');
     },
@@ -88,14 +111,15 @@ export function AchievementsView() {
     mutationFn: deleteAchievement,
     onError: (error) =>
       notifyApiError(error, {
-        fallback: 'Không thể xóa bản nháp. Vui lòng thử lại.',
+        fallback: 'Không thể xóa thành tích. Vui lòng thử lại.',
         id: 'delete-achievement-error',
       }),
     onSuccess: (_, id) => {
       queryClient.setQueryData<StudentAchievement[]>(achievementQueryKeys.mine(), (current = []) =>
         current.filter((item) => item.id !== id),
       );
-      notification.success('Đã xóa bản nháp.');
+      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
+      notification.success('Đã xóa thành tích.');
     },
   });
 
@@ -192,24 +216,12 @@ export function AchievementsView() {
     );
   }
 
-  if (!isStudent) {
-    return (
-      <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 lg:pl-16">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-          <div role="alert" className="rounded-xl border border-[#c4c6d2] bg-white p-6">
-            <AlertCircle className="size-6 text-[#ba1a1a]" aria-hidden="true" />
-            <h1 className="mt-3 text-xl font-semibold">Không có quyền truy cập</h1>
-            <p className="mt-1 text-sm text-[#434651]">
-              Chức năng khai báo thành tích chỉ dành cho tài khoản sinh viên.
-            </p>
-          </div>
-        </div>
-      </main>
-    );
+  if (!hasReadPermission || !isStudent) {
+    return <AccessDeniedView />;
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-16">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -224,33 +236,35 @@ export function AchievementsView() {
               duyệt.
             </p>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={achievementTypes.length === 0}
-              onClick={() => {
-                setEditing(null);
-                setManualSeed(null);
-                setManualAttachment(null);
-                setIntakeMode('MANUAL');
-              }}
-              className="h-10 border-[#002b6b] px-4 text-[#002b6b]"
-            >
-              <FilePenLine aria-hidden="true" /> Khai báo thủ công
-            </Button>
-            <Button
-              type="button"
-              disabled={achievementTypes.length === 0}
-              onClick={() => {
-                setEditing(null);
-                setIntakeMode('AI');
-              }}
-              className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
-            >
-              <Sparkles aria-hidden="true" /> AI hỗ trợ từ minh chứng
-            </Button>
-          </div>
+          {canCreateAchievement ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={achievementTypes.length === 0}
+                onClick={() => {
+                  setEditing(null);
+                  setManualSeed(null);
+                  setManualAttachment(null);
+                  setIntakeMode('MANUAL');
+                }}
+                className="h-10 border-[#002b6b] px-4 text-[#002b6b]"
+              >
+                <FilePenLine aria-hidden="true" /> Khai báo thủ công
+              </Button>
+              <Button
+                type="button"
+                disabled={achievementTypes.length === 0}
+                onClick={() => {
+                  setEditing(null);
+                  setIntakeMode('AI');
+                }}
+                className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
+              >
+                <Sparkles aria-hidden="true" /> AI hỗ trợ từ minh chứng
+              </Button>
+            </div>
+          ) : null}
         </div>
 
         <section aria-label="Quy trình nộp thành tích" className="mt-6 grid gap-3 sm:grid-cols-3">

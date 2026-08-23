@@ -19,6 +19,7 @@ import {
   UserPlus,
   Users,
   X,
+  Shield,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -31,9 +32,10 @@ import { InputAddon, InputGroup, InputGroupInput } from '@/components/ui/input-g
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Select } from '@/components/ui/select';
 import { SelectionCard } from '@/components/ui/selection-card';
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import { useAuthSession } from '@/features/auth/components/auth-session-provider';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { createProgram } from '@/features/programs/api/programs.api';
 import {
   programCreationOptionsQueryOptions,
@@ -289,8 +291,13 @@ function CoordinatorModal({
 export function ProgramCreateView() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { user } = useAuthSession();
-  const optionsQuery = useQuery(programCreationOptionsQueryOptions());
+  const { user, isSystemAdmin, canCreate } = useRbac();
+  const canCreateProgram = canCreate('PROGRAM');
+
+  const optionsQuery = useQuery({
+    ...programCreationOptionsQueryOptions(),
+    enabled: canCreateProgram,
+  });
   const coordinatorsQuery = useQuery(coordinatorsQueryOptions());
 
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
@@ -633,8 +640,27 @@ export function ProgramCreateView() {
     }
   }
 
+  if (!canCreateProgram) {
+    return (
+      <AccessDeniedView
+        backHref="/dashboard/programs"
+        backLabel="Quay lại danh sách chương trình"
+      />
+    );
+  }
+
+  if (optionsQuery.isPending || !options) {
+    return (
+      <main className="min-h-dvh bg-[#f7f9fc] px-4 pt-24 pb-24 text-[#191c1e] lg:pb-12 lg:pl-20">
+        <div className="mx-auto max-w-7xl">
+          <FormSkeleton />
+        </div>
+      </main>
+    );
+  }
+
   const selectedMajorName =
-    options.majors.find((m) => m.code === majorCode)?.name ?? (majorCode || '');
+    options?.majors.find((m) => m.code === majorCode)?.name ?? (majorCode || '');
 
   const numStudents = Number(targetStudents) || 0;
   const numClasses = Number(targetClasses) || 0;

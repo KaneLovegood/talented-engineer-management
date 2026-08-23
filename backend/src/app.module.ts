@@ -15,6 +15,7 @@ import { RATE_LIMIT_POLICY } from './config/rate-limit-policy';
 import { DatabaseModule } from './database/database.module';
 import { ExtractionModule } from './extraction/extraction.module';
 import { ProgramsModule } from './programs/programs.module';
+import { RolesModule } from './roles/roles.module';
 import { ScoringModule } from './scoring/scoring.module';
 import { UsersModule } from './users/users.module';
 
@@ -40,6 +41,7 @@ import { UsersModule } from './users/users.module';
     DatabaseModule,
     AuthModule,
     UsersModule,
+    RolesModule,
     ScoringModule,
     AchievementsModule,
     ProgramsModule,

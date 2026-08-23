@@ -6,6 +6,9 @@ import { JwtService } from '@nestjs/jwt';
 import { compare } from 'bcrypt';
 import type { CookieOptions, Response } from 'express';
 
+import { InjectModel } from '@nestjs/mongoose';
+import type { Model } from 'mongoose';
+
 import { ConcurrentRefreshException } from './auth.errors';
 import {
   type AuthUser,
@@ -16,8 +19,13 @@ import {
 } from './auth.types';
 import type { LoginDto } from './dto/login.dto';
 import { LoginAttemptsService } from './login-attempts.service';
+import { SYSTEM_PERMISSIONS } from './rbac.types';
 import { AuthSessionsRepository } from './repositories/auth-sessions.repository';
 import { UsersRepository } from './repositories/users.repository';
+import {
+  RolePermissionDocument,
+  RolePermissionEntity,
+} from './schemas/role-permission.schema';
 
 const ACCESS_COOKIE = 'access_token';
 const REFRESH_COOKIE = 'refresh_token';
@@ -40,6 +48,8 @@ export class AuthService {
     private readonly authSessionsRepository: AuthSessionsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly loginAttemptsService: LoginAttemptsService,
+    @InjectModel(RolePermissionEntity.name)
+    private readonly rolePermissionModel: Model<RolePermissionDocument>,
   ) {}
 
   async login(dto: LoginDto, response: Response): Promise<{ user: AuthUser }> {
@@ -55,7 +65,9 @@ export class AuthService {
       throw new UnauthorizedException('Thông tin đăng nhập không chính xác.');
     }
 
-    const user = this.sanitizeUser(record);
+    const userRole = this.resolveRole(record.role);
+    const permissions = await this.resolvePermissions([userRole]);
+    const user = this.sanitizeUser(record, permissions);
     this.loginAttemptsService.clear(dto.identifier);
     await this.createSession(user, response);
     return { user };
@@ -218,7 +230,7 @@ export class AuthService {
     }
   }
 
-  private sanitizeUser(record: AuthUserRecord): AuthUser {
+  private sanitizeUser(record: AuthUserRecord, permissions: string[] = []): AuthUser {
     return {
       createdAt: record.createdAt ?? null,
       email: record.email.trim().toLowerCase(),
@@ -227,9 +239,24 @@ export class AuthService {
       institutionalCode: record.institutionalCode,
       majorCodes: record.majorCodes ?? [],
       name: record.name,
+      permissions,
       programCodes: record.programCodes ?? [],
       roleCodes: [this.resolveRole(record.role)],
     };
+  }
+
+  private async resolvePermissions(roleCodes: string[]): Promise<string[]> {
+    const assignments = await this.rolePermissionModel.find({
+      roleCode: { $in: roleCodes },
+    });
+    if (assignments.length > 0) {
+      return [...new Set(assignments.map((a) => a.permissionCode))];
+    }
+    // If no assignments are configured in DB yet for SYSTEM_ADMINISTRATOR, fallback to default full SYSTEM_PERMISSIONS
+    if (roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      return SYSTEM_PERMISSIONS.map((p) => p.code);
+    }
+    return [];
   }
 
   private resolveRole(role: string | undefined): RoleCode {
@@ -273,7 +300,9 @@ export class AuthService {
       );
     }
 
-    const user = this.sanitizeUser(record);
+    const userRole = this.resolveRole(record.role);
+    const permissions = await this.resolvePermissions([userRole]);
+    const user = this.sanitizeUser(record, permissions);
     await this.assertTokenMatchesDatabaseUser(payload, user);
     return user;
   }

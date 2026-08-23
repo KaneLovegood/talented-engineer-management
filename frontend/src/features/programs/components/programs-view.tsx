@@ -14,12 +14,14 @@ import {
   Plus,
   Search,
   Trash2,
+  Shield,
 } from 'lucide-react';
 import Link from 'next/link';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import {
   DropdownMenu,
@@ -29,7 +31,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { TableSkeleton } from '@/components/ui/skeleton';
-import { useAuthSession } from '@/features/auth/components/auth-session-provider';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { deleteProgram, updateProgramStatus } from '@/features/programs/api/programs.api';
 import {
   programCreationOptionsQueryOptions,
@@ -64,10 +66,12 @@ function StatusBadge({ status }: { status: ProgramStatus }) {
 }
 
 export function ProgramsView() {
-  const { user } = useAuthSession();
+  const { user, isSystemAdmin, canCreate, canRead } = useRbac();
   const queryClient = useQueryClient();
-  const isSystemAdministrator = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-  const userDefaultFacultyCode = user.facultyCodes?.[0] || 'FIT';
+  const isSystemAdministrator = isSystemAdmin;
+  const userDefaultFacultyCode = user?.facultyCodes?.[0] || 'FIT';
+  const canCreateProgram = canCreate('PROGRAM');
+  const hasReadPermission = canRead('PROGRAM');
 
   const [programToDelete, setProgramToDelete] = useState<ProgramSummary | null>(null);
 
@@ -81,18 +85,13 @@ export function ProgramsView() {
 
   const creationOptionsQuery = useQuery({
     ...programCreationOptionsQueryOptions(),
-    enabled:
-      isSystemAdministrator ||
-      user.roleCodes.some((role) => ['MAJOR_HEAD', 'FACULTY_ADMINISTRATOR'].includes(role)),
+    enabled: canCreateProgram,
   });
 
   const programsQuery = useQuery(programsQueryOptions());
   const programs: ProgramSummary[] = programsQuery.data ?? [];
   const error = programsQuery.error ? getApiErrorMessage(programsQuery.error) : null;
   const isLoading = programsQuery.isPending;
-  const canCreate = user.roleCodes.some((role) =>
-    ['MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR'].includes(role),
-  );
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: ProgramStatus }) =>
@@ -185,20 +184,23 @@ export function ProgramsView() {
     return false;
   }
 
+  if (!hasReadPermission) {
+    return <AccessDeniedView />;
+  }
+
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] px-4 pt-24 pb-24 text-[#191c1e] lg:pb-12 lg:pl-20">
-      <div className="mx-auto max-w-7xl">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+      <div className="mx-auto max-w-[1440px] px-4 pt-24 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 className="font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
-              Chương trình KSTN
+              Chương trình
             </h1>
             <p className="mt-1 text-sm leading-5 text-[#434651]">
               Quản lý chương trình theo ngành, khóa áp dụng và phiên bản bộ tiêu chí.
             </p>
           </div>
-
-          {canCreate ? (
+          {canCreateProgram ? (
             <Button
               nativeButton={false}
               render={<Link href="/dashboard/programs/new" />}
@@ -229,10 +231,22 @@ export function ProgramsView() {
 
           {isSystemAdministrator ? (
             <select
-              value={faculty}
-              onChange={(event) => void setFilters({ faculty: event.target.value })}
-              aria-label="Lọc theo khoa"
-              className="h-10 rounded-xl border border-[#c4c6d2]/40 bg-white px-3 text-xs text-[#191c1e] focus:border-[#002b6b] focus:outline-none"
+              value={effectiveFacultyFilter}
+              onChange={(event) =>
+                void setFilters({
+                  faculty: event.target.value,
+                })
+              }
+              disabled={!isSystemAdministrator}
+              title={
+                !isSystemAdministrator
+                  ? 'Chủ nhiệm ngành và các vai trò khác cố định theo khoa của mình'
+                  : 'Chọn khoa hoặc viện để lọc'
+              }
+              className={`h-10 w-full rounded-lg border border-[#c4c6d2] px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 ${!isSystemAdministrator
+                ? 'cursor-not-allowed bg-[#f2f4f7] text-[#5d5f68]'
+                : 'bg-[#f7f9fc]'
+                }`}
             >
               <option value="ALL">Tất cả khoa</option>
               {facultiesOptions.map((f) => (
@@ -529,7 +543,7 @@ export function ProgramsView() {
                 ? 'Thử thay đổi từ khóa hoặc bộ lọc trạng thái.'
                 : 'Thêm chương trình đầu tiên và gắn phiên bản bộ tiêu chí áp dụng.'}
             </p>
-            {canCreate && programs.length === 0 ? (
+            {canCreateProgram && programs.length === 0 ? (
               <Button
                 nativeButton={false}
                 render={<Link href="/dashboard/programs/new" />}

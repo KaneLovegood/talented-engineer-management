@@ -70,7 +70,28 @@ export interface AssignCoordinatorDelegationInput {
   scoringRuleSetIds?: string[];
 }
 
+export interface AddCoordinatorInput {
+  email?: string;
+  facultyCodes?: string[];
+  institutionalCode?: string;
+  majorCodes?: string[];
+  name?: string;
+  programCodes?: string[];
+  scoringRuleSetIds?: string[];
+  userId?: string;
+}
+
+export interface AvailableUserOption {
+  code: string;
+  email: string;
+  id: string;
+  majorCodes: string[];
+  name: string;
+  role: string;
+}
+
 export interface UserCreationOptions {
+  availableUsers?: AvailableUserOption[];
   faculties: Array<{ code: string; name: string }>;
   majors: Array<{ code: string; facultyCode: string; name: string }>;
   programs: Array<{
