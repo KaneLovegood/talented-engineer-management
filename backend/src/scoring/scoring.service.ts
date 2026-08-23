@@ -32,10 +32,24 @@ import {
   findCriterionType,
   type CriterionTypeDefinition,
 } from './criterion-catalog';
+import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
 import { CriterionDto } from './dto/criterion.dto';
+import { DelegateCoordinatorsDto } from './dto/delegate-coordinators.dto';
 import { ListRuleSetsQueryDto } from './dto/list-rule-sets-query.dto';
+import { UpdateRuleSetDto } from './dto/update-rule-set.dto';
+
+const DEFAULT_ROLE_LABELS: Record<string, string> = {
+  STUDENT: 'Sinh viên',
+  SCHOOL_LEADERSHIP: 'Ban Giám hiệu',
+  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'Phòng Đào tạo',
+  KSTN_PROGRAM_COORDINATOR: 'Chủ nhiệm chương trình KSTN',
+  MAJOR_HEAD: 'Chủ nhiệm ngành',
+  FACULTY_LEADERSHIP_REPRESENTATIVE: 'Ban Chủ nhiệm Khoa',
+  FACULTY_ADMINISTRATOR: 'Quản trị viên Khoa',
+  SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
+};
 import {
   EvaluationCriterionEntity,
   type EvaluationCriterionDocument,
@@ -111,6 +125,8 @@ export class ScoringService {
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
+    @InjectModel(AuthUserEntity.name)
+    private readonly authUserModel: Model<AuthUserDocument>,
     private readonly validator: ScoringValidatorService,
   ) {}
 
@@ -154,10 +170,13 @@ export class ScoringService {
           ownerMajorHeadId: 1,
           name: 1,
           description: 1,
+          authorName: 1,
+          authorRole: 1,
           publicationScope: 1,
           managingDepartment: 1,
           majorName: 1,
           majorCode: 1,
+          allowedCoordinatorIds: 1,
           isActive: 1,
           deletedAt: 1,
           createdAt: 1,
@@ -170,6 +189,7 @@ export class ScoringService {
         .exec(),
       this.ruleSetModel.countDocuments(filter).exec(),
     ]);
+    const programLinkedRuleSetIds = await this.getProgramLinkedRuleSetIds(user);
     const ruleSetIds = ruleSets.map((item) => item._id);
     const versions = ruleSetIds.length
       ? await this.versionModel
@@ -187,8 +207,8 @@ export class ScoringService {
           .sort({ versionNumber: -1 })
           .lean()
           .exec()
-      : [];
-    const latestBySet = new Map<string, Record<string, any>>();
+        : [];
+    const versionsBySet = new Map<string, Record<string, any>[]>();
     const ruleSetById = new Map(ruleSets.map((ruleSet) => [ruleSet._id, ruleSet]));
     for (const version of versions) {
       const ruleSet = ruleSetById.get(version.scoringRuleSetId);
@@ -196,42 +216,89 @@ export class ScoringService {
         continue;
       }
       if (lifecycle === RuleSetLifecycle.ACTIVE) {
+        const canManage = this.canManageRuleSet(user, ruleSet, programLinkedRuleSetIds);
         if (
           version.status === 'ARCHIVED' ||
-          (!this.canManageRuleSet(user, ruleSet) && version.status !== 'PUBLISHED')
+          (!canManage && version.status !== 'PUBLISHED')
         ) {
           continue;
         }
       }
-      if (!latestBySet.has(version.scoringRuleSetId)) {
-        latestBySet.set(version.scoringRuleSetId, version);
-      }
+      const list = versionsBySet.get(version.scoringRuleSetId) ?? [];
+      list.push(version);
+      versionsBySet.set(version.scoringRuleSetId, list);
     }
-    const items = ruleSets.map((ruleSet) => ({
-      id: ruleSet._id,
-      programId: ruleSet.programId,
-      name: ruleSet.name,
-      description: ruleSet.description,
-      isActive: ruleSet.isActive !== false,
-      publicationScope: ruleSet.publicationScope ?? PublicationScope.DEPARTMENT,
-      managingDepartment: ruleSet.managingDepartment,
-      majorName: ruleSet.majorName,
-      majorCode: ruleSet.majorCode,
-      createdAt: ruleSet.createdAt.toISOString(),
-      updatedAt: ruleSet.updatedAt.toISOString(),
-      archivedAt: ruleSet.deletedAt ? ruleSet.deletedAt.toISOString() : null,
-      latestVersion: latestBySet.has(ruleSet._id)
-        ? this.mapVersion(latestBySet.get(ruleSet._id)!)
-        : null,
-    }));
-    const totalPages = Math.ceil(total / limit);
+    const itemsNested = await Promise.all(
+      ruleSets.map(async (ruleSet) => {
+        const canManage = await this.isRuleSetManageableByUser(
+          user,
+          ruleSet,
+          programLinkedRuleSetIds,
+        );
+        const accessScope = this.resolveAccessScope(
+          user,
+          ruleSet,
+          canManage,
+          programLinkedRuleSetIds,
+        );
+        const ruleSetVersions = versionsBySet.get(ruleSet._id) ?? [];
+        if (!ruleSetVersions.length) {
+          return [
+            {
+              id: ruleSet._id,
+              programId: ruleSet.programId,
+              name: ruleSet.name,
+              description: ruleSet.description,
+              authorName: ruleSet.authorName ?? '',
+              authorRole: ruleSet.authorRole ?? '',
+              isActive: ruleSet.isActive !== false,
+              publicationScope: ruleSet.publicationScope ?? PublicationScope.DEPARTMENT,
+              managingDepartment: ruleSet.managingDepartment,
+              majorName: ruleSet.majorName,
+              majorCode: ruleSet.majorCode,
+              allowedCoordinatorIds: ruleSet.allowedCoordinatorIds ?? [],
+              isManageable: canManage,
+              accessScope,
+              createdAt: ruleSet.createdAt.toISOString(),
+              updatedAt: ruleSet.updatedAt.toISOString(),
+              archivedAt: ruleSet.deletedAt ? ruleSet.deletedAt.toISOString() : null,
+              latestVersion: null,
+            },
+          ];
+        }
+
+        return ruleSetVersions.map((version) => ({
+          id: ruleSet._id,
+          programId: ruleSet.programId,
+          name: ruleSet.name,
+          description: ruleSet.description,
+          authorName: ruleSet.authorName ?? '',
+          authorRole: ruleSet.authorRole ?? '',
+          isActive: ruleSet.isActive !== false,
+          publicationScope: ruleSet.publicationScope ?? PublicationScope.DEPARTMENT,
+          managingDepartment: ruleSet.managingDepartment,
+          majorName: ruleSet.majorName,
+          majorCode: ruleSet.majorCode,
+          allowedCoordinatorIds: ruleSet.allowedCoordinatorIds ?? [],
+          isManageable: canManage,
+          accessScope,
+          createdAt: ruleSet.createdAt.toISOString(),
+          updatedAt: ruleSet.updatedAt.toISOString(),
+          archivedAt: ruleSet.deletedAt ? ruleSet.deletedAt.toISOString() : null,
+          latestVersion: this.mapVersion(version),
+        }));
+      }),
+    );
+    const items = itemsNested.flat();
+    const totalCount = Math.max(total, items.length);
+    const totalPages = Math.ceil(totalCount / limit);
 
     return {
       items,
       pagination: {
         page,
         limit,
-        total,
+        total: totalCount,
         totalPages,
         hasNextPage: page < totalPages,
         hasPreviousPage: page > 1,
@@ -282,6 +349,8 @@ export class ScoringService {
           programId: template.programId,
           name: template.name,
           description: template.description,
+          authorName: template.authorName ?? '',
+          authorRole: template.authorRole ?? '',
           isActive: true,
           publicationScope: template.publicationScope ?? PublicationScope.SCHOOL_WIDE,
           managingDepartment: template.managingDepartment,
@@ -301,12 +370,22 @@ export class ScoringService {
 
   async getRuleSet(user: AuthUser, ruleSetId: string): Promise<ScoringRuleSetResponse> {
     const ruleSet = await this.requireVisibleRuleSet(user, ruleSetId);
+    const programLinkedRuleSetIds = await this.getProgramLinkedRuleSetIds(user);
+    const canManage = await this.isRuleSetManageableByUser(
+      user,
+      ruleSet,
+      programLinkedRuleSetIds,
+    );
+    const accessScope = this.resolveAccessScope(
+      user,
+      ruleSet,
+      canManage,
+      programLinkedRuleSetIds,
+    );
     const latestVersion = await this.versionModel
       .findOne({
         scoringRuleSetId: ruleSetId,
-        ...(this.canManageRuleSet(user, ruleSet)
-          ? { status: { $ne: 'ARCHIVED' } }
-          : { status: 'PUBLISHED' }),
+        ...(canManage ? { status: { $ne: 'ARCHIVED' } } : { status: 'PUBLISHED' }),
       })
       .sort({ versionNumber: -1 })
       .lean()
@@ -317,11 +396,16 @@ export class ScoringService {
       programId: ruleSet.programId,
       name: ruleSet.name,
       description: ruleSet.description,
+      authorName: ruleSet.authorName ?? '',
+      authorRole: ruleSet.authorRole ?? '',
       isActive: ruleSet.isActive !== false,
       publicationScope: ruleSet.publicationScope ?? PublicationScope.DEPARTMENT,
       managingDepartment: ruleSet.managingDepartment,
       majorName: ruleSet.majorName,
       majorCode: ruleSet.majorCode,
+      allowedCoordinatorIds: ruleSet.allowedCoordinatorIds ?? [],
+      isManageable: canManage,
+      accessScope,
       createdAt: ruleSet.createdAt.toISOString(),
       updatedAt: ruleSet.updatedAt.toISOString(),
       archivedAt: ruleSet.deletedAt ? ruleSet.deletedAt.toISOString() : null,
@@ -372,6 +456,8 @@ export class ScoringService {
           programId: template.programId,
           name: template.name,
           description: template.description,
+          authorName: template.authorName ?? '',
+          authorRole: template.authorRole ?? '',
           isActive: template.isActive !== false,
           publicationScope: template.publicationScope ?? PublicationScope.SCHOOL_WIDE,
           managingDepartment: template.managingDepartment,
@@ -396,6 +482,11 @@ export class ScoringService {
     this.assertSystemAdministrator(user);
     const name = dto.name.trim();
     const description = dto.description.trim();
+    const authorName =
+      dto.authorName?.trim() || user.name || '';
+    const authorRole =
+      dto.authorRole?.trim() ||
+      (user.roleCodes?.[0] ? (DEFAULT_ROLE_LABELS[user.roleCodes[0]] ?? user.roleCodes[0]) : '');
     const programId = `SYSTEM_${dto.templateKind}`;
     const deletedTemplate = await this.ruleSetModel
       .findOne({
@@ -431,6 +522,8 @@ export class ScoringService {
               ownerMajorHeadId: user.id,
               name,
               description,
+              authorName,
+              authorRole,
               publicationScope: PublicationScope.SCHOOL_WIDE,
               isSystemTemplate: true,
               templateCode,
@@ -671,22 +764,8 @@ export class ScoringService {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
-        const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-        const ruleSet = isSystemAdmin
-          ? await this.ruleSetModel
-              .findOne({ _id: ruleSetId, deletedAt: null })
-              .session(session)
-              .exec()
-          : await this.ruleSetModel
-              .findOne({
-                _id: ruleSetId,
-                deletedAt: null,
-                $or: [{ ownerMajorHeadId: user.id }, { programId: { $in: user.programCodes } }],
-              })
-              .session(session)
-              .exec();
-
-        if (!ruleSet) {
+        const ruleSet = await this.ruleSetModel.findById(ruleSetId).session(session).exec();
+        if (!ruleSet || !(await this.isRuleSetManageableByUser(user, ruleSet))) {
           throw new NotFoundException('Không tìm thấy bộ quy tắc.');
         }
 
@@ -706,7 +785,9 @@ export class ScoringService {
           : [];
         const targetCriterionIds = criteria.map((c) => c._id);
 
-        const nonDraftVersionCount = versions.filter((v) => v.status !== 'DRAFT').length;
+        const publishedVersionCount = versions.filter(
+          (version) => version.status === 'PUBLISHED' || version.publishedAt !== null,
+        ).length;
         const programVersionCount = targetVersionIds.length
           ? await this.programVersionModel
               .countDocuments({ scoringRuleSetVersionIds: { $in: targetVersionIds } })
@@ -732,7 +813,7 @@ export class ScoringService {
           : 0;
 
         if (
-          nonDraftVersionCount > 0 ||
+          publishedVersionCount > 0 ||
           programVersionCount > 0 ||
           evaluationCycleCount > 0 ||
           applicationCount > 0 ||
@@ -741,9 +822,10 @@ export class ScoringService {
           throw new ConflictException({
             statusCode: 409,
             code: 'SCORING_RULE_SET_DELETE_BLOCKED',
-            message: 'Bộ tiêu chí không thể xóa vĩnh viễn do đã có dữ liệu liên kết.',
+            message:
+              'Bộ tiêu chí không thể xóa vĩnh viễn do đã từng được công bố hoặc có dữ liệu liên kết.',
             blockers: {
-              nonDraftVersionCount,
+              publishedVersionCount,
               programVersionCount,
               evaluationCycleCount,
               applicationCount,
@@ -889,6 +971,11 @@ export class ScoringService {
     const systemItems = systemProfile
       ? this.resolveSystemCriteria(systemProfile, systemCriterionCodes)
       : [];
+    const authorName =
+      dto.authorName?.trim() || user.name || '';
+    const authorRole =
+      dto.authorRole?.trim() ||
+      (user.roleCodes?.[0] ? (DEFAULT_ROLE_LABELS[user.roleCodes[0]] ?? user.roleCodes[0]) : '');
     const ruleSetId = uuidv7();
     const versionId = uuidv7();
     const session = await this.connection.startSession();
@@ -902,6 +989,8 @@ export class ScoringService {
               ownerMajorHeadId: user.id,
               name: dto.name.trim(),
               description: dto.description?.trim() ?? '',
+              authorName,
+              authorRole,
               publicationScope: publication.publicationScope,
               managingDepartment: publication.managingDepartment,
               majorName: publication.majorName,
@@ -962,14 +1051,80 @@ export class ScoringService {
     return (await this.listRuleSets(user)).items.find((item) => item.id === ruleSetId)!;
   }
 
+  async updateRuleSet(
+    user: AuthUser,
+    ruleSetId: string,
+    dto: UpdateRuleSetDto,
+  ): Promise<ScoringRuleSetResponse> {
+    this.assertCriteriaManager(user);
+    await this.requireOwnedRuleSet(user, ruleSetId);
+
+    const updateFields: Record<string, any> = {};
+    if (dto.name !== undefined) {
+      updateFields.name = dto.name.trim();
+    }
+    if (dto.description !== undefined) {
+      updateFields.description = dto.description.trim();
+    }
+    if (dto.authorName !== undefined) {
+      updateFields.authorName = dto.authorName.trim();
+    }
+    if (dto.authorRole !== undefined) {
+      updateFields.authorRole = dto.authorRole.trim();
+    }
+    if (dto.publicationScope !== undefined) {
+      updateFields.publicationScope = dto.publicationScope;
+    }
+    if (dto.managingDepartment !== undefined) {
+      updateFields.managingDepartment = dto.managingDepartment.trim();
+    }
+    if (dto.majorName !== undefined) {
+      updateFields.majorName = dto.majorName.trim();
+    }
+    if (dto.majorCode !== undefined) {
+      updateFields.majorCode = dto.majorCode.trim().toUpperCase();
+    }
+
+    if (Object.keys(updateFields).length === 0) {
+      return this.getRuleSet(user, ruleSetId);
+    }
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.ruleSetModel.updateOne(
+          { _id: ruleSetId },
+          { $set: updateFields },
+          { session },
+        );
+        await this.createAudit(
+          user,
+          'UPDATE',
+          'ScoringRuleSet',
+          ruleSetId,
+          { updatedFields: updateFields },
+          session,
+        );
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        throw new ConflictException('Bộ tiêu chí cùng tên đã tồn tại trong chương trình.');
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+
+    return this.getRuleSet(user, ruleSetId);
+  }
+
   async listVersions(user: AuthUser, ruleSetId: string): Promise<RuleSetVersionResponse[]> {
     const ruleSet = await this.requireVisibleRuleSet(user, ruleSetId);
+    const canManage = await this.isRuleSetManageableByUser(user, ruleSet);
     const versions = await this.versionModel
       .find({
         scoringRuleSetId: ruleSetId,
-        ...(this.canManageRuleSet(user, ruleSet)
-          ? { status: { $ne: 'ARCHIVED' } }
-          : { status: 'PUBLISHED' }),
+        ...(!canManage ? { status: 'PUBLISHED' } : {}),
       })
       .sort({ versionNumber: -1 })
       .lean()
@@ -1035,49 +1190,155 @@ export class ScoringService {
 
   async listCriteria(user: AuthUser, versionId: string): Promise<EvaluationCriterionResponse[]> {
     const version = await this.versionModel.findById(versionId).exec();
-    if (!version) throw new NotFoundException('KhÃ´ng tÃ¬m tháº¥y phiÃªn báº£n.');
+    if (!version) throw new NotFoundException('Không tìm thấy phiên bản.');
     const ruleSet = await this.requireVisibleRuleSet(user, version.scoringRuleSetId);
-    if (!this.canManageRuleSet(user, ruleSet) && version.status !== 'PUBLISHED') {
-      throw new NotFoundException('KhÃ´ng tÃ¬m tháº¥y phiÃªn báº£n trong pháº¡m vi cá»§a báº¡n.');
+    const canManage = await this.isRuleSetManageableByUser(user, ruleSet);
+    if (!canManage && version.status !== 'PUBLISHED') {
+      throw new NotFoundException('Không tìm thấy phiên bản trong phạm vi của bạn.');
     }
     return this.loadCriteria(versionId);
   }
 
   async deleteVersion(user: AuthUser, versionId: string): Promise<null> {
-    const version = await this.requireOwnedVersion(user, versionId);
-    if (version.status === 'ARCHIVED') {
-      throw new ConflictException('Phiên bản đã được lưu trữ trước đó.');
-    }
-    if (version.status === 'PUBLISHED') {
-      const hasAnotherPublishedVersion = await this.versionModel
-        .exists({
-          _id: { $ne: versionId },
-          scoringRuleSetId: version.scoringRuleSetId,
-          status: 'PUBLISHED',
-        })
-        .exec();
-      if (!hasAnotherPublishedVersion) {
-        throw new ConflictException(
-          'Hãy công bố phiên bản mới trước khi lưu trữ phiên bản đã công bố duy nhất.',
-        );
-      }
-    }
-    const hasRemainingVersion = await this.versionModel
-      .exists({
-        _id: { $ne: versionId },
-        scoringRuleSetId: version.scoringRuleSetId,
-        status: { $ne: 'ARCHIVED' },
-      })
-      .exec();
-    if (!hasRemainingVersion) {
-      throw new ConflictException('Không thể lưu trữ phiên bản khả dụng duy nhất của bộ tiêu chí.');
-    }
+    await this.requireOwnedVersion(user, versionId);
 
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        const currentVersion = await this.versionModel.findById(versionId).session(session).exec();
+        if (!currentVersion) {
+          throw new NotFoundException('Không tìm thấy phiên bản.');
+        }
+
+        if (currentVersion.status !== 'PUBLISHED') {
+          if (currentVersion.publishedAt !== null) {
+            throw new ConflictException({
+              statusCode: 409,
+              code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
+              message: 'Phiên bản đã từng được công bố nên phải được giữ lại.',
+            });
+          }
+
+          const hasRemainingVersion = await this.versionModel
+            .exists({
+              _id: { $ne: versionId },
+              scoringRuleSetId: currentVersion.scoringRuleSetId,
+            })
+            .session(session);
+          if (!hasRemainingVersion) {
+            throw new ConflictException({
+              statusCode: 409,
+              code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
+              message: 'Hãy xóa bộ tiêu chí nháp thay vì xóa phiên bản duy nhất.',
+            });
+          }
+
+          const criteria = await this.criterionModel
+            .find({ scoringRuleSetVersionId: versionId })
+            .session(session)
+            .lean()
+            .exec();
+          const criterionIds = criteria.map((criterion) => criterion._id);
+          const [programVersionCount, evaluationCycleCount, applicationCount] =
+            await Promise.all([
+              this.programVersionModel
+                .countDocuments({ scoringRuleSetVersionIds: versionId })
+                .session(session),
+              this.evaluationCycleModel
+                .countDocuments({ scoringRuleSetVersionId: versionId })
+                .session(session),
+              this.applicationModel
+                .countDocuments({ scoringRuleSetVersionId: versionId })
+                .session(session),
+            ]);
+          const externalRuleSourceReferenceCount = criterionIds.length
+            ? await this.criterionModel
+                .countDocuments({
+                  rulesSourceCriterionId: { $in: criterionIds },
+                  scoringRuleSetVersionId: { $ne: versionId },
+                })
+                .session(session)
+            : 0;
+
+          if (
+            programVersionCount > 0 ||
+            evaluationCycleCount > 0 ||
+            applicationCount > 0 ||
+            externalRuleSourceReferenceCount > 0
+          ) {
+            throw new ConflictException({
+              statusCode: 409,
+              code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
+              message: 'Phiên bản không thể xóa vĩnh viễn do đã có dữ liệu liên kết.',
+              blockers: {
+                programVersionCount,
+                evaluationCycleCount,
+                applicationCount,
+                externalRuleSourceReferenceCount,
+              },
+            });
+          }
+
+          let deletedRuleCount = 0;
+          if (criterionIds.length) {
+            const deletedRules = await this.ruleModel.deleteMany(
+              { evaluationCriterionId: { $in: criterionIds } },
+              { session },
+            );
+            deletedRuleCount = deletedRules.deletedCount;
+            const deletedCriteria = await this.criterionModel.deleteMany(
+              { scoringRuleSetVersionId: versionId },
+              { session },
+            );
+            if (deletedCriteria.deletedCount !== criterionIds.length) {
+              throw new ConflictException({
+                statusCode: 409,
+                code: 'SCORING_VERSION_CONFLICT',
+                message: 'Dữ liệu phiên bản đã thay đổi trong lúc xóa.',
+              });
+            }
+          }
+          const deletedVersion = await this.versionModel.deleteOne(
+            { _id: versionId, publishedAt: null, status: currentVersion.status },
+            { session },
+          );
+          if (deletedVersion.deletedCount !== 1) {
+            throw new ConflictException({
+              statusCode: 409,
+              code: 'SCORING_VERSION_CONFLICT',
+              message: 'Trạng thái phiên bản đã thay đổi trong lúc xóa.',
+            });
+          }
+          await this.createAudit(
+            user,
+            'DELETE',
+            'ScoringRuleSetVersion',
+            versionId,
+            {
+              deletedCriterionCount: criterionIds.length,
+              deletedRuleCount,
+              previousStatus: currentVersion.status,
+            },
+            session,
+          );
+          return;
+        }
+
+        const hasAnotherPublishedVersion = await this.versionModel
+          .exists({
+            _id: { $ne: versionId },
+            scoringRuleSetId: currentVersion.scoringRuleSetId,
+            status: 'PUBLISHED',
+          })
+          .session(session);
+        if (!hasAnotherPublishedVersion) {
+          throw new ConflictException(
+            'Hãy công bố phiên bản mới trước khi lưu trữ phiên bản đã công bố duy nhất.',
+          );
+        }
+
         await this.versionModel.updateOne(
-          { _id: versionId, status: { $ne: 'ARCHIVED' } },
+          { _id: versionId, status: 'PUBLISHED' },
           { $set: { archivedAt: new Date(), status: 'ARCHIVED' } },
           { session },
         );
@@ -1087,7 +1348,7 @@ export class ScoringService {
           'ScoringRuleSetVersion',
           versionId,
           {
-            previousStatus: version.status,
+            previousStatus: currentVersion.status,
           },
           session,
         );
@@ -1435,6 +1696,81 @@ export class ScoringService {
     return this.mapVersion(published!);
   }
 
+  async delegateCoordinators(
+    user: AuthUser,
+    ruleSetId: string,
+    dto: DelegateCoordinatorsDto,
+  ): Promise<ScoringRuleSetResponse> {
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
+    if (!isSystemAdmin && !isMajorHead) {
+      throw new ForbiddenException('Chỉ Chủ nhiệm ngành hoặc Quản trị hệ thống được phân quyền tiêu chí.');
+    }
+
+    const ruleSet = await this.requireOwnedRuleSet(user, ruleSetId);
+
+    if (isMajorHead && dto.coordinatorIds.length > 0) {
+      const coordinators = await this.authUserModel
+        .find({
+          _id: { $in: dto.coordinatorIds },
+          role: 'KSTN_PROGRAM_COORDINATOR',
+          $or: [
+            { majorCodes: { $in: user.majorCodes } },
+            { facultyCodes: { $in: user.facultyCodes } },
+          ],
+        })
+        .exec();
+      if (coordinators.length !== dto.coordinatorIds.length) {
+        throw new BadRequestException('Một hoặc nhiều Người phụ trách không thuộc ngành/khoa của bạn.');
+      }
+    }
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.ruleSetModel.updateOne(
+          { _id: ruleSetId },
+          { $set: { allowedCoordinatorIds: dto.coordinatorIds } },
+          { session },
+        );
+        await this.createAudit(
+          user,
+          'DELEGATE_COORDINATORS',
+          'ScoringRuleSet',
+          ruleSetId,
+          { allowedCoordinatorIds: dto.coordinatorIds },
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    return this.getRuleSet(user, ruleSetId);
+  }
+
+  async getRuleSetCoordinators(
+    user: AuthUser,
+    ruleSetId: string,
+  ): Promise<Array<{ email: string; id: string; majorCodes: string[]; name: string }>> {
+    const ruleSet = await this.requireVisibleRuleSet(user, ruleSetId);
+    if (!ruleSet.allowedCoordinatorIds || ruleSet.allowedCoordinatorIds.length === 0) {
+      return [];
+    }
+    const coordinators = await this.authUserModel
+      .find({ _id: { $in: ruleSet.allowedCoordinatorIds } })
+      .select({ institutionalEmail: 1, majorCodes: 1, name: 1 })
+      .lean()
+      .exec();
+
+    return coordinators.map((c) => ({
+      id: c._id.toString(),
+      name: c.name,
+      email: c.institutionalEmail,
+      majorCodes: c.majorCodes ?? [],
+    }));
+  }
+
   private assertCriteriaManager(user: AuthUser): void {
     const canManage = user.roleCodes.some((roleCode) =>
       ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR'].includes(roleCode),
@@ -1462,32 +1798,135 @@ export class ScoringService {
     return ruleSet;
   }
 
+  private async getProgramLinkedRuleSetIds(user: AuthUser): Promise<Set<string>> {
+    if (!user.programCodes.length) return new Set();
+    const programs = await this.programModel
+      .find({ code: { $in: user.programCodes } })
+      .select({ _id: 1, code: 1 })
+      .lean()
+      .exec();
+    if (!programs.length) return new Set();
+    const programVersions = await this.programVersionModel
+      .find({ programId: { $in: programs.map((p) => p._id) } })
+      .select({ scoringRuleSetVersionIds: 1 })
+      .lean()
+      .exec();
+    const versionIds = programVersions.flatMap((pv) => pv.scoringRuleSetVersionIds ?? []);
+    if (!versionIds.length) return new Set();
+    const versions = await this.versionModel
+      .find({ _id: { $in: versionIds } })
+      .select({ scoringRuleSetId: 1 })
+      .lean()
+      .exec();
+    return new Set(versions.map((v) => v.scoringRuleSetId));
+  }
+
   private canManageRuleSet(
     user: AuthUser,
-    ruleSet: Pick<ScoringRuleSetDocument, 'ownerMajorHeadId' | 'programId'>,
+    ruleSet: Pick<
+      ScoringRuleSetDocument,
+      '_id' | 'ownerMajorHeadId' | 'programId' | 'majorCode' | 'allowedCoordinatorIds'
+    >,
+    programLinkedRuleSetIds?: Set<string>,
   ): boolean {
-    return (
-      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-      ruleSet.ownerMajorHeadId === user.id ||
-      user.programCodes.includes(ruleSet.programId)
-    );
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      return true;
+    }
+    if (user.roleCodes.includes('MAJOR_HEAD')) {
+      if (ruleSet.ownerMajorHeadId === user.id) return true;
+      if (ruleSet.majorCode && user.majorCodes.includes(ruleSet.majorCode)) return true;
+      if (user.programCodes.includes(ruleSet.programId)) return true;
+      return false;
+    }
+    if (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) {
+      if (ruleSet.ownerMajorHeadId === user.id) return true;
+      if (ruleSet.allowedCoordinatorIds && ruleSet.allowedCoordinatorIds.includes(user.id)) {
+        return true;
+      }
+      if (user.programCodes.includes(ruleSet.programId)) return true;
+      if (programLinkedRuleSetIds && programLinkedRuleSetIds.has(ruleSet._id)) return true;
+      return false;
+    }
+    return false;
+  }
+
+  private async isRuleSetManageableByUser(
+    user: AuthUser,
+    ruleSet: Pick<
+      ScoringRuleSetDocument,
+      '_id' | 'ownerMajorHeadId' | 'programId' | 'majorCode' | 'allowedCoordinatorIds'
+    >,
+    programLinkedRuleSetIds?: Set<string>,
+  ): Promise<boolean> {
+    const directCheck = this.canManageRuleSet(user, ruleSet, programLinkedRuleSetIds);
+    if (directCheck) return true;
+
+    if (user.roleCodes.includes('MAJOR_HEAD')) {
+      const owner = await this.authUserModel.findById(ruleSet.ownerMajorHeadId).exec();
+      if (
+        owner &&
+        owner.role === 'KSTN_PROGRAM_COORDINATOR' &&
+        (owner.majorCodes?.some((code) => user.majorCodes.includes(code)) ||
+          owner.facultyCodes?.some((code) => user.facultyCodes.includes(code)))
+      ) {
+        return true;
+      }
+    }
+
+    if (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && !programLinkedRuleSetIds) {
+      const linkedIds = await this.getProgramLinkedRuleSetIds(user);
+      if (linkedIds.has(ruleSet._id)) return true;
+    }
+
+    return false;
+  }
+
+  private resolveAccessScope(
+    user: AuthUser,
+    ruleSet: Pick<
+      ScoringRuleSetDocument,
+      '_id' | 'ownerMajorHeadId' | 'programId' | 'majorCode' | 'allowedCoordinatorIds'
+    >,
+    canManage: boolean,
+    programLinkedRuleSetIds?: Set<string>,
+  ): 'OWN' | 'DELEGATED' | 'PROGRAM_ASSIGNED' | 'MAJOR_WIDE' | 'SYSTEM' | 'VIEW_ONLY' {
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      return 'SYSTEM';
+    }
+    if (ruleSet.ownerMajorHeadId === user.id) {
+      return 'OWN';
+    }
+    if (user.roleCodes.includes('MAJOR_HEAD')) {
+      if (ruleSet.majorCode && user.majorCodes.includes(ruleSet.majorCode)) {
+        return 'MAJOR_WIDE';
+      }
+      return canManage ? 'MAJOR_WIDE' : 'VIEW_ONLY';
+    }
+    if (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) {
+      if (ruleSet.allowedCoordinatorIds && ruleSet.allowedCoordinatorIds.includes(user.id)) {
+        return 'DELEGATED';
+      }
+      if (
+        user.programCodes.includes(ruleSet.programId) ||
+        (programLinkedRuleSetIds && programLinkedRuleSetIds.has(ruleSet._id))
+      ) {
+        return 'PROGRAM_ASSIGNED';
+      }
+      return 'VIEW_ONLY';
+    }
+    return 'VIEW_ONLY';
   }
 
   private async requireOwnedRuleSet(user: AuthUser, id: string): Promise<ScoringRuleSetDocument> {
     this.assertCriteriaManager(user);
-    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    const ruleSet = isSystemAdmin
-      ? await this.ruleSetModel.findOne({ _id: id, deletedAt: null }).exec()
-      : await this.ruleSetModel
-          .findOne({
-            _id: id,
-            deletedAt: null,
-            $or: [{ ownerMajorHeadId: user.id }, { programId: { $in: user.programCodes } }],
-          })
-          .exec();
-
-    if (!ruleSet) throw new NotFoundException('Không tìm thấy bộ quy tắc.');
-
+    const ruleSet = await this.ruleSetModel.findOne({ _id: id, deletedAt: null }).exec();
+    if (!ruleSet) {
+      throw new NotFoundException('Không tìm thấy bộ quy tắc.');
+    }
+    const canManage = await this.isRuleSetManageableByUser(user, ruleSet);
+    if (!canManage) {
+      throw new ForbiddenException('Bạn không có quyền chỉnh sửa bộ tiêu chí này.');
+    }
     return ruleSet;
   }
 
@@ -1772,6 +2211,7 @@ export class ScoringService {
 
     const scope = await this.getUserOrganizationScope(user);
     const departments = [...new Set([...scope.facultyCodes, ...scope.departmentNames])];
+    const linkedRuleSetIds = await this.getProgramLinkedRuleSetIds(user);
 
     return {
       $or: [
@@ -1785,7 +2225,11 @@ export class ScoringService {
           managingDepartment: { $in: departments },
           majorCode: { $in: scope.majorCodes },
         },
+        { majorCode: { $in: scope.majorCodes } },
         { ownerMajorHeadId: user.id },
+        { allowedCoordinatorIds: user.id },
+        { programId: { $in: user.programCodes } },
+        { _id: { $in: [...linkedRuleSetIds] } },
       ],
     };
   }

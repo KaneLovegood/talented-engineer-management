@@ -6,11 +6,24 @@ export interface CreateRuleSetInput {
   programId: string;
   name: string;
   description?: string;
+  authorName?: string;
+  authorRole?: string;
   publicationScope?: PublicationScope;
   managingDepartment?: string;
   majorName?: string;
   majorCode?: string;
   reuseCriterionIds?: string[];
+}
+
+export interface UpdateRuleSetInput {
+  name?: string;
+  description?: string;
+  authorName?: string;
+  authorRole?: string;
+  publicationScope?: PublicationScope;
+  managingDepartment?: string;
+  majorName?: string;
+  majorCode?: string;
 }
 
 export interface ScoringRuleInput {
@@ -147,7 +160,7 @@ export interface RuleSetListParams {
 }
 
 export interface ScoringRuleSetBlockers {
-  nonDraftVersionCount: number;
+  publishedVersionCount: number;
   programVersionCount: number;
   evaluationCycleCount: number;
   applicationCount: number;
@@ -166,11 +179,16 @@ export interface ScoringRuleSet {
   programId: string;
   name: string;
   description: string;
+  authorName?: string;
+  authorRole?: string;
   isActive: boolean;
   publicationScope?: PublicationScope;
   managingDepartment?: string;
   majorName?: string;
   majorCode?: string;
+  allowedCoordinatorIds?: string[];
+  isManageable?: boolean;
+  accessScope?: 'OWN' | 'DELEGATED' | 'PROGRAM_ASSIGNED' | 'MAJOR_WIDE' | 'SYSTEM' | 'VIEW_ONLY';
   createdAt: string;
   updatedAt: string;
   archivedAt?: string | null;

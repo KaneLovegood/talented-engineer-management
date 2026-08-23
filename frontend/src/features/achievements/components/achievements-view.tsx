@@ -1,19 +1,22 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Plus, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { AlertCircle, FilePenLine, RefreshCw, Shield, Sparkles } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ApplicationSkeleton, CardGridSkeleton } from '@/components/ui/skeleton';
 import {
-  createAchievement,
+  createSubmittedAchievement,
   deleteAchievement,
   updateAchievement,
+  uploadAchievementAttachment,
 } from '@/features/achievements/api/achievements.api';
 import { AchievementErrorBoundary } from '@/features/achievements/components/achievement-error-boundary';
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { AchievementForm } from '@/features/achievements/components/achievement-form';
 import { AchievementsList } from '@/features/achievements/components/achievements-list';
+import { AiAchievementIntakePanel } from '@/features/achievements/components/ai-achievement-intake-panel';
 import { StudentApplicationStepper } from '@/features/achievements/components/student-application-stepper';
 import {
   achievementQueryKeys,
@@ -22,53 +25,101 @@ import {
 } from '@/features/achievements/hooks/achievements.queries';
 import { useSaveAchievement } from '@/features/achievements/hooks/use-save-achievement';
 import type {
+  AchievementAttachment,
   AchievementInput,
+  AiAchievementBatchItem,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
-
-import { useAuthSession } from '@/features/auth/components/auth-session-provider';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { useViewportActivation } from '@/hooks/use-viewport-activation';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
 
+type IntakeMode = 'MANUAL' | 'AI' | null;
+
 export function AchievementsView() {
-  const { user } = useAuthSession();
+  const { user, isSystemAdmin, canRead, canCreate, canUpdate, canDelete, canApprove } = useRbac();
   const queryClient = useQueryClient();
-  const isStudent = user.roleCodes.includes('STUDENT');
-  const achievementTypesQuery = useQuery(achievementTypesQueryOptions(isStudent));
-  const achievementsQuery = useQuery(myAchievementsQueryOptions(isStudent));
+  const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
+
+  const hasReadPermission = canRead('ACHIEVEMENT');
+  const canCreateAchievement = canCreate('ACHIEVEMENT');
+  const canUpdateAchievement = canUpdate('ACHIEVEMENT');
+  const canDeleteAchievement = canDelete('ACHIEVEMENT');
+  const canApproveAchievement = canApprove('ACHIEVEMENT');
+
+  const achievementTypesQuery = useQuery({
+    ...achievementTypesQueryOptions(isStudent),
+    enabled: hasReadPermission,
+  });
+  const achievementsQuery = useQuery({
+    ...myAchievementsQueryOptions(isStudent),
+    enabled: hasReadPermission,
+  });
   const achievementTypes = achievementTypesQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
   const [editing, setEditing] = useState<StudentAchievement | null>(null);
-  const [showForm, setShowForm] = useState(false);
+  const [intakeMode, setIntakeMode] = useState<IntakeMode>(null);
+  const [manualSeed, setManualSeed] = useState<AchievementInput | null>(null);
+  const [manualAttachment, setManualAttachment] = useState<AchievementAttachment | null>(null);
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [typeFilter, setTypeFilter] = useState('ALL');
+  const [issuedFrom, setIssuedFrom] = useState('');
+  const [issuedTo, setIssuedTo] = useState('');
   const applicationSection = useViewportActivation<HTMLDivElement>();
   const evidenceSaver = useSaveAchievement();
 
-  const saveMutation = useMutation({
-    mutationFn: ({ id, input }: { id?: string; input: AchievementInput }) =>
-      id ? updateAchievement(id, input) : createAchievement(input),
-    onSuccess: (saved, variables) => {
-      queryClient.setQueryData<StudentAchievement[]>(
-        achievementQueryKeys.mine(),
-        (current = []) => [saved, ...current.filter((item) => item.id !== saved.id)],
+  const updateMutation = useMutation({
+    mutationFn: ({ id, input }: { id: string; input: AchievementInput }) =>
+      updateAchievement(id, input),
+    onSuccess: (saved) => {
+      queryClient.setQueryData<StudentAchievement[]>(achievementQueryKeys.mine(), (current = []) =>
+        current.map((item) => (item.id === saved.id ? saved : item)),
       );
-      setShowForm(false);
-      setEditing(null);
-      notification.success(variables.id ? 'Đã cập nhật bản nháp.' : 'Đã tạo bản nháp thành tích.');
+      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
+      closeIntake();
+      notification.success('Đã cập nhật thành tích.');
+    },
+    onError: (error) =>
+      notifyApiError(error, {
+        fallback: 'Không thể cập nhật thành tích. Vui lòng thử lại.',
+        id: 'update-achievement-error',
+      }),
+  });
+
+  const directSubmissionMutation = useMutation({
+    mutationFn: async ({
+      evidence,
+      input,
+    }: {
+      evidence?: { attachmentId?: string };
+      input: AchievementInput;
+    }) => {
+      const attachmentId = evidence?.attachmentId ?? null;
+      if (!attachmentId) throw new Error('ATTACHMENT_REQUIRED');
+      return createSubmittedAchievement({ ...input, attachmentId });
+    },
+    onSuccess: (created) => {
+      addAchievements([created]);
+      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
+      closeIntake();
+      notification.success('Đã nộp thành tích để xét duyệt.');
     },
   });
+
   const deleteMutation = useMutation({
     mutationFn: deleteAchievement,
     onError: (error) =>
       notifyApiError(error, {
-        fallback: 'Không thể xóa bản nháp. Vui lòng thử lại.',
+        fallback: 'Không thể xóa thành tích. Vui lòng thử lại.',
         id: 'delete-achievement-error',
       }),
     onSuccess: (_, id) => {
       queryClient.setQueryData<StudentAchievement[]>(achievementQueryKeys.mine(), (current = []) =>
         current.filter((item) => item.id !== id),
       );
-      notification.success('Đã xóa bản nháp.');
+      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
+      notification.success('Đã xóa thành tích.');
     },
   });
 
@@ -81,9 +132,40 @@ export function AchievementsView() {
       })
     : null;
   const busyId = deleteMutation.isPending ? (deleteMutation.variables ?? null) : null;
+  const filteredAchievements = useMemo(
+    () =>
+      achievements.filter((achievement) => {
+        const issuedDate = achievement.issuedDate.slice(0, 10);
+        return (
+          (statusFilter === 'ALL' || achievement.status === statusFilter) &&
+          (typeFilter === 'ALL' || achievement.achievementType.id === typeFilter) &&
+          (!issuedFrom || issuedDate >= issuedFrom) &&
+          (!issuedTo || issuedDate <= issuedTo)
+        );
+      }),
+    [achievements, issuedFrom, issuedTo, statusFilter, typeFilter],
+  );
 
-  async function save(input: AchievementInput, id?: string) {
-    await saveMutation.mutateAsync({ id, input });
+  function addAchievements(created: StudentAchievement[]) {
+    queryClient.setQueryData<StudentAchievement[]>(achievementQueryKeys.mine(), (current = []) => {
+      const createdIds = new Set(created.map((item) => item.id));
+      return [...created, ...current.filter((item) => !createdIds.has(item.id))];
+    });
+  }
+
+  function closeIntake() {
+    setEditing(null);
+    setIntakeMode(null);
+    setManualSeed(null);
+    setManualAttachment(null);
+  }
+
+  async function save(input: AchievementInput, id?: string, evidence?: { attachmentId?: string }) {
+    if (id) {
+      await updateMutation.mutateAsync({ id, input });
+      return;
+    }
+    await directSubmissionMutation.mutateAsync({ evidence, input });
   }
 
   async function upload(id: string, file: File) {
@@ -100,9 +182,7 @@ export function AchievementsView() {
       notification.success('Đã tải minh chứng lên.');
     }
     const failed = results.find((result) => result.status === 'rejected');
-    if (failed?.status === 'rejected') {
-      throw failed.reason;
-    }
+    if (failed?.status === 'rejected') throw failed.reason;
   }
 
   async function replaceEvidence(
@@ -126,26 +206,24 @@ export function AchievementsView() {
     await Promise.all([achievementTypesQuery.refetch(), achievementsQuery.refetch()]);
   }
 
-  if (!isStudent) {
-    return (
-      <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 lg:pl-16">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-          <div role="alert" className="rounded-xl border border-[#c4c6d2] bg-white p-6">
-            <AlertCircle className="size-6 text-[#ba1a1a]" aria-hidden="true" />
-            <h1 className="mt-3 text-xl font-semibold">Không có quyền truy cập</h1>
-            <p className="mt-1 text-sm text-[#434651]">
-              Chức năng khai báo thành tích chỉ dành cho tài khoản sinh viên.
-            </p>
-          </div>
-        </div>
-      </main>
+  function useManualFallback(item: AiAchievementBatchItem, draft: AchievementInput) {
+    setEditing(null);
+    setManualSeed(draft);
+    setManualAttachment(item.file);
+    setIntakeMode('MANUAL');
+    window.setTimeout(() =>
+      document.getElementById('achievement-intake-panel')?.scrollIntoView({ behavior: 'smooth' }),
     );
   }
 
+  if (!hasReadPermission || !isStudent) {
+    return <AccessDeniedView />;
+  }
+
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-16">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5]">
               HỒ SƠ SINH VIÊN
@@ -154,27 +232,50 @@ export function AchievementsView() {
               Thành tích và minh chứng
             </h1>
             <p className="mt-1 max-w-2xl text-sm text-[#434651]">
-              Khai báo theo bộ tiêu chí của hệ thống, đính kèm minh chứng và nộp để xét duyệt.
+              Khai báo thủ công hoặc dùng AI đọc minh chứng, sau đó kiểm tra trước khi nộp xét
+              duyệt.
             </p>
           </div>
-          <Button
-            type="button"
-            disabled={achievementTypes.length === 0}
-            onClick={() => {
-              setEditing(null);
-              setShowForm(true);
-            }}
-            className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
-          >
-            <Plus aria-hidden="true" /> Khai báo thành tích
-          </Button>
+          {canCreateAchievement ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={achievementTypes.length === 0}
+                onClick={() => {
+                  setEditing(null);
+                  setManualSeed(null);
+                  setManualAttachment(null);
+                  setIntakeMode('MANUAL');
+                }}
+                className="h-10 border-[#002b6b] px-4 text-[#002b6b]"
+              >
+                <FilePenLine aria-hidden="true" /> Khai báo thủ công
+              </Button>
+              <Button
+                type="button"
+                disabled={achievementTypes.length === 0}
+                onClick={() => {
+                  setEditing(null);
+                  setIntakeMode('AI');
+                }}
+                className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
+              >
+                <Sparkles aria-hidden="true" /> AI hỗ trợ từ minh chứng
+              </Button>
+            </div>
+          ) : null}
         </div>
 
         <section aria-label="Quy trình nộp thành tích" className="mt-6 grid gap-3 sm:grid-cols-3">
           {[
-            ['01', 'Khai báo', 'Chọn tiêu chí và lưu bản nháp.'],
-            ['02', 'Tải minh chứng', 'Đính kèm PDF hoặc hình ảnh hợp lệ.'],
-            ['03', 'Nộp xét duyệt', 'Khóa chỉnh sửa và chuyển sang chờ duyệt.'],
+            ['01', 'Chọn cách khai báo', 'Nhập thủ công hoặc tải nhiều tệp để AI hỗ trợ.'],
+            [
+              '02',
+              'Kiểm tra dữ liệu',
+              'Đối chiếu metadata với tệp minh chứng và chỉnh sửa nếu cần.',
+            ],
+            ['03', 'Nộp xét duyệt', 'Xác nhận để tạo thành tích ở trạng thái chờ duyệt.'],
           ].map(([number, title, description]) => (
             <div key={number} className="rounded-xl border border-[#c4c6d2] bg-[#f2f4f7] p-4">
               <span className="text-[12px] font-bold text-[#395ca5]">BƯỚC {number}</span>
@@ -189,9 +290,7 @@ export function AchievementsView() {
             <StudentApplicationStepper
               achievements={achievements}
               onApplicationChanged={() =>
-                queryClient.invalidateQueries({
-                  queryKey: achievementQueryKeys.mine(),
-                })
+                queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() })
               }
             />
           ) : (
@@ -199,25 +298,37 @@ export function AchievementsView() {
           )}
         </div>
 
-        {showForm && (
-          <div className="mt-6">
+        {intakeMode && (
+          <div id="achievement-intake-panel" className="mt-6 scroll-mt-24">
             <AchievementErrorBoundary>
-              <AchievementForm
-                key={editing?.id ?? 'new'}
-                achievement={editing}
-                achievementTypes={achievementTypes}
-                onCancel={() => {
-                  setEditing(null);
-                  setShowForm(false);
-                }}
-                onSave={save}
-              />
+              {intakeMode === 'MANUAL' ? (
+                <AchievementForm
+                  key={editing?.id ?? manualAttachment?.id ?? 'manual-new'}
+                  achievement={editing}
+                  achievementTypes={achievementTypes}
+                  directSubmission={!editing}
+                  initialAttachment={manualAttachment}
+                  initialInput={manualSeed}
+                  onCancel={closeIntake}
+                  onSave={save}
+                  onUploadAttachment={(file, onProgress) =>
+                    uploadAchievementAttachment(file, { onProgress })
+                  }
+                />
+              ) : (
+                <AiAchievementIntakePanel
+                  achievementTypes={achievementTypes}
+                  onAchievementsCreated={addAchievements}
+                  onClose={closeIntake}
+                  onManualFallback={useManualFallback}
+                />
+              )}
             </AchievementErrorBoundary>
           </div>
         )}
 
         <section aria-labelledby="achievement-list-title" className="mt-8">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex items-center justify-between gap-4">
             <div>
               <h2 id="achievement-list-title" className="text-lg font-semibold">
                 Danh sách đã khai báo
@@ -232,6 +343,56 @@ export function AchievementsView() {
             >
               <RefreshCw aria-hidden="true" className={isFetching ? 'animate-spin' : ''} /> Làm mới
             </Button>
+          </div>
+          <div className="mb-4 grid gap-3 rounded-xl border border-[#c4c6d2] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="text-xs font-semibold text-[#434651]">
+              TRẠNG THÁI
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+                className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm font-normal"
+              >
+                <option value="ALL">Tất cả</option>
+                <option value="PENDING">Chờ duyệt</option>
+                <option value="APPROVED">Đã duyệt</option>
+                <option value="REJECTED">Bị từ chối</option>
+                <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
+                <option value="DRAFT">Bản nháp</option>
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-[#434651]">
+              LOẠI THÀNH TÍCH
+              <select
+                value={typeFilter}
+                onChange={(event) => setTypeFilter(event.target.value)}
+                className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm font-normal"
+              >
+                <option value="ALL">Tất cả</option>
+                {achievementTypes.map((type) => (
+                  <option key={type.id} value={type.id}>
+                    {type.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-[#434651]">
+              TỪ NGÀY
+              <input
+                type="date"
+                value={issuedFrom}
+                onChange={(event) => setIssuedFrom(event.target.value)}
+                className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm font-normal"
+              />
+            </label>
+            <label className="text-xs font-semibold text-[#434651]">
+              ĐẾN NGÀY
+              <input
+                type="date"
+                value={issuedTo}
+                onChange={(event) => setIssuedTo(event.target.value)}
+                className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm font-normal"
+              />
+            </label>
           </div>
           {isLoading ? (
             <CardGridSkeleton count={3} label="Đang tải thành tích" />
@@ -253,13 +414,15 @@ export function AchievementsView() {
             </div>
           ) : (
             <AchievementsList
-              achievements={achievements}
+              achievements={filteredAchievements}
               busyId={busyId}
               uploads={evidenceSaver.uploads}
               onDelete={remove}
               onEdit={(achievement) => {
                 setEditing(achievement);
-                setShowForm(true);
+                setManualSeed(null);
+                setManualAttachment(null);
+                setIntakeMode('MANUAL');
                 window.scrollTo({ behavior: 'smooth', top: 0 });
               }}
               onUpload={upload}

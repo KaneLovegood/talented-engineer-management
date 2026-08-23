@@ -8,6 +8,9 @@ export const ACHIEVEMENT_STATUSES = [
 
 export type AchievementStatus = (typeof ACHIEVEMENT_STATUSES)[number];
 
+export const ACHIEVEMENT_SOURCE_FLOWS = ['MANUAL', 'AI_ASSISTED'] as const;
+export type AchievementSourceFlow = (typeof ACHIEVEMENT_SOURCE_FLOWS)[number];
+
 export const ATTRIBUTE_FIELD_TYPES = ['text', 'number', 'date', 'select', 'textarea'] as const;
 export type AttributeFieldType = (typeof ATTRIBUTE_FIELD_TYPES)[number];
 
@@ -38,6 +41,14 @@ export interface AchievementEvidenceResponse {
   verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED';
 }
 
+export interface AchievementAttachmentResponse {
+  id: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  duplicate?: boolean;
+}
+
 export interface StudentAchievementResponse {
   id: string;
   achievementType: AchievementTypeResponse;
@@ -49,6 +60,8 @@ export interface StudentAchievementResponse {
   level: string | null;
   attributes: Record<string, unknown>;
   status: AchievementStatus;
+  sourceFlow: AchievementSourceFlow;
+  aiJobId: string | null;
   reviewerComment: string | null;
   evidence: AchievementEvidenceResponse[];
   locked: boolean;

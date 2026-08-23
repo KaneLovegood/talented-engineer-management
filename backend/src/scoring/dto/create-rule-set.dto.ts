@@ -29,6 +29,16 @@ export class CreateRuleSetDto {
   description?: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  authorName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  authorRole?: string;
+
+  @IsOptional()
   @IsEnum(PublicationScope)
   publicationScope?: PublicationScope;
 

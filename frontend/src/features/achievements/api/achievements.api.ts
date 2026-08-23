@@ -1,19 +1,39 @@
 import type {
+  AchievementAttachment,
+  AiAchievementBatch,
+  AiAchievementBatchItem,
   AchievementEvidence,
   AchievementInput,
   AchievementType,
   ActiveCycle,
   StudentAchievement,
   StudentApplication,
+  SubmittedAchievementInput,
 } from '@/features/achievements/types/achievement.types';
 import { apiClient } from '@/features/auth/api/auth.api';
 
-export async function getActiveCycle(): Promise<ActiveCycle> {
-  return (await apiClient.get<ActiveCycle>('/student/active-cycle')).data;
+export async function getActiveCycle(): Promise<ActiveCycle | null> {
+  try {
+    const response = await apiClient.get<ActiveCycle>('/student/active-cycle');
+    return response.data;
+  } catch (error: any) {
+    if (error?.response?.status === 404) {
+      return null;
+    }
+    throw error;
+  }
 }
 
-export async function getActiveApplication(): Promise<StudentApplication> {
-  return (await apiClient.get<StudentApplication>('/student/applications/active')).data;
+export async function getActiveApplication(): Promise<StudentApplication | null> {
+  try {
+    const response = await apiClient.get<StudentApplication>('/student/applications/active');
+    return response.data;
+  } catch (error: any) {
+    if (error?.response?.status === 404) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 export async function saveApplicationDraft(
@@ -38,9 +58,100 @@ export async function getMyAchievements(): Promise<StudentAchievement[]> {
   return response.data;
 }
 
+export async function getAchievement(id: string): Promise<StudentAchievement> {
+  return (await apiClient.get<StudentAchievement>(`/achievements/${id}`)).data;
+}
+
 export async function createAchievement(input: AchievementInput): Promise<StudentAchievement> {
   const response = await apiClient.post<StudentAchievement>('/achievements/my', input);
   return response.data;
+}
+
+export async function uploadAchievementAttachment(
+  file: File,
+  options?: { onProgress?: (percentage: number) => void; signal?: AbortSignal },
+): Promise<AchievementAttachment> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await apiClient.post<AchievementAttachment>('/attachments', formData, {
+    signal: options?.signal,
+    timeout: 30_000,
+    onUploadProgress: (event) => {
+      if (event.total) {
+        options?.onProgress?.(Math.round((event.loaded * 100) / event.total));
+      }
+    },
+  });
+  return response.data;
+}
+
+export async function createSubmittedAchievement(
+  input: SubmittedAchievementInput,
+): Promise<StudentAchievement> {
+  return (await apiClient.post<StudentAchievement>('/achievements', input)).data;
+}
+
+export async function createAiAchievementBatch(
+  files: File[],
+  options?: { onProgress?: (percentage: number) => void; signal?: AbortSignal },
+): Promise<AiAchievementBatch> {
+  const formData = new FormData();
+  files.forEach((file) => formData.append('files', file));
+  return (
+    await apiClient.post<AiAchievementBatch>('/achievements/ai-batches', formData, {
+      signal: options?.signal,
+      timeout: 60_000,
+      onUploadProgress: (event) => {
+        if (event.total) {
+          options?.onProgress?.(Math.round((event.loaded * 100) / event.total));
+        }
+      },
+    })
+  ).data;
+}
+
+export async function getAiAchievementBatch(batchId: string): Promise<AiAchievementBatch> {
+  return (await apiClient.get<AiAchievementBatch>(`/achievements/ai-batches/${batchId}`)).data;
+}
+
+export async function getAiAchievementBatches(): Promise<AiAchievementBatch[]> {
+  return (await apiClient.get<AiAchievementBatch[]>('/achievements/ai-batches')).data;
+}
+
+export async function getAchievementAttachmentBlob(attachmentId: string): Promise<Blob> {
+  return (
+    await apiClient.get<Blob>(`/attachments/${attachmentId}/download`, {
+      responseType: 'blob',
+    })
+  ).data;
+}
+
+export async function getAiExtractionJob(jobId: string): Promise<AiAchievementBatchItem> {
+  return (await apiClient.get<AiAchievementBatchItem>(`/achievements/ai-jobs/${jobId}`)).data;
+}
+
+export async function confirmAiAchievement(
+  jobId: string,
+  input: AchievementInput,
+): Promise<StudentAchievement> {
+  return (await apiClient.post<StudentAchievement>(`/achievements/ai-jobs/${jobId}/confirm`, input))
+    .data;
+}
+
+export async function confirmAllAiAchievements(
+  batchId: string,
+  items: Array<{ jobId: string; achievement: AchievementInput }>,
+): Promise<StudentAchievement[]> {
+  return (
+    await apiClient.post<StudentAchievement[]>(`/achievements/ai-batches/${batchId}/confirm-all`, {
+      items,
+    })
+  ).data;
+}
+
+export async function retryAiExtractionJob(jobId: string): Promise<AiAchievementBatchItem> {
+  return (await apiClient.post<AiAchievementBatchItem>(`/achievements/ai-jobs/${jobId}/retry`))
+    .data;
 }
 
 export async function updateAchievement(

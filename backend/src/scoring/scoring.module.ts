@@ -28,6 +28,8 @@ import { ScoringValidatorService } from './scoring-validator.service';
 import { ScoringController } from './scoring.controller';
 import { ScoringService } from './scoring.service';
 
+import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
+
 @Module({
   imports: [
     MongooseModule.forFeature([
@@ -42,6 +44,7 @@ import { ScoringService } from './scoring.service';
       { name: MajorEntity.name, schema: MajorSchema },
       { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
       { name: ApplicationEntity.name, schema: ApplicationSchema },
+      { name: AuthUserEntity.name, schema: AuthUserSchema },
     ]),
   ],
   controllers: [ScoringController],

@@ -25,6 +25,12 @@ export class ScoringRuleSetEntity {
   @Prop({ default: '', trim: true })
   description!: string;
 
+  @Prop({ default: '', trim: true, type: String })
+  authorName?: string;
+
+  @Prop({ default: '', trim: true, type: String })
+  authorRole?: string;
+
   @Prop({
     default: PublicationScope.DEPARTMENT,
     enum: Object.values(PublicationScope),
@@ -52,7 +58,7 @@ export class ScoringRuleSetEntity {
   @Prop({ default: false, index: true, required: true, type: Boolean })
   isSystemTemplate!: boolean;
 
-  @Prop({ default: null, index: true, trim: true, type: String, uppercase: true })
+  @Prop({ default: null, trim: true, type: String, uppercase: true })
   templateCode!: string | null;
 
   @Prop({
@@ -62,6 +68,9 @@ export class ScoringRuleSetEntity {
     type: String,
   })
   templateKind!: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | null;
+
+  @Prop({ default: [], index: true, type: [String] })
+  allowedCoordinatorIds!: string[];
 
   createdAt!: Date;
   updatedAt!: Date;

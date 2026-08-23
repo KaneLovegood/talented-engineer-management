@@ -11,6 +11,7 @@ import type {
   ScoringRuleSet,
   ScoringRuleSetListResponse,
   SystemScoringTemplate,
+  UpdateRuleSetInput,
 } from '@/features/scoring/types/scoring.types';
 
 export async function getCriterionCatalog(): Promise<CriterionCategoryDefinition[]> {
@@ -45,6 +46,13 @@ export async function createRuleSet(
   return (await apiClient.post<ScoringRuleSet>('/scoring/rule-sets', input)).data;
 }
 
+export async function updateRuleSet(
+  ruleSetId: string,
+  input: UpdateRuleSetInput,
+): Promise<ScoringRuleSet> {
+  return (await apiClient.put<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}`, input)).data;
+}
+
 export async function listSystemTemplates(): Promise<SystemScoringTemplate[]> {
   return (await apiClient.get<SystemScoringTemplate[]>('/scoring/system-templates')).data;
 }
@@ -57,6 +65,8 @@ export async function createSystemTemplate(input: {
   templateKind: SystemScoringTemplate['templateKind'];
   name: string;
   description: string;
+  authorName?: string;
+  authorRole?: string;
 }): Promise<SystemScoringTemplate> {
   return (await apiClient.post<SystemScoringTemplate>('/scoring/system-templates', input)).data;
 }
@@ -136,6 +146,27 @@ export async function publishVersion(version: RuleSetVersion): Promise<RuleSetVe
     await apiClient.post<RuleSetVersion>(`/scoring/versions/${version.id}/publish`, {
       expectedUpdatedAt: version.updatedAt,
     })
+  ).data;
+}
+
+export async function delegateRuleSetCoordinators(
+  ruleSetId: string,
+  coordinatorIds: string[],
+): Promise<ScoringRuleSet> {
+  return (
+    await apiClient.put<ScoringRuleSet>(`/scoring/rule-sets/${ruleSetId}/coordinators`, {
+      coordinatorIds,
+    })
+  ).data;
+}
+
+export async function getRuleSetCoordinators(
+  ruleSetId: string,
+): Promise<Array<{ email: string; id: string; majorCodes: string[]; name: string }>> {
+  return (
+    await apiClient.get<Array<{ email: string; id: string; majorCodes: string[]; name: string }>>(
+      `/scoring/rule-sets/${ruleSetId}/coordinators`,
+    )
   ).data;
 }
 

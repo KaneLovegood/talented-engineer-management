@@ -34,8 +34,10 @@ import {
 } from '../scoring/schemas/scoring-rule-set.schema';
 
 import type {
+  AchievementAttachmentResponse,
   AchievementAttributeField,
   AchievementEvidenceResponse,
+  AchievementSourceFlow,
   AchievementTypeResponse,
   ActiveCycleResponse,
   StudentAchievementResponse,
@@ -78,12 +80,19 @@ const DEFAULT_ACHIEVEMENT_TYPES: Array<{
   code: string;
   name: string;
   description: string;
+  classificationAliases: string[];
   attributesSchema: AchievementAttributeField[];
 }> = [
   {
     code: 'RESEARCH_PUBLICATION',
     name: 'Bài báo khoa học',
     description: 'Công bố khoa học trên tạp chí hoặc hội nghị.',
+    classificationAliases: [
+      'Công bố khoa học',
+      'Research paper',
+      'Journal article',
+      'Conference paper',
+    ],
     attributesSchema: [
       { key: 'publicationName', label: 'Tên tạp chí / hội nghị', required: true, type: 'text' },
       {
@@ -100,6 +109,12 @@ const DEFAULT_ACHIEVEMENT_TYPES: Array<{
     code: 'ACADEMIC_AWARD',
     name: 'Giải thưởng học thuật',
     description: 'Giải thưởng từ cuộc thi học thuật, nghiên cứu hoặc đổi mới sáng tạo.',
+    classificationAliases: [
+      'Giấy chứng nhận đạt giải',
+      'Giải nghiên cứu khoa học',
+      'Academic award',
+      'Research award',
+    ],
     attributesSchema: [
       {
         key: 'awardRank',
@@ -121,14 +136,59 @@ const DEFAULT_ACHIEVEMENT_TYPES: Array<{
     code: 'CERTIFICATE',
     name: 'Chứng chỉ chuyên môn',
     description: 'Chứng chỉ ngoại ngữ, công nghệ hoặc chuyên môn còn giá trị.',
+    classificationAliases: [
+      'Chứng chỉ ngoại ngữ',
+      'Phiếu điểm ngoại ngữ',
+      'Score report',
+      'Certificate of proficiency',
+      'IELTS',
+      'TOEIC',
+      'TOEFL',
+      'VSTEP',
+      'Cambridge English',
+    ],
     attributesSchema: [
       { key: 'certificateCode', label: 'Mã chứng chỉ', type: 'text' },
+      { key: 'score', label: 'Điểm', type: 'number' },
+      { key: 'certificateLevel', label: 'Cấp độ', type: 'text' },
       { key: 'expiryDate', label: 'Ngày hết hạn', type: 'date' },
+    ],
+  },
+  {
+    code: 'ACADEMIC_TRANSCRIPT',
+    name: 'Bảng điểm học tập',
+    description: 'Bảng điểm, phiếu điểm học kỳ hoặc kết quả học tập của sinh viên.',
+    classificationAliases: [
+      'Phiếu điểm học kỳ',
+      'Bảng điểm',
+      'Academic transcript',
+      'Grade report',
+      'Statement of results',
+    ],
+    attributesSchema: [
+      { key: 'semesterAverage', label: 'TB các môn', type: 'number' },
+      { key: 'gradePointAverage', label: 'Điểm trung bình', type: 'number' },
+      { key: 'academicClassification', label: 'Xếp loại', type: 'text' },
+    ],
+  },
+  {
+    code: 'CONDUCT_SCORE',
+    name: 'Điểm rèn luyện',
+    description: 'Kết quả đánh giá điểm rèn luyện của sinh viên.',
+    classificationAliases: [
+      'Kết quả rèn luyện',
+      'Phiếu đánh giá kết quả rèn luyện',
+      'Conduct score',
+      'Student conduct assessment',
+    ],
+    attributesSchema: [
+      { key: 'conductScore', label: 'Điểm rèn luyện', type: 'number' },
+      { key: 'conductClassification', label: 'Xếp loại', type: 'text' },
     ],
   },
 ];
 
-interface UploadedFile {
+export interface UploadedFile {
   path: string;
   originalname: string;
   size: number;
@@ -181,10 +241,13 @@ export class AchievementsService implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     await mkdir(this.uploadDirectory, { recursive: true });
     await this.achievementTypeModel.bulkWrite(
-      DEFAULT_ACHIEVEMENT_TYPES.map((type) => ({
+      DEFAULT_ACHIEVEMENT_TYPES.map(({ classificationAliases, ...type }) => ({
         updateOne: {
           filter: { code: type.code },
           update: {
+            $addToSet: {
+              classificationAliases: { $each: classificationAliases },
+            },
             $setOnInsert: {
               ...type,
               _id: uuidv7(),
@@ -214,13 +277,116 @@ export class AchievementsService implements OnModuleInit {
     return this.hydrateAchievements(achievements);
   }
 
+  async getMineById(user: AuthUser, id: string): Promise<StudentAchievementResponse> {
+    this.assertStudent(user);
+    return this.getOwnedResponse(user.id, id);
+  }
+
+  async storeAttachment(
+    user: AuthUser,
+    uploadedFile: UploadedFile,
+  ): Promise<AchievementAttachmentResponse> {
+    this.assertStudent(user);
+    try {
+      const mimeType = await this.detectMimeType(uploadedFile.path);
+      const checksum = await this.calculateChecksum(uploadedFile.path);
+      let file = await this.fileModel
+        .findOne({ checksum, deletedAt: null, uploadedByUserId: user.id })
+        .lean()
+        .exec();
+      let duplicate = Boolean(file);
+
+      if (file) {
+        await this.safeUnlink(uploadedFile.path);
+      } else {
+        const extension = this.extensionForMime(mimeType);
+        const storageKey = `${uuidv7()}${extension}`;
+        const destination = join(this.uploadDirectory, storageKey);
+        await this.moveFile(uploadedFile.path, destination);
+        try {
+          file = (
+            await this.fileModel.create({
+              _id: uuidv7(),
+              checksum,
+              mimeType,
+              originalName: basename(uploadedFile.originalname),
+              sizeBytes: uploadedFile.size,
+              storageKey,
+              storageProvider: 'local',
+              uploadedByUserId: user.id,
+            })
+          ).toObject();
+        } catch (error) {
+          await this.safeUnlink(destination);
+          if ((error as { code?: number }).code !== 11000) {
+            throw error;
+          }
+          file = await this.fileModel
+            .findOne({ checksum, deletedAt: null, uploadedByUserId: user.id })
+            .lean()
+            .exec();
+          if (!file) {
+            throw error;
+          }
+          duplicate = true;
+        }
+      }
+
+      return {
+        id: String(file._id),
+        mimeType: file.mimeType,
+        originalName: file.originalName,
+        sizeBytes: file.sizeBytes,
+        duplicate,
+      };
+    } catch (error) {
+      await this.safeUnlink(uploadedFile.path);
+      throw error;
+    }
+  }
+
+  async getOwnedAttachmentDownload(
+    user: AuthUser,
+    attachmentId: string,
+  ): Promise<EvidenceDownload> {
+    this.assertStudent(user);
+    const file = await this.fileModel
+      .findOne({
+        _id: attachmentId,
+        deletedAt: null,
+        uploadedByUserId: user.id,
+      })
+      .select('+storageKey')
+      .lean()
+      .exec();
+    if (!file) {
+      throw new NotFoundException({
+        code: 'ATTACHMENT_NOT_FOUND',
+        message: 'Không tìm thấy tệp minh chứng đã tải lên.',
+      });
+    }
+    return {
+      path: join(this.uploadDirectory, file.storageKey),
+      mimeType: file.mimeType,
+      originalName: file.originalName,
+    };
+  }
+
   async getActiveCycle(user: AuthUser): Promise<ActiveCycleResponse> {
     this.assertStudent(user);
     const cycle = await this.ensureActiveCycle();
     const profile = await this.getCycleCriteria(cycle);
     if (!profile) throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
 
-    return this.mapActiveCycle(cycle, profile);
+    const version = await this.ruleSetVersionModel
+      .findById(cycle.scoringRuleSetVersionId)
+      .lean()
+      .exec();
+    const ruleSet = version
+      ? await this.ruleSetModel.findById(version.scoringRuleSetId).lean().exec()
+      : null;
+
+    return this.mapActiveCycle(cycle, profile, ruleSet, version);
   }
 
   async getActiveApplication(user: AuthUser): Promise<StudentApplicationResponse> {
@@ -446,6 +612,123 @@ export class AchievementsService implements OnModuleInit {
     return this.getOwnedResponse(user.id, achievementId);
   }
 
+  async createSubmitted(
+    user: AuthUser,
+    dto: CreateAchievementDto,
+    options: {
+      attachmentId: string;
+      sourceFlow: AchievementSourceFlow;
+      aiJobId: string | null;
+    },
+  ): Promise<StudentAchievementResponse> {
+    this.assertStudent(user);
+    if (options.aiJobId) {
+      const existing = await this.studentAchievementModel
+        .findOne({ aiJobId: options.aiJobId, studentId: user.id })
+        .lean()
+        .exec();
+      if (existing) {
+        return this.getOwnedResponse(user.id, existing._id);
+      }
+    }
+
+    const [type, attachment] = await Promise.all([
+      this.requireType(dto.achievementTypeId),
+      this.fileModel
+        .findOne({
+          _id: options.attachmentId,
+          deletedAt: null,
+          uploadedByUserId: user.id,
+        })
+        .lean()
+        .exec(),
+    ]);
+    if (!attachment) {
+      throw new NotFoundException({
+        code: 'ATTACHMENT_NOT_FOUND',
+        message: 'Không tìm thấy tệp minh chứng đã tải lên.',
+      });
+    }
+    const schemaVersion = type.currentSchemaVersion ?? 1;
+    this.attributesValidator.validate(
+      this.attributesValidator.schemaFor(type, schemaVersion),
+      dto.attributes ?? {},
+    );
+
+    const achievementId = uuidv7();
+    const submittedAt = new Date();
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.studentAchievementModel.create(
+          [
+            {
+              _id: achievementId,
+              aiJobId: options.aiJobId,
+              achievementTypeId: type._id,
+              attributes: dto.attributes ?? {},
+              attributesSchemaVersion: schemaVersion,
+              issuedDate: new Date(dto.issuedDate),
+              issuer: dto.issuer.trim(),
+              level: dto.level?.trim() || null,
+              numericValue: dto.numericValue ?? null,
+              sourceFlow: options.sourceFlow,
+              status: 'PENDING',
+              studentId: user.id,
+              submittedAt,
+              textValue: dto.textValue?.trim() || null,
+              title: dto.title.trim(),
+            },
+          ],
+          { session },
+        );
+        await this.achievementFileModel.create(
+          [
+            {
+              _id: uuidv7(),
+              achievementId,
+              documentType: 'Minh chứng thành tích',
+              fileId: attachment._id,
+              slot: 0,
+              verificationStatus: 'PENDING',
+            },
+          ],
+          { session },
+        );
+        await this.achievementHistoryModel.create(
+          [
+            {
+              achievementId,
+              actorId: user.id,
+              action: 'CREATE',
+              newStatus: 'PENDING',
+              previousStatus: null,
+              reason:
+                options.sourceFlow === 'AI_ASSISTED'
+                  ? 'Sinh viên xác nhận dữ liệu trích xuất.'
+                  : 'Sinh viên khai báo và nộp trực tiếp.',
+            },
+          ],
+          { session },
+        );
+      });
+    } catch (error) {
+      if (options.aiJobId && (error as { code?: number }).code === 11000) {
+        const existing = await this.studentAchievementModel
+          .findOne({ aiJobId: options.aiJobId, studentId: user.id })
+          .lean()
+          .exec();
+        if (existing) {
+          return this.getOwnedResponse(user.id, existing._id);
+        }
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+    return this.getOwnedResponse(user.id, achievementId);
+  }
+
   async update(
     user: AuthUser,
     id: string,
@@ -558,7 +841,7 @@ export class AchievementsService implements OnModuleInit {
       await session.withTransaction(async () => {
         const result = await this.studentAchievementModel.updateOne(
           { _id: id, studentId: user.id, status: current.status },
-          { $set: { status: 'PENDING', reviewerComment: null } },
+          { $set: { status: 'PENDING', reviewerComment: null, submittedAt: new Date() } },
           { session },
         );
         if (result.modifiedCount !== 1) {
@@ -599,7 +882,10 @@ export class AchievementsService implements OnModuleInit {
       await this.editPolicy.assertAchievementEditable(achievementId, user.id);
       const mimeType = await this.detectMimeType(uploadedFile.path);
       const checksum = await this.calculateChecksum(uploadedFile.path);
-      let file = await this.fileModel.findOne({ checksum, deletedAt: null }).lean().exec();
+      let file = await this.fileModel
+        .findOne({ checksum, deletedAt: null, uploadedByUserId: user.id })
+        .lean()
+        .exec();
 
       if (file) {
         await this.safeUnlink(uploadedFile.path);
@@ -626,7 +912,10 @@ export class AchievementsService implements OnModuleInit {
           if ((error as { code?: number }).code !== 11000) {
             throw error;
           }
-          file = await this.fileModel.findOne({ checksum, deletedAt: null }).lean().exec();
+          file = await this.fileModel
+            .findOne({ checksum, deletedAt: null, uploadedByUserId: user.id })
+            .lean()
+            .exec();
           if (!file) {
             throw error;
           }
@@ -914,6 +1203,8 @@ export class AchievementsService implements OnModuleInit {
         level: achievement.level ?? null,
         attributes: achievement.attributes ?? {},
         status: achievement.status,
+        sourceFlow: achievement.sourceFlow ?? 'MANUAL',
+        aiJobId: achievement.aiJobId ?? null,
         reviewerComment: achievement.reviewerComment ?? null,
         evidence: linksByAchievement.get(achievement._id) ?? [],
         locked: lockedIds.has(achievement._id),
@@ -928,7 +1219,21 @@ export class AchievementsService implements OnModuleInit {
       .findOne({ status: 'OPEN' })
       .sort({ applicationEndAt: 1 })
       .exec();
-    if (existing) return existing;
+    if (existing) {
+      if (existing.name.includes('undefined')) {
+        const version = await this.ruleSetVersionModel
+          .findById(existing.scoringRuleSetVersionId)
+          .lean()
+          .exec();
+        const ruleSet = version
+          ? await this.ruleSetModel.findById(version.scoringRuleSetId).lean().exec()
+          : null;
+        const currentYear = new Date().getFullYear();
+        existing.name = `Đợt xét tuyển ${ruleSet?.name ?? 'KSTN'} - Năm học ${existing.academicYear || `${currentYear}-${currentYear + 1}`}`;
+        await existing.save();
+      }
+      return existing;
+    }
     const activeRuleSetIds = await this.ruleSetModel
       .find({ deletedAt: null, isActive: { $ne: false } })
       .distinct('_id')
@@ -936,25 +1241,31 @@ export class AchievementsService implements OnModuleInit {
     const profile: any = await this.ruleSetVersionModel
       .findOne({ scoringRuleSetId: { $in: activeRuleSetIds }, status: 'PUBLISHED' })
       .sort({ publishedAt: -1, versionNumber: -1 })
-
       .exec();
     if (!profile) {
-      throw new NotFoundException('Hiện chưa có đợt xét tuyển đang mở.');
+      throw new NotFoundException('Hiện tại không có đợt xét tuyển nào.');
     }
+    const ruleSet = await this.ruleSetModel.findById(profile.scoringRuleSetId).lean().exec();
+    const ruleSetName = ruleSet?.name ?? 'KSTN';
+    const currentYear = new Date().getFullYear();
+    const cycleName = `Đợt xét tuyển ${ruleSetName} - Năm học ${currentYear}-${currentYear + 1}`;
     const now = new Date();
     return this.evaluationCycleModel
       .findOneAndUpdate(
-        { name: `Đợt xét tuyển ${profile.code} ${profile.versionCode}` },
+        { scoringRuleSetVersionId: profile._id, status: 'OPEN' },
         {
           $setOnInsert: {
             _id: uuidv7(),
+            name: cycleName,
             type: 'ADMISSION',
             scoringRuleSetVersionId: profile._id,
-            programId: profile.scoringRuleSetId,
-            academicYear: String(new Date().getFullYear()),
+            programId: ruleSet?.programId ?? profile.scoringRuleSetId,
+            academicYear: `${currentYear}-${currentYear + 1}`,
             eligibleUniversityYear: 1,
             applicationStartAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
             applicationEndAt: new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000),
+            reviewStartAt: new Date(now.getTime() + 91 * 24 * 60 * 60 * 1000),
+            reviewEndAt: new Date(now.getTime() + 100 * 24 * 60 * 60 * 1000),
             status: 'OPEN',
           },
         },
@@ -1122,19 +1433,24 @@ export class AchievementsService implements OnModuleInit {
   private mapActiveCycle(
     cycle: EvaluationCycleDocument,
     profile: Record<string, any>,
+    ruleSet?: Record<string, any> | null,
+    version?: Record<string, any> | null,
   ): ActiveCycleResponse {
+    const ruleSetName = ruleSet?.name ?? cycle.name;
+    const versionCode = version ? `Phiên bản ${version.versionNumber}` : 'Phiên bản 1';
+    const programCode = ruleSet?.programId ?? 'KSTN';
     return {
       id: cycle._id,
-      name: cycle.name,
+      name: cycle.name && !cycle.name.includes('undefined') ? cycle.name : `Đợt xét tuyển ${ruleSetName}`,
       type: cycle.type,
       applicationStartAt: cycle.applicationStartAt.toISOString(),
       applicationEndAt: cycle.applicationEndAt.toISOString(),
       isExpired: Date.now() > cycle.applicationEndAt.getTime(),
       scoringRuleSet: {
         id: cycle.scoringRuleSetVersionId,
-        code: cycle.scoringRuleSetVersionId,
-        versionCode: cycle.scoringRuleSetVersionId,
-        title: cycle.name,
+        code: programCode,
+        versionCode: versionCode,
+        title: ruleSetName,
       },
       criteria: profile.map((item: Record<string, any>) => ({
         code: item.code,

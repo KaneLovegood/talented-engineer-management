@@ -18,7 +18,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 
 interface NavigationItem {
   href: string;
@@ -195,10 +197,10 @@ function ReviewerAssignmentsContent({
     );
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-20 text-[#191c1e] lg:pb-0 lg:pl-16">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-20 text-[#191c1e] lg:pb-0 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
       <header
         aria-hidden="true"
-        className="fixed inset-x-0 top-0 z-30 flex hidden h-16 items-center border-b border-[#c4c6d2] bg-[#f7f9fc] px-4 shadow-[0_1px_1px_rgba(0,0,0,0.05)] lg:left-16 lg:px-8"
+        className="fixed inset-x-0 top-0 z-30 flex hidden h-16 items-center border-b border-[#c4c6d2] bg-[#f7f9fc] px-4 shadow-[0_1px_1px_rgba(0,0,0,0.05)] lg:left-64 lg:px-8"
       >
         <Link
           href="/dashboard"
@@ -445,6 +447,13 @@ function ReviewerAssignmentsContent({
 }
 
 export function ReviewerAssignmentsView() {
+  const { canApprove, canRead } = useRbac();
+  const hasPermission = canApprove('APPLICATION') || canRead('APPLICATION');
+
+  if (!hasPermission) {
+    return <AccessDeniedView />;
+  }
+
   return (
     <DashboardSession>
       {({ user, isLoggingOut, logout }) => (

@@ -10,7 +10,7 @@ export enum RuleSetLifecycle {
 }
 
 export interface ScoringRuleSetBlockers {
-  nonDraftVersionCount: number;
+  publishedVersionCount: number;
   programVersionCount: number;
   evaluationCycleCount: number;
   applicationCount: number;
@@ -120,11 +120,16 @@ export interface ScoringRuleSetResponse {
   programId: string;
   name: string;
   description: string;
+  authorName?: string;
+  authorRole?: string;
   isActive: boolean;
   publicationScope: PublicationScope;
   managingDepartment?: string;
   majorName?: string;
   majorCode?: string;
+  allowedCoordinatorIds?: string[];
+  isManageable?: boolean;
+  accessScope?: 'OWN' | 'DELEGATED' | 'PROGRAM_ASSIGNED' | 'MAJOR_WIDE' | 'SYSTEM' | 'VIEW_ONLY';
   createdAt: string;
   updatedAt: string;
   archivedAt: string | null;

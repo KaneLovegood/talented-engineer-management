@@ -26,7 +26,7 @@ export class FileEntity {
   @Prop({ min: 1, required: true })
   sizeBytes!: number;
 
-  @Prop({ index: true, required: true, unique: true })
+  @Prop({ required: true })
   checksum!: string;
 
   @Prop({ required: true, type: String })
@@ -40,3 +40,4 @@ export class FileEntity {
 
 export type FileDocument = HydratedDocument<FileEntity>;
 export const FileSchema = SchemaFactory.createForClass(FileEntity);
+FileSchema.index({ uploadedByUserId: 1, checksum: 1 }, { unique: true });

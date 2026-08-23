@@ -18,7 +18,7 @@ locally cached list of versions.
 A criteria set can be permanently deleted only when all of the following are true
 at the time the delete transaction starts:
 
-1. Every version is `DRAFT`.
+1. No version has ever been published (`publishedAt` is null).
 2. No `ProgramVersion` contains one of its version IDs.
 3. No `EvaluationCycle` or `Application` references one of its version IDs.
 4. No criterion in the set is the rules source for a criterion that belongs to a
@@ -35,8 +35,9 @@ must archive the set instead. Archiving keeps all versions, criteria, rules, and
 historical references intact, makes the set unavailable for new use, and writes
 an `ARCHIVE` audit event.
 
-An archived set is not eligible for permanent deletion. This prevents a prior
-published/archived history from being erased later.
+An archived set is eligible for permanent deletion when it only contains
+never-published versions and all dependency checks still pass. Any version that
+was published remains protected even after archival.
 
 ## Required API contract
 
@@ -81,7 +82,7 @@ The `409` body must contain structured, non-UI data. Suggested shape:
   "statusCode": 409,
   "code": "SCORING_RULE_SET_DELETE_BLOCKED",
   "blockers": {
-    "nonDraftVersionCount": 1,
+    "publishedVersionCount": 1,
     "programVersionCount": 2,
     "evaluationCycleCount": 1,
     "applicationCount": 18,
@@ -116,7 +117,7 @@ At the top of the criteria-set list, render two tabs:
 | Tab | Data source | Intent | Allowed actions |
 | --- | --- | --- | --- |
 | `Đang sử dụng` | `lifecycle=ACTIVE` | Manage available criteria sets | Existing manage/reuse/status actions; delete request when authorised |
-| `Lưu trữ` | `lifecycle=ARCHIVED` | Review retired sets and their history | View details only |
+| `Lưu trữ` | `lifecycle=ARCHIVED` | Review retired sets and their history | View details; request permanent deletion of never-published, unused sets |
 
 Use a separate React Query key for each lifecycle, such as
 `["scoring", "rule-sets", "ACTIVE"]` and
@@ -127,9 +128,9 @@ needs a layout-matched card skeleton, its own retry UI, and an empty state:
 - archive empty: `Chưa có bộ tiêu chí được lưu trữ.`
 
 Archived cards must have a clear `Đã lưu trữ` badge and show the archived date.
-They must not show buttons for edit, reuse, publish, activate/deactivate, or
-permanent deletion. A detail view may display version/criterion history read-only
-only if its read endpoint supports archived records in the caller's scope.
+They must not show buttons for edit, reuse, publish, or activate/deactivate. An
+authorised user may request permanent deletion; the backend remains responsible
+for deciding whether the set was ever published or referenced.
 
 ### Permanent-delete flow
 
@@ -200,11 +201,13 @@ history/usage information, not as permission-sensitive resource details.
   tabs after a single successful request.
 - A draft set referenced by an active set returns the structured `409`; the UI
   offers archival and never claims it was deleted.
-- A set containing a published or archived version cannot be permanently deleted.
+- A set containing a version that was ever published cannot be permanently deleted.
+- An unreferenced archived set containing only never-published versions can be
+  permanently deleted with its criteria and scoring rules.
 - A set referenced by a program, cycle, or application cannot be permanently
   deleted.
 - Archiving moves a set from `Đang sử dụng` to `Lưu trữ` without losing historical
   criteria or rules.
-- The archive tab has no mutation controls and has proper loading, error, and
-  empty states.
+- The archive tab exposes only view and guarded permanent-delete actions and has
+  proper loading, error, and empty states.
 - One user action yields at most one feature-level success/error notification.

@@ -87,6 +87,9 @@ export class DocumentDefinitionEntity {
   @Prop({ required: true, trim: true, type: String })
   category!: string; // e.g. ENGLISH_CERTIFICATE, ACADEMIC_TRANSCRIPT
 
+  @Prop({ default: null, index: true, trim: true, type: String, uppercase: true })
+  achievementTypeCode!: string | null;
+
   @Prop({ required: true, type: SchemaTypes.Mixed })
   classificationProfile!: ClassificationProfileConfig;
 

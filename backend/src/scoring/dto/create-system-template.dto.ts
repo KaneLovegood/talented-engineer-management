@@ -1,4 +1,4 @@
-import { IsIn, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class CreateSystemTemplateDto {
   @IsIn(['ADMISSION', 'PROMOTION', 'COMPLETION'])
@@ -11,4 +11,15 @@ export class CreateSystemTemplateDto {
   @IsString()
   @MaxLength(1000)
   description!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  authorName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  authorRole?: string;
 }
+

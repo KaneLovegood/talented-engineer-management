@@ -37,6 +37,7 @@ export interface AuthUser {
   institutionalCode: string;
   majorCodes: string[];
   name: string;
+  permissions?: string[];
   programCodes: string[];
   roleCodes: RoleCode[];
 }

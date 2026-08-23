@@ -1,0 +1,51 @@
+import { queryOptions } from '@tanstack/react-query';
+
+import {
+  getUser,
+  getUserCreationOptions,
+  listCoordinators,
+  listUsers,
+} from '../api/users.api';
+import type { ListUsersQuery } from '../types/users.types';
+
+export const usersQueryKeys = {
+  all: ['users'] as const,
+  lists: () => [...usersQueryKeys.all, 'list'] as const,
+  list: (query: ListUsersQuery) => [...usersQueryKeys.lists(), query] as const,
+  details: () => [...usersQueryKeys.all, 'detail'] as const,
+  detail: (id: string) => [...usersQueryKeys.details(), id] as const,
+  options: () => [...usersQueryKeys.all, 'options'] as const,
+  coordinators: () => [...usersQueryKeys.all, 'coordinators'] as const,
+};
+
+export function usersQueryOptions(query: ListUsersQuery = {}) {
+  return queryOptions({
+    queryKey: usersQueryKeys.list(query),
+    queryFn: () => listUsers(query),
+    staleTime: 30_000,
+  });
+}
+
+export function userDetailQueryOptions(id: string) {
+  return queryOptions({
+    queryKey: usersQueryKeys.detail(id),
+    queryFn: () => getUser(id),
+    enabled: Boolean(id),
+  });
+}
+
+export function userCreationOptionsQueryOptions() {
+  return queryOptions({
+    queryKey: usersQueryKeys.options(),
+    queryFn: () => getUserCreationOptions(),
+    staleTime: 60_000,
+  });
+}
+
+export function coordinatorsQueryOptions() {
+  return queryOptions({
+    queryKey: usersQueryKeys.coordinators(),
+    queryFn: () => listCoordinators(),
+    staleTime: 30_000,
+  });
+}
