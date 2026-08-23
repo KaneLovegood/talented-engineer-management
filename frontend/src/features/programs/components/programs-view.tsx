@@ -71,7 +71,7 @@ export function ProgramsView() {
   const isSystemAdministrator = isSystemAdmin;
   const userDefaultFacultyCode = user?.facultyCodes?.[0] || 'FIT';
   const canCreateProgram = canCreate('PROGRAM');
-  const canReadProgram = canRead('PROGRAM');
+  const hasReadPermission = canRead('PROGRAM');
 
   const [programToDelete, setProgramToDelete] = useState<ProgramSummary | null>(null);
 
@@ -83,23 +83,15 @@ export function ProgramsView() {
 
   const effectiveFacultyFilter = isSystemAdministrator ? faculty : userDefaultFacultyCode;
 
-  const hasCreateProgram = canCreate('PROGRAM');
-  const hasReadPermission = canRead('PROGRAM');
-
   const creationOptionsQuery = useQuery({
     ...programCreationOptionsQueryOptions(),
-    enabled: hasCreateProgram,
+    enabled: canCreateProgram,
   });
 
   const programsQuery = useQuery(programsQueryOptions());
   const programs: ProgramSummary[] = programsQuery.data ?? [];
   const error = programsQuery.error ? getApiErrorMessage(programsQuery.error) : null;
   const isLoading = programsQuery.isPending;
-  const canCreateProgram = hasCreateProgram;
-
-  if (!hasReadPermission) {
-    return <AccessDeniedView />;
-  }
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: ProgramStatus }) =>
@@ -190,6 +182,10 @@ export function ProgramsView() {
       return true;
     }
     return false;
+  }
+
+  if (!hasReadPermission) {
+    return <AccessDeniedView />;
   }
 
   return (
@@ -547,7 +543,7 @@ export function ProgramsView() {
                 ? 'Thử thay đổi từ khóa hoặc bộ lọc trạng thái.'
                 : 'Thêm chương trình đầu tiên và gắn phiên bản bộ tiêu chí áp dụng.'}
             </p>
-            {hasCreateProgram && programs.length === 0 ? (
+            {canCreateProgram && programs.length === 0 ? (
               <Button
                 nativeButton={false}
                 render={<Link href="/dashboard/programs/new" />}

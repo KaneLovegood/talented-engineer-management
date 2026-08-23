@@ -147,10 +147,6 @@ export function PermissionMatrixView() {
   const [deletingRole, setDeletingRole] = useState<RoleItem | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  if (!canReadMatrix) {
-    return <AccessDeniedView />;
-  }
-
   // Filtered roles based on tab and search
   const filteredRoles = useMemo(() => {
     let list = roles;
@@ -375,6 +371,10 @@ export function PermissionMatrixView() {
       notification.info('Đã hoàn tác các thay đổi chưa lưu');
     }
   };
+
+  if (!canReadMatrix) {
+    return <AccessDeniedView />;
+  }
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-32 text-[#191c1e] lg:pb-16 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">

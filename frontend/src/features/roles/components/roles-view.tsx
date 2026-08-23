@@ -48,10 +48,6 @@ export function RolesView() {
   const [cloningRole, setCloningRole] = useState<RoleItem | null>(null);
   const [deletingRole, setDeletingRole] = useState<RoleItem | null>(null);
 
-  if (!canReadRoles) {
-    return <AccessDeniedView />;
-  }
-
   const filteredRoles = useMemo(() => {
     if (!search.trim()) return roles;
     const term = search.toLowerCase().trim();
@@ -74,6 +70,10 @@ export function RolesView() {
       notifyApiError(error, { fallback: 'Không thể xóa vai trò.' });
     },
   });
+
+  if (!canReadRoles) {
+    return <AccessDeniedView />;
+  }
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">

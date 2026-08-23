@@ -331,10 +331,6 @@ export function ProgramCreateView() {
   const majorSelectRef = useRef<HTMLSelectElement>(null);
   const adminReasonRef = useRef<HTMLTextAreaElement>(null);
 
-  if (!canCreateProgram) {
-    return <AccessDeniedView backHref="/dashboard/programs" backLabel="Quay lại danh sách chương trình" />;
-  }
-
   const mutation = useMutation({
     mutationFn: createProgram,
     onSuccess: async (created) => {
@@ -644,8 +640,27 @@ export function ProgramCreateView() {
     }
   }
 
+  if (!canCreateProgram) {
+    return (
+      <AccessDeniedView
+        backHref="/dashboard/programs"
+        backLabel="Quay lại danh sách chương trình"
+      />
+    );
+  }
+
+  if (optionsQuery.isPending || !options) {
+    return (
+      <main className="min-h-dvh bg-[#f7f9fc] px-4 pt-24 pb-24 text-[#191c1e] lg:pb-12 lg:pl-20">
+        <div className="mx-auto max-w-7xl">
+          <FormSkeleton />
+        </div>
+      </main>
+    );
+  }
+
   const selectedMajorName =
-    options.majors.find((m) => m.code === majorCode)?.name ?? (majorCode || '');
+    options?.majors.find((m) => m.code === majorCode)?.name ?? (majorCode || '');
 
   const numStudents = Number(targetStudents) || 0;
   const numClasses = Number(targetClasses) || 0;
