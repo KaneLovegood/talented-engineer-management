@@ -6,11 +6,13 @@ import {
   CircleHelp,
   GraduationCap,
   LogOut,
+  Menu,
   Settings,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
+import { useSidebar } from '@/components/layout/sidebar-context';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 
 interface DashboardHeaderProps {
@@ -27,6 +29,7 @@ export function DashboardHeader({
   onLogout,
   userName,
 }: DashboardHeaderProps) {
+  const { toggleMobileSidebar } = useSidebar();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [avatarSrc, setAvatarSrc] = useState<string>(avatarUrl || '/default-avatar.svg');
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -46,9 +49,17 @@ export function DashboardHeader({
   }, []);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#e0e3e6] bg-[#f7f9fc] px-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[padding-left] duration-200 sm:px-6 lg:pl-[calc(var(--sidebar-width)+1.5rem)] lg:pr-8">
-      {/* Mobile Branding */}
-      <div className="flex items-center gap-2 lg:hidden">
+    <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#e0e3e6] bg-[#f7f9fc] px-3.5 sm:px-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[padding-left] duration-200 lg:pl-[calc(var(--sidebar-width)+1.5rem)] lg:pr-8">
+      {/* Mobile Menu Toggle & Branding */}
+      <div className="flex items-center gap-2.5 lg:hidden">
+        <button
+          type="button"
+          onClick={toggleMobileSidebar}
+          aria-label="Mở menu điều hướng"
+          className="grid size-9 place-items-center rounded-lg text-[#434651] hover:bg-[#e0e3e6] hover:text-[#002b6b] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 cursor-pointer"
+        >
+          <Menu className="size-5" />
+        </button>
         <Link
           href="/dashboard"
           className="flex items-center outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
@@ -56,7 +67,7 @@ export function DashboardHeader({
           <img
             src="/login/logo.webp"
             alt="Logo IUH"
-            className="h-8 w-auto object-contain"
+            className="h-7 sm:h-8 w-auto object-contain max-w-[140px] sm:max-w-[180px]"
           />
         </Link>
       </div>

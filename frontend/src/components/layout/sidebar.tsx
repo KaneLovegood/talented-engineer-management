@@ -13,6 +13,7 @@ import {
   LogOut,
   type LucideIcon,
   Medal,
+  Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
@@ -20,10 +21,11 @@ import {
   ShieldCheck,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useSidebar } from '@/components/layout/sidebar-context';
 import { canAccessDashboardPath } from '@/features/auth/authorization';
@@ -102,7 +104,17 @@ export function DashboardSidebar({
   roleCodes,
 }: DashboardSidebarProps) {
   const pathname = usePathname();
-  const { isCollapsed, toggleSidebar } = useSidebar();
+  const { closeMobileSidebar, isCollapsed, isMobileOpen, openMobileSidebar, toggleSidebar } =
+    useSidebar();
+  const [isHovered, setIsHovered] = useState(false);
+
+  // Automatically reset hover and mobile sidebar when navigating to a new page
+  useEffect(() => {
+    setIsHovered(false);
+    closeMobileSidebar();
+  }, [pathname, closeMobileSidebar]);
+
+  const isExpanded = !isCollapsed || isHovered;
 
   // Accordion open/close state for groups (default all open)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
@@ -139,15 +151,21 @@ export function DashboardSidebar({
 
   return (
     <>
-      {/* Desktop Sidebar - MongoDB Atlas Style with IUH Brand */}
+      {/* Desktop Sidebar - MongoDB Atlas Style with IUH Brand & Hover Expand */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-[#e0e3e6] bg-white transition-[width] duration-200 lg:flex lg:flex-col lg:justify-between select-none ${
-          isCollapsed ? 'w-16' : 'w-64'
-        }`}
+        onMouseEnter={() => {
+          if (isCollapsed) setIsHovered(true);
+        }}
+        onMouseLeave={() => {
+          if (isCollapsed) setIsHovered(false);
+        }}
+        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-[#e0e3e6] bg-white transition-[width,box-shadow] duration-200 lg:flex lg:flex-col lg:justify-between select-none ${
+          isExpanded ? 'w-64' : 'w-16'
+        } ${isCollapsed && isHovered ? 'shadow-[0_8px_30px_rgba(0,0,0,0.16)] z-50' : ''}`}
       >
         {/* Top Branding Section */}
         <div className="flex h-16 shrink-0 items-center border-b border-[#e0e3e6]/80 px-3.5">
-          {isCollapsed ? (
+          {!isExpanded ? (
             <Link
               href="/dashboard"
               className="flex w-full items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 rounded-lg py-1"
@@ -181,7 +199,7 @@ export function DashboardSidebar({
           {/* Top Featured Card (Project Overview in Atlas style) */}
           {canAccessOverview && (
             <div className="w-full">
-              {isCollapsed ? (
+              {!isExpanded ? (
                 <div className="relative group flex justify-center">
                   <Link
                     href="/dashboard"
@@ -238,8 +256,8 @@ export function DashboardSidebar({
 
             return (
               <div key={group.id} className="w-full">
-                {isCollapsed ? (
-                  /* Collapsed Rail Item with Floating Menu and direct navigation */
+                {!isExpanded ? (
+                  /* Collapsed Rail Item */
                   <div className="relative group flex justify-center py-1">
                     <Link
                       href={group.items[0]?.href || '/dashboard'}
@@ -252,34 +270,6 @@ export function DashboardSidebar({
                     >
                       <GroupIcon className="size-[18px]" />
                     </Link>
-
-                    {/* Popover Flyout Menu on Hover in Rail Mode with seamless hover zone */}
-                    <div className="absolute left-full top-0 pl-2 hidden group-hover:flex flex-col z-50 min-w-[200px] animate-in fade-in zoom-in-95 duration-100">
-                      <div className="rounded-lg border border-[#e0e3e6] bg-white p-2 shadow-xl">
-                        <div className="flex items-center gap-2 border-b border-[#e0e3e6] px-2 pb-1.5 pt-0.5 text-[11px] font-bold uppercase tracking-wider text-[#002b6b]">
-                          <GroupIcon className="size-3.5" />
-                          <span>{group.label}</span>
-                        </div>
-                        <div className="mt-1 flex flex-col gap-0.5">
-                          {group.items.map((item) => {
-                            const isActive = isActivePath(pathname, item.href);
-                            return (
-                              <Link
-                                key={item.href}
-                                href={item.href}
-                                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                                  isActive
-                                    ? 'bg-[#e2e8f0]/90 text-[#002b6b] font-semibold'
-                                    : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                                }`}
-                              >
-                                {item.label}
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 ) : (
                   /* Expanded Accordion Group */
@@ -334,15 +324,15 @@ export function DashboardSidebar({
         {/* Bottom Sidebar Footer with MongoDB Atlas Collapse Toggle */}
         <div
           className={`flex h-12 shrink-0 items-center border-t border-[#e0e3e6]/80 px-3 ${
-            isCollapsed ? 'justify-center' : 'justify-end'
+            !isExpanded ? 'justify-center' : 'justify-end'
           }`}
         >
           <button
             type="button"
             onClick={toggleSidebar}
-            aria-label={isCollapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
-            title={isCollapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
-            className="grid size-8 place-items-center rounded-md text-[#5c6b73] hover:bg-[#f2f4f7] hover:text-[#002b6b] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]"
+            aria-label={isCollapsed ? 'Mở rộng & Ghim menu' : 'Thu gọn menu'}
+            title={isCollapsed ? 'Mở rộng & Ghim menu' : 'Thu gọn menu'}
+            className="grid size-8 place-items-center rounded-md text-[#5c6b73] hover:bg-[#f2f4f7] hover:text-[#002b6b] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b] cursor-pointer"
           >
             {isCollapsed ? (
               <PanelLeftOpen className="size-4" />
@@ -353,12 +343,145 @@ export function DashboardSidebar({
         </div>
       </aside>
 
+      {/* Mobile Drawer Backdrop & Slide-In Sheet */}
+      <div
+        className={`fixed inset-0 z-50 lg:hidden transition-all duration-300 ${
+          isMobileOpen ? 'visible pointer-events-auto' : 'invisible pointer-events-none'
+        }`}
+        aria-hidden={!isMobileOpen}
+      >
+        {/* Backdrop */}
+        <div
+          onClick={closeMobileSidebar}
+          className={`absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-300 ${
+            isMobileOpen ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+
+        {/* Drawer Panel */}
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu điều hướng hệ thống"
+          className={`absolute top-0 bottom-0 left-0 flex w-[280px] max-w-[85vw] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
+            isMobileOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          {/* Drawer Header */}
+          <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#e0e3e6] px-4">
+            <Link
+              href="/dashboard"
+              onClick={closeMobileSidebar}
+              className="flex items-center gap-2 outline-none"
+            >
+              <img
+                src="/login/logo.webp"
+                alt="Logo IUH"
+                className="h-8 w-auto max-w-[150px] object-contain"
+              />
+            </Link>
+            <button
+              type="button"
+              onClick={closeMobileSidebar}
+              aria-label="Đóng menu"
+              className="grid size-8 place-items-center rounded-lg text-[#5c6b73] hover:bg-[#f2f4f7] hover:text-[#002b6b] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]"
+            >
+              <X className="size-5" />
+            </button>
+          </div>
+
+          {/* Drawer Navigation List */}
+          <div className="flex-1 overflow-y-auto p-3 space-y-3.5 scrollbar-thin">
+            {canAccessOverview && (
+              <Link
+                href="/dashboard"
+                onClick={closeMobileSidebar}
+                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                  isOverviewActive
+                    ? 'bg-[#edf3ff] border border-[#b6ceff] text-[#002b6b]'
+                    : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                }`}
+              >
+                <House className="size-[18px] shrink-0 text-[#002b6b]" />
+                <span>Tổng quan hệ thống</span>
+              </Link>
+            )}
+
+            {filteredGroups.map((group) => {
+              const GroupIcon = group.icon;
+              const isOpen = openGroups[group.id] ?? true;
+
+              return (
+                <div key={group.id} className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.id)}
+                    className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[11px] font-bold uppercase tracking-wider text-[#002b6b] hover:bg-[#f2f4f7] transition-colors outline-none cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <GroupIcon className="size-4 shrink-0 text-[#002b6b]" />
+                      <span className="truncate">{group.label}</span>
+                    </div>
+                    {isOpen ? (
+                      <ChevronUp className="size-3.5 shrink-0 text-[#002b6b]" />
+                    ) : (
+                      <ChevronDown className="size-3.5 shrink-0 text-[#5c6b73]" />
+                    )}
+                  </button>
+
+                  {isOpen && (
+                    <div className="flex flex-col gap-0.5 pl-6 pr-0.5 pt-0.5">
+                      {group.items.map((item) => {
+                        const isActive = isActivePath(pathname, item.href);
+
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={closeMobileSidebar}
+                            className={`flex w-full items-center rounded-md px-3 py-2 text-[13px] font-medium transition-all ${
+                              isActive
+                                ? 'bg-[#e2e8f0]/90 text-[#002b6b] font-semibold'
+                                : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                            }`}
+                          >
+                            <span className="truncate">{item.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Drawer Footer */}
+          <div className="border-t border-[#e0e3e6] p-3">
+            {onLogout ? (
+              <button
+                type="button"
+                disabled={isLoggingOut}
+                onClick={() => {
+                  closeMobileSidebar();
+                  void onLogout();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-[#ba1a1a] hover:bg-[#ffdad6]/50 transition-colors disabled:opacity-50"
+              >
+                <LogOut className="size-4" />
+                <span>Đăng xuất</span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Điều hướng nhanh"
         className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-[#e0e3e6] bg-white px-2 lg:hidden shadow-lg"
       >
-        {allPermittedItems.slice(0, 5).map((item) => {
+        {allPermittedItems.slice(0, 4).map((item) => {
           const isActive = isActivePath(pathname, item.href);
           const Icon = item.icon || House;
 
@@ -379,18 +502,16 @@ export function DashboardSidebar({
             </Link>
           );
         })}
-        {onLogout ? (
-          <button
-            type="button"
-            aria-label="Đăng xuất"
-            disabled={isLoggingOut}
-            onClick={() => void onLogout()}
-            className="flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-1 text-[#728287] transition-colors hover:text-[#ba1a1a] disabled:opacity-50"
-          >
-            <LogOut className="size-5" />
-            <span className="text-[10px]">Đăng xuất</span>
-          </button>
-        ) : null}
+        {/* All / Menu Trigger Button */}
+        <button
+          type="button"
+          onClick={openMobileSidebar}
+          aria-label="Tất cả chức năng"
+          className="flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-1 text-[#5c6b73] hover:text-[#002b6b] transition-colors"
+        >
+          <Menu className="size-5" />
+          <span className="text-[10px]">Tất cả</span>
+        </button>
       </nav>
     </>
   );

@@ -179,14 +179,14 @@ export function ConfirmationModal({
         </div>
 
         {/* 3. Cuối cùng là nút bấm */}
-        <div className="mt-6 flex items-center justify-end gap-3">
+        <div className="mt-6 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
           {showCancel ? (
             <Button
               type="button"
               variant="outline"
               disabled={isLoading}
               onClick={onClose}
-              className="h-11 rounded-2xl border-slate-200 px-5 text-sm font-bold text-[#434651] hover:bg-slate-50 hover:text-slate-900 shadow-3xs transition-colors"
+              className="h-11 w-full sm:w-auto rounded-2xl border-slate-200 px-5 text-sm font-bold text-[#434651] hover:bg-slate-50 hover:text-slate-900 shadow-3xs transition-colors"
             >
               {cancelText}
             </Button>
@@ -196,12 +196,16 @@ export function ConfirmationModal({
               type="button"
               disabled={isLoading}
               onClick={() => void onConfirm()}
-              className={`h-11 rounded-2xl px-6 text-sm font-bold shadow-3xs transition-all ${config.confirmButtonClass}`}
+              className={`h-11 w-full sm:w-auto rounded-2xl px-6 text-sm font-bold shadow-3xs transition-all ${config.confirmButtonClass}`}
             >
-              {isLoading && (
-                <LoaderCircle className="mr-2 size-4 animate-spin" />
+              {isLoading ? (
+                <>
+                  <LoaderCircle aria-hidden="true" className="size-4 animate-spin mr-2" />
+                  Đang xử lý...
+                </>
+              ) : (
+                renderedConfirmText
               )}
-              {renderedConfirmText}
             </Button>
           ) : null}
         </div>
