@@ -30,7 +30,8 @@ export class RolesGuard implements CanActivate {
     ]);
 
     if (!requiredRoles?.length) {
-      throw new ForbiddenException('API này chưa khai báo chính sách vai trò.');
+      // No role restriction declared — let PermissionsGuard handle authorization
+      return true;
     }
 
     const user = context.switchToHttp().getRequest<AuthenticatedRequest>().user;

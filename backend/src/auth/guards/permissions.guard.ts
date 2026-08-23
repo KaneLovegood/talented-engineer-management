@@ -5,20 +5,15 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { InjectModel } from '@nestjs/mongoose';
 import type { Request } from 'express';
-import type { Model } from 'mongoose';
 
+import { AuthorizationEngineService, type ResourceContext } from '../authorization-engine.service';
 import type { AuthUser } from '../auth.types';
 import {
   PermissionRequirement,
   REQUIRED_PERMISSIONS_KEY,
 } from '../decorators/permissions.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-import {
-  RolePermissionDocument,
-  RolePermissionEntity,
-} from '../schemas/role-permission.schema';
 
 interface AuthenticatedRequest extends Request {
   user?: AuthUser;
@@ -28,8 +23,7 @@ interface AuthenticatedRequest extends Request {
 export class PermissionsGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    @InjectModel(RolePermissionEntity.name)
-    private readonly rolePermissionModel: Model<RolePermissionDocument>,
+    private readonly authEngine: AuthorizationEngineService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -42,9 +36,10 @@ export class PermissionsGuard implements CanActivate {
       return true;
     }
 
-    const requiredPermissions = this.reflector.getAllAndOverride<
-      PermissionRequirement[]
-    >(REQUIRED_PERMISSIONS_KEY, [context.getHandler(), context.getClass()]);
+    const requiredPermissions = this.reflector.getAllAndOverride<PermissionRequirement[]>(
+      REQUIRED_PERMISSIONS_KEY,
+      [context.getHandler(), context.getClass()],
+    );
 
     if (!requiredPermissions || requiredPermissions.length === 0) {
       return true;
@@ -57,38 +52,44 @@ export class PermissionsGuard implements CanActivate {
       throw new ForbiddenException('Bạn chưa đăng nhập hoặc không có vai trò hợp lệ.');
     }
 
-    const userRoleCodes = user.roleCodes;
-    let rolePermissions = await this.rolePermissionModel.find({
-      roleCode: { $in: userRoleCodes },
-    });
-
-    if (rolePermissions.length === 0 && userRoleCodes.includes('SYSTEM_ADMINISTRATOR')) {
-      return true;
-    }
+    const resourceContext = this.extractResourceContext(request);
 
     for (const req of requiredPermissions) {
-      const match = rolePermissions.find((rp) => rp.permissionCode === req.permission);
-      if (!match) {
+      const parts = req.permission.split('_');
+      const resource = parts[0] ?? 'GENERAL';
+      const action = parts.slice(1).join('_') ?? 'READ';
+
+      const result = await this.authEngine.evaluate({
+        action,
+        context: resourceContext,
+        ownershipRequired: req.scopeRequired === 'OWN',
+        permissionCode: req.permission,
+        resource,
+        user,
+      });
+
+      if (!result.allowed) {
         throw new ForbiddenException(
-          `Bạn không có quyền thực hiện thao tác này (yêu cầu: ${req.permission}).`,
+          result.reason ?? `Bạn không có quyền thực hiện thao tác này (yêu cầu: ${req.permission}).`,
         );
-      }
-
-      // Check scope if required
-      if (req.scopeRequired && match.scope !== 'ALL') {
-        const allowedScopes = ['ALL'];
-        if (req.scopeRequired === 'FACULTY') allowedScopes.push('FACULTY');
-        if (req.scopeRequired === 'MAJOR') allowedScopes.push('FACULTY', 'MAJOR');
-        if (req.scopeRequired === 'OWN') allowedScopes.push('FACULTY', 'MAJOR', 'OWN');
-
-        if (!allowedScopes.includes(match.scope)) {
-          throw new ForbiddenException(
-            `Phạm vi truy cập không hợp lệ cho quyền ${req.permission}.`,
-          );
-        }
       }
     }
 
     return true;
+  }
+
+  private extractResourceContext(request: AuthenticatedRequest): ResourceContext {
+    const params = request.params || {};
+    const query = request.query || {};
+    const body = request.body || {};
+
+    return {
+      facultyCode: (params.facultyCode || query.facultyCode || body.facultyCode) as string | undefined,
+      majorCode: (params.majorCode || query.majorCode || body.majorCode) as string | undefined,
+      programCode: (params.programCode || params.code || query.programCode || body.programCode) as string | undefined,
+      ownerId: (params.ownerId || query.ownerId || body.ownerId || body.createdByUserId) as string | undefined,
+      studentId: (params.studentId || query.studentId || body.studentId) as string | undefined,
+      targetUserId: (params.userId || params.id) as string | undefined,
+    };
   }
 }

@@ -4,16 +4,24 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { AuthorizationEngineService } from './authorization-engine.service';
 import { AccessTokenGuard } from './guards/access-token.guard';
 import { LoginAttemptsService } from './login-attempts.service';
 import { AuthSessionsRepository } from './repositories/auth-sessions.repository';
 import { UsersRepository } from './repositories/users.repository';
 import { AuthSessionEntity, AuthSessionSchema } from './schemas/auth-session.schema';
 import { AuthUserEntity, AuthUserSchema } from './schemas/auth-user.schema';
+import { DelegationEntity, DelegationSchema } from './schemas/delegation.schema';
 import {
   RolePermissionEntity,
   RolePermissionSchema,
 } from './schemas/role-permission.schema';
+import {
+  UserRoleAssignmentEntity,
+  UserRoleAssignmentSchema,
+} from './schemas/user-role-assignment.schema';
+import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
+import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 
 @Module({
   imports: [
@@ -22,16 +30,21 @@ import {
       { name: AuthSessionEntity.name, schema: AuthSessionSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
       { name: RolePermissionEntity.name, schema: RolePermissionSchema },
+      { name: DelegationEntity.name, schema: DelegationSchema },
+      { name: UserRoleAssignmentEntity.name, schema: UserRoleAssignmentSchema },
+      { name: ProgramEntity.name, schema: ProgramSchema },
+      { name: MajorEntity.name, schema: MajorSchema },
     ]),
   ],
   controllers: [AuthController],
   providers: [
     AccessTokenGuard,
     AuthService,
+    AuthorizationEngineService,
     AuthSessionsRepository,
     LoginAttemptsService,
     UsersRepository,
   ],
-  exports: [AccessTokenGuard, AuthService, UsersRepository],
+  exports: [AccessTokenGuard, AuthService, AuthorizationEngineService, UsersRepository],
 })
 export class AuthModule {}

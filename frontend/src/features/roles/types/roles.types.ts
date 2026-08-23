@@ -47,6 +47,7 @@ export interface PermissionDefinition {
 export interface RolePermissionAssignment {
   permissionCode: string;
   scope: RbacScope;
+  scopes?: RbacScope[];
 }
 
 export interface RoleDetail extends RoleItem {
@@ -79,6 +80,7 @@ export interface EffectivePermissionItem {
   permissionCode: string;
   resource: string;
   scope: RbacScope;
+  scopes?: RbacScope[];
 }
 
 export interface EffectivePermissionsResponse {

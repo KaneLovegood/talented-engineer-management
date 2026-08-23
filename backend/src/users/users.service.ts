@@ -14,6 +14,11 @@ import { type AuthUser, type AuthUserRecord } from '../auth/auth.types';
 import { BCRYPT_COST } from '../auth/demo-users.data';
 import { UsersRepository } from '../auth/repositories/users.repository';
 import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
+import {
+  RolePermissionEntity,
+  type RolePermissionDocument,
+  resolveEffectiveScopes,
+} from '../auth/schemas/role-permission.schema';
 import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
 import { FacultyEntity, type FacultyDocument } from '../programs/schemas/faculty.schema';
 import { MajorEntity, type MajorDocument } from '../programs/schemas/major.schema';
@@ -51,6 +56,8 @@ export class UsersService {
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(AuthUserEntity.name)
     private readonly authUserModel: Model<AuthUserDocument>,
+    @InjectModel(RolePermissionEntity.name)
+    private readonly rolePermissionModel: Model<RolePermissionDocument>,
     @InjectModel(ScoringRuleSetEntity.name)
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     @InjectModel(ProgramEntity.name)
@@ -65,7 +72,7 @@ export class UsersService {
   ) { }
 
   async listUsers(user: AuthUser, query: ListUsersQueryDto) {
-    this.assertSystemAdministrator(user);
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
 
     const filter: Record<string, unknown> = {};
     if (query.role) filter.role = query.role;
@@ -73,14 +80,84 @@ export class UsersService {
     if (query.facultyCode) filter.facultyCodes = query.facultyCode.trim().toUpperCase();
     if (query.majorCode) filter.majorCodes = query.majorCode.trim().toUpperCase();
 
+    const andConditions: Array<Record<string, unknown>> = [];
+
+    if (!isSystemAdmin) {
+      // Resolve effective scopes for USER_READ from DB (supports multi-scope)
+      const userReadPerm = await this.rolePermissionModel
+        .findOne({ roleCode: { $in: user.roleCodes }, permissionCode: 'USER_READ' })
+        .lean()
+        .exec();
+
+      const effectiveScopes = userReadPerm
+        ? resolveEffectiveScopes(userReadPerm)
+        : ['FACULTY', 'MAJOR']; // fallback: same as FACULTY + MAJOR
+
+      if (!effectiveScopes.includes('ALL')) {
+        const scopeConditions: Array<Record<string, unknown>> = [];
+
+        // 1. Resolve all faculties the user belongs to (directly or via their majors)
+        const userFaculties = new Set<string>(user.facultyCodes ?? []);
+        if (user.majorCodes?.length) {
+          const userMajors = await this.majorModel
+            .find({ code: { $in: user.majorCodes } })
+            .select('facultyCode')
+            .lean()
+            .exec();
+          userMajors.forEach((m) => {
+            if (m.facultyCode) userFaculties.add(m.facultyCode);
+          });
+        }
+        const facultyList = Array.from(userFaculties);
+
+        // 2. If FACULTY scope: match users by facultyCodes OR any major belonging to this faculty
+        if (effectiveScopes.includes('FACULTY') && facultyList.length > 0) {
+          const facultyMajors = await this.majorModel
+            .find({ facultyCode: { $in: facultyList } })
+            .select('code')
+            .lean()
+            .exec();
+          const majorCodesInFaculty = facultyMajors.map((m) => m.code);
+
+          scopeConditions.push({
+            $or: [
+              { facultyCodes: { $in: facultyList } },
+              ...(majorCodesInFaculty.length > 0
+                ? [{ majorCodes: { $in: majorCodesInFaculty } }]
+                : []),
+            ],
+          });
+        }
+
+        // 3. If MAJOR scope: match users having the user's majorCodes
+        if (effectiveScopes.includes('MAJOR') && user.majorCodes?.length) {
+          scopeConditions.push({ majorCodes: { $in: user.majorCodes } });
+        }
+
+        // 4. ALWAYS include the current user's own account so they can always view themselves
+        scopeConditions.push({ _id: user.id });
+
+        if (scopeConditions.length) {
+          andConditions.push({ $or: scopeConditions });
+        }
+      }
+      // If effectiveScopes includes 'ALL' → no scope restriction, see everything
+    }
+
     if (query.search?.trim()) {
       const search = query.search.trim();
       const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [
-        { name: regex },
-        { institutionalCode: regex },
-        { institutionalEmail: regex },
-      ];
+      andConditions.push({
+        $or: [
+          { name: regex },
+          { institutionalCode: regex },
+          { institutionalEmail: regex },
+        ],
+      });
+    }
+
+    if (andConditions.length) {
+      filter.$and = andConditions;
     }
 
     const page = query.page ?? 1;
@@ -104,16 +181,39 @@ export class UsersService {
   }
 
   async getUserById(user: AuthUser, id: string): Promise<UserResponse> {
-    this.assertSystemAdministrator(user);
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const record = await this.usersRepository.findById(id);
     if (!record) {
       throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
     }
+
+    if (!isSystemAdmin) {
+      const isSelf = record.id === user.id;
+      const inMajor = record.majorCodes?.some((code) => user.majorCodes.includes(code));
+      const inFaculty = record.facultyCodes?.some((code) => user.facultyCodes.includes(code));
+      if (!isSelf && !inMajor && !inFaculty) {
+        throw new ForbiddenException('Tài khoản này không thuộc phạm vi quản lý của bạn.');
+      }
+    }
+
     return this.sanitizeUser(record);
   }
 
   async createUser(user: AuthUser, dto: CreateUserDto): Promise<UserResponse> {
-    this.assertSystemAdministrator(user);
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+
+    if (!isSystemAdmin) {
+      const dtoFaculties = dto.facultyCodes?.map((c) => c.trim().toUpperCase()) ?? [];
+      const dtoMajors = dto.majorCodes?.map((c) => c.trim().toUpperCase()) ?? [];
+
+      const inFacultyScope = dtoFaculties.every((code) => user.facultyCodes.includes(code));
+      const inMajorScope = dtoMajors.every((code) => user.majorCodes.includes(code));
+
+      if ((dtoFaculties.length > 0 && !inFacultyScope) || (dtoMajors.length > 0 && !inMajorScope)) {
+        throw new ForbiddenException('Bạn chỉ có thể tạo tài khoản thuộc phạm vi khoa/ngành của mình.');
+      }
+    }
+
     await this.assertProgramIdsExist(dto.programIds);
 
     const existingCode = await this.usersRepository.findByIdentifier(dto.institutionalCode);
@@ -163,13 +263,22 @@ export class UsersService {
   }
 
   async updateUser(user: AuthUser, id: string, dto: UpdateUserDto): Promise<UserResponse> {
-    this.assertSystemAdministrator(user);
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
 
     const existing = await this.usersRepository.findById(id);
     if (!existing) {
       throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
     }
     await this.assertProgramIdsExist(dto.programIds);
+
+    if (!isSystemAdmin) {
+      const isSelf = existing.id === user.id;
+      const inMajor = existing.majorCodes?.some((code) => user.majorCodes.includes(code));
+      const inFaculty = existing.facultyCodes?.some((code) => user.facultyCodes.includes(code));
+      if (!isSelf && !inMajor && !inFaculty) {
+        throw new ForbiddenException('Tài khoản này không thuộc phạm vi quản lý của bạn.');
+      }
+    }
 
     if (dto.institutionalEmail) {
       const emailUser = await this.usersRepository.findByIdentifier(dto.institutionalEmail);

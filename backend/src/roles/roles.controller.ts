@@ -9,7 +9,9 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
-import { Roles } from '../auth/decorators/roles.decorator';
+import { type AuthUser } from '../auth/auth.types';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { CloneRoleDto } from './dto/clone-role.dto';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
@@ -20,62 +22,64 @@ import { RolesService } from './roles.service';
 @ApiBearerAuth('bearer-auth')
 @Controller('roles')
 export class RolesController {
-  constructor(private readonly rolesService: RolesService) {}
+  constructor(private readonly rolesService: RolesService) { }
 
   @Get()
-  @Roles('SYSTEM_ADMINISTRATOR')
-  listRoles() {
-    return this.rolesService.listRoles();
+  @RequirePermission('ROLE_READ')
+  listRoles(@CurrentUser() user: AuthUser) {
+    return this.rolesService.listRoles(user);
   }
 
   @Get('permissions/catalog')
-  @Roles('SYSTEM_ADMINISTRATOR')
+  @RequirePermission('ROLE_READ')
   listPermissions() {
     return this.rolesService.listPermissions();
   }
 
   @Get('users/:userId/effective-permissions')
-  @Roles('SYSTEM_ADMINISTRATOR', 'FACULTY_ADMINISTRATOR', 'MAJOR_HEAD')
+  @RequirePermission('ROLE_READ')
   getUserEffectivePermissions(@Param('userId') userId: string) {
     return this.rolesService.getUserEffectivePermissions(userId);
   }
 
   @Get(':code')
-  @Roles('SYSTEM_ADMINISTRATOR')
-  getRoleByCode(@Param('code') code: string) {
-    return this.rolesService.getRoleByCode(code);
+  @RequirePermission('ROLE_READ')
+  getRoleByCode(@CurrentUser() user: AuthUser, @Param('code') code: string) {
+    return this.rolesService.getRoleByCode(code, user);
   }
 
   @Post()
-  @Roles('SYSTEM_ADMINISTRATOR')
-  createRole(@Body() dto: CreateRoleDto) {
+  @RequirePermission('ROLE_CREATE')
+  createRole(@CurrentUser() user: AuthUser, @Body() dto: CreateRoleDto) {
     return this.rolesService.createRole(dto);
   }
 
   @Put(':code')
-  @Roles('SYSTEM_ADMINISTRATOR')
-  updateRole(@Param('code') code: string, @Body() dto: UpdateRoleDto) {
-    return this.rolesService.updateRole(code, dto);
+  @RequirePermission('ROLE_UPDATE')
+  updateRole(@CurrentUser() user: AuthUser, @Param('code') code: string, @Body() dto: UpdateRoleDto) {
+    return this.rolesService.updateRole(code, dto, user);
   }
 
   @Post(':code/clone')
-  @Roles('SYSTEM_ADMINISTRATOR')
-  cloneRole(@Param('code') code: string, @Body() dto: CloneRoleDto) {
+  @RequirePermission('ROLE_CREATE')
+  cloneRole(@CurrentUser() user: AuthUser, @Param('code') code: string, @Body() dto: CloneRoleDto) {
     return this.rolesService.cloneRole(code, dto);
   }
 
   @Delete(':code')
-  @Roles('SYSTEM_ADMINISTRATOR')
-  deleteRole(@Param('code') code: string) {
+  @RequirePermission('ROLE_DELETE')
+  deleteRole(@CurrentUser() user: AuthUser, @Param('code') code: string) {
     return this.rolesService.deleteRole(code);
   }
 
   @Put(':code/permissions')
-  @Roles('SYSTEM_ADMINISTRATOR')
+  @RequirePermission('ROLE_UPDATE')
   updateRolePermissions(
+    @CurrentUser() user: AuthUser,
     @Param('code') code: string,
     @Body() dto: UpdateRolePermissionsDto,
   ) {
-    return this.rolesService.updateRolePermissions(code, dto);
+    return this.rolesService.updateRolePermissions(code, dto, user);
   }
 }
+

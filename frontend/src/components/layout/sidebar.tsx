@@ -87,7 +87,6 @@ const navigationGroups: NavigationGroup[] = [
     icon: ShieldCheck,
     items: [
       { href: '/dashboard/users', icon: Users, label: 'Quản lý tài khoản' },
-      { href: '/dashboard/roles', icon: Shield, label: 'Quản lý vai trò' },
       { href: '/dashboard/permissions', icon: Lock, label: 'Phân quyền' },
     ],
   },

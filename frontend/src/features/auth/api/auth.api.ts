@@ -415,10 +415,11 @@ export function subscribeToAuthSession(
   return subscribeToAuthSessionStore(listener);
 }
 
-export function getCurrentUser(): Promise<AuthUser> {
+export function getCurrentUser(forceRefresh = false): Promise<AuthUser> {
   const session = useAuthSessionStore.getState();
 
   if (
+    !forceRefresh &&
     session.status === 'authenticated' &&
     session.user &&
     Date.now() - session.cachedAt < SESSION_CACHE_TTL_MS
