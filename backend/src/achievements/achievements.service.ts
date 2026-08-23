@@ -378,7 +378,15 @@ export class AchievementsService implements OnModuleInit {
     const profile = await this.getCycleCriteria(cycle);
     if (!profile) throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
 
-    return this.mapActiveCycle(cycle, profile);
+    const version = await this.ruleSetVersionModel
+      .findById(cycle.scoringRuleSetVersionId)
+      .lean()
+      .exec();
+    const ruleSet = version
+      ? await this.ruleSetModel.findById(version.scoringRuleSetId).lean().exec()
+      : null;
+
+    return this.mapActiveCycle(cycle, profile, ruleSet, version);
   }
 
   async getActiveApplication(user: AuthUser): Promise<StudentApplicationResponse> {
@@ -1211,7 +1219,21 @@ export class AchievementsService implements OnModuleInit {
       .findOne({ status: 'OPEN' })
       .sort({ applicationEndAt: 1 })
       .exec();
-    if (existing) return existing;
+    if (existing) {
+      if (existing.name.includes('undefined')) {
+        const version = await this.ruleSetVersionModel
+          .findById(existing.scoringRuleSetVersionId)
+          .lean()
+          .exec();
+        const ruleSet = version
+          ? await this.ruleSetModel.findById(version.scoringRuleSetId).lean().exec()
+          : null;
+        const currentYear = new Date().getFullYear();
+        existing.name = `Đợt xét tuyển ${ruleSet?.name ?? 'KSTN'} - Năm học ${existing.academicYear || `${currentYear}-${currentYear + 1}`}`;
+        await existing.save();
+      }
+      return existing;
+    }
     const activeRuleSetIds = await this.ruleSetModel
       .find({ deletedAt: null, isActive: { $ne: false } })
       .distinct('_id')
@@ -1219,25 +1241,31 @@ export class AchievementsService implements OnModuleInit {
     const profile: any = await this.ruleSetVersionModel
       .findOne({ scoringRuleSetId: { $in: activeRuleSetIds }, status: 'PUBLISHED' })
       .sort({ publishedAt: -1, versionNumber: -1 })
-
       .exec();
     if (!profile) {
-      throw new NotFoundException('Hiện chưa có đợt xét tuyển đang mở.');
+      throw new NotFoundException('Hiện tại không có đợt xét tuyển nào.');
     }
+    const ruleSet = await this.ruleSetModel.findById(profile.scoringRuleSetId).lean().exec();
+    const ruleSetName = ruleSet?.name ?? 'KSTN';
+    const currentYear = new Date().getFullYear();
+    const cycleName = `Đợt xét tuyển ${ruleSetName} - Năm học ${currentYear}-${currentYear + 1}`;
     const now = new Date();
     return this.evaluationCycleModel
       .findOneAndUpdate(
-        { name: `Đợt xét tuyển ${profile.code} ${profile.versionCode}` },
+        { scoringRuleSetVersionId: profile._id, status: 'OPEN' },
         {
           $setOnInsert: {
             _id: uuidv7(),
+            name: cycleName,
             type: 'ADMISSION',
             scoringRuleSetVersionId: profile._id,
-            programId: profile.scoringRuleSetId,
-            academicYear: String(new Date().getFullYear()),
+            programId: ruleSet?.programId ?? profile.scoringRuleSetId,
+            academicYear: `${currentYear}-${currentYear + 1}`,
             eligibleUniversityYear: 1,
             applicationStartAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
             applicationEndAt: new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000),
+            reviewStartAt: new Date(now.getTime() + 91 * 24 * 60 * 60 * 1000),
+            reviewEndAt: new Date(now.getTime() + 100 * 24 * 60 * 60 * 1000),
             status: 'OPEN',
           },
         },
@@ -1405,19 +1433,24 @@ export class AchievementsService implements OnModuleInit {
   private mapActiveCycle(
     cycle: EvaluationCycleDocument,
     profile: Record<string, any>,
+    ruleSet?: Record<string, any> | null,
+    version?: Record<string, any> | null,
   ): ActiveCycleResponse {
+    const ruleSetName = ruleSet?.name ?? cycle.name;
+    const versionCode = version ? `Phiên bản ${version.versionNumber}` : 'Phiên bản 1';
+    const programCode = ruleSet?.programId ?? 'KSTN';
     return {
       id: cycle._id,
-      name: cycle.name,
+      name: cycle.name && !cycle.name.includes('undefined') ? cycle.name : `Đợt xét tuyển ${ruleSetName}`,
       type: cycle.type,
       applicationStartAt: cycle.applicationStartAt.toISOString(),
       applicationEndAt: cycle.applicationEndAt.toISOString(),
       isExpired: Date.now() > cycle.applicationEndAt.getTime(),
       scoringRuleSet: {
         id: cycle.scoringRuleSetVersionId,
-        code: cycle.scoringRuleSetVersionId,
-        versionCode: cycle.scoringRuleSetVersionId,
-        title: cycle.name,
+        code: programCode,
+        versionCode: versionCode,
+        title: ruleSetName,
       },
       criteria: profile.map((item: Record<string, any>) => ({
         code: item.code,

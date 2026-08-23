@@ -19,6 +19,7 @@ import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type {
   AchievementEvidenceResponse,
@@ -44,11 +45,13 @@ export class AchievementsController {
   constructor(private readonly achievementsService: AchievementsService) {}
 
   @Get()
+  @RequirePermission('ACHIEVEMENT_READ')
   list(@CurrentUser() user: AuthUser): Promise<StudentAchievementResponse[]> {
     return this.achievementsService.listMine(user);
   }
 
   @Post()
+  @RequirePermission('ACHIEVEMENT_CREATE')
   submitDirect(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateSubmittedAchievementDto,
@@ -62,16 +65,19 @@ export class AchievementsController {
   }
 
   @Get('types')
+  @RequirePermission('ACHIEVEMENT_READ')
   listTypes(@CurrentUser() user: AuthUser): Promise<AchievementTypeResponse[]> {
     return this.achievementsService.listTypes(user);
   }
 
   @Get('my')
+  @RequirePermission('ACHIEVEMENT_READ')
   listMine(@CurrentUser() user: AuthUser): Promise<StudentAchievementResponse[]> {
     return this.achievementsService.listMine(user);
   }
 
   @Post('my')
+  @RequirePermission('ACHIEVEMENT_CREATE')
   create(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateAchievementDto,
@@ -80,6 +86,7 @@ export class AchievementsController {
   }
 
   @Put('my/:id')
+  @RequirePermission('ACHIEVEMENT_UPDATE')
   update(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -89,6 +96,7 @@ export class AchievementsController {
   }
 
   @Delete('my/:id')
+  @RequirePermission('ACHIEVEMENT_DELETE')
   remove(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -97,6 +105,7 @@ export class AchievementsController {
   }
 
   @Post('my/:id/submit')
+  @RequirePermission('ACHIEVEMENT_UPDATE')
   submit(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -105,6 +114,7 @@ export class AchievementsController {
   }
 
   @Post('upload-evidence')
+  @RequirePermission('ACHIEVEMENT_CREATE')
   @UseInterceptors(
     FileInterceptor('file', {
       storage: diskStorage({

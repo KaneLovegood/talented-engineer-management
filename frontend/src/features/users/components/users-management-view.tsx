@@ -11,6 +11,7 @@ import {
   Edit2,
   Filter,
   GraduationCap,
+  Lock,
   Plus,
   Power,
   RotateCcw,
@@ -26,9 +27,10 @@ import { useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { ROLE_CODES, type RoleCode } from '@/features/auth/types/auth.types';
-import { useAuthSession } from '@/features/auth/components/auth-session-provider';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { updateUser } from '../api/users.api';
 import {
   userCreationOptionsQueryOptions,
@@ -38,6 +40,7 @@ import {
 import type { User, UserStatus } from '../types/users.types';
 import { CreateUserDialog } from './create-user-dialog';
 import { EditUserDialog } from './edit-user-dialog';
+import { EffectivePermissionsDialog } from './effective-permissions-dialog';
 import { notification, notifyApiError } from '@/lib/notification';
 
 const ROLE_LABELS: Record<RoleCode, string> = {
@@ -97,7 +100,7 @@ function getUserInitials(name: string): string {
 }
 
 export function UsersManagementView() {
-  const { user: currentUser } = useAuthSession();
+  const { user: currentUser, isSystemAdmin, canRead, canCreate, canUpdate, canDelete } = useRbac();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
@@ -108,6 +111,7 @@ export function UsersManagementView() {
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [viewingEffectiveUser, setViewingEffectiveUser] = useState<User | null>(null);
 
   const usersQuery = useQuery(
     usersQueryOptions({
@@ -140,7 +144,10 @@ export function UsersManagementView() {
     },
   });
 
-  const isSystemAdmin = currentUser?.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+  const canReadUsers = canRead('USER');
+  const canCreateUser = canCreate('USER');
+  const canUpdateUser = canUpdate('USER');
+  const canDeleteUser = canDelete('USER');
 
   const { items = [], pagination } = usersQuery.data ?? {};
 
@@ -156,26 +163,12 @@ export function UsersManagementView() {
     setPage(1);
   };
 
-  if (!isSystemAdmin) {
-    return (
-      <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-16">
-        <div className="mx-auto max-w-[1440px] px-4 pt-24 sm:px-6 lg:px-8">
-          <div className="mx-auto my-12 max-w-lg rounded-2xl border border-red-200 bg-red-50/50 p-8 text-center shadow-sm">
-            <div className="mx-auto grid size-12 place-items-center rounded-xl bg-red-100 text-red-600">
-              <Shield className="size-6" />
-            </div>
-            <h2 className="mt-4 text-lg font-bold text-red-950">Không có quyền truy cập</h2>
-            <p className="mt-2 text-sm text-red-700">
-              Chức năng Quản lý tài khoản và phân quyền chỉ dành riêng cho Quản trị viên hệ thống.
-            </p>
-          </div>
-        </div>
-      </main>
-    );
+  if (!canReadUsers) {
+    return <AccessDeniedView />;
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-16">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <div className="space-y-6">
 
@@ -195,13 +188,15 @@ export function UsersManagementView() {
               </div>
             </div>
 
-            <Button
-              onClick={() => setIsCreateOpen(true)}
-              className="h-10 bg-[#002b6b] px-4 font-semibold text-white shadow-sm transition-all hover:bg-[#1a428a] hover:shadow-md active:scale-[0.98]"
-            >
-              <Plus className="mr-2 size-4" />
-              Tạo tài khoản mới
-            </Button>
+            {canCreateUser ? (
+              <Button
+                onClick={() => setIsCreateOpen(true)}
+                className="h-10 bg-[#002b6b] px-4 font-semibold text-white shadow-sm transition-all hover:bg-[#1a428a] hover:shadow-md active:scale-[0.98]"
+              >
+                <Plus className="mr-2 size-4" />
+                Tạo tài khoản mới
+              </Button>
+            ) : null}
           </div>
 
           {/* Filter Bar */}
@@ -456,6 +451,15 @@ export function UsersManagementView() {
                               <Button
                                 variant="ghost"
                                 size="sm"
+                                onClick={() => setViewingEffectiveUser(item)}
+                                title="Xem quyền hiệu lực (Effective Permissions)"
+                                className="size-8 p-0 rounded-lg text-blue-700 hover:bg-blue-50 transition-colors"
+                              >
+                                <Lock className="size-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => setEditingUser(item)}
                                 title="Chỉnh sửa tài khoản"
                                 className="size-8 p-0 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-[#002b6b] transition-colors"
@@ -533,6 +537,11 @@ export function UsersManagementView() {
         isOpen={Boolean(editingUser)}
         onClose={() => setEditingUser(null)}
         user={editingUser}
+      />
+      <EffectivePermissionsDialog
+        isOpen={Boolean(viewingEffectiveUser)}
+        onClose={() => setViewingEffectiveUser(null)}
+        user={viewingEffectiveUser}
       />
     </main>
   );

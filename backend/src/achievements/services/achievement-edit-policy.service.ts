@@ -35,7 +35,11 @@ export class AchievementEditPolicyService {
     if (!achievement) {
       throw new NotFoundException('Không tìm thấy thành tích.');
     }
-    if (achievement.status !== 'DRAFT' && achievement.status !== 'NEEDS_SUPPLEMENT') {
+    if (
+      achievement.status !== 'DRAFT' &&
+      achievement.status !== 'NEEDS_SUPPLEMENT' &&
+      achievement.status !== 'PENDING'
+    ) {
       throw new ConflictException({
         code: 'ACHIEVEMENT_LOCKED',
         message: 'Thành tích không còn ở trạng thái có thể chỉnh sửa.',

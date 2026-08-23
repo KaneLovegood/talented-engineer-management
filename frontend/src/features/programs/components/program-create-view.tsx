@@ -19,6 +19,7 @@ import {
   UserPlus,
   Users,
   X,
+  Shield,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -31,9 +32,10 @@ import { InputAddon, InputGroup, InputGroupInput } from '@/components/ui/input-g
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Select } from '@/components/ui/select';
 import { SelectionCard } from '@/components/ui/selection-card';
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import { useAuthSession } from '@/features/auth/components/auth-session-provider';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { createProgram } from '@/features/programs/api/programs.api';
 import {
   programCreationOptionsQueryOptions,
@@ -289,8 +291,13 @@ function CoordinatorModal({
 export function ProgramCreateView() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { user } = useAuthSession();
-  const optionsQuery = useQuery(programCreationOptionsQueryOptions());
+  const { user, isSystemAdmin, canCreate } = useRbac();
+  const canCreateProgram = canCreate('PROGRAM');
+
+  const optionsQuery = useQuery({
+    ...programCreationOptionsQueryOptions(),
+    enabled: canCreateProgram,
+  });
   const coordinatorsQuery = useQuery(coordinatorsQueryOptions());
 
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
@@ -323,6 +330,10 @@ export function ProgramCreateView() {
   const facultySelectRef = useRef<HTMLButtonElement>(null);
   const majorSelectRef = useRef<HTMLSelectElement>(null);
   const adminReasonRef = useRef<HTMLTextAreaElement>(null);
+
+  if (!canCreateProgram) {
+    return <AccessDeniedView backHref="/dashboard/programs" backLabel="Quay lại danh sách chương trình" />;
+  }
 
   const mutation = useMutation({
     mutationFn: createProgram,

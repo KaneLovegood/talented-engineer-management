@@ -22,6 +22,7 @@ import {
   ScoringRuleSetEntity,
   type ScoringRuleSetDocument,
 } from '../scoring/schemas/scoring-rule-set.schema';
+import { AddCoordinatorDto } from './dto/add-coordinator.dto';
 import { AssignCoordinatorDelegationDto } from './dto/assign-coordinator-delegation.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
@@ -62,7 +63,7 @@ export class UsersService {
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
     private readonly usersRepository: UsersRepository,
-  ) {}
+  ) { }
 
   async listUsers(user: AuthUser, query: ListUsersQueryDto) {
     this.assertSystemAdministrator(user);
@@ -252,9 +253,9 @@ export class UsersService {
         ? this.programModel
             .find({ code: { $in: allProgramCodes } })
             .select({ code: 1, name: 1 })
-            .lean()
+            .lean<Array<{ code: string; name: string }>>()
             .exec()
-        : [],
+        : Promise.resolve([] as Array<{ code: string; name: string }>),
       this.ruleSetModel
         .find({
           allowedCoordinatorIds: { $in: coordinatorIds },
@@ -262,14 +263,23 @@ export class UsersService {
           isActive: true,
         })
         .select({ _id: 1, allowedCoordinatorIds: 1, name: 1, programId: 1 })
-        .lean()
+        .lean<
+          Array<{
+            _id: string;
+            allowedCoordinatorIds?: string[];
+            name: string;
+            programId: string;
+          }>
+        >()
         .exec(),
     ]);
 
     const programNameByCode = new Map<string, string>();
-    programs.forEach((p) => {
-      programNameByCode.set(p.code, p.name);
-    });
+    for (const p of programs) {
+      if (p?.code) {
+        programNameByCode.set(p.code, p.name || p.code);
+      }
+    }
 
     return coordinators.map((coordinator) => {
       const assignedPrograms: Array<{ code: string; name: string }> = (
@@ -434,6 +444,124 @@ export class UsersService {
     return updated;
   }
 
+  async addCoordinator(
+    user: AuthUser,
+    dto: AddCoordinatorDto,
+  ): Promise<CoordinatorDelegationResponse> {
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
+
+    if (!isSystemAdmin && !isMajorHead) {
+      throw new ForbiddenException('Bạn không có quyền thêm hoặc phân công người phụ trách.');
+    }
+
+    let coordinatorId: string;
+
+    if (dto.userId) {
+      const existingUser = await this.usersRepository.findById(dto.userId);
+      if (!existingUser) {
+        throw new NotFoundException('Không tìm thấy tài khoản người dùng được chọn.');
+      }
+      coordinatorId = existingUser.id;
+      // Upgrade role to KSTN_PROGRAM_COORDINATOR if not already
+      await this.authUserModel.updateOne(
+        { _id: coordinatorId },
+        { $set: { role: 'KSTN_PROGRAM_COORDINATOR' } },
+      );
+    } else {
+      if (!dto.name?.trim() || !dto.institutionalCode?.trim() || !dto.email?.trim()) {
+        throw new BadRequestException(
+          'Vui lòng cung cấp đầy đủ thông tin: Họ tên, Mã định danh và Email.',
+        );
+      }
+      const existingCode = await this.usersRepository.findByIdentifier(
+        dto.institutionalCode.trim(),
+      );
+      if (existingCode) {
+        throw new ConflictException(`Mã định danh hoặc email '${dto.institutionalCode}' đã được sử dụng.`);
+      }
+      const existingEmail = await this.usersRepository.findByIdentifier(
+        dto.email.trim(),
+      );
+      if (existingEmail) {
+        throw new ConflictException(`Email hoặc mã định danh '${dto.email}' đã được sử dụng.`);
+      }
+      const passwordHash = await hash('Password@123', BCRYPT_COST);
+      const createdUser = await this.usersRepository.createUser({
+        institutionalCode: dto.institutionalCode.trim().toUpperCase(),
+        institutionalEmail: dto.email.trim().toLowerCase(),
+        name: dto.name.trim(),
+        passwordHash,
+        role: 'KSTN_PROGRAM_COORDINATOR',
+        facultyCodes: dto.facultyCodes ?? (isSystemAdmin ? [] : user.facultyCodes),
+        majorCodes: dto.majorCodes ?? (isSystemAdmin ? [] : user.majorCodes),
+        programCodes: [],
+        status: 'ACTIVE',
+      });
+      coordinatorId = createdUser.id;
+    }
+
+    return this.assignCoordinatorDelegation(user, coordinatorId, {
+      programCodes: dto.programCodes ?? [],
+      scoringRuleSetIds: dto.scoringRuleSetIds ?? [],
+    });
+  }
+
+  async revokeCoordinatorDelegation(
+    user: AuthUser,
+    coordinatorId: string,
+  ): Promise<{ message: string }> {
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
+
+    const coordinator = await this.usersRepository.findById(coordinatorId);
+    if (!coordinator) {
+      throw new NotFoundException('Không tìm thấy tài khoản người phụ trách.');
+    }
+
+    if (!isSystemAdmin && isMajorHead) {
+      const inMajor = coordinator.majorCodes?.some((code) => user.majorCodes.includes(code));
+      const inFaculty = coordinator.facultyCodes?.some((code) => user.facultyCodes.includes(code));
+      if (!inMajor && !inFaculty) {
+        throw new ForbiddenException(
+          'Người phụ trách này không thuộc phạm vi ngành/khoa do bạn quản lý.',
+        );
+      }
+    }
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        // Clear programCodes
+        await this.authUserModel.updateOne(
+          { _id: coordinatorId },
+          { $set: { programCodes: [] } },
+          { session },
+        );
+
+        // Remove from all rule sets
+        await this.ruleSetModel.updateMany(
+          { allowedCoordinatorIds: coordinatorId },
+          { $pull: { allowedCoordinatorIds: coordinatorId } },
+          { session },
+        );
+
+        await this.createAudit(
+          user,
+          'REVOKE_COORDINATOR_DELEGATION',
+          'AuthUser',
+          coordinatorId,
+          { previousPrograms: coordinator.programCodes },
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    return { message: `Đã hủy phân công người phụ trách ${coordinator.name} thành công.` };
+  }
+
   async getCreationOptions(user: AuthUser) {
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
@@ -442,7 +570,7 @@ export class UsersService {
       throw new ForbiddenException('Bạn không có quyền truy cập tùy chọn này.');
     }
 
-    const [faculties, majors, programs, ruleSets] = await Promise.all([
+    const [faculties, majors, programs, ruleSets, availableUsers] = await Promise.all([
       this.facultyModel.find({ isActive: true }).sort({ name: 1 }).lean().exec(),
       this.majorModel
         .find({
@@ -470,20 +598,54 @@ export class UsersService {
           isActive: true,
           ...(!isSystemAdmin
             ? {
-                $or: [
-                  { ownerMajorHeadId: user.id },
-                  { majorCode: { $in: user.majorCodes } },
-                ],
-              }
+              $or: [
+                { ownerMajorHeadId: user.id },
+                { majorCode: { $in: user.majorCodes } },
+              ],
+            }
             : {}),
         })
         .select({ _id: 1, majorCode: 1, name: 1, programId: 1 })
         .sort({ name: 1 })
         .lean()
         .exec(),
+      this.authUserModel
+        .find({
+          role: {
+            $in: [
+              'FACULTY_ADMINISTRATOR',
+              'FACULTY_LEADERSHIP_REPRESENTATIVE',
+              'MAJOR_HEAD',
+              'KSTN_PROGRAM_COORDINATOR',
+              'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+            ],
+          },
+          ...(!isSystemAdmin && user.majorCodes.length
+            ? { majorCodes: { $in: user.majorCodes } }
+            : {}),
+        })
+        .select({
+          _id: 1,
+          name: 1,
+          institutionalCode: 1,
+          institutionalEmail: 1,
+          majorCodes: 1,
+          role: 1,
+        })
+        .sort({ name: 1 })
+        .lean()
+        .exec(),
     ]);
 
     return {
+      availableUsers: availableUsers.map((u) => ({
+        id: u._id.toString(),
+        name: u.name,
+        code: u.institutionalCode,
+        email: u.institutionalEmail,
+        majorCodes: u.majorCodes ?? [],
+        role: u.role,
+      })),
       faculties: faculties.map((f) => ({ code: f.code, name: f.name })),
       majors: majors.map((m) => ({
         code: m.code,

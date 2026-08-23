@@ -1,5 +1,6 @@
 import { apiClient } from '@/features/auth/api/auth.api';
 import type {
+  AddCoordinatorInput,
   AssignCoordinatorDelegationInput,
   CoordinatorDelegation,
   CreateUserInput,
@@ -42,6 +43,12 @@ export async function listCoordinators(): Promise<CoordinatorDelegation[]> {
   return (await apiClient.get<CoordinatorDelegation[]>('/users/coordinators')).data;
 }
 
+export async function addCoordinator(
+  input: AddCoordinatorInput,
+): Promise<CoordinatorDelegation> {
+  return (await apiClient.post<CoordinatorDelegation>('/users/coordinators', input)).data;
+}
+
 export async function assignCoordinatorDelegation(
   coordinatorId: string,
   input: AssignCoordinatorDelegationInput,
@@ -50,6 +57,16 @@ export async function assignCoordinatorDelegation(
     await apiClient.put<CoordinatorDelegation>(
       `/users/coordinators/${coordinatorId}/delegation`,
       input,
+    )
+  ).data;
+}
+
+export async function revokeCoordinatorDelegation(
+  coordinatorId: string,
+): Promise<{ message: string }> {
+  return (
+    await apiClient.delete<{ message: string }>(
+      `/users/coordinators/${coordinatorId}/delegation`,
     )
   ).data;
 }
