@@ -27,6 +27,7 @@ import type {
   AchievementStatus,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification, notifyApiError } from '@/lib/notification';
 
 const statusLabels: Record<AchievementStatus, string> = {
@@ -71,9 +72,13 @@ export function AchievementsList(props: ListProps) {
       {props.achievements.map((achievement) => (
         <AchievementCard
           key={achievement.id}
-          {...props}
           achievement={achievement}
           busy={props.busyId === achievement.id}
+          onDelete={props.onDelete}
+          onEdit={props.onEdit}
+          onUpload={props.onUpload}
+          onReplace={props.onReplace}
+          uploads={props.uploads}
         />
       ))}
     </div>
@@ -85,13 +90,17 @@ function AchievementCard({
   busy,
   onDelete,
   onEdit,
-  onUpload,
   onReplace,
+  onUpload,
   uploads,
 }: Omit<ListProps, 'achievements' | 'busyId'> & {
   achievement: StudentAchievement;
   busy: boolean;
 }) {
+  const { isSystemAdmin, canUpdate, canDelete } = useRbac();
+  const canUpdateAchievement = isSystemAdmin || canUpdate('ACHIEVEMENT');
+  const canDeleteAchievement = isSystemAdmin || canDelete('ACHIEVEMENT');
+
   const inputRef = useRef<HTMLInputElement>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [markedForRemoval, setMarkedForRemoval] = useState<AchievementEvidence[]>([]);
@@ -102,8 +111,17 @@ function AchievementCard({
     queryFn: () => getAchievement(achievement.id),
   });
   const editable =
+    canUpdateAchievement &&
     !achievement.locked &&
-    (achievement.status === 'DRAFT' || achievement.status === 'NEEDS_SUPPLEMENT');
+    (achievement.status === 'DRAFT' ||
+      achievement.status === 'NEEDS_SUPPLEMENT' ||
+      achievement.status === 'PENDING');
+  const deletable =
+    canDeleteAchievement &&
+    !achievement.locked &&
+    (achievement.status === 'DRAFT' ||
+      achievement.status === 'NEEDS_SUPPLEMENT' ||
+      achievement.status === 'PENDING');
   const dropzone = useDropzone({
     accept: { 'application/pdf': ['.pdf'], 'image/png': ['.png'], 'image/jpeg': ['.jpg', '.jpeg'] },
     disabled: !editable || achievement.evidence.length - markedForRemoval.length >= 5,
@@ -341,7 +359,7 @@ function AchievementCard({
             </div>
           ))}
       </div>
-      {editable && (
+      {deletable && (
         <div className="mt-5 flex flex-col gap-3 border-t border-[#e0e3e6] pt-4 sm:flex-row sm:items-center sm:justify-between">
           <Button
             type="button"
@@ -350,16 +368,16 @@ function AchievementCard({
             onClick={() => setConfirmingDelete(true)}
             className="self-start text-[#93000a] hover:bg-[#ffdad6]"
           >
-            <Trash2 aria-hidden="true" /> Xóa bản nháp
+            <Trash2 aria-hidden="true" /> Xóa
           </Button>
 
           <ConfirmationModal
             isOpen={confirmingDelete}
             onClose={() => setConfirmingDelete(false)}
             variant="danger"
-            title="Xác nhận xóa bản nháp thành tích"
-            description={`Xóa vĩnh viễn bản nháp "${achievement.title || achievement.achievementType?.name || 'thành tích này'}"? Thao tác này không thể hoàn tác.`}
-            confirmText="Xóa bản nháp"
+            title="Xác nhận xóa thành tích"
+            description={`Xóa vĩnh viễn "${achievement.title || achievement.achievementType?.name || 'thành tích này'}"? Thao tác này không thể hoàn tác.`}
+            confirmText="Xóa thành tích"
             isLoading={busy}
             onConfirm={async () => {
               await onDelete(achievement.id);

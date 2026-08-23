@@ -70,12 +70,16 @@ function createSubject() {
     clear: jest.fn(),
     recordFailure: jest.fn(),
   };
+  const rolePermissionModel = {
+    find: jest.fn().mockResolvedValue([]),
+  };
   const service = new AuthService(
     configService as unknown as ConfigService,
     jwtService as unknown as JwtService,
     authSessionsRepository as unknown as AuthSessionsRepository,
     usersRepository as unknown as UsersRepository,
     loginAttemptsService as unknown as LoginAttemptsService,
+    rolePermissionModel as any,
   );
 
   return {

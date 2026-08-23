@@ -39,7 +39,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { CardGridSkeleton, SearchLoadingSkeleton } from '@/components/ui/skeleton';
-import { useAuthSession } from '@/features/auth/components/auth-session-provider';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { CriteriaProfileDetailDialog } from '@/features/programs/components/criteria-profile-detail-dialog';
 import { criteriaProfilesQueryOptions } from '@/features/programs/hooks/programs.queries';
 import type { CriteriaProfileDetail } from '@/features/programs/types/programs.types';
@@ -155,7 +155,7 @@ function toSystemTemplateCriterion(
 
 export function Page({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-16">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">{children}</div>
     </main>
   );
@@ -268,10 +268,8 @@ export function EvaluationCriteriaManagerList({
   const [page, setPage] = useState(1);
   const debouncedCriteriaCohort = useDebounce(criteriaCohort, 300);
   const [showSamples, setShowSamples] = useState(false);
-  const { user: currentUser } = useAuthSession();
-  const isMajorHeadOrAdmin =
-    currentUser?.roleCodes.includes('MAJOR_HEAD') ||
-    currentUser?.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+  const { canUpdate, canApprove } = useRbac();
+  const isMajorHeadOrAdmin = canUpdate('CRITERIA') || canApprove('CRITERIA');
   const [delegatingRuleSet, setDelegatingRuleSet] = useState<ScoringRuleSet | null>(null);
   const [pendingStatusChange, setPendingStatusChange] = useState<{
     ruleSet: ScoringRuleSet;
@@ -575,7 +573,7 @@ export function EvaluationCriteriaManagerList({
             Cấu hình xét chọn KSTN
           </p>
           <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
-            Bộ tiêu chí đánh giá
+            Tiêu chí đánh giá
           </h1>
           <p className="mt-2 text-sm leading-5 text-[#434651]">
             Tạo bộ mới, chỉnh sửa phiên bản nháp hoặc dùng lại tiêu chí từ phiên bản gần nhất.
@@ -627,11 +625,10 @@ export function EvaluationCriteriaManagerList({
               setShowSamples((current) => !current);
               setSelectedSample(null);
             }}
-            className={`h-10 shrink-0 ${
-              showSamples
+            className={`h-10 shrink-0 ${showSamples
                 ? 'border-[#002b6b] bg-[#e9efff] text-[#002b6b]'
                 : 'border-[#aeb8ca] bg-white text-[#191c1e] hover:bg-[#f7f9fc]'
-            }`}
+              }`}
           >
             {showSamples ? (
               <EyeOff aria-hidden="true" className="mr-2" />
@@ -663,11 +660,10 @@ export function EvaluationCriteriaManagerList({
             setActiveTab('ACTIVE');
             setPage(1);
           }}
-          className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
-            activeTab === 'ACTIVE'
+          className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${activeTab === 'ACTIVE'
               ? 'border-[#002b6b] text-[#002b6b]'
               : 'border-transparent text-[#747782] hover:text-[#191c1e]'
-          }`}
+            }`}
         >
           Đang sử dụng
         </button>
@@ -679,11 +675,10 @@ export function EvaluationCriteriaManagerList({
             setActiveTab('ARCHIVED');
             setPage(1);
           }}
-          className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
-            activeTab === 'ARCHIVED'
+          className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${activeTab === 'ARCHIVED'
               ? 'border-[#002b6b] text-[#002b6b]'
               : 'border-transparent text-[#747782] hover:text-[#191c1e]'
-          }`}
+            }`}
         >
           <Archive aria-hidden="true" className="size-4" />
           Lưu trữ
@@ -782,36 +777,32 @@ export function EvaluationCriteriaManagerList({
                   const isArchived = activeTab === 'ARCHIVED';
                   const hasMoreActions =
                     !isArchived &&
-                    ((isMajorHeadOrAdmin && ruleSet.isManageable !== false) ||
-                      (ruleSet.isManageable !== false && canManage) ||
-                      ruleSet.isManageable !== false ||
-                      (ruleSet.isManageable !== false && canDelete));
+                    ruleSet.isManageable !== false &&
+                    canDeactivate;
 
                   return (
                     <article
                       key={`${ruleSet.id}-${latestVersion?.id ?? 'default'}`}
                       onClick={() => onManage(ruleSet.id, latestVersion?.id)}
-                      className={`group relative flex cursor-pointer flex-col gap-5 rounded-2xl border p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${
-                        isArchived
+                      className={`group relative flex cursor-pointer flex-col gap-5 rounded-2xl border p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${isArchived
                           ? 'border-slate-200/90 border-l-4 border-l-slate-400 bg-slate-50/40'
                           : status === 'PUBLISHED'
                             ? 'border-slate-200/90 border-l-4 border-l-emerald-500 bg-white hover:border-l-emerald-600'
                             : status === 'DRAFT'
                               ? 'border-slate-200/90 border-l-4 border-l-amber-500 bg-white hover:border-l-amber-600'
                               : 'border-slate-200/90 border-l-4 border-l-rose-500 bg-white hover:border-l-rose-600'
-                      }`}
+                        }`}
                     >
                       <div className="flex min-w-0 flex-1 items-start gap-4">
                         <span
-                          className={`grid size-12 shrink-0 place-items-center rounded-2xl border shadow-2xs ${
-                            isArchived
+                          className={`grid size-12 shrink-0 place-items-center rounded-2xl border shadow-2xs ${isArchived
                               ? 'border-slate-200 bg-slate-100 text-slate-500'
                               : status === 'PUBLISHED'
                                 ? 'border-emerald-200/60 bg-emerald-50/80 text-emerald-700'
                                 : status === 'DRAFT'
                                   ? 'border-amber-200/60 bg-amber-50/80 text-amber-700'
                                   : 'border-rose-200/60 bg-rose-50/80 text-rose-700'
-                          }`}
+                            }`}
                         >
                           <BookOpenCheck aria-hidden="true" className="size-6" />
                         </span>
@@ -819,26 +810,24 @@ export function EvaluationCriteriaManagerList({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
-                              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                                isArchived
+                              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${isArchived
                                   ? 'border border-slate-200 bg-slate-100 text-slate-600'
                                   : status === 'PUBLISHED'
                                     ? 'border border-emerald-200/80 bg-emerald-50 text-emerald-700'
                                     : status === 'DRAFT'
                                       ? 'border border-amber-200/80 bg-amber-50 text-amber-700'
                                       : 'border border-rose-200/80 bg-rose-50 text-rose-700'
-                              }`}
+                                }`}
                             >
                               <span
-                                className={`size-1.5 rounded-full ${
-                                  isArchived
+                                className={`size-1.5 rounded-full ${isArchived
                                     ? 'bg-slate-400'
                                     : status === 'PUBLISHED'
                                       ? 'bg-emerald-500'
                                       : status === 'DRAFT'
                                         ? 'bg-amber-500'
                                         : 'bg-rose-500'
-                                }`}
+                                  }`}
                                 aria-hidden="true"
                               />
                               {isArchived ? 'Đã lưu trữ' : ruleSetStatusLabel(status)}
@@ -848,13 +837,12 @@ export function EvaluationCriteriaManagerList({
                               {ruleSet.programId} · Phiên bản {latestVersion?.versionNumber ?? 1}
                             </span>
                             <span
-                              className={`rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                                ruleSet.publicationScope === 'SCHOOL_WIDE'
+                              className={`rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${ruleSet.publicationScope === 'SCHOOL_WIDE'
                                   ? 'bg-[#d9e2ff] text-[#001944]'
                                   : ruleSet.publicationScope === 'SECTOR'
                                     ? 'bg-[#fff3e0] text-[#735a00]'
                                     : 'bg-[#e8edf5] text-[#395ca5]'
-                              }`}
+                                }`}
                             >
                               {ruleSet.publicationScope === 'SCHOOL_WIDE'
                                 ? 'Toàn trường'
@@ -862,8 +850,7 @@ export function EvaluationCriteriaManagerList({
                             </span>
                             {ruleSet.accessScope ? (
                               <span
-                                className={`rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                                  ruleSet.accessScope === 'OWN'
+                                className={`rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${ruleSet.accessScope === 'OWN'
                                     ? 'border border-emerald-200/50 bg-emerald-50 text-emerald-800'
                                     : ruleSet.accessScope === 'DELEGATED'
                                       ? 'border border-purple-200/50 bg-purple-50 text-purple-800'
@@ -874,7 +861,7 @@ export function EvaluationCriteriaManagerList({
                                           : ruleSet.accessScope === 'SYSTEM'
                                             ? 'border border-rose-200/50 bg-rose-50 text-rose-800'
                                             : 'bg-slate-100 text-slate-700'
-                                }`}
+                                  }`}
                               >
                                 {ruleSet.accessScope === 'OWN'
                                   ? 'Của bạn'
@@ -944,79 +931,51 @@ export function EvaluationCriteriaManagerList({
                         onClick={(e) => e.stopPropagation()}
                         className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pl-6 lg:pt-0"
                       >
-                        {!isArchived ? (
-                          ruleSet.isManageable !== false && canManage ? (
-                            <>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                aria-label={`Xem chi tiết bộ tiêu chí ${ruleSet.name}`}
-                                title="Xem chi tiết bộ tiêu chí"
-                                onClick={() => onManage(ruleSet.id, latestVersion?.id)}
-                                className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200/80 bg-slate-50/80 text-slate-700 transition hover:border-[#002b6b]/40 hover:bg-[#e9efff]/50 hover:text-[#002b6b]"
-                              >
-                                <Eye aria-hidden="true" className="size-4" />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                aria-label={`Quản lý bộ tiêu chí ${ruleSet.name}`}
-                                title={
-                                  status === 'PUBLISHED'
-                                    ? 'Chỉnh sửa bộ tiêu chí (Tạo phiên bản mới)'
-                                    : 'Quản lý và thêm tiêu chí'
-                                }
-                                onClick={() => {
-                                  if (status === 'PUBLISHED') {
-                                    setCloneConfirm({ ruleSet, versionId: latestVersion?.id });
-                                  } else {
-                                    onManage(ruleSet.id, latestVersion?.id);
-                                  }
-                                }}
-                                className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200/80 bg-slate-50/80 text-slate-700 transition hover:border-[#002b6b]/40 hover:bg-[#e9efff]/50 hover:text-[#002b6b]"
-                              >
-                                <Pencil aria-hidden="true" className="size-4" />
-                              </Button>
-                            </>
-                          ) : (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              aria-label={`Xem chi tiết tiêu chí ${ruleSet.name}`}
-                              title="Xem chi tiết tiêu chí"
-                              onClick={() => onManage(ruleSet.id, latestVersion?.id)}
-                              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200/80 bg-slate-50/80 text-slate-700 transition hover:border-[#002b6b]/40 hover:bg-[#e9efff]/50 hover:text-[#002b6b]"
-                            >
-                              <Eye aria-hidden="true" className="size-4" />
-                            </Button>
-                          )
-                        ) : (
-                          <>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              aria-label={`Xem chi tiết bộ tiêu chí ${ruleSet.name}`}
-                              title="Xem chi tiết"
-                              onClick={() => onManage(ruleSet.id, latestVersion?.id)}
-                              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200/80 bg-slate-50/80 text-slate-700 transition hover:border-[#002b6b]/40 hover:bg-[#e9efff]/50 hover:text-[#002b6b]"
-                            >
-                              <Eye aria-hidden="true" className="size-4" />
-                            </Button>
-                            {ruleSet.isManageable !== false && canDelete ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                aria-label={`Xóa vĩnh viễn bộ tiêu chí ${ruleSet.name}`}
-                                title="Xóa vĩnh viễn nếu chưa từng được sử dụng"
-                                disabled={deleteMutation.isPending}
-                                onClick={() => setDeleteConfirm({ ruleSet })}
-                                className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-rose-200 bg-rose-50 text-rose-700 transition hover:border-rose-300 hover:bg-rose-100"
-                              >
-                                <Trash2 aria-hidden="true" className="size-4" />
-                              </Button>
-                            ) : null}
-                          </>
-                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-label={`Xem chi tiết bộ tiêu chí ${ruleSet.name}`}
+                          title="Xem chi tiết bộ tiêu chí"
+                          onClick={() => onManage(ruleSet.id, latestVersion?.id)}
+                          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200/80 bg-slate-50/80 text-slate-700 transition hover:border-[#002b6b]/40 hover:bg-[#e9efff]/50 hover:text-[#002b6b]"
+                        >
+                          <Eye aria-hidden="true" className="size-4" />
+                        </Button>
+                        {!isArchived && ruleSet.isManageable !== false && canManage ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            aria-label={`Quản lý bộ tiêu chí ${ruleSet.name}`}
+                            title={
+                              status === 'PUBLISHED'
+                                ? 'Chỉnh sửa bộ tiêu chí (Tạo phiên bản mới)'
+                                : 'Quản lý và thêm tiêu chí'
+                            }
+                            onClick={() => {
+                              if (status === 'PUBLISHED') {
+                                setCloneConfirm({ ruleSet, versionId: latestVersion?.id });
+                              } else {
+                                onManage(ruleSet.id, latestVersion?.id);
+                              }
+                            }}
+                            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200/80 bg-slate-50/80 text-slate-700 transition hover:border-[#002b6b]/40 hover:bg-[#e9efff]/50 hover:text-[#002b6b]"
+                          >
+                            <Pencil aria-hidden="true" className="size-4" />
+                          </Button>
+                        ) : null}
+                        {ruleSet.isManageable !== false && canDelete ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            aria-label={`Xóa vĩnh viễn bộ tiêu chí ${ruleSet.name}`}
+                            title="Xóa vĩnh viễn nếu chưa từng được sử dụng"
+                            disabled={deleteMutation.isPending}
+                            onClick={() => setDeleteConfirm({ ruleSet })}
+                            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-rose-200 bg-rose-50 text-rose-700 transition hover:border-rose-300 hover:bg-rose-100"
+                          >
+                            <Trash2 aria-hidden="true" className="size-4" />
+                          </Button>
+                        ) : null}
 
                         {hasMoreActions ? (
                           <DropdownMenu>
@@ -1212,10 +1171,10 @@ export function EvaluationCriteriaManagerList({
               onBack={() => setSelectedSample(null)}
             />
           ) : (
-              canManageSystemTemplates
-                ? systemTemplatesManagementQuery.isPending
-                : systemTemplatesQuery.isPending
-            ) ? (
+            canManageSystemTemplates
+              ? systemTemplatesManagementQuery.isPending
+              : systemTemplatesQuery.isPending
+          ) ? (
             <CardGridSkeleton className="mt-4" count={1} label="Đang tải bộ tiêu chí mẫu" />
           ) : systemTemplates.length ? (
             <div className="space-y-4">
@@ -1230,30 +1189,27 @@ export function EvaluationCriteriaManagerList({
                         ? onManageSystemTemplate(template.id)
                         : setSelectedSample(template)
                     }
-                    className={`group relative flex cursor-pointer flex-col gap-5 rounded-2xl border p-5 shadow-2xs transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${
-                      isPublished
+                    className={`group relative flex cursor-pointer flex-col gap-5 rounded-2xl border p-5 shadow-2xs transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${isPublished
                         ? 'border-slate-200/90 border-l-4 border-l-emerald-500 bg-[#f8fafc]/60 hover:border-l-emerald-600'
                         : 'border-slate-200/90 border-l-4 border-l-slate-400 bg-slate-50/40'
-                    }`}
+                      }`}
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-4">
                       <span
-                        className={`grid size-12 shrink-0 place-items-center rounded-2xl border shadow-2xs ${
-                          isPublished
+                        className={`grid size-12 shrink-0 place-items-center rounded-2xl border shadow-2xs ${isPublished
                             ? 'border-emerald-200/60 bg-emerald-50/80 text-emerald-700'
                             : 'border-slate-200 bg-slate-100 text-slate-500'
-                        }`}
+                          }`}
                       >
                         <BookOpenCheck aria-hidden="true" className="size-6" />
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                              isPublished
+                            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${isPublished
                                 ? 'border border-emerald-200/80 bg-emerald-50 text-emerald-700'
                                 : 'border border-slate-200 bg-slate-100 text-slate-600'
-                            }`}
+                              }`}
                           >
                             <span
                               className={`size-1.5 rounded-full ${isPublished ? 'bg-emerald-500' : 'bg-slate-400'}`}
@@ -1523,7 +1479,7 @@ export function EvaluationCriteriaReadOnlyView({
   const error = profilesQuery.error ? getApiErrorMessage(profilesQuery.error) : null;
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-16">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
       <div className="mx-auto max-w-[1440px] px-4 pt-24 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-3xl">
@@ -1640,9 +1596,8 @@ export function EvaluationCriteriaReadOnlyView({
                     </Button>
 
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border border-current/15 px-3 py-1.5 text-xs font-semibold ${
-                        isValid ? 'bg-[#e4f4e8] text-[#0b6b3e]' : 'bg-[#fff3e0] text-[#735a00]'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 rounded-full border border-current/15 px-3 py-1.5 text-xs font-semibold ${isValid ? 'bg-[#e4f4e8] text-[#0b6b3e]' : 'bg-[#fff3e0] text-[#735a00]'
+                        }`}
                     >
                       {isValid ? (
                         <CircleCheck aria-hidden="true" className="size-3.5" />

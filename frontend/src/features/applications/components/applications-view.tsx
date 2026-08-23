@@ -14,12 +14,15 @@ import {
   type LucideIcon,
   Search,
   Settings,
+  Shield,
   SlidersHorizontal,
 } from 'lucide-react';
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 
 interface NavigationItem {
   href: string;
@@ -230,8 +233,8 @@ function ApplicationsContent({
   userName: string;
 }) {
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-20 text-[#191c1e] lg:pb-0 lg:pl-16">
-      <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center gap-5 border-b border-[#c4c6d2] bg-[#f7f9fc] px-4 shadow-[0_1px_1px_rgba(0,0,0,0.05)] lg:left-16 lg:px-8">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-20 text-[#191c1e] lg:pb-0 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+      <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center gap-5 border-b border-[#c4c6d2] bg-[#f7f9fc] px-4 shadow-[0_1px_1px_rgba(0,0,0,0.05)] lg:left-64 lg:px-8">
         <Link
           href="/dashboard"
           className="flex shrink-0 items-center gap-2 outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
@@ -460,6 +463,13 @@ function ApplicationsContent({
 }
 
 export function ApplicationsView() {
+  const { canRead } = useRbac();
+  const hasReadPermission = canRead('APPLICATION');
+
+  if (!hasReadPermission) {
+    return <AccessDeniedView />;
+  }
+
   return (
     <DashboardSession>
       {({ user, isLoggingOut, logout }) => (

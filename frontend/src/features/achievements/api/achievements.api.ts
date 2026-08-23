@@ -12,12 +12,28 @@ import type {
 } from '@/features/achievements/types/achievement.types';
 import { apiClient } from '@/features/auth/api/auth.api';
 
-export async function getActiveCycle(): Promise<ActiveCycle> {
-  return (await apiClient.get<ActiveCycle>('/student/active-cycle')).data;
+export async function getActiveCycle(): Promise<ActiveCycle | null> {
+  try {
+    const response = await apiClient.get<ActiveCycle>('/student/active-cycle');
+    return response.data;
+  } catch (error: any) {
+    if (error?.response?.status === 404) {
+      return null;
+    }
+    throw error;
+  }
 }
 
-export async function getActiveApplication(): Promise<StudentApplication> {
-  return (await apiClient.get<StudentApplication>('/student/applications/active')).data;
+export async function getActiveApplication(): Promise<StudentApplication | null> {
+  try {
+    const response = await apiClient.get<StudentApplication>('/student/applications/active');
+    return response.data;
+  } catch (error: any) {
+    if (error?.response?.status === 404) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 export async function saveApplicationDraft(

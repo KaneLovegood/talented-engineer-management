@@ -12,14 +12,16 @@ import {
   Pencil,
   Plus,
   Send,
+  Shield,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { DetailSkeleton, Skeleton, TableSkeleton } from '@/components/ui/skeleton';
-import { useAuthSession } from '@/features/auth/components/auth-session-provider';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import type { CriteriaProfileDetail } from '@/features/programs/types/programs.types';
 import {
   cloneVersion,
@@ -120,7 +122,6 @@ function EvaluationCriteriaManageView({
   openReuseLibrary?: boolean;
   isSystemTemplate?: boolean;
 }) {
-  const { user } = useAuthSession();
   const queryClient = useQueryClient();
   const [selectedRuleSetId, setSelectedRuleSetId] = useState(initialRuleSetId ?? '');
   const [selectedVersionId, setSelectedVersionId] = useState(initialVersionId ?? '');
@@ -150,20 +151,24 @@ function EvaluationCriteriaManageView({
     };
   }, []);
 
-  const canManage = user.roleCodes.some((roleCode) =>
-    ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR'].includes(roleCode),
-  );
+  const { user, canCreate, canUpdate, canDelete, canApprove, canRead } = useRbac();
+  const hasReadPermission = canRead('CRITERIA');
+  const canCreateCriteria = canCreate('CRITERIA');
+  const canUpdateCriteria = canUpdate('CRITERIA');
+  const canDeleteCriteria = canDelete('CRITERIA');
+  const canApproveCriteria = canApprove('CRITERIA');
+
   const ruleSetsQuery = useQuery(
-    ruleSetsQueryOptions({ limit: 50 }, canManage && !isSystemTemplate),
+    ruleSetsQueryOptions({ limit: 50 }, !isSystemTemplate),
   );
   const ruleSetQuery = useQuery(
     ruleSetQueryOptions(
       initialRuleSetId ?? '',
-      canManage && !isSystemTemplate && Boolean(initialRuleSetId),
+      !isSystemTemplate && Boolean(initialRuleSetId),
     ),
   );
   const systemTemplatesQuery = useQuery(
-    systemTemplatesManagementQueryOptions(canManage && isSystemTemplate),
+    systemTemplatesManagementQueryOptions(isSystemTemplate),
   );
   const listedRuleSets = ruleSetsQuery.data?.items ?? [];
   const ruleSets = isSystemTemplate
@@ -264,10 +269,9 @@ function EvaluationCriteriaManageView({
     cloneMutation.isPending ||
     publishMutation.isPending;
   const isLoading =
-    canManage &&
-    (isSystemTemplate
+    isSystemTemplate
       ? systemTemplatesQuery.isPending
-      : ruleSetsQuery.isPending || ruleSetQuery.isPending);
+      : ruleSetsQuery.isPending || ruleSetQuery.isPending;
   const queryError =
     (isSystemTemplate ? systemTemplatesQuery.error : (ruleSetsQuery.error ?? ruleSetQuery.error)) ??
     versionsQuery.error ??
@@ -395,18 +399,8 @@ function EvaluationCriteriaManageView({
     }
   }
 
-  if (!canManage) {
-    return (
-      <Page>
-        <div role="alert" className="rounded-xl border border-[#ffb4ab] bg-white p-6">
-          <LockKeyhole aria-hidden="true" className="size-7 text-[#ba1a1a]" />
-          <h1 className="mt-3 text-xl font-semibold">Không có quyền cấu hình tiêu chí</h1>
-          <p className="mt-1 text-sm text-[#434651]">
-            Theo phân quyền hệ thống, chỉ Chủ nhiệm ngành hoặc Quản trị khoa được cấu hình tiêu chí.
-          </p>
-        </div>
-      </Page>
-    );
+  if (!hasReadPermission) {
+    return <AccessDeniedView />;
   }
 
   return (
@@ -417,7 +411,7 @@ function EvaluationCriteriaManageView({
             CẤU HÌNH CHẤM ĐIỂM
           </p>
           <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold sm:text-[32px] sm:leading-10">
-            {isSystemTemplate ? 'Quản lý mẫu tiêu chí hệ thống' : 'Tiêu chí đánh giá động'}
+            {isSystemTemplate ? 'Quản lý mẫu tiêu chí hệ thống' : 'Tiêu chí đánh giá'}
           </h1>
           <p className="mt-1 text-sm text-[#434651]">
             {isSystemTemplate
@@ -426,7 +420,7 @@ function EvaluationCriteriaManageView({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {selectedRuleSet && selectedVersion?.status === 'PUBLISHED' ? (
+          {selectedRuleSet && selectedVersion?.status === 'PUBLISHED' && canUpdateCriteria ? (
             <Button
               type="button"
               variant="outline"
@@ -505,13 +499,12 @@ function EvaluationCriteriaManageView({
                   </span>
                 ) : null}
                 <span
-                  className={`rounded-md px-2.5 py-1 font-semibold ${
-                    selectedRuleSet.publicationScope === 'SCHOOL_WIDE'
+                  className={`rounded-md px-2.5 py-1 font-semibold ${selectedRuleSet.publicationScope === 'SCHOOL_WIDE'
                       ? 'bg-[#d9e2ff] text-[#001944]'
                       : selectedRuleSet.publicationScope === 'SECTOR'
                         ? 'bg-[#fff3e0] text-[#735a00]'
                         : 'bg-[#e8edf5] text-[#395ca5]'
-                  }`}
+                    }`}
                 >
                   Phạm vi:{' '}
                   {selectedRuleSet.publicationScope === 'SCHOOL_WIDE'
@@ -520,7 +513,7 @@ function EvaluationCriteriaManageView({
                       ? 'Cấp Ngành'
                       : 'Cấp Khoa'}
                 </span>
-                {!isSystemTemplate && canManage ? (
+                {!isSystemTemplate && canUpdateCriteria ? (
                   <button
                     type="button"
                     onClick={() => setEditingRuleSet(true)}
@@ -576,8 +569,9 @@ function EvaluationCriteriaManageView({
                   </select>
                 )}
                 {versions.length > 1 &&
-                selectedVersion &&
-                (selectedVersion.status !== 'ARCHIVED' || isPermanentVersionDelete) ? (
+                  selectedVersion &&
+                  (selectedVersion.status !== 'ARCHIVED' || isPermanentVersionDelete) &&
+                  canDeleteCriteria ? (
                   <div className="mt-3 flex justify-end">
                     <Button
                       type="button"
@@ -618,7 +612,7 @@ function EvaluationCriteriaManageView({
                     : 'Đang chỉnh sửa'}
                 </p>
               </div>
-              {isDraft && (
+              {isDraft && canCreateCriteria && (
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <Button
                     type="button"
@@ -676,7 +670,7 @@ function EvaluationCriteriaManageView({
                 ))}
               </div>
             )}
-            {isDraft && (
+            {isDraft && canApproveCriteria && (
               <footer className="flex flex-col items-end gap-4 border-t border-[#e0e3e6] bg-[#f7f9fc] px-5 py-5 sm:flex-row sm:items-center sm:justify-end sm:px-6">
                 <Button
                   type="button"
@@ -821,7 +815,7 @@ function EvaluationCriteriaManageView({
 
 export function EvaluationCriteriaView() {
   const queryClient = useQueryClient();
-  const { user } = useAuthSession();
+  const { user, canCreate, canUpdate, canDelete, canApprove, canRead } = useRbac();
   const [route, setRoute] = useState<
     | { mode: 'list' }
     | { mode: 'create'; systemTemplateId?: string }
@@ -829,22 +823,22 @@ export function EvaluationCriteriaView() {
     | { mode: 'system-template-create' }
     | { mode: 'system-template-manage'; ruleSetId: string; versionId?: string }
   >({ mode: 'list' });
-  const canManage = user.roleCodes.some((roleCode) =>
-    ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR'].includes(roleCode),
-  );
-  const canDeactivate = user.roleCodes.some((roleCode) =>
-    ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR'].includes(roleCode),
-  );
-  const canDelete = user.roleCodes.some((roleCode) =>
-    ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR'].includes(roleCode),
-  );
-  const canManageSystemTemplates = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
 
-  if (!canManage && !canDeactivate) {
-    return <EvaluationCriteriaReadOnlyView canCreate={false} onCreate={() => undefined} />;
+  const hasReadPermission = canRead('CRITERIA');
+  const canCreateCriteria = canCreate('CRITERIA');
+  const canUpdateCriteria = canUpdate('CRITERIA');
+  const canDeleteCriteria = canDelete('CRITERIA');
+  const canApproveCriteria = canApprove('CRITERIA');
+  const canManageSystemTemplates = canCreateCriteria && canApproveCriteria;
+
+  if (!hasReadPermission) {
+    return <AccessDeniedView />;
   }
 
   if (route.mode === 'create') {
+    if (!canCreateCriteria) {
+      return <AccessDeniedView />;
+    }
     return (
       <EvaluationCriteriaCreateView
         initialSystemTemplateId={route.systemTemplateId}
@@ -876,6 +870,9 @@ export function EvaluationCriteriaView() {
   }
 
   if (route.mode === 'system-template-create') {
+    if (!canManageSystemTemplates) {
+      return <AccessDeniedView />;
+    }
     return (
       <SystemTemplateSetup
         onCancel={() => setRoute({ mode: 'list' })}
@@ -906,10 +903,10 @@ export function EvaluationCriteriaView() {
 
   return (
     <EvaluationCriteriaManagerList
-      canCreate={canManage}
-      canDeactivate={canDeactivate}
-      canDelete={canDelete}
-      canManage={canManage}
+      canCreate={canCreateCriteria}
+      canDeactivate={canApproveCriteria}
+      canDelete={canDeleteCriteria}
+      canManage={canUpdateCriteria}
       onCreate={(systemTemplateId) => setRoute({ mode: 'create', systemTemplateId })}
       onManage={(ruleSetId, versionId) =>
         setRoute({ mode: 'manage', ruleSetId, versionId, openReuseLibrary: false })

@@ -10,6 +10,10 @@ import { AuthSessionsRepository } from './repositories/auth-sessions.repository'
 import { UsersRepository } from './repositories/users.repository';
 import { AuthSessionEntity, AuthSessionSchema } from './schemas/auth-session.schema';
 import { AuthUserEntity, AuthUserSchema } from './schemas/auth-user.schema';
+import {
+  RolePermissionEntity,
+  RolePermissionSchema,
+} from './schemas/role-permission.schema';
 
 @Module({
   imports: [
@@ -17,6 +21,7 @@ import { AuthUserEntity, AuthUserSchema } from './schemas/auth-user.schema';
     MongooseModule.forFeature([
       { name: AuthSessionEntity.name, schema: AuthSessionSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
+      { name: RolePermissionEntity.name, schema: RolePermissionSchema },
     ]),
   ],
   controllers: [AuthController],

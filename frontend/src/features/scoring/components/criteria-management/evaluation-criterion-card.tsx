@@ -4,6 +4,7 @@ import { Calculator, LoaderCircle, LockKeyhole, Pencil, Save, Trash2 } from 'luc
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import type { CriteriaProfileDetail } from '@/features/programs/types/programs.types';
 import { validateCompetitionAwardConfig } from '@/features/scoring/components/rule-definition-forms/competition-award-configuration';
 import { validateExtracurricularConfig } from '@/features/scoring/components/rule-definition-forms/extracurricular-activity-configuration';
@@ -488,6 +489,10 @@ export function CriterionConfigurationCard({
   onRemove: () => void;
   onSave: (input: CriterionInput, id?: string) => Promise<void>;
 }) {
+  const { canUpdate, canDelete } = useRbac();
+  const canUpdateCriterion = canUpdate('CRITERIA');
+  const canDeleteCriterion = canDelete('CRITERIA');
+
   const [gpaDraft, setGpaDraft] = useState<InlineGpaDraft | null>(() =>
     getInlineGpaDraft(criterion),
   );
@@ -1193,25 +1198,29 @@ export function CriterionConfigurationCard({
               </>
             ) : (
               <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={onEdit}
-                  className="h-9 bg-white px-3"
-                >
-                  <Pencil aria-hidden="true" className="size-4" />
-                  Chỉnh sửa
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  disabled={isBusy}
-                  onClick={onRemove}
-                  className="h-9 px-3"
-                >
-                  <Trash2 aria-hidden="true" className="size-4" />
-                  Xóa
-                </Button>
+                {canUpdateCriterion ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={onEdit}
+                    className="h-9 bg-white px-3"
+                  >
+                    <Pencil aria-hidden="true" className="size-4" />
+                    Chỉnh sửa
+                  </Button>
+                ) : null}
+                {canDeleteCriterion ? (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={isBusy}
+                    onClick={onRemove}
+                    className="h-9 px-3"
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                    Xóa
+                  </Button>
+                ) : null}
               </>
             )
           ) : (
