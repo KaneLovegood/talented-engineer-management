@@ -1,11 +1,15 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { type HydratedDocument, Types } from 'mongoose';
+import type { HydratedDocument } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
 
 export const PROGRAM_STATUSES = ['DRAFT', 'ACTIVE', 'INACTIVE'] as const;
 export type ProgramStatus = (typeof PROGRAM_STATUSES)[number];
 
 @Schema({ collection: 'programs', timestamps: true, versionKey: false })
 export class ProgramEntity {
+  @Prop({ default: uuidv7, type: String })
+  _id!: string;
+
   @Prop({ required: true, trim: true, uppercase: true, unique: true })
   code!: string;
 
@@ -18,14 +22,20 @@ export class ProgramEntity {
   @Prop({ index: true, required: true, trim: true, uppercase: true })
   facultyCode!: string;
 
+  @Prop({ required: true, trim: true, uppercase: true })
+  entryCohortCode!: string;
+
+  @Prop({ min: 2005, required: true })
+  entryYear!: number;
+
   @Prop({ required: false, trim: true, default: '' })
   description?: string;
 
-  @Prop({ enum: [...PROGRAM_STATUSES], required: true })
+  @Prop({ enum: [...PROGRAM_STATUSES], required: true, type: String })
   status!: ProgramStatus;
 
-  @Prop({ type: Types.ObjectId })
-  currentVersionId?: Types.ObjectId;
+  @Prop({ type: String })
+  currentVersionId?: string;
 
   @Prop({ required: true })
   createdByUserId!: string;
@@ -36,3 +46,7 @@ export class ProgramEntity {
 
 export type ProgramDocument = HydratedDocument<ProgramEntity>;
 export const ProgramSchema = SchemaFactory.createForClass(ProgramEntity);
+ProgramSchema.index(
+  { majorCode: 1, entryCohortCode: 1 },
+  { name: 'programs_major_cohort_unique', unique: true },
+);

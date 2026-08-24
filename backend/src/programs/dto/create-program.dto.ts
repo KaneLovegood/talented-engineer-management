@@ -44,10 +44,12 @@ export class CreateProgramDto {
   @MaxLength(1_000)
   description?: string;
 
-  @IsInt()
-  @Min(1)
-  @Max(2100)
-  cohortYear!: number;
+  @Transform(uppercase)
+  @IsString()
+  @Matches(/^K[1-9][0-9]*$/, {
+    message: 'Khóa tuyển sinh phải có định dạng K và một số nguyên dương, ví dụ K18.',
+  })
+  entryCohortCode!: string;
 
   @IsInt()
   @Min(1)

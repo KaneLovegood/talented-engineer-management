@@ -1,0 +1,107 @@
+import { ConflictException } from '@nestjs/common';
+
+import type { AuthUser } from '../auth/auth.types';
+import type { CreateProgramDto } from './dto/create-program.dto';
+import type { ProgramsRepository } from './programs.repository';
+import { ProgramsService } from './programs.service';
+
+jest.mock('uuid', () => ({ v7: () => 'generated-uuid' }));
+jest.mock('@nestjs/mongoose', () => ({
+  InjectConnection: () => () => undefined,
+  InjectModel: () => () => undefined,
+  Prop: () => () => undefined,
+  Schema: () => (target: unknown) => target,
+  SchemaFactory: {
+    createForClass: () => ({ index: jest.fn() }),
+  },
+}));
+
+const majorHead: AuthUser = {
+  createdAt: null,
+  email: 'major-head@iuh.edu.vn',
+  facultyCodes: ['FIT'],
+  id: 'major-head-1',
+  institutionalCode: 'major-head-1',
+  majorCodes: ['SE'],
+  name: 'Major Head',
+  programCodes: [],
+  roleCodes: ['MAJOR_HEAD'],
+};
+
+describe('ProgramsService createProgram', () => {
+  it('persists a normalized Entry Cohort Code and its derived entry year', async () => {
+    const repository = {
+      createProgram: jest.fn().mockResolvedValue({
+        program: {
+          _id: '01991f90-5f6b-7000-8000-000000000001',
+          code: 'SE_K18',
+          entryCohortCode: 'K18',
+          entryYear: 2022,
+          name: 'KSTN Software Engineering K18',
+          status: 'DRAFT',
+        },
+        version: {
+          _id: '01991f90-5f6b-7000-8000-000000000002',
+          scoringRuleSetVersionIds: ['rule-version-1'],
+          totalKstnYears: 4,
+          versionCode: '1.0',
+        },
+      }),
+      findActiveMajorInScope: jest.fn().mockResolvedValue({ code: 'SE', facultyCode: 'FIT' }),
+      findPublishedScoringRuleSetVersionsByOwner: jest
+        .fn()
+        .mockResolvedValue([{ id: 'rule-version-1' }]),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository);
+    const input = {
+      code: 'SE_K18',
+      entryCohortCode: 'k18',
+      majorCode: 'SE',
+      name: 'KSTN Software Engineering K18',
+      scoringRuleSetVersionIds: ['rule-version-1'],
+      totalKstnYears: 4,
+    } as unknown as CreateProgramDto;
+
+    const result = await service.createProgram(input, majorHead);
+
+    expect(repository.createProgram).toHaveBeenCalledWith(
+      expect.objectContaining({ entryCohortCode: 'K18', entryYear: 2022 }),
+    );
+    expect(result).toEqual(
+      expect.objectContaining({ entryCohortCode: 'K18', entryYear: 2022 }),
+    );
+  });
+
+  it('returns conflict when the Major and Entry Cohort Code pair already exists', async () => {
+    const repository = {
+      createProgram: jest.fn().mockRejectedValue({
+        code: 11000,
+        keyPattern: { entryCohortCode: 1, majorCode: 1 },
+      }),
+      findActiveMajorInScope: jest.fn().mockResolvedValue({ code: 'SE', facultyCode: 'FIT' }),
+      findPublishedScoringRuleSetVersionsByOwner: jest
+        .fn()
+        .mockResolvedValue([{ id: 'rule-version-1' }]),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository);
+    const input = {
+      code: 'SE_K18',
+      entryCohortCode: 'K18',
+      majorCode: 'SE',
+      name: 'KSTN Software Engineering K18',
+      scoringRuleSetVersionIds: ['rule-version-1'],
+      totalKstnYears: 4,
+    } as CreateProgramDto;
+
+    try {
+      await service.createProgram(input, majorHead);
+      throw new Error('Expected duplicate Program identity to fail');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getStatus()).toBe(409);
+      expect((error as ConflictException).message).toBe(
+        'Chương trình của ngành và khóa tuyển sinh này đã tồn tại.',
+      );
+    }
+  });
+});

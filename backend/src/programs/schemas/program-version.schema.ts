@@ -1,16 +1,17 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { type HydratedDocument, Types } from 'mongoose';
+import type { HydratedDocument } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
 
 @Schema({ collection: 'program_versions', timestamps: true, versionKey: false })
 export class ProgramVersionEntity {
-  @Prop({ index: true, required: true, type: Types.ObjectId })
-  programId!: Types.ObjectId;
+  @Prop({ default: uuidv7, type: String })
+  _id!: string;
+
+  @Prop({ index: true, required: true, type: String })
+  programId!: string;
 
   @Prop({ required: true, trim: true })
   versionCode!: string;
-
-  @Prop({ max: 2100, min: 1, required: true })
-  cohortYear!: number;
 
   @Prop({ max: 10, min: 1, required: true })
   totalKstnYears!: number;
@@ -18,7 +19,7 @@ export class ProgramVersionEntity {
   @Prop({ required: true, type: [String] })
   scoringRuleSetVersionIds!: string[];
 
-  @Prop({ default: 'DRAFT', enum: ['DRAFT', 'PUBLISHED'], required: true })
+  @Prop({ default: 'DRAFT', enum: ['DRAFT', 'PUBLISHED'], required: true, type: String })
   status!: 'DRAFT' | 'PUBLISHED';
 
   @Prop({ required: true })
