@@ -20,6 +20,7 @@ import type { ClientSession, Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
+import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 import {
   type EvaluationCriterionDocument,
   EvaluationCriterionEntity,
@@ -222,6 +223,8 @@ export class AchievementsService implements OnModuleInit {
     private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
+    @InjectModel(ProgramEntity.name)
+    private readonly programModel: Model<ProgramDocument>,
     @InjectModel(EvaluationCriterionEntity.name)
     private readonly criterionModel: Model<EvaluationCriterionDocument>,
     @InjectModel(ScoringRuleSetEntity.name)
@@ -1235,7 +1238,7 @@ export class AchievementsService implements OnModuleInit {
       return existing;
     }
     const activeRuleSetIds = await this.ruleSetModel
-      .find({ deletedAt: null, isActive: { $ne: false } })
+      .find({ deletedAt: null, isActive: { $ne: false }, isSystemTemplate: { $ne: true } })
       .distinct('_id')
       .exec();
     const profile: any = await this.ruleSetVersionModel
@@ -1246,6 +1249,16 @@ export class AchievementsService implements OnModuleInit {
       throw new NotFoundException('Hiện tại không có đợt xét tuyển nào.');
     }
     const ruleSet = await this.ruleSetModel.findById(profile.scoringRuleSetId).lean().exec();
+    const program = ruleSet?.majorCode
+      ? await this.programModel
+          .findOne({ entryCohortCode: ruleSet.programId, majorCode: ruleSet.majorCode })
+          .select({ _id: 1 })
+          .lean()
+          .exec()
+      : null;
+    if (!program) {
+      throw new NotFoundException('Không tìm thấy chương trình tương ứng với bộ tiêu chí.');
+    }
     const ruleSetName = ruleSet?.name ?? 'KSTN';
     const currentYear = new Date().getFullYear();
     const cycleName = `Đợt xét tuyển ${ruleSetName} - Năm học ${currentYear}-${currentYear + 1}`;
@@ -1259,7 +1272,7 @@ export class AchievementsService implements OnModuleInit {
             name: cycleName,
             type: 'ADMISSION',
             scoringRuleSetVersionId: profile._id,
-            programId: ruleSet?.programId ?? profile.scoringRuleSetId,
+            programId: program._id.toString(),
             academicYear: `${currentYear}-${currentYear + 1}`,
             eligibleUniversityYear: 1,
             applicationStartAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),

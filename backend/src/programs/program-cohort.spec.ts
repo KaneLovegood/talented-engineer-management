@@ -8,7 +8,10 @@ describe('parseEntryCohortCode', () => {
     });
   });
 
-  it.each(['2022', 'K0'])('rejects invalid Entry Cohort Code %s', (value) => {
-    expect(() => parseEntryCohortCode(value)).toThrow('ENTRY_COHORT_CODE_INVALID');
-  });
+  it.each(['2022', 'K0', `K${'9'.repeat(20)}`])(
+    'rejects invalid Entry Cohort Code %s',
+    (value) => {
+      expect(() => parseEntryCohortCode(value)).toThrow('ENTRY_COHORT_CODE_INVALID');
+    },
+  );
 });

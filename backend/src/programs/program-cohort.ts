@@ -5,8 +5,11 @@ export function parseEntryCohortCode(value: string) {
   const match = ENTRY_COHORT_CODE_PATTERN.exec(entryCohortCode);
   if (!match) throw new Error('ENTRY_COHORT_CODE_INVALID');
 
+  const entryYear = 2004 + Number(match[1]);
+  if (!Number.isSafeInteger(entryYear)) throw new Error('ENTRY_COHORT_CODE_INVALID');
+
   return {
     entryCohortCode,
-    entryYear: 2004 + Number(match[1]),
+    entryYear,
   };
 }

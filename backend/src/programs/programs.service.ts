@@ -126,7 +126,13 @@ export class ProgramsService {
       );
     }
 
-    const { entryCohortCode, entryYear } = parseEntryCohortCode(dto.entryCohortCode);
+    let cohortIdentity: ReturnType<typeof parseEntryCohortCode>;
+    try {
+      cohortIdentity = parseEntryCohortCode(dto.entryCohortCode);
+    } catch {
+      throw new BadRequestException('Khóa tuyển sinh không hợp lệ.');
+    }
+    const { entryCohortCode, entryYear } = cohortIdentity;
 
     try {
       const { program, version } = await this.programsRepository.createProgram({

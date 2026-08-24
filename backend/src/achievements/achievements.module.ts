@@ -13,6 +13,7 @@ import {
   ExtractionResultEntity,
   ExtractionResultSchema,
 } from '../extraction/schemas/extraction-result.schema';
+import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import {
   EvaluationCriterionEntity,
   EvaluationCriterionSchema,
@@ -79,6 +80,7 @@ import { StudentApplicationsController } from './student-applications.controller
       { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
+      { name: ProgramEntity.name, schema: ProgramSchema },
       { name: AchievementIntakeBatchEntity.name, schema: AchievementIntakeBatchSchema },
       { name: ExtractionJobEntity.name, schema: ExtractionJobSchema },
       { name: ExtractionResultEntity.name, schema: ExtractionResultSchema },

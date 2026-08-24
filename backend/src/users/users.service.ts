@@ -115,6 +115,7 @@ export class UsersService {
 
   async createUser(user: AuthUser, dto: CreateUserDto): Promise<UserResponse> {
     this.assertSystemAdministrator(user);
+    await this.assertProgramIdsExist(dto.programIds);
 
     const existingCode = await this.usersRepository.findByIdentifier(dto.institutionalCode);
     if (existingCode) {
@@ -169,6 +170,7 @@ export class UsersService {
     if (!existing) {
       throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
     }
+    await this.assertProgramIdsExist(dto.programIds);
 
     if (dto.institutionalEmail) {
       const emailUser = await this.usersRepository.findByIdentifier(dto.institutionalEmail);
@@ -355,6 +357,7 @@ export class UsersService {
         );
         nextProgramIds = [...new Set([...outsidePrograms, ...normalizedProgramIds])];
       } else {
+        await this.assertProgramIdsExist(normalizedProgramIds);
         nextProgramIds = normalizedProgramIds;
       }
     }
@@ -451,6 +454,7 @@ export class UsersService {
     if (!isSystemAdmin && !isMajorHead) {
       throw new ForbiddenException('Bạn không có quyền thêm hoặc phân công người phụ trách.');
     }
+    await this.assertProgramIdsExist(dto.programIds, isSystemAdmin ? undefined : user.majorCodes);
 
     let coordinatorId: string;
 
@@ -683,6 +687,21 @@ export class UsersService {
   private assertSystemAdministrator(user: AuthUser): void {
     if (!user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
       throw new ForbiddenException('Chỉ Quản trị viên hệ thống có quyền thực hiện thao tác này.');
+    }
+  }
+
+  private async assertProgramIdsExist(programIds?: string[], majorCodes?: string[]): Promise<void> {
+    if (!programIds?.length) return;
+
+    const ids = [...new Set(programIds.map((id) => id.trim()))];
+    const count = await this.programModel
+      .countDocuments({
+        _id: { $in: ids },
+        ...(majorCodes ? { majorCode: { $in: majorCodes } } : {}),
+      })
+      .exec();
+    if (count !== ids.length) {
+      throw new BadRequestException('Một hoặc nhiều chương trình không tồn tại hoặc ngoài phạm vi.');
     }
   }
 
