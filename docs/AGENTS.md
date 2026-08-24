@@ -39,3 +39,17 @@ For either application, both commands must complete successfully with no errors.
 4. Identify root cause
 5. Make smallest safe fix
 6. Run relevant tests/typecheck
+
+## Agent skills
+
+### Issue tracker
+
+GitHub issues on `KaneLovegood/Talented-Engineer-Management`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Standard triage label mapping (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout shared by frontend, backend, and worker. See `docs/agents/domain.md`.
