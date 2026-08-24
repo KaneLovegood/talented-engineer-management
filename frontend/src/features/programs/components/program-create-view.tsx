@@ -547,7 +547,7 @@ export function ProgramCreateView() {
         if (!focusTarget) focusTarget = majorSelectRef.current;
       }
     }
-    if (!Number.isInteger(Number(entryCohortNumber)) || Number(entryCohortNumber) < 1) {
+    if (!/^[1-9][0-9]*$/.test(entryCohortNumber)) {
       newFieldErrors.entryCohortNumber = true;
       if (!firstErrorMsg) {
         firstErrorMsg = 'Vui lòng nhập khóa áp dụng hợp lệ.';

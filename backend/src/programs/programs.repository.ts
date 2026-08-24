@@ -10,6 +10,7 @@ import {
   EvaluationCycleDocument,
   EvaluationCycleEntity,
 } from '../achievements/schemas/evaluation-cycle.schema';
+import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
 import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
 import { MajorDocument, MajorEntity } from './schemas/major.schema';
@@ -58,6 +59,8 @@ export class ProgramsRepository {
     private readonly majorModel: Model<MajorDocument>,
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
+    @InjectModel(AuthUserEntity.name)
+    private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
     @InjectModel(ProgramVersionEntity.name)
@@ -100,6 +103,11 @@ export class ProgramsRepository {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.authUserModel.updateMany(
+          { programIds: programId },
+          { $pull: { programIds: programId } },
+          { session },
+        );
         await this.programVersionModel.deleteMany({ programId }, { session });
         await this.programModel.findByIdAndDelete(programId, { session });
       });

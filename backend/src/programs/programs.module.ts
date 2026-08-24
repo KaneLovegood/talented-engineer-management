@@ -6,6 +6,7 @@ import {
   EvaluationCycleEntity,
   EvaluationCycleSchema,
 } from '../achievements/schemas/evaluation-cycle.schema';
+import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import {
   ScoringRuleSetVersionEntity,
@@ -29,6 +30,7 @@ import { ProgramEntity, ProgramSchema } from './schemas/program.schema';
       { name: FacultyEntity.name, schema: FacultySchema },
       { name: MajorEntity.name, schema: MajorSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
+      { name: AuthUserEntity.name, schema: AuthUserSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
       { name: ProgramVersionEntity.name, schema: ProgramVersionSchema },
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
