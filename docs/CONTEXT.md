@@ -35,3 +35,33 @@ _Avoid_: achievement type, extraction status
 **Confirmation**:
 The student's idempotent decision to turn one reviewed intake item into a submitted Achievement. Confirmation never implies reviewer approval.
 _Avoid_: auto-approval, OCR completion
+
+## Program information
+
+**Entry Cohort Code**:
+The immutable `K` code derived from the university entry year, such as `K18` for students who entered in 2022. It is not a calendar year and does not advance over time.
+_Avoid_: cohort year, university year, current academic year
+
+**KSTN Program**:
+The programme for exactly one Major and one Entry Cohort Code. The pair is unique, so `SE/K18` and `CS/K18` are different Programs, while a second `SE/K18` is invalid.
+_Avoid_: faculty-wide programme, yearly duplicate
+
+**Program Enrollment**:
+The official, publication-created relationship between one student and one KSTN Program. An application result is not an Enrollment until publication commits the Enrollment side effect.
+_Avoid_: application, admission recommendation, unpublished result
+
+**Active Enrollment Count**:
+The number of Program Enrollments whose status is Active. Suspended, Removed, Completed, and Withdrawn Enrollments are excluded.
+_Avoid_: current applicants, total admitted
+
+**Total Admitted Count**:
+The number of distinct students who have ever received a Program Enrollment, including students whose Enrollment is still Active.
+_Avoid_: historical rows, former students, application count
+
+**Program Management View**:
+A role-scoped view for System Administrators, Faculty Administrators, Major Heads, and KSTN Program Coordinators. It may include Draft, Active, and Inactive Programs only within the viewer's authorized organizational scope.
+_Avoid_: stakeholder overview, public program list
+
+**Program Information View**:
+A read-only, aggregate view of Active Programs for School Leadership and Academic Affairs at institution scope, and Faculty Leadership at faculty scope. Student curriculum access is a separate read model.
+_Avoid_: management list, universal program response
