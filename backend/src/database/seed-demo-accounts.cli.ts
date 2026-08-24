@@ -38,7 +38,7 @@ async function seedDemoAccounts(): Promise<void> {
               ...user,
               facultyCodes: user.facultyCodes ?? [],
               majorCodes: user.majorCodes ?? [],
-              programCodes: user.programCodes ?? [],
+              programIds: user.programIds ?? [],
               passwordHash,
               status: 'ACTIVE',
               updatedAt: now,

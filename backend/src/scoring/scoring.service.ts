@@ -881,7 +881,7 @@ export class ScoringService {
               .findOne({
                 _id: ruleSetId,
                 deletedAt: null,
-                $or: [{ ownerMajorHeadId: user.id }, { programId: { $in: user.programCodes } }],
+                $or: [{ ownerMajorHeadId: user.id }, { allowedCoordinatorIds: user.id }],
               })
               .session(session)
               .exec();
@@ -1799,15 +1799,9 @@ export class ScoringService {
   }
 
   private async getProgramLinkedRuleSetIds(user: AuthUser): Promise<Set<string>> {
-    if (!user.programCodes.length) return new Set();
-    const programs = await this.programModel
-      .find({ code: { $in: user.programCodes } })
-      .select({ _id: 1, code: 1 })
-      .lean()
-      .exec();
-    if (!programs.length) return new Set();
+    if (!user.programIds.length) return new Set();
     const programVersions = await this.programVersionModel
-      .find({ programId: { $in: programs.map((p) => p._id) } })
+      .find({ programId: { $in: user.programIds } })
       .select({ scoringRuleSetVersionIds: 1 })
       .lean()
       .exec();
@@ -1835,7 +1829,6 @@ export class ScoringService {
     if (user.roleCodes.includes('MAJOR_HEAD')) {
       if (ruleSet.ownerMajorHeadId === user.id) return true;
       if (ruleSet.majorCode && user.majorCodes.includes(ruleSet.majorCode)) return true;
-      if (user.programCodes.includes(ruleSet.programId)) return true;
       return false;
     }
     if (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) {
@@ -1843,7 +1836,6 @@ export class ScoringService {
       if (ruleSet.allowedCoordinatorIds && ruleSet.allowedCoordinatorIds.includes(user.id)) {
         return true;
       }
-      if (user.programCodes.includes(ruleSet.programId)) return true;
       if (programLinkedRuleSetIds && programLinkedRuleSetIds.has(ruleSet._id)) return true;
       return false;
     }
@@ -1907,8 +1899,7 @@ export class ScoringService {
         return 'DELEGATED';
       }
       if (
-        user.programCodes.includes(ruleSet.programId) ||
-        (programLinkedRuleSetIds && programLinkedRuleSetIds.has(ruleSet._id))
+        programLinkedRuleSetIds && programLinkedRuleSetIds.has(ruleSet._id)
       ) {
         return 'PROGRAM_ASSIGNED';
       }
@@ -2228,16 +2219,15 @@ export class ScoringService {
         { majorCode: { $in: scope.majorCodes } },
         { ownerMajorHeadId: user.id },
         { allowedCoordinatorIds: user.id },
-        { programId: { $in: user.programCodes } },
         { _id: { $in: [...linkedRuleSetIds] } },
       ],
     };
   }
 
   private async getUserOrganizationScope(user: AuthUser): Promise<UserOrganizationScope> {
-    const assignedPrograms = user.programCodes.length
+    const assignedPrograms = user.programIds.length
       ? await this.programModel
-          .find({ code: { $in: user.programCodes } })
+          .find({ _id: { $in: user.programIds } })
           .select({ facultyCode: 1, majorCode: 1 })
           .lean()
           .exec()

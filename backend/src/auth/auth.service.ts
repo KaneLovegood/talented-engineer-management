@@ -240,7 +240,7 @@ export class AuthService {
       majorCodes: record.majorCodes ?? [],
       name: record.name,
       permissions,
-      programCodes: record.programCodes ?? [],
+      programIds: record.programIds ?? [],
       roleCodes: [this.resolveRole(record.role)],
     };
   }

@@ -7,6 +7,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   MinLength,
 } from 'class-validator';
 
@@ -46,9 +47,9 @@ export class CreateUserDto {
 
   @IsOptional()
   @IsArray()
-  @IsString({ each: true })
+  @IsUUID('7', { each: true })
   @ArrayUnique()
-  programCodes?: string[];
+  programIds?: string[];
 
   @IsOptional()
   @IsEnum(['ACTIVE', 'DISABLED'])

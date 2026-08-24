@@ -64,7 +64,7 @@ export class UsersRepository {
     majorCodes?: string[];
     name: string;
     passwordHash: string;
-    programCodes?: string[];
+    programIds?: string[];
     role: RoleCode;
     status?: 'ACTIVE' | 'DISABLED';
   }): Promise<AuthUserRecord> {
@@ -76,7 +76,7 @@ export class UsersRepository {
         majorCodes: data.majorCodes ?? [],
         name: data.name.trim(),
         passwordHash: data.passwordHash,
-        programCodes: data.programCodes ?? [],
+        programIds: data.programIds ?? [],
         role: data.role,
         status: data.status ?? 'ACTIVE',
       },
@@ -93,7 +93,7 @@ export class UsersRepository {
       majorCodes?: string[];
       name?: string;
       passwordHash?: string;
-      programCodes?: string[];
+      programIds?: string[];
       role?: RoleCode;
       status?: 'ACTIVE' | 'DISABLED';
     },
@@ -107,7 +107,7 @@ export class UsersRepository {
     if (data.status !== undefined) updateFields.status = data.status;
     if (data.facultyCodes !== undefined) updateFields.facultyCodes = data.facultyCodes;
     if (data.majorCodes !== undefined) updateFields.majorCodes = data.majorCodes;
-    if (data.programCodes !== undefined) updateFields.programCodes = data.programCodes;
+    if (data.programIds !== undefined) updateFields.programIds = data.programIds;
     if (data.passwordHash !== undefined) updateFields.passwordHash = data.passwordHash;
 
     const user = await this.authUserModel
@@ -136,7 +136,7 @@ export class UsersRepository {
       majorCodes: user.majorCodes ?? [],
       name: user.name,
       passwordHash: user.passwordHash,
-      programCodes: user.programCodes ?? [],
+      programIds: user.programIds ?? [],
       role: user.role,
       status: user.status,
     };

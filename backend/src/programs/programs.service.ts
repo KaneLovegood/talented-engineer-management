@@ -183,7 +183,7 @@ export class ProgramsService {
       user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
     const isCoordinator =
       user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
-      user.programCodes.includes(program.code);
+      user.programIds.includes(program._id);
 
     if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
       throw new ForbiddenException('Bạn không có quyền thay đổi trạng thái chương trình này.');
@@ -237,7 +237,7 @@ export class ProgramsService {
       return { majorCode: { $in: user.majorCodes.length ? user.majorCodes : ['__NONE__'] } };
     }
     if (roles.includes('KSTN_PROGRAM_COORDINATOR')) {
-      return { code: { $in: user.programCodes.length ? user.programCodes : ['__NONE__'] } };
+      return { _id: { $in: user.programIds.length ? user.programIds : ['__NONE__'] } };
     }
     return { status: 'ACTIVE' };
   }

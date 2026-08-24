@@ -6,6 +6,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   MinLength,
 } from 'class-validator';
 
@@ -43,9 +44,9 @@ export class UpdateUserDto {
 
   @IsOptional()
   @IsArray()
-  @IsString({ each: true })
+  @IsUUID('7', { each: true })
   @ArrayUnique()
-  programCodes?: string[];
+  programIds?: string[];
 
   @IsOptional()
   @IsEnum(['ACTIVE', 'DISABLED'])

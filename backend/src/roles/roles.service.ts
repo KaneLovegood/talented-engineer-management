@@ -316,7 +316,7 @@ export class RolesService implements OnModuleInit {
         role: user.role,
         facultyCodes: user.facultyCodes,
         majorCodes: user.majorCodes,
-        programCodes: user.programCodes,
+        programIds: user.programIds,
         status: user.status,
       },
       role: role || { code: user.role, name: user.role },

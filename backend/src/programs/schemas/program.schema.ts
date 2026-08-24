@@ -22,10 +22,10 @@ export class ProgramEntity {
   @Prop({ index: true, required: true, trim: true, uppercase: true })
   facultyCode!: string;
 
-  @Prop({ required: true, trim: true, uppercase: true })
+  @Prop({ immutable: true, required: true, trim: true, uppercase: true })
   entryCohortCode!: string;
 
-  @Prop({ min: 2005, required: true })
+  @Prop({ immutable: true, min: 2005, required: true })
   entryYear!: number;
 
   @Prop({ required: false, trim: true, default: '' })

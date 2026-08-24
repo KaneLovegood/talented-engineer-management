@@ -1039,7 +1039,7 @@ export class AchievementsService implements OnModuleInit {
         .select({ programId: 1 })
         .lean()
         .exec();
-      authorized = cycles.some((cycle) => user.programCodes.includes(cycle.programId));
+      authorized = cycles.some((cycle) => user.programIds.includes(cycle.programId));
     }
     if (!authorized) {
       throw new ForbiddenException('Bạn không có quyền tải tệp minh chứng này.');

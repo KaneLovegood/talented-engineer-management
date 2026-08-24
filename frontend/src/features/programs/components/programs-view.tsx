@@ -100,7 +100,7 @@ function ProgramDetailModal({ program, coordinators, isOpen, onClose }: ProgramD
   }
 
   const assignedCoordinators = coordinators.filter((c) =>
-    c.programCodes?.includes(program.code),
+    c.programIds?.includes(program.id),
   );
   const theme = getProgramStatusTheme(program.status);
 
@@ -156,7 +156,7 @@ function ProgramDetailModal({ program, coordinators, isOpen, onClose }: ProgramD
                 Mã: {program.code}
               </span>
               <span className="rounded-md border border-[#c4c6d2]/70 bg-white px-2.5 py-1 font-semibold text-[#434651]">
-                Khóa K{program.cohortYear ?? '—'}
+                Khóa {program.entryCohortCode}
               </span>
               <span className="rounded-md border border-[#c4c6d2]/70 bg-white px-2.5 py-1 font-semibold text-[#434651]">
                 {program.scoringRuleSetCount} bộ tiêu chí
@@ -361,7 +361,7 @@ export function ProgramsView() {
     }
     if (
       user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
-      user.programCodes?.includes(program.code)
+      user.programIds?.includes(program.id)
     ) {
       return true;
     }
@@ -513,7 +513,7 @@ export function ProgramsView() {
 
               const assignedCoordinators =
                 coordinatorsQuery.data?.filter((c) =>
-                  c.programCodes?.includes(program.code),
+                  c.programIds?.includes(program.id),
                 ) ?? [];
 
               return (
@@ -547,7 +547,7 @@ export function ProgramsView() {
 
                         <span className="inline-flex items-center gap-1 rounded-md bg-[#d9e2ff] px-2.5 py-0.5 text-[10px] font-bold text-[#001944]">
                           <CalendarDays className="size-3" />
-                          Khóa K{program.cohortYear ?? '—'}
+                          Khóa {program.entryCohortCode}
                         </span>
 
                         <span className="inline-flex items-center gap-1 rounded-md bg-[#e8edf5] px-2.5 py-0.5 text-[10px] font-bold text-[#395ca5]">

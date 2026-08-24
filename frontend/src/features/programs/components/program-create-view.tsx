@@ -307,7 +307,7 @@ export function ProgramCreateView() {
   const [isCodeCustomized, setIsCodeCustomized] = useState(false);
   const [description, setDescription] = useState('');
   const [majorCode, setMajorCode] = useState('');
-  const [cohortYear, setCohortYear] = useState('18');
+  const [entryCohortNumber, setEntryCohortNumber] = useState('18');
   const [versionIds, setVersionIds] = useState<string[]>([]);
   const [targetStudentsPerClass, setTargetStudentsPerClass] = useState('20');
   const [targetClasses, setTargetClasses] = useState('2');
@@ -317,7 +317,7 @@ export function ProgramCreateView() {
   const [fieldErrors, setFieldErrors] = useState<{
     name?: boolean;
     code?: boolean;
-    cohortYear?: boolean;
+    entryCohortNumber?: boolean;
     facultyCode?: boolean;
     majorCode?: boolean;
   }>({});
@@ -335,9 +335,9 @@ export function ProgramCreateView() {
         await Promise.allSettled(
           assignedCoordinatorIds.map(async (coordId) => {
             const coordinator = coordinatorsQuery.data?.find((c) => c.id === coordId);
-            const currentProgramCodes = coordinator?.programCodes ?? [];
+            const currentProgramIds = coordinator?.programIds ?? [];
             await assignCoordinatorDelegation(coordId, {
-              programCodes: Array.from(new Set([...currentProgramCodes, created.code])),
+              programIds: Array.from(new Set([...currentProgramIds, created.id])),
             });
           }),
         );
@@ -414,16 +414,16 @@ export function ProgramCreateView() {
     [availableCoordinators, assignedCoordinatorIds],
   );
 
-  // Auto-generate code formatted as: KHOA_NGANH_K[cohortYear] e.g. FIT_SE_K18
+  // Auto-generate code formatted as: KHOA_NGANH_K[entryCohortNumber] e.g. FIT_SE_K18
   useEffect(() => {
     if (!isCodeCustomized) {
-      if (effectiveFacultyCode && majorCode && cohortYear) {
-        setCode(`${effectiveFacultyCode}_${majorCode}_K${cohortYear}`);
+      if (effectiveFacultyCode && majorCode && entryCohortNumber) {
+        setCode(`${effectiveFacultyCode}_${majorCode}_K${entryCohortNumber}`);
       } else {
         setCode('');
       }
     }
-  }, [effectiveFacultyCode, majorCode, cohortYear, isCodeCustomized]);
+  }, [effectiveFacultyCode, majorCode, entryCohortNumber, isCodeCustomized]);
 
   const applicableVersions = useMemo(() => {
     if (!options?.scoringRuleSetVersions) return [];
@@ -511,8 +511,8 @@ export function ProgramCreateView() {
 
   function resetToAutoCode() {
     setIsCodeCustomized(false);
-    if (effectiveFacultyCode && majorCode && cohortYear) {
-      setCode(`${effectiveFacultyCode}_${majorCode}_K${cohortYear}`);
+    if (effectiveFacultyCode && majorCode && entryCohortNumber) {
+      setCode(`${effectiveFacultyCode}_${majorCode}_K${entryCohortNumber}`);
     } else {
       setCode('');
     }
@@ -547,8 +547,8 @@ export function ProgramCreateView() {
         if (!focusTarget) focusTarget = majorSelectRef.current;
       }
     }
-    if (!cohortYear || Number(cohortYear) < 1) {
-      newFieldErrors.cohortYear = true;
+    if (!entryCohortNumber || Number(entryCohortNumber) < 1) {
+      newFieldErrors.entryCohortNumber = true;
       if (!firstErrorMsg) {
         firstErrorMsg = 'Vui lòng nhập khóa áp dụng hợp lệ.';
         if (!focusTarget) focusTarget = cohortInputRef.current;
@@ -626,7 +626,7 @@ export function ProgramCreateView() {
     try {
       await mutation.mutateAsync({
         code: finalCode,
-        cohortYear: Number(cohortYear),
+        entryCohortCode: `K${entryCohortNumber}`,
         description: description.trim(),
         majorCode,
         name: name.trim(),
@@ -991,18 +991,18 @@ export function ProgramCreateView() {
                     </FormField>
 
                     <FormField label="KHÓA ÁP DỤNG" required>
-                      <InputGroup error={fieldErrors.cohortYear}>
+                      <InputGroup error={fieldErrors.entryCohortNumber}>
                         <InputAddon>K</InputAddon>
                         <InputGroupInput
                           ref={cohortInputRef}
                           required
                           type="number"
                           min="1"
-                          value={cohortYear}
+                          value={entryCohortNumber}
                           onChange={(event) => {
-                            setCohortYear(event.target.value);
-                            if (fieldErrors.cohortYear)
-                              setFieldErrors((prev) => ({ ...prev, cohortYear: false }));
+                            setEntryCohortNumber(event.target.value);
+                            if (fieldErrors.entryCohortNumber)
+                              setFieldErrors((prev) => ({ ...prev, entryCohortNumber: false }));
                           }}
                           placeholder="18"
                           aria-label="Số khóa áp dụng"
@@ -1457,7 +1457,7 @@ export function ProgramCreateView() {
                 </p>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                  {[`Mã: ${code.trim() || '—'}`, `Khóa K${cohortYear || '—'}`].map((text) => (
+                  {[`Mã: ${code.trim() || '—'}`, `Khóa K${entryCohortNumber || '—'}`].map((text) => (
                     <span
                       key={text}
                       className="inline-flex items-center rounded-md bg-white px-2.5 py-1 font-medium text-[#434651] shadow-xs ring-1 ring-[#c4c6d2]/60"
@@ -1637,7 +1637,7 @@ export function ProgramCreateView() {
                   </div>
                   <div>
                     <p className="font-medium text-[#747782]">Khóa áp dụng:</p>
-                    <p className="mt-0.5 text-sm font-bold text-[#191c1e]">K{cohortYear || '—'}</p>
+                    <p className="mt-0.5 text-sm font-bold text-[#191c1e]">K{entryCohortNumber || '—'}</p>
                   </div>
                   <div>
                     <p className="font-medium text-[#747782]">Mã chương trình:</p>

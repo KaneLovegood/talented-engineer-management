@@ -6,8 +6,10 @@ const collectionName = 'programs';
 const indexName = 'programs_major_cohort_unique';
 
 async function migrate(): Promise<void> {
-  const mongoUri =
-    process.env.MONGODB_URI || 'mongodb://localhost:27017/talented-engineer-management';
+  const mongoUri = process.env.MONGODB_URI;
+  if (!mongoUri) {
+    throw new Error('MONGODB_URI is required for the Program identity index migration.');
+  }
   const client = new MongoClient(mongoUri);
 
   try {

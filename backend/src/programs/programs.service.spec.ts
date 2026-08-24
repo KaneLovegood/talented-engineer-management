@@ -24,7 +24,7 @@ const majorHead: AuthUser = {
   institutionalCode: 'major-head-1',
   majorCodes: ['SE'],
   name: 'Major Head',
-  programCodes: [],
+  programIds: [],
   roleCodes: ['MAJOR_HEAD'],
 };
 
@@ -103,5 +103,24 @@ describe('ProgramsService createProgram', () => {
         'Chương trình của ngành và khóa tuyển sinh này đã tồn tại.',
       );
     }
+  });
+});
+
+describe('ProgramsService coordinator scope', () => {
+  it('filters Programs by canonical Program UUIDs', async () => {
+    const programId = '01991f90-5f6b-7000-8000-000000000001';
+    const repository = {
+      findPrograms: jest.fn().mockResolvedValue([]),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository);
+
+    await service.listPrograms({
+      ...majorHead,
+      majorCodes: [],
+      programIds: [programId],
+      roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
+    });
+
+    expect(repository.findPrograms).toHaveBeenCalledWith({ _id: { $in: [programId] } });
   });
 });

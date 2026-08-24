@@ -41,7 +41,7 @@ export interface CreateProgramPersistenceInput {
 }
 
 export interface ProgramScopeFilter {
-  code?: { $in: string[] };
+  _id?: { $in: string[] };
   facultyCode?: { $in: string[] };
   majorCode?: { $in: string[] };
   status?: ProgramStatus;
