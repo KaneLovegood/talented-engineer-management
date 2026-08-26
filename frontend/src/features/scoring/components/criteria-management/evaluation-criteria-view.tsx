@@ -132,7 +132,7 @@ function EvaluationCriteriaManageView({
   const [editingRuleSet, setEditingRuleSet] = useState(false);
   const [showCloneConfirmModal, setShowCloneConfirmModal] = useState(false);
   const [deleteCriterionId, setDeleteCriterionId] = useState<string | null>(null);
-  const [showArchiveVersionConfirm, setShowArchiveVersionConfirm] = useState(false);
+  const [showDeleteVersionConfirm, setShowDeleteVersionConfirm] = useState(false);
   const [showPublishConfirm, setShowPublishConfirm] = useState(false);
   const [isScrollable, setIsScrollable] = useState(false);
   useEffect(() => {
@@ -341,22 +341,16 @@ function EvaluationCriteriaManageView({
     }
     try {
       await deleteVersionMutation.mutateAsync(selectedVersion.id);
-      setShowArchiveVersionConfirm(false);
+      setShowDeleteVersionConfirm(false);
       setSelectedVersionId(versions.find((item) => item.id !== selectedVersion.id)?.id ?? '');
       queryClient.removeQueries({ queryKey: scoringQueryKeys.criteria(selectedVersion.id) });
       await queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.versions(selectedRuleSetId),
       });
-      notification.success(
-        isPermanentVersionDelete
-          ? `Đã xóa vĩnh viễn phiên bản ${selectedVersion.versionNumber}.`
-          : `Đã lưu trữ phiên bản ${selectedVersion.versionNumber}.`,
-      );
+      notification.success(`Đã xóa vĩnh viễn phiên bản ${selectedVersion.versionNumber}.`);
     } catch (error) {
       notifyApiError(error, {
-        fallback: isPermanentVersionDelete
-          ? 'Không thể xóa vĩnh viễn phiên bản này.'
-          : 'Không thể lưu trữ phiên bản này.',
+        fallback: 'Không thể xóa vĩnh viễn phiên bản này.',
         id: 'delete-scoring-version-error',
       });
     }
@@ -570,6 +564,7 @@ function EvaluationCriteriaManageView({
                 )}
                 {versions.length > 1 &&
                   selectedVersion &&
+                  selectedVersion.status !== 'PUBLISHED' &&
                   (selectedVersion.status !== 'ARCHIVED' || isPermanentVersionDelete) &&
                   canDeleteCriteria ? (
                   <div className="mt-3 flex justify-end">
@@ -577,13 +572,10 @@ function EvaluationCriteriaManageView({
                       type="button"
                       variant="outline"
                       disabled={isBusy || !selectedVersion}
-                      onClick={() => setShowArchiveVersionConfirm(true)}
+                      onClick={() => setShowDeleteVersionConfirm(true)}
                       className="h-9 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
                     >
-                      <Trash2 aria-hidden="true" />{' '}
-                      {isPermanentVersionDelete
-                        ? 'Xóa phiên bản này'
-                        : 'Lưu trữ phiên bản này'}
+                      <Trash2 aria-hidden="true" /> Xóa phiên bản này
                     </Button>
                   </div>
                 ) : null}
@@ -765,20 +757,12 @@ function EvaluationCriteriaManageView({
         }}
       />
       <ConfirmationModal
-        isOpen={showArchiveVersionConfirm}
-        onClose={() => setShowArchiveVersionConfirm(false)}
-        variant={isPermanentVersionDelete ? 'danger' : 'archive'}
-        title={
-          isPermanentVersionDelete
-            ? 'Xác nhận xóa phiên bản'
-            : 'Xác nhận lưu trữ phiên bản'
-        }
-        description={
-          isPermanentVersionDelete
-            ? `Xóa phiên bản ${selectedVersion?.versionNumber} và toàn bộ tiêu chí, quy tắc đi kèm? Thao tác này không thể hoàn tác.`
-            : `Lưu trữ phiên bản ${selectedVersion?.versionNumber}? Phiên bản sẽ ẩn khỏi danh sách sử dụng nhưng dữ liệu lịch sử vẫn được giữ nguyên.`
-        }
-        confirmText={isPermanentVersionDelete ? 'Xóa phiên bản' : 'Lưu trữ phiên bản'}
+        isOpen={showDeleteVersionConfirm}
+        onClose={() => setShowDeleteVersionConfirm(false)}
+        variant="danger"
+        title="Xác nhận xóa phiên bản"
+        description={`Xóa phiên bản ${selectedVersion?.versionNumber} và toàn bộ tiêu chí, quy tắc đi kèm? Thao tác này không thể hoàn tác.`}
+        confirmText="Xóa phiên bản"
         isLoading={deleteVersionMutation.isPending}
         onConfirm={removeSelectedVersion}
       />

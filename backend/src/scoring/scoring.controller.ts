@@ -179,8 +179,17 @@ export class ScoringController {
     return this.scoringService.listCriteria(user, versionId);
   }
 
+  @Post('versions/:versionId/archive')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
+  archiveVersion(
+    @CurrentUser() user: AuthUser,
+    @Param('versionId', UUID_V7_PIPE) versionId: string,
+  ): Promise<RuleSetVersionResponse> {
+    return this.scoringService.archiveVersion(user, versionId);
+  }
+
   @Delete('versions/:versionId')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
   deleteVersion(
     @CurrentUser() user: AuthUser,
     @Param('versionId', UUID_V7_PIPE) versionId: string,

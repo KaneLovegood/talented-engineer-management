@@ -46,6 +46,7 @@ import type { CriteriaProfileDetail } from '@/features/programs/types/programs.t
 import {
   activateRuleSet,
   archiveRuleSet,
+  archiveVersion,
   cloneVersion,
   deactivateRuleSet,
   deleteRuleSet,
@@ -284,6 +285,7 @@ export function EvaluationCriteriaManagerList({
   } | null>(null);
   const [archiveConfirm, setArchiveConfirm] = useState<{
     ruleSet: ScoringRuleSet;
+    version?: NonNullable<ScoringRuleSet['latestVersion']>;
   } | null>(null);
   const [cloneConfirm, setCloneConfirm] = useState<{
     ruleSet: ScoringRuleSet;
@@ -436,7 +438,7 @@ export function EvaluationCriteriaManagerList({
     },
   });
 
-  const archiveMutation = useMutation({
+  const archiveRuleSetMutation = useMutation({
     mutationFn: archiveRuleSet,
     onSuccess: (archivedRuleSet) => {
       updateCachedRuleSets((items) => items.filter((item) => item.id !== archivedRuleSet.id));
@@ -445,6 +447,21 @@ export function EvaluationCriteriaManagerList({
       });
       setArchiveConfirm(null);
       notification.success('Đã lưu trữ bộ tiêu chí.');
+    },
+  });
+
+  const archiveVersionMutation = useMutation({
+    mutationFn: archiveVersion,
+    onSuccess: (archivedVersion) => {
+      updateCachedRuleSets((items) =>
+        items.filter((item) => item.latestVersion?.id !== archivedVersion.id),
+      );
+      void queryClient.invalidateQueries({ queryKey: scoringQueryKeys.ruleSetsRoot() });
+      void queryClient.invalidateQueries({
+        queryKey: scoringQueryKeys.versions(archivedVersion.ruleSetId),
+      });
+      setArchiveConfirm(null);
+      notification.success(`Đã lưu trữ phiên bản ${archivedVersion.versionNumber}.`);
     },
   });
 
@@ -556,10 +573,16 @@ export function EvaluationCriteriaManagerList({
       return;
     }
     try {
-      await archiveMutation.mutateAsync(archiveConfirm.ruleSet.id);
+      if (archiveConfirm.version) {
+        await archiveVersionMutation.mutateAsync(archiveConfirm.version.id);
+      } else {
+        await archiveRuleSetMutation.mutateAsync(archiveConfirm.ruleSet.id);
+      }
     } catch (cause) {
       notifyApiError(cause, {
-        fallback: 'Không thể lưu trữ bộ tiêu chí.',
+        fallback: archiveConfirm.version
+          ? 'Không thể lưu trữ phiên bản này.'
+          : 'Không thể lưu trữ bộ tiêu chí.',
         id: 'archive-rule-set-error',
       });
     }
@@ -1053,9 +1076,21 @@ export function EvaluationCriteriaManagerList({
                                 </DropdownMenuItem>
                               ) : null}
                               {ruleSet.isManageable !== false ? (
-                                <DropdownMenuItem onClick={() => setArchiveConfirm({ ruleSet })}>
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    setArchiveConfirm({
+                                      ruleSet,
+                                      version:
+                                        latestVersion?.status === 'DRAFT'
+                                          ? latestVersion
+                                          : undefined,
+                                    })
+                                  }
+                                >
                                   <Archive className="size-4 text-[#475569]" aria-hidden="true" />
-                                  Lưu trữ bộ tiêu chí
+                                  {latestVersion?.status === 'DRAFT'
+                                    ? 'Lưu trữ phiên bản'
+                                    : 'Lưu trữ bộ tiêu chí'}
                                 </DropdownMenuItem>
                               ) : null}
                               {ruleSet.isManageable !== false && canDelete ? (
@@ -1425,10 +1460,18 @@ export function EvaluationCriteriaManagerList({
         isOpen={Boolean(archiveConfirm)}
         onClose={() => setArchiveConfirm(null)}
         variant="archive"
-        title="Xác nhận lưu trữ bộ tiêu chí"
-        description="Lưu trữ bộ tiêu chí này? Bộ sẽ không thể được dùng cho cấu hình mới, nhưng dữ liệu và lịch sử liên quan vẫn được giữ nguyên."
-        confirmText="Lưu trữ bộ tiêu chí"
-        isLoading={archiveMutation.isPending}
+        title={
+          archiveConfirm?.version
+            ? 'Xác nhận lưu trữ phiên bản'
+            : 'Xác nhận lưu trữ bộ tiêu chí'
+        }
+        description={
+          archiveConfirm?.version
+            ? `Lưu trữ phiên bản ${archiveConfirm.version.versionNumber}? Các phiên bản khác của bộ tiêu chí vẫn được giữ nguyên.`
+            : 'Lưu trữ bộ tiêu chí này? Bộ sẽ không thể được dùng cho cấu hình mới, nhưng dữ liệu và lịch sử liên quan vẫn được giữ nguyên.'
+        }
+        confirmText="Lưu trữ"
+        isLoading={archiveRuleSetMutation.isPending || archiveVersionMutation.isPending}
         onConfirm={handleConfirmArchive}
       />
 

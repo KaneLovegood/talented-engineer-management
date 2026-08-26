@@ -1199,8 +1199,78 @@ export class ScoringService {
     return this.loadCriteria(versionId);
   }
 
+  async archiveVersion(user: AuthUser, versionId: string): Promise<RuleSetVersionResponse> {
+    await this.requireVersionLifecycleScope(user, versionId);
+
+    const session = await this.connection.startSession();
+    let archivedVersion: ScoringRuleSetVersionDocument | null = null;
+    try {
+      await session.withTransaction(async () => {
+        const currentVersion = await this.versionModel.findById(versionId).session(session).exec();
+        if (!currentVersion) {
+          throw new NotFoundException('Không tìm thấy phiên bản.');
+        }
+        if (currentVersion.status !== 'DRAFT' || currentVersion.publishedAt !== null) {
+          throw new ConflictException({
+            statusCode: 409,
+            code: 'SCORING_RULE_SET_VERSION_ARCHIVE_BLOCKED',
+            message: 'Chỉ có thể lưu trữ phiên bản nháp chưa từng được công bố.',
+          });
+        }
+
+        const programVersionCount = await this.programVersionModel
+          .countDocuments({ scoringRuleSetVersionIds: versionId })
+          .session(session);
+        const evaluationCycleCount = await this.evaluationCycleModel
+          .countDocuments({ scoringRuleSetVersionId: versionId })
+          .session(session);
+        const applicationCount = await this.applicationModel
+          .countDocuments({ scoringRuleSetVersionId: versionId })
+          .session(session);
+        if (programVersionCount > 0 || evaluationCycleCount > 0 || applicationCount > 0) {
+          throw new ConflictException({
+            statusCode: 409,
+            code: 'SCORING_RULE_SET_VERSION_ARCHIVE_BLOCKED',
+            message: 'Phiên bản đã có dữ liệu liên kết nên không thể lưu trữ.',
+            blockers: {
+              programVersionCount,
+              evaluationCycleCount,
+              applicationCount,
+            },
+          });
+        }
+
+        archivedVersion = await this.versionModel
+          .findOneAndUpdate(
+            { _id: versionId, publishedAt: null, status: 'DRAFT' },
+            { $set: { archivedAt: new Date(), status: 'ARCHIVED' } },
+            { new: true, session },
+          )
+          .exec();
+        if (!archivedVersion) {
+          throw new ConflictException({
+            statusCode: 409,
+            code: 'SCORING_VERSION_CONFLICT',
+            message: 'Trạng thái phiên bản đã thay đổi trong lúc lưu trữ.',
+          });
+        }
+        await this.createAudit(
+          user,
+          'ARCHIVE',
+          'ScoringRuleSetVersion',
+          versionId,
+          { previousStatus: currentVersion.status },
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+    return this.mapVersion(archivedVersion!);
+  }
+
   async deleteVersion(user: AuthUser, versionId: string): Promise<null> {
-    await this.requireOwnedVersion(user, versionId);
+    await this.requireVersionLifecycleScope(user, versionId);
 
     const session = await this.connection.startSession();
     try {
@@ -1210,15 +1280,7 @@ export class ScoringService {
           throw new NotFoundException('Không tìm thấy phiên bản.');
         }
 
-        if (currentVersion.status !== 'PUBLISHED') {
-          if (currentVersion.publishedAt !== null) {
-            throw new ConflictException({
-              statusCode: 409,
-              code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
-              message: 'Phiên bản đã từng được công bố nên phải được giữ lại.',
-            });
-          }
-
+        if (currentVersion.status !== 'PUBLISHED' && currentVersion.publishedAt === null) {
           const hasRemainingVersion = await this.versionModel
             .exists({
               _id: { $ne: versionId },
@@ -1239,18 +1301,15 @@ export class ScoringService {
             .lean()
             .exec();
           const criterionIds = criteria.map((criterion) => criterion._id);
-          const [programVersionCount, evaluationCycleCount, applicationCount] =
-            await Promise.all([
-              this.programVersionModel
-                .countDocuments({ scoringRuleSetVersionIds: versionId })
-                .session(session),
-              this.evaluationCycleModel
-                .countDocuments({ scoringRuleSetVersionId: versionId })
-                .session(session),
-              this.applicationModel
-                .countDocuments({ scoringRuleSetVersionId: versionId })
-                .session(session),
-            ]);
+          const programVersionCount = await this.programVersionModel
+            .countDocuments({ scoringRuleSetVersionIds: versionId })
+            .session(session);
+          const evaluationCycleCount = await this.evaluationCycleModel
+            .countDocuments({ scoringRuleSetVersionId: versionId })
+            .session(session);
+          const applicationCount = await this.applicationModel
+            .countDocuments({ scoringRuleSetVersionId: versionId })
+            .session(session);
           const externalRuleSourceReferenceCount = criterionIds.length
             ? await this.criterionModel
                 .countDocuments({
@@ -1324,34 +1383,11 @@ export class ScoringService {
           return;
         }
 
-        const hasAnotherPublishedVersion = await this.versionModel
-          .exists({
-            _id: { $ne: versionId },
-            scoringRuleSetId: currentVersion.scoringRuleSetId,
-            status: 'PUBLISHED',
-          })
-          .session(session);
-        if (!hasAnotherPublishedVersion) {
-          throw new ConflictException(
-            'Hãy công bố phiên bản mới trước khi lưu trữ phiên bản đã công bố duy nhất.',
-          );
-        }
-
-        await this.versionModel.updateOne(
-          { _id: versionId, status: 'PUBLISHED' },
-          { $set: { archivedAt: new Date(), status: 'ARCHIVED' } },
-          { session },
-        );
-        await this.createAudit(
-          user,
-          'ARCHIVE',
-          'ScoringRuleSetVersion',
-          versionId,
-          {
-            previousStatus: currentVersion.status,
-          },
-          session,
-        );
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
+          message: 'Phiên bản đã từng được công bố nên phải được giữ lại.',
+        });
       });
     } finally {
       await session.endSession();
@@ -1780,6 +1816,35 @@ export class ScoringService {
         'Chỉ Chủ nhiệm ngành, Người phụ trách KSTN hoặc Quản trị hệ thống được cấu hình tiêu chí đánh giá.',
       );
     }
+  }
+
+  private assertVersionLifecycleManager(user: AuthUser): void {
+    const canManage =
+      !user.roleCodes.includes('SYSTEM_ADMINISTRATOR') &&
+      user.roleCodes.some((roleCode) =>
+        ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR'].includes(roleCode),
+      );
+    if (!canManage) {
+      throw new ForbiddenException('Bạn không có quyền quản lý vòng đời phiên bản tiêu chí.');
+    }
+  }
+
+  private async requireVersionLifecycleScope(
+    user: AuthUser,
+    versionId: string,
+  ): Promise<ScoringRuleSetVersionDocument> {
+    this.assertVersionLifecycleManager(user);
+    const version = await this.versionModel.findById(versionId).exec();
+    if (!version) {
+      throw new NotFoundException('Không tìm thấy phiên bản.');
+    }
+    const ruleSet = await this.ruleSetModel
+      .findOne({ _id: version.scoringRuleSetId, deletedAt: null })
+      .exec();
+    if (!ruleSet || !(await this.isRuleSetManageableByUser(user, ruleSet))) {
+      throw new NotFoundException('Không tìm thấy phiên bản.');
+    }
+    return version;
   }
 
   private async requireVisibleRuleSet(user: AuthUser, id: string): Promise<ScoringRuleSetDocument> {

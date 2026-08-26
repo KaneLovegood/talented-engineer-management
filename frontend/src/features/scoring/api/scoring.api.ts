@@ -108,6 +108,10 @@ export async function listCriteria(versionId: string): Promise<EvaluationCriteri
     .data;
 }
 
+export async function archiveVersion(versionId: string): Promise<RuleSetVersion> {
+  return (await apiClient.post<RuleSetVersion>(`/scoring/versions/${versionId}/archive`)).data;
+}
+
 export async function deleteVersion(versionId: string): Promise<void> {
   await apiClient.delete(`/scoring/versions/${versionId}`);
 }
