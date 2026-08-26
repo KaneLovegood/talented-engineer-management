@@ -4,7 +4,7 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { RULE_TYPES, type RuleType } from '../scoring.types';
 
-@Schema({ collection: 'scoring_rules', timestamps: true, versionKey: false })
+@Schema({ collection: 'criteria_scoring_rules', timestamps: true, versionKey: false })
 export class ScoringRuleEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;

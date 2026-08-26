@@ -162,7 +162,8 @@ export interface RuleSetListParams {
 export interface ScoringRuleSetBlockers {
   publishedVersionCount: number;
   programVersionCount: number;
-  evaluationCycleCount: number;
+  programCycleCount?: number;
+  evaluationCycleCount?: number;
   applicationCount: number;
   externalRuleSourceReferenceCount: number;
 }

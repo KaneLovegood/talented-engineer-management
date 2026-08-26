@@ -1439,8 +1439,14 @@ export function EvaluationCriteriaManagerList({
                   {deleteBlocked.blockers.programVersionCount} chương trình đào tạo đang liên kết
                 </li>
               ) : null}
-              {deleteBlocked.blockers.evaluationCycleCount > 0 ? (
-                <li>{deleteBlocked.blockers.evaluationCycleCount} đợt xét chọn đang áp dụng</li>
+              {(deleteBlocked.blockers.programCycleCount ??
+                deleteBlocked.blockers.evaluationCycleCount ??
+                0) > 0 ? (
+                <li>
+                  {deleteBlocked.blockers.programCycleCount ??
+                    deleteBlocked.blockers.evaluationCycleCount}{' '}
+                  đợt xét chọn đang áp dụng
+                </li>
               ) : null}
               {deleteBlocked.blockers.applicationCount > 0 ? (
                 <li>{deleteBlocked.blockers.applicationCount} hồ sơ sinh viên đã đăng ký</li>

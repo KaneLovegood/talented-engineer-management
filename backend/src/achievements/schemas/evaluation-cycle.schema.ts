@@ -3,7 +3,7 @@ import type { HydratedDocument } from 'mongoose';
 
 import { v7 as uuidv7 } from 'uuid';
 
-@Schema({ collection: 'evaluation_cycles', timestamps: true, versionKey: false })
+@Schema({ collection: 'program_cycles', timestamps: true, versionKey: false })
 export class EvaluationCycleEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;

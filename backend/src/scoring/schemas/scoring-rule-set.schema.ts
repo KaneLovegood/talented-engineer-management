@@ -8,7 +8,7 @@ export enum PublicationScope {
   SCHOOL_WIDE = 'SCHOOL_WIDE',
 }
 
-@Schema({ collection: 'scoring_rule_sets', timestamps: true, versionKey: false })
+@Schema({ collection: 'criteria_sets', timestamps: true, versionKey: false })
 export class ScoringRuleSetEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;

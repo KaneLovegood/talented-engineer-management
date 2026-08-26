@@ -12,7 +12,8 @@ export enum RuleSetLifecycle {
 export interface ScoringRuleSetBlockers {
   publishedVersionCount: number;
   programVersionCount: number;
-  evaluationCycleCount: number;
+  programCycleCount: number;
+  evaluationCycleCount?: number;
   applicationCount: number;
   externalRuleSourceReferenceCount: number;
 }

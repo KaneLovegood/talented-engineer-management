@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { type HydratedDocument, SchemaTypes, type Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-@Schema({ collection: 'evaluation_criteria', timestamps: true, versionKey: false })
+@Schema({ collection: 'criteria', timestamps: true, versionKey: false })
 export class EvaluationCriterionEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;

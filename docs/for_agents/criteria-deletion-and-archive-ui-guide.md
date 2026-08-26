@@ -20,12 +20,12 @@ at the time the delete transaction starts:
 
 1. No version has ever been published (`publishedAt` is null).
 2. No `ProgramVersion` contains one of its version IDs.
-3. No `EvaluationCycle` or `Application` references one of its version IDs.
+3. No `ProgramCycle` or `Application` references one of its version IDs.
 4. No criterion in the set is the rules source for a criterion that belongs to a
    different criteria set.
 
-On success, the backend permanently removes the rule set, its versions, criteria,
-and scoring rules in one transaction and writes a `DELETE` audit event containing
+On success, the backend permanently removes the criteria set, its versions, criteria,
+and criteria scoring rules in one transaction and writes a `DELETE` audit event containing
 the deleted item counts.
 
 ### Archive
@@ -48,8 +48,8 @@ The UI depends on these server behaviours. Do not emulate them client-side.
 The list API must support an explicit lifecycle filter, for example:
 
 ```text
-GET /scoring/rule-sets?lifecycle=ACTIVE
-GET /scoring/rule-sets?lifecycle=ARCHIVED
+GET /criteria/sets?lifecycle=ACTIVE
+GET /criteria/sets?lifecycle=ARCHIVED
 ```
 
 `ACTIVE` means `deletedAt = null`; it includes draft, published, and inactive
@@ -63,14 +63,14 @@ newly reusable source merely because it is visible in the archive tab.
 ### Delete action
 
 ```text
-DELETE /scoring/rule-sets/:ruleSetId
+DELETE /criteria/sets/:criteriaSetId
 ```
 
 Possible responses:
 
 - success: `204 No Content` (or the project-standard success response) only when
   every permanent-deletion rule is satisfied;
-- `409 Conflict` with code `SCORING_RULE_SET_DELETE_BLOCKED` when the set must be
+- `409 Conflict` with code `CRITERIA_SET_DELETE_BLOCKED` when the set must be
   archived instead;
 - `404` for a record outside the user's scope or not found;
 - `403` when the caller lacks the deletion permission.
@@ -80,11 +80,11 @@ The `409` body must contain structured, non-UI data. Suggested shape:
 ```json
 {
   "statusCode": 409,
-  "code": "SCORING_RULE_SET_DELETE_BLOCKED",
+  "code": "CRITERIA_SET_DELETE_BLOCKED",
   "blockers": {
     "publishedVersionCount": 1,
     "programVersionCount": 2,
-    "evaluationCycleCount": 1,
+    "programCycleCount": 1,
     "applicationCount": 18,
     "externalRuleSourceReferenceCount": 0
   }

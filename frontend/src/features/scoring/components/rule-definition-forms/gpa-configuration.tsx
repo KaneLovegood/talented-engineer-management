@@ -73,7 +73,7 @@ export function GpaConfiguration({
         </p>
       </div>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field
           label="THANG ĐIỂM GPA (Bắt buộc)"
           explanation="Chọn thang GPA mà chương trình sử dụng. Điểm GPA tối đa sẽ tự động bằng thang điểm đã chọn."
@@ -98,7 +98,7 @@ export function GpaConfiguration({
 
       {config.scale ? (
         <>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field
               label="GPA TỐI THIỂU (Bắt buộc)"
               explanation="Là mốc GPA thấp nhất mà sinh viên cần phải đạt."
@@ -159,7 +159,7 @@ export function GpaConfiguration({
             </Field>
           </div>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <WeightField
               value={value.weight}
               onChange={(weightValue) => onChange({ ...value, weight: weightValue })}

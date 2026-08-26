@@ -4,7 +4,7 @@ import { v7 as uuidv7 } from 'uuid';
 
 import type { RuleSetVersionStatus } from '../scoring.types';
 
-@Schema({ collection: 'scoring_rule_set_versions', timestamps: true, versionKey: false })
+@Schema({ collection: 'criteria_set_versions', timestamps: true, versionKey: false })
 export class ScoringRuleSetVersionEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;

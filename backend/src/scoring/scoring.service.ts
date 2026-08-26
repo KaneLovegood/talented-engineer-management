@@ -827,6 +827,7 @@ export class ScoringService {
             blockers: {
               publishedVersionCount,
               programVersionCount,
+              programCycleCount: evaluationCycleCount,
               evaluationCycleCount,
               applicationCount,
               externalRuleSourceReferenceCount,
@@ -1234,6 +1235,7 @@ export class ScoringService {
             message: 'Phiên bản đã có dữ liệu liên kết nên không thể lưu trữ.',
             blockers: {
               programVersionCount,
+              programCycleCount: evaluationCycleCount,
               evaluationCycleCount,
               applicationCount,
             },
@@ -1331,6 +1333,7 @@ export class ScoringService {
               message: 'Phiên bản không thể xóa vĩnh viễn do đã có dữ liệu liên kết.',
               blockers: {
                 programVersionCount,
+                programCycleCount: evaluationCycleCount,
                 evaluationCycleCount,
                 applicationCount,
                 externalRuleSourceReferenceCount,

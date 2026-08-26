@@ -403,6 +403,15 @@ export function EvaluationCriterionForm({
   return (
     <form
       onSubmit={submit}
+      onKeyDown={(event) => {
+        if (
+          event.key === 'Enter' &&
+          (event.target as HTMLElement).tagName !== 'TEXTAREA' &&
+          (event.target as HTMLElement).tagName !== 'BUTTON'
+        ) {
+          event.preventDefault();
+        }
+      }}
       className={
         embedded
           ? 'rounded-xl border border-[#c4c6d2] bg-white'

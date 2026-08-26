@@ -13,7 +13,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import type { CriteriaProfileDetail } from '@/features/programs/types/programs.types';
@@ -2357,31 +2357,89 @@ function ForeignLanguageDetails({
     );
   }
 
+  const availableCertOptions = useMemo(() => {
+    const certIds = new Set<string>();
+    rows.forEach((r) => certIds.add(r.certTypeId));
+    bonusRows.forEach((r) => certIds.add(r.certTypeId));
+
+    return Array.from(certIds).map((id) => {
+      if (id === 'CUSTOM') {
+        const customRow =
+          rows.find((r) => r.certTypeId === 'CUSTOM') ||
+          bonusRows.find((r) => r.certTypeId === 'CUSTOM');
+        return { id, label: customRow?.customCertName || 'Chứng chỉ tự nhập' };
+      }
+      const opt = CERTIFICATE_OPTIONS.find((c) => c.id === id);
+      return { id, label: opt?.label || id };
+    });
+  }, [rows, bonusRows]);
+
+  const [selectedCertFilter, setSelectedCertFilter] = useState<string>(() => {
+    return rows[0]?.certTypeId ?? 'ALL';
+  });
+
+  const activeFilter = availableCertOptions.some((opt) => opt.id === selectedCertFilter)
+    ? selectedCertFilter
+    : selectedCertFilter === 'ALL'
+      ? 'ALL'
+      : (availableCertOptions[0]?.id ?? 'ALL');
+
+  const visibleRows =
+    activeFilter === 'ALL' ? rows : rows.filter((r) => r.certTypeId === activeFilter);
+  const visibleBonusRows =
+    activeFilter === 'ALL' ? bonusRows : bonusRows.filter((r) => r.certTypeId === activeFilter);
+
   return (
-    <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
-      {/* Summary parameters row */}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-4 py-2 text-xs text-[#475569]">
-        <div className="flex items-center gap-1.5">
-          <span className="font-medium text-[#64748b]">Điểm quy đổi tối đa:</span>
-          <strong className="text-[#0f172a]">{criterion.maxScore} điểm</strong>
+    <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-3.5">
+      {/* Summary parameters row & Certificate Selector */}
+      <div className="flex flex-col gap-3 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-3 text-xs text-[#475569] sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+          <div className="flex items-center gap-1.5">
+            <span className="font-medium text-[#64748b]">Điểm quy đổi tối đa:</span>
+            <strong className="text-[#0f172a]">{criterion.maxScore} điểm</strong>
+          </div>
+          <div className="hidden h-3 w-px bg-slate-300 sm:block" />
+          <div className="flex items-center gap-1.5">
+            <span className="font-medium text-[#64748b]">Hệ số trọng số:</span>
+            <strong className="text-[#0f172a]">{criterion.weight}</strong>
+          </div>
+          <div className="hidden h-3 w-px bg-slate-300 sm:block" />
+          <div className="flex items-center gap-1.5">
+            <span className="font-medium text-[#64748b]">Điểm khi không khớp:</span>
+            <strong className="text-[#0f172a]">{criterion.fallbackScore} điểm</strong>
+          </div>
         </div>
-        <div className="hidden h-3 w-px bg-slate-300 sm:block" />
-        <div className="flex items-center gap-1.5">
-          <span className="font-medium text-[#64748b]">Hệ số trọng số:</span>
-          <strong className="text-[#0f172a]">{criterion.weight}</strong>
-        </div>
-        <div className="hidden h-3 w-px bg-slate-300 sm:block" />
-        <div className="flex items-center gap-1.5">
-          <span className="font-medium text-[#64748b]">Điểm khi không khớp:</span>
-          <strong className="text-[#0f172a]">{criterion.fallbackScore} điểm</strong>
-        </div>
+
+        {availableCertOptions.length > 0 && (
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor={`cert-view-select-${criterion.id}`}
+              className="shrink-0 font-semibold text-[#334155]"
+            >
+              Xem loại chứng chỉ:
+            </label>
+            <select
+              id={`cert-view-select-${criterion.id}`}
+              value={activeFilter}
+              onChange={(e) => setSelectedCertFilter(e.target.value)}
+              className="h-8 rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-semibold text-[#002b6b] shadow-sm outline-none transition-colors focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+            >
+              {availableCertOptions.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+              <option value="ALL">-- Tất cả chứng chỉ ({rows.length}) --</option>
+            </select>
+          </div>
+        )}
       </div>
 
       {/* Accepted Certificates Table */}
-      <div className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-white">
-        {rows.length === 0 ? (
+      <div className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-white shadow-sm">
+        {visibleRows.length === 0 ? (
           <div className="bg-white p-3 text-center text-xs text-[#94a3b8] italic">
-            Chưa cấu hình loại chứng chỉ nào.
+            Chưa có quy định chuẩn điểm cho chứng chỉ này.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -2398,7 +2456,7 @@ function ForeignLanguageDetails({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f1f5f9]">
-                {rows.map((row) => {
+                {visibleRows.map((row) => {
                   const certOpt = CERTIFICATE_OPTIONS.find((c) => c.id === row.certTypeId);
                   const certName =
                     row.certTypeId === 'CUSTOM'
@@ -2441,56 +2499,71 @@ function ForeignLanguageDetails({
       </div>
 
       {bonusRows.length > 0 ? (
-        <div className="overflow-hidden rounded-lg border border-[#c7d2fe] bg-white">
-          <div className="border-b border-[#dbe4ff] bg-[#fafaff] px-3.5 py-2.5">
-            <h5 className="text-xs font-bold text-[#3730a3]">
-              Mốc thưởng thêm khi đạt trình độ cao
-            </h5>
-            <p className="mt-0.5 text-[11px] text-[#64748b]">
-              Áp dụng mốc thưởng cao nhất phù hợp.
-            </p>
+        <div className="overflow-hidden rounded-lg border border-[#c7d2fe] bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-[#dbe4ff] bg-[#fafaff] px-3.5 py-2">
+            <div>
+              <h5 className="text-xs font-bold text-[#3730a3]">
+                Mốc thưởng thêm khi đạt trình độ cao
+              </h5>
+              <p className="text-[11px] text-[#64748b]">
+                Áp dụng mốc thưởng cao nhất phù hợp.
+              </p>
+            </div>
+            {activeFilter !== 'ALL' && (
+              <span className="rounded bg-[#eeeafe] px-2 py-0.5 text-[10px] font-semibold text-[#4f46e5]">
+                {visibleBonusRows.length > 0
+                  ? `${visibleBonusRows.length} mốc thưởng`
+                  : 'Không có thưởng thêm'}
+              </span>
+            )}
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-xs">
-              <thead className="border-b border-[#e2e8f0] bg-[#f5f3ff] font-semibold text-[#475467]">
-                <tr>
-                  <th className="px-3.5 py-2.5">Loại chứng chỉ</th>
-                  <th className="px-3.5 py-2.5">Mức đạt</th>
-                  <th className="px-3.5 py-2.5">Mốc thưởng</th>
-                  <th className="px-3.5 py-2.5 text-right">Điểm thưởng</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#eeeafe]">
-                {bonusRows.map((row) => {
-                  const certificateName =
-                    row.certTypeId === 'CUSTOM'
-                      ? row.customCertName || 'Chứng chỉ tự nhập'
-                      : CERTIFICATE_OPTIONS.find((option) => option.id === row.certTypeId)?.label ||
-                        'Chứng chỉ';
-                  return (
-                    <tr key={row.id} className="hover:bg-[#f8f7ff]">
-                      <td className="px-3.5 py-2.5 font-bold text-[#3730a3]">{certificateName}</td>
-                      <td className="px-3.5 py-2.5">
-                        {row.levelBadge ? (
-                          <span className="inline-flex rounded border border-[#ddd6fe] bg-[#f5f3ff] px-2 py-0.5 text-[10px] font-semibold text-[#5b21b6]">
-                            {row.levelBadge}
-                          </span>
-                        ) : (
-                          <span className="text-[#94a3b8]">—</span>
-                        )}
-                      </td>
-                      <td className="px-3.5 py-2.5 font-medium text-[#334155]">
-                        {row.minScoreText}
-                      </td>
-                      <td className="px-3.5 py-2.5 text-right font-bold text-[#4f46e5]">
-                        +{row.convertedScore}đ
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          {visibleBonusRows.length === 0 ? (
+            <div className="bg-white p-3 text-center text-xs text-[#94a3b8] italic">
+              Chứng chỉ này không áp dụng mốc thưởng thêm.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-xs">
+                <thead className="border-b border-[#e2e8f0] bg-[#f5f3ff] font-semibold text-[#475467]">
+                  <tr>
+                    <th className="px-3.5 py-2.5">Loại chứng chỉ</th>
+                    <th className="px-3.5 py-2.5">Mức đạt</th>
+                    <th className="px-3.5 py-2.5">Mốc thưởng</th>
+                    <th className="px-3.5 py-2.5 text-right">Điểm thưởng</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#eeeafe]">
+                  {visibleBonusRows.map((row) => {
+                    const certificateName =
+                      row.certTypeId === 'CUSTOM'
+                        ? row.customCertName || 'Chứng chỉ tự nhập'
+                        : CERTIFICATE_OPTIONS.find((option) => option.id === row.certTypeId)?.label ||
+                          'Chứng chỉ';
+                    return (
+                      <tr key={row.id} className="hover:bg-[#f8f7ff]">
+                        <td className="px-3.5 py-2.5 font-bold text-[#3730a3]">{certificateName}</td>
+                        <td className="px-3.5 py-2.5">
+                          {row.levelBadge ? (
+                            <span className="inline-flex rounded border border-[#ddd6fe] bg-[#f5f3ff] px-2 py-0.5 text-[10px] font-semibold text-[#5b21b6]">
+                              {row.levelBadge}
+                            </span>
+                          ) : (
+                            <span className="text-[#94a3b8]">—</span>
+                          )}
+                        </td>
+                        <td className="px-3.5 py-2.5 font-medium text-[#334155]">
+                          {row.minScoreText}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-right font-bold text-[#4f46e5]">
+                          +{row.convertedScore}đ
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       ) : null}
     </section>
