@@ -1901,100 +1901,74 @@ function ScientificPublicationDetails({
 
   return (
     <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
-      {/* A. Điểm cơ bản theo loại & trạng thái công bố */}
-      <div className="space-y-3 rounded-xl border border-[#cbd5e1] bg-white p-4 shadow-xs">
-        <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2">
-          <h5 className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#002b6b] uppercase">
-            <BookOpen className="size-4 text-[#002b6b]" />
-            A. Điểm cơ bản theo loại & trạng thái công bố ({baseRows.length} quy tắc)
+      <div className="grid gap-4 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] p-4 shadow-sm md:grid-cols-2">
+        {/* Cột Điểm cơ bản theo loại công bố */}
+        <div className="space-y-3">
+          <h5 className="flex items-center gap-1.5 border-b border-[#e2e8f0] pb-1.5 text-xs font-bold tracking-wide text-[#2563eb] uppercase">
+            <BookOpen className="size-4" />
+            Điểm cơ bản theo loại công bố ({baseRows.length})
           </h5>
-        </div>
-
-        {baseRows.length === 0 ? (
-          <p className="text-xs text-[#94a3b8] italic">
-            Chưa có quy tắc điểm cơ bản nào được cấu hình.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] font-semibold text-[#475467]">
-                <tr>
-                  <th className="px-3 py-2.5">Loại công bố</th>
-                  <th className="px-3 py-2.5">Trạng thái công bố</th>
-                  <th className="px-3 py-2.5 text-right">Điểm cơ bản</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#f1f5f9]">
-                {baseRows.map((row, idx) => (
-                  <tr key={idx} className="transition-colors hover:bg-[#f8fafc]">
-                    <td className="px-3 py-2.5 font-medium text-[#1e293b]">
-                      {row.publicationType || <span className="text-gray-400 italic">(Trống)</span>}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <span className="inline-flex items-center rounded-md border border-[#c7d2fe] bg-[#eef2ff] px-2.5 py-0.5 text-[11px] font-medium text-[#3538cd]">
-                        {row.publicationStatus || (
-                          <span className="text-gray-400 italic">(Trống)</span>
-                        )}
+          {baseRows.length > 0 ? (
+            <div className="grid gap-2">
+              {baseRows.map((row, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs shadow-sm"
+                >
+                  <span className="font-medium text-[#334155]">
+                    {row.publicationType || <span className="text-gray-400 italic">(Trống)</span>}
+                  </span>
+                  <span className="ml-2 shrink-0 font-bold text-[#002b6b]">
+                    {row.score ?? 0}đ{' '}
+                    {Number.isFinite(weight) && weight !== 1 ? (
+                      <span className="text-[10px] font-normal text-[#64748b]">
+                        (×{weight} = {(row.score ?? 0) * weight}đ)
                       </span>
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-bold text-[#002b6b]">
-                      {row.score ?? 0}đ
-                      {Number.isFinite(weight) && weight !== 1 ? (
-                        <span className="ml-1 text-[10px] font-normal text-[#64748b]">
-                          (×{weight} = {(row.score ?? 0) * weight}đ)
-                        </span>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* B. Điểm cộng theo vai trò tác giả */}
-      <div className="space-y-3 rounded-xl border border-[#cbd5e1] bg-white p-4 shadow-xs">
-        <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2">
-          <h5 className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#002b6b] uppercase">
-            <Users className="size-4 text-[#002b6b]" />
-            B. Điểm cộng theo vai trò tác giả ({authorRoleRows.length} quy tắc)
-          </h5>
+                    ) : null}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="pl-1 text-xs text-[#94a3b8] italic">
+              Chưa có quy tắc điểm cơ bản nào được cấu hình.
+            </p>
+          )}
         </div>
 
-        {authorRoleRows.length === 0 ? (
-          <p className="text-xs text-[#94a3b8] italic">
-            Chưa có quy tắc điểm cộng vai trò tác giả nào.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] font-semibold text-[#475467]">
-                <tr>
-                  <th className="px-3 py-2.5">Vai trò tác giả</th>
-                  <th className="px-3 py-2.5 text-right">Điểm cộng thêm</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#f1f5f9]">
-                {authorRoleRows.map((row, idx) => (
-                  <tr key={idx} className="transition-colors hover:bg-[#f8fafc]">
-                    <td className="px-3 py-2.5 font-medium text-[#1e293b]">
-                      {row.authorRole || <span className="text-gray-400 italic">(Trống)</span>}
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-bold text-[#002b6b]">
-                      +{row.score ?? 0}đ
-                      {Number.isFinite(weight) && weight !== 1 ? (
-                        <span className="ml-1 text-[10px] font-normal text-[#64748b]">
-                          (×{weight} = +{(row.score ?? 0) * weight}đ)
-                        </span>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {/* Cột Điểm cộng theo vai trò tác giả */}
+        <div className="space-y-3">
+          <h5 className="flex items-center gap-1.5 border-b border-[#e2e8f0] pb-1.5 text-xs font-bold tracking-wide text-[#d97706] uppercase">
+            <Users className="size-4" />
+            Điểm cộng vai trò tác giả ({authorRoleRows.length})
+          </h5>
+          {authorRoleRows.length > 0 ? (
+            <div className="grid gap-2">
+              {authorRoleRows.map((row, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs shadow-sm"
+                >
+                  <span className="font-medium text-[#334155]">
+                    {row.authorRole || <span className="text-gray-400 italic">(Trống)</span>}
+                  </span>
+                  <span className="ml-2 shrink-0 font-bold text-[#002b6b]">
+                    +{row.score ?? 0}đ{' '}
+                    {Number.isFinite(weight) && weight !== 1 ? (
+                      <span className="text-[10px] font-normal text-[#64748b]">
+                        (×{weight} = +{(row.score ?? 0) * weight}đ)
+                      </span>
+                    ) : null}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="pl-1 text-xs text-[#94a3b8] italic">
+              Chưa có quy tắc điểm cộng vai trò tác giả nào.
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] p-3 text-xs leading-relaxed text-[#173a75]">
