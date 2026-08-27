@@ -158,7 +158,7 @@ export class MongooseAiIntakeStore implements AiIntakeStore {
           $set: { confirmedAchievementId: achievementId },
           $unset: { expiresAt: '' },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .lean()
       .exec();
@@ -201,7 +201,7 @@ export class MongooseAiIntakeStore implements AiIntakeStore {
           },
           $unset: { heartbeatAt: '', leasedUntil: '', leaseToken: '', workerId: '' },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .lean()
       .exec();

@@ -53,3 +53,7 @@ Standard triage label mapping (`needs-triage`, `needs-info`, `ready-for-agent`, 
 ### Domain docs
 
 Single-context layout shared by frontend, backend, and worker. See `docs/agents/domain.md`.
+
+## Handoff documents
+
+- When creating handoff files for other agents, always save them directly in the workspace root with format `handoff-<topic>-YYYYMMDD.md` (e.g. `handoff-copy-criteria-flow-20260827.md`).

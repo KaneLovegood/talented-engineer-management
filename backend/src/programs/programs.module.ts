@@ -5,17 +5,17 @@ import { ApplicationEntity, ApplicationSchema } from '../achievements/schemas/ap
 import {
   EvaluationCycleEntity,
   EvaluationCycleSchema,
-} from '../achievements/schemas/evaluation-cycle.schema';
+} from '../achievements/schemas/program-cycle.schema';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import {
   ScoringRuleSetVersionEntity,
   ScoringRuleSetVersionSchema,
-} from '../scoring/schemas/scoring-rule-set-version.schema';
+} from '../scoring/schemas/scoring-set-version.schema';
 import {
   ScoringRuleSetEntity,
   ScoringRuleSetSchema,
-} from '../scoring/schemas/scoring-rule-set.schema';
+} from '../scoring/schemas/scoring-set.schema';
 import { ProgramsController } from './programs.controller';
 import { ProgramsRepository } from './programs.repository';
 import { ProgramsService } from './programs.service';

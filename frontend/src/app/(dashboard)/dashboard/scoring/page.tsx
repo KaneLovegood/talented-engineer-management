@@ -1,5 +1,5 @@
-import { EvaluationCriteriaView } from '@/features/scoring/components/criteria-management/evaluation-criteria-view';
+import { ScoringCriteriaView } from '@/features/scoring/components/scoring-criteria/views/scoring-criteria-view';
 
-export default function EvaluationCriteriaPage() {
-  return <EvaluationCriteriaView />;
+export default function ScoringCriteriaPage() {
+  return <ScoringCriteriaView />;
 }

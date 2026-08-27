@@ -111,7 +111,7 @@ export class UsersRepository {
     if (data.passwordHash !== undefined) updateFields.passwordHash = data.passwordHash;
 
     const user = await this.authUserModel
-      .findByIdAndUpdate(id, { $set: updateFields }, { new: true })
+      .findByIdAndUpdate(id, { $set: updateFields }, { returnDocument: 'after' })
       .exec();
 
     return user ? this.toRecord(user) : null;

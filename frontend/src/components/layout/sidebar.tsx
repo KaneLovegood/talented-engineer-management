@@ -59,7 +59,7 @@ const navigationGroups: NavigationGroup[] = [
     items: [
       { href: '/dashboard/programs', icon: LayoutGrid, label: 'Chương trình' },
       {
-        href: '/dashboard/evaluation-criteria',
+        href: '/dashboard/scoring',
         icon: ClipboardList,
         label: 'Tiêu chí đánh giá',
       },

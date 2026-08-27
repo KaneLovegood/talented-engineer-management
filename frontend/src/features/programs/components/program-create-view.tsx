@@ -19,12 +19,12 @@ import {
   UserPlus,
   Users,
   X,
-  Shield,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -32,7 +32,6 @@ import { InputAddon, InputGroup, InputGroupInput } from '@/components/ui/input-g
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Select } from '@/components/ui/select';
 import { SelectionCard } from '@/components/ui/selection-card';
-import { AccessDeniedView } from '@/components/layout/access-denied';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
@@ -50,6 +49,13 @@ import { coordinatorsQueryOptions } from '@/features/users/hooks/users.queries';
 import type { CoordinatorDelegation } from '@/features/users/types/users.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
+
+const STEPS = [
+  { id: 1 as const, title: 'Thông tin cơ bản' },
+  { id: 2 as const, title: 'Lựa chọn tiêu chí' },
+  { id: 3 as const, title: 'Quy mô & Phân công' },
+  { id: 4 as const, title: 'Xác nhận thông tin' },
+] as const;
 
 function getEffectiveTemplateKind(
   version: ScoringRuleSetVersionOption,
@@ -71,6 +77,101 @@ function getEffectiveTemplateKind(
     return 'COMPLETION';
   }
   return 'ADMISSION';
+}
+
+function getVersionKindLabel(version: ScoringRuleSetVersionOption) {
+  const kind = getEffectiveTemplateKind(version);
+  if (kind === 'ADMISSION') return 'Xét tuyển';
+  if (kind === 'PROMOTION') return 'Xét học tiếp';
+  return 'Hoàn thành';
+}
+
+function getStepCircleClass(currentStep: number, stepId: number) {
+  if (currentStep > stepId) return 'bg-[#002b6b] text-white shadow-xs';
+  if (currentStep === stepId) return 'bg-[#002b6b] text-white shadow-md ring-4 ring-[#d9e2ff]';
+  return 'border-2 border-[#c4c6d2] bg-white text-[#747782]';
+}
+
+function CriteriaVersionList({
+  versions,
+  emptyText,
+}: {
+  versions: ScoringRuleSetVersionOption[];
+  emptyText?: string;
+}) {
+  if (!versions.length) {
+    return (
+      <div className="mt-3 rounded-lg border border-dashed border-[#c4c6d2] bg-[#f7f9fc] p-3.5 text-center text-xs text-[#747782]">
+        {emptyText || 'Chưa chọn bộ tiêu chí nào.'}
+      </div>
+    );
+  }
+  return (
+    <ul className="mt-3 space-y-2">
+      {versions.map((v) => (
+        <li
+          key={v.id}
+          className="flex items-center justify-between rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] p-2.5 text-xs transition-colors hover:bg-[#edf3ff]"
+        >
+          <div className="min-w-0 flex-1 pr-2">
+            <p className="truncate font-semibold text-[#002b6b]">{v.name}</p>
+            <p className="mt-0.5 text-[11px] text-[#434651]">
+              Phiên bản {v.versionNumber} · {v.criterionCount} tiêu chí
+              {v.managingDepartment ? ` · ${v.managingDepartment}` : ''}
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full bg-[#d9e2ff] px-2 py-0.5 text-[10px] font-semibold text-[#002b6b]">
+            {getVersionKindLabel(v)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function StepActions({
+  onBack,
+  onNext,
+  nextLabel = 'Tiếp tục',
+  isPending = false,
+  error,
+}: {
+  onBack?: () => void;
+  onNext: () => void;
+  nextLabel?: string;
+  isPending?: boolean;
+  error?: string | null;
+}) {
+  return (
+    <div className="mt-6 border-t border-[#e0e3e6]/80 pt-5">
+      {error && <p role="alert" className="mb-3 text-sm text-[#ba1a1a] text-right">{error}</p>}
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        {onBack ? (
+          <Button type="button" variant="outline" onClick={onBack} disabled={isPending} className="h-10">
+            <ArrowLeft className="mr-2 size-4" />
+            Quay lại
+          </Button>
+        ) : (
+          <Button type="button" variant="outline" nativeButton={false} render={<Link href="/dashboard/programs" />} className="h-10">
+            Hủy
+          </Button>
+        )}
+        <Button
+          type="button"
+          disabled={isPending}
+          onClick={(e) => {
+            e.preventDefault();
+            onNext();
+          }}
+          className="h-10 bg-[#002b6b] px-5 font-semibold text-white hover:bg-[#1a428a] cursor-pointer"
+        >
+          {isPending && <LoaderCircle className="mr-2 size-4 animate-spin" />}
+          {nextLabel}
+          {!isPending && nextLabel === 'Tiếp tục' && <ArrowRight className="ml-2 size-4" />}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 interface CoordinatorModalProps {
@@ -102,15 +203,14 @@ function CoordinatorModal({
 
   if (!isOpen) return null;
 
-  const filteredCoordinators = coordinators.filter((c) => {
-    const term = searchTerm.toLowerCase().trim();
-    if (!term) return true;
-    return (
+  const term = searchTerm.toLowerCase().trim();
+  const filtered = coordinators.filter(
+    (c) =>
+      !term ||
       c.name.toLowerCase().includes(term) ||
-      (c.institutionalCode && c.institutionalCode.toLowerCase().includes(term)) ||
-      (c.email && c.email.toLowerCase().includes(term))
-    );
-  });
+      c.institutionalCode?.toLowerCase().includes(term) ||
+      c.email?.toLowerCase().includes(term),
+  );
 
   const toggleSelect = (id: string) => {
     setTempSelected((prev) =>
@@ -119,31 +219,27 @@ function CoordinatorModal({
   };
 
   const handleSelectAll = () => {
-    const allFilteredIds = filteredCoordinators.map((c) => c.id);
+    const allFilteredIds = filtered.map((c) => c.id);
     const isAllSelected = allFilteredIds.every((id) => tempSelected.includes(id));
-    if (isAllSelected) {
-      setTempSelected((prev) => prev.filter((id) => !allFilteredIds.includes(id)));
-    } else {
-      setTempSelected((prev) => Array.from(new Set([...prev, ...allFilteredIds])));
-    }
+    setTempSelected((prev) =>
+      isAllSelected
+        ? prev.filter((id) => !allFilteredIds.includes(id))
+        : Array.from(new Set([...prev, ...allFilteredIds])),
+    );
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6">
-      {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/45 backdrop-blur-xs transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
-
-      {/* Modal Card */}
       <div
         role="dialog"
         aria-modal="true"
         className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-[#c4c6d2] bg-white shadow-[0_12px_40px_rgba(0,0,0,0.18)]"
       >
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-[#e0e3e6] px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
             <div className="flex size-9 sm:size-10 shrink-0 items-center justify-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
@@ -168,7 +264,6 @@ function CoordinatorModal({
           </button>
         </div>
 
-        {/* Search & Actions Bar */}
         <div className="border-b border-[#e0e3e6] bg-[#f7f9fc] px-4 py-3 sm:px-6">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
             <div className="relative flex-1">
@@ -181,26 +276,25 @@ function CoordinatorModal({
                 className="h-9 w-full rounded-lg border border-[#c4c6d2] bg-white pr-3 pl-9 text-xs placeholder:text-[#747782] focus:border-[#002b6b] focus:outline-none"
               />
             </div>
-            {filteredCoordinators.length > 0 ? (
+            {filtered.length > 0 && (
               <Button
                 type="button"
                 variant="outline"
                 onClick={handleSelectAll}
                 className="h-9 w-full sm:w-auto shrink-0 text-xs font-semibold"
               >
-                {filteredCoordinators.every((c) => tempSelected.includes(c.id))
+                {filtered.every((c) => tempSelected.includes(c.id))
                   ? 'Bỏ chọn tất cả'
                   : 'Chọn tất cả'}
               </Button>
-            ) : null}
+            )}
           </div>
         </div>
 
-        {/* Coordinators List */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-6">
-          {filteredCoordinators.length > 0 ? (
+          {filtered.length > 0 ? (
             <div className="grid gap-2 sm:gap-2.5">
-              {filteredCoordinators.map((coordinator) => {
+              {filtered.map((coordinator) => {
                 const isSelected = tempSelected.includes(coordinator.id);
                 return (
                   <div
@@ -225,23 +319,22 @@ function CoordinatorModal({
                           <span className="text-sm font-bold text-[#191c1e] truncate">
                             {coordinator.name}
                           </span>
-                          {coordinator.institutionalCode ? (
+                          {coordinator.institutionalCode && (
                             <span className="shrink-0 rounded bg-[#e0e3e6] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#434651]">
                               {coordinator.institutionalCode}
                             </span>
-                          ) : null}
+                          )}
                         </div>
                         <p className="mt-0.5 text-xs text-[#747782] truncate">{coordinator.email}</p>
                       </div>
                     </div>
-
-                    {coordinator.assignedPrograms?.length ? (
+                    {Boolean(coordinator.assignedPrograms?.length) && (
                       <div className="hidden shrink-0 text-right sm:block">
                         <span className="rounded-full bg-[#e8edff] px-2 py-0.5 text-[10px] font-medium text-[#002b6b]">
                           {coordinator.assignedPrograms.length} CT đang quản lý
                         </span>
                       </div>
-                    ) : null}
+                    )}
                   </div>
                 );
               })}
@@ -261,11 +354,9 @@ function CoordinatorModal({
           )}
         </div>
 
-        {/* Footer */}
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-[#e0e3e6] px-4 py-3.5 sm:px-6 sm:py-4">
           <p className="text-xs font-semibold text-[#434651] text-center sm:text-left">
-            Đã chọn: <span className="font-bold text-[#002b6b]">{tempSelected.length}</span> người
-            phụ trách
+            Đã chọn: <span className="font-bold text-[#002b6b]">{tempSelected.length}</span> người phụ trách
           </p>
           <div className="flex gap-2 w-full sm:w-auto">
             <Button type="button" variant="outline" onClick={onClose} className="h-9 flex-1 sm:flex-none px-3 text-xs">
@@ -291,7 +382,7 @@ function CoordinatorModal({
 export function ProgramCreateView() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { user, isSystemAdmin, canCreate } = useRbac();
+  const { user, canCreate } = useRbac();
   const canCreateProgram = canCreate('PROGRAM');
 
   const optionsQuery = useQuery({
@@ -364,7 +455,7 @@ export function ProgramCreateView() {
 
   const effectiveFacultyCode = useMemo(() => {
     if (facultyCode) return facultyCode;
-    if (!options?.faculties || options.faculties.length === 0) return '';
+    if (!options?.faculties?.length) return '';
 
     if (isSystemAdministrator) {
       const fit = options.faculties.find(
@@ -391,9 +482,7 @@ export function ProgramCreateView() {
   const availableMajors = useMemo<MajorOption[]>(() => {
     if (!options?.majors) return [];
     if (!effectiveFacultyCode) return options.majors;
-    return options.majors.filter(
-      (major: MajorOption) => major.facultyCode === effectiveFacultyCode,
-    );
+    return options.majors.filter((major) => major.facultyCode === effectiveFacultyCode);
   }, [options?.majors, effectiveFacultyCode]);
 
   const availableCoordinators = useMemo(() => {
@@ -414,28 +503,27 @@ export function ProgramCreateView() {
     [availableCoordinators, assignedCoordinatorIds],
   );
 
-  // Auto-generate code formatted as: KHOA_NGANH_K[entryCohortNumber] e.g. FIT_SE_K18
+  // Auto-generate program code e.g. FIT_SE_K18
   useEffect(() => {
     if (!isCodeCustomized) {
-      if (effectiveFacultyCode && majorCode && entryCohortNumber) {
-        setCode(`${effectiveFacultyCode}_${majorCode}_K${entryCohortNumber}`);
-      } else {
-        setCode('');
-      }
+      setCode(
+        effectiveFacultyCode && majorCode && entryCohortNumber
+          ? `${effectiveFacultyCode}_${majorCode}_K${entryCohortNumber}`
+          : '',
+      );
     }
   }, [effectiveFacultyCode, majorCode, entryCohortNumber, isCodeCustomized]);
 
+  const scoringRuleSetVersions = options?.scoringRuleSetVersions;
   const applicableVersions = useMemo(() => {
-    if (!options?.scoringRuleSetVersions) return [];
-    if (!effectiveFacultyCode) return options.scoringRuleSetVersions;
+    if (!scoringRuleSetVersions) return [];
+    if (!effectiveFacultyCode) return scoringRuleSetVersions;
 
     const facultyNameLower = selectedFaculty?.name.toLowerCase();
     const facultyCodeLower = effectiveFacultyCode.toLowerCase();
 
-    return options.scoringRuleSetVersions.filter((version) => {
-      if (version.isSystemTemplate || version.publicationScope === 'SCHOOL_WIDE') {
-        return true;
-      }
+    return scoringRuleSetVersions.filter((version) => {
+      if (version.isSystemTemplate || version.publicationScope === 'SCHOOL_WIDE') return true;
 
       if (version.managingDepartment) {
         const deptLower = version.managingDepartment.toLowerCase();
@@ -444,32 +532,25 @@ export function ProgramCreateView() {
           (facultyNameLower &&
             (deptLower.includes(facultyNameLower) || facultyNameLower.includes(deptLower)))
         ) {
-          if (version.publicationScope === 'SECTOR' && version.majorCode) {
-            return !majorCode || version.majorCode === majorCode;
-          }
-          return true;
+          return version.publicationScope === 'SECTOR' && version.majorCode
+            ? !majorCode || version.majorCode === majorCode
+            : true;
         }
         return false;
       }
 
-      if (version.majorCode) {
-        return !majorCode || version.majorCode === majorCode;
-      }
-
-      return true;
+      return !version.majorCode || !majorCode || version.majorCode === majorCode;
     });
-  }, [options?.scoringRuleSetVersions, effectiveFacultyCode, selectedFaculty?.name, majorCode]);
+  }, [scoringRuleSetVersions, effectiveFacultyCode, selectedFaculty?.name, majorCode]);
 
   const admissionVersions = useMemo(
     () => applicableVersions.filter((v) => getEffectiveTemplateKind(v) === 'ADMISSION'),
     [applicableVersions],
   );
-
   const promotionVersions = useMemo(
     () => applicableVersions.filter((v) => getEffectiveTemplateKind(v) === 'PROMOTION'),
     [applicableVersions],
   );
-
   const completionVersions = useMemo(
     () => applicableVersions.filter((v) => getEffectiveTemplateKind(v) === 'COMPLETION'),
     [applicableVersions],
@@ -480,111 +561,71 @@ export function ProgramCreateView() {
     [options?.scoringRuleSetVersions, versionIds],
   );
 
-  if (optionsQuery.isPending) {
-    return (
-      <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-12 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
-        <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
-          <FormSkeleton />
-        </div>
-      </main>
-    );
-  }
-
-  if (!options) {
-    return (
-      <main className="min-h-dvh bg-[#f7f9fc] pb-12 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
-        <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
-          <p className="p-6 text-sm text-[#ba1a1a]">{getApiErrorMessage(optionsQuery.error)}</p>
-        </div>
-      </main>
-    );
-  }
+  const selectedMajorName = options?.majors.find((m) => m.code === majorCode)?.name || majorCode || '';
+  const numClasses = Number(targetClasses) || 0;
+  const avgStudentsPerClass = Number(targetStudentsPerClass) || 0;
+  const numStudents = numClasses * avgStudentsPerClass;
 
   const toggleVersion = (id: string) =>
-    setVersionIds((current) =>
-      current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
+    setVersionIds((curr) =>
+      curr.includes(id) ? curr.filter((v) => v !== id) : [...curr, id],
     );
 
-  const removeCoordinator = (id: string) => {
-    setAssignedCoordinatorIds((prev) => prev.filter((item) => item !== id));
+  const resetToAutoCode = () => {
+    setIsCodeCustomized(false);
+    setCode(
+      effectiveFacultyCode && majorCode && entryCohortNumber
+        ? `${effectiveFacultyCode}_${majorCode}_K${entryCohortNumber}`
+        : '',
+    );
+    if (fieldErrors.code) setFieldErrors((prev) => ({ ...prev, code: false }));
   };
 
-  function resetToAutoCode() {
-    setIsCodeCustomized(false);
-    if (effectiveFacultyCode && majorCode && entryCohortNumber) {
-      setCode(`${effectiveFacultyCode}_${majorCode}_K${entryCohortNumber}`);
-    } else {
-      setCode('');
-    }
-    if (fieldErrors.code) {
-      setFieldErrors((prev) => ({ ...prev, code: false }));
-    }
-  }
-
   function validateStep1(): boolean {
-    const newFieldErrors: typeof fieldErrors = {};
-    let firstErrorMsg: string | null = null;
-    let focusTarget: { focus: () => void } | null = null;
+    const errs: typeof fieldErrors = {};
+    let msg: string | null = null;
+    let focusEl: { focus: () => void } | null = null;
 
     if (!name.trim()) {
-      newFieldErrors.name = true;
-      if (!firstErrorMsg) {
-        firstErrorMsg = 'Vui lòng nhập tên chương trình.';
-        focusTarget = nameInputRef.current;
-      }
-    }
-    if (!effectiveFacultyCode) {
-      newFieldErrors.facultyCode = true;
-      if (!firstErrorMsg) {
-        firstErrorMsg = 'Vui lòng chọn khoa / đơn vị quản lý.';
-        if (!focusTarget) focusTarget = facultySelectRef.current;
-      }
-    }
-    if (!majorCode) {
-      newFieldErrors.majorCode = true;
-      if (!firstErrorMsg) {
-        firstErrorMsg = 'Vui lòng chọn ngành áp dụng.';
-        if (!focusTarget) focusTarget = majorSelectRef.current;
-      }
-    }
-    if (!/^[1-9][0-9]*$/.test(entryCohortNumber)) {
-      newFieldErrors.entryCohortNumber = true;
-      if (!firstErrorMsg) {
-        firstErrorMsg = 'Vui lòng nhập khóa áp dụng hợp lệ.';
-        if (!focusTarget) focusTarget = cohortInputRef.current;
-      }
-    }
-    const normalizedCode = code.trim().toUpperCase();
-    if (!normalizedCode) {
-      newFieldErrors.code = true;
-      if (!firstErrorMsg) {
-        firstErrorMsg = 'Vui lòng nhập mã chương trình.';
-        if (!focusTarget) focusTarget = codeInputRef.current;
-      }
-    } else if (options?.existingCodes?.some((c) => c.toUpperCase() === normalizedCode)) {
-      newFieldErrors.code = true;
-      if (!firstErrorMsg) {
-        firstErrorMsg = `Mã chương trình "${normalizedCode}" đã tồn tại trên hệ thống.`;
-        if (!focusTarget) focusTarget = codeInputRef.current;
+      errs.name = true;
+      msg = 'Vui lòng nhập tên chương trình.';
+      focusEl = nameInputRef.current;
+    } else if (!effectiveFacultyCode) {
+      errs.facultyCode = true;
+      msg = 'Vui lòng chọn khoa / đơn vị quản lý.';
+      focusEl = facultySelectRef.current;
+    } else if (!majorCode) {
+      errs.majorCode = true;
+      msg = 'Vui lòng chọn ngành áp dụng.';
+      focusEl = majorSelectRef.current;
+    } else if (!/^[1-9][0-9]*$/.test(entryCohortNumber)) {
+      errs.entryCohortNumber = true;
+      msg = 'Vui lòng nhập khóa áp dụng hợp lệ.';
+      focusEl = cohortInputRef.current;
+    } else {
+      const normalizedCode = code.trim().toUpperCase();
+      if (!normalizedCode) {
+        errs.code = true;
+        msg = 'Vui lòng nhập mã chương trình.';
+        focusEl = codeInputRef.current;
+      } else if (options?.existingCodes?.some((c) => c.toUpperCase() === normalizedCode)) {
+        errs.code = true;
+        msg = `Mã chương trình "${normalizedCode}" đã tồn tại trên hệ thống.`;
+        focusEl = codeInputRef.current;
       }
     }
 
-
-    setFieldErrors(newFieldErrors);
-    setError(firstErrorMsg);
-
-    if (focusTarget) {
-      setTimeout(() => focusTarget?.focus(), 0);
-    }
-
-    return !firstErrorMsg;
+    setFieldErrors(errs);
+    setError(msg);
+    if (focusEl) setTimeout(() => focusEl?.focus(), 0);
+    return !msg;
   }
 
   function validateStep2(): boolean {
-    const hasAdmissionCriteria = versionIds.some((id) =>
-      admissionVersions.some((version) => version.id === id),
+    const hasAdmission = versionIds.some((id) =>
+      admissionVersions.some((v) => v.id === id),
     );
-    if (!hasAdmissionCriteria) {
+    if (!hasAdmission) {
       setError('Vui lòng chọn ít nhất một bộ tiêu chí xét tuyển (bắt buộc).');
       return false;
     }
@@ -592,23 +633,18 @@ export function ProgramCreateView() {
     return true;
   }
 
-  function handleNextStep1() {
-    if (validateStep1()) {
-      setError(null);
-      setCurrentStep(2);
+  function handleGoToStep(step: 1 | 2 | 3 | 4) {
+    if (step === currentStep) return;
+    if (step > currentStep) {
+      if (currentStep === 1 && !validateStep1()) return;
+      if (currentStep === 2 && !validateStep2()) return;
+      if (currentStep === 1 && step >= 3 && !validateStep2()) {
+        setCurrentStep(2);
+        return;
+      }
     }
-  }
-
-  function handleNextStep2() {
-    if (validateStep2()) {
-      setError(null);
-      setCurrentStep(3);
-    }
-  }
-
-  function handleNextStep3() {
     setError(null);
-    setCurrentStep(4);
+    setCurrentStep(step);
   }
 
   async function handleFinalSubmit() {
@@ -622,10 +658,9 @@ export function ProgramCreateView() {
       return;
     }
 
-    const finalCode = code.trim().toUpperCase();
     try {
       await mutation.mutateAsync({
-        code: finalCode,
+        code: code.trim().toUpperCase(),
         entryCohortCode: `K${entryCohortNumber}`,
         description: description.trim(),
         majorCode,
@@ -647,7 +682,7 @@ export function ProgramCreateView() {
     );
   }
 
-  if (optionsQuery.isPending || !options) {
+  if (optionsQuery.isPending) {
     return (
       <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-12 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
         <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
@@ -657,249 +692,126 @@ export function ProgramCreateView() {
     );
   }
 
-  const selectedMajorName =
-    options?.majors.find((m) => m.code === majorCode)?.name ?? (majorCode || '');
+  if (!options) {
+    return (
+      <main className="min-h-dvh bg-[#f7f9fc] pb-12 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+        <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
+          <p className="p-6 text-sm text-[#ba1a1a]">{getApiErrorMessage(optionsQuery.error)}</p>
+        </div>
+      </main>
+    );
+  }
 
-  const numClasses = Number(targetClasses) || 0;
-  const avgStudentsPerClass = Number(targetStudentsPerClass) || 0;
-  const numStudents = numClasses * avgStudentsPerClass;
+  let majorSelectPlaceholder = 'Chọn ngành';
+  if (!effectiveFacultyCode) {
+    majorSelectPlaceholder = 'Vui lòng chọn khoa / đơn vị trước';
+  } else if (availableMajors.length === 0) {
+    majorSelectPlaceholder = 'Không có ngành thuộc khoa này';
+  }
+
+  const criteriaCategories = [
+    {
+      title: '1. TIÊU CHÍ XÉT TUYỂN',
+      badge: 'Bắt buộc',
+      badgeClass: 'bg-[#ba1a1a]/10 text-[#ba1a1a]',
+      versions: admissionVersions,
+      emptyMessage: `Chưa có bộ tiêu chí xét tuyển nào khả dụng cho ${selectedFaculty?.name || 'khoa này'}.`,
+      emptySubtext: 'Vui lòng tạo và công bố bộ tiêu chí xét tuyển trước khi tạo chương trình.',
+      showCreateButton: true,
+    },
+    {
+      title: '2. TIÊU CHÍ XÉT HỌC TIẾP',
+      badge: 'Có thể bổ sung sau',
+      badgeClass: 'bg-[#747782]/10 text-[#434651]',
+      versions: promotionVersions,
+      emptyMessage: 'Chưa có bộ tiêu chí xét học tiếp (có thể gắn sau khi tạo chương trình).',
+      emptySubtext: null,
+      showCreateButton: false,
+    },
+    {
+      title: '3. TIÊU CHÍ HOÀN THÀNH CHƯƠNG TRÌNH',
+      badge: 'Có thể bổ sung sau',
+      badgeClass: 'bg-[#747782]/10 text-[#434651]',
+      versions: completionVersions,
+      emptyMessage: 'Chưa có bộ tiêu chí hoàn thành chương trình (có thể gắn sau khi tạo chương trình).',
+      emptySubtext: null,
+      showCreateButton: false,
+    },
+  ];
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-12 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
       <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
-              Tạo chương trình
-            </h1>
-          </div>
+          <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
+            Tạo chương trình
+          </h1>
           <Button
             nativeButton={false}
             render={<Link href="/dashboard/programs" />}
             variant="outline"
-            className="h-10 border-[#002b6b]/35 bg-white text-[#002b6b] shadow-xs transition-all hover:border-[#002b6b]/60 hover:bg-[#002b6b]/5 hover:text-[#002b6b]"
+            className="h-10 border-[#002b6b]/35 bg-white text-[#002b6b] shadow-xs hover:bg-[#002b6b]/5"
           >
-            <ArrowLeft
-              aria-hidden="true"
-              className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1"
-            />
+            <ArrowLeft className="mr-2 size-4" />
             Quay lại danh sách
           </Button>
         </div>
 
-        {/* Circular Dot Stepper Bar (4 Steps) */}
+        {/* Stepper Bar */}
         <nav
           aria-label="Các bước tạo chương trình"
           className="mt-6 rounded-xl border border-[#c4c6d2]/60 bg-white p-3 sm:p-4 md:p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] overflow-x-auto no-scrollbar"
         >
           <ol className="flex min-w-max sm:min-w-0 items-center justify-between sm:justify-center gap-1 sm:gap-3 md:gap-6">
-            {/* Step 1 */}
-            <li className="flex shrink-0 items-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setError(null);
-                  setCurrentStep(1);
-                }}
-                className="group flex items-center gap-1.5 sm:gap-2 rounded-lg text-left transition-opacity hover:opacity-90 focus:outline-none cursor-pointer"
-              >
-                <div
-                  className={`flex size-7.5 sm:size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all sm:text-sm ${
-                    currentStep > 1
-                      ? 'bg-[#002b6b] text-white shadow-xs'
-                      : currentStep === 1
-                        ? 'bg-[#002b6b] text-white shadow-md ring-4 ring-[#d9e2ff]'
-                        : 'border-2 border-[#c4c6d2] bg-white text-[#747782]'
-                  }`}
+            {STEPS.map(({ id, title }, idx) => (
+              <li key={id} className="flex shrink-0 items-center">
+                {idx > 0 && (
+                  <ArrowRight
+                    className={`mr-2 sm:mr-4 size-3 sm:size-4 ${
+                      currentStep > id - 1 ? 'text-[#002b6b]' : 'text-[#c4c6d2]'
+                    }`}
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleGoToStep(id)}
+                  className="group flex cursor-pointer items-center gap-1.5 rounded-lg text-left focus:outline-none sm:gap-2"
                 >
-                  {currentStep > 1 ? <Check className="size-3.5 sm:size-4" /> : '1'}
-                </div>
-                <div className="min-w-0">
-                  <p
-                    className={`text-[10px] font-bold tracking-wider uppercase sm:text-xs ${
-                      currentStep === 1 ? 'text-[#002b6b]' : 'text-[#747782]'
-                    }`}
+                  <div
+                    className={`flex size-7.5 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all sm:size-9 sm:text-sm ${getStepCircleClass(
+                      currentStep,
+                      id,
+                    )}`}
                   >
-                    Bước 1
-                  </p>
-                  <p
-                    className={`hidden md:block text-xs font-semibold sm:text-sm truncate ${
-                      currentStep === 1 ? 'text-[#191c1e]' : 'text-[#434651]'
-                    }`}
-                  >
-                    Thông tin cơ bản
-                  </p>
-                </div>
-              </button>
-            </li>
-
-            {/* Connecting Arrow 1 */}
-            <li aria-hidden="true" className="flex shrink-0 items-center text-[#c4c6d2] px-0.5 sm:px-1">
-              <ArrowRight
-                className={`size-3 transition-colors sm:size-4 ${
-                  currentStep > 1 ? 'text-[#002b6b]' : 'text-[#c4c6d2]'
-                }`}
-              />
-            </li>
-
-            {/* Step 2 */}
-            <li className="flex shrink-0 items-center">
-              <button
-                type="button"
-                onClick={() => {
-                  if (currentStep === 1) {
-                    handleNextStep1();
-                  } else {
-                    setError(null);
-                    setCurrentStep(2);
-                  }
-                }}
-                className="group flex items-center gap-1.5 sm:gap-2 rounded-lg text-left transition-opacity hover:opacity-90 focus:outline-none cursor-pointer"
-              >
-                <div
-                  className={`flex size-7.5 sm:size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all sm:text-sm ${
-                    currentStep > 2
-                      ? 'bg-[#002b6b] text-white shadow-xs'
-                      : currentStep === 2
-                        ? 'bg-[#002b6b] text-white shadow-md ring-4 ring-[#d9e2ff]'
-                        : 'border-2 border-[#c4c6d2] bg-white text-[#747782]'
-                  }`}
-                >
-                  {currentStep > 2 ? <Check className="size-3.5 sm:size-4" /> : '2'}
-                </div>
-                <div className="min-w-0">
-                  <p
-                    className={`text-[10px] font-bold tracking-wider uppercase sm:text-xs ${
-                      currentStep === 2 ? 'text-[#002b6b]' : 'text-[#747782]'
-                    }`}
-                  >
-                    Bước 2
-                  </p>
-                  <p
-                    className={`hidden md:block text-xs font-semibold sm:text-sm truncate ${
-                      currentStep === 2 ? 'text-[#191c1e]' : 'text-[#747782]'
-                    }`}
-                  >
-                    Lựa chọn tiêu chí
-                  </p>
-                </div>
-              </button>
-            </li>
-
-            {/* Connecting Arrow 2 */}
-            <li aria-hidden="true" className="flex shrink-0 items-center text-[#c4c6d2] px-0.5 sm:px-1">
-              <ArrowRight
-                className={`size-3 transition-colors sm:size-4 ${
-                  currentStep > 2 ? 'text-[#002b6b]' : 'text-[#c4c6d2]'
-                }`}
-              />
-            </li>
-
-            {/* Step 3 */}
-            <li className="flex shrink-0 items-center">
-              <button
-                type="button"
-                onClick={() => {
-                  if (currentStep === 1) {
-                    if (validateStep1()) setCurrentStep(2);
-                  } else if (currentStep === 2) {
-                    handleNextStep2();
-                  } else {
-                    setError(null);
-                    setCurrentStep(3);
-                  }
-                }}
-                className="group flex items-center gap-1.5 sm:gap-2 rounded-lg text-left transition-opacity hover:opacity-90 focus:outline-none cursor-pointer"
-              >
-                <div
-                  className={`flex size-7.5 sm:size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all sm:text-sm ${
-                    currentStep > 3
-                      ? 'bg-[#002b6b] text-white shadow-xs'
-                      : currentStep === 3
-                        ? 'bg-[#002b6b] text-white shadow-md ring-4 ring-[#d9e2ff]'
-                        : 'border-2 border-[#c4c6d2] bg-white text-[#747782]'
-                  }`}
-                >
-                  {currentStep > 3 ? <Check className="size-3.5 sm:size-4" /> : '3'}
-                </div>
-                <div className="min-w-0">
-                  <p
-                    className={`text-[10px] font-bold tracking-wider uppercase sm:text-xs ${
-                      currentStep === 3 ? 'text-[#002b6b]' : 'text-[#747782]'
-                    }`}
-                  >
-                    Bước 3
-                  </p>
-                  <p
-                    className={`hidden md:block text-xs font-semibold sm:text-sm truncate ${
-                      currentStep === 3 ? 'text-[#191c1e]' : 'text-[#747782]'
-                    }`}
-                  >
-                    Quy mô & Phân công
-                  </p>
-                </div>
-              </button>
-            </li>
-
-            {/* Connecting Arrow 3 */}
-            <li aria-hidden="true" className="flex shrink-0 items-center text-[#c4c6d2] px-0.5 sm:px-1">
-              <ArrowRight
-                className={`size-3 transition-colors sm:size-4 ${
-                  currentStep > 3 ? 'text-[#002b6b]' : 'text-[#c4c6d2]'
-                }`}
-              />
-            </li>
-
-            {/* Step 4: Xác nhận thông tin */}
-            <li className="flex shrink-0 items-center">
-              <button
-                type="button"
-                onClick={() => {
-                  if (currentStep === 1) {
-                    if (validateStep1()) setCurrentStep(2);
-                  } else if (currentStep === 2) {
-                    if (validateStep2()) setCurrentStep(3);
-                  } else if (currentStep === 3) {
-                    handleNextStep3();
-                  }
-                }}
-                className="group flex items-center gap-1.5 sm:gap-2 rounded-lg text-left transition-opacity hover:opacity-90 focus:outline-none cursor-pointer"
-              >
-                <div
-                  className={`flex size-7.5 sm:size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all sm:text-sm ${
-                    currentStep === 4
-                      ? 'bg-[#002b6b] text-white shadow-md ring-4 ring-[#d9e2ff]'
-                      : 'border-2 border-[#c4c6d2] bg-white text-[#747782]'
-                  }`}
-                >
-                  4
-                </div>
-                <div className="min-w-0">
-                  <p
-                    className={`text-[10px] font-bold tracking-wider uppercase sm:text-xs ${
-                      currentStep === 4 ? 'text-[#002b6b]' : 'text-[#747782]'
-                    }`}
-                  >
-                    Bước 4
-                  </p>
-                  <p
-                    className={`hidden md:block text-xs font-semibold sm:text-sm truncate ${
-                      currentStep === 4 ? 'text-[#191c1e]' : 'text-[#747782]'
-                    }`}
-                  >
-                    Xác nhận thông tin
-                  </p>
-                </div>
-              </button>
-            </li>
+                    {currentStep > id ? <Check className="size-3.5 sm:size-4" /> : id}
+                  </div>
+                  <div className="min-w-0">
+                    <p
+                      className={`text-[10px] font-bold tracking-wider uppercase sm:text-xs ${
+                        currentStep === id ? 'text-[#002b6b]' : 'text-[#747782]'
+                      }`}
+                    >
+                      Bước {id}
+                    </p>
+                    <p
+                      className={`hidden truncate text-xs font-semibold sm:text-sm md:block ${
+                        currentStep === id ? 'text-[#191c1e]' : 'text-[#434651]'
+                      }`}
+                    >
+                      {title}
+                    </p>
+                  </div>
+                </button>
+              </li>
+            ))}
           </ol>
         </nav>
 
-        {/* Dynamic Display: Split View (Steps 1, 2, 3) OR Centered Review View (Step 4) */}
+        {/* Form or Review Card */}
         {currentStep <= 3 ? (
           <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-            {/* Left Column: Form Configuration */}
+            {/* Form Column */}
             <form
               onSubmit={(e) => e.preventDefault()}
               className="rounded-xl border border-[#c4c6d2] bg-white p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)] lg:col-span-7"
@@ -917,10 +829,9 @@ export function ProgramCreateView() {
                         required
                         error={fieldErrors.name}
                         value={name}
-                        onChange={(event) => {
-                          setName(event.target.value);
-                          if (fieldErrors.name)
-                            setFieldErrors((prev) => ({ ...prev, name: false }));
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: false }));
                         }}
                         placeholder="Ví dụ: Chương trình KSTN Kỹ thuật Phần mềm K18"
                       />
@@ -938,8 +849,9 @@ export function ProgramCreateView() {
                         error={fieldErrors.facultyCode}
                         onChange={(newFaculty) => {
                           setFacultyCode(newFaculty);
-                          if (fieldErrors.facultyCode)
+                          if (fieldErrors.facultyCode) {
                             setFieldErrors((prev) => ({ ...prev, facultyCode: false }));
+                          }
                           if (
                             options &&
                             !options.majors.some(
@@ -962,31 +874,22 @@ export function ProgramCreateView() {
                         required
                         error={fieldErrors.majorCode}
                         value={majorCode}
-                        onChange={(event) => {
-                          setMajorCode(event.target.value);
-                          if (fieldErrors.majorCode)
+                        onChange={(e) => {
+                          setMajorCode(e.target.value);
+                          if (fieldErrors.majorCode) {
                             setFieldErrors((prev) => ({ ...prev, majorCode: false }));
+                          }
                         }}
                         disabled={!effectiveFacultyCode || availableMajors.length === 0}
                       >
-                        {!effectiveFacultyCode ? (
-                          <option value="" disabled>
-                            Vui lòng chọn khoa / đơn vị trước
+                        <option value="" disabled={!effectiveFacultyCode || availableMajors.length === 0}>
+                          {majorSelectPlaceholder}
+                        </option>
+                        {availableMajors.map((major) => (
+                          <option key={major.code} value={major.code}>
+                            {major.name} ({major.code})
                           </option>
-                        ) : availableMajors.length === 0 ? (
-                          <option value="" disabled>
-                            Không có ngành thuộc khoa này
-                          </option>
-                        ) : (
-                          <>
-                            <option value="">Chọn ngành</option>
-                            {availableMajors.map((major) => (
-                              <option key={major.code} value={major.code}>
-                                {major.name} ({major.code})
-                              </option>
-                            ))}
-                          </>
-                        )}
+                        ))}
                       </Select>
                     </FormField>
 
@@ -999,10 +902,11 @@ export function ProgramCreateView() {
                           type="number"
                           min="1"
                           value={entryCohortNumber}
-                          onChange={(event) => {
-                            setEntryCohortNumber(event.target.value);
-                            if (fieldErrors.entryCohortNumber)
+                          onChange={(e) => {
+                            setEntryCohortNumber(e.target.value);
+                            if (fieldErrors.entryCohortNumber) {
                               setFieldErrors((prev) => ({ ...prev, entryCohortNumber: false }));
+                            }
                           }}
                           placeholder="18"
                           aria-label="Số khóa áp dụng"
@@ -1017,16 +921,15 @@ export function ProgramCreateView() {
                           required
                           error={fieldErrors.code}
                           value={code}
-                          onChange={(event) => {
-                            setCode(event.target.value.toUpperCase().replace(/\s+/g, '_'));
+                          onChange={(e) => {
+                            setCode(e.target.value.toUpperCase().replace(/\s+/g, '_'));
                             setIsCodeCustomized(true);
-                            if (fieldErrors.code)
-                              setFieldErrors((prev) => ({ ...prev, code: false }));
+                            if (fieldErrors.code) setFieldErrors((prev) => ({ ...prev, code: false }));
                           }}
                           placeholder="Tự sinh sau khi chọn khoa và ngành"
                           className={isCodeCustomized ? 'pr-8' : ''}
                         />
-                        {isCodeCustomized ? (
+                        {isCodeCustomized && (
                           <button
                             type="button"
                             onClick={resetToAutoCode}
@@ -1035,7 +938,7 @@ export function ProgramCreateView() {
                           >
                             <RefreshCw className="size-3.5" />
                           </button>
-                        ) : null}
+                        )}
                       </div>
                     </FormField>
 
@@ -1043,42 +946,21 @@ export function ProgramCreateView() {
                       <Textarea
                         rows={3}
                         value={description}
-                        onChange={(event) => setDescription(event.target.value)}
+                        onChange={(e) => setDescription(e.target.value)}
                         placeholder="Mô tả mục tiêu đào tạo, đối tượng tuyển sinh và các yêu cầu cơ bản..."
                       />
                     </FormField>
-
-
                   </div>
 
-                  {error ? (
-                    <p role="alert" className="mt-4 text-sm text-[#ba1a1a]">
-                      {error}
-                    </p>
-                  ) : null}
-
-                  <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      nativeButton={false}
-                      render={<Link href="/dashboard/programs" />}
-                      className="h-10"
-                    >
-                      Hủy
-                    </Button>
-                    <Button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        handleNextStep1();
-                      }}
-                      className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
-                    >
-                      Tiếp tục
-                      <ArrowRight aria-hidden="true" className="ml-2 size-4" />
-                    </Button>
-                  </div>
+                  <StepActions
+                    onNext={() => {
+                      if (validateStep1()) {
+                        setError(null);
+                        setCurrentStep(2);
+                      }
+                    }}
+                    error={error}
+                  />
                 </div>
               ) : currentStep === 2 ? (
                 <div>
@@ -1087,199 +969,84 @@ export function ProgramCreateView() {
                   </div>
 
                   <div className="mt-6 space-y-6">
-                    {/* Category 1: Tiêu chí xét tuyển (Bắt buộc) */}
-                    <div>
-                      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[12px] font-semibold tracking-[0.04em] text-[#191c1e] uppercase">
-                            1. TIÊU CHÍ XÉT TUYỂN
-                          </span>
-                          <span className="rounded-md bg-[#ba1a1a]/10 px-2 py-0.5 text-[11px] font-semibold text-[#ba1a1a]">
-                            Bắt buộc
-                          </span>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          nativeButton={false}
-                          render={<Link href="/dashboard/evaluation-criteria" />}
-                          className="h-8 border-[#002b6b]/30 bg-white text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
-                        >
-                          <Plus aria-hidden="true" className="mr-1.5 size-3.5" />
-                          Tạo bộ tiêu chí
-                        </Button>
-                      </div>
-
-                      {admissionVersions.length ? (
-                        <div className="grid gap-3">
-                          {admissionVersions.map((version) => (
-                            <SelectionCard
-                              key={version.id}
-                              type="checkbox"
-                              checked={versionIds.includes(version.id)}
-                              onCheckedChange={() => toggleVersion(version.id)}
-                              title={version.name}
-                              description={`Phiên bản ${version.versionNumber} · ${version.criterionCount} tiêu chí${
-                                version.isSystemTemplate
-                                  ? ' · Mẫu hệ thống'
-                                  : version.managingDepartment
-                                    ? ` · ${version.managingDepartment}`
-                                    : ''
-                              }`}
-                            />
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="rounded-xl border border-dashed border-[#c4c6d2] bg-[#f7f9fc] p-6 text-center">
-                          <p className="text-sm font-medium text-[#191c1e]">
-                            Chưa có bộ tiêu chí xét tuyển nào khả dụng cho {selectedFaculty?.name ?? 'khoa này'}.
-                          </p>
-                          <p className="mt-1 text-xs text-[#747782]">
-                            Vui lòng tạo và công bố bộ tiêu chí xét tuyển trước khi tạo chương trình.
-                          </p>
+                    {criteriaCategories.map((cat, idx) => (
+                      <div key={cat.title} className={idx > 0 ? 'border-t border-[#e0e3e6] pt-5' : ''}>
+                        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[12px] font-semibold tracking-[0.04em] text-[#191c1e] uppercase">
+                              {cat.title}
+                            </span>
+                            <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${cat.badgeClass}`}>
+                              {cat.badge}
+                            </span>
+                          </div>
                           <Button
                             type="button"
+                            variant="outline"
                             nativeButton={false}
-                            render={<Link href="/dashboard/evaluation-criteria" />}
-                            className="mt-3 inline-flex h-8 items-center bg-[#002b6b] px-3.5 text-xs font-semibold text-white hover:bg-[#1a428a]"
+                            render={<Link href="/dashboard/scoring" />}
+                            className="h-8 border-[#002b6b]/30 bg-white text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
                           >
-                            <Plus aria-hidden="true" className="mr-1.5 size-3.5" />
-                            Tạo bộ tiêu chí ngay
+                            <Plus className="mr-1.5 size-3.5" />
+                            Tạo bộ tiêu chí
                           </Button>
                         </div>
-                      )}
-                    </div>
 
-                    {/* Category 2: Tiêu chí xét học tiếp (Tùy chọn) */}
-                    <div className="border-t border-[#e0e3e6] pt-5">
-                      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[12px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
-                            2. TIÊU CHÍ XÉT HỌC TIẾP
-                          </span>
-                          <span className="rounded-md bg-[#747782]/10 px-2 py-0.5 text-[11px] font-medium text-[#434651]">
-                            Có thể bổ sung sau
-                          </span>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          nativeButton={false}
-                          render={<Link href="/dashboard/evaluation-criteria" />}
-                          className="h-8 border-[#002b6b]/30 bg-white text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
-                        >
-                          <Plus aria-hidden="true" className="mr-1.5 size-3.5" />
-                          Tạo bộ tiêu chí
-                        </Button>
+                        {cat.versions.length ? (
+                          <div className="grid gap-3">
+                            {cat.versions.map((version) => (
+                              <SelectionCard
+                                key={version.id}
+                                type="checkbox"
+                                checked={versionIds.includes(version.id)}
+                                onCheckedChange={() => toggleVersion(version.id)}
+                                title={version.name}
+                                description={`Phiên bản ${version.versionNumber} · ${version.criterionCount} tiêu chí${
+                                  version.isSystemTemplate
+                                    ? ' · Mẫu hệ thống'
+                                    : version.managingDepartment
+                                      ? ` · ${version.managingDepartment}`
+                                      : ''
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="rounded-xl border border-dashed border-[#c4c6d2] bg-[#f7f9fc] p-5 text-center">
+                            <p className="text-sm font-medium text-[#191c1e]">{cat.emptyMessage}</p>
+                            {cat.emptySubtext && (
+                              <p className="mt-1 text-xs text-[#747782]">{cat.emptySubtext}</p>
+                            )}
+                            {cat.showCreateButton && (
+                              <Button
+                                type="button"
+                                nativeButton={false}
+                                render={<Link href="/dashboard/scoring" />}
+                                className="mt-3 inline-flex h-8 items-center bg-[#002b6b] px-3.5 text-xs font-semibold text-white hover:bg-[#1a428a]"
+                              >
+                                <Plus className="mr-1.5 size-3.5" />
+                                Tạo bộ tiêu chí ngay
+                              </Button>
+                            )}
+                          </div>
+                        )}
                       </div>
-
-                      {promotionVersions.length ? (
-                        <div className="grid gap-3">
-                          {promotionVersions.map((version) => (
-                            <SelectionCard
-                              key={version.id}
-                              type="checkbox"
-                              checked={versionIds.includes(version.id)}
-                              onCheckedChange={() => toggleVersion(version.id)}
-                              title={version.name}
-                              description={`Phiên bản ${version.versionNumber} · ${version.criterionCount} tiêu chí${
-                                version.isSystemTemplate
-                                  ? ' · Mẫu hệ thống'
-                                  : version.managingDepartment
-                                    ? ` · ${version.managingDepartment}`
-                                    : ''
-                              }`}
-                            />
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="rounded-lg border border-dashed border-[#c4c6d2] bg-[#f7f9fc] p-4 text-center text-xs text-[#747782]">
-                          Chưa có bộ tiêu chí xét học tiếp (có thể gắn sau khi tạo chương trình).
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Category 3: Tiêu chí hoàn thành (Tùy chọn) */}
-                    <div className="border-t border-[#e0e3e6] pt-5">
-                      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[12px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
-                            3. TIÊU CHÍ HOÀN THÀNH CHƯƠNG TRÌNH
-                          </span>
-                          <span className="rounded-md bg-[#747782]/10 px-2 py-0.5 text-[11px] font-medium text-[#434651]">
-                            Có thể bổ sung sau
-                          </span>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          nativeButton={false}
-                          render={<Link href="/dashboard/evaluation-criteria" />}
-                          className="h-8 border-[#002b6b]/30 bg-white text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
-                        >
-                          <Plus aria-hidden="true" className="mr-1.5 size-3.5" />
-                          Tạo bộ tiêu chí
-                        </Button>
-                      </div>
-
-                      {completionVersions.length ? (
-                        <div className="grid gap-3">
-                          {completionVersions.map((version) => (
-                            <SelectionCard
-                              key={version.id}
-                              type="checkbox"
-                              checked={versionIds.includes(version.id)}
-                              onCheckedChange={() => toggleVersion(version.id)}
-                              title={version.name}
-                              description={`Phiên bản ${version.versionNumber} · ${version.criterionCount} tiêu chí${
-                                version.isSystemTemplate
-                                  ? ' · Mẫu hệ thống'
-                                  : version.managingDepartment
-                                    ? ` · ${version.managingDepartment}`
-                                    : ''
-                              }`}
-                            />
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="rounded-lg border border-dashed border-[#c4c6d2] bg-[#f7f9fc] p-4 text-center text-xs text-[#747782]">
-                          Chưa có bộ tiêu chí hoàn thành chương trình (có thể gắn sau khi tạo chương trình).
-                        </div>
-                      )}
-                    </div>
+                    ))}
                   </div>
 
-                  {error ? (
-                    <p role="alert" className="mt-4 text-sm text-[#ba1a1a]">
-                      {error}
-                    </p>
-                  ) : null}
-
-                  <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => {
+                  <StepActions
+                    onBack={() => {
+                      setError(null);
+                      setCurrentStep(1);
+                    }}
+                    onNext={() => {
+                      if (validateStep2()) {
                         setError(null);
-                        setCurrentStep(1);
-                      }}
-                      className="h-10"
-                    >
-                      <ArrowLeft aria-hidden="true" className="mr-2 size-4" />
-                      Quay lại
-                    </Button>
-                    <Button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        handleNextStep2();
-                      }}
-                      className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
-                    >
-                      Tiếp tục
-                      <ArrowRight aria-hidden="true" className="ml-2 size-4" />
-                    </Button>
-                  </div>
+                        setCurrentStep(3);
+                      }
+                    }}
+                    error={error}
+                  />
                 </div>
               ) : (
                 <div>
@@ -1288,7 +1055,6 @@ export function ProgramCreateView() {
                   </div>
 
                   <div className="mt-6 space-y-6">
-                    {/* Quota inputs */}
                     <div className="grid gap-4 sm:grid-cols-2">
                       <FormField label="SỐ LỚP HỌC DỰ KIẾN">
                         <Input
@@ -1311,23 +1077,20 @@ export function ProgramCreateView() {
                       </FormField>
                     </div>
 
-                    {/* Class Size Estimation Banner */}
-                    {numStudents > 0 && numClasses > 0 ? (
+                    {numStudents > 0 && numClasses > 0 && (
                       <div className="flex items-center gap-3 rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] p-3.5 text-xs text-[#002b6b]">
                         <Users className="size-4 shrink-0 text-[#395ca5]" />
                         <div>
                           <p className="font-semibold">
-                            Tổng quy mô tuyển sinh:{' '}
-                            <span className="text-sm font-bold">{numStudents}</span> sinh viên
+                            Tổng quy mô tuyển sinh: <span className="text-sm font-bold">{numStudents}</span> sinh viên
                           </p>
                           <p className="mt-0.5 text-[#434651]">
                             Dự kiến chia đều cho {numClasses} lớp học (~{avgStudentsPerClass} sinh viên / lớp).
                           </p>
                         </div>
                       </div>
-                    ) : null}
+                    )}
 
-                    {/* Coordinator Selection Section with Modal */}
                     <div className="border-t border-[#e0e3e6] pt-5">
                       <div className="mb-3 flex items-center justify-between">
                         <div>
@@ -1338,7 +1101,7 @@ export function ProgramCreateView() {
                             Phân công một hoặc nhiều cán bộ phụ trách chương trình (tùy chọn).
                           </p>
                         </div>
-                        {selectedCoordinators.length > 0 ? (
+                        {selectedCoordinators.length > 0 && (
                           <Button
                             type="button"
                             variant="outline"
@@ -1348,33 +1111,36 @@ export function ProgramCreateView() {
                             <UserPlus className="mr-1.5 size-3.5" />
                             Thay đổi danh sách ({selectedCoordinators.length})
                           </Button>
-                        ) : null}
+                        )}
                       </div>
 
                       {selectedCoordinators.length > 0 ? (
-                        <div className="grid gap-2.5">
-                          {selectedCoordinators.map((coordinator) => (
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {selectedCoordinators.map((c) => (
                             <div
-                              key={coordinator.id}
-                              className="flex items-center justify-between rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-3 text-xs"
+                              key={c.id}
+                              className="flex items-center justify-between rounded-lg border border-[#e0e3e6] bg-white p-2.5 text-xs"
                             >
-                              <div className="flex items-center gap-3">
-                                <div className="flex size-8 items-center justify-center rounded-full bg-[#002b6b] font-bold text-white">
-                                  {coordinator.name.charAt(0)}
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#002b6b] text-[11px] font-bold text-white">
+                                  {c.name.charAt(0)}
                                 </div>
-                                <div>
-                                  <p className="font-bold text-[#002b6b]">{coordinator.name}</p>
-                                  <p className="text-[11px] text-[#434651]">
-                                    {coordinator.institutionalCode ? `${coordinator.institutionalCode} · ` : ''}
-                                    {coordinator.email}
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate font-semibold text-[#191c1e]">{c.name}</p>
+                                  <p className="truncate text-[10px] text-[#747782]">
+                                    {c.institutionalCode ? `${c.institutionalCode} · ` : ''}{c.email}
                                   </p>
                                 </div>
                               </div>
                               <button
                                 type="button"
-                                onClick={() => removeCoordinator(coordinator.id)}
+                                onClick={() =>
+                                  setAssignedCoordinatorIds((prev) =>
+                                    prev.filter((id) => id !== c.id),
+                                  )
+                                }
                                 title="Xóa người phụ trách này"
-                                className="rounded-lg p-1.5 text-[#747782] hover:bg-white hover:text-[#ba1a1a]"
+                                className="rounded p-1 text-[#747782] hover:bg-[#f1f3f9] hover:text-[#ba1a1a]"
                               >
                                 <Trash2 className="size-4" />
                               </button>
@@ -1404,49 +1170,27 @@ export function ProgramCreateView() {
                     </div>
                   </div>
 
-                  {error ? (
-                    <p role="alert" className="mt-4 text-sm text-[#ba1a1a]">
-                      {error}
-                    </p>
-                  ) : null}
-
-                  <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={mutation.isPending}
-                      onClick={() => {
-                        setError(null);
-                        setCurrentStep(2);
-                      }}
-                      className="h-10"
-                    >
-                      <ArrowLeft aria-hidden="true" className="mr-2 size-4" />
-                      Quay lại
-                    </Button>
-                    <Button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        handleNextStep3();
-                      }}
-                      className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
-                    >
-                      Tiếp tục
-                      <ArrowRight aria-hidden="true" className="ml-2 size-4" />
-                    </Button>
-                  </div>
+                  <StepActions
+                    onBack={() => {
+                      setError(null);
+                      setCurrentStep(2);
+                    }}
+                    onNext={() => {
+                      setError(null);
+                      setCurrentStep(4);
+                    }}
+                    error={error}
+                  />
                 </div>
               )}
             </form>
 
-            {/* Right Column: Live Overview / Preview Panel */}
+            {/* Live Preview Panel */}
             <aside className="sticky top-24 rounded-xl border border-[#c4c6d2] bg-white p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)] lg:col-span-5">
-              <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-4">
+              <div className="border-b border-[#e0e3e6] pb-4">
                 <h3 className="text-lg font-semibold text-[#191c1e]">Xem trước thông tin</h3>
               </div>
 
-              {/* Program Name & Code Hero */}
               <div className="mt-5 rounded-lg border border-[#e0e3e6] bg-[#f7f9fc] p-4">
                 <p
                   className={`text-base font-bold sm:text-lg ${
@@ -1455,7 +1199,6 @@ export function ProgramCreateView() {
                 >
                   {name.trim() || 'Chưa nhập tên chương trình...'}
                 </p>
-
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                   {[`Mã: ${code.trim() || '—'}`, `Khóa K${entryCohortNumber || '—'}`].map((text) => (
                     <span
@@ -1468,14 +1211,13 @@ export function ProgramCreateView() {
                 </div>
               </div>
 
-              {/* Program Attributes List */}
               <div className="mt-5 space-y-3.5 text-sm">
                 <div className="flex items-start gap-3">
                   <Building2 className="mt-0.5 size-4 shrink-0 text-[#395ca5]" />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium text-[#747782]">Khoa / Đơn vị quản lý</p>
                     <p className="font-semibold text-[#191c1e]">
-                      {selectedFaculty?.name ?? (effectiveFacultyCode || 'Chưa chọn')}
+                      {selectedFaculty?.name || effectiveFacultyCode || 'Chưa chọn'}
                     </p>
                   </div>
                 </div>
@@ -1484,15 +1226,13 @@ export function ProgramCreateView() {
                   <GraduationCap className="mt-0.5 size-4 shrink-0 text-[#395ca5]" />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium text-[#747782]">Ngành đào tạo</p>
-                    <p
-                      className={`font-semibold ${selectedMajorName ? 'text-[#191c1e]' : 'text-[#747782] italic'}`}
-                    >
+                    <p className={`font-semibold ${selectedMajorName ? 'text-[#191c1e]' : 'text-[#747782] italic'}`}>
                       {selectedMajorName || 'Chưa chọn ngành áp dụng'}
                     </p>
                   </div>
                 </div>
 
-                {numStudents > 0 || numClasses > 0 ? (
+                {(numStudents > 0 || numClasses > 0) && (
                   <div className="flex items-start gap-3">
                     <Users className="mt-0.5 size-4 shrink-0 text-[#395ca5]" />
                     <div className="min-w-0 flex-1">
@@ -1505,7 +1245,7 @@ export function ProgramCreateView() {
                       </p>
                     </div>
                   </div>
-                ) : null}
+                )}
 
                 <div className="flex items-start gap-3">
                   <UserCheck className="mt-0.5 size-4 shrink-0 text-[#395ca5]" />
@@ -1538,67 +1278,34 @@ export function ProgramCreateView() {
                 </div>
               </div>
 
-              {/* Selected Criteria Summary */}
               <div className="mt-6 border-t border-[#e0e3e6] pt-4">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-bold tracking-wider text-[#434651] uppercase">
                     Bộ tiêu chí đã chọn ({selectedVersions.length})
                   </p>
-                  {selectedVersions.length > 0 ? (
+                  {selectedVersions.length > 0 && (
                     <span className="flex items-center gap-1 text-xs font-semibold text-[#006e33]">
                       <CheckCircle2 className="size-3.5" />
                       Đã chọn
                     </span>
-                  ) : null}
+                  )}
                 </div>
-
-                {selectedVersions.length ? (
-                  <ul className="mt-3 space-y-2">
-                    {selectedVersions.map((version) => {
-                      const kind = getEffectiveTemplateKind(version);
-                      const kindLabel =
-                        kind === 'ADMISSION'
-                          ? 'Xét tuyển'
-                          : kind === 'PROMOTION'
-                            ? 'Xét học tiếp'
-                            : 'Hoàn thành';
-                      return (
-                        <li
-                          key={version.id}
-                          className="flex items-center justify-between rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] p-2.5 text-xs"
-                        >
-                          <div className="min-w-0 flex-1 pr-2">
-                            <p className="truncate font-semibold text-[#002b6b]">{version.name}</p>
-                            <p className="mt-0.5 text-[11px] text-[#434651]">
-                              Phiên bản {version.versionNumber} · {version.criterionCount} tiêu chí
-                            </p>
-                          </div>
-                          <span className="shrink-0 rounded-full bg-[#d9e2ff] px-2 py-0.5 text-[11px] font-semibold text-[#002b6b]">
-                            {kindLabel}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <div className="mt-3 rounded-lg border border-dashed border-[#c4c6d2] bg-[#f7f9fc] p-3.5 text-center text-xs text-[#747782]">
-                    Chưa chọn bộ tiêu chí nào. Bạn sẽ chọn ở <strong>Bước 2</strong>.
-                  </div>
-                )}
+                <CriteriaVersionList
+                  versions={selectedVersions}
+                  emptyText="Chưa chọn bộ tiêu chí nào. Bạn sẽ chọn ở Bước 2."
+                />
               </div>
             </aside>
           </div>
         ) : (
-          /* Step 4: Single Contiguous Card Review Screen */
+          /* Step 4 Review Screen */
           <div className="mt-6 rounded-xl border border-[#c4c6d2] bg-white p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
-            {/* Standard Step Header */}
             <div className="border-b border-[#e0e3e6] pb-4">
               <h2 className="text-lg font-semibold text-[#191c1e]">Bước 4: Xác nhận thông tin</h2>
             </div>
 
-            {/* Review Sections */}
             <div className="mt-6 space-y-5">
-              {/* Row 1: Section 1 (Full Width) - Thông tin cơ sở & Ngành đào tạo */}
+              {/* Section 1: Basic Info */}
               <div className="rounded-lg border border-[#e0e3e6] bg-[#fbfcfe] p-4 text-xs">
                 <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-2.5">
                   <div className="flex items-center gap-2">
@@ -1626,7 +1333,7 @@ export function ProgramCreateView() {
                   <div>
                     <p className="font-medium text-[#747782]">Khoa / Viện quản lý:</p>
                     <p className="mt-0.5 text-sm font-bold text-[#191c1e]">
-                      {selectedFaculty?.name ?? (effectiveFacultyCode || '—')}
+                      {selectedFaculty?.name || effectiveFacultyCode || '—'}
                     </p>
                   </div>
                   <div>
@@ -1645,17 +1352,17 @@ export function ProgramCreateView() {
                   </div>
                 </div>
 
-                {description.trim() ? (
+                {description.trim() && (
                   <div className="mt-3 border-t border-[#e0e3e6]/70 pt-2.5">
                     <p className="font-medium text-[#747782]">Mô tả chương trình:</p>
                     <p className="mt-0.5 leading-relaxed text-[#434651]">{description}</p>
                   </div>
-                ) : null}
+                )}
               </div>
 
-              {/* Row 2: Section 2 (Bộ tiêu chí - Bước 2) and Section 3 (Quy mô & Cán bộ - Bước 3) Side-by-Side */}
+              {/* Section 2 & 3 Side by Side */}
               <div className="grid items-start gap-5 lg:grid-cols-2">
-                {/* Section 2: Bộ tiêu chí áp dụng (Bước 2) */}
+                {/* Section 2: Criteria */}
                 <div className="flex flex-col justify-between space-y-4 rounded-lg border border-[#e0e3e6] bg-[#fbfcfe] p-4 text-xs min-h-full">
                   <div>
                     <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-2.5">
@@ -1675,44 +1382,9 @@ export function ProgramCreateView() {
                         Chỉnh sửa
                       </Button>
                     </div>
-
-                    <div className="mt-3 space-y-2">
-                      {selectedVersions.length ? (
-                        selectedVersions.map((version) => {
-                          const kind = getEffectiveTemplateKind(version);
-                          const kindLabel =
-                            kind === 'ADMISSION'
-                              ? 'Xét tuyển'
-                              : kind === 'PROMOTION'
-                                ? 'Xét học tiếp'
-                                : 'Hoàn thành';
-                          return (
-                            <div
-                              key={version.id}
-                              className="flex items-center justify-between rounded-lg border border-[#d9e2ff] bg-white p-2.5 text-xs transition-colors hover:bg-[#f4f7ff]"
-                            >
-                              <div className="min-w-0 flex-1 pr-2">
-                                <p className="truncate font-semibold text-[#002b6b]">{version.name}</p>
-                                <p className="mt-0.5 text-[11px] text-[#434651]">
-                                  Phiên bản {version.versionNumber} · {version.criterionCount} tiêu chí
-                                  {version.managingDepartment ? ` · ${version.managingDepartment}` : ''}
-                                </p>
-                              </div>
-                              <span className="shrink-0 rounded-full bg-[#d9e2ff] px-2 py-0.5 text-[10px] font-semibold text-[#002b6b]">
-                                {kindLabel}
-                              </span>
-                            </div>
-                          );
-                        })
-                      ) : (
-                        <div className="rounded-md border border-dashed border-[#c4c6d2] bg-white p-4 text-center text-xs text-[#747782]">
-                          Chưa chọn bộ tiêu chí nào.
-                        </div>
-                      )}
-                    </div>
+                    <CriteriaVersionList versions={selectedVersions} />
                   </div>
 
-                  {/* Information Alert Card */}
                   <div className="rounded-md border border-[#d2e1ff] bg-[#edf3ff] p-3 text-xs text-[#002b6b]">
                     <div className="flex items-start gap-2">
                       <CheckCircle2 className="size-4 shrink-0 text-[#006e33] mt-0.5" />
@@ -1723,7 +1395,7 @@ export function ProgramCreateView() {
                   </div>
                 </div>
 
-                {/* Section 3: Quy mô dự kiến & Cán bộ phụ trách (Bước 3) */}
+                {/* Section 3: Quota & Coordinators */}
                 <div className="flex flex-col justify-between rounded-lg border border-[#e0e3e6] bg-[#fbfcfe] p-4 text-xs min-h-full">
                   <div>
                     <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-2.5">
@@ -1797,47 +1469,21 @@ export function ProgramCreateView() {
               </div>
             </div>
 
-            {/* Standard Step Footer Inside Card */}
-            <div className="mt-6 border-t border-[#e0e3e6] pt-6 flex flex-col gap-3">
-              {error ? (
-                <p role="alert" className="text-sm text-[#ba1a1a] text-right">
-                  {error}
-                </p>
-              ) : null}
-
-              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={mutation.isPending}
-                  onClick={() => {
-                    setError(null);
-                    setCurrentStep(3);
-                  }}
-                  className="h-10 border-[#002b6b]/35 bg-white px-4 text-[#002b6b] shadow-xs hover:bg-[#002b6b]/5 cursor-pointer"
-                >
-                  <ArrowLeft aria-hidden="true" className="mr-2 size-4" />
-                  Quay lại
-                </Button>
-
-                <Button
-                  type="button"
-                  disabled={mutation.isPending}
-                  onClick={handleFinalSubmit}
-                  className="h-10 bg-[#002b6b] px-6 font-semibold text-white shadow-xs hover:bg-[#1a428a] cursor-pointer"
-                >
-                  {mutation.isPending && (
-                    <LoaderCircle aria-hidden="true" className="mr-2 size-4 animate-spin" />
-                  )}
-                  Tạo chương trình
-                </Button>
-              </div>
-            </div>
+            {/* Step 4 Footer */}
+            <StepActions
+              onBack={() => {
+                setError(null);
+                setCurrentStep(3);
+              }}
+              onNext={handleFinalSubmit}
+              nextLabel="Tạo chương trình"
+              isPending={mutation.isPending}
+              error={error}
+            />
           </div>
         )}
       </div>
 
-      {/* Coordinator Selection Modal */}
       <CoordinatorModal
         isOpen={isCoordinatorModalOpen}
         onClose={() => setIsCoordinatorModalOpen(false)}

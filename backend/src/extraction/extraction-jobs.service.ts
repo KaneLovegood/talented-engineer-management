@@ -200,7 +200,7 @@ export class ExtractionJobsService {
       .findOneAndUpdate(
         { _id: jobId, ownerId: user.id, status: { $in: ['QUEUED', 'RETRY_SCHEDULED'] } },
         { $set: { status: 'CANCELLED', cancelRequestedAt: now, expiresAt: this.expiry(now) } },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .lean()
       .exec();
@@ -209,7 +209,7 @@ export class ExtractionJobsService {
         .findOneAndUpdate(
           { _id: jobId, ownerId: user.id, status: 'PROCESSING' },
           { $set: { cancelRequestedAt: now } },
-          { new: true },
+          { returnDocument: 'after' },
         )
         .lean()
         .exec();
@@ -248,7 +248,7 @@ export class ExtractionJobsService {
           },
           $inc: { attemptCount: 1, leaseVersion: 1 },
         },
-        { new: true, sort: { priority: -1, createdAt: 1 } },
+        { returnDocument: 'after', sort: { priority: -1, createdAt: 1 } },
       )
       .select('+leaseToken')
       .lean()

@@ -10,7 +10,7 @@ import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema
 import {
   ScoringRuleSetEntity,
   ScoringRuleSetSchema,
-} from '../scoring/schemas/scoring-rule-set.schema';
+} from '../scoring/schemas/scoring-set.schema';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 

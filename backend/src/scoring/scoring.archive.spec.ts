@@ -141,7 +141,7 @@ describe('ScoringService version archive', () => {
         status: 'DRAFT',
       },
       { $set: { archivedAt: expect.any(Date), status: 'ARCHIVED' } },
-      { new: true, session: expect.any(Object) },
+      { returnDocument: 'after', session: expect.any(Object) },
     );
     expect(fixture.versions.find((version) => version._id === 'version-selected')?.status).toBe(
       'ARCHIVED',

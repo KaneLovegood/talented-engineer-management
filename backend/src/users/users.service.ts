@@ -21,7 +21,7 @@ import { ProgramEntity, type ProgramDocument } from '../programs/schemas/program
 import {
   ScoringRuleSetEntity,
   type ScoringRuleSetDocument,
-} from '../scoring/schemas/scoring-rule-set.schema';
+} from '../scoring/schemas/scoring-set.schema';
 import { AddCoordinatorDto } from './dto/add-coordinator.dto';
 import { AssignCoordinatorDelegationDto } from './dto/assign-coordinator-delegation.dto';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -43,7 +43,6 @@ export interface UserResponse {
 
 export interface CoordinatorDelegationResponse extends UserResponse {
   assignedPrograms: Array<{ code: string; id: string; name: string }>;
-  delegatedRuleSets: Array<{ id: string; name: string; programId: string }>;
 }
 
 @Injectable()

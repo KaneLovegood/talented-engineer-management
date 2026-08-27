@@ -17,15 +17,15 @@ import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema
 import {
   EvaluationCriterionEntity,
   EvaluationCriterionSchema,
-} from '../scoring/schemas/evaluation-criterion.schema';
+} from '../scoring/schemas/scoring-criteria.schema';
 import {
   ScoringRuleSetVersionEntity,
   ScoringRuleSetVersionSchema,
-} from '../scoring/schemas/scoring-rule-set-version.schema';
+} from '../scoring/schemas/scoring-set-version.schema';
 import {
   ScoringRuleSetEntity,
   ScoringRuleSetSchema,
-} from '../scoring/schemas/scoring-rule-set.schema';
+} from '../scoring/schemas/scoring-set.schema';
 import { AchievementEvidenceController } from './achievement-evidence.controller';
 
 import { AchievementsController } from './achievements.controller';
@@ -55,7 +55,7 @@ import {
   ApplicationAchievementSchema,
 } from './schemas/application-achievement.schema';
 import { ApplicationEntity, ApplicationSchema } from './schemas/application.schema';
-import { EvaluationCycleEntity, EvaluationCycleSchema } from './schemas/evaluation-cycle.schema';
+import { EvaluationCycleEntity, EvaluationCycleSchema } from './schemas/program-cycle.schema';
 import { FileEntity, FileSchema } from './schemas/file.schema';
 import {
   StudentAchievementEntity,

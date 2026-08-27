@@ -1,8 +1,10 @@
-import type { PublicationScope } from './schemas/scoring-rule-set.schema';
+import type { PublicationScope } from './schemas/scoring-set.schema';
 
 export const RULE_TYPES = ['NUMERIC_RANGE', 'CATEGORY_MATCH', 'EXACT_VALUE'] as const;
 export type RuleType = (typeof RULE_TYPES)[number];
 export type RuleSetVersionStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export const REUSABLE_SOURCE_KINDS = ['SYSTEM', 'RULE_SET'] as const;
+export type ReusableSourceKind = (typeof REUSABLE_SOURCE_KINDS)[number];
 
 export enum RuleSetLifecycle {
   ACTIVE = 'ACTIVE',
@@ -153,4 +155,56 @@ export interface SystemScoringTemplateResponse extends ScoringRuleSetResponse {
   criterionCount: number;
   templateCode: string;
   templateKind: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+}
+
+export interface ReusableSourceSummary {
+  id: string;
+  kind: ReusableSourceKind;
+  name: string;
+  programId: string;
+  templateKind?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+  criterionCount?: number;
+}
+
+export interface PaginationMetadata {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface ReusableSourceListResponse {
+  items: ReusableSourceSummary[];
+  pagination: PaginationMetadata;
+}
+
+export interface ReusableSourceVersionsResponse {
+  source: ReusableSourceSummary;
+  items: RuleSetVersionResponse[];
+}
+
+export interface ReusableCriterionSummary {
+  id: string;
+  versionId: string;
+  code: string;
+  categoryCode: string | null;
+  criterionTypeCode: string | null;
+  name: string;
+  description: string;
+  maxScore: number;
+  weight: number;
+  isMandatory: boolean;
+  gpaConfig: GpaIncrementConfigResponse | null;
+  creditConfig: CreditRegulationConfigResponse | null;
+  professionalTrainingConfig: ProfessionalTrainingConfigResponse | null;
+  ruleCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReusableCriteriaListResponse {
+  items: ReusableCriterionSummary[];
+  pagination: PaginationMetadata;
 }

@@ -16,8 +16,6 @@ export default defineConfig({
       }),
       instances: [{ browser: 'chromium' }],
     },
-    include: [
-      'src/features/scoring/components/criteria-management/evaluation-criteria-subviews.test.tsx',
-    ],
+    include: ['src/features/scoring/components/**/*.test.tsx'],
   },
 });

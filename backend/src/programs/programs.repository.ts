@@ -9,7 +9,7 @@ import {
 import {
   EvaluationCycleDocument,
   EvaluationCycleEntity,
-} from '../achievements/schemas/evaluation-cycle.schema';
+} from '../achievements/schemas/program-cycle.schema';
 import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
 import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
@@ -20,11 +20,11 @@ import { ProgramDocument, ProgramEntity, type ProgramStatus } from './schemas/pr
 import {
   ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
-} from '../scoring/schemas/scoring-rule-set-version.schema';
+} from '../scoring/schemas/scoring-set-version.schema';
 import {
   ScoringRuleSetDocument,
   ScoringRuleSetEntity,
-} from '../scoring/schemas/scoring-rule-set.schema';
+} from '../scoring/schemas/scoring-set.schema';
 
 export interface CreateProgramPersistenceInput {
   actorRole: string;
@@ -80,7 +80,7 @@ export class ProgramsRepository {
   }
 
   updateProgramStatus(id: string, status: ProgramStatus): Promise<ProgramDocument | null> {
-    return this.programModel.findByIdAndUpdate(id, { status }, { new: true }).exec();
+    return this.programModel.findByIdAndUpdate(id, { status }, { returnDocument: 'after' }).exec();
   }
 
   async hasApplications(programId: string): Promise<boolean> {

@@ -17,37 +17,18 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Connection, Model } from 'mongoose';
-import { v7 as uuidv7 } from 'uuid';
-
-import type { AuthUser } from '../auth/auth.types';
-import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 import {
   type EvaluationCriterionDocument,
   EvaluationCriterionEntity,
-} from '../scoring/schemas/evaluation-criterion.schema';
+} from '../scoring/schemas/scoring-criteria.schema';
 import {
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
-} from '../scoring/schemas/scoring-rule-set-version.schema';
+} from '../scoring/schemas/scoring-set-version.schema';
 import {
   type ScoringRuleSetDocument,
   ScoringRuleSetEntity,
-} from '../scoring/schemas/scoring-rule-set.schema';
-
-import type {
-  AchievementAttachmentResponse,
-  AchievementAttributeField,
-  AchievementEvidenceResponse,
-  AchievementSourceFlow,
-  AchievementTypeResponse,
-  ActiveCycleResponse,
-  StudentAchievementResponse,
-  StudentApplicationResponse,
-} from './achievement.types';
-import { LOCKING_APPLICATION_STATUSES } from './constants/application-status.constants';
-import { CreateAchievementDto } from './dto/create-achievement.dto';
-import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
-import { UpdateAchievementDto } from './dto/update-achievement.dto';
+} from '../scoring/schemas/scoring-set.schema';
 import {
   type AchievementFileDocument,
   AchievementFileEntity,
@@ -68,7 +49,7 @@ import { type ApplicationDocument, ApplicationEntity } from './schemas/applicati
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
-} from './schemas/evaluation-cycle.schema';
+} from './schemas/program-cycle.schema';
 import { type FileDocument, FileEntity } from './schemas/file.schema';
 import {
   type StudentAchievementDocument,
@@ -76,6 +57,25 @@ import {
 } from './schemas/student-achievement.schema';
 import { AchievementAttributesValidatorService } from './services/achievement-attributes-validator.service';
 import { AchievementEditPolicyService } from './services/achievement-edit-policy.service';
+import { v7 as uuidv7 } from 'uuid';
+
+import { LOCKING_APPLICATION_STATUSES } from './constants/application-status.constants';
+import { CreateAchievementDto } from './dto/create-achievement.dto';
+import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
+import { UpdateAchievementDto } from './dto/update-achievement.dto';
+
+import type {
+  AchievementAttachmentResponse,
+  AchievementAttributeField,
+  AchievementEvidenceResponse,
+  AchievementSourceFlow,
+  AchievementTypeResponse,
+  ActiveCycleResponse,
+  StudentAchievementResponse,
+  StudentApplicationResponse,
+} from './achievement.types';
+import type { AuthUser } from '../auth/auth.types';
+import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 
 const DEFAULT_ACHIEVEMENT_TYPES: Array<{
   code: string;
@@ -528,7 +528,7 @@ export class AchievementsService implements OnModuleInit {
         const result = await this.applicationModel.findOneAndUpdate(
           { _id: application._id, status: 'DRAFT' },
           { $set: { status: 'SUBMITTED', submittedAt: new Date() } },
-          { new: true, session },
+          { returnDocument: 'after', session },
         );
         if (!result) {
           throw new ConflictException({
@@ -968,7 +968,7 @@ export class AchievementsService implements OnModuleInit {
                     verificationStatus: 'PENDING',
                   },
                 },
-                { new: true, session },
+                { returnDocument: 'after', session },
               )) ?? undefined;
           } else {
             [link] = await this.achievementFileModel.create(
@@ -1282,7 +1282,7 @@ export class AchievementsService implements OnModuleInit {
             status: 'OPEN',
           },
         },
-        { new: true, upsert: true },
+        { returnDocument: 'after', upsert: true },
       )
       .exec();
   }

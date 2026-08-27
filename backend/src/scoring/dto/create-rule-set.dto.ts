@@ -9,7 +9,7 @@ import {
   MaxLength,
 } from 'class-validator';
 
-import { PublicationScope } from '../schemas/scoring-rule-set.schema';
+import { PublicationScope } from '../schemas/scoring-set.schema';
 
 export class CreateRuleSetDto {
   @IsString()
