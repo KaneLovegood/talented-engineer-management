@@ -66,25 +66,25 @@ _Avoid_: stakeholder overview, public program list
 A read-only, aggregate view of Active Programs for School Leadership and Academic Affairs at institution scope, and Faculty Leadership at faculty scope. Student curriculum access is a separate read model.
 _Avoid_: management list, universal program response
 
-## Criteria and Program Cycles
+## Scoring and Program Cycles
 
 **Program Cycle**:
-An operational execution window for admission, promotion, or completion evaluation linked to a specific KSTN Program and Criteria Set Version.
+An operational execution window for admission, promotion, or completion evaluation linked to a specific KSTN Program and Scoring Set Version.
 _Avoid_: evaluation cycle, assessment cycle, scoring cycle
 
-**Criteria Set**:
-A named, major-owned or institution-wide rubric definition containing versioned evaluation criteria for KSTN selection.
+**Scoring Set**:
+A named, major-owned or institution-wide rubric definition containing versioned scoring criteria for KSTN selection.
 _Avoid_: scoring rule set, evaluation rule set, criteria package
 
-**Criteria Set Version**:
-An immutable or draft version snapshot of a Criteria Set.
+**Scoring Set Version**:
+An immutable or draft version snapshot of a Scoring Set.
 _Avoid_: scoring rule set version, criteria version draft
 
-**Criterion**:
-A single measurable evaluation dimension (e.g., GPA, English Proficiency, Scientific Research) contained within a Criteria Set Version.
-_Avoid_: evaluation criterion, scoring criterion, criterion item
+**Scoring Criterion**:
+A single measurable evaluation dimension (e.g., GPA, English Proficiency, Scientific Research) contained within a Scoring Set Version.
+_Avoid_: evaluation criterion, criterion item
 
-**Criteria Scoring Rule**:
-A concrete converted score mapping rule (e.g., metric range or category match) for a Criterion.
-_Avoid_: scoring rule, barem rule, evaluation rule
+**Scoring Rule**:
+A concrete converted score mapping rule (e.g., metric range or category match) for a Scoring Criterion.
+_Avoid_: barem rule, evaluation rule
 

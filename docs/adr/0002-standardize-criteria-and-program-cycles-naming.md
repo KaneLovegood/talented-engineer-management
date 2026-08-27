@@ -1,4 +1,4 @@
-# Standardize Criteria and Program Cycles Domain Naming
+# Standardize Pure Scoring and Program Cycles Domain Naming
 
 ## Status
 Accepted
@@ -11,19 +11,18 @@ The database collections and backend schemas previously used mixed and inconsist
 - `evaluation_criteria` (Evaluation domain)
 - `scoring_rules` (Scoring domain)
 
-This lexical drift caused confusion when navigating parent-child relationships across the domain model (e.g., `scoring_rule_set_versions` containing `evaluation_criteria` which in turn contained `scoring_rules`).
+This lexical drift caused confusion when navigating parent-child relationships across the domain model.
 
 ## Decision
-We standardize the domain vocabulary and database collection names into a single consistent hierarchy based on **Program Cycles & Criteria**:
+We standardize the domain vocabulary and database collection names into a single consistent hierarchy aligned with the `scoring/` codebase module directory structure based on **Pure `Scoring` & `Program Cycles`**:
 
 1. **`program_cycles`** (formerly `evaluation_cycles`): Manages operational execution windows for admission, promotion, or completion.
-2. **`criteria_sets`** (formerly `scoring_rule_sets`): Root entity for major-owned or institution-wide criteria packages.
-3. **`criteria_set_versions`** (formerly `scoring_rule_set_versions`): Versioned snapshots of a criteria set.
-4. **`criteria`** (formerly `evaluation_criteria`): Single measurable evaluation dimensions within a criteria set version.
-5. **`criteria_scoring_rules`** (formerly `scoring_rules`): Specific score conversion rules per criterion.
+2. **`scoring_sets`** (formerly `scoring_rule_sets` / `criteria_sets`): Root entity for major-owned or institution-wide rubric packages.
+3. **`scoring_set_versions`** (formerly `scoring_rule_set_versions` / `criteria_set_versions`): Versioned snapshots of a scoring set.
+4. **`scoring_criteria`** (formerly `evaluation_criteria` / `criteria`): Single measurable evaluation dimensions within a scoring set version.
+5. **`scoring_rules`** (formerly `scoring_rules` / `criteria_scoring_rules`): Specific score conversion rules per criterion.
 
 ## Consequences
-- Eliminates ambiguity between evaluation execution (`program_cycles`) and scoring configuration (`criteria_*`).
-- Provides natural foreign key naming: `programId` -> `criteriaSetId` -> `criteriaSetVersionId` -> `criterionId`.
+- Eliminates ambiguity and aligns 1-to-1 with backend (`backend/src/scoring`) and frontend (`frontend/src/features/scoring`) directory structure.
+- Provides natural foreign key naming: `programId` -> `scoringSetId` -> `scoringSetVersionId` -> `scoringCriterionId`.
 - Requires updating database collection names, Mongoose entity schemas, DTOs, API endpoints, services, repository methods, unit tests, and frontend type definitions.
-

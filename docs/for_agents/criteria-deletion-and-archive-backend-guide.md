@@ -164,8 +164,10 @@ Within a MongoDB session transaction:
    document and do not write a `DELETE` audit record.
 5. Delete child records in dependency order:
 
-   ```text
-   ```
+   scoring_rules (scoringCriterionId in target criterion IDs)
+   -> scoring_criteria (scoringSetVersionId in target version IDs)
+   -> scoring_set_versions (scoringSetId)
+   -> scoring_sets (target ID)
 
 6. Create one `DELETE` audit event in the same transaction with the target ID,
    actor, and counts for deleted versions, criteria, and rules. Do not include
