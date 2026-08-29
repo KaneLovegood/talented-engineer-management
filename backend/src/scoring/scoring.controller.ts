@@ -11,6 +11,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import type { AuthUser } from '../auth/auth.types';
 import { ROLE_CODES } from '../auth/auth.types';
@@ -42,6 +43,8 @@ import type {
 
 const UUID_V7_PIPE = new ParseUUIDPipe({ version: '7' });
 
+@ApiTags('Scoring Rules & Criteria')
+@ApiBearerAuth('bearer-auth')
 @Controller('scoring')
 export class ScoringController {
   constructor(private readonly scoringService: ScoringService) {}

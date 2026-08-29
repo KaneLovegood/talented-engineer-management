@@ -12,6 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { diskStorage } from 'multer';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -30,6 +31,8 @@ import type {
 const MAX_BATCH_FILES = 10;
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
+@ApiTags('AI Achievement Intake')
+@ApiBearerAuth('bearer-auth')
 @Controller('achievements')
 @Roles('STUDENT')
 export class AiAchievementIntakeController {

@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Post, Put } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -7,6 +8,8 @@ import type { ActiveCycleResponse, StudentApplicationResponse } from './achievem
 import { AchievementsService } from './achievements.service';
 import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
 
+@ApiTags('Student Applications')
+@ApiBearerAuth('bearer-auth')
 @Controller('student')
 @Roles('STUDENT')
 export class StudentApplicationsController {

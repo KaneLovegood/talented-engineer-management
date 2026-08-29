@@ -1899,86 +1899,167 @@ function ScientificPublicationDetails({
     );
   }
 
+  const [selectedPubType, setSelectedPubType] = useState<string>(() => {
+    return baseRows[0]?.publicationType ?? 'ALL';
+  });
+
+  const selectedRow = baseRows.find((r) => r.publicationType === selectedPubType) ?? baseRows[0];
+
   return (
-    <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
-      <div className="grid gap-4 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] p-4 shadow-sm md:grid-cols-2">
-        {/* Cột Điểm cơ bản theo loại công bố */}
-        <div className="space-y-3">
-          <h5 className="flex items-center gap-1.5 border-b border-[#e2e8f0] pb-1.5 text-xs font-bold tracking-wide text-[#2563eb] uppercase">
-            <BookOpen className="size-4" />
-            Điểm cơ bản theo loại công bố ({baseRows.length})
-          </h5>
-          {baseRows.length > 0 ? (
-            <div className="grid gap-2">
-              {baseRows.map((row, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs shadow-sm"
+    <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-3.5">
+      <div className="grid gap-3.5 lg:grid-cols-12">
+        {/* A. Điểm cơ bản theo loại & trạng thái công bố (Chiếm 7/12 cột trên màn lớn) */}
+        <div className="flex flex-col rounded-xl border border-[#cbd5e1] bg-white p-3.5 shadow-xs lg:col-span-7">
+          <div className="flex flex-col gap-2 border-b border-[#e2e8f0] pb-2 sm:flex-row sm:items-center sm:justify-between">
+            <h5 className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#002b6b] uppercase">
+              <BookOpen className="size-4 text-[#002b6b]" />
+              A. Điểm cơ bản ({baseRows.length} quy tắc)
+            </h5>
+            {baseRows.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                <label
+                  htmlFor={`pub-type-select-${criterion.id}`}
+                  className="shrink-0 text-[11px] font-semibold text-[#475569]"
                 >
-                  <span className="font-medium text-[#334155]">
-                    {row.publicationType || <span className="text-gray-400 italic">(Trống)</span>}
-                  </span>
-                  <span className="ml-2 shrink-0 font-bold text-[#002b6b]">
-                    {row.score ?? 0}đ{' '}
-                    {Number.isFinite(weight) && weight !== 1 ? (
-                      <span className="text-[10px] font-normal text-[#64748b]">
-                        (×{weight} = {(row.score ?? 0) * weight}đ)
-                      </span>
-                    ) : null}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="pl-1 text-xs text-[#94a3b8] italic">
+                  Loại công bố:
+                </label>
+                <select
+                  id={`pub-type-select-${criterion.id}`}
+                  value={selectedPubType}
+                  onChange={(e) => setSelectedPubType(e.target.value)}
+                  className="h-8 max-w-[230px] truncate rounded-lg border border-[#c4c6d2] bg-white px-2 text-xs font-semibold text-[#002b6b] shadow-xs outline-none transition-colors focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]"
+                >
+                  {baseRows.map((r, i) => (
+                    <option key={i} value={r.publicationType}>
+                      {r.publicationType} ({r.score}đ)
+                    </option>
+                  ))}
+                  <option value="ALL">-- Xem tất cả ({baseRows.length}) --</option>
+                </select>
+              </div>
+            )}
+          </div>
+
+          {baseRows.length === 0 ? (
+            <p className="py-3 text-center text-xs text-[#94a3b8] italic">
               Chưa có quy tắc điểm cơ bản nào được cấu hình.
             </p>
-          )}
-        </div>
-
-        {/* Cột Điểm cộng theo vai trò tác giả */}
-        <div className="space-y-3">
-          <h5 className="flex items-center gap-1.5 border-b border-[#e2e8f0] pb-1.5 text-xs font-bold tracking-wide text-[#d97706] uppercase">
-            <Users className="size-4" />
-            Điểm cộng vai trò tác giả ({authorRoleRows.length})
-          </h5>
-          {authorRoleRows.length > 0 ? (
-            <div className="grid gap-2">
-              {authorRoleRows.map((row, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3 py-2 text-xs shadow-sm"
-                >
-                  <span className="font-medium text-[#334155]">
-                    {row.authorRole || <span className="text-gray-400 italic">(Trống)</span>}
-                  </span>
-                  <span className="ml-2 shrink-0 font-bold text-[#002b6b]">
-                    +{row.score ?? 0}đ{' '}
-                    {Number.isFinite(weight) && weight !== 1 ? (
-                      <span className="text-[10px] font-normal text-[#64748b]">
-                        (×{weight} = +{(row.score ?? 0) * weight}đ)
-                      </span>
-                    ) : null}
-                  </span>
-                </div>
-              ))}
+          ) : selectedPubType !== 'ALL' && selectedRow ? (
+            <div className="mt-3 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2">
+                <span className="shrink-0 font-medium text-[#64748b]">Loại công bố:</span>
+                <span className="font-bold text-[#1e293b] text-right">
+                  {selectedRow.publicationType}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2">
+                <span className="shrink-0 font-medium text-[#64748b]">Trạng thái chấp nhận:</span>
+                <span className="inline-flex items-center rounded-md border border-[#c7d2fe]/70 bg-[#eef2ff] px-2 py-0.5 text-[11px] font-semibold text-[#3538cd]">
+                  {selectedRow.publicationStatus || 'Đã xuất bản (Published)'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] px-3 py-2">
+                <span className="font-semibold text-[#002b6b]">Điểm cơ bản:</span>
+                <span className="text-sm font-bold text-[#002b6b]">
+                  {selectedRow.score ?? 0}đ
+                  {Number.isFinite(weight) && weight !== 1 ? (
+                    <span className="ml-1 text-[11px] font-normal text-[#64748b]">
+                      (×{weight} = {(selectedRow.score ?? 0) * weight}đ)
+                    </span>
+                  ) : null}
+                </span>
+              </div>
             </div>
           ) : (
-            <p className="pl-1 text-xs text-[#94a3b8] italic">
-              Chưa có quy tắc điểm cộng vai trò tác giả nào.
-            </p>
+            <div className="mt-1.5 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] font-semibold text-[#475467]">
+                  <tr>
+                    <th className="px-2.5 py-1.5">Loại công bố</th>
+                    <th className="px-2 py-1.5">Trạng thái</th>
+                    <th className="px-2.5 py-1.5 text-right">Điểm cơ bản</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#f1f5f9]">
+                  {baseRows.map((row, idx) => (
+                    <tr key={idx} className="transition-colors hover:bg-[#f8fafc]/60">
+                      <td className="px-2.5 py-2 font-medium text-[#1e293b]">
+                        {row.publicationType || <span className="text-gray-400 italic">(Trống)</span>}
+                      </td>
+                      <td className="px-2 py-2 whitespace-nowrap">
+                        <span className="inline-flex items-center rounded-md border border-[#c7d2fe]/70 bg-[#eef2ff] px-2 py-0.5 text-[10px] font-medium text-[#3538cd]">
+                          {row.publicationStatus || (
+                            <span className="text-gray-400 italic">(Trống)</span>
+                          )}
+                        </span>
+                      </td>
+                      <td className="px-2.5 py-2 text-right font-bold whitespace-nowrap text-[#002b6b]">
+                        {row.score ?? 0}đ
+                        {Number.isFinite(weight) && weight !== 1 ? (
+                          <span className="ml-1 text-[10px] font-normal text-[#64748b]">
+                            (×{weight} = {(row.score ?? 0) * weight}đ)
+                          </span>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
-      </div>
 
-      <div className="rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] p-3 text-xs leading-relaxed text-[#173a75]">
-        <strong>Tổng hợp điểm bài báo: </strong>
-        Điểm = [Điểm cơ bản theo loại công bố & trạng thái] + [Điểm cộng vai trò tác giả].
-        {weight && weight !== 1 ? ` Điểm cuối cùng = Tổng điểm x Trọng số (${weight}).` : ''}
+        {/* B. Điểm cộng vai trò tác giả & Công thức tổng hợp (Chiếm 5/12 cột trên màn lớn) */}
+        <div className="flex flex-col gap-3.5 lg:col-span-5">
+          <div className="flex flex-col rounded-xl border border-[#cbd5e1] bg-white p-3.5 shadow-xs">
+            <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2">
+              <h5 className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#002b6b] uppercase">
+                <Users className="size-4 text-[#002b6b]" />
+                B. Điểm cộng vai trò tác giả ({authorRoleRows.length} quy tắc)
+              </h5>
+            </div>
+
+            {authorRoleRows.length === 0 ? (
+              <p className="py-3 text-center text-xs text-[#94a3b8] italic">
+                Chưa có quy tắc điểm cộng vai trò tác giả nào.
+              </p>
+            ) : (
+              <div className="mt-1.5 divide-y divide-[#f1f5f9]">
+                {authorRoleRows.map((row, idx) => (
+                  <div key={idx} className="flex items-center justify-between py-1.5 text-xs">
+                    <span className="font-medium text-[#334155]">
+                      {row.authorRole || <span className="text-gray-400 italic">(Trống)</span>}
+                    </span>
+                    <span className="font-bold text-[#002b6b]">
+                      +{row.score ?? 0}đ
+                      {Number.isFinite(weight) && weight !== 1 ? (
+                        <span className="ml-1 text-[10px] font-normal text-[#64748b]">
+                          (×{weight} = +{(row.score ?? 0) * weight}đ)
+                        </span>
+                      ) : null}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-3 text-xs leading-relaxed text-[#173a75]">
+            <strong className="block font-semibold text-[#002b6b]">Tổng hợp điểm bài báo:</strong>
+            <span className="mt-0.5 block text-[#334155]">
+              Điểm = [Điểm cơ bản theo loại công bố & trạng thái] + [Điểm cộng vai trò tác giả].
+            </span>
+            {weight && weight !== 1 ? (
+              <span className="mt-0.5 block text-[11px] text-[#475569]">
+                Điểm sau trọng số = Tổng điểm × {weight}.
+              </span>
+            ) : null}
+          </div>
+        </div>
       </div>
 
       {inlineError ? (
-        <p role="alert" className="mt-3 text-[13px] text-[#ba1a1a]">
+        <p role="alert" className="mt-2 text-[13px] text-[#ba1a1a]">
           {inlineError}
         </p>
       ) : null}
