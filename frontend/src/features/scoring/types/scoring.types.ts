@@ -162,7 +162,8 @@ export interface RuleSetListParams {
 export interface ScoringRuleSetBlockers {
   publishedVersionCount: number;
   programVersionCount: number;
-  evaluationCycleCount: number;
+  programCycleCount?: number;
+  evaluationCycleCount?: number;
   applicationCount: number;
   externalRuleSourceReferenceCount: number;
 }
@@ -218,3 +219,70 @@ export interface RuleValidationIssue {
   type: 'DUPLICATE' | 'GAP' | 'INVALID' | 'OVERLAP';
   message: string;
 }
+
+export type ReusableSourceKind = 'SYSTEM' | 'RULE_SET';
+
+export interface PaginationMetadata {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface ReusableSourceSummary {
+  id: string;
+  kind: ReusableSourceKind;
+  name: string;
+  programId: string;
+  templateKind?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+  criterionCount?: number;
+}
+
+export interface ReusableSourceListResponse {
+  items: ReusableSourceSummary[];
+  pagination: PaginationMetadata;
+}
+
+export interface ReusableSourceVersionsResponse {
+  source: ReusableSourceSummary;
+  items: RuleSetVersion[];
+}
+
+export interface ReusableCriterionSummary {
+  id: string;
+  versionId: string;
+  code: string;
+  categoryCode: string | null;
+  criterionTypeCode: string | null;
+  name: string;
+  description: string;
+  maxScore: number;
+  weight: number;
+  isMandatory: boolean;
+  gpaConfig: GpaIncrementConfig | null;
+  creditConfig: CreditRegulationConfig | null;
+  professionalTrainingConfig: ProfessionalTrainingConfig | null;
+  ruleCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReusableCriteriaListResponse {
+  items: ReusableCriterionSummary[];
+  pagination: PaginationMetadata;
+}
+
+export interface ListReusableSourcesParams {
+  kind: ReusableSourceKind;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface ListReusableCriteriaParams {
+  page?: number;
+  limit?: number;
+}
+

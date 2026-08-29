@@ -58,7 +58,7 @@ export class AuthSessionsRepository {
             refreshTokenHash: this.hashToken(nextRefreshToken),
           },
         },
-        { new: false },
+        { returnDocument: 'before' },
       )
       .exec();
 

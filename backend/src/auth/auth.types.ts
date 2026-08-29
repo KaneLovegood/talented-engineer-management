@@ -24,7 +24,7 @@ export interface AuthUserRecord {
   majorCodes?: string[];
   name: string;
   passwordHash?: string;
-  programCodes?: string[];
+  programIds?: string[];
   role?: string;
   status: 'ACTIVE' | 'DISABLED';
 }
@@ -38,7 +38,7 @@ export interface AuthUser {
   majorCodes: string[];
   name: string;
   permissions?: string[];
-  programCodes: string[];
+  programIds: string[];
   roleCodes: RoleCode[];
 }
 

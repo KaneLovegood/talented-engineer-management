@@ -1,16 +1,24 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 import {
   getCriterionCatalog,
+  getReusableCriterion,
   getRuleSet,
   listCriteria,
+  listReusableCriteria,
+  listReusableSources,
+  listReusableSourceVersions,
   listRuleSets,
   listSystemTemplateCriteria,
   listSystemTemplates,
   listSystemTemplatesForManagement,
   listVersions,
 } from '@/features/scoring/api/scoring.api';
-import type { RuleSetListParams } from '@/features/scoring/types/scoring.types';
+import type {
+  ListReusableCriteriaParams,
+  ListReusableSourcesParams,
+  RuleSetListParams,
+} from '@/features/scoring/types/scoring.types';
 
 export const scoringQueryKeys = {
   all: ['scoring'] as const,
@@ -33,6 +41,38 @@ export const scoringQueryKeys = {
   systemTemplates: () => ['scoring', 'system-templates'] as const,
   systemTemplatesManagement: () => ['scoring', 'system-templates', 'manage'] as const,
   versions: (ruleSetId: string) => ['scoring', 'versions', ruleSetId] as const,
+  reusableSources: (params: ListReusableSourcesParams) =>
+    [
+      'scoring',
+      'reuse',
+      'sources',
+      {
+        kind: params.kind,
+        search: params.search ?? '',
+        page: params.page ?? 1,
+        limit: params.limit ?? 20,
+      },
+    ] as const,
+  reusableSourceVersions: (sourceId: string, excludeVersionId?: string) =>
+    [
+      'scoring',
+      'reuse',
+      'sources',
+      sourceId,
+      'versions',
+      { excludeVersionId: excludeVersionId ?? null },
+    ] as const,
+  reusableCriteria: (versionId: string, params: ListReusableCriteriaParams = {}) =>
+    [
+      'scoring',
+      'reuse',
+      'versions',
+      versionId,
+      'criteria',
+      { page: params.page ?? 1, limit: params.limit ?? 10 },
+    ] as const,
+  reusableCriterion: (criterionId: string) =>
+    ['scoring', 'reuse', 'criteria', criterionId] as const,
 };
 
 export const criterionCatalogQueryOptions = () =>
@@ -93,4 +133,46 @@ export const criteriaQueryOptions = (versionId: string) =>
     enabled: Boolean(versionId),
     queryFn: () => listCriteria(versionId),
     queryKey: scoringQueryKeys.criteria(versionId),
+  });
+
+export const reusableSourcesQueryOptions = (params: ListReusableSourcesParams, enabled = true) =>
+  queryOptions({
+    enabled: enabled && Boolean(params.kind),
+    placeholderData: keepPreviousData,
+    queryFn: () => listReusableSources(params),
+    queryKey: scoringQueryKeys.reusableSources(params),
+    staleTime: 30_000,
+  });
+
+export const reusableSourceVersionsQueryOptions = (
+  sourceId: string,
+  excludeVersionId?: string,
+  enabled = true,
+) =>
+  queryOptions({
+    enabled: enabled && Boolean(sourceId),
+    queryFn: () => listReusableSourceVersions(sourceId, excludeVersionId),
+    queryKey: scoringQueryKeys.reusableSourceVersions(sourceId, excludeVersionId),
+    staleTime: 30_000,
+  });
+
+export const reusableCriteriaQueryOptions = (
+  versionId: string,
+  params: ListReusableCriteriaParams = {},
+  enabled = true,
+) =>
+  queryOptions({
+    enabled: enabled && Boolean(versionId),
+    placeholderData: keepPreviousData,
+    queryFn: () => listReusableCriteria(versionId, params),
+    queryKey: scoringQueryKeys.reusableCriteria(versionId, params),
+    staleTime: 30_000,
+  });
+
+export const reusableCriterionQueryOptions = (criterionId: string, enabled = true) =>
+  queryOptions({
+    enabled: enabled && Boolean(criterionId),
+    queryFn: () => getReusableCriterion(criterionId),
+    queryKey: scoringQueryKeys.reusableCriterion(criterionId),
+    staleTime: 5 * 60_000,
   });

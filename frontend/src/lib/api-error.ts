@@ -30,6 +30,8 @@ const ERROR_MESSAGES: Record<string, string> = {
     'Bộ tiêu chí đã từng được công bố hoặc có dữ liệu liên kết nên không thể xóa vĩnh viễn.',
   SCORING_RULE_SET_VERSION_DELETE_BLOCKED:
     'Phiên bản đã có dữ liệu liên kết hoặc từng được công bố nên không thể xóa vĩnh viễn.',
+  SCORING_RULE_SET_VERSION_ARCHIVE_BLOCKED:
+    'Phiên bản đã được công bố hoặc có dữ liệu liên kết nên không thể lưu trữ.',
   SCORING_VERSION_CONFLICT: 'Phiên bản đã thay đổi. Vui lòng tải lại dữ liệu trước khi tiếp tục.',
   UNSUPPORTED_FILE_TYPE: 'Định dạng tệp không được hỗ trợ.',
   UNKNOWN_ERROR: 'Đã xảy ra lỗi. Vui lòng thử lại.',

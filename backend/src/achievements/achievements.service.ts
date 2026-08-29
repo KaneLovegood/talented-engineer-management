@@ -17,36 +17,18 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Connection, Model } from 'mongoose';
-import { v7 as uuidv7 } from 'uuid';
-
-import type { AuthUser } from '../auth/auth.types';
 import {
   type EvaluationCriterionDocument,
   EvaluationCriterionEntity,
-} from '../scoring/schemas/evaluation-criterion.schema';
+} from '../scoring/schemas/scoring-criteria.schema';
 import {
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
-} from '../scoring/schemas/scoring-rule-set-version.schema';
+} from '../scoring/schemas/scoring-set-version.schema';
 import {
   type ScoringRuleSetDocument,
   ScoringRuleSetEntity,
-} from '../scoring/schemas/scoring-rule-set.schema';
-
-import type {
-  AchievementAttachmentResponse,
-  AchievementAttributeField,
-  AchievementEvidenceResponse,
-  AchievementSourceFlow,
-  AchievementTypeResponse,
-  ActiveCycleResponse,
-  StudentAchievementResponse,
-  StudentApplicationResponse,
-} from './achievement.types';
-import { LOCKING_APPLICATION_STATUSES } from './constants/application-status.constants';
-import { CreateAchievementDto } from './dto/create-achievement.dto';
-import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
-import { UpdateAchievementDto } from './dto/update-achievement.dto';
+} from '../scoring/schemas/scoring-set.schema';
 import {
   type AchievementFileDocument,
   AchievementFileEntity,
@@ -67,7 +49,7 @@ import { type ApplicationDocument, ApplicationEntity } from './schemas/applicati
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
-} from './schemas/evaluation-cycle.schema';
+} from './schemas/program-cycle.schema';
 import { type FileDocument, FileEntity } from './schemas/file.schema';
 import {
   type StudentAchievementDocument,
@@ -75,6 +57,25 @@ import {
 } from './schemas/student-achievement.schema';
 import { AchievementAttributesValidatorService } from './services/achievement-attributes-validator.service';
 import { AchievementEditPolicyService } from './services/achievement-edit-policy.service';
+import { v7 as uuidv7 } from 'uuid';
+
+import { LOCKING_APPLICATION_STATUSES } from './constants/application-status.constants';
+import { CreateAchievementDto } from './dto/create-achievement.dto';
+import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
+import { UpdateAchievementDto } from './dto/update-achievement.dto';
+
+import type {
+  AchievementAttachmentResponse,
+  AchievementAttributeField,
+  AchievementEvidenceResponse,
+  AchievementSourceFlow,
+  AchievementTypeResponse,
+  ActiveCycleResponse,
+  StudentAchievementResponse,
+  StudentApplicationResponse,
+} from './achievement.types';
+import type { AuthUser } from '../auth/auth.types';
+import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 
 const DEFAULT_ACHIEVEMENT_TYPES: Array<{
   code: string;
@@ -222,6 +223,8 @@ export class AchievementsService implements OnModuleInit {
     private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
+    @InjectModel(ProgramEntity.name)
+    private readonly programModel: Model<ProgramDocument>,
     @InjectModel(EvaluationCriterionEntity.name)
     private readonly criterionModel: Model<EvaluationCriterionDocument>,
     @InjectModel(ScoringRuleSetEntity.name)
@@ -525,7 +528,7 @@ export class AchievementsService implements OnModuleInit {
         const result = await this.applicationModel.findOneAndUpdate(
           { _id: application._id, status: 'DRAFT' },
           { $set: { status: 'SUBMITTED', submittedAt: new Date() } },
-          { new: true, session },
+          { returnDocument: 'after', session },
         );
         if (!result) {
           throw new ConflictException({
@@ -965,7 +968,7 @@ export class AchievementsService implements OnModuleInit {
                     verificationStatus: 'PENDING',
                   },
                 },
-                { new: true, session },
+                { returnDocument: 'after', session },
               )) ?? undefined;
           } else {
             [link] = await this.achievementFileModel.create(
@@ -1039,7 +1042,7 @@ export class AchievementsService implements OnModuleInit {
         .select({ programId: 1 })
         .lean()
         .exec();
-      authorized = cycles.some((cycle) => user.programCodes.includes(cycle.programId));
+      authorized = cycles.some((cycle) => user.programIds.includes(cycle.programId));
     }
     if (!authorized) {
       throw new ForbiddenException('Bạn không có quyền tải tệp minh chứng này.');
@@ -1235,7 +1238,7 @@ export class AchievementsService implements OnModuleInit {
       return existing;
     }
     const activeRuleSetIds = await this.ruleSetModel
-      .find({ deletedAt: null, isActive: { $ne: false } })
+      .find({ deletedAt: null, isActive: { $ne: false }, isSystemTemplate: { $ne: true } })
       .distinct('_id')
       .exec();
     const profile: any = await this.ruleSetVersionModel
@@ -1246,6 +1249,16 @@ export class AchievementsService implements OnModuleInit {
       throw new NotFoundException('Hiện tại không có đợt xét tuyển nào.');
     }
     const ruleSet = await this.ruleSetModel.findById(profile.scoringRuleSetId).lean().exec();
+    const program = ruleSet?.majorCode
+      ? await this.programModel
+          .findOne({ entryCohortCode: ruleSet.programId, majorCode: ruleSet.majorCode })
+          .select({ _id: 1 })
+          .lean()
+          .exec()
+      : null;
+    if (!program) {
+      throw new NotFoundException('Không tìm thấy chương trình tương ứng với bộ tiêu chí.');
+    }
     const ruleSetName = ruleSet?.name ?? 'KSTN';
     const currentYear = new Date().getFullYear();
     const cycleName = `Đợt xét tuyển ${ruleSetName} - Năm học ${currentYear}-${currentYear + 1}`;
@@ -1259,7 +1272,7 @@ export class AchievementsService implements OnModuleInit {
             name: cycleName,
             type: 'ADMISSION',
             scoringRuleSetVersionId: profile._id,
-            programId: ruleSet?.programId ?? profile.scoringRuleSetId,
+            programId: program._id.toString(),
             academicYear: `${currentYear}-${currentYear + 1}`,
             eligibleUniversityYear: 1,
             applicationStartAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
@@ -1269,7 +1282,7 @@ export class AchievementsService implements OnModuleInit {
             status: 'OPEN',
           },
         },
-        { new: true, upsert: true },
+        { returnDocument: 'after', upsert: true },
       )
       .exec();
   }

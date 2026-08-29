@@ -94,7 +94,7 @@ export interface EffectivePermissionsResponse {
     institutionalCode: string;
     majorCodes: string[];
     name: string;
-    programCodes: string[];
+    programIds: string[];
     role: string;
     status: string;
   };

@@ -44,7 +44,7 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     requiredPermission: 'APPLICATION_READ',
   },
   {
-    path: '/dashboard/evaluation-criteria',
+    path: '/dashboard/scoring',
     requiredPermission: 'CRITERIA_READ',
   },
   {

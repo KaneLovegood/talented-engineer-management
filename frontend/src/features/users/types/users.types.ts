@@ -10,7 +10,7 @@ export interface User {
   institutionalCode: string;
   majorCodes: string[];
   name: string;
-  programCodes: string[];
+  programIds: string[];
   role: RoleCode;
   status: UserStatus;
 }
@@ -44,7 +44,7 @@ export interface CreateUserInput {
   majorCodes?: string[];
   name: string;
   password: string;
-  programCodes?: string[];
+  programIds?: string[];
   role: RoleCode;
   status?: UserStatus;
 }
@@ -55,18 +55,18 @@ export interface UpdateUserInput {
   majorCodes?: string[];
   name?: string;
   password?: string;
-  programCodes?: string[];
+  programIds?: string[];
   role?: RoleCode;
   status?: UserStatus;
 }
 
 export interface CoordinatorDelegation extends User {
-  assignedPrograms: Array<{ code: string; name: string }>;
+  assignedPrograms: Array<{ code: string; id: string; name: string }>;
   delegatedRuleSets: Array<{ id: string; name: string; programId: string }>;
 }
 
 export interface AssignCoordinatorDelegationInput {
-  programCodes?: string[];
+  programIds?: string[];
   scoringRuleSetIds?: string[];
 }
 
@@ -76,7 +76,7 @@ export interface AddCoordinatorInput {
   institutionalCode?: string;
   majorCodes?: string[];
   name?: string;
-  programCodes?: string[];
+  programIds?: string[];
   scoringRuleSetIds?: string[];
   userId?: string;
 }

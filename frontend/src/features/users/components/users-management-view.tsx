@@ -411,18 +411,17 @@ export function UsersManagementView() {
                                   Ngành {m}
                                 </span>
                               ))}
-                              {item.programCodes?.map((p) => (
+                              {!!item.programIds?.length && (
                                 <span
-                                  key={p}
                                   className="inline-flex items-center gap-1 rounded-md border border-purple-200/60 bg-purple-50 px-2 py-0.5 text-[11px] font-medium text-purple-700"
                                 >
                                   <GraduationCap className="size-3 text-purple-500" />
-                                  {p}
+                                  {item.programIds.length} chương trình
                                 </span>
-                              ))}
+                              )}
                               {!item.facultyCodes?.length &&
                                 !item.majorCodes?.length &&
-                                !item.programCodes?.length && (
+                                !item.programIds?.length && (
                                   <span className="text-xs italic text-slate-400">
                                     Toàn trường / Mặc định
                                   </span>

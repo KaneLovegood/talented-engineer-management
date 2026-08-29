@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Cơ chế Load Dữ liệu & Sao chép Tiêu chí (Copy Criteria Flow)",
+    "output": "docs/copy-criteria-flow.html",
+    "viewBox": [960, 1180],
+    "animation": "trace",
+    "visual_preset": "signal-flow",
+    "column_fit": "spread",
+    "quality_profile": "showcase",
+    "views": [
+      {
+        "id": "init-prefetch",
+        "label": "1. Khởi tạo & Nạp nguồn",
+        "focus": ["user", "dialog", "queries", "api", "service", "mongo"],
+        "note": "Mở modal kích hoạt nạp song song 3 Query: Mẫu hệ thống, Bộ tiêu chí người dùng và Danh mục catalog."
+      },
+      {
+        "id": "source-and-criteria",
+        "label": "2. Rẽ nhánh nguồn & Lọc version",
+        "focus": ["user", "dialog", "queries", "api", "service", "mongo"],
+        "note": "Lọc bỏ targetVersionId hiện tại, tải danh sách tiêu chí nguồn và tóm tắt cấu hình quy tắc."
+      },
+      {
+        "id": "conflict-and-clone",
+        "label": "3. Xác thực & Sao chép Transaction",
+        "focus": ["user", "dialog", "queries", "api", "service", "mongo"],
+        "note": "Kiểm tra quyền DRAFT, chống trùng mã/loại tiêu chí và nhân bản sâu (Deep Clone) ACID trong MongoDB."
+      }
+    ]
+  },
+  "participants": [
+    { "id": "user", "type": "external", "label": "User / Admin", "sublabel": "Major Head / Coord" },
+    { "id": "dialog", "type": "frontend", "label": "Copy Dialog", "sublabel": "CopyCriteriaDialog" },
+    { "id": "queries", "type": "frontend", "label": "React Query", "sublabel": "Hooks & Cache" },
+    { "id": "api", "type": "backend", "label": "Scoring API", "sublabel": "ScoringController" },
+    { "id": "service", "type": "backend", "label": "Scoring Svc", "sublabel": "ScoringService" },
+    { "id": "mongo", "type": "database", "label": "MongoDB", "sublabel": "Criteria & Rules" }
+  ],
+  "segments": [
+    { "from": 140, "to": 390, "label": "1. Khởi tạo Modal & Nạp song song Nguồn dữ liệu" },
+    { "from": 405, "to": 740, "label": "2. Rẽ nhánh Nguồn, Lọc Phiên bản & Parse Quy tắc" },
+    { "from": 755, "to": 1090, "label": "3. Xác thực Xung đột & Deep Copy Transactional" }
+  ],
+  "messages": [
+    { "from": "user", "to": "dialog", "y": 165, "label": "Nhấn nút 'Dùng lại tiêu chí cũ'", "variant": "emphasis" },
+    { "from": "dialog", "to": "queries", "y": 200, "label": "Gọi song song 3 Query (Templates, RuleSets, Catalog)", "variant": "emphasis" },
+    { "from": "queries", "to": "api", "y": 235, "label": "GET /system-templates & /rule-sets & /catalog", "variant": "default" },
+    { "from": "api", "to": "service", "y": 270, "label": "listSystemTemplates() & listRuleSets()", "variant": "default" },
+    { "from": "service", "to": "mongo", "y": 305, "label": "find({ isSystemTemplate }) & find(accessibleRuleSets)", "variant": "default" },
+    { "from": "mongo", "to": "queries", "y": 340, "label": "Trả về dữ liệu bộ tiêu chí & catalog", "variant": "return" },
+    { "from": "queries", "to": "dialog", "y": 370, "label": "Render Dropdown & default chọn Mẫu hệ thống đầu", "variant": "return" },
+
+    { "from": "user", "to": "dialog", "y": 430, "label": "Chuyển chọn 'Bộ tiêu chí của bạn' (RULE_SET)", "variant": "emphasis" },
+    { "from": "dialog", "to": "queries", "y": 465, "label": "Kích hoạt versionsQueryOptions(sourceRuleSetId)", "variant": "default" },
+    { "from": "queries", "to": "api", "y": 500, "label": "GET /scoring/rule-sets/:id/versions", "variant": "default" },
+    { "from": "api", "to": "service", "y": 535, "label": "listVersions(sourceRuleSetId)", "variant": "default" },
+    { "from": "service", "to": "dialog", "y": 570, "label": "Trả về versions (UI filter bỏ targetVersionId)", "variant": "return" },
+    { "from": "dialog", "to": "queries", "y": 605, "label": "Nạp tiêu chí theo sourceVersionId đã chọn", "variant": "default" },
+    { "from": "queries", "to": "api", "y": 640, "label": "GET /scoring/versions/:sourceVersionId/criteria", "variant": "default" },
+    { "from": "api", "to": "mongo", "y": 675, "label": "find criteria & scoring_rules", "variant": "default" },
+    { "from": "mongo", "to": "dialog", "y": 710, "label": "Parse formatCriterionConfigSummary & Render cards", "variant": "return" },
+
+    { "from": "user", "to": "dialog", "y": 780, "label": "Chọn checkbox tiêu chí & bấm 'Sao chép tiêu chí'", "variant": "emphasis" },
+    { "from": "dialog", "to": "queries", "y": 815, "label": "copyMutation.mutateAsync(selectedIds)", "variant": "emphasis" },
+    { "from": "queries", "to": "api", "y": 850, "label": "POST /scoring/versions/:targetVersionId/criteria/copy", "variant": "emphasis" },
+    { "from": "api", "to": "service", "y": 885, "label": "copyCriteria(user, targetVersionId, criterionIds)", "variant": "default" },
+    { "from": "service", "to": "mongo", "y": 920, "label": "Validate DRAFT & Check duplicate code/type", "variant": "default" },
+    { "from": "service", "to": "mongo", "y": 955, "label": "startSession() -> Transaction: createCriterionSnapshot()", "variant": "emphasis" },
+    { "from": "mongo", "to": "service", "y": 990, "label": "Insert new Criterion UUIDv7 + Deep clone scoring_rules", "variant": "return" },
+    { "from": "service", "to": "api", "y": 1025, "label": "touchVersion() & createAudit('COPY')", "variant": "default" },
+    { "from": "api", "to": "queries", "y": 1055, "label": "201 Created -> Invalidate target criteria cache", "variant": "return" },
+    { "from": "queries", "to": "user", "y": 1080, "label": "Cập nhật danh sách tiêu chí nháp & Đóng Dialog", "variant": "return" }
+  ],
+  "activations": [
+    { "participant": "dialog", "from": 160, "to": 380, "type": "frontend" },
+    { "participant": "queries", "from": 195, "to": 375, "type": "frontend" },
+    { "participant": "api", "from": 230, "to": 345, "type": "backend" },
+    { "participant": "service", "from": 265, "to": 340, "type": "backend" },
+    { "participant": "dialog", "from": 425, "to": 725, "type": "frontend" },
+    { "participant": "queries", "from": 460, "to": 715, "type": "frontend" },
+    { "participant": "api", "from": 495, "to": 575, "type": "backend" },
+    { "participant": "api", "from": 635, "to": 715, "type": "backend" },
+    { "participant": "dialog", "from": 775, "to": 1085, "type": "frontend" },
+    { "participant": "queries", "from": 810, "to": 1070, "type": "frontend" },
+    { "participant": "api", "from": 845, "to": 1060, "type": "backend" },
+    { "participant": "service", "from": 880, "to": 1035, "type": "backend" },
+    { "participant": "mongo", "from": 950, "to": 1000, "type": "database" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Song song & Độc lập (Parallel Prefetch)",
+      "items": [
+        "Mở Modal lập tức gửi song song 3 Query (Templates, RuleSets, Catalog)",
+        "Tự động chọn Mẫu hệ thống đầu tiên, giảm độ trễ trải nghiệm (0 click)"
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "Cách ly & Chống tự sao chép (Self-Copy Guard)",
+      "items": [
+        "Tự động loại trừ targetVersionId khỏi danh sách phiên bản nguồn",
+        "Trích xuất tóm tắt cấu hình quy tắc (GPA, Tín chỉ, Bồi dưỡng, Rules)"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Bảo toàn Toàn vẹn ACID (Deep Copy Transaction)",
+      "items": [
+        "Kiểm tra trùng mã tiêu chí (code) & loại tiêu chí (criterionTypeCode)",
+        "Sinh UUIDv7 mới và sao chép độc lập toàn bộ quy tắc con trong MongoDB Session"
+      ]
+    }
+  ]
+}

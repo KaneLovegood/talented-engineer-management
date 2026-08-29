@@ -33,7 +33,7 @@ const student: AuthUser = {
   institutionalCode: 'student',
   majorCodes: [],
   name: 'Student',
-  programCodes: [],
+  programIds: [],
   roleCodes: ['STUDENT'],
 };
 

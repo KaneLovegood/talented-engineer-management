@@ -21,7 +21,7 @@ export class AuthUserEntity {
   majorCodes!: string[];
 
   @Prop({ default: [], type: [String] })
-  programCodes!: string[];
+  programIds!: string[];
 
   @Prop({ enum: [...ROLE_CODES], required: true, type: String })
   role!: RoleCode;

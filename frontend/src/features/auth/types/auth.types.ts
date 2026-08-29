@@ -20,7 +20,7 @@ export interface AuthUser {
   majorCodes: string[];
   name: string;
   permissions?: string[];
-  programCodes: string[];
+  programIds: string[];
   roleCodes: RoleCode[];
 }
 
@@ -49,7 +49,7 @@ export function assertAuthUser(value: unknown): asserts value is AuthUser {
   const hasValidStrings = [user.email, user.institutionalCode, user.name].every(
     (field) => typeof field === 'string',
   );
-  const hasValidScopes = [user.facultyCodes, user.majorCodes, user.programCodes].every(
+  const hasValidScopes = [user.facultyCodes, user.majorCodes, user.programIds].every(
     (scope) => Array.isArray(scope) && scope.every((code) => typeof code === 'string'),
   );
   const hasValidCreatedAt = user.createdAt === null || typeof user.createdAt === 'string';

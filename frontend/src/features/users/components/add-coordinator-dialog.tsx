@@ -62,7 +62,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
       }
       addMutation.mutate({
         userId: selectedUserId,
-        programCodes: selectedPrograms,
+        programIds: selectedPrograms,
         scoringRuleSetIds: selectedRuleSets,
       });
     } else {
@@ -75,7 +75,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
         institutionalCode: institutionalCode.trim().toUpperCase(),
         email: email.trim().toLowerCase(),
         majorCodes: majorCode ? [majorCode] : [],
-        programCodes: selectedPrograms,
+        programIds: selectedPrograms,
         scoringRuleSetIds: selectedRuleSets,
       });
     }
@@ -247,13 +247,13 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
-                          checked={selectedPrograms.includes(program.code)}
+                          checked={selectedPrograms.includes(program.id)}
                           onChange={(e) => {
                             if (e.target.checked) {
-                              setSelectedPrograms([...selectedPrograms, program.code]);
+                              setSelectedPrograms([...selectedPrograms, program.id]);
                             } else {
                               setSelectedPrograms(
-                                selectedPrograms.filter((c) => c !== program.code),
+                                selectedPrograms.filter((id) => id !== program.id),
                               );
                             }
                           }}

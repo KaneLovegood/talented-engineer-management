@@ -209,11 +209,11 @@ achievement_types
 student_achievements
 files
 achievement_files
-scoring_rule_sets
-scoring_rule_versions
-evaluation_criteria
+scoring_sets
+scoring_set_versions
+scoring_criteria
 scoring_rules
-evaluation_cycles
+program_cycles
 applications
 application_achievements
 application_achievement_revisions
@@ -508,16 +508,16 @@ achievement_files
 ### Phase 5 — Scoring
 
 ```text
-scoring_rule_sets
-scoring_rule_versions
-evaluation_criteria
+scoring_sets
+scoring_set_versions
+scoring_criteria
 scoring_rules
 ```
 
-### Phase 6 — Evaluation
+### Phase 6 — Program Cycles and Applications
 
 ```text
-evaluation_cycles
+program_cycles
 applications
 application_achievements
 application_achievement_revisions
@@ -734,39 +734,39 @@ db.program_courses.createIndex(
 ### 13.4. Scoring
 
 ```javascript
-db.scoring_rule_sets.createIndex(
+db.scoring_sets.createIndex(
   { criteria_profile_id: 1, code: 1 },
   {
     unique: true,
-    name: "uq_scoring_rule_sets_criteria_profile_code"
+    name: "uq_scoring_sets_profile_code"
   }
 );
 
-db.scoring_rule_versions.createIndex(
-  { rule_set_id: 1, version_number: 1 },
+db.scoring_set_versions.createIndex(
+  { scoring_set_id: 1, version_number: 1 },
   {
     unique: true,
-    name: "uq_scoring_rule_versions_version"
+    name: "uq_scoring_set_versions_version"
   }
 );
 
-db.evaluation_criteria.createIndex(
-  { scoring_rule_version_id: 1, code: 1 },
+db.scoring_criteria.createIndex(
+  { scoring_set_version_id: 1, code: 1 },
   {
     unique: true,
-    name: "uq_evaluation_criteria_version_code"
+    name: "uq_scoring_criteria_version_code"
   }
 );
 ```
 
-### 13.5. Cycles and applications
+### 13.5. Program cycles and applications
 
 ```javascript
-db.evaluation_cycles.createIndex(
+db.program_cycles.createIndex(
   { code: 1 },
   {
     unique: true,
-    name: "uq_evaluation_cycles_code"
+    name: "uq_program_cycles_code"
   }
 );
 
@@ -1225,8 +1225,8 @@ Examples:
 
 ```text
 student_profiles.user_id -> users._id
-applications.evaluation_cycle_id -> evaluation_cycles._id
-application_score_items.criterion_id -> evaluation_criteria._id
+applications.program_cycle_id -> program_cycles._id
+application_score_items.criterion_id -> scoring_criteria._id
 program_enrollments.student_id -> student_profiles._id
 ```
 
