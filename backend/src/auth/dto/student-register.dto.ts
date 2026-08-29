@@ -1,0 +1,34 @@
+import { IsEmail, IsMongoId, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+
+export class StudentRegisterDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  fullName!: string;
+
+  @IsString()
+  @Matches(/^\d+$/, { message: 'Student code must contain digits only.' })
+  @MaxLength(32)
+  studentCode!: string;
+
+  @IsMongoId()
+  majorId!: string;
+
+  @IsString()
+  @IsEmail()
+  @Matches(/^[^@\s]+@student\.iuh\.edu\.vn$/i, {
+    message: 'Email must use the student.iuh.edu.vn domain.',
+  })
+  @MaxLength(254)
+  email!: string;
+
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  password!: string;
+
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  confirmPassword!: string;
+}
