@@ -8,6 +8,7 @@ import {
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 
@@ -40,6 +41,7 @@ function readCookie(cookieHeader: string | undefined, name: string): string | un
   return undefined;
 }
 
+@ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -75,6 +77,7 @@ export class AuthController {
     }
   }
 
+  @ApiBearerAuth('bearer-auth')
   @Get('me')
   @Roles(...ROLE_CODES)
   me(@CurrentUser() user: AuthUser): AuthUser {

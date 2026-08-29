@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { type AuthUser, ROLE_CODES } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -7,6 +8,8 @@ import { CreateProgramDto } from './dto/create-program.dto';
 import { UpdateProgramStatusDto } from './dto/update-program-status.dto';
 import { ProgramsService } from './programs.service';
 
+@ApiTags('Programs & Cohorts')
+@ApiBearerAuth('bearer-auth')
 @Controller('programs')
 export class ProgramsController {
   constructor(private readonly programsService: ProgramsService) {}
