@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FileCheck2, FileUp, LoaderCircle, Save, Send, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { type Resolver, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -129,8 +129,16 @@ export function AchievementForm({
   const [fileError, setFileError] = useState<string | null>(null);
   const dynamicResolver: Resolver<AchievementFormValues> = (values, context, options) => {
     const type = achievementTypes.find((item) => item.id === values.achievementTypeId);
+    let fields = type?.attributesSchema ?? [];
+    const version = achievement?.attributesSchemaVersion ?? type?.currentSchemaVersion;
+    if (version && type?.schemas) {
+      const matched = type.schemas.find((s) => s.version === version);
+      if (matched) {
+        fields = matched.fields;
+      }
+    }
     const resolver = zodResolver(
-      buildFormSchema(type?.attributesSchema ?? []) as never,
+      buildFormSchema(fields) as never,
     ) as Resolver<AchievementFormValues>;
     return resolver(values, context, options);
   };
@@ -157,6 +165,16 @@ export function AchievementForm({
   });
   const selectedTypeId = watch('achievementTypeId');
   const activeType = achievementTypes.find((type) => type.id === selectedTypeId);
+
+  const activeSchema = useMemo(() => {
+    if (!activeType) return [];
+    const version = achievement?.attributesSchemaVersion ?? activeType.currentSchemaVersion;
+    if (version && activeType.schemas) {
+      const matched = activeType.schemas.find((s) => s.version === version);
+      if (matched) return matched.fields;
+    }
+    return activeType.attributesSchema ?? [];
+  }, [activeType, achievement]);
 
   useEffect(() => {
     reset({
@@ -348,11 +366,8 @@ export function AchievementForm({
             className={inputClassName}
           />
         </Field>
-        <Field label="GIÁ TRỊ MÔ TẢ">
-          <input {...register('textValue')} className={inputClassName} />
-        </Field>
 
-        {(activeType?.attributesSchema ?? []).map((field) => (
+        {activeSchema.map((field) => (
           <DynamicField
             key={field.key}
             field={field}

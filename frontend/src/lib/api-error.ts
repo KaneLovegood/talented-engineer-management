@@ -11,6 +11,7 @@ export interface ApiError {
   fieldErrors?: Record<string, string>;
   retryAfterSeconds?: number;
   status: number;
+  message?: string;
 }
 
 export interface ApiErrorMessageOptions {
@@ -89,6 +90,7 @@ export function normalizeApiError(error: unknown): ApiError {
     fieldErrors: parseFieldErrors(payload?.fieldErrors),
     retryAfterSeconds: parseRetryAfter(error.response.headers['retry-after']),
     status: error.response.status,
+    message: payload && typeof payload.message === 'string' ? payload.message : undefined,
   };
 }
 
@@ -98,6 +100,10 @@ export function getApiErrorMessage(error: unknown, options: ApiErrorMessageOptio
 
   if (codeMessage) {
     return codeMessage;
+  }
+
+  if (apiError.message) {
+    return apiError.message;
   }
 
   const customStatusMessage = options.statusMessages?.[apiError.status];

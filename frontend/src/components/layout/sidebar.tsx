@@ -2,6 +2,7 @@
 
 import {
   Award,
+  CalendarRange,
   ChevronDown,
   ChevronUp,
   ClipboardList,
@@ -19,6 +20,7 @@ import {
   Settings,
   Shield,
   ShieldCheck,
+  Sparkles,
   UserCheck,
   Users,
   X,
@@ -51,7 +53,20 @@ interface DashboardSidebarProps {
   roleCodes: readonly RoleCode[];
 }
 
-const navigationGroups: NavigationGroup[] = [
+const studentNavigationGroups: NavigationGroup[] = [
+  {
+    id: 'student_portal',
+    label: 'CỔNG SINH VIÊN',
+    icon: GraduationCap,
+    items: [
+      { href: '/dashboard/cycles', icon: CalendarRange, label: 'Đợt xét tuyển KSTN' },
+      { href: '/dashboard/achievements', icon: Medal, label: 'Thành tích sinh viên' },
+      { href: '/dashboard/final-results', icon: Award, label: 'Kết quả & Xếp hạng' },
+    ],
+  },
+];
+
+const staffNavigationGroups: NavigationGroup[] = [
   {
     id: 'programs',
     label: 'CHƯƠNG TRÌNH & ĐÀO TẠO',
@@ -62,6 +77,11 @@ const navigationGroups: NavigationGroup[] = [
         href: '/dashboard/scoring',
         icon: ClipboardList,
         label: 'Tiêu chí đánh giá',
+      },
+      {
+        href: '/dashboard/achievements/types',
+        icon: Medal,
+        label: 'Loại thành tích',
       },
       { href: '/dashboard/coordinators', icon: UserCheck, label: 'Người phụ trách' },
     ],
@@ -77,7 +97,6 @@ const navigationGroups: NavigationGroup[] = [
         icon: UserCheck,
         label: 'Phân công hội đồng',
       },
-      { href: '/dashboard/achievements', icon: Medal, label: 'Thành tích sinh viên' },
       { href: '/dashboard/final-results', icon: Award, label: 'Kết quả & Xếp hạng' },
     ],
   },
@@ -117,6 +136,7 @@ export function DashboardSidebar({
 
   // Accordion open/close state for groups (default all open)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    student_portal: true,
     programs: true,
     applications: true,
     management: true,
@@ -129,11 +149,15 @@ export function DashboardSidebar({
     }));
   };
 
+  const isStudent = roleCodes.includes('STUDENT');
   const isOverviewActive = pathname === '/dashboard';
   const canAccessOverview = canAccessDashboardPath(roleCodes, '/dashboard', permissions);
 
+  // Use dedicated navigation for student, or staff navigation for other roles
+  const activeNavigationGroups = isStudent ? studentNavigationGroups : staffNavigationGroups;
+
   // Filter groups and their permitted items
-  const filteredGroups = navigationGroups
+  const filteredGroups = activeNavigationGroups
     .map((group) => ({
       ...group,
       items: group.items.filter((item) =>

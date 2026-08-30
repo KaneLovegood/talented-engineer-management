@@ -90,7 +90,7 @@ export function useRbac() {
 
     // Program scope check for Coordinator
     if (user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') && context.programCode) {
-      const userPrograms = user.programCodes ?? [];
+      const userPrograms = user.programIds ?? [];
       if (userPrograms.length > 0 && !userPrograms.includes(context.programCode.toUpperCase())) {
         return false;
       }

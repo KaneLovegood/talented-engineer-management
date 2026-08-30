@@ -23,6 +23,7 @@ import { UsersService } from './users.service';
 
 @ApiTags('Users')
 @ApiBearerAuth('bearer-auth')
+@Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD', 'FACULTY_ADMINISTRATOR', 'KSTN_PROGRAM_COORDINATOR')
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) { }

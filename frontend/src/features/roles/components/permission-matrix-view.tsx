@@ -801,12 +801,6 @@ export function PermissionMatrixView() {
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-slate-800">
                         {(Object.keys(RESOURCE_METADATA) as RbacResource[])
-                          .filter((resource) => {
-                            if (resource === 'ACHIEVEMENT' && selectedRoleCode !== 'STUDENT') {
-                              return false;
-                            }
-                            return true;
-                          })
                           .map((resource) => {
                             const meta = RESOURCE_METADATA[resource];
                             const currentScope = resourceScopes.get(resource) || 'ALL';

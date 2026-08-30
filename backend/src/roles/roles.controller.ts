@@ -12,6 +12,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CloneRoleDto } from './dto/clone-role.dto';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
@@ -20,6 +21,7 @@ import { RolesService } from './roles.service';
 
 @ApiTags('Roles & Permissions')
 @ApiBearerAuth('bearer-auth')
+@Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD')
 @Controller('roles')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) { }

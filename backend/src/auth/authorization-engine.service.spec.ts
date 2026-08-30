@@ -14,7 +14,11 @@ describe('AuthorizationEngineService', () => {
       findOne: jest.fn(),
     };
     mockRoleAssignmentModel = {
-      find: jest.fn(),
+      find: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([]),
+        }),
+      }),
       findOne: jest.fn(),
     };
     mockRolePermissionModel = {
