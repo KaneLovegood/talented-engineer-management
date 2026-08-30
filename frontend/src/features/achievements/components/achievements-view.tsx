@@ -16,8 +16,8 @@ import { AchievementErrorBoundary } from '@/features/achievements/components/ach
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { AchievementForm } from '@/features/achievements/components/achievement-form';
 import { AchievementsList } from '@/features/achievements/components/achievements-list';
+import { AdmissionCycleList } from '@/features/achievements/components/admission-cycle-list';
 import { AiAchievementIntakePanel } from '@/features/achievements/components/ai-achievement-intake-panel';
-import { StudentApplicationStepper } from '@/features/achievements/components/student-application-stepper';
 import {
   achievementQueryKeys,
   achievementTypesQueryOptions,
@@ -287,7 +287,7 @@ export function AchievementsView() {
 
         <div ref={applicationSection.targetRef} className="mt-6">
           {applicationSection.isActivated ? (
-            <StudentApplicationStepper
+            <AdmissionCycleList
               achievements={achievements}
               onApplicationChanged={() =>
                 queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() })

@@ -14,6 +14,8 @@ import {
   ExtractionResultSchema,
 } from '../extraction/schemas/extraction-result.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
+import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
+import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import {
   EvaluationCriterionEntity,
   EvaluationCriterionSchema,
@@ -81,6 +83,8 @@ import { StudentApplicationsController } from './student-applications.controller
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
+      { name: FacultyEntity.name, schema: FacultySchema },
+      { name: MajorEntity.name, schema: MajorSchema },
       { name: AchievementIntakeBatchEntity.name, schema: AchievementIntakeBatchSchema },
       { name: ExtractionJobEntity.name, schema: ExtractionJobSchema },
       { name: ExtractionResultEntity.name, schema: ExtractionResultSchema },
@@ -105,5 +109,6 @@ import { StudentApplicationsController } from './student-applications.controller
     { provide: AI_INTAKE_STORE, useExisting: MongooseAiIntakeStore },
     { provide: EXTRACTION_DISPATCH_GATEWAY, useExisting: RabbitMqExtractionDispatcher },
   ],
+  exports: [AchievementsService],
 })
 export class AchievementsModule {}

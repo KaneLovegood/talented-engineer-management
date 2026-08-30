@@ -1,0 +1,492 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertCircle, CalendarPlus, Info, LoaderCircle, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+
+import { Button } from '@/components/ui/button';
+import {
+  admissionCycleErrorMessage,
+  createAdmissionCycle,
+} from '@/features/admission-cycles/api/admission-cycles.api';
+import {
+  admissionCycleQueryKeys,
+  cycleCreationOptionsQueryOptions,
+} from '@/features/admission-cycles/hooks/admission-cycles.queries';
+import type { CreateAdmissionCycleInput } from '@/features/admission-cycles/types/admission-cycle.types';
+import { notification } from '@/lib/notification';
+
+interface AdmissionCycleCreateDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onCreated?: (cycleId: string) => void;
+}
+
+function getDefaultAcademicYear(): string {
+  const year = new Date().getFullYear();
+  return `${year}-${year + 1}`;
+}
+
+function toLocalDatetimeString(date: Date): string {
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  const yyyy = date.getFullYear();
+  const MM = pad(date.getMonth() + 1);
+  const dd = pad(date.getDate());
+  const hh = pad(date.getHours());
+  const mm = pad(date.getMinutes());
+  return `${yyyy}-${MM}-${dd}T${hh}:${mm}`;
+}
+
+export function AdmissionCycleCreateDialog({
+  isOpen,
+  onClose,
+  onCreated,
+}: AdmissionCycleCreateDialogProps) {
+  const queryClient = useQueryClient();
+  const [academicYear, setAcademicYear] = useState(getDefaultAcademicYear);
+  const { data: options = [], isLoading: isLoadingOptions } = useQuery(
+    cycleCreationOptionsQueryOptions(academicYear, isOpen),
+  );
+
+  const [programId, setProgramId] = useState('');
+  const [scoringRuleSetVersionId, setScoringRuleSetVersionId] = useState('');
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [eligibleUniversityYear, setEligibleUniversityYear] = useState(1);
+  const [quota, setQuota] = useState<string>('');
+  const [minimumRequiredScore, setMinimumRequiredScore] = useState<string>('');
+  const [allowPaperSubmission, setAllowPaperSubmission] = useState(true);
+
+  // Default dates: start now, end in 14 days, review 14 to 28 days
+  const [applicationStartAt, setApplicationStartAt] = useState(() => {
+    const d = new Date();
+    return toLocalDatetimeString(d);
+  });
+  const [applicationEndAt, setApplicationEndAt] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 14);
+    return toLocalDatetimeString(d);
+  });
+  const [reviewStartAt, setReviewStartAt] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 14);
+    return toLocalDatetimeString(d);
+  });
+  const [reviewEndAt, setReviewEndAt] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 28);
+    return toLocalDatetimeString(d);
+  });
+
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const selectedProgram = options.find((opt) => opt.id === programId);
+  const nextRoundNumber = selectedProgram?.nextRoundNumber ?? 1;
+  const isSupplementaryRound = nextRoundNumber > 1;
+
+  // Auto-set default version when program changes
+  useEffect(() => {
+    if (selectedProgram) {
+      if (selectedProgram.scoringRuleSetVersions.length > 0) {
+        setScoringRuleSetVersionId(selectedProgram.scoringRuleSetVersions[0].id);
+      } else {
+        setScoringRuleSetVersionId('');
+      }
+      if (!name) {
+        setName(
+          `Xét tuyển ${selectedProgram.name} - Năm học ${academicYear} (Đợt ${selectedProgram.nextRoundNumber})`,
+        );
+      }
+    }
+  }, [selectedProgram, academicYear]);
+
+  const createMutation = useMutation({
+    mutationFn: createAdmissionCycle,
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
+      notification.success('Đã tạo đợt xét tuyển thành công.');
+      onClose();
+      onCreated?.(created.id);
+    },
+    onError: (error) => {
+      const msg = admissionCycleErrorMessage(error);
+      setErrorMessage(msg);
+      notification.error(msg);
+    },
+  });
+
+  if (!isOpen) return null;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    if (!programId) {
+      setErrorMessage('Vui lòng chọn chương trình học.');
+      return;
+    }
+    if (!scoringRuleSetVersionId) {
+      setErrorMessage('Chương trình chưa có phiên bản bộ tiêu chí đã công bố.');
+      return;
+    }
+    if (!name.trim()) {
+      setErrorMessage('Vui lòng nhập tên đợt xét tuyển.');
+      return;
+    }
+    if (!/^\d{4}-\d{4}$/.test(academicYear.trim())) {
+      setErrorMessage('Năm học phải theo định dạng YYYY-YYYY (ví dụ 2025-2026).');
+      return;
+    }
+
+    const appStart = new Date(applicationStartAt).getTime();
+    const appEnd = new Date(applicationEndAt).getTime();
+    const revStart = new Date(reviewStartAt).getTime();
+    const revEnd = new Date(reviewEndAt).getTime();
+
+    if (isNaN(appStart) || isNaN(appEnd) || isNaN(revStart) || isNaN(revEnd)) {
+      setErrorMessage('Vui lòng kiểm tra lại khung thời gian.');
+      return;
+    }
+    if (appStart >= appEnd) {
+      setErrorMessage('Thời gian bắt đầu nhận hồ sơ phải trước thời gian kết thúc.');
+      return;
+    }
+    if (appEnd > revStart) {
+      setErrorMessage('Thời gian kết thúc nhận hồ sơ phải trước hoặc bằng thời gian bắt đầu xét duyệt.');
+      return;
+    }
+    if (revStart > revEnd) {
+      setErrorMessage('Thời gian bắt đầu xét duyệt phải trước hoặc bằng thời gian kết thúc xét duyệt.');
+      return;
+    }
+
+    const payload: CreateAdmissionCycleInput = {
+      academicYear: academicYear.trim(),
+      allowPaperSubmission,
+      applicationEndAt: new Date(applicationEndAt).toISOString(),
+      applicationStartAt: new Date(applicationStartAt).toISOString(),
+      description: description.trim() || undefined,
+      eligibleUniversityYear: Number(eligibleUniversityYear) || 1,
+      minimumRequiredScore: minimumRequiredScore ? Number(minimumRequiredScore) : undefined,
+      name: name.trim(),
+      programId,
+      quota: quota ? Number(quota) : undefined,
+      reviewEndAt: new Date(reviewEndAt).toISOString(),
+      reviewStartAt: new Date(reviewStartAt).toISOString(),
+      scoringRuleSetVersionId,
+      type: 'ADMISSION',
+    };
+
+    createMutation.mutate(payload);
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-cycle-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#191c1e]/50 p-4 backdrop-blur-xs animate-in fade-in"
+      onClick={onClose}
+    >
+      <section
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl animate-in zoom-in-95"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-[#e0e3e6] px-6 py-4 bg-slate-50/70">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 place-items-center rounded-xl bg-[#e9efff] text-[#002b6b]">
+              <CalendarPlus className="size-5" />
+            </span>
+            <div>
+              <h2 id="create-cycle-title" className="text-lg font-bold text-[#191c1e]">
+                Mở đợt xét tuyển mới
+              </h2>
+              <p className="text-xs text-[#434651]">
+                Thiết lập thông tin đợt xét tuyển, chỉ tiêu và khung thời gian nhận hồ sơ
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition-colors"
+            aria-label="Đóng"
+          >
+            <X className="size-5" />
+          </button>
+        </div>
+
+        {/* Form Body */}
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+          {errorMessage && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800"
+            >
+              <AlertCircle className="size-4 shrink-0 mt-0.5" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          {/* Program & Academic Year */}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-[#434651]">
+                CHƯƠNG TRÌNH HỌC <span className="text-rose-600">*</span>
+              </label>
+              <select
+                value={programId}
+                onChange={(e) => {
+                  setProgramId(e.target.value);
+                  setName('');
+                }}
+                disabled={isLoadingOptions}
+                className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm focus:border-[#002b6b] focus:outline-none"
+              >
+                <option value="">-- Chọn chương trình trong phạm vi quản lý --</option>
+                {options.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#434651]">
+                NĂM HỌC <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                value={academicYear}
+                onChange={(e) => setAcademicYear(e.target.value)}
+                placeholder="2025-2026"
+                className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm focus:border-[#002b6b] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Round number notice */}
+          {selectedProgram && (
+            <div
+              className={`flex items-start gap-2.5 rounded-xl p-3 text-xs leading-relaxed ${
+                isSupplementaryRound
+                  ? 'border border-amber-200 bg-amber-50 text-amber-900'
+                  : 'border border-blue-200 bg-blue-50 text-blue-900'
+              }`}
+            >
+              <Info className="size-4 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold">Đợt số {nextRoundNumber}: </span>
+                {isSupplementaryRound
+                  ? `Đây là đợt xét tuyển bổ sung (Đợt ${nextRoundNumber}) cho chương trình ${selectedProgram.name} trong năm học ${academicYear}.`
+                  : `Đợt xét tuyển đầu tiên (Đợt 1) cho chương trình ${selectedProgram.name} trong năm học ${academicYear}.`}
+              </div>
+            </div>
+          )}
+
+          {/* Scoring Version */}
+          <div>
+            <label className="block text-xs font-semibold text-[#434651]">
+              PHIÊN BẢN BỘ TIÊU CHÍ (ĐÃ CÔNG BỐ) <span className="text-rose-600">*</span>
+            </label>
+            <select
+              value={scoringRuleSetVersionId}
+              onChange={(e) => setScoringRuleSetVersionId(e.target.value)}
+              disabled={!selectedProgram || selectedProgram.scoringRuleSetVersions.length === 0}
+              className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm focus:border-[#002b6b] focus:outline-none"
+            >
+              {selectedProgram ? (
+                selectedProgram.scoringRuleSetVersions.length > 0 ? (
+                  selectedProgram.scoringRuleSetVersions.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      Phiên bản v{v.versionNumber} (Đã công bố)
+                    </option>
+                  ))
+                ) : (
+                  <option value="">Chương trình chưa có bộ tiêu chí nào được công bố</option>
+                )
+              ) : (
+                <option value="">-- Vui lòng chọn chương trình trước --</option>
+              )}
+            </select>
+          </div>
+
+          {/* Name */}
+          <div>
+            <label className="block text-xs font-semibold text-[#434651]">
+              TÊN ĐỢT XÉT TUYỂN <span className="text-rose-600">*</span>
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="VD: Xét tuyển KSTN Kỹ thuật Phần mềm - Năm học 2025-2026 (Đợt 1)"
+              className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm focus:border-[#002b6b] focus:outline-none"
+            />
+          </div>
+
+          {/* Description */}
+          <div>
+            <label className="block text-xs font-semibold text-[#434651]">
+              MÔ TẢ / GHI CHÚ
+            </label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={2}
+              placeholder="Thông tin thêm về đối tượng, điều kiện hoặc ghi chú cho thí sinh..."
+              className="mt-1.5 w-full rounded-lg border border-[#c4c6d2] bg-white p-3 text-sm focus:border-[#002b6b] focus:outline-none"
+            />
+          </div>
+
+          {/* Numbers: Year, Quota, Min Score */}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs font-semibold text-[#434651]">
+                NĂM THỨ ĐẠI HỌC (THÔNG TIN)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={6}
+                value={eligibleUniversityYear}
+                onChange={(e) => setEligibleUniversityYear(Number(e.target.value))}
+                className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm focus:border-[#002b6b] focus:outline-none"
+              />
+              <p className="mt-1 text-[11px] text-[#747782]">Dành cho SV năm thứ</p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#434651]">
+                CHỈ TIÊU TUYỂN (SV)
+              </label>
+              <input
+                type="number"
+                min={1}
+                value={quota}
+                onChange={(e) => setQuota(e.target.value)}
+                placeholder="VD: 30"
+                className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm focus:border-[#002b6b] focus:outline-none"
+              />
+              <p className="mt-1 text-[11px] text-[#747782]">Bỏ trống nếu không giới hạn</p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#434651]">
+                ĐIỂM SÀN TỐI THIỂU
+              </label>
+              <input
+                type="number"
+                step="0.1"
+                min={0}
+                value={minimumRequiredScore}
+                onChange={(e) => setMinimumRequiredScore(e.target.value)}
+                placeholder="VD: 70.0"
+                className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm focus:border-[#002b6b] focus:outline-none"
+              />
+              <p className="mt-1 text-[11px] text-[#747782]">Điểm tổng tiêu chí tối thiểu</p>
+            </div>
+          </div>
+
+          {/* Allow paper submission */}
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <input
+              type="checkbox"
+              id="allowPaperSubmission"
+              checked={allowPaperSubmission}
+              onChange={(e) => setAllowPaperSubmission(e.target.checked)}
+              className="size-4 rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
+            />
+            <label htmlFor="allowPaperSubmission" className="cursor-pointer text-xs leading-relaxed text-slate-700">
+              <span className="font-bold text-slate-900">Cho phép nộp hồ sơ giấy tại Khoa:</span> Sinh viên có thể in Đơn xin xét tuyển và nộp trực tiếp tại Văn phòng Khoa để cán bộ tiếp nhận.
+            </label>
+          </div>
+
+          {/* Timeline */}
+          <div className="rounded-xl border border-[#e0e3e6] p-4 bg-slate-50/50 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#002b6b]">
+              Khung thời gian tổ chức đợt
+            </h3>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-[11px] font-semibold text-[#434651]">
+                  BẮT ĐẦU NHẬN HỒ SƠ <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="datetime-local"
+                  value={applicationStartAt}
+                  onChange={(e) => setApplicationStartAt(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#434651]">
+                  KẾT THÚC NHẬN HỒ SƠ <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="datetime-local"
+                  value={applicationEndAt}
+                  onChange={(e) => setApplicationEndAt(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#434651]">
+                  BẮT ĐẦU XÉT DUYỆT / CHẤM ĐIỂM <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="datetime-local"
+                  value={reviewStartAt}
+                  onChange={(e) => setReviewStartAt(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#434651]">
+                  KẾT THÚC XÉT DUYỆT <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="datetime-local"
+                  value={reviewEndAt}
+                  onChange={(e) => setReviewEndAt(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={createMutation.isPending}
+            >
+              Hủy
+            </Button>
+            <Button
+              type="submit"
+              disabled={createMutation.isPending || !programId || !scoringRuleSetVersionId}
+              className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+            >
+              {createMutation.isPending ? (
+                <>
+                  <LoaderCircle className="mr-2 size-4 animate-spin" /> Đang tạo...
+                </>
+              ) : (
+                'Tạo đợt xét tuyển (Bản nháp)'
+              )}
+            </Button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}

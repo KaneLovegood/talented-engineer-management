@@ -99,6 +99,10 @@ export class ProgramsRepository {
     return false;
   }
 
+  async hasCycles(programId: string): Promise<boolean> {
+    return (await this.evaluationCycleModel.countDocuments({ programId })) > 0;
+  }
+
   async deleteProgram(programId: string): Promise<void> {
     const session = await this.connection.startSession();
     try {

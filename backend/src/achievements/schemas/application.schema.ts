@@ -57,6 +57,21 @@ export class ApplicationEntity {
   @Prop({ default: {}, type: Object })
   studentProfileSnapshot!: Record<string, unknown>;
 
+  @Prop({ default: null, type: Object })
+  applicationForm!: Record<string, unknown> | null;
+
+  @Prop({ default: 'ONLINE', enum: ['ONLINE', 'PAPER'], type: String })
+  submissionMethod!: 'ONLINE' | 'PAPER';
+
+  @Prop({ default: null, type: String })
+  paperFormFileId!: string | null;
+
+  @Prop({ default: null, type: Date })
+  paperReceivedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  recordedByUserId!: string | null;
+
   @Prop({ default: null, type: String })
   scoringRuleSetVersionId!: string | null;
 

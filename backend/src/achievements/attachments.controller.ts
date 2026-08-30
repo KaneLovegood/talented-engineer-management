@@ -31,7 +31,13 @@ const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024;
 @ApiTags('Attachments')
 @ApiBearerAuth('bearer-auth')
 @Controller('attachments')
-@Roles('STUDENT')
+@Roles(
+  'STUDENT',
+  'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+  'FACULTY_ADMINISTRATOR',
+  'MAJOR_HEAD',
+  'KSTN_PROGRAM_COORDINATOR',
+)
 export class AttachmentsController {
   constructor(private readonly achievements: AchievementsService) {}
 

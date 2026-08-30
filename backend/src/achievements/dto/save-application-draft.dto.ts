@@ -1,5 +1,16 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsString, IsUUID, Matches, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsEnum,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  ValidateNested,
+} from 'class-validator';
+
 
 export class ApplicationCriterionSelectionDto {
   @IsString()
@@ -18,4 +29,12 @@ export class SaveApplicationDraftDto {
   @ValidateNested({ each: true })
   @Type(() => ApplicationCriterionSelectionDto)
   selections!: ApplicationCriterionSelectionDto[];
+
+  @IsOptional()
+  @IsObject()
+  applicationForm?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsEnum(['ONLINE', 'PAPER'])
+  submissionMethod?: 'ONLINE' | 'PAPER';
 }

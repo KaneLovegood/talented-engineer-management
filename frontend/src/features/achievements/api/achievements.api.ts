@@ -6,46 +6,61 @@ import type {
   AchievementInput,
   AchievementType,
   ActiveCycle,
+  ApplicationFormPrefillResponse,
   StudentAchievement,
   StudentApplication,
   SubmittedAchievementInput,
 } from '@/features/achievements/types/achievement.types';
 import { apiClient } from '@/features/auth/api/auth.api';
 
-export async function getActiveCycle(): Promise<ActiveCycle | null> {
-  try {
-    const response = await apiClient.get<ActiveCycle>('/student/active-cycle');
-    return response.data;
-  } catch (error: any) {
-    if (error?.response?.status === 404) {
-      return null;
-    }
-    throw error;
-  }
+export async function getAdmissionCycles(): Promise<ActiveCycle[]> {
+  const response = await apiClient.get<ActiveCycle[]>('/student/admission-cycles');
+  return response.data;
 }
 
-export async function getActiveApplication(): Promise<StudentApplication | null> {
-  try {
-    const response = await apiClient.get<StudentApplication>('/student/applications/active');
-    return response.data;
-  } catch (error: any) {
-    if (error?.response?.status === 404) {
-      return null;
-    }
-    throw error;
-  }
+export async function getAdmissionCycle(cycleId: string): Promise<ActiveCycle> {
+  const response = await apiClient.get<ActiveCycle>(`/student/admission-cycles/${cycleId}`);
+  return response.data;
+}
+
+export async function getApplicationFormPrefill(
+  cycleId: string,
+): Promise<ApplicationFormPrefillResponse> {
+  const response = await apiClient.get<ApplicationFormPrefillResponse>(
+    `/student/admission-cycles/${cycleId}/application-form/prefill`,
+  );
+  return response.data;
+}
+
+export async function getMyApplications(): Promise<StudentApplication[]> {
+  const response = await apiClient.get<StudentApplication[]>('/student/applications');
+  return response.data;
+}
+
+export async function getMyApplication(cycleId: string): Promise<StudentApplication> {
+  const response = await apiClient.get<StudentApplication>(`/student/applications/${cycleId}`);
+  return response.data;
 }
 
 export async function saveApplicationDraft(
-  selections: StudentApplication['selections'],
+  cycleId: string,
+  input: {
+    applicationForm?: Record<string, unknown>;
+    selections: StudentApplication['selections'];
+    submissionMethod?: 'ONLINE' | 'PAPER';
+  },
 ): Promise<StudentApplication> {
   return (
-    await apiClient.put<StudentApplication>('/student/applications/active/draft', { selections })
+    await apiClient.put<StudentApplication>(`/student/applications/${cycleId}/draft`, input)
   ).data;
 }
 
-export async function submitActiveApplication(): Promise<StudentApplication> {
-  return (await apiClient.post<StudentApplication>('/student/applications/active/submit')).data;
+export async function submitApplication(cycleId: string): Promise<StudentApplication> {
+  return (await apiClient.post<StudentApplication>(`/student/applications/${cycleId}/submit`)).data;
+}
+
+export async function withdrawApplication(cycleId: string): Promise<null> {
+  return (await apiClient.delete<null>(`/student/applications/${cycleId}`)).data;
 }
 
 export async function getAchievementTypes(): Promise<AchievementType[]> {

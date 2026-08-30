@@ -1,0 +1,28 @@
+export type CycleStatus =
+  | 'DRAFT'
+  | 'SCHEDULED'
+  | 'OPEN'
+  | 'CLOSED'
+  | 'UNDER_REVIEW'
+  | 'RESULT_READY'
+  | 'PUBLISHED'
+  | 'CANCELLED';
+
+const TRANSITIONS: Readonly<Record<CycleStatus, readonly CycleStatus[]>> = {
+  DRAFT: ['SCHEDULED', 'OPEN', 'CANCELLED'],
+  SCHEDULED: ['OPEN', 'CANCELLED'],
+  OPEN: ['CLOSED', 'CANCELLED'],
+  CLOSED: ['OPEN', 'UNDER_REVIEW'],
+  UNDER_REVIEW: [],
+  RESULT_READY: [],
+  PUBLISHED: [],
+  CANCELLED: [],
+};
+
+export function canTransition(from: CycleStatus, to: CycleStatus): boolean {
+  return TRANSITIONS[from].includes(to);
+}
+
+export function cycleTransitionErrorMessage(from: CycleStatus, to: CycleStatus): string {
+  return `Không thể chuyển đợt xét tuyển từ trạng thái ${from} sang ${to}.`;
+}

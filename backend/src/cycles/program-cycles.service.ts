@@ -1,0 +1,691 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { v7 as uuidv7 } from 'uuid';
+import type { ClientSession, Connection, Model } from 'mongoose';
+
+import {
+  AchievementFileEntity,
+  type AchievementFileDocument,
+} from '../achievements/schemas/achievement-file.schema';
+import {
+  ApplicationAchievementEntity,
+  type ApplicationAchievementDocument,
+} from '../achievements/schemas/application-achievement.schema';
+import { ApplicationEntity, type ApplicationDocument } from '../achievements/schemas/application.schema';
+import {
+  EvaluationCycleEntity,
+  type EvaluationCycleDocument,
+} from '../achievements/schemas/program-cycle.schema';
+import {
+  StudentAchievementEntity,
+  type StudentAchievementDocument,
+} from '../achievements/schemas/student-achievement.schema';
+import { AchievementsService } from '../achievements/achievements.service';
+import type { AuthUser, RoleCode } from '../auth/auth.types';
+import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
+import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
+import { FileEntity, type FileDocument } from '../achievements/schemas/file.schema';
+import { ProgramsService } from '../programs/programs.service';
+import { ProgramVersionEntity, type ProgramVersionDocument } from '../programs/schemas/program-version.schema';
+import { ProgramEntity, type ProgramDocument } from '../programs/schemas/program.schema';
+import {
+  EvaluationCriterionEntity,
+  type EvaluationCriterionDocument,
+} from '../scoring/schemas/scoring-criteria.schema';
+import {
+  ScoringRuleSetVersionEntity,
+  type ScoringRuleSetVersionDocument,
+} from '../scoring/schemas/scoring-set-version.schema';
+
+import { canTransition, cycleTransitionErrorMessage, type CycleStatus } from './cycle-status';
+import type { CreateCycleDto } from './dto/create-cycle.dto';
+import type { ListCyclesQueryDto } from './dto/list-cycles-query.dto';
+import type {
+  ConfirmPaperApplicationDto,
+  RecordPaperApplicationDto,
+} from './dto/record-paper-application.dto';
+import type { UpdateCycleDto } from './dto/update-cycle.dto';
+
+const CYCLE_MANAGER_ROLES: readonly RoleCode[] = [
+  'MAJOR_HEAD',
+  'KSTN_PROGRAM_COORDINATOR',
+  'SYSTEM_ADMINISTRATOR',
+];
+
+@Injectable()
+export class ProgramCyclesService {
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    @InjectModel(EvaluationCycleEntity.name)
+    private readonly cycleModel: Model<EvaluationCycleDocument>,
+    @InjectModel(ApplicationEntity.name)
+    private readonly applicationModel: Model<ApplicationDocument>,
+    @InjectModel(ApplicationAchievementEntity.name)
+    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
+    @InjectModel(StudentAchievementEntity.name)
+    private readonly studentAchievementModel: Model<StudentAchievementDocument>,
+    @InjectModel(AchievementFileEntity.name)
+    private readonly achievementFileModel: Model<AchievementFileDocument>,
+    @InjectModel(FileEntity.name)
+    private readonly fileModel: Model<FileDocument>,
+    @InjectModel(ProgramEntity.name)
+    private readonly programModel: Model<ProgramDocument>,
+    @InjectModel(ProgramVersionEntity.name)
+    private readonly programVersionModel: Model<ProgramVersionDocument>,
+    @InjectModel(ScoringRuleSetVersionEntity.name)
+    private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
+    @InjectModel(EvaluationCriterionEntity.name)
+    private readonly criterionModel: Model<EvaluationCriterionDocument>,
+    @InjectModel(AuthUserEntity.name)
+    private readonly authUserModel: Model<AuthUserDocument>,
+    @InjectModel(AuditLogEntity.name)
+    private readonly auditModel: Model<AuditLogDocument>,
+    private readonly programsService: ProgramsService,
+    private readonly achievementsService: AchievementsService,
+  ) {}
+
+  async getCreationOptions(user: AuthUser, academicYear?: string) {
+    const programs = await this.programModel
+      .find(this.programsService.buildScopeFilter(user))
+      .sort({ name: 1 })
+      .lean()
+      .exec();
+    const programIds = programs.map((program) => program._id);
+    const [programVersions, cycles] = await Promise.all([
+      this.programVersionModel.find({ programId: { $in: programIds } }).lean().exec(),
+      this.cycleModel.find({ programId: { $in: programIds } }).lean().exec(),
+    ]);
+    const versionIds = [...new Set(programVersions.flatMap((item) => item.scoringRuleSetVersionIds))];
+    const publishedVersions = await this.ruleSetVersionModel
+      .find({ _id: { $in: versionIds }, status: 'PUBLISHED' })
+      .lean()
+      .exec();
+    const versionsByProgramId = new Map<string, Set<string>>();
+    for (const version of programVersions) {
+      versionsByProgramId.set(
+        version.programId,
+        new Set([...(versionsByProgramId.get(version.programId) ?? []), ...version.scoringRuleSetVersionIds]),
+      );
+    }
+    const roundsByKey = new Map<string, number>();
+    for (const cycle of cycles) {
+      const key = `${cycle.programId}:${cycle.academicYear}:${cycle.type}`;
+      roundsByKey.set(key, Math.max(roundsByKey.get(key) ?? 0, cycle.roundNumber ?? 1));
+    }
+
+    const currentYear = new Date().getFullYear();
+    const selectedAcademicYear = academicYear ?? `${currentYear}-${currentYear + 1}`;
+    return programs.map((program) => ({
+      id: program._id,
+      name: program.name,
+      scoringRuleSetVersions: publishedVersions
+        .filter((version) => versionsByProgramId.get(program._id)?.has(version._id))
+        .map((version) => ({ id: version._id, versionNumber: version.versionNumber })),
+      nextRoundNumber:
+        (roundsByKey.get(`${program._id}:${selectedAcademicYear}:ADMISSION`) ?? 0) + 1,
+    }));
+  }
+
+  async listCycles(user: AuthUser, query: ListCyclesQueryDto) {
+    const filter: Record<string, unknown> = {};
+    if (this.canManageCycles(user)) {
+      const programs = await this.programModel
+        .find(this.programsService.buildScopeFilter(user))
+        .select({ _id: 1 })
+        .lean()
+        .exec();
+      filter.programId = { $in: programs.map((program) => program._id) };
+      if (query.programId) {
+        if (!programs.some((program) => program._id === query.programId)) return [];
+        filter.programId = query.programId;
+      }
+      if (query.status) filter.status = query.status;
+    } else {
+      filter.status = 'OPEN';
+      if (
+        user.roleCodes.some(
+          (role) => role === 'FACULTY_ADMINISTRATOR' || role === 'FACULTY_LEADERSHIP_REPRESENTATIVE',
+        )
+      ) {
+        const programs = await this.programModel
+          .find({ facultyCode: { $in: user.facultyCodes } })
+          .select({ _id: 1 })
+          .lean()
+          .exec();
+        filter.programId = { $in: programs.map((program) => program._id) };
+      }
+    }
+
+    const cycles = await this.cycleModel.find(filter).sort({ applicationStartAt: -1 }).lean().exec();
+    return cycles.map((cycle) => this.mapCycle(cycle));
+  }
+
+  async getCycle(user: AuthUser, cycleId: string) {
+    return this.mapCycle(await this.requireCycleInReadScope(user, cycleId));
+  }
+
+  async createCycle(user: AuthUser, dto: CreateCycleDto) {
+    const program = await this.requireManagedActiveProgram(user, dto.programId);
+    await this.assertLinkedPublishedCriteria(program._id, dto.scoringRuleSetVersionId);
+    this.assertSchedule(dto);
+
+    const type = dto.type ?? 'ADMISSION';
+    const session = await this.connection.startSession();
+    let created: EvaluationCycleDocument | undefined;
+    try {
+      await session.withTransaction(async () => {
+        const latest = await this.cycleModel
+          .findOne({ programId: program._id, academicYear: dto.academicYear, type })
+          .sort({ roundNumber: -1 })
+          .session(session)
+          .exec();
+        const [cycle] = await this.cycleModel.create(
+          [
+            {
+              _id: uuidv7(),
+              allowPaperSubmission: dto.allowPaperSubmission ?? true,
+              applicationEndAt: new Date(dto.applicationEndAt),
+              applicationStartAt: new Date(dto.applicationStartAt),
+              academicYear: dto.academicYear,
+              createdByUserId: user.id,
+              description: dto.description?.trim() || null,
+              eligibleUniversityYear: dto.eligibleUniversityYear,
+              minimumRequiredScore: dto.minimumRequiredScore ?? null,
+              name: dto.name.trim(),
+              programId: program._id,
+              quota: dto.quota ?? null,
+              reviewEndAt: new Date(dto.reviewEndAt),
+              reviewStartAt: new Date(dto.reviewStartAt),
+              roundNumber: (latest?.roundNumber ?? 0) + 1,
+              scoringRuleSetVersionId: dto.scoringRuleSetVersionId,
+              sourceKstnYear: dto.sourceKstnYear ?? null,
+              status: 'DRAFT',
+              targetKstnYear: dto.targetKstnYear ?? null,
+              type,
+            },
+          ],
+          { session },
+        );
+        await this.createAudit(user, 'CREATE', cycle._id, null, this.mapCycle(cycle), null, session);
+        created = cycle;
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        throw new ConflictException('Đợt xét tuyển cùng số đợt đã tồn tại.');
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+    return this.mapCycle(created!);
+  }
+
+  async updateCycle(user: AuthUser, cycleId: string, dto: UpdateCycleDto) {
+    const cycle = await this.requireManagedCycle(user, cycleId);
+    if (cycle.status === 'OPEN') {
+      const allowedKeys = new Set(['applicationEndAt', 'description', 'quota']);
+      if (Object.keys(dto).some((key) => !allowedKeys.has(key))) {
+        throw new ConflictException('Đợt đang mở chỉ được gia hạn nhận hồ sơ hoặc sửa chỉ tiêu, mô tả.');
+      }
+      if (dto.applicationEndAt && new Date(dto.applicationEndAt) <= cycle.applicationEndAt) {
+        throw new BadRequestException('Thời hạn nhận hồ sơ mới phải muộn hơn thời hạn hiện tại.');
+      }
+    } else if (cycle.status !== 'DRAFT' && cycle.status !== 'SCHEDULED') {
+      throw new ConflictException('Chỉ có thể sửa đợt ở trạng thái nháp hoặc đã lên lịch.');
+    }
+    if (dto.programId && dto.programId !== cycle.programId) {
+      throw new BadRequestException('Không thể đổi chương trình của đợt xét tuyển.');
+    }
+    if (dto.scoringRuleSetVersionId) {
+      await this.assertLinkedPublishedCriteria(cycle.programId, dto.scoringRuleSetVersionId);
+    }
+    this.assertSchedule({ ...cycle.toObject(), ...dto });
+
+    const update = this.cycleUpdate(dto);
+    delete update.programId;
+    const session = await this.connection.startSession();
+    let updated: EvaluationCycleDocument | null = null;
+    try {
+      await session.withTransaction(async () => {
+        updated = await this.cycleModel.findByIdAndUpdate(
+          cycleId,
+          { $set: update },
+          { returnDocument: 'after', session },
+        );
+        await this.createAudit(user, 'UPDATE', cycleId, this.mapCycle(cycle), this.mapCycle(updated!), null, session);
+      });
+    } finally {
+      await session.endSession();
+    }
+    return this.mapCycle(updated!);
+  }
+
+  async updateStatus(user: AuthUser, cycleId: string, status: CycleStatus) {
+    const cycle = await this.requireManagedCycle(user, cycleId);
+    if (!canTransition(cycle.status, status)) {
+      throw new BadRequestException(cycleTransitionErrorMessage(cycle.status, status));
+    }
+    if (cycle.status === 'CLOSED' && status === 'OPEN' && Date.now() >= cycle.applicationEndAt.getTime()) {
+      throw new BadRequestException('Không thể mở lại đợt đã hết hạn nhận hồ sơ.');
+    }
+    if (status === 'OPEN') await this.assertProgramHasAssignedStaff(cycle.programId);
+
+    const session = await this.connection.startSession();
+    let updated: EvaluationCycleDocument | null = null;
+    try {
+      await session.withTransaction(async () => {
+        updated = await this.cycleModel.findByIdAndUpdate(
+          cycleId,
+          { $set: { closedAt: status === 'CLOSED' ? new Date() : null, status } },
+          { returnDocument: 'after', session },
+        );
+        await this.createAudit(user, 'UPDATE_STATUS', cycleId, this.mapCycle(cycle), this.mapCycle(updated!), null, session);
+      });
+    } finally {
+      await session.endSession();
+    }
+    return this.mapCycle(updated!);
+  }
+
+  async deleteCycle(user: AuthUser, cycleId: string) {
+    const cycle = await this.requireManagedCycle(user, cycleId);
+    if (cycle.status !== 'DRAFT') {
+      throw new ConflictException('Chỉ có thể xóa đợt ở trạng thái nháp.');
+    }
+    const blockers = await this.applicationModel.countDocuments({ evaluationCycleId: cycleId });
+    if (blockers) {
+      throw new ConflictException({ code: 'CYCLE_DELETE_BLOCKED', blockers });
+    }
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.cycleModel.findByIdAndDelete(cycleId, { session });
+        await this.createAudit(user, 'DELETE', cycleId, this.mapCycle(cycle), null, null, session);
+      });
+    } finally {
+      await session.endSession();
+    }
+    return null;
+  }
+
+  async listApplications(user: AuthUser, cycleId: string) {
+    await this.requireCycleInReadScope(user, cycleId);
+    const applications = await this.applicationModel
+      .find({ evaluationCycleId: cycleId })
+      .sort({ createdAt: -1 })
+      .lean()
+      .exec();
+    return applications.map((application) => ({
+      id: application._id,
+      paperReceivedAt: application.paperReceivedAt?.toISOString() ?? null,
+      status: application.status,
+      studentId: application.studentId,
+      submissionMethod: application.submissionMethod,
+      submittedAt: application.submittedAt?.toISOString() ?? null,
+    }));
+  }
+
+  async recordPaperApplication(user: AuthUser, cycleId: string, dto: RecordPaperApplicationDto) {
+    const cycle = await this.requirePaperCycle(user, cycleId);
+    if (!cycle.allowPaperSubmission) {
+      throw new BadRequestException({ code: 'PAPER_SUBMISSION_NOT_ALLOWED' });
+    }
+    const studentRecord = await this.authUserModel
+      .findOne({ institutionalCode: dto.studentCode.trim().toLowerCase(), role: 'STUDENT', status: 'ACTIVE' })
+      .lean()
+      .exec();
+    if (!studentRecord) throw new NotFoundException('Không tìm thấy sinh viên.');
+    const student = this.toAuthUser(studentRecord);
+    await this.achievementsService.loadCycleForStudent(student, cycleId);
+    if (dto.paperFormAttachmentId) await this.requireAttachment(dto.paperFormAttachmentId);
+
+    const session = await this.connection.startSession();
+    let applicationId = '';
+    try {
+      await session.withTransaction(async () => {
+        applicationId = uuidv7();
+        const selections = dto.selections ?? [];
+        await this.assertPaperSelections(student.id, cycle, selections, session);
+        await this.applicationModel.create(
+          [
+            {
+              _id: applicationId,
+              applicationForm: { ...dto.applicationForm },
+              evaluationCycleId: cycleId,
+              paperFormFileId: dto.paperFormAttachmentId ?? null,
+              paperReceivedAt: new Date(),
+              recordedByUserId: user.id,
+              scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
+              status: 'SUBMITTED',
+              studentId: student.id,
+              studentProfileSnapshot: { ...dto.applicationForm },
+              submissionMethod: 'PAPER',
+              submittedAt: new Date(),
+            },
+          ],
+          { session },
+        );
+        await this.createPaperSelectionSnapshots(applicationId, student.id, selections, session);
+        await this.createAudit(user, 'RECORD_PAPER_APPLICATION', applicationId, null, null, dto.note ?? null, session);
+      });
+    } finally {
+      await session.endSession();
+    }
+    return this.applicationModel.findById(applicationId).lean().exec();
+  }
+
+  async confirmPaper(user: AuthUser, cycleId: string, applicationId: string, dto: ConfirmPaperApplicationDto) {
+    const cycle = await this.requirePaperCycle(user, cycleId);
+    if (!cycle.allowPaperSubmission) {
+      throw new BadRequestException({ code: 'PAPER_SUBMISSION_NOT_ALLOWED' });
+    }
+    const application = await this.applicationModel
+      .findOne({ _id: applicationId, evaluationCycleId: cycleId, submissionMethod: 'PAPER' })
+      .exec();
+    if (!application) throw new NotFoundException('Không tìm thấy hồ sơ giấy.');
+    if (dto.paperFormAttachmentId) await this.requireAttachment(dto.paperFormAttachmentId);
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.applicationModel.updateOne(
+          { _id: applicationId },
+          {
+            $set: {
+              paperFormFileId: dto.paperFormAttachmentId ?? application.paperFormFileId,
+              paperReceivedAt: new Date(),
+            },
+          },
+          { session },
+        );
+        await this.createAudit(user, 'CONFIRM_PAPER_APPLICATION', applicationId, null, null, dto.note ?? null, session);
+      });
+    } finally {
+      await session.endSession();
+    }
+    return this.applicationModel.findById(applicationId).lean().exec();
+  }
+
+  private async requireManagedActiveProgram(user: AuthUser, programId: string) {
+    const program = await this.programModel.findById(programId).exec();
+    if (!program || !this.canManageProgram(user, program)) {
+      throw new NotFoundException('Không tìm thấy chương trình trong phạm vi quản lý.');
+    }
+    if (program.status !== 'ACTIVE') {
+      throw new ConflictException('Chương trình phải ở trạng thái hoạt động để mở đợt xét tuyển.');
+    }
+    return program;
+  }
+
+  private async requireManagedCycle(user: AuthUser, cycleId: string) {
+    const cycle = await this.cycleModel.findById(cycleId).exec();
+    if (!cycle) throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+    const program = await this.programModel.findById(cycle.programId).exec();
+    if (!program || !this.canManageProgram(user, program)) {
+      throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+    }
+    return cycle;
+  }
+
+  private async requirePaperCycle(user: AuthUser, cycleId: string) {
+    const cycle = await this.cycleModel.findById(cycleId).exec();
+    if (!cycle) throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+    const program = await this.programModel.findById(cycle.programId).exec();
+    const hasPaperAccess =
+      program &&
+      (this.canManageProgram(user, program) ||
+        user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+        (user.roleCodes.includes('FACULTY_ADMINISTRATOR') && user.facultyCodes.includes(program.facultyCode)));
+    if (!hasPaperAccess) throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+    return cycle;
+  }
+
+  private async requireCycleInReadScope(user: AuthUser, cycleId: string) {
+    const cycle = await this.cycleModel.findById(cycleId).exec();
+    if (!cycle) throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+    const program = await this.programModel.findById(cycle.programId).exec();
+    if (!program) {
+      throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+    }
+    if (this.canManageCycles(user)) {
+      if (!this.canManageProgram(user, program)) {
+        throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+      }
+      return cycle;
+    }
+    if (user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE')) return cycle;
+    if (
+      !user.facultyCodes.includes(program.facultyCode) ||
+      !user.roleCodes.some(
+        (role) => role === 'FACULTY_ADMINISTRATOR' || role === 'FACULTY_LEADERSHIP_REPRESENTATIVE',
+      )
+    ) {
+      throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+    }
+    return cycle;
+  }
+
+  private canManageCycles(user: AuthUser): boolean {
+    return user.roleCodes.some((role) => CYCLE_MANAGER_ROLES.includes(role));
+  }
+
+  private canManageProgram(user: AuthUser, program: ProgramDocument): boolean {
+    return (
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode)) ||
+      (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id))
+    );
+  }
+
+  private async assertLinkedPublishedCriteria(programId: string, versionId: string) {
+    const version = await this.ruleSetVersionModel.findById(versionId).lean().exec();
+    if (!version || version.status !== 'PUBLISHED') {
+      throw new BadRequestException('Phiên bản bộ tiêu chí phải ở trạng thái đã công bố.');
+    }
+    const linked = await this.programVersionModel
+      .exists({ programId, scoringRuleSetVersionIds: versionId })
+      .exec();
+    if (!linked) {
+      throw new ConflictException({ code: 'CYCLE_CRITERIA_NOT_LINKED' });
+    }
+    if ((await this.criterionModel.countDocuments({ scoringRuleSetVersionId: versionId })) === 0) {
+      throw new ConflictException('Phiên bản bộ tiêu chí chưa có tiêu chí nào.');
+    }
+  }
+
+  private assertSchedule(input: {
+    applicationEndAt: Date | string;
+    applicationStartAt: Date | string;
+    reviewEndAt: Date | string;
+    reviewStartAt: Date | string;
+  }) {
+    const applicationStartAt = new Date(input.applicationStartAt).getTime();
+    const applicationEndAt = new Date(input.applicationEndAt).getTime();
+    const reviewStartAt = new Date(input.reviewStartAt).getTime();
+    const reviewEndAt = new Date(input.reviewEndAt).getTime();
+    if (applicationStartAt >= applicationEndAt || applicationEndAt > reviewStartAt || reviewStartAt > reviewEndAt) {
+      throw new BadRequestException('Khung thời gian của đợt xét tuyển không hợp lệ.');
+    }
+  }
+
+  private cycleUpdate(dto: UpdateCycleDto): Record<string, unknown> {
+    const update: Record<string, unknown> = { ...dto };
+    for (const key of ['applicationStartAt', 'applicationEndAt', 'reviewStartAt', 'reviewEndAt']) {
+      if (typeof update[key] === 'string') update[key] = new Date(update[key] as string);
+    }
+    if (typeof update.description === 'string') update.description = update.description.trim() || null;
+    return update;
+  }
+
+  private async assertProgramHasAssignedStaff(programId: string) {
+    const program = await this.programModel.findById(programId).lean().exec();
+    const assigned = await this.authUserModel.exists({
+      status: 'ACTIVE',
+      $or: [
+        { role: 'MAJOR_HEAD', majorCodes: program?.majorCode },
+        { role: 'KSTN_PROGRAM_COORDINATOR', programIds: programId },
+      ],
+    });
+    if (!assigned) {
+      throw new ConflictException('Chương trình chưa được phân công Chủ nhiệm ngành hoặc phụ trách KSTN.');
+    }
+  }
+
+  private async assertPaperSelections(
+    studentId: string,
+    cycle: EvaluationCycleDocument,
+    selections: Array<{ criterionCode: string; achievementIds: string[] }>,
+    session: ClientSession,
+  ) {
+    const criteria = await this.criterionModel
+      .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
+      .select({ code: 1 })
+      .session(session)
+      .lean()
+      .exec();
+    const criterionCodes = new Set(criteria.map((criterion) => criterion.code));
+    const achievementIds = [...new Set(selections.flatMap((selection) => selection.achievementIds))];
+    if (selections.some((selection) => !criterionCodes.has(selection.criterionCode))) {
+      throw new BadRequestException('Có tiêu chí không thuộc đợt xét tuyển.');
+    }
+    const owned = await this.studentAchievementModel.countDocuments({
+      _id: { $in: achievementIds },
+      studentId,
+      status: { $in: ['DRAFT', 'APPROVED', 'NEEDS_SUPPLEMENT'] },
+    });
+    if (owned !== achievementIds.length) {
+      throw new NotFoundException('Không tìm thấy một hoặc nhiều thành tích khả dụng.');
+    }
+  }
+
+  private async createPaperSelectionSnapshots(
+    applicationId: string,
+    studentId: string,
+    selections: Array<{ criterionCode: string; achievementIds: string[] }>,
+    session: ClientSession,
+  ) {
+    const achievementIds = [...new Set(selections.flatMap((selection) => selection.achievementIds))];
+    if (!achievementIds.length) return;
+    const achievements = await this.studentAchievementModel
+      .find({ _id: { $in: achievementIds }, studentId })
+      .session(session)
+      .lean()
+      .exec();
+    const evidenceLinks = await this.achievementFileModel
+      .find({ achievementId: { $in: achievementIds }, deletedAt: null })
+      .session(session)
+      .lean()
+      .exec();
+    const files = await this.fileModel
+      .find({ _id: { $in: evidenceLinks.map((link) => link.fileId) }, deletedAt: null })
+      .session(session)
+      .lean()
+      .exec();
+    const filesByAchievement = new Map<string, Array<Record<string, unknown>>>();
+    const fileById = new Map(files.map((file) => [file._id, file]));
+    for (const link of evidenceLinks) {
+      const file = fileById.get(link.fileId);
+      if (!file) continue;
+      const snapshots = filesByAchievement.get(link.achievementId) ?? [];
+      snapshots.push({ checksum: file.checksum, fileId: file._id, originalName: file.originalName });
+      filesByAchievement.set(link.achievementId, snapshots);
+    }
+    const achievementById = new Map(achievements.map((achievement) => [achievement._id, achievement]));
+    const rows = selections.flatMap((selection) =>
+      selection.achievementIds.map((achievementId) => {
+        const achievement = achievementById.get(achievementId)!;
+        return {
+          _id: uuidv7(),
+          achievementSnapshot: {
+            attributes: achievement.attributes,
+            files: filesByAchievement.get(achievementId) ?? [],
+            issuedDate: achievement.issuedDate,
+            issuer: achievement.issuer,
+            level: achievement.level,
+            numericValue: achievement.numericValue,
+            status: achievement.status,
+            textValue: achievement.textValue,
+            title: achievement.title,
+          },
+          applicationId,
+          criterionCode: selection.criterionCode.trim().toUpperCase(),
+          reviewStatus: 'PENDING',
+          sourceAchievementId: achievementId,
+        };
+      }),
+    );
+    await this.applicationAchievementModel.insertMany(rows, { session });
+  }
+
+  private async requireAttachment(attachmentId: string) {
+    const file = await this.fileModel.findOne({ _id: attachmentId, deletedAt: null }).lean().exec();
+    if (!file) throw new NotFoundException('Không tìm thấy tệp đơn giấy.');
+  }
+
+  private toAuthUser(user: AuthUserDocument): AuthUser {
+    return {
+      createdAt: user.createdAt?.toISOString() ?? null,
+      email: user.institutionalEmail,
+      facultyCodes: user.facultyCodes,
+      id: user._id.toString(),
+      institutionalCode: user.institutionalCode,
+      majorCodes: user.majorCodes,
+      name: user.name,
+      programIds: user.programIds,
+      roleCodes: [user.role],
+    };
+  }
+
+  private async createAudit(
+    user: AuthUser,
+    action: string,
+    entityId: string,
+    beforeState: unknown,
+    afterState: unknown,
+    reason: string | null,
+    session: ClientSession,
+  ) {
+    await this.auditModel.create(
+      [
+        {
+          action,
+          actorRole: user.roleCodes[0],
+          actorUserId: user.id,
+          afterState,
+          beforeState,
+          entityId,
+          entityType: 'PROGRAM_CYCLE',
+          reason,
+        },
+      ],
+      { session },
+    );
+  }
+
+  private mapCycle(cycle: Record<string, any>) {
+    return {
+      academicYear: cycle.academicYear,
+      allowPaperSubmission: cycle.allowPaperSubmission,
+      applicationEndAt: new Date(cycle.applicationEndAt).toISOString(),
+      applicationStartAt: new Date(cycle.applicationStartAt).toISOString(),
+      closedAt: cycle.closedAt ? new Date(cycle.closedAt).toISOString() : null,
+      description: cycle.description ?? null,
+      id: cycle._id.toString(),
+      minimumRequiredScore: cycle.minimumRequiredScore?.toString() ?? null,
+      name: cycle.name,
+      programId: cycle.programId,
+      quota: cycle.quota,
+      reviewEndAt: new Date(cycle.reviewEndAt).toISOString(),
+      reviewStartAt: new Date(cycle.reviewStartAt).toISOString(),
+      roundNumber: cycle.roundNumber,
+      scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
+      status: cycle.status,
+      type: cycle.type,
+    };
+  }
+}
