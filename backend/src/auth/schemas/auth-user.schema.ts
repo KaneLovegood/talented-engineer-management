@@ -5,31 +5,31 @@ import { ROLE_CODES, type RoleCode } from '../auth.types';
 
 @Schema({ collection: 'users', timestamps: true, versionKey: false })
 export class AuthUserEntity {
-  @Prop({ lowercase: true, required: true, trim: true, unique: true })
+  @Prop({ type: String, lowercase: true, required: true, trim: true, unique: true })
   institutionalCode!: string;
 
-  @Prop({ lowercase: true, required: true, trim: true, unique: true })
+  @Prop({ type: String, lowercase: true, required: true, trim: true, unique: true })
   institutionalEmail!: string;
 
-  @Prop({ default: [], type: [String] })
+  @Prop({ type: [String], default: [] })
   facultyCodes!: string[];
 
-  @Prop({ required: true, trim: true })
+  @Prop({ type: String, required: true, trim: true })
   name!: string;
 
-  @Prop({ default: [], type: [String] })
+  @Prop({ type: [String], default: [] })
   majorCodes!: string[];
 
   @Prop({ default: [], type: [String] })
   programIds!: string[];
 
-  @Prop({ enum: [...ROLE_CODES], required: true, type: String })
+  @Prop({ type: String, enum: [...ROLE_CODES], required: true })
   role!: RoleCode;
 
-  @Prop({ required: true, select: false })
+  @Prop({ type: String, required: true, select: false })
   passwordHash!: string;
 
-  @Prop({ default: 'ACTIVE', enum: ['ACTIVE', 'DISABLED'], required: true, type: String })
+  @Prop({ type: String, default: 'ACTIVE', enum: ['ACTIVE', 'DISABLED'], required: true })
   status!: 'ACTIVE' | 'DISABLED';
 
   createdAt!: Date;

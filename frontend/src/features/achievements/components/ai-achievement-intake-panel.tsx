@@ -837,7 +837,6 @@ function ReviewItem({
                 label: 'Giá trị số',
                 value: draft.numericValue ?? '',
               },
-              { key: 'textValue', label: 'Giá trị mô tả', value: draft.textValue ?? '' },
             ].map((field) => (
               <EditableReviewField
                 key={field.key}
@@ -865,8 +864,6 @@ function ReviewItem({
                           numericValue:
                             event.target.value === '' ? undefined : Number(event.target.value),
                         });
-                      } else {
-                        onChange({ ...draft, textValue: event.target.value || undefined });
                       }
                     }}
                   />

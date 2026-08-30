@@ -63,6 +63,8 @@ import { LOCKING_APPLICATION_STATUSES } from './constants/application-status.con
 import { CreateAchievementDto } from './dto/create-achievement.dto';
 import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
 import { UpdateAchievementDto } from './dto/update-achievement.dto';
+import { CreateAchievementTypeDto } from './dto/create-achievement-type.dto';
+import { UpdateAchievementTypeDto } from './dto/update-achievement-type.dto';
 
 import type {
   AchievementAttachmentResponse,
@@ -74,8 +76,9 @@ import type {
   StudentAchievementResponse,
   StudentApplicationResponse,
 } from './achievement.types';
-import type { AuthUser } from '../auth/auth.types';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
+import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
+import type { AuthUser } from '../auth/auth.types';
 
 const DEFAULT_ACHIEVEMENT_TYPES: Array<{
   code: string;
@@ -233,8 +236,9 @@ export class AchievementsService implements OnModuleInit {
     private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
     private readonly attributesValidator: AchievementAttributesValidatorService,
     private readonly editPolicy: AchievementEditPolicyService,
-
     configService: ConfigService,
+    @InjectModel(AuthUserEntity.name)
+    private readonly authUserModel: Model<AuthUserDocument>,
   ) {
     this.uploadDirectory =
       configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ??
@@ -265,7 +269,6 @@ export class AchievementsService implements OnModuleInit {
   }
 
   async listTypes(user: AuthUser): Promise<AchievementTypeResponse[]> {
-    this.assertStudent(user);
     const types = await this.achievementTypeModel.find().sort({ name: 1 }).lean().exec();
     return types.map((type) => this.mapType(type));
   }
@@ -1205,6 +1208,7 @@ export class AchievementsService implements OnModuleInit {
         textValue: achievement.textValue ?? null,
         level: achievement.level ?? null,
         attributes: achievement.attributes ?? {},
+        attributesSchemaVersion: achievement.attributesSchemaVersion ?? 1,
         status: achievement.status,
         sourceFlow: achievement.sourceFlow ?? 'MANUAL',
         aiJobId: achievement.aiJobId ?? null,
@@ -1258,6 +1262,24 @@ export class AchievementsService implements OnModuleInit {
       : null;
     if (!program) {
       throw new NotFoundException('Không tìm thấy chương trình tương ứng với bộ tiêu chí.');
+    }
+
+    const hasMajorHead = await this.authUserModel.findOne({
+      role: 'MAJOR_HEAD',
+      majorCodes: ruleSet?.majorCode,
+      status: 'ACTIVE',
+    }).lean().exec();
+
+    const hasCoordinator = await this.authUserModel.findOne({
+      role: 'KSTN_PROGRAM_COORDINATOR',
+      programIds: program._id.toString(),
+      status: 'ACTIVE',
+    }).lean().exec();
+
+    if (!hasMajorHead || !hasCoordinator) {
+      throw new BadRequestException(
+        'Không thể mở đợt xét tuyển khi chương trình chưa được gán Chủ nhiệm ngành và Người phụ trách KSTN.'
+      );
     }
     const ruleSetName = ruleSet?.name ?? 'KSTN';
     const currentYear = new Date().getFullYear();
@@ -1350,7 +1372,7 @@ export class AchievementsService implements OnModuleInit {
     const ownedCount = await this.studentAchievementModel.countDocuments({
       _id: { $in: achievementIds },
       studentId,
-      status: { $in: ['DRAFT', 'APPROVED', 'NEEDS_SUPPLEMENT'] },
+      status: { $in: ['DRAFT', 'PENDING', 'APPROVED', 'NEEDS_SUPPLEMENT'] },
     });
     if (ownedCount !== achievementIds.length) {
       throw new NotFoundException('Không tìm thấy một hoặc nhiều thành tích khả dụng.');
@@ -1399,6 +1421,7 @@ export class AchievementsService implements OnModuleInit {
             textValue: achievement.textValue,
             level: achievement.level,
             attributes: achievement.attributes,
+            attributesSchemaVersion: achievement.attributesSchemaVersion ?? 1,
             status: achievement.status,
             files: files.map((file) => ({
               fileId: file._id,
@@ -1434,6 +1457,7 @@ export class AchievementsService implements OnModuleInit {
       id: application._id,
       cycleId: application.evaluationCycleId,
       status: application.status,
+      result: application.result ?? null,
       submittedAt: application.submittedAt ? new Date(application.submittedAt).toISOString() : null,
       updatedAt: application.updatedAt ? new Date(application.updatedAt).toISOString() : null,
       selections: [...grouped].map(([criterionCode, achievementIds]) => ({
@@ -1488,6 +1512,8 @@ export class AchievementsService implements OnModuleInit {
       name: type.name,
       description: type.description,
       attributesSchema: type.attributesSchema ?? [],
+      schemas: type.schemas ?? [],
+      currentSchemaVersion: type.currentSchemaVersion ?? 1,
     };
   }
 
@@ -1592,5 +1618,296 @@ export class AchievementsService implements OnModuleInit {
     file.deletedAt = new Date();
     await file.save();
     await this.safeUnlink(join(this.uploadDirectory, file.storageKey));
+  }
+
+  private assertAdminOrMajorHead(user: AuthUser): void {
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
+    if (!isSystemAdmin && !isMajorHead) {
+      throw new ForbiddenException('Bạn không có quyền quản lý danh mục thành tích.');
+    }
+  }
+
+  async getTypeById(user: AuthUser, id: string): Promise<AchievementTypeResponse> {
+    const type = await this.achievementTypeModel.findById(id).exec();
+    if (!type) {
+      throw new NotFoundException('Không tìm thấy loại thành tích.');
+    }
+    return this.mapType(type);
+  }
+
+  async createType(user: AuthUser, dto: CreateAchievementTypeDto): Promise<AchievementTypeResponse> {
+    this.assertAdminOrMajorHead(user);
+    const existing = await this.achievementTypeModel.findOne({ code: dto.code.trim().toUpperCase() }).exec();
+    if (existing) {
+      throw new ConflictException('Mã loại thành tích đã tồn tại.');
+    }
+    const attributesSchema = dto.attributesSchema ?? [];
+    const type = await this.achievementTypeModel.create({
+      _id: uuidv7(),
+      code: dto.code.trim().toUpperCase(),
+      name: dto.name.trim(),
+      description: dto.description?.trim() ?? '',
+      classificationAliases: dto.classificationAliases ?? [],
+      attributesSchema,
+      schemas: [{ version: 1, fields: attributesSchema }],
+      currentSchemaVersion: 1,
+    });
+    return this.mapType(type);
+  }
+
+  async updateType(user: AuthUser, id: string, dto: UpdateAchievementTypeDto): Promise<AchievementTypeResponse> {
+    this.assertAdminOrMajorHead(user);
+    const type = await this.achievementTypeModel.findById(id).exec();
+    if (!type) {
+      throw new NotFoundException('Không tìm thấy loại thành tích.');
+    }
+
+    if (dto.name !== undefined) type.name = dto.name.trim();
+    if (dto.description !== undefined) type.description = dto.description.trim();
+    if (dto.classificationAliases !== undefined) type.classificationAliases = dto.classificationAliases;
+    if (dto.attributesSchema !== undefined) type.attributesSchema = dto.attributesSchema;
+
+    await type.save();
+    return this.mapType(type);
+  }
+
+  async publishTypeSchema(user: AuthUser, id: string): Promise<AchievementTypeResponse> {
+    this.assertAdminOrMajorHead(user);
+    const type = await this.achievementTypeModel.findById(id).exec();
+    if (!type) {
+      throw new NotFoundException('Không tìm thấy loại thành tích.');
+    }
+
+    const nextVersion = type.currentSchemaVersion + 1;
+    type.schemas.push({ version: nextVersion, fields: type.attributesSchema });
+    type.currentSchemaVersion = nextVersion;
+
+    await type.save();
+    return this.mapType(type);
+  }
+
+  async listApplicationsForReviewer(
+    user: AuthUser,
+    query: { cycleId?: string; status?: string },
+  ): Promise<any[]> {
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
+    const isCoordinator = user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
+
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+      throw new ForbiddenException('Bạn không có quyền xem danh sách hồ sơ.');
+    }
+
+    const filter: Record<string, any> = {};
+    if (query.cycleId) {
+      filter.evaluationCycleId = query.cycleId;
+    }
+    if (query.status) {
+      filter.status = query.status;
+    } else {
+      filter.status = { $ne: 'DRAFT' };
+    }
+
+    if (!isSystemAdmin) {
+      const allowedProgramIds = user.programIds || [];
+      filter.evaluationCycleId = {
+        $in: await this.evaluationCycleModel
+          .find({ programId: { $in: allowedProgramIds } })
+          .distinct('_id')
+          .exec(),
+      };
+    }
+
+    const applications = await this.applicationModel.find(filter).sort({ submittedAt: -1 }).exec();
+    const resultList: any[] = [];
+    for (const app of applications) {
+      const student = await this.authUserModel.findById(app.studentId).exec();
+      resultList.push({
+        id: app._id,
+        studentId: app.studentId,
+        studentName: student?.name ?? 'Sinh viên',
+        studentCode: student?.institutionalCode ?? 'N/A',
+        status: app.status,
+        totalScore: Number(app.totalScore.toString()),
+        rank: app.rank,
+        result: app.result,
+        submittedAt: app.submittedAt?.toISOString() ?? null,
+        updatedAt: app.updatedAt?.toISOString() ?? null,
+      });
+    }
+    return resultList;
+  }
+
+  async getApplicationDetails(user: AuthUser, id: string): Promise<any> {
+    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
+    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
+    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
+
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+      throw new ForbiddenException('Bạn không có quyền xem chi tiết hồ sơ.');
+    }
+
+    const app = await this.applicationModel.findById(id).exec();
+    if (!app) {
+      throw new NotFoundException('Không tìm thấy hồ sơ.');
+    }
+
+    if (!isSystemAdmin) {
+      const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+      if (!cycle || !user.programIds?.includes(cycle.programId)) {
+        throw new ForbiddenException('Bạn không có quyền truy cập hồ sơ này.');
+      }
+    }
+
+    const student = await this.authUserModel.findById(app.studentId).exec();
+    const achievements = await this.applicationAchievementModel.find({ applicationId: id }).exec();
+    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+    let criteria: any[] = [];
+    if (cycle?.scoringRuleSetVersionId) {
+      criteria = await this.criterionModel
+        .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
+        .sort({ code: 1 })
+        .lean()
+        .exec();
+    }
+    const allTypes = await this.achievementTypeModel.find().lean().exec();
+    const typeMap = new Map(allTypes.map((t) => [t._id.toString(), t]));
+
+    return {
+      id: app._id,
+      studentId: app.studentId,
+      studentName: student?.name ?? 'Sinh viên',
+      studentCode: student?.institutionalCode ?? 'N/A',
+      evaluationCycleId: app.evaluationCycleId,
+      cycleName: cycle?.name ?? 'Đợt xét tuyển KSTN',
+      status: app.status,
+      totalScore: Number(app.totalScore.toString()),
+      scoreBreakdown: app.scoreBreakdown ?? [],
+      rank: app.rank,
+      result: app.result,
+      submittedAt: app.submittedAt?.toISOString() ?? null,
+      updatedAt: app.updatedAt?.toISOString() ?? null,
+      criteria: criteria.map((c) => ({
+        id: c._id,
+        code: c.code,
+        name: c.name,
+        description: c.description,
+        maxScore: Number(c.maxScore?.toString?.() ?? c.maxScore ?? 10),
+        weight: Number(c.weight?.toString?.() ?? c.weight ?? 1),
+        isMandatory: c.isMandatory ?? false,
+        gpaConfig: c.gpaConfig,
+        creditConfig: c.creditConfig,
+        professionalTrainingConfig: c.professionalTrainingConfig,
+      })),
+      achievements: achievements.map((ach) => {
+        const snap = (ach.achievementSnapshot || {}) as any;
+        const typeInfo = typeMap.get(snap.achievementTypeId?.toString());
+        return {
+          id: ach._id,
+          sourceAchievementId: ach.sourceAchievementId,
+          criterionCode: ach.criterionCode,
+          reviewStatus: ach.reviewStatus,
+          reviewerComment: ach.reviewerComment ?? null,
+          achievementTypeName: typeInfo?.name ?? snap.achievementTypeName ?? 'Thành tích',
+          snapshot: {
+            ...snap,
+            achievementTypeName: typeInfo?.name ?? snap.achievementTypeName ?? 'Thành tích',
+          },
+        };
+      }),
+    };
+  }
+
+  async updateAchievementReviewStatus(
+    user: AuthUser,
+    id: string,
+    achievementId: string,
+    dto: { status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT'; comment?: string },
+  ): Promise<any> {
+    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
+    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
+    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
+
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+      throw new ForbiddenException('Bạn không có quyền đánh giá thành tích.');
+    }
+
+    const app = await this.applicationModel.findById(id).exec();
+    if (!app) {
+      throw new NotFoundException('Không tìm thấy hồ sơ.');
+    }
+
+    if (!isSystemAdmin) {
+      const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+      if (!cycle || !user.programIds?.includes(cycle.programId)) {
+        throw new ForbiddenException('Bạn không có quyền đánh giá hồ sơ này.');
+      }
+    }
+
+    const ach = await this.applicationAchievementModel.findOne({
+      applicationId: id,
+      sourceAchievementId: achievementId,
+    }).exec();
+    if (!ach) {
+      throw new NotFoundException('Không tìm thấy thành tích trong hồ sơ.');
+    }
+
+    ach.reviewStatus = dto.status;
+    ach.reviewerComment = dto.comment || null;
+    await ach.save();
+
+    const studentAch = await this.studentAchievementModel.findById(achievementId).exec();
+    if (studentAch) {
+      studentAch.status = dto.status === 'NEEDS_SUPPLEMENT' ? 'NEEDS_SUPPLEMENT' : dto.status === 'APPROVED' ? 'APPROVED' : 'DRAFT';
+      studentAch.reviewerComment = dto.comment || null;
+      await studentAch.save();
+    }
+
+    return {
+      achievementId,
+      status: ach.reviewStatus,
+      comment: ach.reviewerComment,
+    };
+  }
+
+  async updateApplicationStatus(
+    user: AuthUser,
+    id: string,
+    dto: { status: string; result?: string; score?: number; scoreBreakdown?: any[] },
+  ): Promise<any> {
+    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
+    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
+    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
+
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+      throw new ForbiddenException('Bạn không có quyền cập nhật trạng thái hồ sơ.');
+    }
+
+    const app = await this.applicationModel.findById(id).exec();
+    if (!app) {
+      throw new NotFoundException('Không tìm thấy hồ sơ.');
+    }
+
+    if (!isSystemAdmin) {
+      const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+      if (!cycle || !user.programIds?.includes(cycle.programId)) {
+        throw new ForbiddenException('Bạn không có quyền cập nhật hồ sơ này.');
+      }
+    }
+
+    app.status = dto.status as any;
+    if (dto.result !== undefined) {
+      app.result = dto.result;
+    }
+    if (dto.score !== undefined) {
+      app.totalScore = Types.Decimal128.fromString(String(dto.score));
+    }
+    if (dto.scoreBreakdown !== undefined) {
+      app.scoreBreakdown = dto.scoreBreakdown;
+    }
+    await app.save();
+
+    return this.getApplicationDetails(user, id);
   }
 }

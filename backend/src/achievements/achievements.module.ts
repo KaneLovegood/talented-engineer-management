@@ -65,6 +65,10 @@ import { AchievementAttributesValidatorService } from './services/achievement-at
 import { AchievementEditPolicyService } from './services/achievement-edit-policy.service';
 import { StudentApplicationsController } from './student-applications.controller';
 
+import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
+import { AchievementTypesController } from './achievement-types.controller';
+import { ReviewerApplicationsController } from './reviewer-applications.controller';
+
 @Module({
   imports: [
     ExtractionModule,
@@ -85,14 +89,17 @@ import { StudentApplicationsController } from './student-applications.controller
       { name: ExtractionJobEntity.name, schema: ExtractionJobSchema },
       { name: ExtractionResultEntity.name, schema: ExtractionResultSchema },
       { name: ClassificationDecisionEntity.name, schema: ClassificationDecisionSchema },
+      { name: AuthUserEntity.name, schema: AuthUserSchema },
     ]),
   ],
   controllers: [
+    AchievementTypesController,
     AiAchievementIntakeController,
     AchievementsController,
     AttachmentsController,
     AchievementEvidenceController,
     StudentApplicationsController,
+    ReviewerApplicationsController,
   ],
   providers: [
     AchievementsService,

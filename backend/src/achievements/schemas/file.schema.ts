@@ -11,22 +11,22 @@ export class FileEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
 
-  @Prop({ required: true, trim: true })
+  @Prop({ required: true, trim: true, type: String })
   originalName!: string;
 
-  @Prop({ default: 'local', enum: ['local'], required: true })
+  @Prop({ default: 'local', enum: ['local'], required: true, type: String })
   storageProvider!: 'local';
 
-  @Prop({ required: true, select: false, unique: true })
+  @Prop({ required: true, select: false, unique: true, type: String })
   storageKey!: string;
 
-  @Prop({ required: true, trim: true })
+  @Prop({ required: true, trim: true, type: String })
   mimeType!: string;
 
-  @Prop({ min: 1, required: true })
+  @Prop({ min: 1, required: true, type: Number })
   sizeBytes!: number;
 
-  @Prop({ required: true })
+  @Prop({ required: true, type: String })
   checksum!: string;
 
   @Prop({ required: true, type: String })

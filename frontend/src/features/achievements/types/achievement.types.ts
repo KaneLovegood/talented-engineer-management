@@ -18,6 +18,8 @@ export interface AchievementType {
   name: string;
   description: string;
   attributesSchema: AchievementAttributeField[];
+  schemas?: Array<{ version: number; fields: AchievementAttributeField[] }>;
+  currentSchemaVersion?: number;
 }
 
 export interface AchievementEvidence {
@@ -48,6 +50,7 @@ export interface StudentAchievement {
   textValue: string | null;
   level: string | null;
   attributes: Record<string, unknown>;
+  attributesSchemaVersion?: number;
   status: AchievementStatus;
   sourceFlow: AchievementSourceFlow;
   aiJobId: string | null;
@@ -71,7 +74,7 @@ export interface ActiveCycleCriterion {
 export interface ActiveCycle {
   id: string;
   name: string;
-  type: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+  type: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | 'SUPPLEMENTARY_RECRUITMENT';
   applicationStartAt: string;
   applicationEndAt: string;
   isExpired: boolean;
@@ -88,6 +91,7 @@ export interface StudentApplication {
   id: string | null;
   cycleId: string;
   status: string;
+  result?: string | null;
   submittedAt: string | null;
   updatedAt: string | null;
   selections: Array<{ criterionCode: string; achievementIds: string[] }>;

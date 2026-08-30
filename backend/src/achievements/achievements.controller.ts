@@ -67,11 +67,6 @@ export class AchievementsController {
     });
   }
 
-  @Get('types')
-  @RequirePermission('ACHIEVEMENT_READ')
-  listTypes(@CurrentUser() user: AuthUser): Promise<AchievementTypeResponse[]> {
-    return this.achievementsService.listTypes(user);
-  }
 
   @Get('my')
   @RequirePermission('ACHIEVEMENT_READ')

@@ -23,19 +23,18 @@ import { UsersService } from './users.service';
 
 @ApiTags('Users')
 @ApiBearerAuth('bearer-auth')
+@Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD', 'FACULTY_ADMINISTRATOR', 'KSTN_PROGRAM_COORDINATOR')
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(private readonly usersService: UsersService) { }
 
   @Get()
-  @Roles('SYSTEM_ADMINISTRATOR')
   @RequirePermission('USER_READ')
   listUsers(@CurrentUser() user: AuthUser, @Query() query: ListUsersQueryDto) {
     return this.usersService.listUsers(user, query);
   }
 
   @Post()
-  @Roles('SYSTEM_ADMINISTRATOR')
   @RequirePermission('USER_CREATE')
   createUser(@CurrentUser() user: AuthUser, @Body() dto: CreateUserDto) {
     return this.usersService.createUser(user, dto);
@@ -78,13 +77,13 @@ export class UsersController {
   }
 
   @Get(':id')
-  @Roles('SYSTEM_ADMINISTRATOR')
+  @RequirePermission('USER_READ')
   getUserById(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.usersService.getUserById(user, id);
   }
 
   @Put(':id')
-  @Roles('SYSTEM_ADMINISTRATOR')
+  @RequirePermission('USER_UPDATE')
   updateUser(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,

@@ -245,11 +245,11 @@ export function StudentApplicationStepper({
           setActiveTab(submitted ? 'APPLY_STEPPER' : 'CRITERIA_INFO');
           setShowDetailModal(true);
         }}
-        className="group relative cursor-pointer overflow-hidden rounded-2xl border border-[#395ca5]/20 bg-gradient-to-br from-white via-white to-[#f0f4fd] p-5 shadow-[0_2px_12px_rgba(0,43,107,0.04)] transition-all duration-200 hover:border-[#002b6b]/40 hover:shadow-md sm:p-6"
+        className="relative cursor-pointer overflow-hidden rounded-2xl border border-[#395ca5]/20 bg-gradient-to-br from-white via-white to-[#f0f4fd] p-5 shadow-[0_2px_12px_rgba(0,43,107,0.04)] transition-all duration-200 hover:border-[#002b6b]/40 hover:shadow-md sm:p-6"
       >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 flex-1 items-start gap-4">
-            <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-[#395ca5]/20 bg-[#e9efff] text-[#002b6b] shadow-2xs transition-colors duration-200 group-hover:bg-[#002b6b] group-hover:text-white">
+            <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-[#395ca5]/20 bg-[#e9efff] text-[#002b6b] shadow-2xs transition-colors duration-200">
               <GraduationCap className="size-6" />
             </div>
 
@@ -262,18 +262,16 @@ export function StudentApplicationStepper({
                   {cycle.scoringRuleSet.versionCode}
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                    expired
-                      ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                      : submitted
-                        ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                        : 'border border-blue-200 bg-blue-50 text-blue-700'
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${expired
+                    ? 'border border-rose-200 bg-rose-50 text-rose-700'
+                    : submitted
+                      ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'border border-blue-200 bg-blue-50 text-blue-700'
+                    }`}
                 >
                   <span
-                    className={`size-1.5 rounded-full ${
-                      expired ? 'bg-rose-500' : submitted ? 'bg-emerald-500' : 'bg-blue-500 animate-pulse'
-                    }`}
+                    className={`size-1.5 rounded-full ${expired ? 'bg-rose-500' : submitted ? 'bg-emerald-500' : 'bg-blue-500 animate-pulse'
+                      }`}
                   />
                   {expired ? 'Đã hết hạn' : submitted ? 'Đã nộp hồ sơ' : 'Đang nhận hồ sơ'}
                 </span>
@@ -348,18 +346,16 @@ export function StudentApplicationStepper({
                     {cycle.scoringRuleSet.versionCode}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                      expired
-                        ? 'bg-rose-50 text-rose-700'
-                        : submitted
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-blue-50 text-blue-700'
-                    }`}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${expired
+                      ? 'bg-rose-50 text-rose-700'
+                      : submitted
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-blue-50 text-blue-700'
+                      }`}
                   >
                     <span
-                      className={`size-1.5 rounded-full ${
-                        expired ? 'bg-rose-500' : submitted ? 'bg-emerald-500' : 'bg-blue-500'
-                      }`}
+                      className={`size-1.5 rounded-full ${expired ? 'bg-rose-500' : submitted ? 'bg-emerald-500' : 'bg-blue-500'
+                        }`}
                     />
                     {expired ? 'Đã hết hạn' : submitted ? 'Đã nộp hồ sơ' : 'Đang nhận hồ sơ'}
                   </span>
@@ -397,11 +393,10 @@ export function StudentApplicationStepper({
               <button
                 type="button"
                 onClick={() => setActiveTab('CRITERIA_INFO')}
-                className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
-                  activeTab === 'CRITERIA_INFO'
-                    ? 'border-[#002b6b] text-[#002b6b]'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
-                }`}
+                className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${activeTab === 'CRITERIA_INFO'
+                  ? 'border-[#002b6b] text-[#002b6b]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
               >
                 <BookOpen className="size-4" />
                 Thông tin & Bộ tiêu chí ({cycle.criteria.length})
@@ -409,11 +404,10 @@ export function StudentApplicationStepper({
               <button
                 type="button"
                 onClick={() => setActiveTab('APPLY_STEPPER')}
-                className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
-                  activeTab === 'APPLY_STEPPER'
-                    ? 'border-[#002b6b] text-[#002b6b]'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
-                }`}
+                className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${activeTab === 'APPLY_STEPPER'
+                  ? 'border-[#002b6b] text-[#002b6b]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
               >
                 <FileCheck className="size-4" />
                 {submitted ? 'Hồ sơ xét tuyển của bạn' : 'Đăng ký nộp hồ sơ'}
@@ -499,11 +493,10 @@ export function StudentApplicationStepper({
                       return (
                         <li
                           key={label}
-                          className={`rounded-lg border p-3 text-center text-[12px] font-semibold ${
-                            step === number
-                              ? 'border-[#395ca5] bg-[#d9e2ff] text-[#002b6b]'
-                              : 'border-[#e0e3e6] bg-white text-[#747782]'
-                          }`}
+                          className={`rounded-lg border p-3 text-center text-[12px] font-semibold ${step === number
+                            ? 'border-[#395ca5] bg-[#d9e2ff] text-[#002b6b]'
+                            : 'border-[#e0e3e6] bg-white text-[#747782]'
+                            }`}
                         >
                           <span className="block text-base">{number}</span>
                           {label}
@@ -525,9 +518,8 @@ export function StudentApplicationStepper({
                   {message && (
                     <div
                       role={message.error ? 'alert' : 'status'}
-                      className={`rounded-lg p-3 text-sm ${
-                        message.error ? 'bg-[#ffdad6] text-[#93000a]' : 'bg-[#d7f5e5] text-[#0b6b3e]'
-                      }`}
+                      className={`rounded-lg p-3 text-sm ${message.error ? 'bg-[#ffdad6] text-[#93000a]' : 'bg-[#d7f5e5] text-[#0b6b3e]'
+                        }`}
                     >
                       {message.text}
                     </div>
@@ -576,9 +568,8 @@ export function StudentApplicationStepper({
                         <div className="rounded-lg bg-slate-50 p-3">
                           <dt className="text-xs text-[#747782]">Tiêu chí bắt buộc còn thiếu</dt>
                           <dd
-                            className={`mt-1 text-lg font-bold ${
-                              missingMandatory.length ? 'text-[#ba1a1a]' : 'text-[#0b6b3e]'
-                            }`}
+                            className={`mt-1 text-lg font-bold ${missingMandatory.length ? 'text-[#ba1a1a]' : 'text-[#0b6b3e]'
+                              }`}
                           >
                             {missingMandatory.length}
                           </dd>

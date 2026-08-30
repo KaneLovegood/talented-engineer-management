@@ -27,7 +27,7 @@ export class ApplicationEntity {
   @Prop({ index: true, ref: 'EvaluationCycleEntity', required: true, type: String })
   evaluationCycleId!: string;
 
-  @Prop({ default: 'DRAFT', enum: [...APPLICATION_STATUSES], index: true, required: true })
+  @Prop({ default: 'DRAFT', enum: [...APPLICATION_STATUSES], index: true, required: true, type: String })
   status!: ApplicationStatus;
 
   @Prop({ default: '0', type: SchemaTypes.Decimal128 })

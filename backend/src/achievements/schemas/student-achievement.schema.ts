@@ -19,13 +19,13 @@ export class StudentAchievementEntity {
   @Prop({ index: true, ref: 'AchievementTypeEntity', required: true, type: String })
   achievementTypeId!: string;
 
-  @Prop({ required: true, trim: true })
+  @Prop({ required: true, trim: true, type: String })
   title!: string;
 
-  @Prop({ required: true, trim: true })
+  @Prop({ required: true, trim: true, type: String })
   issuer!: string;
 
-  @Prop({ required: true })
+  @Prop({ required: true, type: Date })
   issuedDate!: Date;
 
   @Prop({ default: null, type: Number })
@@ -40,13 +40,13 @@ export class StudentAchievementEntity {
   @Prop({ default: {}, type: Object })
   attributes!: Record<string, unknown>;
 
-  @Prop({ default: 1, min: 1, required: true })
+  @Prop({ default: 1, min: 1, required: true, type: Number })
   attributesSchemaVersion!: number;
 
-  @Prop({ default: 'DRAFT', enum: [...ACHIEVEMENT_STATUSES], index: true, required: true })
+  @Prop({ default: 'DRAFT', enum: [...ACHIEVEMENT_STATUSES], index: true, required: true, type: String })
   status!: AchievementStatus;
 
-  @Prop({ default: 'MANUAL', enum: ['MANUAL', 'AI_ASSISTED'], index: true, required: true })
+  @Prop({ default: 'MANUAL', enum: ['MANUAL', 'AI_ASSISTED'], index: true, required: true, type: String })
   sourceFlow!: 'MANUAL' | 'AI_ASSISTED';
 
   @Prop({ default: null, type: String })
