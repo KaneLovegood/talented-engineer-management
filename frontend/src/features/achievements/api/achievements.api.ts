@@ -246,14 +246,23 @@ export async function updateAchievementType(
   return (await apiClient.put<AchievementType>(`/achievements/types/${id}`, input)).data;
 }
 
+export async function deleteAchievementType(id: string): Promise<void> {
+  await apiClient.delete(`/achievements/types/${id}`);
+}
+
 export async function publishAchievementTypeSchema(id: string): Promise<AchievementType> {
   return (await apiClient.post<AchievementType>(`/achievements/types/${id}/publish`)).data;
 }
 
-export async function getReviewerApplications(cycleId?: string, status?: string): Promise<any[]> {
+export async function getReviewerApplications(
+  cycleId?: string,
+  status?: string,
+  programId?: string,
+): Promise<any[]> {
   const params: Record<string, string> = {};
-  if (cycleId) params.cycleId = cycleId;
-  if (status) params.status = status;
+  if (programId && programId !== 'ALL') params.programId = programId;
+  if (cycleId && cycleId !== 'ALL') params.cycleId = cycleId;
+  if (status && status !== 'ALL') params.status = status;
   return (await apiClient.get<any[]>('/reviewer/applications', { params })).data;
 }
 

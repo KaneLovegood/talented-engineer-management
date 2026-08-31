@@ -1,13 +1,20 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FileCheck2, FileUp, LoaderCircle, Save, Send, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Award, FileCheck2, FileUp, Globe, LoaderCircle, Send, Sparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { type Resolver, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
-
+import {
+  getLanguageCertificates,
+  getLanguageCertificateSchemes,
+  getLanguages,
+  previewNormalization,
+  type PreviewNormalizationResponse,
+} from '@/features/achievements/api/language-normalization.api';
 import type {
   AchievementAttachment,
   AchievementAttributeField,
@@ -19,12 +26,6 @@ import { notification, notifyApiError } from '@/lib/notification';
 
 interface AchievementFormValues {
   achievementTypeId: string;
-  title: string;
-  issuer: string;
-  issuedDate: string;
-  numericValue: string;
-  textValue: string;
-  level: string;
   attributes: Record<string, unknown>;
 }
 
@@ -33,15 +34,53 @@ const inputClassName =
 const labelClassName = 'mb-1.5 block text-[12px] font-semibold text-[#434651]';
 
 function fieldSchema(field: AchievementAttributeField): z.ZodType {
-  let schema: z.ZodType =
-    field.type === 'number'
-      ? z.coerce.number({ error: `${field.label} phải là số hợp lệ.` })
-      : z.string();
+  let schema: z.ZodType;
+  const v = field.validation;
+
+  if (field.type === 'number') {
+    let numSchema = z.coerce.number({ message: `${field.label} phải là số hợp lệ.` });
+    if (v) {
+      if (v.integer) {
+        numSchema = numSchema.int({ message: `${field.label} phải là số nguyên.` });
+      }
+      if (v.min !== undefined) {
+        numSchema = numSchema.min(v.min, { message: `${field.label} không được nhỏ hơn ${v.min}.` });
+      }
+      if (v.max !== undefined) {
+        numSchema = numSchema.max(v.max, { message: `${field.label} không được lớn hơn ${v.max}.` });
+      }
+      if (v.step !== undefined && v.step > 0) {
+        const step = v.step;
+        const base = v.min ?? 0;
+        numSchema = numSchema.refine(
+          (val) => {
+            const rem = Math.abs((val - base) % step);
+            return rem <= 1e-5 || Math.abs(rem - step) <= 1e-5;
+          },
+          { message: `${field.label} phải chia hết cho bước nhảy ${step}.` },
+        );
+      }
+    }
+    schema = numSchema;
+  } else {
+    let strSchema = z.string();
+    if (v) {
+      if (v.minLength !== undefined) {
+        strSchema = strSchema.min(v.minLength, { message: `${field.label} phải có tối thiểu ${v.minLength} ký tự.` });
+      }
+      if (v.maxLength !== undefined) {
+        strSchema = strSchema.max(v.maxLength, { message: `${field.label} tối đa ${v.maxLength} ký tự.` });
+      }
+    }
+    schema = strSchema;
+  }
+
   if (field.type === 'select' && field.options?.length) {
     schema = z.string().refine((value) => field.options?.includes(value), {
       message: `${field.label} không hợp lệ.`,
     });
   }
+
   if (field.required) {
     schema = schema.refine((value) => value !== '' && value !== null && value !== undefined, {
       message: `Vui lòng nhập ${field.label.toLowerCase()}.`,
@@ -49,6 +88,7 @@ function fieldSchema(field: AchievementAttributeField): z.ZodType {
   } else {
     schema = schema.optional();
   }
+
   return schema;
 }
 
@@ -66,25 +106,13 @@ function buildFormSchema(fields: AchievementAttributeField[]) {
     }
     return z.object({
       achievementTypeId: z.string().min(1, 'Vui lòng chọn loại thành tích.'),
-      title: z.string().trim().min(1, 'Vui lòng nhập tên thành tích.').max(200),
-      issuer: z.string().trim().min(1, 'Vui lòng nhập đơn vị cấp.').max(200),
-      issuedDate: z.string().min(1, 'Vui lòng chọn ngày cấp.'),
-      numericValue: z.string(),
-      textValue: z.string(),
-      level: z.string(),
-      attributes: z.object(attributeShape),
+      attributes: z.object(attributeShape).passthrough(),
     });
   } catch (error) {
     console.error('Invalid achievement attributes schema', error);
     return z.object({
       achievementTypeId: z.string().min(1),
-      title: z.string().trim().min(1, 'Vui lòng nhập tên thành tích.'),
-      issuer: z.string().trim().min(1, 'Vui lòng nhập đơn vị cấp.'),
-      issuedDate: z.string().min(1, 'Vui lòng chọn ngày cấp.'),
-      numericValue: z.string(),
-      textValue: z.string(),
-      level: z.string(),
-      attributes: z.object({}),
+      attributes: z.object({}).passthrough(),
     });
   }
 }
@@ -116,17 +144,27 @@ export function AchievementForm({
   ) => Promise<AchievementAttachment>;
 }) {
   const selectedInitialType =
-    achievement?.achievementType.id ??
+    achievement?.achievementType?.id ??
     initialInput?.achievementTypeId ??
     achievementTypes[0]?.id ??
     '';
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+
   const [uploadedAttachment, setUploadedAttachment] = useState<AchievementAttachment | null>(
     initialAttachment,
   );
-  const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+
+  // Multi-tier language state
+  const [selectedLanguageCode, setSelectedLanguageCode] = useState('EN');
+  const [selectedCertificateCode, setSelectedCertificateCode] = useState('IELTS');
+  const [selectedSchemeCode, setSelectedSchemeCode] = useState('IELTS_OVERALL');
+  const [languageRawValue, setLanguageRawValue] = useState<string>('');
+  const [previewResult, setPreviewResult] = useState<PreviewNormalizationResponse | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+
   const dynamicResolver: Resolver<AchievementFormValues> = (values, context, options) => {
     const type = achievementTypes.find((item) => item.id === values.achievementTypeId);
     let fields = type?.attributesSchema ?? [];
@@ -142,29 +180,73 @@ export function AchievementForm({
     ) as Resolver<AchievementFormValues>;
     return resolver(values, context, options);
   };
+
   const {
     formState: { errors, isSubmitting, isValid },
     handleSubmit,
     register,
     reset,
+    setValue,
     watch,
   } = useForm<AchievementFormValues>({
     mode: 'onChange',
     resolver: dynamicResolver,
     defaultValues: {
       achievementTypeId: selectedInitialType,
-      title: achievement?.title ?? initialInput?.title ?? '',
-      issuer: achievement?.issuer ?? initialInput?.issuer ?? '',
-      issuedDate: achievement?.issuedDate.slice(0, 10) ?? initialInput?.issuedDate ?? '',
-      numericValue:
-        achievement?.numericValue?.toString() ?? initialInput?.numericValue?.toString() ?? '',
-      textValue: achievement?.textValue ?? initialInput?.textValue ?? '',
-      level: achievement?.level ?? initialInput?.level ?? '',
       attributes: achievement?.attributes ?? initialInput?.attributes ?? {},
     },
   });
+
   const selectedTypeId = watch('achievementTypeId');
   const activeType = achievementTypes.find((type) => type.id === selectedTypeId);
+
+  const isLanguageCertificate =
+    activeType?.configurationType === 'LANGUAGE_CERTIFICATE' ||
+    activeType?.code === 'LANGUAGE_CERTIFICATE';
+
+  // Language queries
+  const { data: languages = [] } = useQuery({
+    queryKey: ['languages'],
+    queryFn: getLanguages,
+    enabled: isLanguageCertificate,
+  });
+
+  const { data: certificates = [] } = useQuery({
+    queryKey: ['language-certificates', selectedLanguageCode],
+    queryFn: () => getLanguageCertificates({ languageCode: selectedLanguageCode }),
+    enabled: isLanguageCertificate && Boolean(selectedLanguageCode),
+  });
+
+  const { data: schemes = [] } = useQuery({
+    queryKey: ['language-schemes', selectedCertificateCode],
+    queryFn: () => getLanguageCertificateSchemes({ certificateCode: selectedCertificateCode }),
+    enabled: isLanguageCertificate && Boolean(selectedCertificateCode),
+  });
+
+  // Auto sync active certificate when certificates list changes
+  useEffect(() => {
+    if (certificates.length > 0) {
+      const exists = certificates.some((c) => c.code === selectedCertificateCode);
+      if (!exists) {
+        setSelectedCertificateCode(certificates[0]!.code);
+      }
+    }
+  }, [certificates, selectedCertificateCode]);
+
+  // Auto sync active scheme when schemes list changes
+  useEffect(() => {
+    if (schemes.length > 0) {
+      const exists = schemes.some((s) => s.code === selectedSchemeCode);
+      if (!exists) {
+        setSelectedSchemeCode(schemes[0]!.code);
+      }
+    }
+  }, [schemes, selectedSchemeCode]);
+
+  const activeScheme = useMemo(
+    () => schemes.find((s) => s.code === selectedSchemeCode) || schemes[0] || null,
+    [schemes, selectedSchemeCode],
+  );
 
   const activeSchema = useMemo(() => {
     if (!activeType) return [];
@@ -176,21 +258,78 @@ export function AchievementForm({
     return activeType.attributesSchema ?? [];
   }, [activeType, achievement]);
 
+  // Sync initial language attributes if editing
+  useEffect(() => {
+    if (achievement?.attributes && isLanguageCertificate) {
+      const attrs = achievement.attributes as Record<string, any>;
+      if (attrs.languageCode) setSelectedLanguageCode(attrs.languageCode);
+      if (attrs.certificateCode) setSelectedCertificateCode(attrs.certificateCode);
+      if (attrs.schemeCode) setSelectedSchemeCode(attrs.schemeCode);
+      if (attrs.score !== undefined) setLanguageRawValue(String(attrs.score));
+    }
+  }, [achievement, isLanguageCertificate]);
+
+  // Live Normalization Preview call (100% backend decision)
+  useEffect(() => {
+    if (!isLanguageCertificate || !activeScheme || !languageRawValue) {
+      setPreviewResult(null);
+      setPreviewError(null);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await previewNormalization({
+          schemeCode: activeScheme.code,
+          value: languageRawValue,
+          targetFramework: 'CEFR',
+        });
+        setPreviewResult(res);
+        setPreviewError(null);
+
+        // Bind attributes
+        setValue('attributes.language', languages.find((l) => l.code === selectedLanguageCode)?.name || selectedLanguageCode);
+        setValue('attributes.languageCode', selectedLanguageCode);
+        setValue('attributes.certificate', certificates.find((c) => c.code === selectedCertificateCode)?.name || selectedCertificateCode);
+        setValue('attributes.certificateCode', selectedCertificateCode);
+        setValue('attributes.scheme', activeScheme.name);
+        setValue('attributes.schemeCode', activeScheme.code);
+        setValue('attributes.score', languageRawValue);
+        if (res.normalized) {
+          setValue('attributes.normalizedLevel', res.normalized.targetLevel);
+          setValue('attributes.rank', res.normalized.rank);
+        }
+      } catch (err: any) {
+        setPreviewResult(null);
+        setPreviewError(err?.response?.data?.message || 'Giá trị nhập chưa hợp lệ.');
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [
+    isLanguageCertificate,
+    activeScheme,
+    languageRawValue,
+    selectedLanguageCode,
+    selectedCertificateCode,
+    languages,
+    certificates,
+    setValue,
+  ]);
+
   useEffect(() => {
     reset({
       achievementTypeId: selectedInitialType,
-      title: achievement?.title ?? initialInput?.title ?? '',
-      issuer: achievement?.issuer ?? initialInput?.issuer ?? '',
-      issuedDate: achievement?.issuedDate.slice(0, 10) ?? initialInput?.issuedDate ?? '',
-      numericValue:
-        achievement?.numericValue?.toString() ?? initialInput?.numericValue?.toString() ?? '',
-      textValue: achievement?.textValue ?? initialInput?.textValue ?? '',
-      level: achievement?.level ?? initialInput?.level ?? '',
       attributes: achievement?.attributes ?? initialInput?.attributes ?? {},
     });
     setUploadedAttachment(initialAttachment);
     setSelectedFile(null);
     setUploadProgress(0);
+    if (!achievement) {
+      setLanguageRawValue('');
+      setPreviewResult(null);
+      setPreviewError(null);
+    }
   }, [achievement, initialInput, reset, selectedInitialType]);
 
   async function uploadSelectedFile(file: File) {
@@ -233,16 +372,68 @@ export function AchievementForm({
       setFileError('Vui lòng chọn tệp minh chứng.');
       return;
     }
+
+    const attrs = values.attributes || {};
+
+    let title = achievement?.title || initialInput?.title || activeType?.name || 'Thành tích';
+    let issuer = achievement?.issuer || initialInput?.issuer || 'Chưa cập nhật';
+    let numericValue = achievement?.numericValue ?? initialInput?.numericValue ?? undefined;
+    let level = achievement?.level || initialInput?.level || undefined;
+
+    if (isLanguageCertificate) {
+      const certObj = certificates.find((c) => c.code === selectedCertificateCode);
+      const langObj = languages.find((l) => l.code === selectedLanguageCode);
+      title = `${certObj?.name || selectedCertificateCode} (${langObj?.name || selectedLanguageCode}) - ${languageRawValue}`;
+      issuer = certObj?.issuer || 'Đơn vị tổ chức thi quốc tế';
+      if (!isNaN(Number(languageRawValue))) {
+        numericValue = Number(languageRawValue);
+      }
+      if (previewResult?.normalized) {
+        level = `CEFR: ${previewResult.normalized.targetLevel} (Bậc ${previewResult.normalized.rank})`;
+      }
+    } else {
+      const titleKey = Object.keys(attrs).find((k) =>
+        /title|name|topic|paper|publication|ten|tenbaibao|tengiaithuong|tenchungchi/i.test(k),
+      );
+      if (titleKey && attrs[titleKey]) title = String(attrs[titleKey]).trim();
+
+      const issuerKey = Object.keys(attrs).find((k) =>
+        /issuer|organization|organizer|scope|donvi|noicap|phapvi/i.test(k),
+      );
+      if (issuerKey && attrs[issuerKey]) issuer = String(attrs[issuerKey]).trim();
+
+      const numKey = Object.keys(attrs).find(
+        (k) =>
+          /score|gpa|point|average|value|count|diem|soluong|sotiet/i.test(k) &&
+          attrs[k] !== undefined &&
+          attrs[k] !== null &&
+          attrs[k] !== '',
+      );
+      if (numKey && !isNaN(Number(attrs[numKey]))) numericValue = Number(attrs[numKey]);
+
+      const levelKey = Object.keys(attrs).find((k) =>
+        /level|rank|scope|capdo|phamvi|hang/i.test(k),
+      );
+      if (levelKey && attrs[levelKey]) level = String(attrs[levelKey]).trim();
+    }
+
+    const dateKey = Object.keys(attrs).find((k) => /date|time|year|ngay|nam/i.test(k));
+    const issuedDate =
+      (dateKey ? String(attrs[dateKey] || '').trim() : '') ||
+      achievement?.issuedDate?.slice(0, 10) ||
+      initialInput?.issuedDate ||
+      new Date().toISOString().slice(0, 10);
+
     try {
       await onSave(
         {
           achievementTypeId: values.achievementTypeId,
-          title: values.title,
-          issuer: values.issuer,
-          issuedDate: values.issuedDate,
-          numericValue: values.numericValue === '' ? undefined : Number(values.numericValue),
-          textValue: values.textValue || undefined,
-          level: values.level || undefined,
+          title,
+          issuer,
+          issuedDate,
+          numericValue,
+          textValue: isLanguageCertificate ? languageRawValue : undefined,
+          level,
           attributes: values.attributes,
         },
         achievement?.id,
@@ -261,62 +452,233 @@ export function AchievementForm({
   return (
     <form
       onSubmit={handleSubmit(submit)}
-      className="rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
+      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
     >
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-start justify-between gap-4 border-b pb-4 mb-5">
         <div>
-          <h2 className="font-[family-name:var(--font-hanken)] text-lg font-semibold">
+          <h2 className="font-[family-name:var(--font-hanken)] text-lg font-bold text-slate-900">
             {achievement
-              ? 'Chỉnh sửa bản khai'
+              ? 'Chỉnh sửa bản khai thành tích'
               : directSubmission
-                ? 'Khai báo thành tích thủ công'
+                ? 'Khai báo minh chứng thành tích'
                 : 'Khai báo thành tích'}
           </h2>
-          <p className="mt-1 text-[13px] text-[#434651]">
+          <p className="mt-1 text-xs text-[#434651]">
             {directSubmission
-              ? 'Nhập thông tin, đính kèm minh chứng và nộp thẳng để xét duyệt.'
-              : 'Các trường bổ sung thay đổi theo bộ tiêu chí được hệ thống cấu hình.'}
+              ? 'Nhập thông tin theo loại thành tích, đính kèm minh chứng và nộp để xét duyệt.'
+              : 'Các trường thông tin tương ứng với loại thành tích đã chọn.'}
           </p>
         </div>
         <button
           type="button"
           aria-label="Đóng biểu mẫu"
           onClick={onCancel}
-          className="grid size-9 place-items-center rounded-lg text-[#747782] hover:bg-[#eceef1] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
+          className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
         >
-          <X aria-hidden="true" className="size-5" />
+          <X aria-hidden="true" className="size-4.5" />
         </button>
       </div>
 
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {/* Achievement Type selector */}
         <label className="sm:col-span-2">
           <span className={labelClassName}>LOẠI THÀNH TÍCH *</span>
           <select {...register('achievementTypeId')} className={inputClassName}>
             {achievementTypes.map((type) => (
               <option key={type.id} value={type.id}>
-                {type.name}
+                {type.name} {type.configurationType === 'LANGUAGE_CERTIFICATE' ? '(🌐 Ngoại ngữ chuẩn hóa)' : ''}
               </option>
             ))}
           </select>
           {activeType?.description && (
-            <span className="mt-1 block text-xs text-[#747782]">{activeType.description}</span>
+            <span className="mt-1 block text-xs text-slate-500">{activeType.description}</span>
           )}
         </label>
+
+        {/* MULTI-TIER LANGUAGE CERTIFICATE SECTION */}
+        {isLanguageCertificate && (
+          <div className="sm:col-span-2 rounded-2xl border border-[#c4c6d2] bg-[#f8fafc] p-5 space-y-4">
+            <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+              <Globe className="size-5 text-[#002b6b]" />
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Thông tin Chứng chỉ Ngoại ngữ Chuẩn hóa</h3>
+                <p className="text-[11px] text-slate-500">Hệ thống sẽ tự động đối sánh thang đo và chuẩn hóa sang Bậc CEFR / VN6 tương đương.</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <span className={labelClassName}>1. NGÔN NGỮ *</span>
+                <select
+                  value={selectedLanguageCode}
+                  onChange={(e) => {
+                    setSelectedLanguageCode(e.target.value);
+                  }}
+                  className={inputClassName}
+                >
+                  {languages.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.name} ({lang.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <span className={labelClassName}>2. LOẠI CHỨNG CHỈ *</span>
+                <select
+                  value={selectedCertificateCode}
+                  onChange={(e) => {
+                    setSelectedCertificateCode(e.target.value);
+                  }}
+                  className={inputClassName}
+                >
+                  {certificates.map((cert) => (
+                    <option key={cert.code} value={cert.code}>
+                      {cert.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {schemes.length > 1 && (
+                <div className="sm:col-span-2">
+                  <span className={labelClassName}>THANG ĐO ĐÁNH GIÁ *</span>
+                  <select
+                    value={selectedSchemeCode}
+                    onChange={(e) => {
+                      setSelectedSchemeCode(e.target.value);
+                    }}
+                    className={inputClassName}
+                  >
+                    {schemes.map((scheme) => (
+                      <option key={scheme.code} value={scheme.code}>
+                        {scheme.name} ({scheme.valueType})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {/* Dynamic Value Input depending on scheme.valueType */}
+            {activeScheme && (
+              <div>
+                <span className={labelClassName}>
+                  3. ĐIỂM SỐ HOẶC CẤP BẬC ĐẠT ĐƯỢC *
+                </span>
+
+                {activeScheme.valueType === 'LEVEL' && activeScheme.allowedLevels?.length ? (
+                  <select
+                    value={languageRawValue}
+                    onChange={(e) => setLanguageRawValue(e.target.value)}
+                    className={inputClassName}
+                  >
+                    <option value="">Chọn cấp bậc đạt được</option>
+                    {activeScheme.allowedLevels.map((lvl) => (
+                      <option key={lvl} value={lvl}>
+                        {lvl}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="number"
+                    step={activeScheme.step !== null && activeScheme.step !== undefined ? activeScheme.step : 'any'}
+                    min={activeScheme.minScore !== null && activeScheme.minScore !== undefined ? activeScheme.minScore : undefined}
+                    max={activeScheme.maxScore !== null && activeScheme.maxScore !== undefined ? activeScheme.maxScore : undefined}
+                    value={languageRawValue}
+                    onChange={(e) => setLanguageRawValue(e.target.value)}
+                    placeholder={`Nhập điểm (từ ${activeScheme.minScore ?? 0} đến ${activeScheme.maxScore ?? 100})`}
+                    className={inputClassName}
+                  />
+                )}
+
+                {activeScheme.minScore !== null && activeScheme.minScore !== undefined && (
+                  <span className="mt-1 block text-[11px] text-slate-500 font-medium">
+                    Giới hạn hợp lệ: Từ {activeScheme.minScore} đến {activeScheme.maxScore} (Bước nhảy: {activeScheme.step || 'tùy ý'})
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Live Normalization Preview Badge (100% Backend Decision) */}
+            {previewResult?.normalized ? (
+              <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-[#002b6b] to-[#1a428a] p-4 text-white shadow-xs">
+                <div className="flex items-center gap-3">
+                  <Sparkles className="size-6 text-amber-300 shrink-0" />
+                  <div>
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300 block">
+                      KẾT QUẢ QUY ĐỔI CHUẨN HÓA (BACKEND ENGINE)
+                    </span>
+                    <div className="flex items-baseline gap-2 mt-0.5">
+                      <span className="font-mono text-xl font-black text-white">
+                        {previewResult.normalized.framework}: {previewResult.normalized.targetLevel}
+                      </span>
+                      <span className="text-xs text-slate-200">
+                        (Bậc {previewResult.normalized.rank}/6 {previewResult.normalized.description ? `- ${previewResult.normalized.description}` : ''})
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <span className="text-[10px] font-mono bg-white/20 px-2 py-1 rounded">
+                  v{previewResult.normalized.ruleSetVersion}
+                </span>
+              </div>
+            ) : previewError ? (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 font-medium">
+                {previewError}
+              </div>
+            ) : null}
+          </div>
+        )}
+
+        {/* Dynamic schema fields configured for this type (rendered together with all input fields) */}
+        {activeSchema.length > 0 && (
+          <div className="sm:col-span-2 space-y-3 pt-1">
+            {isLanguageCertificate && (
+              <div className="border-t border-slate-200 pt-4">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-3">
+                  THÔNG TIN CHI TIẾT & ĐỊNH DANH CHỨNG CHỈ
+                </span>
+              </div>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              {activeSchema.map((field) => (
+                <DynamicField
+                  key={field.key}
+                  field={field}
+                  error={(errors.attributes?.[field.key] as { message?: string } | undefined)?.message}
+                  register={register}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Attachment Upload (Placed at the end of form inputs) */}
         {directSubmission && (
-          <div className="sm:col-span-2">
-            <span className={labelClassName}>TỆP MINH CHỨNG *</span>
+          <div className="sm:col-span-2 pt-2">
+            <div className="border-t border-slate-200 pt-4 mb-2">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                TỆP MINH CHỨNG ĐÍNH KÈM *
+              </span>
+              <p className="text-xs text-slate-500">Tải lên hình ảnh hoặc bản scan PDF của chứng chỉ / quyết định để hội đồng xác thực.</p>
+            </div>
+
             {uploadedAttachment ? (
-              <div className="flex min-h-10 items-center gap-3 rounded-lg border border-[#c4c6d2] bg-[#f2f4f7] px-3 text-sm">
-                <FileCheck2 aria-hidden="true" className="size-4 text-[#0b6b3e]" />
-                <span className="min-w-0 flex-1 truncate">{uploadedAttachment.originalName}</span>
-                <span className="text-xs text-[#747782]">Đã tải lên</span>
+              <div className="flex min-h-11 items-center gap-3 rounded-xl border border-slate-300 bg-slate-50 px-4 text-sm">
+                <FileCheck2 aria-hidden="true" className="size-4.5 text-[#0b6b3e] shrink-0" />
+                <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{uploadedAttachment.originalName}</span>
+                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Đã tải lên</span>
               </div>
             ) : (
-              <label className="flex min-h-20 cursor-pointer items-center justify-center gap-3 rounded-lg border border-dashed border-[#747782] bg-[#f7f9fc] px-4 text-sm text-[#434651] transition focus-within:ring-3 focus-within:ring-[#395ca5]/20 hover:bg-[#f2f4f7]">
-                <FileUp aria-hidden="true" className="size-5 text-[#395ca5]" />
-                <span className="min-w-0 truncate">
+              <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 px-4 py-4 text-sm text-[#434651] transition focus-within:ring-3 focus-within:ring-[#395ca5]/20 hover:border-[#002b6b] hover:bg-slate-50">
+                <FileUp aria-hidden="true" className="size-6 text-[#395ca5]" />
+                <span className="min-w-0 truncate font-semibold text-slate-700">
                   {selectedFile?.name ?? 'Chọn PDF, PNG hoặc JPEG (tối đa 10 MB)'}
                 </span>
+                <span className="text-xs text-slate-400">Nhấn để duyệt tệp từ thiết bị của bạn</span>
                 <input
                   type="file"
                   accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
@@ -342,66 +704,34 @@ export function AchievementForm({
                 </div>
               </div>
             )}
-            {fileError && <span className="mt-1 block text-xs text-[#ba1a1a]">{fileError}</span>}
+            {fileError && <span className="mt-1.5 block text-xs font-medium text-rose-600">{fileError}</span>}
           </div>
         )}
-        <Field label="TÊN THÀNH TÍCH *" error={errors.title?.message}>
-          <input {...register('title')} className={inputClassName} />
-        </Field>
-        <Field label="ĐƠN VỊ CẤP / TỔ CHỨC *" error={errors.issuer?.message}>
-          <input {...register('issuer')} className={inputClassName} />
-        </Field>
-        <Field label="NGÀY CẤP *" error={errors.issuedDate?.message}>
-          <input type="date" {...register('issuedDate')} className={inputClassName} />
-        </Field>
-        <Field label="CẤP ĐỘ">
-          <input {...register('level')} placeholder="Ví dụ: Quốc gia" className={inputClassName} />
-        </Field>
-        <Field label="GIÁ TRỊ SỐ">
-          <input
-            type="number"
-            step="any"
-            {...register('numericValue')}
-            placeholder="GPA, điểm hoặc số lượng"
-            className={inputClassName}
-          />
-        </Field>
-
-        {activeSchema.map((field) => (
-          <DynamicField
-            key={field.key}
-            field={field}
-            error={(errors.attributes?.[field.key] as { message?: string } | undefined)?.message}
-            register={register}
-          />
-        ))}
       </div>
 
-      <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={onCancel} className="h-10 px-4">
-          Hủy
+      <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end border-t pt-4">
+        <Button type="button" variant="outline" onClick={onCancel} className="h-10 px-4 text-xs font-semibold">
+          Hủy bỏ
         </Button>
         <Button
           type="submit"
           disabled={
             isSubmitting || isUploading || !isValid || (directSubmission && !uploadedAttachment)
           }
-          className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
+          className="h-10 bg-[#002b6b] px-5 text-xs font-bold text-white hover:bg-[#1a428a] shadow-xs"
         >
           {isSubmitting ? (
-            <LoaderCircle aria-hidden="true" className="animate-spin" />
+            <LoaderCircle aria-hidden="true" className="animate-spin size-4 mr-1.5" />
           ) : directSubmission ? (
-            <Send aria-hidden="true" />
+            <Send aria-hidden="true" className="size-4 mr-1.5" />
           ) : (
-            <Save aria-hidden="true" />
+            <Award aria-hidden="true" className="size-4 mr-1.5" />
           )}
           {isSubmitting
-            ? directSubmission
-              ? 'Đang nộp...'
-              : 'Đang lưu...'
+            ? 'Đang lưu...'
             : directSubmission
               ? 'Nộp xét duyệt'
-              : 'Lưu bản nháp'}
+              : 'Lưu bản khai'}
         </Button>
       </div>
     </form>
@@ -436,6 +766,41 @@ function DynamicField({
   register: ReturnType<typeof useForm<AchievementFormValues>>['register'];
 }) {
   const registration = register(`attributes.${field.key}`);
+  const v = field.validation;
+
+  let helperText = '';
+  if (field.type === 'number' && v) {
+    const parts: string[] = [];
+    if (v.min !== undefined && v.max !== undefined) {
+      parts.push(`từ ${v.min} đến ${v.max}`);
+    } else if (v.min !== undefined) {
+      parts.push(`tối thiểu ${v.min}`);
+    } else if (v.max !== undefined) {
+      parts.push(`tối đa ${v.max}`);
+    }
+    if (v.step !== undefined) {
+      parts.push(`bước nhảy ${v.step}`);
+    }
+    if (v.integer) {
+      parts.push('số nguyên');
+    }
+    if (parts.length > 0) {
+      helperText = `Giới hạn: ${parts.join(', ')}`;
+    }
+  } else if ((field.type === 'text' || field.type === 'textarea') && v) {
+    const parts: string[] = [];
+    if (v.minLength !== undefined && v.maxLength !== undefined) {
+      parts.push(`từ ${v.minLength} đến ${v.maxLength} ký tự`);
+    } else if (v.minLength !== undefined) {
+      parts.push(`tối thiểu ${v.minLength} ký tự`);
+    } else if (v.maxLength !== undefined) {
+      parts.push(`tối đa ${v.maxLength} ký tự`);
+    }
+    if (parts.length > 0) {
+      helperText = `Độ dài: ${parts.join(', ')}`;
+    }
+  }
+
   return (
     <Field label={`${field.label.toUpperCase()}${field.required ? ' *' : ''}`} error={error}>
       {field.type === 'select' ? (
@@ -451,6 +816,8 @@ function DynamicField({
         <textarea
           {...registration}
           rows={3}
+          minLength={v?.minLength}
+          maxLength={v?.maxLength}
           placeholder={field.placeholder}
           className={`${inputClassName} h-auto min-h-20 py-2`}
         />
@@ -458,10 +825,26 @@ function DynamicField({
         <input
           {...registration}
           type={field.type}
-          step={field.type === 'number' ? 'any' : undefined}
+          min={field.type === 'number' ? v?.min : undefined}
+          max={field.type === 'number' ? v?.max : undefined}
+          step={
+            field.type === 'number'
+              ? v?.step !== undefined
+                ? v.step
+                : v?.integer
+                  ? '1'
+                  : 'any'
+              : undefined
+          }
+          minLength={field.type === 'text' ? v?.minLength : undefined}
+          maxLength={field.type === 'text' ? v?.maxLength : undefined}
           placeholder={field.placeholder}
           className={inputClassName}
         />
+      )}
+
+      {helperText && !error && (
+        <span className="mt-1 block text-[11px] font-medium text-slate-500">{helperText}</span>
       )}
     </Field>
   );

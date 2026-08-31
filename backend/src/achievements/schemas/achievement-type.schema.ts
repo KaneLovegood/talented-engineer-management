@@ -22,6 +22,13 @@ export class AchievementTypeEntity {
   @Prop({ default: '', trim: true, type: String })
   description!: string;
 
+  @Prop({
+    default: 'STANDARD',
+    enum: ['STANDARD', 'LANGUAGE_CERTIFICATE', 'PORTFOLIO', 'COMPETITION'],
+    type: String,
+  })
+  configurationType!: string;
+
   @Prop({ default: [], type: [String] })
   classificationAliases!: string[];
 

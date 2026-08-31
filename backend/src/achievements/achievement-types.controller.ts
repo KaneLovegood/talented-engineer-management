@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import type { AuthUser } from '../auth/auth.types';
@@ -54,6 +54,16 @@ export class AchievementTypesController {
     return this.achievementsService.updateType(user, id, dto);
   }
 
+  @Delete(':id')
+  @RequirePermission('ACHIEVEMENT_DELETE')
+  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  delete(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ): Promise<{ success: boolean; message: string }> {
+    return this.achievementsService.deleteType(user, id);
+  }
+
   @Post(':id/publish')
   @RequirePermission('ACHIEVEMENT_UPDATE')
   @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
@@ -64,3 +74,4 @@ export class AchievementTypesController {
     return this.achievementsService.publishTypeSchema(user, id);
   }
 }
+
