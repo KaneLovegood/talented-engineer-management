@@ -82,6 +82,11 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     requiredPermission: 'APPLICATION_READ',
   },
   {
+    path: '/dashboard/admission-cycles',
+    requiredPermission: 'PROGRAM_READ',
+    roles: STAFF_ROLES,
+  },
+  {
     path: '/dashboard/programs',
     requiredPermission: 'PROGRAM_READ',
     roles: STAFF_ROLES,
