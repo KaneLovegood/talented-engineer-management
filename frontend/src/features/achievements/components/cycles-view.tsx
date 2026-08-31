@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarRange, Shield } from 'lucide-react';
 
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
-import { StudentApplicationStepper } from '@/features/achievements/components/student-application-stepper';
+import { AdmissionCycleList } from '@/features/achievements/components/admission-cycle-list';
 import {
   achievementQueryKeys,
   myAchievementsQueryOptions,
@@ -49,7 +49,7 @@ export function CyclesView() {
 
         <div ref={applicationSection.targetRef} className="mt-6">
           {applicationSection.isActivated ? (
-            <StudentApplicationStepper
+            <AdmissionCycleList
               achievements={achievements}
               onApplicationChanged={async () => {
                 await queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });

@@ -18,7 +18,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
-import type { ClientSession, Connection, Model } from 'mongoose';
+import { type ClientSession, Connection, Model, Types } from 'mongoose';
 import {
   type EvaluationCriterionDocument,
   EvaluationCriterionEntity,
@@ -1405,49 +1405,6 @@ export class AchievementsService implements OnModuleInit {
         message: 'Bạn không thuộc ngành/chương trình của đợt xét tuyển này.',
       });
     }
-
-    const hasMajorHead = await this.authUserModel.findOne({
-      role: 'MAJOR_HEAD',
-      majorCodes: ruleSet?.majorCode,
-      status: 'ACTIVE',
-    }).lean().exec();
-
-    const hasCoordinator = await this.authUserModel.findOne({
-      role: 'KSTN_PROGRAM_COORDINATOR',
-      programIds: program._id.toString(),
-      status: 'ACTIVE',
-    }).lean().exec();
-
-    if (!hasMajorHead || !hasCoordinator) {
-      throw new BadRequestException(
-        'Không thể mở đợt xét tuyển khi chương trình chưa được gán Chủ nhiệm ngành và Người phụ trách KSTN.'
-      );
-    }
-    const ruleSetName = ruleSet?.name ?? 'KSTN';
-    const currentYear = new Date().getFullYear();
-    const cycleName = `Đợt xét tuyển ${ruleSetName} - Năm học ${currentYear}-${currentYear + 1}`;
-    const now = new Date();
-    return this.evaluationCycleModel
-      .findOneAndUpdate(
-        { scoringRuleSetVersionId: profile._id, status: 'OPEN' },
-        {
-          $setOnInsert: {
-            _id: uuidv7(),
-            name: cycleName,
-            type: 'ADMISSION',
-            scoringRuleSetVersionId: profile._id,
-            programId: program._id.toString(),
-            academicYear: `${currentYear}-${currentYear + 1}`,
-            eligibleUniversityYear: 1,
-            applicationStartAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
-            applicationEndAt: new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000),
-            reviewStartAt: new Date(now.getTime() + 91 * 24 * 60 * 60 * 1000),
-            reviewEndAt: new Date(now.getTime() + 100 * 24 * 60 * 60 * 1000),
-            status: 'OPEN',
-          },
-        },
-        { returnDocument: 'after', upsert: true },
-      )
     const existing = await this.applicationModel
       .findOne({
         evaluationCycleId: { $ne: cycleId },

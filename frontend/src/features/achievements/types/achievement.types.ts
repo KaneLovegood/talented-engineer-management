@@ -77,7 +77,6 @@ export interface ActiveCycle {
   type: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | 'SUPPLEMENTARY_RECRUITMENT';
   programId: string;
   roundNumber: number;
-  type: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
   allowPaperSubmission: boolean;
   applicationStartAt: string;
   applicationEndAt: string;

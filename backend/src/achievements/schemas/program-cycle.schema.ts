@@ -19,11 +19,9 @@ export class EvaluationCycleEntity {
 
   @Prop({ enum: ['ADMISSION', 'PROMOTION', 'COMPLETION', 'SUPPLEMENTARY_RECRUITMENT'], required: true })
   type!: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | 'SUPPLEMENTARY_RECRUITMENT';
+
   @Prop({ default: 1, min: 1, required: true, type: Number })
   roundNumber!: number;
-
-  @Prop({ enum: ['ADMISSION', 'PROMOTION', 'COMPLETION'], required: true })
-  type!: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
 
   @Prop({ index: true, required: true, type: String })
   scoringRuleSetVersionId!: string;
