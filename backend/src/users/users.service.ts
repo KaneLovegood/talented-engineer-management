@@ -10,7 +10,11 @@ import { hash } from 'bcrypt';
 import { type ClientSession, type Connection, type Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-import { type AuthUser, type AuthUserRecord } from '../auth/auth.types';
+import {
+  personTypeForRole,
+  type AuthUser,
+  type AuthUserRecord,
+} from '../auth/auth.types';
 import { BCRYPT_COST } from '../auth/demo-users.data';
 import { UsersRepository } from '../auth/repositories/users.repository';
 import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
@@ -32,6 +36,8 @@ import { AssignCoordinatorDelegationDto } from './dto/assign-coordinator-delegat
 import { CreateUserDto } from './dto/create-user.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { StaffProfileEntity, type StaffProfileDocument } from './schemas/staff-profile.schema';
+import { StudentProfileEntity, type StudentProfileDocument } from './schemas/student-profile.schema';
 
 export interface UserResponse {
   createdAt: string;
@@ -68,6 +74,10 @@ export class UsersService {
     private readonly majorModel: Model<MajorDocument>,
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
+    @InjectModel(StudentProfileEntity.name)
+    private readonly studentProfileModel: Model<StudentProfileDocument>,
+    @InjectModel(StaffProfileEntity.name)
+    private readonly staffProfileModel: Model<StaffProfileDocument>,
     private readonly usersRepository: UsersRepository,
   ) { }
 
@@ -227,21 +237,25 @@ export class UsersService {
 
     const passwordHash = await hash(dto.password, BCRYPT_COST);
 
-    const record = await this.usersRepository.createUser({
-      facultyCodes: dto.facultyCodes?.map((c) => c.trim().toUpperCase()),
-      institutionalCode: dto.institutionalCode.trim().toLowerCase(),
-      institutionalEmail: dto.institutionalEmail.trim().toLowerCase(),
-      majorCodes: dto.majorCodes?.map((c) => c.trim().toUpperCase()),
-      name: dto.name.trim(),
-      passwordHash,
-      programIds: dto.programIds?.map((id) => id.trim()),
-      role: dto.role,
-      status: dto.status ?? 'ACTIVE',
-    });
-
+    let record!: AuthUserRecord;
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        record = await this.usersRepository.createUser(
+          {
+            facultyCodes: dto.facultyCodes?.map((c) => c.trim().toUpperCase()),
+            institutionalCode: dto.institutionalCode.trim().toLowerCase(),
+            institutionalEmail: dto.institutionalEmail.trim().toLowerCase(),
+            majorCodes: dto.majorCodes?.map((c) => c.trim().toUpperCase()),
+            name: dto.name.trim(),
+            passwordHash,
+            programIds: dto.programIds?.map((id) => id.trim()),
+            role: dto.role,
+            status: dto.status ?? 'ACTIVE',
+          },
+          session,
+        );
+        await this.createProfile(record, session);
         await this.createAudit(
           user,
           'CREATE_USER',
@@ -259,7 +273,7 @@ export class UsersService {
       await session.endSession();
     }
 
-    return this.sanitizeUser(record);
+    return this.sanitizeUser(record!);
   }
 
   async updateUser(user: AuthUser, id: string, dto: UpdateUserDto): Promise<UserResponse> {
@@ -285,6 +299,13 @@ export class UsersService {
       if (emailUser && emailUser.id !== id) {
         throw new ConflictException('Email đã được sử dụng bởi tài khoản khác.');
       }
+    }
+
+    if (dto.role && personTypeForRole(dto.role) !== existing.personType) {
+      throw new ConflictException({
+        code: 'PERSON_TYPE_ROLE_CONFLICT',
+        message: 'Không thể chuyển đổi giữa tài khoản sinh viên và nhân sự.',
+      });
     }
 
     let passwordHash: string | undefined;
@@ -571,6 +592,12 @@ export class UsersService {
       if (!existingUser) {
         throw new NotFoundException('Không tìm thấy tài khoản người dùng được chọn.');
       }
+      if (existingUser.personType !== 'STAFF') {
+        throw new ConflictException({
+          code: 'PERSON_TYPE_ROLE_CONFLICT',
+          message: 'Không thể chuyển đổi giữa tài khoản sinh viên và nhân sự.',
+        });
+      }
       coordinatorId = existingUser.id;
       // Upgrade role to KSTN_PROGRAM_COORDINATOR if not already
       await this.authUserModel.updateOne(
@@ -596,18 +623,17 @@ export class UsersService {
         throw new ConflictException(`Email hoặc mã định danh '${dto.email}' đã được sử dụng.`);
       }
       const passwordHash = await hash('Password@123', BCRYPT_COST);
-      const createdUser = await this.usersRepository.createUser({
-        institutionalCode: dto.institutionalCode.trim().toUpperCase(),
-        institutionalEmail: dto.email.trim().toLowerCase(),
-        name: dto.name.trim(),
-        passwordHash,
-        role: 'KSTN_PROGRAM_COORDINATOR',
+      coordinatorId = (await this.createUser(user, {
         facultyCodes: dto.facultyCodes ?? (isSystemAdmin ? [] : user.facultyCodes),
+        institutionalCode: dto.institutionalCode,
+        institutionalEmail: dto.email,
         majorCodes: dto.majorCodes ?? (isSystemAdmin ? [] : user.majorCodes),
+        name: dto.name,
+        password: 'Password@123',
         programIds: [],
+        role: 'KSTN_PROGRAM_COORDINATOR',
         status: 'ACTIVE',
-      });
-      coordinatorId = createdUser.id;
+      })).id;
     }
 
     return this.assignCoordinatorDelegation(user, coordinatorId, {
@@ -835,5 +861,13 @@ export class UsersService {
       ],
       { session },
     );
+  }
+
+  private async createProfile(record: AuthUserRecord, session: ClientSession): Promise<void> {
+    if (record.personType === 'STUDENT') {
+      await this.studentProfileModel.create([{ userId: record.id }], { session });
+      return;
+    }
+    await this.staffProfileModel.create([{ userId: record.id }], { session });
   }
 }

@@ -6,12 +6,15 @@ import { DashboardHeader } from '@/components/layout/header';
 import { DashboardSidebar } from '@/components/layout/sidebar';
 import { SidebarProvider } from '@/components/layout/sidebar-context';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
+import { useOwnProfile } from '@/features/profile/hooks/profile.queries';
 
 interface DashboardPageShellProps {
   children: ReactNode;
 }
 
 export function DashboardPageShell({ children }: DashboardPageShellProps) {
+  const { data: profile } = useOwnProfile();
+
   return (
     <DashboardSession>
       {({ user, isLoggingOut, logout }) => (
@@ -20,7 +23,7 @@ export function DashboardPageShell({ children }: DashboardPageShellProps) {
             <DashboardHeader
               roleCodes={user.roleCodes}
               userName={user.name}
-              avatarUrl={(user as Record<string, any>).avatarUrl}
+              avatarUrl={profile?.avatarUrl ?? null}
               isLoggingOut={isLoggingOut}
               onLogout={logout}
             />

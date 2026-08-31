@@ -267,8 +267,6 @@ export function DashboardSidebar({
                   </Link>
                   <Link
                     href="/dashboard/settings"
-                    title="Cài đặt"
-                    className="mr-2 grid size-6 place-items-center rounded text-[#5c6b73] hover:text-[#002b6b] hover:bg-[#d9e2ff]/50 transition-colors cursor-pointer"
                   >
                     <Settings className="size-3.5" />
                   </Link>

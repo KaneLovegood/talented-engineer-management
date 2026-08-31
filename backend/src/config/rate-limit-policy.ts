@@ -15,4 +15,8 @@ export const RATE_LIMIT_POLICY = {
     limit: 10,
     ttl: 60_000,
   },
+  changePassword: {
+    limit: 5,
+    ttl: 60_000,
+  },
 } as const;

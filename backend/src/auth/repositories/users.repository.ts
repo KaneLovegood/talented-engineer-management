@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import type { ClientSession, Model } from 'mongoose';
 
-import type { AuthUserRecord, RoleCode } from '../auth.types';
+import { personTypeForRole, type AuthUserRecord, type RoleCode } from '../auth.types';
 import { AuthUserEntity, type AuthUserDocument } from '../schemas/auth-user.schema';
 
 @Injectable()
@@ -14,6 +14,11 @@ export class UsersRepository {
 
   async findById(id: string): Promise<AuthUserRecord | null> {
     const user = await this.authUserModel.findById(id).exec();
+    return user ? this.toRecord(user) : null;
+  }
+
+  async findByIdWithPasswordHash(id: string): Promise<AuthUserRecord | null> {
+    const user = await this.authUserModel.findById(id).select('+passwordHash').exec();
     return user ? this.toRecord(user) : null;
   }
 
@@ -64,10 +69,11 @@ export class UsersRepository {
     majorCodes?: string[];
     name: string;
     passwordHash: string;
+    personType?: 'STAFF' | 'STUDENT';
     programIds?: string[];
     role: RoleCode;
     status?: 'ACTIVE' | 'DISABLED';
-  }): Promise<AuthUserRecord> {
+  }, session?: ClientSession): Promise<AuthUserRecord> {
     const [created] = await this.authUserModel.create([
       {
         facultyCodes: data.facultyCodes ?? [],
@@ -76,11 +82,12 @@ export class UsersRepository {
         majorCodes: data.majorCodes ?? [],
         name: data.name.trim(),
         passwordHash: data.passwordHash,
+        personType: data.personType ?? personTypeForRole(data.role),
         programIds: data.programIds ?? [],
         role: data.role,
         status: data.status ?? 'ACTIVE',
       },
-    ]);
+    ], { session });
 
     return this.toRecord(created);
   }
@@ -97,6 +104,7 @@ export class UsersRepository {
       role?: RoleCode;
       status?: 'ACTIVE' | 'DISABLED';
     },
+    session?: ClientSession,
   ): Promise<AuthUserRecord | null> {
     const updateFields: Record<string, unknown> = {};
     if (data.name !== undefined) updateFields.name = data.name.trim();
@@ -111,7 +119,7 @@ export class UsersRepository {
     if (data.passwordHash !== undefined) updateFields.passwordHash = data.passwordHash;
 
     const user = await this.authUserModel
-      .findByIdAndUpdate(id, { $set: updateFields }, { returnDocument: 'after' })
+      .findByIdAndUpdate(id, { $set: updateFields }, { returnDocument: 'after', session })
       .exec();
 
     return user ? this.toRecord(user) : null;
@@ -136,6 +144,7 @@ export class UsersRepository {
       majorCodes: user.majorCodes ?? [],
       name: user.name,
       passwordHash: user.passwordHash,
+      personType: user.personType,
       programIds: user.programIds ?? [],
       role: user.role,
       status: user.status,

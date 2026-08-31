@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { compare } from 'bcrypt';
+import { compare, hash } from 'bcrypt';
 import type { CookieOptions, Response } from 'express';
 
-import { InjectModel } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import type { Connection, Model } from 'mongoose';
 
 import { ConcurrentRefreshException } from './auth.errors';
 import {
@@ -18,6 +18,7 @@ import {
   type RoleCode,
 } from './auth.types';
 import type { LoginDto } from './dto/login.dto';
+import type { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginAttemptsService } from './login-attempts.service';
 import { ROLE_BASE_PERMISSIONS, SYSTEM_PERMISSIONS } from './rbac.types';
 import { AuthSessionsRepository } from './repositories/auth-sessions.repository';
@@ -26,6 +27,9 @@ import {
   RolePermissionDocument,
   RolePermissionEntity,
 } from './schemas/role-permission.schema';
+import { AuthUserEntity, type AuthUserDocument } from './schemas/auth-user.schema';
+import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
+import { BCRYPT_COST } from './demo-users.data';
 
 const ACCESS_COOKIE = 'access_token';
 const REFRESH_COOKIE = 'refresh_token';
@@ -48,8 +52,13 @@ export class AuthService {
     private readonly authSessionsRepository: AuthSessionsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly loginAttemptsService: LoginAttemptsService,
+    @InjectConnection() private readonly connection: Connection,
+    @InjectModel(AuthUserEntity.name)
+    private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(RolePermissionEntity.name)
     private readonly rolePermissionModel: Model<RolePermissionDocument>,
+    @InjectModel(AuditLogEntity.name)
+    private readonly auditModel: Model<AuditLogDocument>,
   ) {}
 
   async login(dto: LoginDto, response: Response): Promise<{ user: AuthUser }> {
@@ -124,6 +133,44 @@ export class AuthService {
       }
     }
 
+    this.clearCookies(response);
+    return null;
+  }
+
+  async changePassword(user: AuthUser, dto: ChangePasswordDto, response: Response): Promise<void> {
+    if (dto.newPassword !== dto.confirmNewPassword) {
+      throw new BadRequestException({ code: 'PASSWORD_CONFIRMATION_MISMATCH', message: 'Password confirmation does not match.' });
+    }
+    const record = await this.usersRepository.findByIdWithPasswordHash(user.id);
+    if (!record?.passwordHash || !(await compare(dto.currentPassword, record.passwordHash))) {
+      throw new BadRequestException({ code: 'CURRENT_PASSWORD_INVALID', message: 'Current password is invalid.' });
+    }
+    if (await compare(dto.newPassword, record.passwordHash)) {
+      throw new BadRequestException({ code: 'PASSWORD_REUSE_NOT_ALLOWED', message: 'New password must differ from the current password.' });
+    }
+    const passwordHash = await hash(dto.newPassword, BCRYPT_COST);
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.authUserModel.updateOne({ _id: user.id }, { $set: { passwordHash } }, { session });
+        await this.authSessionsRepository.revokeAllForUser(user.id, session);
+        await this.auditModel.create([{
+          _id: randomUUID(),
+          action: 'CHANGE_OWN_PASSWORD',
+          actorRole: user.roleCodes[0],
+          actorUserId: user.id,
+          entityId: user.id,
+          entityType: 'AuthUser',
+          metadata: {},
+        }], { session });
+      });
+    } finally {
+      await session.endSession();
+    }
+    this.clearCookies(response);
+  }
+
+  private clearCookies(response: Response): void {
     response.clearCookie(ACCESS_COOKIE, this.accessCookieOptions());
     response.clearCookie(ACCESS_COOKIE, {
       ...this.accessCookieOptions(),
@@ -138,7 +185,6 @@ export class AuthService {
       ...this.refreshCookieOptions(),
       path: '/',
     });
-    return null;
   }
 
   private async createSession(user: AuthUser, response: Response): Promise<void> {

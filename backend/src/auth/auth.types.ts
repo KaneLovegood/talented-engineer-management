@@ -11,6 +11,12 @@ export const ROLE_CODES = [
 
 export type RoleCode = (typeof ROLE_CODES)[number];
 
+export type PersonType = 'STUDENT' | 'STAFF';
+
+export function personTypeForRole(role: RoleCode): PersonType {
+  return role === 'STUDENT' ? 'STUDENT' : 'STAFF';
+}
+
 export function isRoleCode(value: unknown): value is RoleCode {
   return typeof value === 'string' && ROLE_CODES.some((role) => role === value);
 }
@@ -24,6 +30,7 @@ export interface AuthUserRecord {
   majorCodes?: string[];
   name: string;
   passwordHash?: string;
+  personType: PersonType;
   programIds?: string[];
   role?: string;
   status: 'ACTIVE' | 'DISABLED';

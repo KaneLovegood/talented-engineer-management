@@ -18,7 +18,10 @@ import type { Connection, Model } from 'mongoose';
 import type { MajorDocument } from '../programs/schemas/major.schema';
 import { MajorEntity } from '../programs/schemas/major.schema';
 import { AuthUserEntity, type AuthUserDocument } from './schemas/auth-user.schema';
-import { StudentEntity, type StudentDocument } from './schemas/student.schema';
+import {
+  StudentProfileEntity,
+  type StudentProfileDocument,
+} from '../users/schemas/student-profile.schema';
 import type { ResendStudentRegistrationOtpDto } from './dto/resend-student-registration-otp.dto';
 import type { StudentRegisterDto } from './dto/student-register.dto';
 import type { VerifyStudentRegistrationDto } from './dto/verify-student-registration.dto';
@@ -41,7 +44,8 @@ export class StudentRegistrationService {
     private readonly configService: ConfigService,
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(AuthUserEntity.name) private readonly authUserModel: Model<AuthUserDocument>,
-    @InjectModel(StudentEntity.name) private readonly studentModel: Model<StudentDocument>,
+    @InjectModel(StudentProfileEntity.name)
+    private readonly studentProfileModel: Model<StudentProfileDocument>,
     @InjectModel(MajorEntity.name) private readonly majorModel: Model<MajorDocument>,
   ) {
     this.smtpUrl = this.configService.get<string>('SMTP_URL');
@@ -65,13 +69,12 @@ export class StudentRegistrationService {
       throw new BadRequestException('Password confirmation does not match.');
     }
 
-    const [major, existingUser, existingStudent] = await Promise.all([
+    const [major, existingUser] = await Promise.all([
       this.majorModel.findOne({ _id: dto.majorId, isActive: true }).exec(),
       this.authUserModel.exists({ institutionalCode: studentCode }),
-      this.studentModel.exists({ studentCode }),
     ]);
     if (!major) throw new NotFoundException('Major does not exist or is inactive.');
-    if (existingUser || existingStudent) throw new ConflictException('Student code is already registered.');
+    if (existingUser) throw new ConflictException('Student code is already registered.');
 
     const email = dto.email.trim().toLowerCase();
     if (await this.authUserModel.exists({ institutionalEmail: email })) {
@@ -128,18 +131,18 @@ export class StudentRegistrationService {
             majorCodes: [registration.majorCode],
             name: registration.fullName,
             passwordHash: registration.passwordHash,
+            personType: 'STUDENT',
             role: 'STUDENT',
             status: 'ACTIVE',
           }],
           { session },
         );
-        await this.studentModel.create(
+        await this.studentProfileModel.create(
           [{
-            accountId: user._id.toString(),
             cohort: registration.cohort,
-            fullName: registration.fullName,
             majorId: registration.majorId,
             studentCode: registration.studentCode,
+            userId: user._id.toString(),
           }],
           { session },
         );

@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import { UsersService } from './users.service';
@@ -26,6 +26,7 @@ function createService(programCount: number) {
   const usersRepository = {
     createUser: jest.fn(),
     findByIdentifier: jest.fn(),
+    findById: jest.fn(),
   };
   const service = new UsersService(
     {} as never,
@@ -33,6 +34,8 @@ function createService(programCount: number) {
     {} as never,
     {} as never,
     { countDocuments } as never,
+    {} as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,
@@ -79,5 +82,18 @@ describe('UsersService Program assignments', () => {
       majorCode: { $in: ['SE'] },
     });
     expect(usersRepository.createUser).not.toHaveBeenCalled();
+  });
+
+  it('rejects a role update that would cross the person-type boundary', async () => {
+    const { service, usersRepository } = createService(1);
+    usersRepository.findById.mockResolvedValue({
+      id: 'student-1',
+      personType: 'STUDENT',
+      role: 'STUDENT',
+    });
+
+    await expect(service.updateUser(systemAdministrator, 'student-1', { role: 'MAJOR_HEAD' })).rejects.toMatchObject({
+      response: { code: 'PERSON_TYPE_ROLE_CONFLICT' },
+    });
   });
 });

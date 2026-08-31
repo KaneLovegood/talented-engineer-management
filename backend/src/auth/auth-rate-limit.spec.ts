@@ -10,6 +10,7 @@ jest.mock('./auth.service', () => ({
 describe('AuthController rate-limit policy', () => {
   const login = AuthController.prototype.login;
   const refresh = AuthController.prototype.refresh;
+  const changePassword = AuthController.prototype.changePassword;
   const me = AuthController.prototype.me;
   const logout = AuthController.prototype.logout;
 
@@ -28,6 +29,15 @@ describe('AuthController rate-limit policy', () => {
     );
     expect(Reflect.getMetadata(`${THROTTLER_TTL}default`, refresh)).toBe(
       RATE_LIMIT_POLICY.refreshToken.ttl,
+    );
+  });
+
+  it('uses a separate password-change limit', () => {
+    expect(Reflect.getMetadata(`${THROTTLER_LIMIT}default`, changePassword)).toBe(
+      RATE_LIMIT_POLICY.changePassword.limit,
+    );
+    expect(Reflect.getMetadata(`${THROTTLER_TTL}default`, changePassword)).toBe(
+      RATE_LIMIT_POLICY.changePassword.ttl,
     );
   });
 

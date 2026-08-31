@@ -4,7 +4,10 @@ import {
   Get,
   GoneException,
   Headers,
+  HttpCode,
+  HttpStatus,
   Post,
+  Put,
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -20,6 +23,7 @@ import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
 import { Roles } from './decorators/roles.decorator';
 import { LoginDto } from './dto/login.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 
 function readCookie(cookieHeader: string | undefined, name: string): string | undefined {
   if (!cookieHeader) {
@@ -82,6 +86,18 @@ export class AuthController {
   @Roles(...ROLE_CODES)
   me(@CurrentUser() user: AuthUser): AuthUser {
     return user;
+  }
+
+  @ApiBearerAuth('bearer-auth')
+  @Put('change-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: RATE_LIMIT_POLICY.changePassword })
+  changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    return this.authService.changePassword(user, dto, response);
   }
 
   @Public()

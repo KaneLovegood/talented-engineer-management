@@ -13,6 +13,10 @@ import {
   ScoringRuleSetSchema,
 } from '../scoring/schemas/scoring-set.schema';
 import { UsersController } from './users.controller';
+import { ProfileController } from './profile.controller';
+import { ProfileService } from './profile.service';
+import { StaffProfileEntity, StaffProfileSchema } from './schemas/staff-profile.schema';
+import { StudentProfileEntity, StudentProfileSchema } from './schemas/student-profile.schema';
 import { UsersService } from './users.service';
 
 @Module({
@@ -26,10 +30,12 @@ import { UsersService } from './users.service';
       { name: FacultyEntity.name, schema: FacultySchema },
       { name: MajorEntity.name, schema: MajorSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
+      { name: StudentProfileEntity.name, schema: StudentProfileSchema },
+      { name: StaffProfileEntity.name, schema: StaffProfileSchema },
     ]),
   ],
-  controllers: [UsersController],
-  providers: [UsersService],
+  controllers: [UsersController, ProfileController],
+  providers: [UsersService, ProfileService],
   exports: [UsersService],
 })
 export class UsersModule {}

@@ -12,7 +12,6 @@ import { UsersRepository } from './repositories/users.repository';
 import { AuthSessionEntity, AuthSessionSchema } from './schemas/auth-session.schema';
 import { AuthUserEntity, AuthUserSchema } from './schemas/auth-user.schema';
 import { DelegationEntity, DelegationSchema } from './schemas/delegation.schema';
-import { StudentEntity, StudentSchema } from './schemas/student.schema';
 import { StudentRegistrationController } from './student-registration.controller';
 import { StudentRegistrationService } from './student-registration.service';
 import { StudentRegistrationStore } from './student-registration.store';
@@ -26,6 +25,8 @@ import {
 } from './schemas/user-role-assignment.schema';
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
+import { StudentProfileEntity, StudentProfileSchema } from '../users/schemas/student-profile.schema';
+import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 
 @Module({
   imports: [
@@ -33,12 +34,13 @@ import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema
     MongooseModule.forFeature([
       { name: AuthSessionEntity.name, schema: AuthSessionSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
-      { name: StudentEntity.name, schema: StudentSchema },
+      { name: StudentProfileEntity.name, schema: StudentProfileSchema },
       { name: RolePermissionEntity.name, schema: RolePermissionSchema },
       { name: DelegationEntity.name, schema: DelegationSchema },
       { name: UserRoleAssignmentEntity.name, schema: UserRoleAssignmentSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
       { name: MajorEntity.name, schema: MajorSchema },
+      { name: AuditLogEntity.name, schema: AuditLogSchema },
     ]),
   ],
   controllers: [AuthController, StudentRegistrationController],

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import type { ClientSession, Model } from 'mongoose';
 
 import { type AuthSessionDocument, AuthSessionEntity } from '../schemas/auth-session.schema';
 
@@ -93,6 +93,10 @@ export class AuthSessionsRepository {
 
   async revoke(id: string): Promise<void> {
     await this.authSessionModel.deleteOne({ sessionId: id }).exec();
+  }
+
+  async revokeAllForUser(userId: string, session?: ClientSession): Promise<void> {
+    await this.authSessionModel.deleteMany({ userId }, { session }).exec();
   }
 
   private hashToken(token: string): string {

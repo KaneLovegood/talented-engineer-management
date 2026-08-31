@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 
-import { ROLE_CODES, type RoleCode } from '../auth.types';
+import { ROLE_CODES, type PersonType, type RoleCode } from '../auth.types';
 
 @Schema({ collection: 'users', timestamps: true, versionKey: false })
 export class AuthUserEntity {
@@ -10,6 +10,9 @@ export class AuthUserEntity {
 
   @Prop({ type: String, lowercase: true, required: true, trim: true, unique: true })
   institutionalEmail!: string;
+
+  @Prop({ type: String, enum: ['STUDENT', 'STAFF'], required: true })
+  personType!: PersonType;
 
   @Prop({ type: [String], default: [] })
   facultyCodes!: string[];
