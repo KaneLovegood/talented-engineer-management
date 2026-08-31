@@ -70,6 +70,21 @@ import { StudentApplicationsController } from './student-applications.controller
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AchievementTypesController } from './achievement-types.controller';
 import { ReviewerApplicationsController } from './reviewer-applications.controller';
+import { LanguageNormalizationController } from './language-normalization.controller';
+import { LanguageNormalizationService } from './services/language-normalization.service';
+import { LanguageEntity, LanguageSchema } from './schemas/language.schema';
+import {
+  LanguageCertificateEntity,
+  LanguageCertificateSchema,
+} from './schemas/language-certificate.schema';
+import {
+  LanguageCertificateSchemeEntity,
+  LanguageCertificateSchemeSchema,
+} from './schemas/language-certificate-scheme.schema';
+import {
+  LanguageNormalizationRuleEntity,
+  LanguageNormalizationRuleSchema,
+} from './schemas/language-normalization-rule.schema';
 
 @Module({
   imports: [
@@ -94,6 +109,10 @@ import { ReviewerApplicationsController } from './reviewer-applications.controll
       { name: ExtractionResultEntity.name, schema: ExtractionResultSchema },
       { name: ClassificationDecisionEntity.name, schema: ClassificationDecisionSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
+      { name: LanguageEntity.name, schema: LanguageSchema },
+      { name: LanguageCertificateEntity.name, schema: LanguageCertificateSchema },
+      { name: LanguageCertificateSchemeEntity.name, schema: LanguageCertificateSchemeSchema },
+      { name: LanguageNormalizationRuleEntity.name, schema: LanguageNormalizationRuleSchema },
     ]),
   ],
   controllers: [
@@ -104,6 +123,7 @@ import { ReviewerApplicationsController } from './reviewer-applications.controll
     AchievementEvidenceController,
     StudentApplicationsController,
     ReviewerApplicationsController,
+    LanguageNormalizationController,
   ],
   providers: [
     AchievementsService,
@@ -112,10 +132,12 @@ import { ReviewerApplicationsController } from './reviewer-applications.controll
     AiAchievementIntakeService,
     MongooseAiIntakeStore,
     RabbitMqExtractionDispatcher,
+    LanguageNormalizationService,
     { provide: ACHIEVEMENT_INTAKE_GATEWAY, useExisting: AchievementsService },
     { provide: AI_INTAKE_STORE, useExisting: MongooseAiIntakeStore },
     { provide: EXTRACTION_DISPATCH_GATEWAY, useExisting: RabbitMqExtractionDispatcher },
   ],
-  exports: [AchievementsService],
+  exports: [AchievementsService, LanguageNormalizationService],
 })
 export class AchievementsModule {}
+

@@ -56,6 +56,11 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     roles: ['MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR'],
   },
   {
+    path: '/dashboard/achievements/language-normalization',
+    requiredPermission: 'ACHIEVEMENT_READ',
+    roles: ['MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR'],
+  },
+  {
     path: '/dashboard/achievements/declare',
     roles: ['STUDENT'],
   },
@@ -69,8 +74,7 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/applications',
-    requiredPermission: 'APPLICATION_READ',
-    roles: STAFF_ROLES,
+    roles: ['STUDENT', ...STAFF_ROLES],
   },
   {
     path: '/dashboard/scoring',

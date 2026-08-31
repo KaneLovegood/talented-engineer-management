@@ -14,6 +14,15 @@ export type AchievementSourceFlow = (typeof ACHIEVEMENT_SOURCE_FLOWS)[number];
 export const ATTRIBUTE_FIELD_TYPES = ['text', 'number', 'date', 'select', 'textarea'] as const;
 export type AttributeFieldType = (typeof ATTRIBUTE_FIELD_TYPES)[number];
 
+export interface AttributeFieldValidation {
+  min?: number;
+  max?: number;
+  step?: number;
+  integer?: boolean;
+  minLength?: number;
+  maxLength?: number;
+}
+
 export interface AchievementAttributeField {
   key: string;
   label: string;
@@ -21,13 +30,23 @@ export interface AchievementAttributeField {
   required?: boolean;
   options?: string[];
   placeholder?: string;
+  validation?: AttributeFieldValidation;
 }
+
+export const ACHIEVEMENT_CONFIGURATION_TYPES = [
+  'STANDARD',
+  'LANGUAGE_CERTIFICATE',
+  'PORTFOLIO',
+  'COMPETITION',
+] as const;
+export type AchievementConfigurationType = (typeof ACHIEVEMENT_CONFIGURATION_TYPES)[number];
 
 export interface AchievementTypeResponse {
   id: string;
   code: string;
   name: string;
   description: string;
+  configurationType?: AchievementConfigurationType;
   attributesSchema: AchievementAttributeField[];
   schemas?: Array<{ version: number; fields: AchievementAttributeField[] }>;
   currentSchemaVersion?: number;
@@ -87,6 +106,10 @@ export interface ActiveCycleResponse {
   name: string;
   type: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | 'SUPPLEMENTARY_RECRUITMENT';
   programId: string;
+  programName?: string;
+  programCode?: string;
+  facultyName?: string;
+  academicYear?: string;
   roundNumber: number;
   allowPaperSubmission: boolean;
   applicationStartAt: string;
@@ -104,6 +127,14 @@ export interface ActiveCycleResponse {
 export interface StudentApplicationResponse {
   id: string | null;
   cycleId: string;
+  cycleName?: string;
+  academicYear?: string | null;
+  programId?: string;
+  programName?: string;
+  programCode?: string;
+  facultyName?: string;
+  totalScore?: number;
+  scoreBreakdown?: Array<Record<string, unknown>>;
   status: string;
   result?: string | null;
   submittedAt: string | null;
