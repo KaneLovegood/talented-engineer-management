@@ -8,6 +8,7 @@ import { AchievementsModule } from './achievements/achievements.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
+import { CyclesModule } from './cycles/cycles.module';
 import { AccessTokenGuard } from './auth/guards/access-token.guard';
 import { PermissionsGuard } from './auth/guards/permissions.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
@@ -45,6 +46,7 @@ import { UsersModule } from './users/users.module';
     RolesModule,
     ScoringModule,
     AchievementsModule,
+    CyclesModule,
     ProgramsModule,
     ExtractionModule,
   ],

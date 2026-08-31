@@ -16,6 +16,8 @@ import { AchievementErrorBoundary } from '@/features/achievements/components/ach
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { AchievementForm } from '@/features/achievements/components/achievement-form';
 import { AchievementsList } from '@/features/achievements/components/achievements-list';
+import { AdmissionCycleList } from '@/features/achievements/components/admission-cycle-list';
+import { AiAchievementIntakePanel } from '@/features/achievements/components/ai-achievement-intake-panel';
 import {
   achievementQueryKeys,
   achievementTypesQueryOptions,
@@ -194,6 +196,39 @@ export function AchievementsView() {
         {/* Edit Achievement Form in-place */}
         {editing && (
           <div id="achievement-edit-panel" className="mt-6 scroll-mt-24">
+        <section aria-label="Quy trình nộp thành tích" className="mt-6 grid gap-3 sm:grid-cols-3">
+          {[
+            ['01', 'Chọn cách khai báo', 'Nhập thủ công hoặc tải nhiều tệp để AI hỗ trợ.'],
+            [
+              '02',
+              'Kiểm tra dữ liệu',
+              'Đối chiếu metadata với tệp minh chứng và chỉnh sửa nếu cần.',
+            ],
+            ['03', 'Nộp xét duyệt', 'Xác nhận để tạo thành tích ở trạng thái chờ duyệt.'],
+          ].map(([number, title, description]) => (
+            <div key={number} className="rounded-xl border border-[#c4c6d2] bg-[#f2f4f7] p-4">
+              <span className="text-[12px] font-bold text-[#395ca5]">BƯỚC {number}</span>
+              <p className="mt-1 font-semibold">{title}</p>
+              <p className="mt-1 text-[13px] text-[#434651]">{description}</p>
+            </div>
+          ))}
+        </section>
+
+        <div ref={applicationSection.targetRef} className="mt-6">
+          {applicationSection.isActivated ? (
+            <AdmissionCycleList
+              achievements={achievements}
+              onApplicationChanged={() =>
+                queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() })
+              }
+            />
+          ) : (
+            <ApplicationSkeleton />
+          )}
+        </div>
+
+        {intakeMode && (
+          <div id="achievement-intake-panel" className="mt-6 scroll-mt-24">
             <AchievementErrorBoundary>
               <AchievementForm
                 key={editing.id}

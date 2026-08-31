@@ -86,6 +86,10 @@ export interface ActiveCycleResponse {
   id: string;
   name: string;
   type: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | 'SUPPLEMENTARY_RECRUITMENT';
+  programId: string;
+  roundNumber: number;
+  type: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+  allowPaperSubmission: boolean;
   applicationStartAt: string;
   applicationEndAt: string;
   isExpired: boolean;
@@ -106,4 +110,7 @@ export interface StudentApplicationResponse {
   submittedAt: string | null;
   updatedAt: string | null;
   selections: Array<{ criterionCode: string; achievementIds: string[] }>;
+  applicationForm: Record<string, unknown> | null;
+  submissionMethod: 'ONLINE' | 'PAPER';
+  paperReceivedAt: string | null;
 }

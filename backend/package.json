@@ -17,6 +17,7 @@
     "migrate:scoring-rule-set-soft-delete-index": "tsx src/database/migrate-scoring-rule-set-soft-delete-index.ts",
     "migrate:file-checksum-ownership-index": "tsx src/migrations/migrate-file-checksum-ownership-index.ts",
     "migrate:program-identity-indexes": "tsx src/migrations/create-program-identity-indexes.ts",
+    "migrate:program-cycle-rounds": "tsx src/migrations/migrate-program-cycle-rounds.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
     "lint:fix": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "typecheck": "tsc --noEmit",

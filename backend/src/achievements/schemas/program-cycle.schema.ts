@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import type { HydratedDocument } from 'mongoose';
+import { type HydratedDocument, SchemaTypes, type Types } from 'mongoose';
 
 import { v7 as uuidv7 } from 'uuid';
 
@@ -19,6 +19,11 @@ export class EvaluationCycleEntity {
 
   @Prop({ enum: ['ADMISSION', 'PROMOTION', 'COMPLETION', 'SUPPLEMENTARY_RECRUITMENT'], required: true })
   type!: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | 'SUPPLEMENTARY_RECRUITMENT';
+  @Prop({ default: 1, min: 1, required: true, type: Number })
+  roundNumber!: number;
+
+  @Prop({ enum: ['ADMISSION', 'PROMOTION', 'COMPLETION'], required: true })
+  type!: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
 
   @Prop({ index: true, required: true, type: String })
   scoringRuleSetVersionId!: string;
@@ -34,6 +39,18 @@ export class EvaluationCycleEntity {
 
   @Prop({ default: null, min: 1, type: Number })
   quota!: number | null;
+
+  @Prop({ default: null, trim: true, type: String })
+  description!: string | null;
+
+  @Prop({ default: null, type: SchemaTypes.Decimal128 })
+  minimumRequiredScore!: Types.Decimal128 | null;
+
+  @Prop({ default: true, type: Boolean })
+  allowPaperSubmission!: boolean;
+
+  @Prop({ index: true, required: true, type: String })
+  createdByUserId!: string;
 
   @Prop({ required: true })
   applicationStartAt!: Date;
@@ -74,10 +91,17 @@ export class EvaluationCycleEntity {
   @Prop({ default: null, type: Date })
   publishedAt!: Date | null;
 
+  @Prop({ default: null, type: Date })
+  closedAt!: Date | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }
 
 export type EvaluationCycleDocument = HydratedDocument<EvaluationCycleEntity>;
 export const EvaluationCycleSchema = SchemaFactory.createForClass(EvaluationCycleEntity);
-EvaluationCycleSchema.index({ programId: 1, academicYear: 1, type: 1 });
+EvaluationCycleSchema.index(
+  { programId: 1, academicYear: 1, type: 1, roundNumber: 1 },
+  { name: 'program_cycles_round_unique', unique: true },
+);
+EvaluationCycleSchema.index({ programId: 1, status: 1 });

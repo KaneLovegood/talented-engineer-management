@@ -218,7 +218,13 @@ export class ProgramsService {
       throw new ForbiddenException('Bạn không có quyền xóa chương trình này.');
     }
 
-    const hasApps = await this.programsRepository.hasApplications(program._id);
+    const [hasApps, hasCycles] = await Promise.all([
+      this.programsRepository.hasApplications(program._id),
+      this.programsRepository.hasCycles(program._id),
+    ]);
+    if (hasCycles) {
+      throw new BadRequestException('Không thể xóa chương trình đã có đợt xét tuyển.');
+    }
     if (hasApps) {
       throw new BadRequestException(
         'Không thể xóa chương trình đã có hồ sơ sinh viên ứng tuyển.',
@@ -229,7 +235,7 @@ export class ProgramsService {
     return { message: 'Đã xóa chương trình thành công.' };
   }
 
-  private buildScopeFilter(user: AuthUser): ProgramScopeFilter {
+  buildScopeFilter(user: AuthUser): ProgramScopeFilter {
     const roles = user.roleCodes;
     if (roles.some((role) => GLOBAL_READ_ROLES.has(role))) return {};
     if (

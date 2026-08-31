@@ -75,6 +75,10 @@ export interface ActiveCycle {
   id: string;
   name: string;
   type: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | 'SUPPLEMENTARY_RECRUITMENT';
+  programId: string;
+  roundNumber: number;
+  type: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+  allowPaperSubmission: boolean;
   applicationStartAt: string;
   applicationEndAt: string;
   isExpired: boolean;
@@ -95,6 +99,31 @@ export interface StudentApplication {
   submittedAt: string | null;
   updatedAt: string | null;
   selections: Array<{ criterionCode: string; achievementIds: string[] }>;
+  applicationForm: Record<string, unknown> | null;
+  submissionMethod: 'ONLINE' | 'PAPER';
+  paperReceivedAt: string | null;
+}
+
+export interface ApplicationFormFieldPrefill<T = string | null> {
+  value: T;
+  source: 'USER' | 'ACHIEVEMENT' | 'PROGRAM' | null;
+}
+
+export interface ApplicationFormPrefillResponse {
+  academicAchievements: ApplicationFormFieldPrefill;
+  academicResult: ApplicationFormFieldPrefill;
+  className: ApplicationFormFieldPrefill;
+  cohortCode: ApplicationFormFieldPrefill;
+  conductResult: ApplicationFormFieldPrefill;
+  dateOfBirth: ApplicationFormFieldPrefill;
+  facultyName: ApplicationFormFieldPrefill;
+  fullName: ApplicationFormFieldPrefill;
+  languageCertificate: ApplicationFormFieldPrefill;
+  majorName: ApplicationFormFieldPrefill;
+  phone: ApplicationFormFieldPrefill;
+  placeOfBirth: ApplicationFormFieldPrefill;
+  specialization: ApplicationFormFieldPrefill;
+  studentCode: ApplicationFormFieldPrefill;
 }
 
 export interface AchievementInput {

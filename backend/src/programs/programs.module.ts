@@ -41,5 +41,6 @@ import { ProgramEntity, ProgramSchema } from './schemas/program.schema';
   ],
   controllers: [ProgramsController],
   providers: [ProgramsRepository, ProgramsService],
+  exports: [ProgramsService],
 })
 export class ProgramsModule {}
