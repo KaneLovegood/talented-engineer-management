@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth.types';
 import { AchievementsService } from './achievements.service';
 
@@ -8,72 +8,21 @@ describe('AchievementsService Logic', () => {
   let service: AchievementsService;
   let authUserModel: any;
   let evaluationCycleModel: any;
-  let ruleSetModel: any;
-  let ruleSetVersionModel: any;
+  let applicationModel: any;
   let programModel: any;
-  let criterionModel: any;
 
   beforeEach(() => {
     authUserModel = {
       findOne: jest.fn(),
     };
     evaluationCycleModel = {
-      findOne: jest.fn().mockReturnValue({
-        sort: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue(null),
-        }),
-      }),
-      findOneAndUpdate: jest.fn().mockReturnValue({
-        exec: jest.fn().mockResolvedValue({
-          _id: 'cycle-1',
-          name: 'Đợt xét tuyển',
-          type: 'ADMISSION',
-          applicationStartAt: new Date(),
-          applicationEndAt: new Date(),
-        }),
-      }),
+      findById: jest.fn(),
     };
-    ruleSetModel = {
-      find: jest.fn().mockReturnValue({
-        distinct: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue(['ruleset-1']),
-        }),
-      }),
-      findById: jest.fn().mockReturnValue({
-        lean: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue({ _id: 'ruleset-1', programId: 'program-1', majorCode: 'CS' }),
-        }),
-      }),
-    };
-    ruleSetVersionModel = {
-      findOne: jest.fn().mockReturnValue({
-        sort: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue({ _id: 'version-1', scoringRuleSetId: 'ruleset-1' }),
-        }),
-      }),
-      findById: jest.fn().mockReturnValue({
-        lean: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue({ _id: 'version-1', scoringRuleSetId: 'ruleset-1', versionNumber: 1 }),
-        }),
-      }),
+    applicationModel = {
+      findOne: jest.fn(),
     };
     programModel = {
-      findOne: jest.fn().mockReturnValue({
-        select: jest.fn().mockReturnValue({
-          lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue({ _id: 'program-1', majorCode: 'CS' }),
-          }),
-        }),
-      }),
-    };
-    criterionModel = {
-      find: jest.fn().mockReturnValue({
-        sort: jest.fn().mockReturnValue({
-          lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue([{ _id: 'crit-1', code: 'CS_RESEARCH' }]),
-          }),
-        }),
-      }),
+      findById: jest.fn(),
     };
 
     const configService = {
@@ -90,21 +39,23 @@ describe('AchievementsService Logic', () => {
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
+      applicationModel as never,
       {} as never,
       evaluationCycleModel as never,
       programModel as never,
-      criterionModel as never,
-      ruleSetModel as never,
-      ruleSetVersionModel as never,
+      {} as never,
+      {} as never,
+      {} as never,
       {} as never,
       {} as never,
       configService as never,
       authUserModel as never,
+      {} as never,
+      {} as never,
     );
   });
 
-  describe('ensureActiveCycle constraints', () => {
+  describe('loadCycleForStudent', () => {
     const user: AuthUser = {
       id: 'student-1',
       name: 'Student',
@@ -112,59 +63,37 @@ describe('AchievementsService Logic', () => {
       institutionalCode: 'student',
       roleCodes: ['STUDENT'],
       facultyCodes: [],
-      majorCodes: [],
-      programIds: [],
+      majorCodes: ['CS'],
+      programIds: ['program-1'],
       createdAt: null,
     };
 
-    it('should throw BadRequestException if Major Head is not assigned', async () => {
-      authUserModel.findOne
-        .mockReturnValueOnce({
-          lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue(null), // Major Head count
-          }),
-        })
-        .mockReturnValueOnce({
-          lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue({ id: 'coord-1' }), // Coordinator count
-          }),
-        });
+    it('should throw NotFoundException if cycle is not found', async () => {
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      });
 
-      await expect(service.getActiveCycle(user)).rejects.toThrow(BadRequestException);
+      await expect(service.loadCycleForStudent(user, 'invalid-id')).rejects.toThrow(NotFoundException);
     });
 
-    it('should throw BadRequestException if Coordinator is not assigned', async () => {
-      authUserModel.findOne
-        .mockReturnValueOnce({
-          lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue({ id: 'mh-1' }), // Major Head count
-          }),
-        })
-        .mockReturnValueOnce({
-          lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue(null), // Coordinator count
-          }),
-        });
+    it('should throw ForbiddenException if user is not eligible for cycle program', async () => {
+      const now = new Date();
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'cycle-1',
+          programId: 'program-2',
+          applicationStartAt: new Date(now.getTime() - 10000),
+          applicationEndAt: new Date(now.getTime() + 10000),
+          status: 'OPEN',
+        }),
+      });
+      programModel.findById.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({ _id: 'program-2', majorCode: 'OTHER' }),
+        }),
+      });
 
-      await expect(service.getActiveCycle(user)).rejects.toThrow(BadRequestException);
-    });
-
-    it('should succeed and create cycle if both Major Head and Coordinator are assigned', async () => {
-      authUserModel.findOne
-        .mockReturnValueOnce({
-          lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue({ id: 'mh-1' }), // Major Head count
-          }),
-        })
-        .mockReturnValueOnce({
-          lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue({ id: 'coord-1' }), // Coordinator count
-          }),
-        });
-
-      const cycle = await service.getActiveCycle(user);
-      expect(cycle).toBeDefined();
-      expect(cycle.id).toBe('cycle-1');
+      await expect(service.loadCycleForStudent(user, 'cycle-1')).rejects.toThrow(ForbiddenException);
     });
   });
 });

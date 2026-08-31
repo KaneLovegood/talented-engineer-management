@@ -68,6 +68,7 @@ function createService(cycleProgramId: string) {
     { get: jest.fn().mockReturnValue('C:\\tmp') } as never,
     {} as never,
     {} as never,
+    {} as never,
   );
 }
 

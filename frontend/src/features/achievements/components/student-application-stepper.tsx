@@ -357,69 +357,6 @@ export function StudentApplicationStepper({
   const mandatoryCount = cycle.criteria.filter((item) => item.isMandatory).length;
 
   return (
-    <>
-      <article
-        onClick={() => {
-          setActiveTab(submitted ? 'APPLY_STEPPER' : 'CRITERIA_INFO');
-          setShowDetailModal(true);
-        }}
-        className="relative cursor-pointer overflow-hidden rounded-2xl border border-[#395ca5]/20 bg-gradient-to-br from-white via-white to-[#f0f4fd] p-5 shadow-[0_2px_12px_rgba(0,43,107,0.04)] transition-all duration-200 hover:border-[#002b6b]/40 hover:shadow-md sm:p-6"
-      >
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 flex-1 items-start gap-4">
-            <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-[#395ca5]/20 bg-[#e9efff] text-[#002b6b] shadow-2xs transition-colors duration-200">
-              <GraduationCap className="size-6" />
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff]/80 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#002b6b]">
-                  {cycle.scoringRuleSet.code}
-                </span>
-                <span className="rounded-md border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                  {cycle.scoringRuleSet.versionCode}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${expired
-                    ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                    : submitted
-                      ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border border-blue-200 bg-blue-50 text-blue-700'
-                    }`}
-                >
-                  <span
-                    className={`size-1.5 rounded-full ${expired ? 'bg-rose-500' : submitted ? 'bg-emerald-500' : 'bg-blue-500 animate-pulse'
-                      }`}
-                  />
-                  {expired ? 'Đã hết hạn' : submitted ? 'Đã nộp hồ sơ' : 'Đang nhận hồ sơ'}
-                </span>
-              </div>
-
-              <h3 className="mt-2 text-lg font-bold text-slate-900 transition-colors group-hover:text-[#002b6b]">
-                {cycle.name}
-              </h3>
-
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600">
-                <div className="flex items-center gap-1.5">
-                  <Clock className="size-3.5 text-slate-400" />
-                  <span>
-                    Hạn nộp:{' '}
-                    <strong className="font-semibold text-slate-800">
-                      {new Intl.DateTimeFormat('vi-VN', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      }).format(new Date(cycle.applicationEndAt))}
-                    </strong>
-                  </span>
-                </div>
-                <span className="text-slate-300">•</span>
-                <div className="flex items-center gap-1.5">
-                  <FileText className="size-3.5 text-slate-400" />
-                  <span>
-                    {cycle.criteria.length} tiêu chí ({mandatoryCount} bắt buộc)
-                  </span>
-                </div>
-              </div>
     <div
       role="dialog"
       aria-modal="true"
@@ -502,47 +439,6 @@ export function StudentApplicationStepper({
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            {/* Modal Header */}
-            <div className="flex items-start justify-between border-b border-slate-200 bg-slate-50/60 px-6 py-5">
-              <div className="min-w-0 flex-1 pr-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#002b6b]">
-                    {cycle.scoringRuleSet.code}
-                  </span>
-                  <span className="rounded-md border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                    {cycle.scoringRuleSet.versionCode}
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${expired
-                      ? 'bg-rose-50 text-rose-700'
-                      : submitted
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-blue-50 text-blue-700'
-                      }`}
-                  >
-                    <span
-                      className={`size-1.5 rounded-full ${expired ? 'bg-rose-500' : submitted ? 'bg-emerald-500' : 'bg-blue-500'
-                        }`}
-                    />
-                    {expired ? 'Đã hết hạn' : submitted ? 'Đã nộp hồ sơ' : 'Đang nhận hồ sơ'}
-                  </span>
-                </div>
-                <h2 id="cycle-modal-title" className="mt-2 text-xl font-bold text-slate-900">
-                  {cycle.name}
-                </h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  Thời gian nhận hồ sơ:{' '}
-                  <strong>
-                    {new Intl.DateTimeFormat('vi-VN', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    }).format(new Date(cycle.applicationStartAt))}{' '}
-                    —{' '}
-                    {new Intl.DateTimeFormat('vi-VN', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    }).format(new Date(cycle.applicationEndAt))}
-                  </strong>
             <BookOpen className="size-4" />
             Thông tin & Tiêu chí ({cycle.criteria.length})
           </button>
@@ -576,30 +472,6 @@ export function StudentApplicationStepper({
                 </p>
               </div>
 
-            {/* Tab Navigation */}
-            <div className="flex border-b border-slate-200 px-6 pt-3">
-              <button
-                type="button"
-                onClick={() => setActiveTab('CRITERIA_INFO')}
-                className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${activeTab === 'CRITERIA_INFO'
-                  ? 'border-[#002b6b] text-[#002b6b]'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
-              >
-                <BookOpen className="size-4" />
-                Thông tin & Bộ tiêu chí ({cycle.criteria.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('APPLY_STEPPER')}
-                className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${activeTab === 'APPLY_STEPPER'
-                  ? 'border-[#002b6b] text-[#002b6b]'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
-              >
-                <FileCheck className="size-4" />
-                {submitted ? 'Hồ sơ xét tuyển của bạn' : 'Đăng ký nộp hồ sơ'}
-              </button>
               {/* Criteria Cards Grid */}
               <div>
                 <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
@@ -763,16 +635,6 @@ export function StudentApplicationStepper({
               {/* BƯỚC 4: Kiểm tra và nộp */}
               {step === 4 && (
                 <div className="space-y-6">
-                  <ol className="grid grid-cols-3 gap-2" aria-label="Các bước nộp hồ sơ">
-                    {['Thông tin đợt', 'Chọn thành tích', 'Kiểm tra và nộp'].map((label, index) => {
-                      const number = index + 1;
-                      return (
-                        <li
-                          key={label}
-                          className={`rounded-lg border p-3 text-center text-[12px] font-semibold ${step === number
-                            ? 'border-[#395ca5] bg-[#d9e2ff] text-[#002b6b]'
-                            : 'border-[#e0e3e6] bg-white text-[#747782]'
-                            }`}
                   {/* Summary Stats */}
                   <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 shadow-3xs">
                     <h3 className="font-bold text-slate-900 text-sm uppercase tracking-wider text-[#002b6b]">
@@ -802,13 +664,6 @@ export function StudentApplicationStepper({
                     </dl>
                   </div>
 
-                  {message && (
-                    <div
-                      role={message.error ? 'alert' : 'status'}
-                      className={`rounded-lg p-3 text-sm ${message.error ? 'bg-[#ffdad6] text-[#93000a]' : 'bg-[#d7f5e5] text-[#0b6b3e]'
-                        }`}
-                    >
-                      {message.text}
                   {/* Summary of Student Form */}
                   <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 shadow-3xs text-xs">
                     <h3 className="font-bold text-slate-900 uppercase tracking-wider text-[#002b6b] border-b pb-2">
@@ -935,32 +790,6 @@ export function StudentApplicationStepper({
                 </div>
               )}
 
-                  {step === 3 && (
-                    <div className="rounded-xl border border-slate-200 bg-white p-5">
-                      <h3 className="font-bold text-slate-900">Tóm tắt hồ sơ đăng ký</h3>
-                      <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-3">
-                        <div className="rounded-lg bg-slate-50 p-3">
-                          <dt className="text-xs text-[#747782]">Tiêu chí đã khai báo</dt>
-                          <dd className="mt-1 text-lg font-bold text-slate-900">{payload.length}</dd>
-                        </div>
-                        <div className="rounded-lg bg-slate-50 p-3">
-                          <dt className="text-xs text-[#747782]">Thành tích đã chọn</dt>
-                          <dd className="mt-1 text-lg font-bold text-slate-900">
-                            {payload.reduce((sum, item) => sum + item.achievementIds.length, 0)}
-                          </dd>
-                        </div>
-                        <div className="rounded-lg bg-slate-50 p-3">
-                          <dt className="text-xs text-[#747782]">Tiêu chí bắt buộc còn thiếu</dt>
-                          <dd
-                            className={`mt-1 text-lg font-bold ${missingMandatory.length ? 'text-[#ba1a1a]' : 'text-[#0b6b3e]'
-                              }`}
-                          >
-                            {missingMandatory.length}
-                          </dd>
-                        </div>
-                      </dl>
-                    </div>
-                  )}
               {/* Stepper Footer Controls */}
               <footer className="flex flex-col gap-3 border-t border-[#e0e3e6] pt-4 sm:flex-row sm:items-center">
                 <Button
