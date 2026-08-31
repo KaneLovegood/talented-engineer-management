@@ -35,7 +35,13 @@ function session() {
   };
 }
 
-function createService(options?: { applicationCount?: number; versionStatus?: string }) {
+function createService(options?: {
+  applicationCount?: number;
+  applications?: Array<{ result: string; studentId: string }>;
+  cycleStatus?: string;
+  enrollmentsService?: { applyPublishedOutcome: jest.Mock };
+  versionStatus?: string;
+}) {
   const now = new Date('2026-09-01T00:00:00.000Z');
   const cycle = {
     _id: cycleId,
@@ -52,24 +58,36 @@ function createService(options?: { applicationCount?: number; versionStatus?: st
     reviewStartAt: new Date('2026-10-01T00:00:00.000Z'),
     roundNumber: 2,
     scoringRuleSetVersionId: versionId,
-    status: 'DRAFT',
+    status: options?.cycleStatus ?? 'DRAFT',
     type: 'ADMISSION',
     toObject: () => cycle,
   };
   const cycleModel = {
     create: jest.fn().mockResolvedValue([cycle]),
     findById: jest.fn().mockReturnValue(query(cycle)),
+    findByIdAndUpdate: jest.fn().mockImplementation((_id, update) =>
+      Promise.resolve({
+        ...cycle,
+        closedAt: update.$set.closedAt,
+        publishedAt: update.$set.publishedAt,
+        status: update.$set.status,
+      }),
+    ),
     findOne: jest.fn().mockReturnValue(query({ roundNumber: 1 })),
   };
   const programModel = {
     findById: jest.fn().mockReturnValue(
-      query({ _id: programId, majorCode: 'SE', status: 'ACTIVE' }),
+      query({ _id: programId, currentVersionId: versionId, majorCode: 'SE', status: 'ACTIVE' }),
     ),
   };
   return new ProgramCyclesService(
     { startSession: jest.fn().mockResolvedValue(session()) } as never,
     cycleModel as never,
-    { countDocuments: jest.fn().mockResolvedValue(options?.applicationCount ?? 0) } as never,
+    {
+      countDocuments: jest.fn().mockResolvedValue(options?.applicationCount ?? 0),
+      find: jest.fn().mockReturnValue(query(options?.applications ?? [])),
+      updateMany: jest.fn().mockResolvedValue({}),
+    } as never,
     {} as never,
     {} as never,
     {} as never,
@@ -82,6 +100,7 @@ function createService(options?: { applicationCount?: number; versionStatus?: st
     { create: jest.fn().mockResolvedValue([]) } as never,
     { buildScopeFilter: jest.fn() } as never,
     {} as never,
+    options?.enrollmentsService as never,
   );
 }
 
@@ -134,5 +153,23 @@ describe('ProgramCyclesService', () => {
     await expect(createService({ applicationCount: 1 }).deleteCycle(manager, cycleId)).rejects.toMatchObject({
       response: { blockers: 1, code: 'CYCLE_DELETE_BLOCKED' },
     });
+  });
+
+  it('creates an enrollment when admission results are published', async () => {
+    const enrollmentsService = { applyPublishedOutcome: jest.fn().mockResolvedValue({}) };
+    await createService({
+      applications: [{ result: 'ADMITTED', studentId: '01991f90-5f6b-7000-8000-000000000005' }],
+      cycleStatus: 'RESULT_READY',
+      enrollmentsService,
+    }).updateStatus(manager, cycleId, 'PUBLISHED');
+
+    expect(enrollmentsService.applyPublishedOutcome).toHaveBeenCalledWith(
+      expect.objectContaining({
+        programId,
+        result: 'ADMITTED',
+        type: 'ADMISSION',
+      }),
+      expect.anything(),
+    );
   });
 });

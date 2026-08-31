@@ -1,0 +1,186 @@
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import type { Model } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
+
+import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
+import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
+import {
+  ProgramEnrollmentEntity,
+  type ProgramEnrollmentDocument,
+} from '../enrollments/schemas/program-enrollment.schema';
+import { ProgramEntity, type ProgramDocument } from '../programs/schemas/program.schema';
+import {
+  StudentProfileEntity,
+  type StudentProfileDocument,
+} from '../users/schemas/student-profile.schema';
+
+import { ProgramClassEntity, type ProgramClassDocument } from './schemas/program-class.schema';
+
+@Injectable()
+export class ProgramClassesRepository {
+  constructor(
+    @InjectModel(ProgramEntity.name)
+    private readonly programModel: Model<ProgramDocument>,
+    @InjectModel(ProgramClassEntity.name)
+    private readonly classModel: Model<ProgramClassDocument>,
+    @InjectModel(ProgramEnrollmentEntity.name)
+    private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
+    @InjectModel(AuthUserEntity.name)
+    private readonly userModel: Model<AuthUserDocument>,
+    @InjectModel(StudentProfileEntity.name)
+    private readonly profileModel: Model<StudentProfileDocument>,
+    @InjectModel(AuditLogEntity.name)
+    private readonly auditModel: Model<AuditLogDocument>,
+  ) {}
+
+  findProgram(programId: string) {
+    return this.programModel.findById(programId).exec();
+  }
+
+  findClass(classId: string) {
+    return this.classModel.findById(classId).exec();
+  }
+
+  findEnrollment(enrollmentId: string) {
+    return this.enrollmentModel.findById(enrollmentId).exec();
+  }
+
+  findActiveEnrollmentForStudent(programId: string, studentId: string) {
+    return this.enrollmentModel.findOne({ programId, status: 'ACTIVE', studentId }).lean().exec();
+  }
+
+  moveEnrollment(enrollmentId: string, expectedClassId: string | null, classId: string | null) {
+    return this.enrollmentModel
+      .findOneAndUpdate(
+        { _id: enrollmentId, classId: expectedClassId, status: 'ACTIVE' },
+        { $set: { classId } },
+        { returnDocument: 'after' },
+      )
+      .exec();
+  }
+
+  createClass(programId: string, code: string, name: string) {
+    return this.classModel.create({ _id: uuidv7(), code, name, programId });
+  }
+
+  updateClass(classId: string, input: { code?: string; name?: string }) {
+    return this.classModel.findByIdAndUpdate(classId, { $set: input }, { returnDocument: 'after' }).exec();
+  }
+
+  deleteClass(classId: string) {
+    return this.classModel.findByIdAndDelete(classId).exec();
+  }
+
+  countEnrollmentsInClass(classId: string) {
+    return this.enrollmentModel.countDocuments({ classId, status: 'ACTIVE' }).exec();
+  }
+
+  findStudent(studentId: string) {
+    return this.userModel
+      .findById(studentId)
+      .select('institutionalCode institutionalEmail name')
+      .lean()
+      .exec();
+  }
+
+  findProfile(studentId: string) {
+    return this.profileModel
+      .findOne({ userId: studentId })
+      .select('+avatarStorageKey dateOfBirth phone publishedFields userId')
+      .lean()
+      .exec();
+  }
+
+  updateStudent(
+    studentId: string,
+    input: { dateOfBirth?: Date; name?: string; phone?: string; publishedFields?: string[] },
+  ) {
+    const { name, ...profile } = input;
+    const tasks: Array<Promise<unknown>> = [];
+    if (name !== undefined) {
+      tasks.push(this.userModel.updateOne({ _id: studentId }, { $set: { name } }).exec());
+    }
+    if (Object.keys(profile).length) {
+      tasks.push(
+        this.profileModel
+          .findOneAndUpdate(
+            { userId: studentId },
+            { $set: profile, $setOnInsert: { _id: uuidv7(), userId: studentId } },
+            { returnDocument: 'after', upsert: true },
+          )
+          .exec(),
+      );
+    }
+    return Promise.all(tasks);
+  }
+
+  createAudit(input: {
+    action: string;
+    actorRole: string;
+    actorUserId: string;
+    afterState?: Record<string, unknown> | null;
+    beforeState?: Record<string, unknown> | null;
+    entityId: string;
+    entityType: string;
+    reason?: string | null;
+  }) {
+    return this.auditModel.create({
+      _id: uuidv7(),
+      ...input,
+      afterState: input.afterState ?? null,
+      beforeState: input.beforeState ?? null,
+      reason: input.reason ?? null,
+    });
+  }
+
+  async listClasses(programId: string) {
+    const classes = await this.classModel.find({ programId }).sort({ code: 1 }).lean().exec();
+    const counts = await this.enrollmentModel.aggregate<{ _id: string; memberCount: number }>([
+      { $match: { classId: { $in: classes.map((item) => item._id) }, status: 'ACTIVE' } },
+      { $group: { _id: '$classId', memberCount: { $sum: 1 } } },
+    ]);
+    const countByClassId = new Map(counts.map((item) => [item._id, item.memberCount]));
+    return classes.map((item) => ({ ...item, memberCount: countByClassId.get(item._id) ?? 0 }));
+  }
+
+  async listClassEnrollments(classId: string, page: number, limit: number, search?: string) {
+    const filter: Record<string, unknown> = { classId, status: 'ACTIVE' };
+    if (search) {
+      const matchingUsers = await this.userModel
+        .find({ $or: [{ institutionalCode: new RegExp(search, 'i') }, { name: new RegExp(search, 'i') }] })
+        .select('_id')
+        .lean()
+        .exec();
+      filter.studentId = { $in: matchingUsers.map((item) => item._id) };
+    }
+    const total = await this.enrollmentModel.countDocuments(filter).exec();
+    const enrollments = await this.enrollmentModel
+      .find(filter)
+      .sort({ createdAt: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean()
+      .exec();
+    const users = await this.userModel
+      .find({ _id: { $in: enrollments.map((item) => item.studentId) } })
+      .select('institutionalCode institutionalEmail name')
+      .lean()
+      .exec();
+    const usersById = new Map(users.map((item) => [item._id.toString(), item]));
+    const visibleEnrollments = enrollments.filter((item) => usersById.has(item.studentId));
+    const profiles = await this.profileModel
+      .find({ userId: { $in: visibleEnrollments.map((item) => item.studentId) } })
+      .select('+avatarStorageKey dateOfBirth phone publishedFields userId')
+      .lean()
+      .exec();
+    return {
+      items: visibleEnrollments.map((enrollment) => ({
+        enrollment,
+        profile: profiles.find((item) => item.userId === enrollment.studentId) ?? null,
+        user: usersById.get(enrollment.studentId)!,
+      })),
+      total,
+    };
+  }
+}

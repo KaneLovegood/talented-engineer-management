@@ -29,6 +29,7 @@ import { AchievementsService } from '../achievements/achievements.service';
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
+import { EnrollmentsService } from '../enrollments/enrollments.service';
 import { FileEntity, type FileDocument } from '../achievements/schemas/file.schema';
 import { ProgramsService } from '../programs/programs.service';
 import { ProgramVersionEntity, type ProgramVersionDocument } from '../programs/schemas/program-version.schema';
@@ -87,6 +88,7 @@ export class ProgramCyclesService {
     private readonly auditModel: Model<AuditLogDocument>,
     private readonly programsService: ProgramsService,
     private readonly achievementsService: AchievementsService,
+    private readonly enrollmentsService: EnrollmentsService,
   ) {}
 
   async getCreationOptions(user: AuthUser, academicYear?: string) {
@@ -279,9 +281,16 @@ export class ProgramCyclesService {
     let updated: EvaluationCycleDocument | null = null;
     try {
       await session.withTransaction(async () => {
+        if (status === 'PUBLISHED') await this.publishCycleOutcomes(cycle, user, session);
         updated = await this.cycleModel.findByIdAndUpdate(
           cycleId,
-          { $set: { closedAt: status === 'CLOSED' ? new Date() : null, status } },
+          {
+            $set: {
+              closedAt: status === 'CLOSED' ? new Date() : null,
+              publishedAt: status === 'PUBLISHED' ? new Date() : null,
+              status,
+            },
+          },
           { returnDocument: 'after', session },
         );
         await this.createAudit(user, 'UPDATE_STATUS', cycleId, this.mapCycle(cycle), this.mapCycle(updated!), null, session);
@@ -534,6 +543,80 @@ export class ProgramCyclesService {
     if (!assigned) {
       throw new ConflictException('Chương trình chưa được phân công Chủ nhiệm ngành hoặc phụ trách KSTN.');
     }
+  }
+
+  private async publishCycleOutcomes(
+    cycle: EvaluationCycleDocument,
+    user: AuthUser,
+    session: ClientSession,
+  ) {
+    const program = await this.programModel.findById(cycle.programId).lean().session(session).exec();
+    if (!program) throw new NotFoundException('Không tìm thấy chương trình của đợt xét tuyển.');
+    if (cycle.type === 'ADMISSION' && !program.currentVersionId) {
+      throw new ConflictException('Chương trình chưa có phiên bản áp dụng để ghi nhận sinh viên trúng tuyển.');
+    }
+    if (cycle.type === 'PROMOTION' && !cycle.targetKstnYear) {
+      throw new ConflictException('Đợt xét chuyển năm chưa có năm KSTN đích.');
+    }
+
+    const applications = await this.applicationModel
+      .find({ evaluationCycleId: cycle._id })
+      .select('result studentId')
+      .session(session)
+      .lean()
+      .exec();
+    const publishedAt = new Date();
+    for (const application of applications) {
+      if (cycle.type === 'ADMISSION' && application.result === 'ADMITTED') {
+        await this.enrollmentsService.applyPublishedOutcome(
+          {
+            cycleId: cycle._id,
+            decidedByUserId: user.id,
+            effectiveAt: publishedAt,
+            programId: cycle.programId,
+            programVersionId: program.currentVersionId!,
+            result: 'ADMITTED',
+            studentId: application.studentId,
+            type: 'ADMISSION',
+          },
+          session,
+        );
+      }
+      if (cycle.type === 'PROMOTION' && application.result === 'PROMOTED') {
+        await this.enrollmentsService.applyPublishedOutcome(
+          {
+            cycleId: cycle._id,
+            decidedByUserId: user.id,
+            effectiveAt: publishedAt,
+            programId: cycle.programId,
+            result: 'PROMOTED',
+            studentId: application.studentId,
+            targetKstnYear: cycle.targetKstnYear!,
+            type: 'PROMOTION',
+          },
+          session,
+        );
+      }
+      if (cycle.type === 'COMPLETION' && application.result === 'COMPLETED') {
+        await this.enrollmentsService.applyPublishedOutcome(
+          {
+            cycleId: cycle._id,
+            decidedByUserId: user.id,
+            effectiveAt: publishedAt,
+            programId: cycle.programId,
+            result: 'COMPLETED',
+            studentId: application.studentId,
+            type: 'COMPLETION',
+          },
+          session,
+        );
+      }
+    }
+    await this.applicationModel.updateMany(
+      { evaluationCycleId: cycle._id },
+      { $set: { publishedAt, status: 'PUBLISHED' } },
+      { session },
+    );
   }
 
   private async assertPaperSelections(
