@@ -230,3 +230,64 @@ export async function downloadAchievementEvidence(
   anchor.click();
   URL.revokeObjectURL(url);
 }
+
+export async function getAchievementType(id: string): Promise<AchievementType> {
+  return (await apiClient.get<AchievementType>(`/achievements/types/${id}`)).data;
+}
+
+export async function createAchievementType(input: Partial<AchievementType>): Promise<AchievementType> {
+  return (await apiClient.post<AchievementType>('/achievements/types', input)).data;
+}
+
+export async function updateAchievementType(
+  id: string,
+  input: Partial<AchievementType>,
+): Promise<AchievementType> {
+  return (await apiClient.put<AchievementType>(`/achievements/types/${id}`, input)).data;
+}
+
+export async function publishAchievementTypeSchema(id: string): Promise<AchievementType> {
+  return (await apiClient.post<AchievementType>(`/achievements/types/${id}/publish`)).data;
+}
+
+export async function getReviewerApplications(cycleId?: string, status?: string): Promise<any[]> {
+  const params: Record<string, string> = {};
+  if (cycleId) params.cycleId = cycleId;
+  if (status) params.status = status;
+  return (await apiClient.get<any[]>('/reviewer/applications', { params })).data;
+}
+
+export async function getReviewerApplicationDetails(id: string): Promise<any> {
+  return (await apiClient.get<any>(`/reviewer/applications/${id}`)).data;
+}
+
+export async function reviewApplicationAchievement(
+  id: string,
+  achievementId: string,
+  status: string,
+  comment?: string,
+): Promise<any> {
+  return (
+    await apiClient.put<any>(`/reviewer/applications/${id}/achievements/${achievementId}/review`, {
+      status,
+      comment,
+    })
+  ).data;
+}
+
+export async function updateReviewerApplicationStatus(
+  id: string,
+  status: string,
+  result?: string,
+  score?: number,
+  scoreBreakdown?: any[],
+): Promise<any> {
+  return (
+    await apiClient.put<any>(`/reviewer/applications/${id}/status`, {
+      status,
+      result,
+      score,
+      scoreBreakdown,
+    })
+  ).data;
+}

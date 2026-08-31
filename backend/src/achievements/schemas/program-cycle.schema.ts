@@ -17,6 +17,8 @@ export class EvaluationCycleEntity {
   @Prop({ required: true, trim: true })
   academicYear!: string;
 
+  @Prop({ enum: ['ADMISSION', 'PROMOTION', 'COMPLETION', 'SUPPLEMENTARY_RECRUITMENT'], required: true })
+  type!: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | 'SUPPLEMENTARY_RECRUITMENT';
   @Prop({ default: 1, min: 1, required: true, type: Number })
   roundNumber!: number;
 

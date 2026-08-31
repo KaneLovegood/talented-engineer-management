@@ -23,12 +23,13 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { TableSkeleton } from '@/components/ui/skeleton';
+import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { ROLE_CODES, type RoleCode } from '@/features/auth/types/auth.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { updateUser } from '../api/users.api';
@@ -148,6 +149,12 @@ export function UsersManagementView() {
   const canCreateUser = canCreate('USER');
   const canUpdateUser = canUpdate('USER');
   const canDeleteUser = canDelete('USER');
+  const canReadRole = canRead('ROLE');
+  const hasAnyRowAction = canUpdateUser || canDeleteUser || canReadRole;
+
+  useEffect(() => {
+    void getCurrentUser(true);
+  }, []);
 
   const { items = [], pagination } = usersQuery.data ?? {};
 
@@ -334,15 +341,17 @@ export function UsersManagementView() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <table className="w-full text-left text-sm min-w-[960px]">
+                  <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
                     <tr>
-                      <th className="px-6 py-3.5">Mã định danh</th>
-                      <th className="px-6 py-3.5">Người dùng</th>
-                      <th className="px-6 py-3.5">Vai trò</th>
-                      <th className="px-6 py-3.5">Phạm vi gán</th>
-                      <th className="px-6 py-3.5">Trạng thái</th>
-                      <th className="px-6 py-3.5 text-right">Thao tác</th>
+                      <th className="px-6 py-3.5 whitespace-nowrap">Mã định danh</th>
+                      <th className="px-6 py-3.5 whitespace-nowrap">Người dùng</th>
+                      <th className="px-6 py-3.5 whitespace-nowrap">Vai trò</th>
+                      <th className="px-6 py-3.5 whitespace-nowrap">Phạm vi gán</th>
+                      <th className="px-6 py-3.5 whitespace-nowrap">Trạng thái</th>
+                      {hasAnyRowAction && (
+                        <th className="px-6 py-3.5 text-right whitespace-nowrap">Thao tác</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -359,14 +368,14 @@ export function UsersManagementView() {
                           className="transition-colors duration-150 hover:bg-slate-50/60"
                         >
                           {/* Institutional Code */}
-                          <td className="px-6 py-4 align-middle">
+                          <td className="px-6 py-4 align-middle whitespace-nowrap">
                             <span className="inline-flex items-center rounded-md border border-slate-200/70 bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-[#002b6b]">
                               {item.institutionalCode}
                             </span>
                           </td>
 
                           {/* User Avatar + Name & Email */}
-                          <td className="px-6 py-4 align-middle">
+                          <td className="px-6 py-4 align-middle whitespace-nowrap">
                             <div className="flex items-center gap-3">
                               <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#002b6b]/10 bg-gradient-to-br from-[#002b6b]/10 to-[#1a428a]/20 font-bold text-xs text-[#002b6b] shadow-2xs">
                                 {getUserInitials(item.name)}
@@ -381,11 +390,11 @@ export function UsersManagementView() {
                           </td>
 
                           {/* Role Badge */}
-                          <td className="px-6 py-4 align-middle">
+                          <td className="px-6 py-4 align-middle whitespace-nowrap">
                             <span
-                              className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-medium shadow-2xs ${roleConfig.badgeStyle}`}
+                              className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-medium shadow-2xs whitespace-nowrap ${roleConfig.badgeStyle}`}
                             >
-                              <span className={`mr-1.5 size-1.5 rounded-full ${roleConfig.dotStyle}`} />
+                              <span className={`mr-1.5 size-1.5 rounded-full shrink-0 ${roleConfig.dotStyle}`} />
                               {ROLE_LABELS[item.role] ?? item.role}
                             </span>
                           </td>
@@ -396,19 +405,19 @@ export function UsersManagementView() {
                               {item.facultyCodes?.map((f) => (
                                 <span
                                   key={f}
-                                  className="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                                  className="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 whitespace-nowrap"
                                 >
-                                  <Building2 className="size-3 text-slate-400" />
-                                  Khoa {f}
+                                  <Building2 className="size-3 text-slate-400 shrink-0" />
+                                  <span>Khoa {f}</span>
                                 </span>
                               ))}
                               {item.majorCodes?.map((m) => (
                                 <span
                                   key={m}
-                                  className="inline-flex items-center gap-1 rounded-md border border-blue-200/60 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700"
+                                  className="inline-flex items-center gap-1 rounded-md border border-blue-200/80 bg-blue-50/70 px-2 py-0.5 text-[11px] font-medium text-blue-800 whitespace-nowrap"
                                 >
-                                  <BookOpen className="size-3 text-blue-500" />
-                                  Ngành {m}
+                                  <GraduationCap className="size-3 text-blue-600 shrink-0" />
+                                  <span>Ngành {m}</span>
                                 </span>
                               ))}
                               {!!item.programIds?.length && (
@@ -422,7 +431,7 @@ export function UsersManagementView() {
                               {!item.facultyCodes?.length &&
                                 !item.majorCodes?.length &&
                                 !item.programIds?.length && (
-                                  <span className="text-xs italic text-slate-400">
+                                  <span className="text-xs italic text-slate-400 whitespace-nowrap">
                                     Toàn trường / Mặc định
                                   </span>
                                 )}
@@ -430,61 +439,69 @@ export function UsersManagementView() {
                           </td>
 
                           {/* Status */}
-                          <td className="px-6 py-4 align-middle">
+                          <td className="px-6 py-4 align-middle whitespace-nowrap">
                             {item.status === 'ACTIVE' ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 whitespace-nowrap">
+                                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                                 Hoạt động
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                                <span className="size-1.5 rounded-full bg-slate-400" />
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 whitespace-nowrap">
+                                <span className="size-1.5 rounded-full bg-slate-400 shrink-0" />
                                 Vô hiệu hóa
                               </span>
                             )}
                           </td>
 
                           {/* Actions */}
-                          <td className="px-6 py-4 align-middle text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setViewingEffectiveUser(item)}
-                                title="Xem quyền hiệu lực (Effective Permissions)"
-                                className="size-8 p-0 rounded-lg text-blue-700 hover:bg-blue-50 transition-colors"
-                              >
-                                <Lock className="size-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setEditingUser(item)}
-                                title="Chỉnh sửa tài khoản"
-                                className="size-8 p-0 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-[#002b6b] transition-colors"
-                              >
-                                <Edit2 className="size-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() =>
-                                  toggleStatusMutation.mutate({
-                                    id: item.id,
-                                    status: item.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE',
-                                  })
-                                }
-                                title={item.status === 'ACTIVE' ? 'Vô hiệu hóa tài khoản' : 'Kích hoạt tài khoản'}
-                                className={`size-8 p-0 rounded-lg transition-colors ${
-                                  item.status === 'ACTIVE'
-                                    ? 'text-rose-600 hover:bg-rose-50'
-                                    : 'text-emerald-600 hover:bg-emerald-50'
-                                }`}
-                              >
-                                <Power className="size-4" />
-                              </Button>
-                            </div>
-                          </td>
+                          {hasAnyRowAction && (
+                            <td className="px-6 py-4 align-middle text-right whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {canReadRole && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setViewingEffectiveUser(item)}
+                                    title="Xem quyền hiệu lực (Effective Permissions)"
+                                    className="size-8 p-0 rounded-lg text-blue-700 hover:bg-blue-50 transition-colors"
+                                  >
+                                    <Lock className="size-4" />
+                                  </Button>
+                                )}
+                                {canUpdateUser && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setEditingUser(item)}
+                                    title="Chỉnh sửa tài khoản"
+                                    className="size-8 p-0 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-[#002b6b] transition-colors"
+                                  >
+                                    <Edit2 className="size-4" />
+                                  </Button>
+                                )}
+                                {canDeleteUser && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() =>
+                                      toggleStatusMutation.mutate({
+                                        id: item.id,
+                                        status: item.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE',
+                                      })
+                                    }
+                                    title={item.status === 'ACTIVE' ? 'Vô hiệu hóa tài khoản' : 'Kích hoạt tài khoản'}
+                                    className={`size-8 p-0 rounded-lg transition-colors ${
+                                      item.status === 'ACTIVE'
+                                        ? 'text-rose-600 hover:bg-rose-50'
+                                        : 'text-emerald-600 hover:bg-emerald-50'
+                                    }`}
+                                  >
+                                    <Power className="size-4" />
+                                  </Button>
+                                )}
+                              </div>
+                            </td>
+                          )}
                         </tr>
                       );
                     })}

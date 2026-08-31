@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   OnModuleInit,
@@ -7,18 +8,31 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 
+import { type AuthUser } from '../auth/auth.types';
 import { SYSTEM_PERMISSIONS } from '../auth/rbac.types';
 import { AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { PermissionDocument, PermissionEntity } from '../auth/schemas/permission.schema';
 import {
   RolePermissionDocument,
   RolePermissionEntity,
+  resolveEffectiveScopes,
 } from '../auth/schemas/role-permission.schema';
 import { RoleDocument, RoleEntity } from '../auth/schemas/role.schema';
 import { CloneRoleDto } from './dto/clone-role.dto';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { UpdateRolePermissionsDto } from './dto/update-role-permissions.dto';
+
+const ROLE_LEVEL_HIERARCHY: Record<string, 'ALL' | 'FACULTY' | 'MAJOR' | 'OWN'> = {
+  SYSTEM_ADMINISTRATOR: 'ALL',
+  SCHOOL_LEADERSHIP: 'ALL',
+  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'ALL',
+  FACULTY_LEADERSHIP_REPRESENTATIVE: 'FACULTY',
+  FACULTY_ADMINISTRATOR: 'FACULTY',
+  MAJOR_HEAD: 'MAJOR',
+  KSTN_PROGRAM_COORDINATOR: 'MAJOR',
+  STUDENT: 'OWN',
+};
 
 @Injectable()
 export class RolesService implements OnModuleInit {
@@ -31,7 +45,7 @@ export class RolesService implements OnModuleInit {
     private readonly rolePermissionModel: Model<RolePermissionDocument>,
     @InjectModel(AuthUserEntity.name)
     private readonly userModel: Model<AuthUserDocument>,
-  ) {}
+  ) { }
 
   async onModuleInit(): Promise<void> {
     await this.permissionModel.bulkWrite(
@@ -78,8 +92,38 @@ export class RolesService implements OnModuleInit {
     }
   }
 
-  async listRoles() {
-    const roles = await this.roleModel.find().sort({ createdAt: 1 }).lean();
+  async listRoles(user?: AuthUser) {
+    let roles = await this.roleModel.find().sort({ createdAt: 1 }).lean();
+
+    if (user && !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      const roleReadPerm = await this.rolePermissionModel
+        .findOne({ roleCode: { $in: user.roleCodes }, permissionCode: 'ROLE_READ' })
+        .lean()
+        .exec();
+
+      const effectiveScopes = roleReadPerm
+        ? resolveEffectiveScopes(roleReadPerm)
+        : ['FACULTY', 'MAJOR']; // default for managerial roles
+
+      if (!effectiveScopes.includes('ALL')) {
+        const allowedLevels = new Set<string>();
+        if (effectiveScopes.includes('FACULTY')) {
+          allowedLevels.add('FACULTY');
+          allowedLevels.add('MAJOR');
+          allowedLevels.add('OWN');
+        } else if (effectiveScopes.includes('MAJOR')) {
+          allowedLevels.add('MAJOR');
+          allowedLevels.add('OWN');
+        }
+
+        roles = roles.filter((r) => {
+          if (!r.isSystem) return true; // custom roles are manageable by permitted roles
+          const level = ROLE_LEVEL_HIERARCHY[r.code] ?? 'ALL';
+          return allowedLevels.has(level);
+        });
+      }
+    }
+
     const roleCodes = roles.map((r) => r.code);
 
     // Aggregate user counts per role
@@ -109,10 +153,37 @@ export class RolesService implements OnModuleInit {
     }));
   }
 
-  async getRoleByCode(code: string) {
+  async getRoleByCode(code: string, user?: AuthUser) {
     const role = await this.roleModel.findOne({ code: code.toUpperCase() }).lean();
     if (!role) {
       throw new NotFoundException(`Không tìm thấy vai trò với mã: ${code}`);
+    }
+
+    if (user && !user.roleCodes.includes('SYSTEM_ADMINISTRATOR') && role.isSystem) {
+      const roleReadPerm = await this.rolePermissionModel
+        .findOne({ roleCode: { $in: user.roleCodes }, permissionCode: 'ROLE_READ' })
+        .lean()
+        .exec();
+
+      const effectiveScopes = roleReadPerm
+        ? resolveEffectiveScopes(roleReadPerm)
+        : ['FACULTY', 'MAJOR'];
+
+      if (!effectiveScopes.includes('ALL')) {
+        const allowedLevels = new Set<string>();
+        if (effectiveScopes.includes('FACULTY')) {
+          allowedLevels.add('FACULTY');
+          allowedLevels.add('MAJOR');
+          allowedLevels.add('OWN');
+        } else if (effectiveScopes.includes('MAJOR')) {
+          allowedLevels.add('MAJOR');
+          allowedLevels.add('OWN');
+        }
+        const level = ROLE_LEVEL_HIERARCHY[role.code] ?? 'ALL';
+        if (!allowedLevels.has(level)) {
+          throw new ForbiddenException('Bạn không có quyền xem thông tin vai trò này.');
+        }
+      }
     }
 
     const permissions = await this.rolePermissionModel
@@ -127,6 +198,7 @@ export class RolesService implements OnModuleInit {
       permissions: permissions.map((p) => ({
         permissionCode: p.permissionCode,
         scope: p.scope,
+        scopes: p.scopes?.length ? p.scopes : [p.scope],
       })),
     };
   }
@@ -183,8 +255,13 @@ export class RolesService implements OnModuleInit {
     return this.getRoleByCode(code);
   }
 
-  async updateRole(code: string, dto: UpdateRoleDto) {
-    const role = await this.roleModel.findOne({ code: code.toUpperCase() });
+  async updateRole(code: string, dto: UpdateRoleDto, user?: AuthUser) {
+    const targetCode = code.toUpperCase();
+    if (user && user.roleCodes.includes(targetCode as any) && !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      throw new ForbiddenException('Bạn không thể chỉnh sửa thông tin vai trò của chính mình.');
+    }
+
+    const role = await this.roleModel.findOne({ code: targetCode });
     if (!role) {
       throw new NotFoundException(`Không tìm thấy vai trò với mã: ${code}`);
     }
@@ -194,7 +271,7 @@ export class RolesService implements OnModuleInit {
     if (dto.status !== undefined) role.status = dto.status;
 
     await role.save();
-    return this.getRoleByCode(code);
+    return this.getRoleByCode(code, user);
   }
 
   async cloneRole(sourceCode: string, dto: CloneRoleDto) {
@@ -258,8 +335,17 @@ export class RolesService implements OnModuleInit {
     return permissions;
   }
 
-  async updateRolePermissions(code: string, dto: UpdateRolePermissionsDto) {
-    const role = await this.roleModel.findOne({ code: code.toUpperCase() });
+  async updateRolePermissions(
+    code: string,
+    dto: UpdateRolePermissionsDto,
+    user?: AuthUser,
+  ) {
+    const targetCode = code.toUpperCase();
+    if (user && user.roleCodes.includes(targetCode as any) && !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      throw new ForbiddenException('Bạn không thể chỉnh sửa ma trận quyền của chính vai trò mình.');
+    }
+
+    const role = await this.roleModel.findOne({ code: targetCode });
     if (!role) {
       throw new NotFoundException(`Không tìm thấy vai trò với mã: ${code}`);
     }
@@ -267,18 +353,27 @@ export class RolesService implements OnModuleInit {
     // Delete existing permissions for this role
     await this.rolePermissionModel.deleteMany({ roleCode: role.code });
 
-    // Insert new permissions
+    // Insert new permissions — persisting both scope (single fallback) and scopes (multi)
     if (dto.permissions.length > 0) {
       await this.rolePermissionModel.insertMany(
-        dto.permissions.map((p) => ({
-          roleCode: role.code,
-          permissionCode: p.permissionCode.toUpperCase(),
-          scope: p.scope,
-        })),
+        dto.permissions.map((p) => {
+          const effectiveScopes = p.scopes?.length ? p.scopes : [p.scope];
+          // scope (single) = the most permissive scope in the set for backward compat
+          const scopePriority: Record<string, number> = { ALL: 4, FACULTY: 3, MAJOR: 2, OWN: 1 };
+          const primaryScope = effectiveScopes.reduce((best, s) =>
+            (scopePriority[s] ?? 0) > (scopePriority[best] ?? 0) ? s : best,
+          );
+          return {
+            roleCode: role.code,
+            permissionCode: p.permissionCode.toUpperCase(),
+            scope: primaryScope,
+            scopes: effectiveScopes,
+          };
+        }),
       );
     }
 
-    return this.getRoleByCode(role.code);
+    return this.getRoleByCode(role.code, user);
   }
 
   async getUserEffectivePermissions(userId: string) {

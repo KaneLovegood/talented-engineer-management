@@ -31,6 +31,7 @@ function createService(programCount: number) {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
     { countDocuments } as never,
     {} as never,
     {} as never,

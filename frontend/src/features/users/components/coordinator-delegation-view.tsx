@@ -240,7 +240,9 @@ export function CoordinatorDelegationView() {
                       <th className="px-6 py-4">Ngành trực thuộc</th>
                       <th className="px-6 py-4">Chương trình phụ trách</th>
                       <th className="px-6 py-4">Bộ tiêu chí ủy quyền</th>
-                      <th className="px-6 py-4 text-right">Thao tác</th>
+                      {(canUpdateCoordinator || canDeleteCoordinator) && (
+                        <th className="px-6 py-4 text-right">Thao tác</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-normal">
@@ -344,32 +346,34 @@ export function CoordinatorDelegationView() {
                         </td>
 
                         {/* Actions (Update & Delete) */}
-                        <td className="px-6 py-4 align-middle text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {canUpdateCoordinator && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setAssigningCoordinator(coordinator)}
-                                title="Chỉnh sửa phân công chương trình & tiêu chí"
-                                className="size-8 p-0 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-[#002b6b] transition-colors"
-                              >
-                                <Edit2 className="size-4" />
-                              </Button>
-                            )}
-                            {canDeleteCoordinator && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setRevokingCoordinator(coordinator)}
-                                title="Hủy phân công người phụ trách"
-                                className="size-8 p-0 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors"
-                              >
-                                <Trash2 className="size-4" />
-                              </Button>
-                            )}
-                          </div>
-                        </td>
+                        {(canUpdateCoordinator || canDeleteCoordinator) && (
+                          <td className="px-6 py-4 align-middle text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {canUpdateCoordinator && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setAssigningCoordinator(coordinator)}
+                                  title="Chỉnh sửa phân công chương trình & tiêu chí"
+                                  className="size-8 p-0 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-[#002b6b] transition-colors"
+                                >
+                                  <Edit2 className="size-4" />
+                                </Button>
+                              )}
+                              {canDeleteCoordinator && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setRevokingCoordinator(coordinator)}
+                                  title="Hủy phân công người phụ trách"
+                                  className="size-8 p-0 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors"
+                                >
+                                  <Trash2 className="size-4" />
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

@@ -13,7 +13,7 @@ export class AchievementFileEntity {
   @Prop({ ref: 'FileEntity', required: true, type: String })
   fileId!: string;
 
-  @Prop({ required: true, trim: true })
+  @Prop({ required: true, trim: true, type: String })
   documentType!: string;
 
   @Prop({ default: null, max: 4, min: 0, type: Number })
@@ -23,6 +23,7 @@ export class AchievementFileEntity {
     default: 'PENDING',
     enum: ['PENDING', 'VERIFIED', 'REJECTED'],
     required: true,
+    type: String,
   })
   verificationStatus!: 'PENDING' | 'VERIFIED' | 'REJECTED';
 

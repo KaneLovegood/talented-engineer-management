@@ -1,0 +1,218 @@
+import { randomBytes, randomInt } from 'node:crypto';
+
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  HttpException,
+  HttpStatus,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { compare, hash } from 'bcrypt';
+import nodemailer from 'nodemailer';
+import type { Connection, Model } from 'mongoose';
+
+import type { MajorDocument } from '../programs/schemas/major.schema';
+import { MajorEntity } from '../programs/schemas/major.schema';
+import { AuthUserEntity, type AuthUserDocument } from './schemas/auth-user.schema';
+import { StudentEntity, type StudentDocument } from './schemas/student.schema';
+import type { ResendStudentRegistrationOtpDto } from './dto/resend-student-registration-otp.dto';
+import type { StudentRegisterDto } from './dto/student-register.dto';
+import type { VerifyStudentRegistrationDto } from './dto/verify-student-registration.dto';
+import {
+  type PendingStudentRegistration,
+  StudentRegistrationStore,
+} from './student-registration.store';
+
+const BASE_ENTRY_YEAR = 2022;
+const BASE_COHORT = 18;
+const OTP_ATTEMPT_LIMIT = 5;
+
+@Injectable()
+export class StudentRegistrationService {
+  private readonly smtpUrl: string | undefined;
+  private readonly smtpFrom: string;
+
+  constructor(
+    private readonly store: StudentRegistrationStore,
+    private readonly configService: ConfigService,
+    @InjectConnection() private readonly connection: Connection,
+    @InjectModel(AuthUserEntity.name) private readonly authUserModel: Model<AuthUserDocument>,
+    @InjectModel(StudentEntity.name) private readonly studentModel: Model<StudentDocument>,
+    @InjectModel(MajorEntity.name) private readonly majorModel: Model<MajorDocument>,
+  ) {
+    this.smtpUrl = this.configService.get<string>('SMTP_URL');
+    this.smtpFrom = this.configService.getOrThrow<string>('SMTP_FROM');
+  }
+
+  async listMajors(): Promise<{ id: string; code: string; facultyCode: string; name: string }[]> {
+    const majors = await this.majorModel.find({ isActive: true }).sort({ facultyCode: 1, name: 1 }).exec();
+    return majors.map((major) => ({
+      id: major._id.toString(),
+      code: major.code,
+      facultyCode: major.facultyCode,
+      name: major.name,
+    }));
+  }
+
+  async register(dto: StudentRegisterDto): Promise<{ registrationToken: string; email: string; cohort: string }> {
+    const studentCode = dto.studentCode.trim();
+    const fullName = dto.fullName.trim();
+    if (dto.password !== dto.confirmPassword) {
+      throw new BadRequestException('Password confirmation does not match.');
+    }
+
+    const [major, existingUser, existingStudent] = await Promise.all([
+      this.majorModel.findOne({ _id: dto.majorId, isActive: true }).exec(),
+      this.authUserModel.exists({ institutionalCode: studentCode }),
+      this.studentModel.exists({ studentCode }),
+    ]);
+    if (!major) throw new NotFoundException('Major does not exist or is inactive.');
+    if (existingUser || existingStudent) throw new ConflictException('Student code is already registered.');
+
+    const email = dto.email.trim().toLowerCase();
+    if (await this.authUserModel.exists({ institutionalEmail: email })) {
+      throw new ConflictException('Student email is already registered.');
+    }
+    if (!(await this.store.reserveHourlyEmail(studentCode))) {
+      throw this.tooManyRequests('OTP request limit reached. Please try again in one hour.');
+    }
+
+    const token = randomBytes(32).toString('base64url');
+    const registration: PendingStudentRegistration = {
+      cohort: this.calculateCohort(),
+      email,
+      fullName,
+      majorCode: major.code,
+      majorId: major._id.toString(),
+      passwordHash: await hash(dto.password, 12),
+      studentCode,
+    };
+
+    try {
+      await this.store.createPending(token, registration);
+      await this.issueOtp(token, registration);
+    } catch (error) {
+      await this.store.clear(token);
+      await this.store.releaseHourlyEmail(studentCode);
+      throw error;
+    }
+
+    return { registrationToken: token, email, cohort: registration.cohort };
+  }
+
+  async verify(dto: VerifyStudentRegistrationDto): Promise<void> {
+    const registration = await this.requirePending(dto.registrationToken);
+    const otpHash = await this.store.getOtp(dto.registrationToken);
+    if (!otpHash) throw new BadRequestException('OTP has expired. Please register again.');
+
+    if (!(await compare(dto.otp, otpHash))) {
+      const attempts = await this.store.incrementAttempts(dto.registrationToken);
+      if (attempts >= OTP_ATTEMPT_LIMIT) {
+        await this.store.clear(dto.registrationToken);
+        throw new BadRequestException('OTP attempt limit reached. Please register again.');
+      }
+      throw new BadRequestException(`Invalid OTP. ${OTP_ATTEMPT_LIMIT - attempts} attempts remaining.`);
+    }
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const [user] = await this.authUserModel.create(
+          [{
+            institutionalCode: registration.studentCode,
+            institutionalEmail: registration.email,
+            majorCodes: [registration.majorCode],
+            name: registration.fullName,
+            passwordHash: registration.passwordHash,
+            role: 'STUDENT',
+            status: 'ACTIVE',
+          }],
+          { session },
+        );
+        await this.studentModel.create(
+          [{
+            accountId: user._id.toString(),
+            cohort: registration.cohort,
+            fullName: registration.fullName,
+            majorId: registration.majorId,
+            studentCode: registration.studentCode,
+          }],
+          { session },
+        );
+      });
+    } catch (error) {
+      if (this.isDuplicateKeyError(error)) {
+        throw new ConflictException('Student account is already registered.');
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+
+    await this.store.clear(dto.registrationToken);
+  }
+
+  async resendOtp(dto: ResendStudentRegistrationOtpDto): Promise<void> {
+    const registration = await this.requirePending(dto.registrationToken);
+    if (!(await this.store.setResendCooldown(dto.registrationToken))) {
+      throw this.tooManyRequests('Please wait 60 seconds before requesting another OTP.');
+    }
+    if (!(await this.store.reserveHourlyEmail(registration.studentCode))) {
+      throw this.tooManyRequests('OTP request limit reached. Please try again in one hour.');
+    }
+    try {
+      await this.issueOtp(dto.registrationToken, registration);
+    } catch (error) {
+      await this.store.releaseHourlyEmail(registration.studentCode);
+      throw error;
+    }
+  }
+
+  private async issueOtp(token: string, registration: PendingStudentRegistration): Promise<void> {
+    const otp = randomInt(0, 1_000_000).toString().padStart(6, '0');
+    if (!this.smtpUrl) {
+      throw new ServiceUnavailableException('Email service is not configured.');
+    }
+    try {
+      await nodemailer.createTransport(this.smtpUrl).sendMail({
+        from: this.smtpFrom,
+        html: `<p>Xin chào ${this.escapeHtml(registration.fullName)},</p><p>Mã OTP xác thực đăng ký tài khoản của bạn là:</p><p style="font-size:24px;font-weight:700;letter-spacing:4px">${otp}</p><p>Mã có hiệu lực trong 5 phút. Nếu bạn không thực hiện đăng ký, vui lòng bỏ qua email này.</p>`,
+        subject: 'Mã OTP xác thực đăng ký tài khoản KSTN',
+        text: `Xin chào ${registration.fullName},\n\nMã OTP xác thực đăng ký tài khoản của bạn là: ${otp}\n\nMã có hiệu lực trong 5 phút.`,
+        to: registration.email,
+      });
+      // Replacing the stored hash after mail delivery makes every prior OTP invalid.
+      await this.store.saveOtp(token, await hash(otp, 12));
+    } catch {
+      throw new ServiceUnavailableException('Unable to send OTP email. Please try again later.');
+    }
+  }
+
+  private async requirePending(token: string): Promise<PendingStudentRegistration> {
+    const registration = await this.store.getPending(token);
+    if (!registration) throw new BadRequestException('Registration has expired. Please register again.');
+    return registration;
+  }
+
+  private calculateCohort(now = new Date()): string {
+    return `K${BASE_COHORT + (now.getFullYear() - BASE_ENTRY_YEAR)}`;
+  }
+
+  private escapeHtml(value: string): string {
+    return value.replace(/[&<>'"]/g, (character) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;',
+    })[character] ?? character);
+  }
+
+  private isDuplicateKeyError(error: unknown): boolean {
+    return typeof error === 'object' && error !== null && 'code' in error && error.code === 11_000;
+  }
+
+  private tooManyRequests(message: string): HttpException {
+    return new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
+  }
+}
