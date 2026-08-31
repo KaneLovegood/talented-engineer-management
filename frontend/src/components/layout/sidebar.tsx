@@ -2,6 +2,7 @@
 
 import {
   Award,
+  CalendarDays,
   CalendarRange,
   ChevronDown,
   ChevronUp,
@@ -73,6 +74,11 @@ const staffNavigationGroups: NavigationGroup[] = [
     icon: GraduationCap,
     items: [
       { href: '/dashboard/programs', icon: LayoutGrid, label: 'Chương trình' },
+      {
+        href: '/dashboard/admission-cycles',
+        icon: CalendarDays,
+        label: 'Đợt xét tuyển',
+      },
       {
         href: '/dashboard/scoring',
         icon: ClipboardList,

@@ -118,3 +118,4 @@ export function admissionCycleErrorMessage(error: unknown): string {
   }
   return body?.message ?? 'Không thể kết nối đến máy chủ.';
 }
+

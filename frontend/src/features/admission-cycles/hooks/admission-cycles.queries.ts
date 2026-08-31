@@ -56,3 +56,4 @@ export const cycleApplicationsQueryOptions = (cycleId: string, enabled = true) =
     queryKey: admissionCycleQueryKeys.applications(cycleId),
     staleTime: 15_000,
   });
+
