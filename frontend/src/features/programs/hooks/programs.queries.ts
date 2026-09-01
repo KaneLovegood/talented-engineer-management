@@ -11,7 +11,6 @@ export const programQueryKeys = {
   all: ['programs'] as const,
   creationOptions: () => ['programs', 'creation-options'] as const,
   detail: (programId: string) => ['programs', 'detail', programId] as const,
-  criteriaProfiles: () => ['programs', 'removed-criteria-profiles'] as const,
   list: () => ['programs', 'list'] as const,
 };
 
