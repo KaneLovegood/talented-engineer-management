@@ -18,6 +18,21 @@ const GLOBAL_READ_ROLES = new Set<RoleCode>([
   'ACADEMIC_AFFAIRS_REPRESENTATIVE',
 ]);
 
+function getClassCodePrefix(majorName: string): string {
+  const abbreviation = majorName
+    .replace(/[Đđ]/g, (letter) => (letter === 'Đ' ? 'D' : 'd'))
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase();
+
+  if (!abbreviation) throw new BadRequestException('Tên ngành không thể dùng để tạo mã lớp.');
+  return `DH${abbreviation}`;
+}
+
 @Injectable()
 export class ProgramsService {
   constructor(private readonly programsRepository: ProgramsRepository) {}
@@ -43,6 +58,7 @@ export class ProgramsService {
       existingCodes: existingPrograms.map((program) => program.code),
       faculties: faculties.map((faculty) => ({ code: faculty.code, name: faculty.name })),
       majors: majors.map((major) => ({
+        classCodePrefix: getClassCodePrefix(major.name),
         code: major.code,
         facultyCode: major.facultyCode,
         name: major.name,
@@ -133,6 +149,7 @@ export class ProgramsService {
       throw new BadRequestException('Khóa tuyển sinh không hợp lệ.');
     }
     const { entryCohortCode, entryYear } = cohortIdentity;
+    const initialClasses = dto.classes.map(({ code }) => ({ code, name: `Lớp ${code}` }));
 
     try {
       const { program, version } = await this.programsRepository.createProgram({
@@ -144,9 +161,11 @@ export class ProgramsService {
         entryCohortCode,
         entryYear,
         facultyCode: major.facultyCode,
+        initialClasses,
         majorCode: major.code,
         name: dto.name,
         scoringRuleSetVersionIds: versionIds,
+        studentsPerClass: dto.studentsPerClass,
         totalKstnYears: dto.totalKstnYears,
       });
       return {

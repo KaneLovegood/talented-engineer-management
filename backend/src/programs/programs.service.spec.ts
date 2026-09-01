@@ -29,6 +29,60 @@ const majorHead: AuthUser = {
 };
 
 describe('ProgramsService createProgram', () => {
+  it('persists the class codes supplied by the user', async () => {
+    const repository = {
+      createProgram: jest.fn().mockResolvedValue({
+        program: {
+          _id: '01991f90-5f6b-7000-8000-000000000001',
+          code: 'KSTN_KTPM_K18',
+          entryCohortCode: 'K18',
+          entryYear: 2022,
+          name: 'KSTN Kỹ thuật phần mềm K18',
+          status: 'DRAFT',
+        },
+        version: {
+          _id: '01991f90-5f6b-7000-8000-000000000002',
+          scoringRuleSetVersionIds: ['rule-version-1'],
+          totalKstnYears: 3,
+          versionCode: '1.0',
+        },
+      }),
+      findActiveMajorInScope: jest.fn().mockResolvedValue({
+        code: 'KTPM',
+        facultyCode: 'FIT',
+        name: 'Kỹ thuật phần mềm',
+      }),
+      findPublishedScoringRuleSetVersionsByOwner: jest
+        .fn()
+        .mockResolvedValue([{ id: 'rule-version-1' }]),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository);
+
+    await service.createProgram(
+      {
+        classes: [{ code: 'KTPM18NHOM1' }, { code: 'KTPM18NHOM2' }],
+        code: 'KSTN_KTPM_K18',
+        entryCohortCode: 'K18',
+        majorCode: 'KTPM',
+        name: 'KSTN Kỹ thuật phần mềm K18',
+        scoringRuleSetVersionIds: ['rule-version-1'],
+        studentsPerClass: 20,
+        totalKstnYears: 3,
+      } as unknown as CreateProgramDto,
+      majorHead,
+    );
+
+    expect(repository.createProgram).toHaveBeenCalledWith(
+      expect.objectContaining({
+        initialClasses: [
+          { code: 'KTPM18NHOM1', name: 'Lớp KTPM18NHOM1' },
+          { code: 'KTPM18NHOM2', name: 'Lớp KTPM18NHOM2' },
+        ],
+        studentsPerClass: 20,
+      }),
+    );
+  });
+
   it('persists a normalized Entry Cohort Code and its derived entry year', async () => {
     const repository = {
       createProgram: jest.fn().mockResolvedValue({
@@ -47,18 +101,22 @@ describe('ProgramsService createProgram', () => {
           versionCode: '1.0',
         },
       }),
-      findActiveMajorInScope: jest.fn().mockResolvedValue({ code: 'SE', facultyCode: 'FIT' }),
+      findActiveMajorInScope: jest
+        .fn()
+        .mockResolvedValue({ code: 'SE', facultyCode: 'FIT', name: 'Software Engineering' }),
       findPublishedScoringRuleSetVersionsByOwner: jest
         .fn()
         .mockResolvedValue([{ id: 'rule-version-1' }]),
     };
     const service = new ProgramsService(repository as unknown as ProgramsRepository);
     const input = {
+      classes: [{ code: 'SE18A' }],
       code: 'SE_K18',
       entryCohortCode: 'k18',
       majorCode: 'SE',
       name: 'KSTN Software Engineering K18',
       scoringRuleSetVersionIds: ['rule-version-1'],
+      studentsPerClass: 20,
       totalKstnYears: 4,
     } as unknown as CreateProgramDto;
 
@@ -78,18 +136,22 @@ describe('ProgramsService createProgram', () => {
         code: 11000,
         keyPattern: { entryCohortCode: 1, majorCode: 1 },
       }),
-      findActiveMajorInScope: jest.fn().mockResolvedValue({ code: 'SE', facultyCode: 'FIT' }),
+      findActiveMajorInScope: jest
+        .fn()
+        .mockResolvedValue({ code: 'SE', facultyCode: 'FIT', name: 'Software Engineering' }),
       findPublishedScoringRuleSetVersionsByOwner: jest
         .fn()
         .mockResolvedValue([{ id: 'rule-version-1' }]),
     };
     const service = new ProgramsService(repository as unknown as ProgramsRepository);
     const input = {
+      classes: [{ code: 'SE18A' }],
       code: 'SE_K18',
       entryCohortCode: 'K18',
       majorCode: 'SE',
       name: 'KSTN Software Engineering K18',
       scoringRuleSetVersionIds: ['rule-version-1'],
+      studentsPerClass: 20,
       totalKstnYears: 4,
     } as CreateProgramDto;
 

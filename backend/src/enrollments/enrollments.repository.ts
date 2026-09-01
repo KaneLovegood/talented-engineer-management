@@ -3,6 +3,8 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
+import { ProgramClassEntity, type ProgramClassDocument } from '../program-classes/schemas/program-class.schema';
+import { ProgramEntity, type ProgramDocument } from '../programs/schemas/program.schema';
 import type { AdmissionOutcome } from './enrollments.service';
 import {
   EnrollmentProgressionHistoryEntity,
@@ -20,9 +22,13 @@ export class EnrollmentsRepository {
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
     @InjectModel(EnrollmentProgressionHistoryEntity.name)
     private readonly progressionModel: Model<EnrollmentProgressionHistoryDocument>,
+    @InjectModel(ProgramEntity.name)
+    private readonly programModel: Model<ProgramDocument>,
+    @InjectModel(ProgramClassEntity.name)
+    private readonly programClassModel: Model<ProgramClassDocument>,
   ) {}
 
-  createAdmission(input: AdmissionOutcome, session?: ClientSession) {
+  createAdmission(input: AdmissionOutcome & { classId?: string | null }, session?: ClientSession) {
     return this.enrollmentModel
       .findOneAndUpdate(
         { programId: input.programId, status: 'ACTIVE', studentId: input.studentId },
@@ -30,7 +36,7 @@ export class EnrollmentsRepository {
           $setOnInsert: {
             _id: uuidv7(),
             admittedAt: input.effectiveAt,
-            classId: null,
+            classId: input.classId ?? null,
             currentKstnYear: 1,
             entryCycleId: input.cycleId,
             programId: input.programId,
@@ -42,6 +48,24 @@ export class EnrollmentsRepository {
         { returnDocument: 'after', session, upsert: true },
       )
       .exec();
+  }
+
+  async findAdmissionClass(programId: string, session?: ClientSession) {
+    const programQuery = this.programModel.findById(programId).select('studentsPerClass');
+    if (session) programQuery.session(session);
+    const program = await programQuery.lean().exec();
+    if (!program?.studentsPerClass) return { classes: [], studentsPerClass: null };
+
+    const classesQuery = this.programClassModel.find({ programId }).sort({ code: 1 }).select('_id');
+    if (session) classesQuery.session(session);
+    const classes = await classesQuery.lean().exec();
+    const members: Array<{ classId: string; memberCount: number }> = [];
+    for (const programClass of classes) {
+      const countQuery = this.enrollmentModel.countDocuments({ classId: programClass._id, status: 'ACTIVE' });
+      if (session) countQuery.session(session);
+      members.push({ classId: programClass._id, memberCount: await countQuery.exec() });
+    }
+    return { classes: members, studentsPerClass: program.studentsPerClass };
   }
 
   findActiveEnrollment(studentId: string, programId: string, session?: ClientSession) {

@@ -25,6 +25,7 @@ import {
   ScoringRuleSetDocument,
   ScoringRuleSetEntity,
 } from '../scoring/schemas/scoring-set.schema';
+import { ProgramClassDocument, ProgramClassEntity } from '../program-classes/schemas/program-class.schema';
 
 export interface CreateProgramPersistenceInput {
   actorRole: string;
@@ -35,9 +36,11 @@ export interface CreateProgramPersistenceInput {
   entryCohortCode: string;
   entryYear: number;
   facultyCode: string;
+  initialClasses: Array<{ code: string; name: string }>;
   majorCode: string;
   name: string;
   scoringRuleSetVersionIds: string[];
+  studentsPerClass: number;
   totalKstnYears: number;
 }
 
@@ -73,6 +76,8 @@ export class ProgramsRepository {
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(ApplicationEntity.name)
     private readonly applicationModel: Model<ApplicationDocument>,
+    @InjectModel(ProgramClassEntity.name)
+    private readonly programClassModel: Model<ProgramClassDocument>,
   ) {}
 
   findProgramById(id: string): Promise<ProgramDocument | null> {
@@ -274,6 +279,7 @@ export class ProgramsRepository {
               majorCode: input.majorCode,
               name: input.name,
               status: 'DRAFT',
+              studentsPerClass: input.studentsPerClass,
             },
           ],
           { session },
@@ -295,6 +301,13 @@ export class ProgramsRepository {
 
         program.currentVersionId = version._id;
         await program.save({ session });
+        await this.programClassModel.create(
+          input.initialClasses.map((programClass) => ({
+            ...programClass,
+            programId: program._id,
+          })),
+          { session },
+        );
         await this.auditModel.create(
           [
             {
@@ -306,9 +319,11 @@ export class ProgramsRepository {
                 entryCohortCode: program.entryCohortCode,
                 entryYear: program.entryYear,
                 facultyCode: program.facultyCode,
+                initialClassCodes: input.initialClasses.map((programClass) => programClass.code),
                 majorCode: program.majorCode,
                 status: program.status,
                 scoringRuleSetVersionIds: input.scoringRuleSetVersionIds,
+                studentsPerClass: input.studentsPerClass,
                 versionCode: version.versionCode,
               },
               entityId: program._id.toString(),

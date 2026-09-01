@@ -37,7 +37,13 @@ function session() {
 
 function createService(options?: {
   applicationCount?: number;
-  applications?: Array<{ result: string; studentId: string }>;
+  applications?: Array<{
+    _id: string;
+    rank?: number | null;
+    result: string;
+    studentId: string;
+    submittedAt?: Date | null;
+  }>;
   cycleStatus?: string;
   enrollmentsService?: { applyPublishedOutcome: jest.Mock };
   versionStatus?: string;
@@ -158,7 +164,13 @@ describe('ProgramCyclesService', () => {
   it('creates an enrollment when admission results are published', async () => {
     const enrollmentsService = { applyPublishedOutcome: jest.fn().mockResolvedValue({}) };
     await createService({
-      applications: [{ result: 'ADMITTED', studentId: '01991f90-5f6b-7000-8000-000000000005' }],
+      applications: [
+        {
+          _id: '01991f90-5f6b-7000-8000-000000000005',
+          result: 'ADMITTED',
+          studentId: '01991f90-5f6b-7000-8000-000000000005',
+        },
+      ],
       cycleStatus: 'RESULT_READY',
       enrollmentsService,
     }).updateStatus(manager, cycleId, 'PUBLISHED');
@@ -171,5 +183,42 @@ describe('ProgramCyclesService', () => {
       }),
       expect.anything(),
     );
+  });
+
+  it('publishes admitted students in rank order, then submission order', async () => {
+    const enrollmentsService = { applyPublishedOutcome: jest.fn().mockResolvedValue({}) };
+    await createService({
+      applications: [
+        {
+          _id: 'application-late',
+          rank: 1,
+          result: 'ADMITTED',
+          studentId: 'student-late',
+          submittedAt: new Date('2026-09-02T00:00:00.000Z'),
+        },
+        {
+          _id: 'application-unranked',
+          rank: null,
+          result: 'ADMITTED',
+          studentId: 'student-unranked',
+          submittedAt: new Date('2026-09-01T00:00:00.000Z'),
+        },
+        {
+          _id: 'application-early',
+          rank: 1,
+          result: 'ADMITTED',
+          studentId: 'student-early',
+          submittedAt: new Date('2026-09-01T00:00:00.000Z'),
+        },
+      ],
+      cycleStatus: 'RESULT_READY',
+      enrollmentsService,
+    }).updateStatus(manager, cycleId, 'PUBLISHED');
+
+    expect(enrollmentsService.applyPublishedOutcome.mock.calls.map(([input]) => input.studentId)).toEqual([
+      'student-early',
+      'student-late',
+      'student-unranked',
+    ]);
   });
 });

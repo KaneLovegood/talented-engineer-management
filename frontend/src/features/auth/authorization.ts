@@ -96,12 +96,6 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     roles: STAFF_ROLES,
   },
   {
-    path: '/dashboard/profile',
-  },
-  {
-    path: '/dashboard/settings',
-  },
-  {
     exact: true,
     path: '/dashboard',
   },
@@ -134,9 +128,6 @@ export function canAccessDashboardPath(
       '/dashboard/achievements',
       '/dashboard/achievements/declare',
       '/dashboard/final-results',
-      '/dashboard/profile',
-      '/dashboard/settings',
-      '/dashboard/my-class',
     ];
     return studentAllowedPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   }

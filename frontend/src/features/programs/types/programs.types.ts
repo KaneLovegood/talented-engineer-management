@@ -6,6 +6,7 @@ export interface FacultyOption {
 }
 
 export interface MajorOption {
+  classCodePrefix?: string;
   code: string;
   facultyCode: string;
   name: string;
@@ -82,12 +83,14 @@ export interface ProgramSummary {
 
 export interface CreateProgramInput {
   adminReason?: string;
+  classes: Array<{ code: string }>;
   code: string;
   description: string;
   entryCohortCode: string;
   majorCode: string;
   name: string;
   scoringRuleSetVersionIds: string[];
+  studentsPerClass: number;
   totalKstnYears: number;
 }
 

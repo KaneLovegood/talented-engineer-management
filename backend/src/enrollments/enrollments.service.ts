@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import type { ClientSession } from 'mongoose';
 
 import { EnrollmentsRepository } from './enrollments.repository';
@@ -42,7 +42,28 @@ export class EnrollmentsService {
   constructor(private readonly repository: EnrollmentsRepository) {}
 
   async applyPublishedOutcome(input: PublishedOutcome, session?: ClientSession): Promise<unknown> {
-    if (input.type === 'ADMISSION') return this.repository.createAdmission(input, session);
+    if (input.type === 'ADMISSION') {
+      const existing = await this.repository.findActiveEnrollment(input.studentId, input.programId, session);
+      if (existing) return existing;
+
+      const assignment = await this.repository.findAdmissionClass(input.programId, session);
+      if (assignment.studentsPerClass === null) return this.repository.createAdmission(input, session);
+
+      const programClass = assignment.classes.find(
+        (item) => item.memberCount < assignment.studentsPerClass!,
+      );
+      if (!programClass) {
+        throw new ConflictException({
+          availableSeats: assignment.classes.reduce(
+            (total, item) => total + Math.max(0, assignment.studentsPerClass! - item.memberCount),
+            0,
+          ),
+          code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED',
+          requiredSeats: 1,
+        });
+      }
+      return this.repository.createAdmission({ ...input, classId: programClass.classId }, session);
+    }
 
     const enrollment = await this.repository.findActiveEnrollment(input.studentId, input.programId, session);
     if (!enrollment) throw new Error('Active enrollment not found.');

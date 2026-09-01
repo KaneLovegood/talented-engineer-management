@@ -31,6 +31,9 @@ export class ProgramEntity {
   @Prop({ required: false, trim: true, default: '' })
   description?: string;
 
+  @Prop({ default: null, min: 1, type: Number })
+  studentsPerClass!: number | null;
+
   @Prop({ enum: [...PROGRAM_STATUSES], required: true, type: String })
   status!: ProgramStatus;
 

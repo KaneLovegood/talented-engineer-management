@@ -33,6 +33,7 @@ describe('ProgramsRepository deletion', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
 
     await repository.deleteProgram(programId);
@@ -45,5 +46,71 @@ describe('ProgramsRepository deletion', () => {
     expect(programVersionModel.deleteMany).toHaveBeenCalledWith({ programId }, { session });
     expect(programModel.findByIdAndDelete).toHaveBeenCalledWith(programId, { session });
     expect(session.endSession).toHaveBeenCalled();
+  });
+});
+
+describe('ProgramsRepository createProgram', () => {
+  it('creates the generated classes and records their codes in the Program transaction audit', async () => {
+    const session = {
+      endSession: jest.fn(),
+      withTransaction: jest.fn(async (work: () => Promise<void>) => work()),
+    };
+    const program = { _id: 'program-1', save: jest.fn() };
+    const version = { _id: 'version-1', versionCode: '1.0' };
+    const auditModel = { create: jest.fn().mockResolvedValue([]) };
+    const classModel = { create: jest.fn().mockResolvedValue([]) };
+    const programModel = { create: jest.fn().mockResolvedValue([program]) };
+    const programVersionModel = { create: jest.fn().mockResolvedValue([version]) };
+    const Repository = ProgramsRepository as unknown as new (...args: unknown[]) => ProgramsRepository;
+    const repository = new Repository(
+      { startSession: jest.fn().mockResolvedValue(session) },
+      {},
+      {},
+      auditModel,
+      {},
+      programModel,
+      programVersionModel,
+      {},
+      {},
+      {},
+      {},
+      classModel,
+    );
+
+    await repository.createProgram({
+      actorRole: 'MAJOR_HEAD',
+      actorUserId: 'major-head-1',
+      code: 'KSTN_KTPM_K18',
+      entryCohortCode: 'K18',
+      entryYear: 2022,
+      facultyCode: 'FIT',
+      initialClasses: [
+        { code: 'DHKTPM18AKSTN', name: 'Lớp DHKTPM18AKSTN' },
+        { code: 'DHKTPM18BKSTN', name: 'Lớp DHKTPM18BKSTN' },
+      ],
+      majorCode: 'KTPM',
+      name: 'KSTN Kỹ thuật phần mềm K18',
+      scoringRuleSetVersionIds: ['rule-version-1'],
+      studentsPerClass: 20,
+      totalKstnYears: 3,
+    });
+
+    expect(classModel.create).toHaveBeenCalledWith(
+      [
+        { code: 'DHKTPM18AKSTN', name: 'Lớp DHKTPM18AKSTN', programId: 'program-1' },
+        { code: 'DHKTPM18BKSTN', name: 'Lớp DHKTPM18BKSTN', programId: 'program-1' },
+      ],
+      { session },
+    );
+    expect(auditModel.create).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          afterState: expect.objectContaining({
+            initialClassCodes: ['DHKTPM18AKSTN', 'DHKTPM18BKSTN'],
+          }),
+        }),
+      ],
+      { session },
+    );
   });
 });

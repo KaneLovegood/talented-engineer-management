@@ -561,12 +561,25 @@ export class ProgramCyclesService {
 
     const applications = await this.applicationModel
       .find({ evaluationCycleId: cycle._id })
-      .select('result studentId')
+      .select('_id rank result studentId submittedAt')
       .session(session)
       .lean()
       .exec();
     const publishedAt = new Date();
-    for (const application of applications) {
+    const orderedApplications =
+      cycle.type === 'ADMISSION'
+        ? applications.sort((left, right) => {
+            const leftHasRank = typeof left.rank === 'number' && left.rank > 0;
+            const rightHasRank = typeof right.rank === 'number' && right.rank > 0;
+            if (leftHasRank !== rightHasRank) return leftHasRank ? -1 : 1;
+            if (leftHasRank && left.rank !== right.rank) return left.rank! - right.rank!;
+            const leftSubmittedAt = left.submittedAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
+            const rightSubmittedAt = right.submittedAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
+            if (leftSubmittedAt !== rightSubmittedAt) return leftSubmittedAt - rightSubmittedAt;
+            return left._id.localeCompare(right._id);
+          })
+        : applications;
+    for (const application of orderedApplications) {
       if (cycle.type === 'ADMISSION' && application.result === 'ADMITTED') {
         await this.enrollmentsService.applyPublishedOutcome(
           {

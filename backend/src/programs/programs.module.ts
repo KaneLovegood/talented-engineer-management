@@ -23,6 +23,7 @@ import { FacultyEntity, FacultySchema } from './schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from './schemas/major.schema';
 import { ProgramVersionEntity, ProgramVersionSchema } from './schemas/program-version.schema';
 import { ProgramEntity, ProgramSchema } from './schemas/program.schema';
+import { ProgramClassEntity, ProgramClassSchema } from '../program-classes/schemas/program-class.schema';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { ProgramEntity, ProgramSchema } from './schemas/program.schema';
       { name: AuditLogEntity.name, schema: AuditLogSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
+      { name: ProgramClassEntity.name, schema: ProgramClassSchema },
       { name: ProgramVersionEntity.name, schema: ProgramVersionSchema },
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
