@@ -2781,17 +2781,6 @@ export class ScoringService {
       );
     }
 
-    const certificateTypeIds = new Set([
-      'IELTS',
-      'TOEIC_4K',
-      'TOEIC_2K',
-      'TOEFL_IBT',
-      'TOEFL_ITP',
-      'VSTEP',
-      'CAMBRIDGE',
-      'CEFR_NNVN',
-      'CUSTOM',
-    ]);
     const baseRules = dto.rules.filter((rule) => {
       const metricCode = rule.metricCode.trim().toUpperCase();
       return (
@@ -2856,7 +2845,7 @@ export class ScoringService {
       const [certificateTypeId, customCertificateName, minimumScore, recognizedLevel] =
         condition.map((item) => item.trim());
       if (
-        !certificateTypeIds.has(certificateTypeId) ||
+        !certificateTypeId ||
         (certificateTypeId === 'CUSTOM' && !customCertificateName) ||
         !minimumScore
       ) {

@@ -89,7 +89,7 @@ const DEFAULT_ACHIEVEMENT_TYPES: Array<{
   code: string;
   name: string;
   description: string;
-  configurationType?: 'STANDARD' | 'LANGUAGE_CERTIFICATE' | 'PORTFOLIO' | 'COMPETITION';
+  configurationType?: string;
   classificationAliases: string[];
   attributesSchema: AchievementAttributeField[];
 }> = [
@@ -153,10 +153,9 @@ const DEFAULT_ACHIEVEMENT_TYPES: Array<{
   {
     // criterionTypeCode: 'FOREIGN_LANGUAGE_CERTIFICATE'
     code: 'FOREIGN_LANGUAGE_CERTIFICATE',
-    configurationType: 'LANGUAGE_CERTIFICATE',
     name: 'Chứng chỉ ngoại ngữ',
     description: 'Chứng chỉ ngoại ngữ quốc tế hoặc trong nước còn hiệu lực (IELTS, TOEIC, VSTEP, HSK, JLPT, ...).',
-    // attributesSchema is unused for LANGUAGE_CERTIFICATE — the workspace uses the language cert tree
+    configurationType: 'LANGUAGE_CERTIFICATE',
     classificationAliases: [
       'Chứng chỉ ngoại ngữ',
       'Phiếu điểm ngoại ngữ',
@@ -332,18 +331,15 @@ export class AchievementsService implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     await mkdir(this.uploadDirectory, { recursive: true });
     await this.achievementTypeModel.bulkWrite(
-      DEFAULT_ACHIEVEMENT_TYPES.map(({ classificationAliases, configurationType, ...type }) => ({
+      DEFAULT_ACHIEVEMENT_TYPES.map(({ classificationAliases, ...type }) => ({
         updateOne: {
           filter: { code: type.code },
           update: {
             $addToSet: {
               classificationAliases: { $each: classificationAliases },
             },
-            // Update configurationType on existing records when explicitly set in defaults
-            ...(configurationType ? { $set: { configurationType } } : {}),
             $setOnInsert: {
               ...type,
-              configurationType: configurationType ?? 'STANDARD',
               _id: uuidv7(),
               currentSchemaVersion: 1,
               schemas: [{ version: 1, fields: type.attributesSchema }],
