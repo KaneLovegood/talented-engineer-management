@@ -1,6 +1,8 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
+
+import { ProgramClassesRepository } from './program-classes.repository';
 
 interface ProgramRecord {
   _id: string;
@@ -36,7 +38,7 @@ interface ProfileRecord {
   publishedFields?: string[];
 }
 
-interface ProgramClassesRepository {
+interface ProgramClassesRepositoryPort {
   countEnrollmentsInClass(classId: string): Promise<number>;
   createAudit(input: {
     action: string;
@@ -80,7 +82,10 @@ interface ProgramClassesRepository {
 
 @Injectable()
 export class ProgramClassesService {
-  constructor(private readonly repository: ProgramClassesRepository) {}
+  constructor(
+    @Inject(ProgramClassesRepository)
+    private readonly repository: ProgramClassesRepositoryPort,
+  ) {}
 
   async listClasses(user: AuthUser, programId: string) {
     const program = await this.getProgram(programId);
