@@ -1,4 +1,5 @@
 import { EnrollmentsService } from './enrollments.service';
+import { EnrollmentsRepository } from './enrollments.repository';
 
 class InMemoryEnrollmentsRepository {
   readonly enrollments: Array<Record<string, unknown>> = [];
@@ -71,6 +72,12 @@ class InMemoryProgressionRepository extends InMemoryEnrollmentsRepository {
 }
 
 describe('EnrollmentsService', () => {
+  it('retains EnrollmentsRepository as the runtime DI token', () => {
+    expect(Reflect.getMetadata('design:paramtypes', EnrollmentsService)).toEqual([
+      EnrollmentsRepository,
+    ]);
+  });
+
   it('creates one active year-one enrollment for a published admission result', async () => {
     const repository = new InMemoryEnrollmentsRepository();
     const service = new EnrollmentsService(repository as never);

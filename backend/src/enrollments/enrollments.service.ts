@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ClientSession } from 'mongoose';
 
-import type { EnrollmentsRepository } from './enrollments.repository';
+import { EnrollmentsRepository } from './enrollments.repository';
 
 export interface AdmissionOutcome {
   cycleId: string;
