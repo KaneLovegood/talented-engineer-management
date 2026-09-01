@@ -1,11 +1,21 @@
 import { apiClient } from '@/features/auth/api/auth.api';
 import type {
+  ClassStudent,
   CreatedProgram,
+  CreateProgramClassInput,
   CreateProgramInput,
   CriteriaProfileDetail,
   CriteriaProfileOption,
+  ListClassStudentsParams,
+  ListClassStudentsResponse,
+  MoveEnrollmentInput,
+  ProgramClass,
   ProgramCreationOptions,
   ProgramSummary,
+  StudentProfile,
+  UpdateClassStudentInput,
+  UpdateMyProfileInput,
+  UpdateProgramClassInput,
 } from '@/features/programs/types/programs.types';
 
 /** @deprecated `criteria_profiles` has been removed; use scoring rule sets. */
@@ -25,6 +35,11 @@ export async function getPrograms(): Promise<ProgramSummary[]> {
   return (await apiClient.get<ProgramSummary[]>('/programs')).data;
 }
 
+export async function getProgram(programId: string): Promise<ProgramSummary | null> {
+  const programs = await getPrograms();
+  return programs.find((p) => p.id === programId) ?? null;
+}
+
 export async function createProgram(input: CreateProgramInput): Promise<CreatedProgram> {
   return (await apiClient.post<CreatedProgram>('/programs', input)).data;
 }
@@ -38,4 +53,128 @@ export async function updateProgramStatus(
 
 export async function deleteProgram(id: string): Promise<void> {
   await apiClient.delete(`/programs/${id}`);
+}
+
+// ----------------------------------------------------
+// Program Classes API
+// ----------------------------------------------------
+
+export async function listProgramClasses(programId: string): Promise<ProgramClass[]> {
+  const response = await apiClient.get<Array<ProgramClass & { _id?: string }>>(
+    `/programs/${programId}/classes`,
+  );
+  return response.data.map((item) => ({
+    ...item,
+    id: item.id || item._id || '',
+  }));
+}
+
+export async function createProgramClass(
+  programId: string,
+  input: CreateProgramClassInput,
+): Promise<ProgramClass> {
+  const response = await apiClient.post<ProgramClass & { _id?: string }>(
+    `/programs/${programId}/classes`,
+    input,
+  );
+  return {
+    ...response.data,
+    id: response.data.id || response.data._id || '',
+  };
+}
+
+export async function updateProgramClass(
+  programId: string,
+  classId: string,
+  input: UpdateProgramClassInput,
+): Promise<ProgramClass> {
+  const response = await apiClient.patch<ProgramClass & { _id?: string }>(
+    `/programs/${programId}/classes/${classId}`,
+    input,
+  );
+  return {
+    ...response.data,
+    id: response.data.id || response.data._id || '',
+  };
+}
+
+export async function deleteProgramClass(
+  programId: string,
+  classId: string,
+  adminReason?: string,
+): Promise<{ id: string }> {
+  return (
+    await apiClient.delete<{ id: string }>(`/programs/${programId}/classes/${classId}`, {
+      data: adminReason ? { adminReason } : undefined,
+    })
+  ).data;
+}
+
+export async function listClassStudents(
+  programId: string,
+  classId: string,
+  params: ListClassStudentsParams = {},
+): Promise<ListClassStudentsResponse> {
+  const response = await apiClient.get<ListClassStudentsResponse>(
+    `/programs/${programId}/classes/${classId}/students`,
+    {
+      params: {
+        limit: params.limit ?? 20,
+        page: params.page ?? 1,
+        q: params.q?.trim() || undefined,
+      },
+    },
+  );
+  return response.data;
+}
+
+export async function getClassStudent(
+  programId: string,
+  classId: string,
+  studentId: string,
+): Promise<ClassStudent> {
+  const response = await apiClient.get<ClassStudent>(
+    `/programs/${programId}/classes/${classId}/students/${studentId}`,
+  );
+  return response.data;
+}
+
+export async function updateClassStudent(
+  programId: string,
+  classId: string,
+  studentId: string,
+  input: UpdateClassStudentInput,
+): Promise<ClassStudent> {
+  const response = await apiClient.patch<ClassStudent>(
+    `/programs/${programId}/classes/${classId}/students/${studentId}`,
+    input,
+  );
+  return response.data;
+}
+
+export async function moveEnrollmentClass(
+  programId: string,
+  enrollmentId: string,
+  input: MoveEnrollmentInput,
+): Promise<unknown> {
+  return (
+    await apiClient.patch(
+      `/programs/${programId}/enrollments/${enrollmentId}/class`,
+      input,
+    )
+  ).data;
+}
+
+// ----------------------------------------------------
+// Student Profile API
+// ----------------------------------------------------
+
+export async function getMyStudentProfile(): Promise<StudentProfile> {
+  return (await apiClient.get<StudentProfile>('/student-profiles/me')).data;
+}
+
+export async function updateMyStudentProfile(
+  input: UpdateMyProfileInput,
+): Promise<StudentProfile> {
+  return (await apiClient.patch<StudentProfile>('/student-profiles/me', input)).data;
 }

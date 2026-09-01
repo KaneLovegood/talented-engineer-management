@@ -4,10 +4,10 @@ import {
   Bell,
   ChevronDown,
   CircleHelp,
-  GraduationCap,
   LogOut,
   Menu,
   Settings,
+  User,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -31,12 +31,10 @@ export function DashboardHeader({
 }: DashboardHeaderProps) {
   const { toggleMobileSidebar } = useSidebar();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [avatarSrc, setAvatarSrc] = useState<string>(avatarUrl || '/default-avatar.svg');
+  const [imageError, setImageError] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setAvatarSrc(avatarUrl || '/default-avatar.svg');
-  }, [avatarUrl]);
+  const avatarSrc = imageError || !avatarUrl ? '/default-avatar.svg' : avatarUrl;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -103,7 +101,7 @@ export function DashboardHeader({
             </span>
             <img
               src={avatarSrc}
-              onError={() => setAvatarSrc('/default-avatar.svg')}
+              onError={() => setImageError(true)}
               alt={userName}
               className="size-8 rounded-full object-cover border border-[#c4c6d2]/50 shrink-0"
             />
@@ -123,6 +121,14 @@ export function DashboardHeader({
               </div>
 
               <div className="py-1">
+                <Link
+                  href="/dashboard/profile"
+                  onClick={() => setIsDropdownOpen(false)}
+                  className="flex w-full items-center gap-2.5 px-4 py-2 text-sm text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b] transition-colors"
+                >
+                  <User className="size-4 text-[#728287]" />
+                  <span>Trang cá nhân</span>
+                </Link>
                 <Link
                   href="/dashboard/settings"
                   onClick={() => setIsDropdownOpen(false)}
