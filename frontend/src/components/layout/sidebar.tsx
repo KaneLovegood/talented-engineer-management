@@ -8,6 +8,7 @@ import {
   ChevronUp,
   ClipboardList,
   FolderKanban,
+  Globe,
   GraduationCap,
   House,
   LayoutGrid,
@@ -61,6 +62,7 @@ const studentNavigationGroups: NavigationGroup[] = [
     icon: GraduationCap,
     items: [
       { href: '/dashboard/cycles', icon: CalendarRange, label: 'Đợt xét tuyển KSTN' },
+      { href: '/dashboard/applications', icon: FolderKanban, label: 'Hồ sơ xét tuyển' },
       { href: '/dashboard/achievements', icon: Medal, label: 'Thành tích sinh viên' },
       { href: '/dashboard/final-results', icon: Award, label: 'Kết quả & Xếp hạng' },
     ],
@@ -188,9 +190,8 @@ export function DashboardSidebar({
         onMouseLeave={() => {
           if (isCollapsed) setIsHovered(false);
         }}
-        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-[#e0e3e6] bg-white transition-[width,box-shadow] duration-200 lg:flex lg:flex-col lg:justify-between select-none ${
-          isExpanded ? 'w-64' : 'w-16'
-        } ${isCollapsed && isHovered ? 'shadow-[0_8px_30px_rgba(0,0,0,0.16)] z-50' : ''}`}
+        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-[#e0e3e6] bg-white transition-[width,box-shadow] duration-200 lg:flex lg:flex-col lg:justify-between select-none ${isExpanded ? 'w-64' : 'w-16'
+          } ${isCollapsed && isHovered ? 'shadow-[0_8px_30px_rgba(0,0,0,0.16)] z-50' : ''}`}
       >
         {/* Top Branding Section */}
         <div className="flex h-16 shrink-0 items-center border-b border-[#e0e3e6]/80 px-3.5">
@@ -234,11 +235,10 @@ export function DashboardSidebar({
                     href="/dashboard"
                     title="Tổng quan hệ thống"
                     aria-current={isOverviewActive ? 'page' : undefined}
-                    className={`grid size-10 place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 cursor-pointer ${
-                      isOverviewActive
+                    className={`grid size-10 place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 cursor-pointer ${isOverviewActive
                         ? 'bg-[#edf3ff] border-[#b6ceff] text-[#002b6b] font-semibold shadow-xs'
                         : 'border-transparent text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                    }`}
+                      }`}
                   >
                     <House className="size-[18px]" />
                   </Link>
@@ -252,11 +252,10 @@ export function DashboardSidebar({
                 </div>
               ) : (
                 <div
-                  className={`flex items-center justify-between rounded-lg border transition-colors ${
-                    isOverviewActive
+                  className={`flex items-center justify-between rounded-lg border transition-colors ${isOverviewActive
                       ? 'bg-[#edf3ff] border-[#b6ceff] text-[#002b6b]'
                       : 'border-transparent text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                  }`}
+                    }`}
                 >
                   <Link
                     href="/dashboard"
@@ -291,11 +290,10 @@ export function DashboardSidebar({
                     <Link
                       href={group.items[0]?.href || '/dashboard'}
                       title={group.label}
-                      className={`grid size-10 place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 cursor-pointer ${
-                        hasActiveChild
+                      className={`grid size-10 place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 cursor-pointer ${hasActiveChild
                           ? 'bg-[#edf3ff] border-[#b6ceff] text-[#002b6b] font-semibold'
                           : 'border-transparent text-[#5c6b73] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                      }`}
+                        }`}
                     >
                       <GroupIcon className="size-[18px]" />
                     </Link>
@@ -331,11 +329,10 @@ export function DashboardSidebar({
                               key={item.href}
                               href={item.href}
                               aria-current={isActive ? 'page' : undefined}
-                              className={`flex w-full items-center rounded-md px-3 py-1.5 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 cursor-pointer ${
-                                isActive
+                              className={`flex w-full items-center rounded-md px-3 py-1.5 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 cursor-pointer ${isActive
                                   ? 'bg-[#e2e8f0]/90 text-[#002b6b] font-semibold shadow-2xs'
                                   : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                              }`}
+                                }`}
                             >
                               <span className="truncate">{item.label}</span>
                             </Link>
@@ -352,9 +349,8 @@ export function DashboardSidebar({
 
         {/* Bottom Sidebar Footer with MongoDB Atlas Collapse Toggle */}
         <div
-          className={`flex h-12 shrink-0 items-center border-t border-[#e0e3e6]/80 px-3 ${
-            !isExpanded ? 'justify-center' : 'justify-end'
-          }`}
+          className={`flex h-12 shrink-0 items-center border-t border-[#e0e3e6]/80 px-3 ${!isExpanded ? 'justify-center' : 'justify-end'
+            }`}
         >
           <button
             type="button"
@@ -374,17 +370,15 @@ export function DashboardSidebar({
 
       {/* Mobile Drawer Backdrop & Slide-In Sheet */}
       <div
-        className={`fixed inset-0 z-50 lg:hidden transition-all duration-300 ${
-          isMobileOpen ? 'visible pointer-events-auto' : 'invisible pointer-events-none'
-        }`}
+        className={`fixed inset-0 z-50 lg:hidden transition-all duration-300 ${isMobileOpen ? 'visible pointer-events-auto' : 'invisible pointer-events-none'
+          }`}
         aria-hidden={!isMobileOpen}
       >
         {/* Backdrop */}
         <div
           onClick={closeMobileSidebar}
-          className={`absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-300 ${
-            isMobileOpen ? 'opacity-100' : 'opacity-0'
-          }`}
+          className={`absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-300 ${isMobileOpen ? 'opacity-100' : 'opacity-0'
+            }`}
         />
 
         {/* Drawer Panel */}
@@ -392,9 +386,8 @@ export function DashboardSidebar({
           role="dialog"
           aria-modal="true"
           aria-label="Menu điều hướng hệ thống"
-          className={`absolute top-0 bottom-0 left-0 flex w-[280px] max-w-[85vw] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
-            isMobileOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
+          className={`absolute top-0 bottom-0 left-0 flex w-[280px] max-w-[85vw] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'
+            }`}
         >
           {/* Drawer Header */}
           <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#e0e3e6] px-4">
@@ -425,11 +418,10 @@ export function DashboardSidebar({
               <Link
                 href="/dashboard"
                 onClick={closeMobileSidebar}
-                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                  isOverviewActive
+                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${isOverviewActive
                     ? 'bg-[#edf3ff] border border-[#b6ceff] text-[#002b6b]'
                     : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                }`}
+                  }`}
               >
                 <House className="size-[18px] shrink-0 text-[#002b6b]" />
                 <span>Tổng quan hệ thống</span>
@@ -468,11 +460,10 @@ export function DashboardSidebar({
                             key={item.href}
                             href={item.href}
                             onClick={closeMobileSidebar}
-                            className={`flex w-full items-center rounded-md px-3 py-2 text-[13px] font-medium transition-all ${
-                              isActive
+                            className={`flex w-full items-center rounded-md px-3 py-2 text-[13px] font-medium transition-all ${isActive
                                 ? 'bg-[#e2e8f0]/90 text-[#002b6b] font-semibold'
                                 : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                            }`}
+                              }`}
                           >
                             <span className="truncate">{item.label}</span>
                           </Link>
@@ -520,11 +511,10 @@ export function DashboardSidebar({
               href={item.href}
               title={item.label}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-1 transition-all ${
-                isActive
+              className={`flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-1 transition-all ${isActive
                   ? 'text-[#002b6b] font-bold'
                   : 'text-[#5c6b73] hover:text-[#002b6b]'
-              }`}
+                }`}
             >
               <Icon className={`size-5 ${isActive ? 'text-[#002b6b]' : 'text-[#5c6b73]'}`} />
               <span className="text-[10px] max-w-[64px] truncate">{item.label}</span>

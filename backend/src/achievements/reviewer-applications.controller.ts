@@ -20,8 +20,9 @@ export class ReviewerApplicationsController {
     @CurrentUser() user: AuthUser,
     @Query('cycleId') cycleId?: string,
     @Query('status') status?: string,
+    @Query('programId') programId?: string,
   ): Promise<any[]> {
-    return this.achievementsService.listApplicationsForReviewer(user, { cycleId, status });
+    return this.achievementsService.listApplicationsForReviewer(user, { cycleId, status, programId });
   }
 
   @Get(':id')

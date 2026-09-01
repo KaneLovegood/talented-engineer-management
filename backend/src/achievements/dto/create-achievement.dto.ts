@@ -13,16 +13,19 @@ export class CreateAchievementDto {
   @IsUUID()
   achievementTypeId!: string;
 
+  @IsOptional()
   @IsString()
   @MaxLength(200)
-  title!: string;
+  title?: string;
 
+  @IsOptional()
   @IsString()
   @MaxLength(200)
-  issuer!: string;
+  issuer?: string;
 
+  @IsOptional()
   @IsDateString()
-  issuedDate!: string;
+  issuedDate?: string;
 
   @IsOptional()
   @Type(() => Number)

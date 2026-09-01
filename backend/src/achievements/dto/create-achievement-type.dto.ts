@@ -1,5 +1,31 @@
-import { IsArray, IsOptional, IsString, IsEnum, IsBoolean, ValidateNested } from 'class-validator';
+import { IsArray, IsOptional, IsString, IsEnum, IsBoolean, IsNumber, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
+
+export class AttributeFieldValidationDto {
+  @IsOptional()
+  @IsNumber()
+  min?: number;
+
+  @IsOptional()
+  @IsNumber()
+  max?: number;
+
+  @IsOptional()
+  @IsNumber()
+  step?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  integer?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  minLength?: number;
+
+  @IsOptional()
+  @IsNumber()
+  maxLength?: number;
+}
 
 export class AchievementAttributeFieldDto {
   @IsString()
@@ -23,6 +49,11 @@ export class AchievementAttributeFieldDto {
   @IsOptional()
   @IsString()
   placeholder?: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AttributeFieldValidationDto)
+  validation?: AttributeFieldValidationDto;
 }
 
 export class CreateAchievementTypeDto {
@@ -35,6 +66,10 @@ export class CreateAchievementTypeDto {
   @IsString()
   @IsOptional()
   description?: string;
+
+  @IsEnum(['STANDARD', 'LANGUAGE_CERTIFICATE', 'PORTFOLIO', 'COMPETITION'])
+  @IsOptional()
+  configurationType?: 'STANDARD' | 'LANGUAGE_CERTIFICATE' | 'PORTFOLIO' | 'COMPETITION';
 
   @IsArray()
   @IsString({ each: true })
