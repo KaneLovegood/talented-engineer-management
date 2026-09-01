@@ -1,6 +1,8 @@
+import { useQuery } from '@tanstack/react-query';
 import {
   Award,
   BookOpen,
+  Calculator,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -10,8 +12,10 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
+import { getLanguageCertificates } from '@/features/achievements/api/language-normalization.api';
+import { LanguageConversionCalculatorModal } from '@/features/achievements/components/workspaces/language-certificate-workspace/components/language-conversion-calculator-modal';
 import type { CriterionInput, ScoringRuleInput } from '@/features/scoring/types/scoring.types';
 
 import { fieldClass, NumberInput, WeightField } from '../../shared/scoring-rule-fields';
@@ -21,6 +25,7 @@ const LANGUAGE_BONUS_METRIC = 'LANGUAGE_CERTIFICATE_BONUS';
 
 const NUMERIC_SCORE_CERTIFICATE_IDS = new Set([
   'IELTS',
+  'TOEIC_LR',
   'TOEIC_2K',
   'TOEFL_IBT',
   'TOEFL_ITP',
@@ -91,12 +96,22 @@ export interface CertificateOption {
 export const CERTIFICATE_OPTIONS: CertificateOption[] = [
   {
     id: 'IELTS',
-    label: 'IELTS',
-    description: 'Hệ thống kiểm tra tiếng Anh quốc tế (Academic / General)',
+    label: 'IELTS Academic',
+    description: 'Hệ thống kiểm tra tiếng Anh quốc tế (Academic / General - Thang điểm 0 - 9.0)',
     presetLevels: [
       { level: 'C1 (Bậc 5)', minScoreText: '6.5', defaultScore: 10 },
       { level: 'B2 (Bậc 4)', minScoreText: '5.5', defaultScore: 8 },
       { level: 'B1 (Bậc 3)', minScoreText: '4.0', defaultScore: 5 },
+    ],
+  },
+  {
+    id: 'TOEIC_LR',
+    label: 'TOEIC (Nghe & Đọc)',
+    description: 'TOEIC Listening & Reading (Thang điểm 10 - 990)',
+    presetLevels: [
+      { level: 'C1 (Bậc 5)', minScoreText: '945', defaultScore: 10 },
+      { level: 'B2 (Bậc 4)', minScoreText: '785', defaultScore: 8 },
+      { level: 'B1 (Bậc 3)', minScoreText: '550', defaultScore: 5 },
     ],
   },
   {
@@ -123,7 +138,7 @@ export const CERTIFICATE_OPTIONS: CertificateOption[] = [
   },
   {
     id: 'TOEIC_2K',
-    label: 'TOEIC (2 kỹ năng Nghe/Đọc)',
+    label: 'TOEIC (2 kỹ năng)',
     description: 'TOEIC Listening & Reading (Thang điểm 990)',
     presetLevels: [
       { level: 'C1 (Bậc 5)', minScoreText: '945', defaultScore: 10 },
@@ -134,7 +149,7 @@ export const CERTIFICATE_OPTIONS: CertificateOption[] = [
   {
     id: 'TOEFL_IBT',
     label: 'TOEFL iBT',
-    description: 'Bài thi TOEFL Internet-based Test (Thang điểm 120)',
+    description: 'Bài thi TOEFL Internet-based Test (Thang điểm 0 - 120)',
     presetLevels: [
       { level: 'C1 (Bậc 5)', minScoreText: '94', defaultScore: 10 },
       { level: 'B2 (Bậc 4)', minScoreText: '46', defaultScore: 8 },
@@ -144,13 +159,17 @@ export const CERTIFICATE_OPTIONS: CertificateOption[] = [
   {
     id: 'TOEFL_ITP',
     label: 'TOEFL ITP',
-    description: 'Bài thi TOEFL Institutional Testing Program (Thang 310-677)',
-    presetLevels: [{ level: 'B1 (Bậc 3)', minScoreText: '450', defaultScore: 5 }],
+    description: 'Bài thi TOEFL Institutional Testing Program (Thang 310 - 677)',
+    presetLevels: [
+      { level: 'C1 (Bậc 5)', minScoreText: '627', defaultScore: 10 },
+      { level: 'B2 (Bậc 4)', minScoreText: '543', defaultScore: 8 },
+      { level: 'B1 (Bậc 3)', minScoreText: '450', defaultScore: 5 },
+    ],
   },
   {
     id: 'VSTEP',
-    label: 'VSTEP',
-    description: 'Đánh giá năng lực ngoại ngữ theo Khung 6 bậc Việt Nam',
+    label: 'VSTEP (Khung 6 Bậc VN)',
+    description: 'Đánh giá năng lực ngoại ngữ theo Khung 6 bậc Việt Nam (Thang điểm 0 - 10)',
     presetLevels: [
       { level: 'C1 (Bậc 5)', minScoreText: '8.5', defaultScore: 10 },
       { level: 'B2 (Bậc 4)', minScoreText: '6.0', defaultScore: 8 },
@@ -160,7 +179,7 @@ export const CERTIFICATE_OPTIONS: CertificateOption[] = [
   {
     id: 'CAMBRIDGE',
     label: 'Cambridge Assessment English',
-    description: 'Chứng chỉ Cambridge (KET, PET, FCE, CAE, CPE)',
+    description: 'Chứng chỉ Cambridge (KET, PET, FCE, CAE, CPE - Thang điểm 80 - 230)',
     presetLevels: [
       { level: 'C1 (Bậc 5)', minScoreText: 'C1 Advanced / CAE (180)', defaultScore: 10 },
       {
@@ -169,6 +188,56 @@ export const CERTIFICATE_OPTIONS: CertificateOption[] = [
         defaultScore: 8,
       },
       { level: 'B1 (Bậc 3)', minScoreText: 'B1 Preliminary / B1 Business (140)', defaultScore: 5 },
+    ],
+  },
+  {
+    id: 'HSK',
+    label: 'HSK (Tiếng Trung)',
+    description: 'Kỳ thi Năng lực Hán ngữ (HSK Cấp 1 - 6)',
+    presetLevels: [
+      { level: 'C1 (Bậc 5)', minScoreText: 'HSK Cấp 5 (210 điểm)', defaultScore: 10 },
+      { level: 'B2 (Bậc 4)', minScoreText: 'HSK Cấp 4 (195 điểm)', defaultScore: 8 },
+      { level: 'B1 (Bậc 3)', minScoreText: 'HSK Cấp 3 (180 điểm)', defaultScore: 5 },
+    ],
+  },
+  {
+    id: 'JLPT',
+    label: 'JLPT (Tiếng Nhật)',
+    description: 'Kỳ thi Năng lực Nhật ngữ (Cấp độ N5 - N1)',
+    presetLevels: [
+      { level: 'C1 (Bậc 5)', minScoreText: 'N1 (100 điểm)', defaultScore: 10 },
+      { level: 'B2 (Bậc 4)', minScoreText: 'N2 (90 điểm)', defaultScore: 8 },
+      { level: 'B1 (Bậc 3)', minScoreText: 'N3 (95 điểm)', defaultScore: 5 },
+    ],
+  },
+  {
+    id: 'TOPIK',
+    label: 'TOPIK (Tiếng Hàn)',
+    description: 'Kỳ thi Năng lực tiếng Hàn (Cấp độ TOPIK I - II, Level 1 - 6)',
+    presetLevels: [
+      { level: 'C1 (Bậc 5)', minScoreText: 'TOPIK Level 5 (190 điểm)', defaultScore: 10 },
+      { level: 'B2 (Bậc 4)', minScoreText: 'TOPIK Level 4 (150 điểm)', defaultScore: 8 },
+      { level: 'B1 (Bậc 3)', minScoreText: 'TOPIK Level 3 (120 điểm)', defaultScore: 5 },
+    ],
+  },
+  {
+    id: 'TORFL',
+    label: 'TORFL / TRKI (Tiếng Nga)',
+    description: 'Chứng chỉ tiếng Nga chuẩn quốc tế (TORFL-I, II, III, IV)',
+    presetLevels: [
+      { level: 'C1 (Bậc 5)', minScoreText: 'TORFL-III (C1)', defaultScore: 10 },
+      { level: 'B2 (Bậc 4)', minScoreText: 'TORFL-II (B2)', defaultScore: 8 },
+      { level: 'B1 (Bậc 3)', minScoreText: 'TORFL-I (B1)', defaultScore: 5 },
+    ],
+  },
+  {
+    id: 'DELF_DALF',
+    label: 'DELF / DALF (Tiếng Pháp)',
+    description: 'Văn bằng tiếng Pháp của Bộ Giáo dục Pháp (DELF A1-B2, DALF C1-C2)',
+    presetLevels: [
+      { level: 'C1 (Bậc 5)', minScoreText: 'DALF C1 (50 điểm)', defaultScore: 10 },
+      { level: 'B2 (Bậc 4)', minScoreText: 'DELF B2 (50 điểm)', defaultScore: 8 },
+      { level: 'B1 (Bậc 3)', minScoreText: 'DELF B1 (50 điểm)', defaultScore: 5 },
     ],
   },
   {
@@ -184,7 +253,7 @@ export const CERTIFICATE_OPTIONS: CertificateOption[] = [
   {
     id: 'CUSTOM',
     label: 'Tự nhập loại chứng chỉ khác...',
-    description: 'Tự định nghĩa loại chứng chỉ khác (Aptis, HSK, JLPT, TEF...)',
+    description: 'Tự định nghĩa loại chứng chỉ khác (Aptis, TEF, TestDaF...)',
     presetLevels: [],
   },
 ];
@@ -325,7 +394,7 @@ export function decodeLanguageCondition(
       Array.isArray(parsed) &&
       parsed.length === 4 &&
       parsed.every((item) => typeof item === 'string') &&
-      CERTIFICATE_OPTIONS.some((option) => option.id === parsed[0])
+      Boolean(parsed[0])
     ) {
       const [certTypeId, customCertName, minScoreText, levelBadge] =
         parsed as EncodedLanguageCondition;
@@ -602,6 +671,35 @@ export function ForeignLanguageConfiguration({
   );
 
   const [showReferenceTable, setShowReferenceTable] = useState(false);
+  const [showCalculator, setShowCalculator] = useState(false);
+
+  // Dynamically fetch all active certificates from the Language Normalization Tree
+  const { data: dbCertificates = [] } = useQuery({
+    queryKey: ['language-certificates-list'],
+    queryFn: () => getLanguageCertificates(),
+  });
+
+  const allCertificateOptions = useMemo(() => {
+    const map = new Map<string, CertificateOption>();
+    CERTIFICATE_OPTIONS.forEach((opt) => map.set(opt.id, opt));
+
+    dbCertificates.forEach((cert) => {
+      if (!map.has(cert.code)) {
+        map.set(cert.code, {
+          id: cert.code,
+          label: `${cert.name} (${cert.languageCode || 'NN'})`,
+          description: cert.description || cert.issuer || 'Chứng chỉ ngoại ngữ trong hệ thống',
+          presetLevels: [
+            { level: 'C1 (Bậc 5)', minScoreText: 'C1', defaultScore: 10 },
+            { level: 'B2 (Bậc 4)', minScoreText: 'B2', defaultScore: 8 },
+            { level: 'B1 (Bậc 3)', minScoreText: 'B1', defaultScore: 5 },
+          ],
+        });
+      }
+    });
+
+    return Array.from(map.values());
+  }, [dbCertificates]);
 
   const updateRows = (nextRows: LanguageRuleRowState[]) => {
     setRows(nextRows);
@@ -621,7 +719,7 @@ export function ForeignLanguageConfiguration({
       const next = { ...row, ...patch };
 
       if (patch.certTypeId && patch.certTypeId !== row.certTypeId) {
-        const certOpt = CERTIFICATE_OPTIONS.find((c) => c.id === patch.certTypeId);
+        const certOpt = allCertificateOptions.find((c) => c.id === patch.certTypeId);
         if (certOpt && certOpt.presetLevels.length > 0) {
           const firstPreset = certOpt.presetLevels[0];
           next.minScoreText = firstPreset.minScoreText;
@@ -732,7 +830,7 @@ export function ForeignLanguageConfiguration({
       },
       {
         id: `preset-3-${Date.now()}`,
-        certTypeId: 'TOEIC_2K',
+        certTypeId: 'TOEIC_LR',
         minScoreText: '550',
         convertedScore: 10,
         levelBadge: 'B1 (Bậc 3)',
@@ -767,10 +865,114 @@ export function ForeignLanguageConfiguration({
       },
       {
         id: `preset-8-${Date.now()}`,
+        certTypeId: 'HSK',
+        minScoreText: 'HSK Cấp 3 (180 điểm)',
+        convertedScore: 10,
+        levelBadge: 'B1 (Bậc 3)',
+      },
+      {
+        id: `preset-9-${Date.now()}`,
+        certTypeId: 'JLPT',
+        minScoreText: 'N3 (95 điểm)',
+        convertedScore: 10,
+        levelBadge: 'B1 (Bậc 3)',
+      },
+      {
+        id: `preset-10-${Date.now()}`,
+        certTypeId: 'TOPIK',
+        minScoreText: 'TOPIK Level 3 (120 điểm)',
+        convertedScore: 10,
+        levelBadge: 'B1 (Bậc 3)',
+      },
+      {
+        id: `preset-11-${Date.now()}`,
         certTypeId: 'CEFR_NNVN',
         minScoreText: 'Bậc 3 / B1',
         convertedScore: 10,
         levelBadge: 'B1 (Bậc 3)',
+      },
+    ];
+    updateRows(presetRows);
+  };
+
+  const handleApplyB2PresetGroup = () => {
+    const presetRows: LanguageRuleRowState[] = [
+      {
+        id: `preset-b2-1-${Date.now()}`,
+        certTypeId: 'IELTS',
+        minScoreText: '5.5',
+        convertedScore: 10,
+        levelBadge: 'B2 (Bậc 4)',
+      },
+      {
+        id: `preset-b2-2-${Date.now()}`,
+        certTypeId: 'TOEIC_4K',
+        minScoreText: 'Nghe 400, Đọc 385, Nói 160, Viết 150',
+        convertedScore: 10,
+        levelBadge: 'B2 (Bậc 4)',
+      },
+      {
+        id: `preset-b2-3-${Date.now()}`,
+        certTypeId: 'TOEIC_LR',
+        minScoreText: '785',
+        convertedScore: 10,
+        levelBadge: 'B2 (Bậc 4)',
+      },
+      {
+        id: `preset-b2-4-${Date.now()}`,
+        certTypeId: 'TOEFL_IBT',
+        minScoreText: '46',
+        convertedScore: 10,
+        levelBadge: 'B2 (Bậc 4)',
+      },
+      {
+        id: `preset-b2-5-${Date.now()}`,
+        certTypeId: 'TOEFL_ITP',
+        minScoreText: '543',
+        convertedScore: 10,
+        levelBadge: 'B2 (Bậc 4)',
+      },
+      {
+        id: `preset-b2-6-${Date.now()}`,
+        certTypeId: 'VSTEP',
+        minScoreText: '6.0',
+        convertedScore: 10,
+        levelBadge: 'B2 (Bậc 4)',
+      },
+      {
+        id: `preset-b2-7-${Date.now()}`,
+        certTypeId: 'CAMBRIDGE',
+        minScoreText: 'B2 First / B2 Business Vantage (160)',
+        convertedScore: 10,
+        levelBadge: 'B2 (Bậc 4)',
+      },
+      {
+        id: `preset-b2-8-${Date.now()}`,
+        certTypeId: 'HSK',
+        minScoreText: 'HSK Cấp 4 (195 điểm)',
+        convertedScore: 10,
+        levelBadge: 'B2 (Bậc 4)',
+      },
+      {
+        id: `preset-b2-9-${Date.now()}`,
+        certTypeId: 'JLPT',
+        minScoreText: 'N2 (90 điểm)',
+        convertedScore: 10,
+        levelBadge: 'B2 (Bậc 4)',
+      },
+      {
+        id: `preset-b2-10-${Date.now()}`,
+        certTypeId: 'TOPIK',
+        minScoreText: 'TOPIK Level 4 (150 điểm)',
+        convertedScore: 10,
+        levelBadge: 'B2 (Bậc 4)',
+      },
+      {
+        id: `preset-b2-11-${Date.now()}`,
+        certTypeId: 'CEFR_NNVN',
+        minScoreText: 'Bậc 4 / B2',
+        convertedScore: 10,
+        levelBadge: 'B2 (Bậc 4)',
       },
     ];
     updateRows(presetRows);
@@ -902,14 +1104,38 @@ export function ForeignLanguageConfiguration({
               Danh sách quy tắc chứng chỉ quy đổi
             </h4>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowCalculator(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#002b6b]/30 bg-[#edf3ff] px-3 py-1.5 text-xs font-bold text-[#002b6b] shadow-xs transition-colors hover:bg-[#002b6b] hover:text-white"
+            >
+              <Calculator className="size-3.5" />
+              Máy tính quy đổi điểm
+            </button>
             <button
               type="button"
               onClick={handleApplyPresetGroup}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155] shadow-sm transition-colors hover:bg-[#f1f5f9]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155] shadow-xs transition-colors hover:bg-[#f1f5f9]"
             >
               <Sparkles className="size-3.5 text-amber-500" />
-              Nạp mốc B1 của tất cả chứng chỉ (Quy đổi 10đ)
+              Nạp chuẩn B1 (10đ)
+            </button>
+            <button
+              type="button"
+              onClick={handleApplyB2PresetGroup}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155] shadow-xs transition-colors hover:bg-[#f1f5f9]"
+            >
+              <Sparkles className="size-3.5 text-indigo-500" />
+              Nạp chuẩn B2 (10đ)
+            </button>
+            <button
+              type="button"
+              onClick={handleAddRow}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#002b6b] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1a428a]"
+            >
+              <Plus className="size-3.5" />
+              Thêm quy tắc
             </button>
           </div>
         </div>
@@ -924,19 +1150,35 @@ export function ForeignLanguageConfiguration({
             <p className="mt-1 mb-4 text-xs text-[#94a3b8]">
               Vui lòng nạp nhanh bộ mẫu tiêu chuẩn hoặc tự tạo quy tắc quy đổi mới.
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCalculator(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#002b6b]/30 bg-[#edf3ff] px-3.5 py-2 text-xs font-bold text-[#002b6b] shadow-xs transition-colors hover:bg-[#002b6b] hover:text-white"
+              >
+                <Calculator className="size-3.5" />
+                Máy tính quy đổi điểm
+              </button>
               <button
                 type="button"
                 onClick={handleApplyPresetGroup}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#334155] shadow-sm transition-colors hover:bg-[#f1f5f9]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#334155] shadow-xs transition-colors hover:bg-[#f1f5f9]"
               >
                 <Sparkles className="size-3.5 text-amber-500" />
-                Nạp mốc B1 của tất cả chứng chỉ (Quy đổi 10đ)
+                Nạp chuẩn B1 (10đ)
+              </button>
+              <button
+                type="button"
+                onClick={handleApplyB2PresetGroup}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#334155] shadow-xs transition-colors hover:bg-[#f1f5f9]"
+              >
+                <Sparkles className="size-3.5 text-indigo-500" />
+                Nạp chuẩn B2 (10đ)
               </button>
               <button
                 type="button"
                 onClick={handleAddRow}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#002b6b] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1a428a]"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#002b6b] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1a428a]"
               >
                 <Plus className="size-3.5" />
                 Thêm quy tắc mới
@@ -946,7 +1188,7 @@ export function ForeignLanguageConfiguration({
         ) : (
           <div className="space-y-4">
             {rows.map((row, index) => {
-              const certOpt = CERTIFICATE_OPTIONS.find((c) => c.id === row.certTypeId);
+              const certOpt = allCertificateOptions.find((c) => c.id === row.certTypeId);
               const presets = certOpt?.presetLevels || [];
 
               return (
@@ -990,7 +1232,7 @@ export function ForeignLanguageConfiguration({
                           onChange={(e) => handleRowChange(row.id, { certTypeId: e.target.value })}
                           className={`${fieldClass} appearance-none pr-8 font-medium text-[#0f172a]`}
                         >
-                          {CERTIFICATE_OPTIONS.map((opt) => (
+                          {allCertificateOptions.map((opt) => (
                             <option key={opt.id} value={opt.id}>
                               {opt.label}
                             </option>
@@ -1194,7 +1436,7 @@ export function ForeignLanguageConfiguration({
                       }
                       className={`${fieldClass} font-medium text-[#0f172a]`}
                     >
-                      {CERTIFICATE_OPTIONS.map((option) => (
+                      {allCertificateOptions.map((option) => (
                         <option key={option.id} value={option.id}>
                           {option.label}
                         </option>
@@ -1293,7 +1535,7 @@ export function ForeignLanguageConfiguration({
             {rows.length > 0 ? (
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {rows.map((row, idx) => {
-                  const certOpt = CERTIFICATE_OPTIONS.find((c) => c.id === row.certTypeId);
+                  const certOpt = allCertificateOptions.find((c) => c.id === row.certTypeId);
                   const certName =
                     row.certTypeId === 'CUSTOM'
                       ? row.customCertName || 'Chứng chỉ tự nhập'
@@ -1339,7 +1581,7 @@ export function ForeignLanguageConfiguration({
                 <p className="text-xs font-semibold text-[#3730a3]">Mốc thưởng thêm</p>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   {bonusRows.map((row, idx) => {
-                    const certOpt = CERTIFICATE_OPTIONS.find(
+                    const certOpt = allCertificateOptions.find(
                       (option) => option.id === row.certTypeId,
                     );
                     const certName =
@@ -1369,6 +1611,13 @@ export function ForeignLanguageConfiguration({
           </aside>
         );
       })()}
+
+      {showCalculator && (
+        <LanguageConversionCalculatorModal
+          isOpen={showCalculator}
+          onClose={() => setShowCalculator(false)}
+        />
+      )}
     </section>
   );
 }

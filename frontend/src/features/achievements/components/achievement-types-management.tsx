@@ -44,7 +44,11 @@ const inputClass =
   'h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20';
 
 function getTypeIcon(code: string, configType?: string) {
-  if (configType === 'LANGUAGE_CERTIFICATE' || code === 'LANGUAGE_CERTIFICATE') {
+  if (
+    configType === 'LANGUAGE_CERTIFICATE' ||
+    code === 'LANGUAGE_CERTIFICATE' ||
+    code === 'FOREIGN_LANGUAGE_CERTIFICATE'
+  ) {
     return <Globe className="size-4.5 text-[#002b6b]" />;
   }
   if (code.includes('RESEARCH') || code.includes('PAPER')) {
@@ -221,7 +225,8 @@ export function AchievementTypesManagement() {
 
   const isLanguageCertificate =
     selectedType?.configurationType === 'LANGUAGE_CERTIFICATE' ||
-    selectedType?.code === 'LANGUAGE_CERTIFICATE';
+    selectedType?.code === 'LANGUAGE_CERTIFICATE' ||
+    selectedType?.code === 'FOREIGN_LANGUAGE_CERTIFICATE';
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
@@ -300,7 +305,9 @@ export function AchievementTypesManagement() {
                   <span className="font-bold text-slate-900">{selectedType.name}</span>
                   <div className="flex items-center gap-2 text-[11px] text-slate-600 mt-0.5">
                     <span>
-                      {selectedType.configurationType === 'LANGUAGE_CERTIFICATE' || selectedType.code === 'LANGUAGE_CERTIFICATE'
+                      {selectedType.configurationType === 'LANGUAGE_CERTIFICATE' ||
+                      selectedType.code === 'LANGUAGE_CERTIFICATE' ||
+                      selectedType.code === 'FOREIGN_LANGUAGE_CERTIFICATE'
                         ? 'Chế độ Ngoại ngữ đa tầng'
                         : `${selectedType.attributesSchema?.length || 0} trường động`}
                     </span>
