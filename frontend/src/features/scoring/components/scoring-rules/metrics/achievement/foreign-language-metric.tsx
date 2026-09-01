@@ -655,6 +655,305 @@ export function validateForeignLanguageConfig(value: CriterionInput): string[] {
   return issues;
 }
 
+// ─── Level-Based Matrix Types ────────────────────────────────────────────────
+
+interface LevelGroup {
+  levelKey: string; // e.g. 'B1 (Bậc 3)'
+  convertedScore: number;
+  certificates: LanguageRuleRowState[];
+  isExpanded: boolean;
+}
+
+const LEVEL_ORDER = ['C2 (Bậc 6)', 'C1 (Bậc 5)', 'B2 (Bậc 4)', 'B1 (Bậc 3)', 'A2 (Bậc 2)'];
+
+function levelSortRank(levelKey: string): number {
+  const idx = LEVEL_ORDER.indexOf(levelKey);
+  return idx === -1 ? LEVEL_ORDER.length : idx;
+}
+
+function groupRowsByLevel(rows: LanguageRuleRowState[]): LevelGroup[] {
+  const map = new Map<string, LanguageRuleRowState[]>();
+  for (const row of rows) {
+    const key = row.levelBadge?.trim() || '(Chưa phân bậc)';
+    const list = map.get(key) ?? [];
+    list.push(row);
+    map.set(key, list);
+  }
+
+  return Array.from(map.entries())
+    .sort(([a], [b]) => levelSortRank(a) - levelSortRank(b))
+    .map(([levelKey, certs]) => ({
+      levelKey,
+      convertedScore: certs[0]?.convertedScore ?? 0,
+      certificates: certs,
+      isExpanded: false,
+    }));
+}
+
+function flattenLevelGroups(groups: LevelGroup[]): LanguageRuleRowState[] {
+  return groups.flatMap((g) =>
+    g.certificates.map((cert) => ({
+      ...cert,
+      convertedScore: g.convertedScore,
+      levelBadge: g.levelKey === '(Chưa phân bậc)' ? '' : g.levelKey,
+    })),
+  );
+}
+
+function buildDefaultB1ToC1Groups(): LanguageRuleRowState[] {
+  const timestamp = Date.now();
+  const levels: Array<{ level: string; presetIndex: number; score: number }> = [
+    { level: 'C1 (Bậc 5)', presetIndex: 0, score: 10 },
+    { level: 'B2 (Bậc 4)', presetIndex: 1, score: 8 },
+    { level: 'B1 (Bậc 3)', presetIndex: 2, score: 5 },
+  ];
+
+  const rows: LanguageRuleRowState[] = [];
+  for (const lv of levels) {
+    const certsWithPresets = CERTIFICATE_OPTIONS.filter(
+      (c) => c.id !== 'CUSTOM' && c.presetLevels.length > lv.presetIndex,
+    );
+    for (const cert of certsWithPresets) {
+      const preset = cert.presetLevels[lv.presetIndex];
+      if (!preset) continue;
+      rows.push({
+        id: `matrix-${lv.level}-${cert.id}-${timestamp}`,
+        certTypeId: cert.id,
+        minScoreText: preset.minScoreText,
+        convertedScore: lv.score,
+        levelBadge: lv.level,
+      });
+    }
+  }
+  return rows;
+}
+
+// ─── Level Group Card Component ──────────────────────────────────────────────
+
+function LevelGroupCard({
+  group,
+  allCertificateOptions: certOptions,
+  onScoreChange,
+  onToggleExpand,
+  onRemoveLevel,
+  onRemoveCert,
+  onAddCert,
+  onCertChange,
+}: {
+  group: LevelGroup;
+  allCertificateOptions: CertificateOption[];
+  onScoreChange: (score: number) => void;
+  onToggleExpand: () => void;
+  onRemoveLevel: () => void;
+  onRemoveCert: (certId: string) => void;
+  onAddCert: (certTypeId: string) => void;
+  onCertChange: (certRowId: string, patch: Partial<LanguageRuleRowState>) => void;
+}) {
+  const levelColor =
+    group.levelKey.startsWith('C1')
+      ? { bg: 'bg-[#fef3c7]', border: 'border-[#fbbf24]', text: 'text-[#92400e]', badge: 'bg-[#f59e0b]' }
+      : group.levelKey.startsWith('C2')
+        ? { bg: 'bg-[#fce7f3]', border: 'border-[#f472b6]', text: 'text-[#9d174d]', badge: 'bg-[#ec4899]' }
+        : group.levelKey.startsWith('B2')
+          ? { bg: 'bg-[#dbeafe]', border: 'border-[#60a5fa]', text: 'text-[#1e40af]', badge: 'bg-[#3b82f6]' }
+          : group.levelKey.startsWith('B1')
+            ? { bg: 'bg-[#d1fae5]', border: 'border-[#34d399]', text: 'text-[#065f46]', badge: 'bg-[#10b981]' }
+            : { bg: 'bg-[#f1f5f9]', border: 'border-[#94a3b8]', text: 'text-[#334155]', badge: 'bg-[#64748b]' };
+
+  // Build compact pills
+  const pills = group.certificates.map((cert) => {
+    const opt = certOptions.find((c) => c.id === cert.certTypeId);
+    const certLabel =
+      cert.certTypeId === 'CUSTOM'
+        ? cert.customCertName || 'Tùy chỉnh'
+        : opt?.label || cert.certTypeId;
+    const shortLabel = certLabel
+      .replace(' Academic', '')
+      .replace(' (Nghe & Đọc)', ' L&R')
+      .replace(' (4 kỹ năng)', ' 4K')
+      .replace(' (2 kỹ năng)', ' 2K')
+      .replace('Cambridge Assessment English', 'Cambridge')
+      .replace(' (Tiếng Trung)', '')
+      .replace(' (Tiếng Nhật)', '')
+      .replace(' (Tiếng Hàn)', '')
+      .replace(' (Tiếng Nga)', '')
+      .replace(' (Tiếng Pháp)', '')
+      .replace('TORFL / TRKI', 'TORFL')
+      .replace('DELF / DALF', 'DELF/DALF')
+      .replace('Khung CEFR / Khung NNVN', 'CEFR/NNVN')
+      .replace(' (Khung 6 Bậc VN)', '');
+
+    const scoreDisplay =
+      isNumericLanguageScoreCertificate(cert.certTypeId) && cert.minScoreText
+        ? `≥ ${cert.minScoreText}`
+        : cert.minScoreText
+          ? `${cert.minScoreText}`
+          : '';
+    return { certLabel: shortLabel, scoreDisplay, rowId: cert.id };
+  });
+
+  // Certificates already used in this level
+  const usedCertIds = new Set(group.certificates.map((c) => c.certTypeId));
+  const availableCerts = certOptions.filter((c) => c.id !== 'CUSTOM' && !usedCertIds.has(c.id));
+
+  return (
+    <div
+      className={`rounded-xl border-2 ${levelColor.border} ${levelColor.bg}/30 overflow-hidden transition-all duration-200`}
+    >
+      {/* Header */}
+      <div
+        className={`flex items-center justify-between gap-3 px-4 py-3 ${levelColor.bg}/50`}
+      >
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <span
+            className={`shrink-0 rounded-lg ${levelColor.badge} px-3 py-1 text-xs font-bold text-white shadow-sm`}
+          >
+            {group.levelKey}
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            {pills.map((pill, i) => (
+              <span
+                key={pill.rowId}
+                className="inline-flex items-center gap-1 rounded-md border border-[#e2e8f0] bg-white/80 px-2 py-0.5 text-[11px] font-medium text-[#334155] shadow-xs"
+                title={`${pill.certLabel} ${pill.scoreDisplay}`}
+              >
+                <span className="font-semibold">{pill.certLabel}</span>
+                {pill.scoreDisplay && (
+                  <span className="text-[#64748b]">{pill.scoreDisplay}</span>
+                )}
+                {i < pills.length - 1 && (
+                  <span className="text-[#cbd5e1] ml-0.5">·</span>
+                )}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5">
+            <label className="text-[11px] font-bold text-[#475569] whitespace-nowrap">Điểm:</label>
+            <input
+              type="number"
+              min="0"
+              step="any"
+              value={Number.isFinite(group.convertedScore) ? group.convertedScore : ''}
+              onChange={(e) => onScoreChange(e.target.value === '' ? 0 : Number(e.target.value))}
+              className="h-8 w-16 rounded-lg border border-[#c4c6d2] bg-white px-2 text-center text-sm font-bold text-[#002b6b] outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            className="rounded-lg p-1.5 text-[#475569] transition-colors hover:bg-white/60"
+            title={group.isExpanded ? 'Thu gọn' : 'Xem/Sửa chi tiết từng chứng chỉ'}
+          >
+            {group.isExpanded ? (
+              <ChevronUp className="size-4" />
+            ) : (
+              <ChevronDown className="size-4" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onRemoveLevel}
+            className="rounded-lg p-1.5 text-[#dc2626] transition-colors hover:bg-red-50"
+            title="Xóa toàn bộ bậc này"
+          >
+            <Trash2 className="size-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Expandable Detail */}
+      {group.isExpanded && (
+        <div className="animate-in fade-in slide-in-from-top-1 border-t border-[#e2e8f0] bg-white p-4 duration-150">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-xs font-semibold text-[#475569]">
+              Chi tiết mốc điểm từng chứng chỉ tại bậc {group.levelKey}
+            </p>
+            {availableCerts.length > 0 && (
+              <div className="relative">
+                <select
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      onAddCert(e.target.value);
+                      e.target.value = '';
+                    }
+                  }}
+                  defaultValue=""
+                  className="h-8 rounded-lg border border-[#002b6b]/30 bg-[#edf3ff] px-2 pr-7 text-xs font-semibold text-[#002b6b] outline-none cursor-pointer hover:bg-[#dbeafe]"
+                >
+                  <option value="" disabled>
+                    + Thêm chứng chỉ...
+                  </option>
+                  {availableCerts.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            {group.certificates.map((cert) => {
+              const certOpt = certOptions.find((c) => c.id === cert.certTypeId);
+              const certName =
+                cert.certTypeId === 'CUSTOM'
+                  ? cert.customCertName || 'Chứng chỉ tự nhập'
+                  : certOpt?.label || cert.certTypeId;
+
+              return (
+                <div
+                  key={cert.id}
+                  className="flex items-center gap-3 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-3 transition-colors hover:bg-[#f1f5f9]"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-xs font-bold text-[#1e293b]">{certName}</span>
+                      {cert.certTypeId === 'CUSTOM' && (
+                        <input
+                          type="text"
+                          value={cert.customCertName || ''}
+                          onChange={(e) =>
+                            onCertChange(cert.id, { customCertName: e.target.value })
+                          }
+                          placeholder="Tên chứng chỉ"
+                          className="h-7 rounded border border-[#c4c6d2] bg-white px-2 text-xs outline-none focus:border-[#002b6b]"
+                        />
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-medium text-[#64748b]">Yêu cầu tối thiểu:</span>
+                      <LanguageMinimumScoreField
+                        ariaLabel={`Mốc điểm ${certName}`}
+                        certTypeId={cert.certTypeId}
+                        value={cert.minScoreText}
+                        onChange={(minScoreText) => onCertChange(cert.id, { minScoreText })}
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveCert(cert.id)}
+                    className="shrink-0 rounded-md p-1 text-[#dc2626] transition-colors hover:bg-red-50"
+                    title={`Xóa ${certName} khỏi bậc này`}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Main Configuration Component (Level-Based Matrix) ───────────────────────
+
 export function ForeignLanguageConfiguration({
   onChange,
   value,
@@ -662,16 +961,20 @@ export function ForeignLanguageConfiguration({
   onChange: (value: CriterionInput) => void;
   value: CriterionInput;
 }) {
-  const [rows, setRows] = useState<LanguageRuleRowState[]>(() => {
-    // Start empty by default instead of pre-populating mock configurations
-    return parseRulesToLanguageRows(value.rules);
-  });
+  const [rows, setRows] = useState<LanguageRuleRowState[]>(() =>
+    parseRulesToLanguageRows(value.rules),
+  );
   const [bonusRows, setBonusRows] = useState<LanguageBonusRowState[]>(() =>
     parseRulesToLanguageBonusRows(value.rules),
   );
 
+  // Level group expansion state (keyed by levelKey)
+  const [expandedLevels, setExpandedLevels] = useState<Set<string>>(new Set());
+
   const [showReferenceTable, setShowReferenceTable] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
+  const [showAddLevelInput, setShowAddLevelInput] = useState(false);
+  const [newLevelKey, setNewLevelKey] = useState('');
 
   // Dynamically fetch all active certificates from the Language Normalization Tree
   const { data: dbCertificates = [] } = useQuery({
@@ -701,6 +1004,15 @@ export function ForeignLanguageConfiguration({
     return Array.from(map.values());
   }, [dbCertificates]);
 
+  // Derive level groups from flat rows
+  const levelGroups = useMemo(() => {
+    const groups = groupRowsByLevel(rows);
+    return groups.map((g) => ({
+      ...g,
+      isExpanded: expandedLevels.has(g.levelKey),
+    }));
+  }, [rows, expandedLevels]);
+
   const updateRows = (nextRows: LanguageRuleRowState[]) => {
     setRows(nextRows);
     onChange(withForeignLanguageConfig(value, nextRows, bonusRows));
@@ -711,54 +1023,101 @@ export function ForeignLanguageConfiguration({
     onChange(withForeignLanguageConfig(value, rows, nextRows));
   };
 
-  const handleRowChange = (id: string, patch: Partial<LanguageRuleRowState>) => {
-    const updated = rows.map((row) => {
-      if (row.id !== id) {
-        return row;
-      }
-      const next = { ...row, ...patch };
+  // ── Level-based operations ──
 
-      if (patch.certTypeId && patch.certTypeId !== row.certTypeId) {
-        const certOpt = allCertificateOptions.find((c) => c.id === patch.certTypeId);
-        if (certOpt && certOpt.presetLevels.length > 0) {
-          const firstPreset = certOpt.presetLevels[0];
-          next.minScoreText = firstPreset.minScoreText;
-          next.levelBadge = firstPreset.level;
-          next.convertedScore = firstPreset.defaultScore;
-        } else if (patch.certTypeId === 'CUSTOM') {
-          next.minScoreText = '';
-          next.levelBadge = '';
-          next.convertedScore = 0;
-          next.customCertName = '';
-        }
-      }
-      return next;
+  const handleLevelScoreChange = (levelKey: string, score: number) => {
+    const updated = rows.map((row) => {
+      const rowLevel = row.levelBadge?.trim() || '(Chưa phân bậc)';
+      return rowLevel === levelKey ? { ...row, convertedScore: score } : row;
     });
     updateRows(updated);
   };
 
-  const handleAddRow = () => {
+  const handleToggleExpand = (levelKey: string) => {
+    setExpandedLevels((prev) => {
+      const next = new Set(prev);
+      if (next.has(levelKey)) {
+        next.delete(levelKey);
+      } else {
+        next.add(levelKey);
+      }
+      return next;
+    });
+  };
+
+  const handleRemoveLevel = (levelKey: string) => {
+    const updated = rows.filter((row) => {
+      const rowLevel = row.levelBadge?.trim() || '(Chưa phân bậc)';
+      return rowLevel !== levelKey;
+    });
+    updateRows(updated);
+    setExpandedLevels((prev) => {
+      const next = new Set(prev);
+      next.delete(levelKey);
+      return next;
+    });
+  };
+
+  const handleRemoveCertFromLevel = (certRowId: string) => {
+    updateRows(rows.filter((r) => r.id !== certRowId));
+  };
+
+  const handleAddCertToLevel = (levelKey: string, certTypeId: string) => {
+    const certOpt = allCertificateOptions.find((c) => c.id === certTypeId);
+    // Find the preset level that matches this group's levelKey
+    const preset = certOpt?.presetLevels.find((p) => p.level === levelKey);
+    const group = levelGroups.find((g) => g.levelKey === levelKey);
     const newRow: LanguageRuleRowState = {
-      id: `rule-${Date.now()}`,
-      certTypeId: 'IELTS',
-      minScoreText: '5.5',
-      convertedScore: 8,
-      levelBadge: 'B2 (Bậc 4)',
+      id: `cert-${levelKey}-${certTypeId}-${Date.now()}`,
+      certTypeId,
+      minScoreText: preset?.minScoreText ?? '',
+      convertedScore: group?.convertedScore ?? 0,
+      levelBadge: levelKey === '(Chưa phân bậc)' ? '' : levelKey,
     };
     updateRows([...rows, newRow]);
   };
 
-  const handleRemoveRow = (id: string) => {
-    updateRows(rows.filter((r) => r.id !== id));
+  const handleCertChange = (certRowId: string, patch: Partial<LanguageRuleRowState>) => {
+    updateRows(
+      rows.map((row) => (row.id === certRowId ? { ...row, ...patch } : row)),
+    );
   };
+
+  // ── Preset loaders ──
+
+  const handleApplyB1ToC1Preset = () => {
+    const presetRows = buildDefaultB1ToC1Groups();
+    updateRows(presetRows);
+  };
+
+  const handleAddLevel = () => {
+    if (!newLevelKey.trim()) return;
+    // Add one default cert (IELTS) with empty score to this new level
+    const existing = levelGroups.find((g) => g.levelKey === newLevelKey.trim());
+    if (existing) {
+      setShowAddLevelInput(false);
+      setNewLevelKey('');
+      return;
+    }
+    const newRow: LanguageRuleRowState = {
+      id: `newlevel-${Date.now()}`,
+      certTypeId: 'IELTS',
+      minScoreText: '',
+      convertedScore: 0,
+      levelBadge: newLevelKey.trim(),
+    };
+    updateRows([...rows, newRow]);
+    setExpandedLevels((prev) => new Set(prev).add(newLevelKey.trim()));
+    setShowAddLevelInput(false);
+    setNewLevelKey('');
+  };
+
+  // ── Bonus section handlers (same as before) ──
 
   const handleBonusRowChange = (id: string, patch: Partial<LanguageBonusRowState>) => {
     const updated = bonusRows.map((row) => {
-      if (row.id !== id) {
-        return row;
-      }
+      if (row.id !== id) return row;
       const next = { ...row, ...patch };
-
       if (patch.certTypeId && patch.certTypeId !== row.certTypeId) {
         const preset = LANGUAGE_BONUS_PRESETS.find(
           (candidate) => candidate.certTypeId === patch.certTypeId,
@@ -782,9 +1141,7 @@ export function ForeignLanguageConfiguration({
 
   const handleAddBonusRow = () => {
     const preset = LANGUAGE_BONUS_PRESETS[0];
-    if (!preset) {
-      return;
-    }
+    if (!preset) return;
     updateBonusRows([...bonusRows, { id: `bonus-${Date.now()}`, ...preset }]);
   };
 
@@ -793,11 +1150,7 @@ export function ForeignLanguageConfiguration({
     const missingPresets = LANGUAGE_BONUS_PRESETS.filter(
       (preset) => !configuredMilestones.has(bonusMilestoneKey(preset)),
     );
-
-    if (missingPresets.length === 0) {
-      return;
-    }
-
+    if (missingPresets.length === 0) return;
     const timestamp = Date.now();
     updateBonusRows([
       ...bonusRows,
@@ -812,177 +1165,15 @@ export function ForeignLanguageConfiguration({
     updateBonusRows(bonusRows.filter((row) => row.id !== id));
   };
 
-  const handleApplyPresetGroup = () => {
-    const presetRows: LanguageRuleRowState[] = [
-      {
-        id: `preset-1-${Date.now()}`,
-        certTypeId: 'IELTS',
-        minScoreText: '4.0',
-        convertedScore: 10,
-        levelBadge: 'B1 (Bậc 3)',
-      },
-      {
-        id: `preset-2-${Date.now()}`,
-        certTypeId: 'TOEIC_4K',
-        minScoreText: 'Nghe 275, Đọc 275, Nói 120, Viết 120',
-        convertedScore: 10,
-        levelBadge: 'B1 (Bậc 3)',
-      },
-      {
-        id: `preset-3-${Date.now()}`,
-        certTypeId: 'TOEIC_LR',
-        minScoreText: '550',
-        convertedScore: 10,
-        levelBadge: 'B1 (Bậc 3)',
-      },
-      {
-        id: `preset-4-${Date.now()}`,
-        certTypeId: 'TOEFL_IBT',
-        minScoreText: '30',
-        convertedScore: 10,
-        levelBadge: 'B1 (Bậc 3)',
-      },
-      {
-        id: `preset-5-${Date.now()}`,
-        certTypeId: 'TOEFL_ITP',
-        minScoreText: '450',
-        convertedScore: 10,
-        levelBadge: 'B1 (Bậc 3)',
-      },
-      {
-        id: `preset-6-${Date.now()}`,
-        certTypeId: 'VSTEP',
-        minScoreText: '4.0',
-        convertedScore: 10,
-        levelBadge: 'B1 (Bậc 3)',
-      },
-      {
-        id: `preset-7-${Date.now()}`,
-        certTypeId: 'CAMBRIDGE',
-        minScoreText: 'B1 Preliminary / B1 Business (140)',
-        convertedScore: 10,
-        levelBadge: 'B1 (Bậc 3)',
-      },
-      {
-        id: `preset-8-${Date.now()}`,
-        certTypeId: 'HSK',
-        minScoreText: 'HSK Cấp 3 (180 điểm)',
-        convertedScore: 10,
-        levelBadge: 'B1 (Bậc 3)',
-      },
-      {
-        id: `preset-9-${Date.now()}`,
-        certTypeId: 'JLPT',
-        minScoreText: 'N3 (95 điểm)',
-        convertedScore: 10,
-        levelBadge: 'B1 (Bậc 3)',
-      },
-      {
-        id: `preset-10-${Date.now()}`,
-        certTypeId: 'TOPIK',
-        minScoreText: 'TOPIK Level 3 (120 điểm)',
-        convertedScore: 10,
-        levelBadge: 'B1 (Bậc 3)',
-      },
-      {
-        id: `preset-11-${Date.now()}`,
-        certTypeId: 'CEFR_NNVN',
-        minScoreText: 'Bậc 3 / B1',
-        convertedScore: 10,
-        levelBadge: 'B1 (Bậc 3)',
-      },
-    ];
-    updateRows(presetRows);
-  };
-
-  const handleApplyB2PresetGroup = () => {
-    const presetRows: LanguageRuleRowState[] = [
-      {
-        id: `preset-b2-1-${Date.now()}`,
-        certTypeId: 'IELTS',
-        minScoreText: '5.5',
-        convertedScore: 10,
-        levelBadge: 'B2 (Bậc 4)',
-      },
-      {
-        id: `preset-b2-2-${Date.now()}`,
-        certTypeId: 'TOEIC_4K',
-        minScoreText: 'Nghe 400, Đọc 385, Nói 160, Viết 150',
-        convertedScore: 10,
-        levelBadge: 'B2 (Bậc 4)',
-      },
-      {
-        id: `preset-b2-3-${Date.now()}`,
-        certTypeId: 'TOEIC_LR',
-        minScoreText: '785',
-        convertedScore: 10,
-        levelBadge: 'B2 (Bậc 4)',
-      },
-      {
-        id: `preset-b2-4-${Date.now()}`,
-        certTypeId: 'TOEFL_IBT',
-        minScoreText: '46',
-        convertedScore: 10,
-        levelBadge: 'B2 (Bậc 4)',
-      },
-      {
-        id: `preset-b2-5-${Date.now()}`,
-        certTypeId: 'TOEFL_ITP',
-        minScoreText: '543',
-        convertedScore: 10,
-        levelBadge: 'B2 (Bậc 4)',
-      },
-      {
-        id: `preset-b2-6-${Date.now()}`,
-        certTypeId: 'VSTEP',
-        minScoreText: '6.0',
-        convertedScore: 10,
-        levelBadge: 'B2 (Bậc 4)',
-      },
-      {
-        id: `preset-b2-7-${Date.now()}`,
-        certTypeId: 'CAMBRIDGE',
-        minScoreText: 'B2 First / B2 Business Vantage (160)',
-        convertedScore: 10,
-        levelBadge: 'B2 (Bậc 4)',
-      },
-      {
-        id: `preset-b2-8-${Date.now()}`,
-        certTypeId: 'HSK',
-        minScoreText: 'HSK Cấp 4 (195 điểm)',
-        convertedScore: 10,
-        levelBadge: 'B2 (Bậc 4)',
-      },
-      {
-        id: `preset-b2-9-${Date.now()}`,
-        certTypeId: 'JLPT',
-        minScoreText: 'N2 (90 điểm)',
-        convertedScore: 10,
-        levelBadge: 'B2 (Bậc 4)',
-      },
-      {
-        id: `preset-b2-10-${Date.now()}`,
-        certTypeId: 'TOPIK',
-        minScoreText: 'TOPIK Level 4 (150 điểm)',
-        convertedScore: 10,
-        levelBadge: 'B2 (Bậc 4)',
-      },
-      {
-        id: `preset-b2-11-${Date.now()}`,
-        certTypeId: 'CEFR_NNVN',
-        minScoreText: 'Bậc 4 / B2',
-        convertedScore: 10,
-        levelBadge: 'B2 (Bậc 4)',
-      },
-    ];
-    updateRows(presetRows);
-  };
-
   const weight = Number.isFinite(value.weight) ? value.weight : 1;
   const configuredBonusMilestones = new Set(bonusRows.map(bonusMilestoneKey));
   const remainingB2BonusPresets = LANGUAGE_BONUS_PRESETS.filter(
     (preset) => !configuredBonusMilestones.has(bonusMilestoneKey(preset)),
   );
+
+  // Available level presets for quick-add
+  const existingLevelKeys = new Set(levelGroups.map((g) => g.levelKey));
+  const addableLevels = LEVEL_ORDER.filter((lv) => !existingLevelKeys.has(lv));
 
   return (
     <section
@@ -1000,8 +1191,7 @@ export function ForeignLanguageConfiguration({
               2. Cấu hình quy đổi điểm Chứng chỉ Ngoại ngữ
             </h3>
             <p className="mt-1 text-[13px] text-[#62656f]">
-              Chọn loại chứng chỉ hợp lệ từ danh sách hoặc tự nhập, thiết lập điểm tối thiểu và điểm
-              quy đổi.
+              Mỗi bậc chuẩn hóa (CEFR/VN6) tự động gom tất cả chứng chỉ tương đương. Chỉ cần nhập <strong>1 điểm quy đổi</strong> cho mỗi bậc.
             </p>
           </div>
           <button
@@ -1022,7 +1212,7 @@ export function ForeignLanguageConfiguration({
         </div>
       </div>
 
-      {/* Embedded Visual Reference Table based on quy-doi-chung-chi-tieng-anh.png */}
+      {/* Embedded Visual Reference Table */}
       {showReferenceTable ? (
         <div className="animate-in fade-in slide-in-from-top-2 mt-4 overflow-hidden rounded-xl border border-[#bfdbfe] bg-[#f8fafc] p-4 shadow-sm duration-200">
           <div className="mb-3 flex items-center justify-between border-b border-[#e2e8f0] pb-2">
@@ -1051,11 +1241,7 @@ export function ForeignLanguageConfiguration({
                   <td className="border p-2 font-bold text-[#002b6b]">C1</td>
                   <td className="border p-2 font-semibold">Bậc 5</td>
                   <td className="border p-2">8.5</td>
-                  <td className="border p-2 text-[11px]">
-                    Nghe: 490 | Đọc: 455
-                    <br />
-                    Nói: 180 | Viết: 180
-                  </td>
+                  <td className="border p-2 text-[11px]">Nghe: 490 | Đọc: 455<br />Nói: 180 | Viết: 180</td>
                   <td className="border p-2 text-[#94a3b8]">—</td>
                   <td className="border p-2 font-bold text-[#2563eb]">6.5</td>
                   <td className="border p-2">94</td>
@@ -1065,11 +1251,7 @@ export function ForeignLanguageConfiguration({
                   <td className="border p-2 font-bold text-[#002b6b]">B2</td>
                   <td className="border p-2 font-semibold">Bậc 4</td>
                   <td className="border p-2">6.0</td>
-                  <td className="border p-2 text-[11px]">
-                    Nghe: 400 | Đọc: 385
-                    <br />
-                    Nói: 160 | Viết: 150
-                  </td>
+                  <td className="border p-2 text-[11px]">Nghe: 400 | Đọc: 385<br />Nói: 160 | Viết: 150</td>
                   <td className="border p-2 text-[#94a3b8]">—</td>
                   <td className="border p-2 font-bold text-[#2563eb]">5.5</td>
                   <td className="border p-2">46</td>
@@ -1079,11 +1261,7 @@ export function ForeignLanguageConfiguration({
                   <td className="border p-2 font-bold text-[#002b6b]">B1</td>
                   <td className="border p-2 font-semibold">Bậc 3</td>
                   <td className="border p-2">4.0</td>
-                  <td className="border p-2 text-[11px]">
-                    Nghe: 275 | Đọc: 275
-                    <br />
-                    Nói: 120 | Viết: 120
-                  </td>
+                  <td className="border p-2 text-[11px]">Nghe: 275 | Đọc: 275<br />Nói: 120 | Viết: 120</td>
                   <td className="border p-2">450</td>
                   <td className="border p-2 font-bold text-[#2563eb]">4.0</td>
                   <td className="border p-2">30</td>
@@ -1095,14 +1273,19 @@ export function ForeignLanguageConfiguration({
         </div>
       ) : null}
 
-      {/* Main Configuration Card */}
+      {/* Main Level Matrix Card */}
       <div className="mt-4 rounded-xl border border-[#d5d8df] bg-[#f8fafc] p-4 sm:p-5">
-        <div className="mb-4 flex flex-col gap-4 border-b border-[#e2e8f0] pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-4 flex flex-col gap-3 border-b border-[#e2e8f0] pb-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <Award className="size-5 text-[#2563eb]" />
             <h4 className="text-sm font-semibold text-[#002b6b]">
-              Danh sách quy tắc chứng chỉ quy đổi
+              Bậc quy đổi chứng chỉ
             </h4>
+            {levelGroups.length > 0 && (
+              <span className="rounded-full bg-[#002b6b] px-2 py-0.5 text-[10px] font-bold text-white">
+                {levelGroups.length} bậc
+              </span>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -1111,44 +1294,75 @@ export function ForeignLanguageConfiguration({
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#002b6b]/30 bg-[#edf3ff] px-3 py-1.5 text-xs font-bold text-[#002b6b] shadow-xs transition-colors hover:bg-[#002b6b] hover:text-white"
             >
               <Calculator className="size-3.5" />
-              Máy tính quy đổi điểm
+              Máy tính quy đổi
             </button>
             <button
               type="button"
-              onClick={handleApplyPresetGroup}
+              onClick={handleApplyB1ToC1Preset}
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155] shadow-xs transition-colors hover:bg-[#f1f5f9]"
             >
               <Sparkles className="size-3.5 text-amber-500" />
-              Nạp chuẩn B1 (10đ)
+              Nạp bộ B1 – C1 chuẩn
             </button>
-            <button
-              type="button"
-              onClick={handleApplyB2PresetGroup}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155] shadow-xs transition-colors hover:bg-[#f1f5f9]"
-            >
-              <Sparkles className="size-3.5 text-indigo-500" />
-              Nạp chuẩn B2 (10đ)
-            </button>
-            <button
-              type="button"
-              onClick={handleAddRow}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#002b6b] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1a428a]"
-            >
-              <Plus className="size-3.5" />
-              Thêm quy tắc
-            </button>
+            {showAddLevelInput ? (
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={newLevelKey}
+                  onChange={(e) => setNewLevelKey(e.target.value)}
+                  className="h-8 rounded-lg border border-[#c4c6d2] bg-white px-2 text-xs outline-none focus:border-[#002b6b]"
+                >
+                  <option value="">Chọn bậc...</option>
+                  {addableLevels.map((lv) => (
+                    <option key={lv} value={lv}>{lv}</option>
+                  ))}
+                  <option value="__custom">Tự nhập bậc khác...</option>
+                </select>
+                {newLevelKey === '__custom' && (
+                  <input
+                    type="text"
+                    placeholder="VD: A2 (Bậc 2)"
+                    onChange={(e) => setNewLevelKey(e.target.value)}
+                    className="h-8 w-32 rounded-lg border border-[#c4c6d2] bg-white px-2 text-xs outline-none focus:border-[#002b6b]"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={handleAddLevel}
+                  disabled={!newLevelKey.trim() || newLevelKey === '__custom'}
+                  className="h-8 rounded-lg bg-[#002b6b] px-3 text-xs font-semibold text-white hover:bg-[#1a428a] disabled:bg-[#94a3b8]"
+                >
+                  Thêm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowAddLevelInput(false); setNewLevelKey(''); }}
+                  className="h-8 rounded-lg px-2 text-xs text-[#64748b] hover:bg-[#f1f5f9]"
+                >
+                  Hủy
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowAddLevelInput(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#002b6b] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1a428a]"
+              >
+                <Plus className="size-3.5" />
+                Thêm bậc
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Rules Table / Card list */}
-        {rows.length === 0 ? (
+        {/* Level Groups */}
+        {levelGroups.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#cbd5e1] bg-white px-4 py-10 text-center">
             <Globe className="mb-2 size-10 animate-pulse text-[#94a3b8]" />
             <p className="text-sm font-semibold text-[#64748b]">
-              Chưa có quy tắc chứng chỉ nào được cấu hình
+              Chưa có bậc quy đổi nào được cấu hình
             </p>
-            <p className="mt-1 mb-4 text-xs text-[#94a3b8]">
-              Vui lòng nạp nhanh bộ mẫu tiêu chuẩn hoặc tự tạo quy tắc quy đổi mới.
+            <p className="mt-1 mb-4 max-w-md text-xs text-[#94a3b8]">
+              Nạp nhanh bộ chuẩn B1 – C1 với tất cả chứng chỉ tương đương, hoặc thêm từng bậc thủ công.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <button
@@ -1157,208 +1371,38 @@ export function ForeignLanguageConfiguration({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#002b6b]/30 bg-[#edf3ff] px-3.5 py-2 text-xs font-bold text-[#002b6b] shadow-xs transition-colors hover:bg-[#002b6b] hover:text-white"
               >
                 <Calculator className="size-3.5" />
-                Máy tính quy đổi điểm
+                Máy tính quy đổi
               </button>
               <button
                 type="button"
-                onClick={handleApplyPresetGroup}
+                onClick={handleApplyB1ToC1Preset}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#334155] shadow-xs transition-colors hover:bg-[#f1f5f9]"
               >
                 <Sparkles className="size-3.5 text-amber-500" />
-                Nạp chuẩn B1 (10đ)
-              </button>
-              <button
-                type="button"
-                onClick={handleApplyB2PresetGroup}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#334155] shadow-xs transition-colors hover:bg-[#f1f5f9]"
-              >
-                <Sparkles className="size-3.5 text-indigo-500" />
-                Nạp chuẩn B2 (10đ)
-              </button>
-              <button
-                type="button"
-                onClick={handleAddRow}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#002b6b] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1a428a]"
-              >
-                <Plus className="size-3.5" />
-                Thêm quy tắc mới
+                Nạp bộ B1 – C1 chuẩn
               </button>
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
-            {rows.map((row, index) => {
-              const certOpt = allCertificateOptions.find((c) => c.id === row.certTypeId);
-              const presets = certOpt?.presetLevels || [];
-
-              return (
-                <div
-                  key={row.id}
-                  className="rounded-xl border border-[#cbd5e1] bg-white p-4 shadow-sm transition-all hover:border-[#94a3b8] hover:shadow-md"
-                >
-                  <div className="mb-4 flex items-center justify-between border-b border-[#f1f5f9] pb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="flex size-6 items-center justify-center rounded-full bg-[#002b6b] text-[11px] font-bold text-white shadow-sm">
-                        {index + 1}
-                      </span>
-                      <span className="text-xs font-bold tracking-wider text-[#1e293b] uppercase">
-                        Quy tắc {index + 1}
-                      </span>
-                      {row.levelBadge ? (
-                        <span className="rounded border border-[#bfdbfe] bg-[#eff6ff] px-2 py-0.5 text-[10px] font-semibold text-[#1d4ed8]">
-                          Mức đạt: {row.levelBadge}
-                        </span>
-                      ) : null}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveRow(row.id)}
-                      className="rounded-lg p-1.5 text-[#dc2626] transition-colors hover:bg-red-50 hover:text-[#b91c1c]"
-                      title="Xóa quy tắc này"
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
-                  </div>
-
-                  <div className="grid gap-5 md:grid-cols-12">
-                    {/* Certificate Dropdown */}
-                    <div className="space-y-2 md:col-span-4">
-                      <label className="block text-[11px] font-bold tracking-wider text-[#475569] uppercase">
-                        Loại chứng chỉ
-                      </label>
-                      <div className="relative">
-                        <select
-                          value={row.certTypeId}
-                          onChange={(e) => handleRowChange(row.id, { certTypeId: e.target.value })}
-                          className={`${fieldClass} appearance-none pr-8 font-medium text-[#0f172a]`}
-                        >
-                          {allCertificateOptions.map((opt) => (
-                            <option key={opt.id} value={opt.id}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-[#64748b]">
-                          <ChevronDown className="size-4" />
-                        </div>
-                      </div>
-                      {row.certTypeId === 'CUSTOM' ? (
-                        <div className="animate-in fade-in mt-2 duration-100">
-                          <input
-                            type="text"
-                            value={row.customCertName || ''}
-                            onChange={(e) =>
-                              handleRowChange(row.id, { customCertName: e.target.value })
-                            }
-                            placeholder="Nhập tên chứng chỉ (VD: Aptis, JLPT, HSK...)"
-                            className={fieldClass}
-                          />
-                        </div>
-                      ) : certOpt ? (
-                        <p className="text-[11px] leading-relaxed text-[#64748b] italic">
-                          {certOpt.description}
-                        </p>
-                      ) : null}
-                    </div>
-
-                    {/* Minimum Score Required with Grid Presets */}
-                    <div className="space-y-2 md:col-span-5">
-                      <label className="block text-[11px] font-bold tracking-wider text-[#475569] uppercase">
-                        Yêu cầu điểm tối thiểu / Mức đạt
-                      </label>
-                      <LanguageMinimumScoreField
-                        ariaLabel={`Yêu cầu tối thiểu Quy tắc ${index + 1}`}
-                        certTypeId={row.certTypeId}
-                        value={row.minScoreText}
-                        onChange={(minScoreText) =>
-                          handleRowChange(row.id, { minScoreText, levelBadge: '' })
-                        }
-                      />
-
-                      {/* Clean 2x2 Grid suggestion pills to solve messiness */}
-                      {presets.length > 0 ? (
-                        <div className="space-y-1.5 pt-1">
-                          <span className="block text-[10px] font-bold tracking-wider text-[#94a3b8] uppercase">
-                            Chọn nhanh mốc gợi ý chuẩn:
-                          </span>
-                          <div className="grid grid-cols-3 gap-1.5">
-                            {presets.map((preset) => {
-                              const isSelected =
-                                row.minScoreText === preset.minScoreText &&
-                                row.levelBadge === preset.level;
-                              return (
-                                <button
-                                  key={preset.level}
-                                  type="button"
-                                  onClick={() =>
-                                    handleRowChange(row.id, {
-                                      minScoreText: preset.minScoreText,
-                                      levelBadge: preset.level,
-                                      convertedScore: preset.defaultScore,
-                                    })
-                                  }
-                                  className={`flex flex-col items-start rounded-lg border p-2 text-left transition-all ${
-                                    isSelected
-                                      ? 'border-[#2563eb] bg-[#eff6ff] text-[#1e40af] ring-1 ring-[#2563eb]'
-                                      : 'border-[#cbd5e1] bg-[#f8fafc] text-[#334155] hover:border-[#94a3b8] hover:bg-[#f1f5f9]'
-                                  }`}
-                                >
-                                  <span className="text-[10px] font-bold text-[#002b6b]">
-                                    {preset.level}
-                                  </span>
-                                  <span
-                                    className="mt-0.5 w-full truncate text-[11px] leading-4 font-medium text-[#475569]"
-                                    title={preset.minScoreText}
-                                  >
-                                    {preset.minScoreText}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-
-                    {/* Converted Score */}
-                    <div className="space-y-2 md:col-span-3">
-                      <label className="block text-[11px] font-bold tracking-wider text-[#475569] uppercase">
-                        Điểm quy đổi
-                      </label>
-                      <NumberInput
-                        value={row.convertedScore}
-                        onChange={(score) => handleRowChange(row.id, { convertedScore: score })}
-                        placeholder="Điểm (VD: 10)"
-                      />
-                      {/* {Number.isFinite(row.convertedScore) ? (
-                        <div className="rounded-lg bg-[#f0f9ff] border border-[#e0f2fe] p-2 text-center mt-2">
-                          <span className="block text-[10px] font-medium text-[#0369a1] uppercase tracking-wider">Sau trọng số</span>
-                          <strong className="text-sm font-black text-[#0369a1] block mt-0.5">
-                            {(row.convertedScore * weight).toFixed(2)}đ
-                          </strong>
-                        </div>
-                      ) : null} */}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-
-            {/* Add row button at the bottom of the list */}
-            <div className="flex items-center justify-between border-t border-[#e2e8f0] pt-3">
-              <button
-                type="button"
-                onClick={handleAddRow}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#002b6b] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1a428a]"
-              >
-                <Plus className="size-4" />
-                Thêm loại chứng chỉ quy đổi
-              </button>
-            </div>
+          <div className="space-y-3">
+            {levelGroups.map((group) => (
+              <LevelGroupCard
+                key={group.levelKey}
+                group={group}
+                allCertificateOptions={allCertificateOptions}
+                onScoreChange={(score) => handleLevelScoreChange(group.levelKey, score)}
+                onToggleExpand={() => handleToggleExpand(group.levelKey)}
+                onRemoveLevel={() => handleRemoveLevel(group.levelKey)}
+                onRemoveCert={(certId) => handleRemoveCertFromLevel(certId)}
+                onAddCert={(certTypeId) => handleAddCertToLevel(group.levelKey, certTypeId)}
+                onCertChange={handleCertChange}
+              />
+            ))}
           </div>
         )}
       </div>
 
+      {/* Bonus Section */}
       <div className="mt-5 rounded-xl border border-[#c7d2fe] bg-[#f8faff] p-4 sm:p-5">
         <div className="flex flex-col gap-3 border-b border-[#dbe4ff] pb-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -1523,7 +1567,7 @@ export function ForeignLanguageConfiguration({
           >
             <h4 className="flex items-center gap-2 text-sm font-semibold text-[#002b6b]">
               <CheckCircle2 className="size-4 text-[#002b6b]" />
-              Tóm tắt quy tắc đã cấu hình ({rows.length} loại chứng chỉ / mức điểm)
+              Tóm tắt cấu hình ({levelGroups.length} bậc · {rows.length} quy tắc)
             </h4>
 
             <p className="mt-2 text-xs text-[#334155]">
@@ -1532,37 +1576,34 @@ export function ForeignLanguageConfiguration({
               <strong className="text-[#002b6b]">{highestBaseScore + highestBonusScore}đ</strong>.
             </p>
 
-            {rows.length > 0 ? (
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {rows.map((row, idx) => {
-                  const certOpt = allCertificateOptions.find((c) => c.id === row.certTypeId);
-                  const certName =
-                    row.certTypeId === 'CUSTOM'
-                      ? row.customCertName || 'Chứng chỉ tự nhập'
-                      : certOpt?.label || 'Chứng chỉ';
-                  const scoreFinal = Number.isFinite(row.convertedScore)
-                    ? row.convertedScore * weight
-                    : 0;
+            {levelGroups.length > 0 ? (
+              <div className="mt-3 space-y-2">
+                {levelGroups.map((group) => {
+                  const certCount = group.certificates.length;
+                  const certNames = group.certificates
+                    .map((c) => {
+                      const opt = allCertificateOptions.find((o) => o.id === c.certTypeId);
+                      return c.certTypeId === 'CUSTOM'
+                        ? c.customCertName || 'Tùy chỉnh'
+                        : opt?.label || c.certTypeId;
+                    })
+                    .join(', ');
 
                   return (
                     <div
-                      key={idx}
-                      className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs shadow-sm"
+                      key={group.levelKey}
+                      className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs shadow-sm"
                     >
-                      <div className="flex flex-col">
-                        <span className="font-semibold text-[#1e293b]">
-                          {certName} {row.levelBadge ? `[${row.levelBadge}]` : ''}
-                        </span>
-                        <span className="text-[11px] text-[#64748b]">
-                          Yêu cầu: {row.minScoreText || 'Không quy định'}
+                      <div className="flex-1 min-w-0">
+                        <span className="font-bold text-[#002b6b]">{group.levelKey}</span>
+                        <span className="ml-2 text-[#64748b]">
+                          ({certCount} chứng chỉ: {certNames})
                         </span>
                       </div>
-                      <div className="text-right">
-                        <span className="block font-bold text-[#002b6b]">
-                          {row.convertedScore}đ
-                        </span>
-                        <span className="text-[10px] text-[#64748b]">
-                          (×{weight} = {scoreFinal}đ)
+                      <div className="text-right shrink-0 ml-3">
+                        <span className="font-bold text-[#002b6b]">{group.convertedScore}đ</span>
+                        <span className="ml-1 text-[10px] text-[#64748b]">
+                          (×{weight} = {(group.convertedScore * weight).toFixed(1)}đ)
                         </span>
                       </div>
                     </div>
@@ -1571,8 +1612,7 @@ export function ForeignLanguageConfiguration({
               </div>
             ) : (
               <p className="mt-2 text-xs text-[#64748b]">
-                Chưa có quy tắc nào được cấu hình. Vui lòng bấm &quot;Thêm loại chứng chỉ quy
-                đổi&quot;.
+                Chưa có bậc nào được cấu hình. Vui lòng bấm &quot;Nạp bộ B1 – C1 chuẩn&quot;.
               </p>
             )}
 

@@ -206,107 +206,6 @@ export class LanguageNormalizationService implements OnModuleInit {
         schemeTORFL,
       ]);
     }
-
-    const existingRuleCount = await this.ruleModel.countDocuments().exec();
-    if (existingRuleCount === 0) {
-      const sIELTS = await this.schemeModel.findOne({ code: 'IELTS_OVERALL' }).exec();
-      const sTOEIC = await this.schemeModel.findOne({ code: 'TOEIC_TOTAL' }).exec();
-      const sHSK = await this.schemeModel.findOne({ code: 'HSK_LEVEL' }).exec();
-      const sTOPIK = await this.schemeModel.findOne({ code: 'TOPIK_LEVEL' }).exec();
-      const sJLPT = await this.schemeModel.findOne({ code: 'JLPT_LEVEL' }).exec();
-
-      const rules = [
-        // IELTS -> CEFR
-        {
-          _id: uuidv7(),
-          schemeId: sIELTS?._id || '',
-          schemeCode: 'IELTS_OVERALL',
-          ruleSetCode: 'CEFR_STANDARDS_2026',
-          version: 1,
-          targetFramework: 'CEFR',
-          status: 'ACTIVE' as const,
-          rules: [
-            { id: uuidv7(), targetLevel: 'A1', rank: 1, matchType: 'NUMERIC_RANGE' as const, minScore: 2.5, maxScore: 3.0, description: 'Sơ cấp A1' },
-            { id: uuidv7(), targetLevel: 'A2', rank: 2, matchType: 'NUMERIC_RANGE' as const, minScore: 3.5, maxScore: 4.0, description: 'Sơ cấp A2' },
-            { id: uuidv7(), targetLevel: 'B1', rank: 3, matchType: 'NUMERIC_RANGE' as const, minScore: 4.5, maxScore: 5.0, description: 'Trung cấp B1 (Chuẩn đầu vào KSTN)' },
-            { id: uuidv7(), targetLevel: 'B2', rank: 4, matchType: 'NUMERIC_RANGE' as const, minScore: 5.5, maxScore: 6.5, description: 'Trung cao cấp B2' },
-            { id: uuidv7(), targetLevel: 'C1', rank: 5, matchType: 'NUMERIC_RANGE' as const, minScore: 7.0, maxScore: 8.0, description: 'Cao cấp C1' },
-            { id: uuidv7(), targetLevel: 'C2', rank: 6, matchType: 'NUMERIC_RANGE' as const, minScore: 8.5, maxScore: 9.0, description: 'Thành thạo C2' },
-          ],
-        },
-        // TOEIC -> CEFR
-        {
-          _id: uuidv7(),
-          schemeId: sTOEIC?._id || '',
-          schemeCode: 'TOEIC_TOTAL',
-          ruleSetCode: 'CEFR_STANDARDS_2026',
-          version: 1,
-          targetFramework: 'CEFR',
-          status: 'ACTIVE' as const,
-          rules: [
-            { id: uuidv7(), targetLevel: 'A1', rank: 1, matchType: 'NUMERIC_RANGE' as const, minScore: 120, maxScore: 220 },
-            { id: uuidv7(), targetLevel: 'A2', rank: 2, matchType: 'NUMERIC_RANGE' as const, minScore: 225, maxScore: 545 },
-            { id: uuidv7(), targetLevel: 'B1', rank: 3, matchType: 'NUMERIC_RANGE' as const, minScore: 550, maxScore: 780 },
-            { id: uuidv7(), targetLevel: 'B2', rank: 4, matchType: 'NUMERIC_RANGE' as const, minScore: 785, maxScore: 940 },
-            { id: uuidv7(), targetLevel: 'C1', rank: 5, matchType: 'NUMERIC_RANGE' as const, minScore: 945, maxScore: 985 },
-            { id: uuidv7(), targetLevel: 'C2', rank: 6, matchType: 'NUMERIC_RANGE' as const, minScore: 990, maxScore: 990 },
-          ],
-        },
-        // HSK -> CEFR
-        {
-          _id: uuidv7(),
-          schemeId: sHSK?._id || '',
-          schemeCode: 'HSK_LEVEL',
-          ruleSetCode: 'CEFR_STANDARDS_2026',
-          version: 1,
-          targetFramework: 'CEFR',
-          status: 'ACTIVE' as const,
-          rules: [
-            { id: uuidv7(), targetLevel: 'A1', rank: 1, matchType: 'LEVEL' as const, matchLevel: 'HSK 1' },
-            { id: uuidv7(), targetLevel: 'A2', rank: 2, matchType: 'LEVEL' as const, matchLevel: 'HSK 2' },
-            { id: uuidv7(), targetLevel: 'B1', rank: 3, matchType: 'LEVEL' as const, matchLevel: 'HSK 3' },
-            { id: uuidv7(), targetLevel: 'B2', rank: 4, matchType: 'LEVEL' as const, matchLevel: 'HSK 4' },
-            { id: uuidv7(), targetLevel: 'C1', rank: 5, matchType: 'LEVEL' as const, matchLevel: 'HSK 5' },
-            { id: uuidv7(), targetLevel: 'C2', rank: 6, matchType: 'LEVEL' as const, matchLevel: 'HSK 6' },
-          ],
-        },
-        // TOPIK -> CEFR
-        {
-          _id: uuidv7(),
-          schemeId: sTOPIK?._id || '',
-          schemeCode: 'TOPIK_LEVEL',
-          ruleSetCode: 'CEFR_STANDARDS_2026',
-          version: 1,
-          targetFramework: 'CEFR',
-          status: 'ACTIVE' as const,
-          rules: [
-            { id: uuidv7(), targetLevel: 'A1', rank: 1, matchType: 'LEVEL' as const, matchLevel: 'TOPIK 1' },
-            { id: uuidv7(), targetLevel: 'A2', rank: 2, matchType: 'LEVEL' as const, matchLevel: 'TOPIK 2' },
-            { id: uuidv7(), targetLevel: 'B1', rank: 3, matchType: 'LEVEL' as const, matchLevel: 'TOPIK 3' },
-            { id: uuidv7(), targetLevel: 'B2', rank: 4, matchType: 'LEVEL' as const, matchLevel: 'TOPIK 4' },
-            { id: uuidv7(), targetLevel: 'C1', rank: 5, matchType: 'LEVEL' as const, matchLevel: 'TOPIK 5' },
-            { id: uuidv7(), targetLevel: 'C2', rank: 6, matchType: 'LEVEL' as const, matchLevel: 'TOPIK 6' },
-          ],
-        },
-        // JLPT -> CEFR
-        {
-          _id: uuidv7(),
-          schemeId: sJLPT?._id || '',
-          schemeCode: 'JLPT_LEVEL',
-          ruleSetCode: 'CEFR_STANDARDS_2026',
-          version: 1,
-          targetFramework: 'CEFR',
-          status: 'ACTIVE' as const,
-          rules: [
-            { id: uuidv7(), targetLevel: 'A1', rank: 1, matchType: 'LEVEL' as const, matchLevel: 'N5' },
-            { id: uuidv7(), targetLevel: 'A2', rank: 2, matchType: 'LEVEL' as const, matchLevel: 'N4' },
-            { id: uuidv7(), targetLevel: 'B1', rank: 3, matchType: 'LEVEL' as const, matchLevel: 'N3' },
-            { id: uuidv7(), targetLevel: 'B2', rank: 4, matchType: 'LEVEL' as const, matchLevel: 'N2' },
-            { id: uuidv7(), targetLevel: 'C1', rank: 5, matchType: 'LEVEL' as const, matchLevel: 'N1' },
-          ],
-        },
-      ];
-    }
   }
 
   // --- QUERY METHODS ---
@@ -476,8 +375,20 @@ export class LanguageNormalizationService implements OnModuleInit {
     const numVal = typeof value === 'number' ? value : Number(value);
     const strVal = String(value).trim().toLowerCase();
 
+    const CEFR_DEFAULT_RANKS: Record<string, number> = {
+      A1: 1,
+      A2: 2,
+      B1: 3,
+      B2: 4,
+      C1: 5,
+      C2: 6,
+    };
+
     for (const item of activeRuleDoc.rules) {
-      const rank = item.rank || 0;
+      const rank =
+        item.rank && item.rank > 0
+          ? item.rank
+          : (CEFR_DEFAULT_RANKS[String(item.targetLevel).trim().toUpperCase()] ?? 0);
 
       // 1. NUMERIC RANGE MATCHING with inclusive boundaries
       const isNumeric =
@@ -753,6 +664,10 @@ export class LanguageNormalizationService implements OnModuleInit {
     if (data.issuer !== undefined) item.issuer = data.issuer.trim();
     if (data.description !== undefined) item.description = data.description.trim();
     if (data.isActive !== undefined) item.isActive = data.isActive;
+    if (!item.languageId && item.languageCode) {
+      const lang = await this.languageModel.findOne({ code: item.languageCode }).exec();
+      item.languageId = lang?._id || '';
+    }
     return item.save();
   }
 
@@ -823,6 +738,10 @@ export class LanguageNormalizationService implements OnModuleInit {
     if (data.allowedLevels !== undefined) item.allowedLevels = data.allowedLevels;
     if (data.description !== undefined) item.description = data.description.trim();
     if (data.isActive !== undefined) item.isActive = data.isActive;
+    if (!item.certificateId && item.certificateCode) {
+      const cert = await this.certificateModel.findOne({ code: item.certificateCode }).exec();
+      item.certificateId = cert?._id || '';
+    }
     return item.save();
   }
 

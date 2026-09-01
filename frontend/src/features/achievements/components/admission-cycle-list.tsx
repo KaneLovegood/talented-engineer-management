@@ -53,7 +53,22 @@ export function AdmissionCycleList({
     return <ApplicationSkeleton />;
   }
 
-  // 1. Khi không có đợt xét tuyển nào
+  // 1. Khi đang chọn xem chi tiết / nộp hồ sơ đợt xét tuyển -> Hiển thị toàn trang
+  if (selectedCycleId) {
+    return (
+      <StudentApplicationStepper
+        cycleId={selectedCycleId}
+        achievements={achievements}
+        onApplicationChanged={onApplicationChanged}
+        onClose={() => {
+          setSelectedCycleId(null);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+    );
+  }
+
+  // 2. Khi không có đợt xét tuyển nào
   if (cycles.length === 0) {
     return (
       <section
@@ -73,7 +88,7 @@ export function AdmissionCycleList({
     );
   }
 
-  // 2. Khi có danh sách đợt xét tuyển
+  // 3. Khi có danh sách đợt xét tuyển
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -100,12 +115,15 @@ export function AdmissionCycleList({
           return (
             <article
               key={cycle.id}
-              onClick={() => setSelectedCycleId(cycle.id)}
+              onClick={() => {
+                setSelectedCycleId(cycle.id);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               className="group relative cursor-pointer overflow-hidden rounded-2xl border border-[#395ca5]/20 bg-gradient-to-br from-white via-white to-[#f0f4fd] p-5 shadow-[0_2px_12px_rgba(0,43,107,0.04)] transition-all duration-200 hover:border-[#002b6b]/40 hover:shadow-md sm:p-6"
             >
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex min-w-0 flex-1 items-start gap-4">
-                  <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-[#395ca5]/20 bg-[#e9efff] text-[#002b6b] shadow-2xs transition-colors duration-200 group-hover:bg-[#002b6b] group-hover:text-white">
+                  <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-[#395ca5]/20 bg-[#e9efff] text-[#002b6b] shadow-2xs">
                     <GraduationCap className="size-6" />
                   </div>
 
@@ -156,7 +174,7 @@ export function AdmissionCycleList({
                       </span>
                     </div>
 
-                    <h3 className="mt-2 text-lg font-bold text-slate-900 transition-colors group-hover:text-[#002b6b]">
+                    <h3 className="mt-2 text-lg font-bold text-slate-900">
                       {cycle.name}
                     </h3>
 
@@ -195,12 +213,12 @@ export function AdmissionCycleList({
                 <div className="flex shrink-0 items-center justify-end border-t border-slate-100 pt-3 lg:border-t-0 lg:pt-0">
                   <Button
                     type="button"
-                    variant="outline"
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedCycleId(cycle.id);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="h-10 border-[#002b6b]/40 bg-white font-semibold text-[#002b6b] shadow-2xs transition-all group-hover:border-[#002b6b] group-hover:bg-[#002b6b] group-hover:text-white"
+                    className="h-10 cursor-pointer border border-[#002b6b]/40 bg-white font-semibold text-[#002b6b] shadow-2xs transition-all hover:border-[#002b6b] hover:bg-[#002b6b] hover:text-white group-hover:border-[#002b6b] group-hover:bg-[#002b6b] group-hover:text-white"
                   >
                     <Eye className="mr-1.5 size-4" />
                     {isSubmitted
@@ -215,16 +233,6 @@ export function AdmissionCycleList({
           );
         })}
       </div>
-
-      {/* Modal for selected cycle */}
-      {selectedCycleId && (
-        <StudentApplicationStepper
-          cycleId={selectedCycleId}
-          achievements={achievements}
-          onApplicationChanged={onApplicationChanged}
-          onClose={() => setSelectedCycleId(null)}
-        />
-      )}
     </div>
   );
 }

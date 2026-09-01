@@ -24,6 +24,10 @@ import {
   EvaluationCriterionEntity,
 } from '../scoring/schemas/scoring-criteria.schema';
 import {
+  type ScoringRuleDocument,
+  ScoringRuleEntity,
+} from '../scoring/schemas/scoring-rule.schema';
+import {
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../scoring/schemas/scoring-set-version.schema';
@@ -313,6 +317,8 @@ export class AchievementsService implements OnModuleInit {
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     @InjectModel(ScoringRuleSetVersionEntity.name)
     private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
+    @InjectModel(ScoringRuleEntity.name)
+    private readonly scoringRuleModel: Model<ScoringRuleDocument>,
     private readonly attributesValidator: AchievementAttributesValidatorService,
     private readonly editPolicy: AchievementEditPolicyService,
     configService: ConfigService,
@@ -555,7 +561,9 @@ export class AchievementsService implements OnModuleInit {
     dto: SaveApplicationDraftDto,
   ): Promise<StudentApplicationResponse> {
     this.assertStudent(user);
-    const cycle = await this.loadCycleForStudent(user, cycleId);
+    const cycle = await this.loadCycleForStudent(user, cycleId, {
+      checkUniqueActiveProgramApplication: true,
+    });
     const { profile, selections } = await this.validateSelections(user.id, cycle, dto);
     void profile;
     const existing = await this.applicationModel
@@ -612,7 +620,9 @@ export class AchievementsService implements OnModuleInit {
 
   async submitApplication(user: AuthUser, cycleId: string): Promise<StudentApplicationResponse> {
     this.assertStudent(user);
-    const cycle = await this.loadCycleForStudent(user, cycleId);
+    const cycle = await this.loadCycleForStudent(user, cycleId, {
+      checkUniqueActiveProgramApplication: true,
+    });
     const profile = await this.getCycleCriteria(cycle);
     if (!profile) throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
 
@@ -626,8 +636,15 @@ export class AchievementsService implements OnModuleInit {
     if (!application) {
       throw new BadRequestException('Vui lòng lưu hồ sơ nháp trước khi nộp.');
     }
-    if (validateSync(plainToInstance(ApplicationFormDto, application.applicationForm ?? {})).length) {
-      throw new BadRequestException({ code: 'APPLICATION_FORM_REQUIRED' });
+    const formErrors = validateSync(
+      plainToInstance(ApplicationFormDto, application.applicationForm ?? {}),
+    );
+    if (formErrors.length) {
+      throw new BadRequestException({
+        code: 'APPLICATION_FORM_INCOMPLETE',
+        message:
+          'Vui lòng điền đầy đủ tất cả thông tin bắt buộc và xác nhận cam kết trong Đơn xin xét tuyển (PHỤ LỤC 1).',
+      });
     }
     if (application.submissionMethod === 'PAPER' && !cycle.allowPaperSubmission) {
       throw new BadRequestException({ code: 'PAPER_SUBMISSION_NOT_ALLOWED' });
@@ -1585,6 +1602,7 @@ export class AchievementsService implements OnModuleInit {
   async loadCycleForStudent(
     user: AuthUser,
     cycleId: string,
+    options?: { checkUniqueActiveProgramApplication?: boolean },
   ): Promise<EvaluationCycleDocument> {
     const cycle = await this.evaluationCycleModel.findById(cycleId).exec();
     if (!cycle) {
@@ -1598,21 +1616,27 @@ export class AchievementsService implements OnModuleInit {
         message: 'Bạn không thuộc ngành/chương trình của đợt xét tuyển này.',
       });
     }
-    const existing = await this.applicationModel
-      .findOne({
-        evaluationCycleId: { $ne: cycleId },
-        status: { $nin: ['CANCELLED', 'REJECTED'] },
-        studentId: user.id,
-      })
-      .lean()
-      .exec();
-    if (existing) {
-      const existingCycle = await this.evaluationCycleModel
-        .findById(existing.evaluationCycleId)
+    if (options?.checkUniqueActiveProgramApplication) {
+      const otherApplications = await this.applicationModel
+        .find({
+          evaluationCycleId: { $ne: cycleId },
+          status: { $in: ['SUBMITTED', 'UNDER_REVIEW', 'RESUBMITTED', 'APPROVED', 'SCORED', 'PUBLISHED'] },
+          studentId: user.id,
+        })
         .lean()
         .exec();
-      if (existingCycle?.programId === cycle.programId) {
-        throw new ConflictException({ code: 'APPLICATION_ALREADY_EXISTS_IN_PROGRAM' });
+
+      for (const existing of otherApplications) {
+        const existingCycle = await this.evaluationCycleModel
+          .findById(existing.evaluationCycleId)
+          .lean()
+          .exec();
+        if (existingCycle?.programId === cycle.programId && existingCycle?.status === 'OPEN') {
+          throw new ConflictException({
+            code: 'APPLICATION_ALREADY_EXISTS_IN_PROGRAM',
+            message: `Bạn đã nộp một hồ sơ xét tuyển trong chương trình này ở đợt "${existingCycle.name}".`,
+          });
+        }
       }
     }
     return cycle;
@@ -1898,15 +1922,26 @@ export class AchievementsService implements OnModuleInit {
         versionCode: versionCode,
         title: ruleSetName,
       },
-      criteria: profile.map((item: Record<string, any>) => ({
-        code: item.code,
-        name: item.name,
-        condition: item.description,
-        evidence: '',
-        isMandatory: item.isMandatory,
-        requiresStudentSelection: true,
-        pointsDescription: String(item.maxScore),
-      })),
+      criteria: profile.map((item: Record<string, any>) => {
+        let conditionText = item.description || '';
+        if (item.gpaConfig) {
+          conditionText = `GPA tích lũy tối thiểu: ≥ ${item.gpaConfig.minimumGpa ?? 3.2} (thang điểm ${item.gpaConfig.scale ?? 4}).`;
+        } else if (item.creditConfig) {
+          conditionText = `Số tín chỉ tích lũy tối thiểu: ≥ ${item.creditConfig.minimumPassedCredits ?? 30} tín chỉ. ${item.creditConfig.allowFailedCredits ? '' : 'Không nợ tín chỉ / Không có tín chỉ không đạt.'}`;
+        } else if (item.professionalTrainingConfig) {
+          conditionText = `Thời lượng tối thiểu: ≥ ${item.professionalTrainingConfig.minimumDurationHours ?? 30} giờ bồi dưỡng chuyên môn.`;
+        }
+
+        return {
+          code: item.code,
+          name: item.name,
+          condition: conditionText,
+          evidence: item.evidence || '',
+          isMandatory: item.isMandatory,
+          requiresStudentSelection: true,
+          pointsDescription: String(item.maxScore),
+        };
+      }),
     };
   }
 
@@ -2144,7 +2179,11 @@ export class AchievementsService implements OnModuleInit {
       filter.evaluationCycleId = query.cycleId;
     }
     if (query.status) {
-      filter.status = query.status;
+      if (query.status === 'PENDING' || query.status === 'SUBMITTED') {
+        filter.status = { $in: ['SUBMITTED', 'PENDING'] };
+      } else {
+        filter.status = query.status;
+      }
     } else {
       filter.status = { $ne: 'DRAFT' };
     }
@@ -2262,12 +2301,42 @@ export class AchievementsService implements OnModuleInit {
     const achievements = await this.applicationAchievementModel.find({ applicationId: id }).exec();
     const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
     let criteria: any[] = [];
+    const rulesByCriterion = new Map<string, any[]>();
     if (cycle?.scoringRuleSetVersionId) {
       criteria = await this.criterionModel
         .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
         .sort({ code: 1 })
         .lean()
         .exec();
+
+      const critIds = criteria.map((c) => c._id);
+      if (critIds.length > 0) {
+        const rules = await this.scoringRuleModel
+          .find({ evaluationCriterionId: { $in: critIds } })
+          .lean()
+          .exec();
+        for (const r of rules) {
+          const arr = rulesByCriterion.get(r.evaluationCriterionId) || [];
+          arr.push({
+            id: r._id,
+            ruleType: r.ruleType,
+            metricCode: r.metricCode,
+            categoryValue: r.categoryValue,
+            minValue:
+              r.minValue !== null && r.minValue !== undefined
+                ? Number(r.minValue.toString())
+                : null,
+            minInclusive: r.minInclusive,
+            maxValue:
+              r.maxValue !== null && r.maxValue !== undefined
+                ? Number(r.maxValue.toString())
+                : null,
+            maxInclusive: r.maxInclusive,
+            convertedScore: Number(r.convertedScore?.toString?.() ?? r.convertedScore ?? 0),
+          });
+          rulesByCriterion.set(r.evaluationCriterionId, arr);
+        }
+      }
     }
     const allTypes = await this.achievementTypeModel.find().lean().exec();
     const typeMap = new Map(allTypes.map((t) => [t._id.toString(), t]));
@@ -2297,6 +2366,7 @@ export class AchievementsService implements OnModuleInit {
         gpaConfig: c.gpaConfig,
         creditConfig: c.creditConfig,
         professionalTrainingConfig: c.professionalTrainingConfig,
+        rules: rulesByCriterion.get(c._id) ?? [],
       })),
       achievements: achievements.map((ach) => {
         const snap = (ach.achievementSnapshot || {}) as any;

@@ -5,6 +5,7 @@ import { v7 as uuidv7 } from 'uuid';
 export const APPLICATION_STATUSES = [
   'DRAFT',
   'SUBMITTED',
+  'PENDING',
   'UNDER_REVIEW',
   'NEEDS_SUPPLEMENT',
   'RESUBMITTED',

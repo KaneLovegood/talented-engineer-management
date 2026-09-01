@@ -20,6 +20,7 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 
 import { Button } from '@/components/ui/button';
+import { DateInput } from '@/components/ui/date-input';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import {
@@ -820,13 +821,12 @@ function ReviewItem({
               onEdit={onEdit}
             >
               {(controlId, disabled) => (
-                <Input
+                <DateInput
                   id={controlId}
                   disabled={disabled}
-                  type="date"
                   value={draft.issuedDate}
-                  onChange={(event) => onChange({ ...draft, issuedDate: event.target.value })}
-                  error={errors.issuedDate}
+                  onChange={(val) => onChange({ ...draft, issuedDate: val })}
+                  error={Boolean(errors.issuedDate)}
                 />
               )}
             </EditableReviewField>
