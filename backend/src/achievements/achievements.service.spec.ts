@@ -48,6 +48,7 @@ describe('AchievementsService Logic', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
       configService as never,
       authUserModel as never,
       {} as never,

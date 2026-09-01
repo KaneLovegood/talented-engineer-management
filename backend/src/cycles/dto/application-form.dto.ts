@@ -19,9 +19,10 @@ export class ApplicationFormDto {
   @IsDateString()
   dateOfBirth!: string;
 
+  @IsOptional()
   @IsString()
-  @Length(2, 120)
-  placeOfBirth!: string;
+  @MaxLength(120)
+  placeOfBirth?: string;
 
   @IsString()
   @Length(3, 30)
@@ -48,22 +49,25 @@ export class ApplicationFormDto {
   @Length(2, 150)
   facultyName!: string;
 
+  @IsOptional()
   @IsString()
   @Matches(/^[0-9+\s.-]{8,20}$/)
-  phone!: string;
+  phone?: string;
 
+  @IsOptional()
   @IsString()
   @MaxLength(500)
-  academicResult!: string;
+  academicResult?: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(300)
   languageCertificate?: string;
 
+  @IsOptional()
   @IsString()
   @MaxLength(300)
-  conductResult!: string;
+  conductResult?: string;
 
   @IsOptional()
   @IsString()

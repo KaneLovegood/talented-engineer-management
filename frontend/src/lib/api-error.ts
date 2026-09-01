@@ -21,6 +21,8 @@ export interface ApiErrorMessageOptions {
 
 const ERROR_MESSAGES: Record<string, string> = {
   ACHIEVEMENT_LOCKED: 'Thành tích đang được sử dụng trong hồ sơ nên không thể thay đổi.',
+  APPLICATION_ALREADY_EXISTS_IN_PROGRAM:
+    'Bạn đã nộp một hồ sơ xét tuyển trong chương trình này ở một đợt đang mở.',
   APPLICATION_ALREADY_SUBMITTED: 'Hồ sơ đã được nộp và không thể chỉnh sửa.',
   AUTH_INVALID_CREDENTIALS: 'Thông tin đăng nhập không chính xác.',
   AUTH_SESSION_EXPIRED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',

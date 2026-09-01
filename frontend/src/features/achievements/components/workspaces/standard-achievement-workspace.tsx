@@ -3,12 +3,16 @@
 import {
   AlertCircle,
   Edit2,
+  GripVertical,
   Plus,
+  RotateCcw,
+  Save,
   Send,
   Sliders,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
@@ -45,6 +49,31 @@ export function StandardAchievementWorkspace({
 }: StandardAchievementWorkspaceProps) {
   const [showFieldDialog, setShowFieldDialog] = useState(false);
   const [showPublishConfirm, setShowPublishConfirm] = useState(false);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  // Local draft state for instant UI reordering without DB delay
+  const [localFields, setLocalFields] = useState<AchievementAttributeField[]>(
+    selectedType.attributesSchema || [],
+  );
+
+  useEffect(() => {
+    setLocalFields(selectedType.attributesSchema || []);
+  }, [selectedType.id, selectedType.attributesSchema]);
+
+  const isDirty = useMemo(() => {
+    const serverFields = selectedType.attributesSchema || [];
+    if (localFields.length !== serverFields.length) return true;
+    return JSON.stringify(localFields) !== JSON.stringify(serverFields);
+  }, [localFields, selectedType.attributesSchema]);
+
+  const handleSaveChanges = () => {
+    onUpdateType({ attributesSchema: localFields });
+  };
+
+  const handleDiscardChanges = () => {
+    setLocalFields(selectedType.attributesSchema || []);
+  };
 
   // Field form states
   const [editingFieldIndex, setEditingFieldIndex] = useState<number | null>(null);
@@ -116,8 +145,9 @@ export function StandardAchievementWorkspace({
       }
     }
 
+    const normalizedKey = fieldKey.trim().toUpperCase();
     const newField: AchievementAttributeField = {
-      key: fieldKey.trim(),
+      key: normalizedKey,
       label: fieldLabel.trim(),
       type: fieldType,
       required: fieldRequired,
@@ -126,29 +156,29 @@ export function StandardAchievementWorkspace({
       validation,
     };
 
-    const currentSchema = [...(selectedType.attributesSchema || [])];
+    const currentSchema = [...localFields];
     if (editingFieldIndex !== null) {
       currentSchema[editingFieldIndex] = newField;
     } else {
-      if (currentSchema.some((f) => f.key === newField.key)) {
+      if (currentSchema.some((f) => f.key.toUpperCase() === normalizedKey)) {
         notification.error('Trường với khóa key này đã tồn tại.');
         return;
       }
       currentSchema.push(newField);
     }
 
-    onUpdateType({ attributesSchema: currentSchema });
+    setLocalFields(currentSchema);
     setShowFieldDialog(false);
     resetFieldForm();
   };
 
   const handleDeleteField = (index: number) => {
-    const currentSchema = (selectedType.attributesSchema || []).filter((_, i) => i !== index);
-    onUpdateType({ attributesSchema: currentSchema });
+    const currentSchema = localFields.filter((_, i) => i !== index);
+    setLocalFields(currentSchema);
   };
 
   const handleEditField = (index: number) => {
-    const field = selectedType.attributesSchema[index]!;
+    const field = localFields[index]!;
     setEditingFieldIndex(index);
     setFieldKey(field.key);
     setFieldLabel(field.label);
@@ -166,6 +196,47 @@ export function StandardAchievementWorkspace({
     setValMaxLength(v?.maxLength !== undefined ? String(v.maxLength) : '');
 
     setShowFieldDialog(true);
+  };
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    if (!canManage) return;
+    setDraggedIndex(index);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(index));
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    if (!canManage || draggedIndex === null) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent, targetIndex: number) => {
+    if (!canManage || draggedIndex === null) return;
+    e.preventDefault();
+    if (draggedIndex === targetIndex) {
+      setDraggedIndex(null);
+      setDragOverIndex(null);
+      return;
+    }
+
+    const currentSchema = [...localFields];
+    const [movedItem] = currentSchema.splice(draggedIndex, 1);
+    if (movedItem) {
+      currentSchema.splice(targetIndex, 0, movedItem);
+      setLocalFields(currentSchema);
+    }
+
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null);
+    setDragOverIndex(null);
   };
 
   const resetFieldForm = () => {
@@ -220,9 +291,20 @@ export function StandardAchievementWorkspace({
               </Button>
 
               <Button
-                disabled={isBusy || !hasUnpublishedChanges}
+                disabled={isBusy || !hasUnpublishedChanges || isDirty}
                 onClick={() => setShowPublishConfirm(true)}
-                className="bg-[#0b6b3e] text-white hover:bg-[#07522f] h-9 text-xs"
+                className={`h-9 text-xs transition ${
+                  !hasUnpublishedChanges || isDirty
+                    ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                    : 'bg-[#0b6b3e] text-white hover:bg-[#07522f]'
+                }`}
+                title={
+                  isDirty
+                    ? 'Vui lòng lưu thay đổi trước khi công bố'
+                    : !hasUnpublishedChanges
+                      ? 'Không có thay đổi mới để công bố'
+                      : 'Công bố phiên bản cấu trúc mới'
+                }
               >
                 <Send className="size-3.5 mr-1.5" /> Công bố cấu trúc v{(selectedType.currentSchemaVersion ?? 1) + 1}
               </Button>
@@ -230,11 +312,43 @@ export function StandardAchievementWorkspace({
           )}
         </div>
 
-        {hasUnpublishedChanges && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
-            <AlertCircle className="size-4.5 shrink-0 mt-0.5 text-amber-600" />
+        {/* Saved Draft with Unpublished Changes (only shown when not dirty) */}
+        {hasUnpublishedChanges && !isDirty && (
+          <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/90 p-3.5 text-xs text-emerald-950 shadow-xs animate-in fade-in">
+            <Sparkles className="size-4.5 shrink-0 mt-0.5 text-emerald-700" />
             <div>
-              <span className="font-bold">Thay đổi chưa công bố:</span> Bạn đang cập nhật các trường động ở chế độ nháp. Sinh viên sẽ tiếp tục sử dụng phiên bản form hiện tại (v{selectedType.currentSchemaVersion ?? 1}) cho đến khi bạn nhấn nút <span className="font-bold">Công bố</span> để khóa và áp dụng cấu hình mới.
+              <span className="font-bold text-emerald-900">Bản nháp đã lưu khác với phiên bản đang công bố:</span> Bạn đã lưu thay đổi các trường động. Sinh viên sẽ tiếp tục sử dụng phiên bản form hiện tại (v{selectedType.currentSchemaVersion ?? 1}) cho đến khi bạn nhấn nút <span className="font-bold text-emerald-900">Công bố</span> để khóa và áp dụng cấu hình mới.
+            </div>
+          </div>
+        )}
+
+        {/* Local Unsaved Changes Notice */}
+        {isDirty && (
+          <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 text-xs text-amber-950 shadow-xs animate-in fade-in">
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="size-4.5 shrink-0 mt-0.5 text-amber-600" />
+              <div>
+                <span className="font-bold text-amber-900">Bạn có thay đổi chưa lưu trên form:</span> Hãy nhấn nút <strong className="text-amber-950 font-bold">"Lưu thay đổi"</strong> bên dưới để lưu vào bản nháp máy chủ trước khi tiến hành công bố.
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isBusy}
+                onClick={handleDiscardChanges}
+                className="h-8 text-xs border-amber-300 text-amber-900 hover:bg-amber-100 font-semibold"
+              >
+                <RotateCcw className="size-3.5 mr-1" /> Hủy
+              </Button>
+              <Button
+                size="sm"
+                disabled={isBusy}
+                onClick={handleSaveChanges}
+                className="bg-[#002b6b] text-white hover:bg-[#1a428a] h-8 text-xs font-bold shadow-xs"
+              >
+                <Save className="size-3.5 mr-1" /> Lưu thay đổi
+              </Button>
             </div>
           </div>
         )}
@@ -249,10 +363,12 @@ export function StandardAchievementWorkspace({
 
       {/* Form Builder Section */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="flex items-center justify-between border-b pb-4 mb-4">
+        <div className="flex flex-wrap items-center justify-between border-b pb-4 mb-4 gap-3">
           <div>
             <h4 className="font-bold text-lg text-slate-900">Các trường thông tin động</h4>
-            <p className="text-xs text-slate-500">Biểu mẫu nộp thành tích của sinh viên sẽ sinh tự động các trường nhập liệu này.</p>
+            <p className="text-xs text-slate-500">
+              Kéo thả <span className="font-mono text-slate-700 font-bold">⠿</span> để sắp xếp thứ tự hiển thị — nhấn <strong className="text-slate-800">Lưu thay đổi</strong> khi hoàn tất.
+            </p>
           </div>
           {canManage && (
             <Button
@@ -267,82 +383,113 @@ export function StandardAchievementWorkspace({
           )}
         </div>
 
-        <div className="space-y-3">
-          {!(selectedType.attributesSchema?.length) ? (
+        <div className="space-y-2.5">
+          {!(localFields?.length) ? (
             <div className="text-center py-10 text-sm text-slate-400 border border-dashed rounded-xl bg-slate-50">
               Chưa có trường thông tin động nào. Hãy thêm trường đầu tiên.
             </div>
           ) : (
-            selectedType.attributesSchema.map((field, idx) => {
+            localFields.map((field, idx) => {
               const v = field.validation;
+              const isDragging = draggedIndex === idx;
+              const isOver = dragOverIndex === idx && draggedIndex !== idx;
 
               return (
                 <div
                   key={field.key}
-                  className="flex items-center justify-between p-4 rounded-xl border border-slate-200 hover:bg-slate-50/70 transition"
+                  draggable={canManage}
+                  onDragStart={(e) => handleDragStart(e, idx)}
+                  onDragOver={(e) => handleDragOver(e, idx)}
+                  onDrop={(e) => handleDrop(e, idx)}
+                  onDragEnd={handleDragEnd}
+                  className={`group flex items-center justify-between p-4 rounded-xl border transition-all duration-150 ${
+                    isDragging
+                      ? 'opacity-40 border-dashed border-[#002b6b] bg-[#edf3ff]/50 scale-[0.99]'
+                      : isOver
+                        ? 'border-[#002b6b] bg-[#edf3ff]/30 ring-2 ring-[#002b6b]/20 shadow-xs'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
+                  }`}
                 >
-                  <div className="flex-1 min-w-0 pr-4 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-sm text-slate-900">{field.label}</span>
-                      {field.required && (
-                        <span className="text-[10px] font-bold bg-rose-50 text-rose-600 px-1.5 py-0.5 rounded-sm">
-                          Bắt buộc
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    {/* Drag Handle */}
+                    {canManage && (
+                      <div
+                        className="cursor-grab active:cursor-grabbing text-slate-300 group-hover:text-slate-600 transition p-1 -ml-1 rounded-md hover:bg-slate-100"
+                        title="Kéo thả để đổi thứ tự"
+                      >
+                        <GripVertical className="size-4.5" />
+                      </div>
+                    )}
+
+                    {/* Order Index Badge */}
+                    <span className="font-mono text-xs font-bold text-[#002b6b] bg-[#edf3ff] px-2 py-0.5 rounded-md shrink-0">
+                      #{idx + 1}
+                    </span>
+
+                    {/* Field Info */}
+                    <div className="flex-1 min-w-0 pr-4 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-sm text-slate-900">{field.label}</span>
+                        {field.required && (
+                          <span className="text-[10px] font-bold bg-rose-50 text-rose-600 px-1.5 py-0.5 rounded-sm">
+                            Bắt buộc
+                          </span>
+                        )}
+                        <span className="text-[10px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-sm">
+                          key: {field.key}
                         </span>
-                      )}
-                      <span className="text-[10px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-sm">
-                        key: {field.key}
-                      </span>
-                      <span className="text-[10px] font-semibold text-[#002b6b] bg-[#edf3ff] px-2 py-0.5 rounded-sm">
-                        {field.type}
-                      </span>
-                    </div>
+                        <span className="text-[10px] font-semibold text-[#002b6b] bg-[#edf3ff] px-2 py-0.5 rounded-sm">
+                          {field.type}
+                        </span>
+                      </div>
 
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                      {field.placeholder && <span className="truncate">Gợi ý: &ldquo;{field.placeholder}&rdquo;</span>}
-                      {field.options && field.options.length > 0 && (
-                        <span className="truncate">Lựa chọn: {field.options.join(', ')}</span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                        {field.placeholder && <span className="truncate">Gợi ý: &ldquo;{field.placeholder}&rdquo;</span>}
+                        {field.options && field.options.length > 0 && (
+                          <span className="truncate">Lựa chọn: {field.options.join(', ')}</span>
+                        )}
 
-                      {/* Validation Badges */}
-                      {v && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {v.min !== undefined && (
-                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-700">
-                              Min: {v.min}
-                            </span>
-                          )}
-                          {v.max !== undefined && (
-                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-700">
-                              Max: {v.max}
-                            </span>
-                          )}
-                          {v.step !== undefined && (
-                            <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-blue-700">
-                              Step: {v.step}
-                            </span>
-                          )}
-                          {v.integer && (
-                            <span className="rounded bg-purple-50 px-1.5 py-0.5 text-[10px] font-bold text-purple-700">
-                              Số nguyên
-                            </span>
-                          )}
-                          {v.minLength !== undefined && (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-600">
-                              MinLen: {v.minLength}
-                            </span>
-                          )}
-                          {v.maxLength !== undefined && (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-600">
-                              MaxLen: {v.maxLength}
-                            </span>
-                          )}
-                        </div>
-                      )}
+                        {/* Validation Badges */}
+                        {v && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {v.min !== undefined && (
+                              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-700">
+                                Min: {v.min}
+                              </span>
+                            )}
+                            {v.max !== undefined && (
+                              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-700">
+                                Max: {v.max}
+                              </span>
+                            )}
+                            {v.step !== undefined && (
+                              <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-blue-700">
+                                Step: {v.step}
+                              </span>
+                            )}
+                            {v.integer && (
+                              <span className="rounded bg-purple-50 px-1.5 py-0.5 text-[10px] font-bold text-purple-700">
+                                Số nguyên
+                              </span>
+                            )}
+                            {v.minLength !== undefined && (
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-600">
+                                MinLen: {v.minLength}
+                              </span>
+                            )}
+                            {v.maxLength !== undefined && (
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-600">
+                                MaxLen: {v.maxLength}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
 
                   {canManage && (
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 shrink-0 ml-2">
                       <button
                         type="button"
                         onClick={() => handleEditField(idx)}
@@ -383,8 +530,8 @@ export function StandardAchievementWorkspace({
                   type="text"
                   value={fieldKey}
                   disabled={editingFieldIndex !== null}
-                  onChange={(e) => setFieldKey(e.target.value.replace(/[^a-zA-Z0-9_]/g, ''))}
-                  placeholder="Ví dụ: score, publicationCount"
+                  onChange={(e) => setFieldKey(e.target.value.replace(/[^a-zA-Z0-9_]/g, '').toUpperCase())}
+                  placeholder="Ví dụ: SCORE, PUBLICATION_COUNT"
                   className={inputClass}
                 />
               </div>

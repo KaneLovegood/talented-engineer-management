@@ -35,9 +35,6 @@ export function CyclesView() {
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5] uppercase">
-              HỒ SƠ SINH VIÊN
-            </p>
             <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold sm:text-[32px] sm:leading-10">
               Đợt xét tuyển KSTN
             </h1>

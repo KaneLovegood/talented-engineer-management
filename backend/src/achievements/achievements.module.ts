@@ -25,6 +25,10 @@ import {
   ScoringRuleSetVersionSchema,
 } from '../scoring/schemas/scoring-set-version.schema';
 import {
+  ScoringRuleEntity,
+  ScoringRuleSchema,
+} from '../scoring/schemas/scoring-rule.schema';
+import {
   ScoringRuleSetEntity,
   ScoringRuleSetSchema,
 } from '../scoring/schemas/scoring-set.schema';
@@ -101,6 +105,7 @@ import {
       { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
+      { name: ScoringRuleEntity.name, schema: ScoringRuleSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
       { name: FacultyEntity.name, schema: FacultySchema },
       { name: MajorEntity.name, schema: MajorSchema },

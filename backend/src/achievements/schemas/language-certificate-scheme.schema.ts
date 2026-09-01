@@ -11,8 +11,8 @@ export class LanguageCertificateSchemeEntity {
   @Prop({ required: true, type: String })
   _id!: string;
 
-  @Prop({ required: true, index: true, type: String })
-  certificateId!: string; // Reference to LanguageCertificateEntity._id
+  @Prop({ default: '', index: true, type: String })
+  certificateId?: string; // Reference to LanguageCertificateEntity._id
 
   @Prop({ required: true, uppercase: true, index: true, type: String })
   certificateCode!: string; // IELTS, TOEIC_LR, HSK, TOPIK, JLPT...
