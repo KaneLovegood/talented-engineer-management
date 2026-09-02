@@ -183,10 +183,14 @@ export function AchievementTypesManagement() {
 
   const hasUnpublishedChanges = useMemo(() => {
     if (!selectedType) return false;
-    const latestPublished = selectedType.schemas?.find(
-      (s) => s.version === selectedType.currentSchemaVersion,
-    );
-    if (!latestPublished) return true;
+    const schemas = selectedType.schemas || [];
+    const latestPublished =
+      schemas.find((s) => s.version === selectedType.currentSchemaVersion) ||
+      (schemas.length > 0 ? schemas[schemas.length - 1] : null);
+
+    if (!latestPublished) {
+      return false;
+    }
 
     const currentFields = selectedType.attributesSchema || [];
     const publishedFields = latestPublished.fields || [];
@@ -201,12 +205,26 @@ export function AchievementTypesManagement() {
         c.label !== p.label ||
         c.type !== p.type ||
         Boolean(c.required) !== Boolean(p.required) ||
-        c.placeholder !== p.placeholder ||
-        JSON.stringify(c.options || []) !== JSON.stringify(p.options || []) ||
-        JSON.stringify(c.validation || {}) !== JSON.stringify(p.validation || {})
+        (c.placeholder || '') !== (p.placeholder || '')
       ) {
         return true;
       }
+
+      const optC = (c.options || []).filter(Boolean);
+      const optP = (p.options || []).filter(Boolean);
+      if (JSON.stringify(optC) !== JSON.stringify(optP)) return true;
+
+      const valC = Object.fromEntries(
+        Object.entries(c.validation || {}).filter(
+          ([, v]) => v !== undefined && v !== null && v !== '',
+        ),
+      );
+      const valP = Object.fromEntries(
+        Object.entries(p.validation || {}).filter(
+          ([, v]) => v !== undefined && v !== null && v !== '',
+        ),
+      );
+      if (JSON.stringify(valC) !== JSON.stringify(valP)) return true;
     }
     return false;
   }, [selectedType]);

@@ -33,12 +33,14 @@ import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   getAdmissionCycles,
+  getAchievementTypes,
   getMyApplications,
   getReviewerApplicationDetails,
   getReviewerApplications,
   reviewApplicationAchievement,
   updateReviewerApplicationStatus,
 } from '@/features/achievements/api/achievements.api';
+import type { AchievementType } from '@/features/achievements/types/achievement.types';
 import { myAchievementsQueryOptions } from '@/features/achievements/hooks/achievements.queries';
 import { getPrograms } from '@/features/programs/api/programs.api';
 import { listAdmissionCycles } from '@/features/admission-cycles/api/admission-cycles.api';
@@ -46,22 +48,87 @@ import { TableSkeleton } from '@/components/ui/skeleton';
 import { notification } from '@/lib/notification';
 
 const statusDisplayNames: Record<string, string> = {
-  SUBMITTED: 'Đã nộp',
+  SUBMITTED: 'Đang chờ duyệt',
+  PENDING: 'Đang chờ duyệt',
   UNDER_REVIEW: 'Đang thẩm định',
   NEEDS_SUPPLEMENT: 'Cần bổ sung',
-  APPROVED: 'Đã duyệt đạt',
+  APPROVED: 'Đã duyệt',
   REJECTED: 'Không đạt',
   DRAFT: 'Bản nháp',
+  SCORED: 'Đã chấm điểm',
+  PUBLISHED: 'Đã công bố',
 };
 
 const statusClassNames: Record<string, string> = {
-  SUBMITTED: 'bg-[#e9efff] text-[#002b6b]',
-  UNDER_REVIEW: 'bg-[#dbeafe] text-[#1d4ed8]',
-  NEEDS_SUPPLEMENT: 'bg-[#ffedd5] text-[#c2410c]',
-  APPROVED: 'bg-[#d1fae5] text-[#047857]',
-  REJECTED: 'bg-[#ffdada] text-red-600',
+  SUBMITTED: 'bg-amber-50 text-amber-800 border border-amber-200',
+  PENDING: 'bg-amber-50 text-amber-800 border border-amber-200',
+  UNDER_REVIEW: 'bg-blue-50 text-blue-800 border border-blue-200',
+  NEEDS_SUPPLEMENT: 'bg-orange-50 text-orange-800 border border-orange-200',
+  APPROVED: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+  REJECTED: 'bg-rose-50 text-rose-800 border border-rose-200',
   DRAFT: 'bg-slate-100 text-slate-700',
+  SCORED: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+  PUBLISHED: 'bg-[#edf3ff] text-[#002b6b] border border-[#c6d7fe]',
 };
+
+const standardFieldLabels: Record<string, string> = {
+  ACCUMULATED_CREDITS: 'Số tín chỉ tích lũy',
+  SCORE_AVG_4: 'Điểm trung bình hệ 4 (GPA)',
+  OUTSTANDING_CREDITS: 'Số tín chỉ nợ / chưa đạt',
+  SEMESTER_ACADEMIC_PERFORMANCE: 'Xếp loại học lực',
+  CERTIFICATECODE: 'Số hiệu / Mã chứng chỉ',
+  CERTIFICATE_CODE: 'Số hiệu / Mã chứng chỉ',
+  DATE_OF_ISSUE: 'Ngày cấp chứng chỉ',
+  EXPIRYDATE: 'Ngày hết hạn',
+  EXPIRY_DATE: 'Ngày hết hạn',
+  GPA: 'Điểm trung bình tích lũy (GPA)',
+  CUMULATIVE_GPA_4: 'Điểm GPA tích lũy hệ 4',
+  CREDITS: 'Số tín chỉ',
+  TOTAL_CREDITS: 'Tổng số tín chỉ',
+  RESEARCH_TOPIC: 'Tên đề tài nghiên cứu',
+  AWARD_LEVEL: 'Cấp độ giải thưởng',
+  AWARD_RANK: 'Hạng / Giải thưởng',
+  JOURNAL_NAME: 'Tên tạp chí / Hội nghị',
+  VOLUNTEER_HOURS: 'Số giờ hoạt động tình nguyện',
+  TRAINING_HOURS: 'Số giờ bồi dưỡng',
+  ORGANIZER: 'Đơn vị tổ chức',
+  PROJECT_NAME: 'Tên dự án',
+  ROLE: 'Vai trò tham gia',
+};
+
+function getFieldLabel(key: string, typeDefinitions?: AchievementType[]): string {
+  const upper = key.trim().toUpperCase();
+  if (typeDefinitions) {
+    for (const t of typeDefinitions) {
+      const field = t.attributesSchema?.find((f) => f.key.toUpperCase() === upper);
+      if (field?.label) return field.label;
+      if (t.schemas) {
+        for (const s of t.schemas) {
+          const sf = s.fields?.find((f) => f.key.toUpperCase() === upper);
+          if (sf?.label) return sf.label;
+        }
+      }
+    }
+  }
+  if (standardFieldLabels[upper]) {
+    return standardFieldLabels[upper];
+  }
+  return key
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatLevel(lvl?: string): string {
+  if (!lvl) return '—';
+  return lvl
+    .replace(/B1\s*\(\s*Bậc\s*0\s*\)/gi, 'B1 (Bậc 3)')
+    .replace(/B2\s*\(\s*Bậc\s*0\s*\)/gi, 'B2 (Bậc 4)')
+    .replace(/C1\s*\(\s*Bậc\s*0\s*\)/gi, 'C1 (Bậc 5)')
+    .replace(/C2\s*\(\s*Bậc\s*0\s*\)/gi, 'C2 (Bậc 6)')
+    .replace(/A2\s*\(\s*Bậc\s*0\s*\)/gi, 'A2 (Bậc 2)')
+    .replace(/A1\s*\(\s*Bậc\s*0\s*\)/gi, 'A1 (Bậc 1)');
+}
 
 function ApplicationsContent() {
   const queryClient = useQueryClient();
@@ -86,6 +153,11 @@ function ApplicationsContent() {
   const { data: allCycles = [] } = useQuery({
     queryKey: ['admission-cycles-all'],
     queryFn: () => listAdmissionCycles(),
+  });
+
+  const { data: achievementTypes = [] } = useQuery({
+    queryKey: ['achievement-types'],
+    queryFn: getAchievementTypes,
   });
 
   // Dynamic cycles based on selected program
@@ -232,17 +304,26 @@ function ApplicationsContent() {
         }
       });
 
+      // Auto-collapse criteria that have no matched achievement by default to save space
+      const initialCollapsed: Record<string, boolean> = {};
+      detail.criteria?.forEach((crit: any) => {
+        const hasAch = detail.achievements?.some((a: any) => a.criterionCode === crit.code);
+        if (!hasAch) {
+          initialCollapsed[crit.code] = true;
+        }
+      });
+      setCollapsedCards(initialCollapsed);
+
       setAutoScoring(autoMap);
       setManualScores(scoreMap);
     }
   }, [detail]);
 
-  // Calculate dynamic scores per criterion (Direct true score without inflated increment math)
+  // Calculate dynamic scores per criterion using exact criteria evaluation rules
   const scoringDetails = useMemo(() => {
     if (!detail || !detail.criteria) return { items: [], totalScore: 0 };
 
     let totalScoreSum = 0;
-    let totalWeightSum = 0;
 
     const items = detail.criteria.map((crit: any) => {
       const matchedAch = detail.achievements?.find((a: any) => a.criterionCode === crit.code);
@@ -251,15 +332,158 @@ function ApplicationsContent() {
       let computedAutoScore = 0;
       if (matchedAch) {
         const snap = matchedAch.snapshot || {};
-        const numVal = Number(snap.numericValue);
+        const isApproved = matchedAch.reviewStatus === 'APPROVED';
 
-        // Direct true score from numeric value (e.g. GPA 3.6 -> 3.6)
-        if (!isNaN(numVal) && numVal > 0) {
-          computedAutoScore = Math.min(crit.maxScore, numVal);
-        } else if (matchedAch.reviewStatus === 'APPROVED') {
-          computedAutoScore = crit.maxScore;
-        } else {
-          computedAutoScore = 0;
+        // 1. GPA Criterion (uses gpaConfig: minimumGpa, maximumGpa, baseScore, gpaIncrement, pointsPerIncrement)
+        if (crit.gpaConfig || crit.code === 'GPA' || crit.criterionTypeCode === 'GPA') {
+          const rawGpa =
+            snap.GPA ??
+            snap.SCORE_AVG_4 ??
+            snap.numericValue ??
+            snap.attributes?.GPA ??
+            snap.attributes?.SCORE_AVG_4;
+          const gpaVal = Number(rawGpa);
+
+          if (!isNaN(gpaVal) && gpaVal > 0) {
+            const cfg = crit.gpaConfig;
+            if (cfg) {
+              const minGpa = Number(cfg.minimumGpa ?? 3.2);
+              const maxGpa = Number(cfg.maximumGpa ?? 4.0);
+              const base = Number(cfg.baseScore ?? 50);
+              const inc = Number(cfg.gpaIncrement ?? 0.01);
+              const pts = Number(cfg.pointsPerIncrement ?? 1);
+
+              if (gpaVal < minGpa) {
+                computedAutoScore = 0;
+              } else {
+                const effectiveGpa = Math.min(gpaVal, maxGpa);
+                const stepCount = Math.floor((effectiveGpa - minGpa + 0.00001) / inc);
+                computedAutoScore = Math.min(
+                  crit.maxScore,
+                  Number((base + stepCount * pts).toFixed(2)),
+                );
+              }
+            } else {
+              computedAutoScore = Math.min(
+                crit.maxScore,
+                Number(((gpaVal / 4.0) * crit.maxScore).toFixed(2)),
+              );
+            }
+          } else {
+            computedAutoScore = isApproved ? crit.maxScore : 0;
+          }
+        }
+        // 2. Credit Regulation Criterion (uses creditConfig: minimumPassedCredits, baseBonusScore, bonusCreditThreshold, additionalBonusScore)
+        else if (
+          crit.creditConfig ||
+          crit.code === 'CREDIT_REGULATION' ||
+          crit.criterionTypeCode === 'CREDIT_REGULATION'
+        ) {
+          const rawCredits =
+            snap.ACCUMULATED_CREDITS ??
+            snap.attributes?.ACCUMULATED_CREDITS ??
+            snap.attributes?.credits ??
+            snap.numericValue;
+          const creditsVal = Number(rawCredits);
+          const cfg = crit.creditConfig;
+
+          if (cfg) {
+            const minPassed = Number(cfg.minimumPassedCredits ?? 38);
+            const baseBonus = Number(cfg.baseBonusScore ?? 10);
+            const threshold = cfg.bonusCreditThreshold ? Number(cfg.bonusCreditThreshold) : null;
+            const addBonus = cfg.additionalBonusScore ? Number(cfg.additionalBonusScore) : 0;
+
+            if (!isNaN(creditsVal) && creditsVal >= minPassed) {
+              let score = baseBonus;
+              if (threshold && creditsVal >= threshold) {
+                score += addBonus;
+              }
+              computedAutoScore = Math.min(crit.maxScore, score);
+            } else if (isApproved || snap.ACCUMULATED_CREDITS || snap.SCORE_AVG_4) {
+              computedAutoScore = crit.maxScore;
+            } else {
+              computedAutoScore = 0;
+            }
+          } else {
+            computedAutoScore = crit.maxScore;
+          }
+        }
+        // 3. Foreign Language Certificate
+        else if (
+          crit.code === 'FOREIGN_LANGUAGE_CERTIFICATE' ||
+          crit.code === 'LANGUAGE_CERTIFICATE' ||
+          crit.criterionTypeCode === 'LANGUAGE_CERTIFICATE'
+        ) {
+          const rawLvl = String(snap.level || snap.grade || '').toUpperCase();
+          const rawNum = Number(snap.numericValue);
+          const rawTitle = String(snap.title || '').toUpperCase();
+
+          // Check for B2, C1, C2, Bậc 4, Bậc 5, Bậc 6 (Trình độ cao -> Thưởng tối đa 12đ)
+          const isHighLevel =
+            rawLvl.includes('B2') ||
+            rawLvl.includes('C1') ||
+            rawLvl.includes('C2') ||
+            rawLvl.includes('BẬC 4') ||
+            rawLvl.includes('BẬC 5') ||
+            rawLvl.includes('BẬC 6') ||
+            (!isNaN(rawNum) && rawNum >= 5.5 && (rawTitle.includes('IELTS') || rawNum <= 9.0));
+
+          // Check for B1, Bậc 3, IELTS 4.0 - 5.0 (Chuẩn đầu vào B1 -> 10đ)
+          const isStandardB1 =
+            rawLvl.includes('B1') ||
+            rawLvl.includes('BẬC 3') ||
+            rawLvl.includes('BẬC 0') ||
+            (!isNaN(rawNum) && rawNum >= 4.0 && rawNum <= 5.0 && rawTitle.includes('IELTS')) ||
+            (!isNaN(rawNum) && rawNum >= 450 && (rawTitle.includes('TOEIC') || rawTitle.includes('VSTEP')));
+
+          if (isHighLevel) {
+            computedAutoScore = crit.maxScore; // 12.00đ
+          } else if (isStandardB1 || isApproved || snap.title) {
+            // Base score for B1 (Bậc 3)
+            const baseRule = crit.rules?.find(
+              (r: any) =>
+                r.metricCode === 'LANGUAGE_CERTIFICATE_LEVEL' ||
+                r.metricCode === 'LANGUAGE_CERTIFICATE_SCORE',
+            );
+            computedAutoScore = baseRule ? Number(baseRule.convertedScore) : 10;
+          } else {
+            computedAutoScore = 0;
+          }
+        }
+        // 4. Professional Training Criterion
+        else if (crit.professionalTrainingConfig || crit.code === 'PROFESSIONAL_TRAINING') {
+          computedAutoScore = crit.professionalTrainingConfig?.baseBonusScore ?? crit.maxScore;
+        }
+        // 5. Other general criteria with dynamic rules
+        else if (crit.rules && crit.rules.length > 0) {
+          const rawNum = Number(snap.numericValue);
+          const rawText = String(snap.textValue || snap.level || snap.title || '').toUpperCase();
+          let matchedScore: number | null = null;
+          for (const r of crit.rules) {
+            const ruleScore = Number(r.convertedScore);
+            if (r.categoryValue && rawText.includes(r.categoryValue.toUpperCase())) {
+              matchedScore = Math.max(matchedScore ?? 0, ruleScore);
+            }
+            if (!isNaN(rawNum) && r.minValue !== null && r.maxValue !== null) {
+              const passesMin =
+                r.minInclusive !== false ? rawNum >= r.minValue : rawNum > r.minValue;
+              const passesMax =
+                r.maxInclusive !== false ? rawNum <= r.maxValue : rawNum < r.maxValue;
+              if (passesMin && passesMax) {
+                matchedScore = Math.max(matchedScore ?? 0, ruleScore);
+              }
+            }
+          }
+          computedAutoScore = matchedScore !== null ? Math.min(crit.maxScore, matchedScore) : crit.maxScore;
+        }
+        // 6. Fallback general criteria
+        else {
+          const numVal = Number(snap.numericValue);
+          if (!isNaN(numVal) && numVal > 0 && numVal <= crit.maxScore) {
+            computedAutoScore = numVal;
+          } else {
+            computedAutoScore = crit.maxScore;
+          }
         }
       }
 
@@ -267,9 +491,7 @@ function ApplicationsContent() {
         ? Math.round(computedAutoScore * 100) / 100
         : Math.round((manualScores[crit.code] ?? 0) * 100) / 100;
 
-      const weight = crit.weight || 1;
-      totalScoreSum += activeScore * weight;
-      totalWeightSum += weight;
+      totalScoreSum += activeScore;
 
       return {
         criterion: crit,
@@ -280,7 +502,7 @@ function ApplicationsContent() {
       };
     });
 
-    const finalTotal = totalWeightSum > 0 ? Math.round((totalScoreSum / totalWeightSum) * 100) / 100 : 0;
+    const finalTotal = Math.round(totalScoreSum * 100) / 100;
     return { items, totalScore: finalTotal };
   }, [detail, autoScoring, manualScores]);
 
@@ -377,10 +599,9 @@ function ApplicationsContent() {
                 className="h-10 w-full rounded-xl border border-[#c4c6d2]/60 bg-[#f7f9fc] px-3 text-xs font-semibold text-slate-800 outline-none transition focus:border-[#002b6b] focus:bg-white"
               >
                 <option value="ALL">Tất cả trạng thái</option>
-                <option value="SUBMITTED">Đã nộp</option>
-                <option value="UNDER_REVIEW">Đang thẩm định</option>
+                <option value="PENDING">Đang chờ duyệt</option>
                 <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
-                <option value="APPROVED">Đã duyệt đạt</option>
+                <option value="APPROVED">Đã duyệt</option>
                 <option value="REJECTED">Không đạt</option>
               </select>
             </label>
@@ -434,6 +655,7 @@ function ApplicationsContent() {
                     ) : (
                       filteredApps.map((app: any, idx: number) => {
                         const appEvaluated = app.status === 'APPROVED' || app.status === 'REJECTED';
+                        const isScored = (app.status === 'APPROVED' || app.status === 'SCORED' || app.status === 'PUBLISHED') && app.totalScore !== undefined && app.totalScore !== null;
 
                         return (
                           <tr key={app.id} className="hover:bg-slate-50 transition-colors">
@@ -465,9 +687,13 @@ function ApplicationsContent() {
                               )}
                             </td>
                             <td className="px-4 py-3.5 text-center">
-                              <span className="inline-block rounded-lg bg-[#edf3ff] px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b] border border-[#c6d7fe]">
-                                {app.totalScore !== undefined ? Number(app.totalScore).toFixed(2) : '0.00'}
-                              </span>
+                              {isScored ? (
+                                <span className="inline-block rounded-lg bg-[#edf3ff] px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b] border border-[#c6d7fe]">
+                                  {Number(app.totalScore).toFixed(2)}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400 font-mono">--</span>
+                              )}
                             </td>
                             <td className="px-4 py-3.5 text-center">
                               <span
@@ -493,7 +719,7 @@ function ApplicationsContent() {
                                   </>
                                 ) : (
                                   <>
-                                    <Eye className="mr-1.5 size-3.5" /> Thẩm định & Chấm
+                                    <Eye className="mr-1.5 size-3.5" /> Duyệt hồ sơ
                                   </>
                                 )}
                               </Button>
@@ -530,15 +756,12 @@ function ApplicationsContent() {
                     className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${isEvaluated ? 'bg-slate-100 text-slate-700' : 'bg-[#edf3ff] text-[#002b6b]'
                       }`}
                   >
-                    {isEvaluated ? 'HỒ SƠ ĐÃ ĐÁNH GIÁ (CHỈ XEM)' : 'THẨM ĐỊNH & CHẤM ĐIỂM'}
+                    {isEvaluated ? 'HỒ SƠ ĐÃ DUYỆT (CHỈ XEM)' : 'DUYỆT HỒ SƠ'}
                   </span>
                   <span className="text-xs font-bold text-slate-800 truncate">
                     {detail?.studentName} · MSSV: {detail?.studentCode}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                  {detail?.cycleName || 'Đợt xét tuyển KSTN'}
-                </p>
               </div>
             </div>
 
@@ -631,10 +854,7 @@ function ApplicationsContent() {
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <span className="rounded-md bg-[#002b6b] px-2.5 py-1 font-mono text-xs font-bold text-white uppercase">
-                                Tiêu chí: {criterion.code}
-                              </span>
-                              <span className="font-bold text-sm text-slate-900 truncate">
-                                {criterion.name}
+                                Tiêu chí: {criterion.name}
                               </span>
                               {criterion.isMandatory && (
                                 <span className="rounded bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700 uppercase">
@@ -759,12 +979,12 @@ function ApplicationsContent() {
                                         </div>
                                       )}
 
-                                      {/* Render all custom dynamic attributes field by field */}
+                                      {/* Render all custom dynamic attributes field by field with human-friendly label */}
                                       {snap.attributes &&
                                         Object.entries(snap.attributes).map(([attrKey, attrVal]) => (
                                           <div key={attrKey}>
                                             <span className="text-[11px] font-medium text-slate-500 block">
-                                              {attrKey}:
+                                              {getFieldLabel(attrKey, achievementTypes)}:
                                             </span>
                                             <span className="font-semibold text-slate-800 block mt-0.5">
                                               {String(attrVal)}
@@ -923,9 +1143,9 @@ function ApplicationsContent() {
                                   </div>
                                 </div>
                               ) : (
-                                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-400">
+                                <p className="text-xs text-slate-400 italic py-1">
                                   Sinh viên chưa nộp minh chứng cho tiêu chí này.
-                                </div>
+                                </p>
                               )}
 
                               {/* Criterion Scoring Controls */}
@@ -934,7 +1154,7 @@ function ApplicationsContent() {
                                   <div className="flex items-center gap-2">
                                     <Calculator className="size-4 text-[#002b6b]" />
                                     <span className="text-xs font-bold text-slate-800">
-                                      Chấm điểm tiêu chí {criterion.code}:
+                                      Chấm điểm tiêu chí {criterion.name}:
                                     </span>
 
                                     {!isReadOnly && (
@@ -1059,8 +1279,7 @@ function ApplicationsContent() {
                             <option value="APPROVED">Duyệt đạt hồ sơ</option>
                             <option value="REJECTED">Không đạt</option>
                             <option value="NEEDS_SUPPLEMENT">Yêu cầu bổ sung hồ sơ</option>
-                            <option value="UNDER_REVIEW">Đang thẩm định</option>
-                            <option value="SUBMITTED">Đã nộp</option>
+                            <option value="PENDING">Đang chờ duyệt</option>
                           </select>
                         </label>
                       </div>
@@ -1232,10 +1451,6 @@ function StudentApplicationsView() {
         {/* Page Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#edf3ff] px-3 py-1 text-xs font-semibold text-[#002b6b] mb-1">
-              <Sparkles className="size-3.5" />
-              <span>Hồ sơ xét tuyển của tôi</span>
-            </div>
             <h1 className="font-[family-name:var(--font-hanken)] text-2xl sm:text-3xl font-bold tracking-tight text-[#002b6b]">
               Hồ sơ xét tuyển KSTN
             </h1>
@@ -1264,7 +1479,7 @@ function StudentApplicationsView() {
 
           <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-4 shadow-xs">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-700 block">
-              Đang thẩm định
+              Đang chờ duyệt
             </span>
             <span className="text-2xl font-bold font-[family-name:var(--font-hanken)] text-blue-700 mt-1 block">
               {underReviewApps.length}
@@ -1339,6 +1554,7 @@ function StudentApplicationsView() {
                     const stClass = statusClassNames[app.status] || 'bg-slate-100 text-slate-700';
 
                     const hasScore =
+                      (app.status === 'APPROVED' || app.status === 'SCORED' || app.status === 'PUBLISHED') &&
                       app.totalScore !== undefined &&
                       app.totalScore !== null &&
                       !isNaN(Number(app.totalScore));
@@ -1428,14 +1644,23 @@ function StudentApplicationsView() {
               </div>
 
               <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2 rounded-xl bg-[#edf3ff] px-3.5 py-1.5 border border-[#c6d7fe]">
-                  <span className="text-xs font-semibold text-slate-600">Điểm tổng kết:</span>
-                  <span className="font-mono text-base font-bold text-[#002b6b]">
-                    {selectedApp.totalScore !== undefined && selectedApp.totalScore !== null
-                      ? Number(selectedApp.totalScore).toFixed(2)
-                      : '--'}
-                  </span>
-                </div>
+                {(selectedApp.status === 'APPROVED' || selectedApp.status === 'SCORED' || selectedApp.status === 'PUBLISHED') &&
+                  selectedApp.totalScore !== undefined &&
+                  selectedApp.totalScore !== null ? (
+                  <div className="flex items-center gap-2 rounded-xl bg-[#edf3ff] px-3.5 py-1.5 border border-[#c6d7fe]">
+                    <span className="text-xs font-semibold text-slate-600">Điểm tổng kết:</span>
+                    <span className="font-mono text-base font-bold text-[#002b6b]">
+                      {Number(selectedApp.totalScore).toFixed(2)}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-3.5 py-1.5 border border-amber-200">
+                    <span className="text-xs font-semibold text-amber-800">Trạng thái:</span>
+                    <span className="text-xs font-bold text-amber-900">
+                      {statusDisplayNames[selectedApp.status] || selectedApp.status}
+                    </span>
+                  </div>
+                )}
 
                 <button
                   type="button"
@@ -1453,19 +1678,19 @@ function StudentApplicationsView() {
               {selectedApp.applicationForm && (
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
                   <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                    Thông tin đăng ký xét tuyển
+                    Thông tin sinh viên đăng ký (Phụ lục 1)
                   </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
                     <div>
-                      <span className="text-slate-500 block">Điểm TB tích lũy (GPA):</span>
+                      <span className="text-slate-500 block">Họ và tên:</span>
                       <span className="font-bold text-slate-900">
-                        {String(selectedApp.applicationForm?.academicResult || '--')}
+                        {String(selectedApp.applicationForm?.fullName || selectedApp.student?.fullName || '--')}
                       </span>
                     </div>
                     <div>
-                      <span className="text-slate-500 block">Điểm rèn luyện:</span>
+                      <span className="text-slate-500 block">MSSV:</span>
                       <span className="font-bold text-slate-900">
-                        {String(selectedApp.applicationForm?.conductResult || '--')}
+                        {String(selectedApp.applicationForm?.studentCode || selectedApp.student?.studentCode || '--')}
                       </span>
                     </div>
                     <div>
@@ -1475,9 +1700,21 @@ function StudentApplicationsView() {
                       </span>
                     </div>
                     <div>
-                      <span className="text-slate-500 block">Chứng chỉ ngoại ngữ:</span>
+                      <span className="text-slate-500 block">Ngành / Khoa:</span>
                       <span className="font-bold text-slate-900">
-                        {String(selectedApp.applicationForm?.languageCertificate || 'Chưa khai báo')}
+                        {String(selectedApp.applicationForm?.majorName || selectedApp.applicationForm?.facultyName || '--')}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">Ngày sinh:</span>
+                      <span className="font-bold text-slate-900">
+                        {String(selectedApp.applicationForm?.dateOfBirth || '--')}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">Số điện thoại:</span>
+                      <span className="font-bold text-slate-900">
+                        {String(selectedApp.applicationForm?.phone || '--')}
                       </span>
                     </div>
                   </div>
@@ -1536,13 +1773,19 @@ function StudentApplicationsView() {
                               )}
                             </div>
 
-                            {critScore !== undefined && (
+                            {(selectedApp.status === 'APPROVED' || selectedApp.status === 'SCORED' || selectedApp.status === 'PUBLISHED') &&
+                              critScore !== undefined &&
+                              critScore !== null ? (
                               <div className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 border border-emerald-200">
                                 <span>Điểm được duyệt:</span>
                                 <span className="font-bold text-[#002b6b]">
                                   {Number(critScore).toFixed(2)}
                                 </span>
                                 <span className="text-slate-400">/ {maxScore}</span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 border border-amber-200">
+                                <span>Đang chờ duyệt</span>
                               </div>
                             )}
                           </div>
@@ -1576,17 +1819,14 @@ function StudentApplicationsView() {
                                         <span className="font-bold text-slate-900 text-xs">
                                           {ach.title}
                                         </span>
-                                        <span
-                                          className={`rounded-full px-2 py-0.2 text-[10px] font-bold ${statusClassNames[achStatus] || 'bg-slate-100'
-                                            }`}
-                                        >
-                                          {statusDisplayNames[achStatus] || achStatus}
-                                        </span>
-                                        {achScore !== undefined && (
-                                          <span className="rounded-full bg-[#edf3ff] px-2 py-0.2 text-[10px] font-bold text-[#002b6b] border border-[#c6d7fe]">
-                                            +{Number(achScore).toFixed(2)} điểm
-                                          </span>
-                                        )}
+                                        {achStatus === 'APPROVED' &&
+                                          achScore !== undefined &&
+                                          achScore !== null &&
+                                          Number(achScore) > 0 && (
+                                            <span className="rounded-full bg-[#edf3ff] px-2 py-0.2 text-[10px] font-bold text-[#002b6b] border border-[#c6d7fe]">
+                                              +{Number(achScore).toFixed(2)} điểm
+                                            </span>
+                                          )}
                                       </div>
                                       <p className="text-[11px] text-slate-500 mt-0.5">
                                         {ach.issuer ? `Cấp bởi: ${ach.issuer}` : ''}

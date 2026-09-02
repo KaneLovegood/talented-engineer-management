@@ -3,11 +3,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Calculator,
-  CheckCircle2,
-  ChevronRight,
-  HelpCircle,
   RotateCcw,
-  Sparkles,
   X,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -29,18 +25,25 @@ interface LanguageConversionCalculatorModalProps {
 export function LanguageConversionCalculatorModal({
   isOpen,
   onClose,
-  initialSchemeCode = 'IELTS_OVERALL',
+  initialSchemeCode = '',
   initialFramework = 'CEFR',
 }: LanguageConversionCalculatorModalProps) {
   const [schemeCode, setSchemeCode] = useState(initialSchemeCode);
   const [framework, setFramework] = useState(initialFramework);
-  const [rawValue, setRawValue] = useState('6.5');
+  const [rawValue, setRawValue] = useState('');
   const [result, setResult] = useState<PreviewNormalizationResponse | null>(null);
 
   const { data: dbSchemes = [] } = useQuery({
     queryKey: ['language-schemes-all'],
     queryFn: () => getLanguageCertificateSchemes(),
   });
+
+  // Auto-select first scheme if none selected and schemes loaded
+  useEffect(() => {
+    if (!schemeCode && dbSchemes.length > 0) {
+      setSchemeCode(initialSchemeCode || dbSchemes[0].code);
+    }
+  }, [dbSchemes, schemeCode, initialSchemeCode]);
 
   const currentScheme = useMemo(() => {
     return dbSchemes.find((s) => s.code === schemeCode) || null;
@@ -55,12 +58,14 @@ export function LanguageConversionCalculatorModal({
 
   // Trigger calculation when inputs change
   useEffect(() => {
-    if (isOpen && schemeCode && rawValue) {
+    if (isOpen && schemeCode && rawValue.trim()) {
       simMutation.mutate({
         schemeCode,
-        value: rawValue,
+        value: rawValue.trim(),
         targetFramework: framework,
       });
+    } else {
+      setResult(null);
     }
   }, [isOpen, schemeCode, framework, rawValue]);
 
@@ -72,6 +77,7 @@ export function LanguageConversionCalculatorModal({
 
   // Quick preset presets based on selected scheme
   const quickPresets = useMemo(() => {
+    if (!schemeCode) return [];
     if (schemeCode.includes('IELTS')) return ['5.5', '6.0', '6.5', '7.0', '7.5', '8.0'];
     if (schemeCode.includes('TOEIC')) return ['550', '650', '750', '850', '900', '950'];
     if (schemeCode.includes('TOEFL')) return ['60', '72', '80', '95', '100', '110'];
@@ -100,7 +106,7 @@ export function LanguageConversionCalculatorModal({
               <h3 className="font-bold text-sm text-slate-900 leading-tight">
                 Máy tính quy đổi điểm ngoại ngữ
               </h3>
-              <p className="text-[10px] text-slate-500">Mô phỏng tức thời chuẩn hóa Bậc ngoại ngữ</p>
+              <p className="text-[10px] text-slate-500">Mô phỏng quy đổi sang Bậc chuẩn hóa tương đương</p>
             </div>
           </div>
 
@@ -125,11 +131,6 @@ export function LanguageConversionCalculatorModal({
           >
             <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider uppercase text-slate-300">
               <span>BẬC QUY ĐỔI ({result?.normalized?.framework || framework})</span>
-              {result?.matched && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300 border border-emerald-400/30">
-                  <CheckCircle2 className="size-3" /> Đạt chuẩn
-                </span>
-              )}
             </div>
 
             <div className="mt-2 flex items-baseline justify-between">
@@ -137,9 +138,9 @@ export function LanguageConversionCalculatorModal({
                 <span className="font-mono text-3xl font-black tracking-tight text-white">
                   {result?.normalized?.targetLevel || '---'}
                 </span>
-                {result?.normalized?.rank && (
+                {Boolean(result?.normalized?.rank && result.normalized.rank > 0) && (
                   <span className="text-xs font-semibold text-slate-300">
-                    (Rank {result.normalized.rank} / 6)
+                    (Rank {result?.normalized?.rank} / 6)
                   </span>
                 )}
               </div>
@@ -152,11 +153,15 @@ export function LanguageConversionCalculatorModal({
               </div>
             </div>
 
-            {result?.normalized?.description && (
+            {result?.normalized?.description ? (
               <p className="mt-2 text-[11px] text-slate-200 border-t border-white/10 pt-1.5 leading-relaxed">
                 {result.normalized.description}
               </p>
-            )}
+            ) : !rawValue.trim() ? (
+              <p className="mt-2 text-[11px] text-slate-400 border-t border-white/10 pt-1.5">
+                Vui lòng nhập điểm hoặc chọn giá trị mẫu bên dưới để quy đổi.
+              </p>
+            ) : null}
 
             {/* Cross-framework breakdown mini tag */}
             {result?.allFrameworkResults && result.allFrameworkResults.length > 0 && (
@@ -184,19 +189,11 @@ export function LanguageConversionCalculatorModal({
                 value={schemeCode}
                 onChange={(e) => {
                   setSchemeCode(e.target.value);
-                  // Auto pick sensible initial value for newly selected scheme
-                  if (e.target.value.includes('IELTS')) setRawValue('6.5');
-                  else if (e.target.value.includes('TOEIC')) setRawValue('785');
-                  else if (e.target.value.includes('TOEFL')) setRawValue('80');
-                  else if (e.target.value.includes('HSK')) setRawValue('HSK 4');
-                  else if (e.target.value.includes('JLPT')) setRawValue('N2');
-                  else if (e.target.value.includes('TOPIK')) setRawValue('TOPIK 4');
-                  else if (e.target.value.includes('VSTEP')) setRawValue('Bậc 4 (B2)');
                 }}
                 className="h-9.5 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-800 outline-none transition focus:border-[#002b6b] focus:bg-white"
               >
                 {dbSchemes.length === 0 ? (
-                  <option value="IELTS_OVERALL">IELTS Academic (0 - 9.0)</option>
+                  <option value="">-- Đang tải danh sách thang đo... --</option>
                 ) : (
                   dbSchemes.map((s) => (
                     <option key={s.id || s.code} value={s.code}>
@@ -270,13 +267,12 @@ export function LanguageConversionCalculatorModal({
           <button
             type="button"
             onClick={() => {
-              setRawValue('6.5');
-              setSchemeCode('IELTS_OVERALL');
-              setFramework('CEFR');
+              setRawValue('');
+              setResult(null);
             }}
             className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800"
           >
-            <RotateCcw className="size-3" /> Đặt lại mặc định
+            <RotateCcw className="size-3" /> Xóa / Đặt lại
           </button>
 
           <Button

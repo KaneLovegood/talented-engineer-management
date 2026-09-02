@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { DateInput } from '@/components/ui/date-input';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import {
   deleteAchievement,
@@ -98,8 +99,8 @@ export function AchievementsView() {
   const loadErrorValue = achievementTypesQuery.error ?? achievementsQuery.error;
   const loadError = loadErrorValue
     ? getApiErrorMessage(loadErrorValue, {
-        fallback: 'Không thể tải danh sách thành tích.',
-      })
+      fallback: 'Không thể tải danh sách thành tích.',
+    })
     : null;
   const busyId = deleteMutation.isPending ? (deleteMutation.variables ?? null) : null;
   const filteredAchievements = useMemo(
@@ -171,9 +172,6 @@ export function AchievementsView() {
         {/* Page Title & Declare Button */}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5] uppercase">
-              HỒ SƠ SINH VIÊN
-            </p>
             <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold sm:text-[32px] sm:leading-10">
               Thành tích đã khai báo
             </h1>
@@ -261,24 +259,22 @@ export function AchievementsView() {
                 ))}
               </select>
             </label>
-            <label className="text-xs font-semibold text-[#434651]">
-              TỪ NGÀY
-              <input
-                type="date"
+            <div>
+              <span className="text-xs font-semibold text-[#434651] block mb-1.5">TỪ NGÀY</span>
+              <DateInput
                 value={issuedFrom}
-                onChange={(event) => setIssuedFrom(event.target.value)}
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm font-normal"
+                onChange={(val) => setIssuedFrom(val)}
+                placeholder="dd/mm/yyyy"
               />
-            </label>
-            <label className="text-xs font-semibold text-[#434651]">
-              ĐẾN NGÀY
-              <input
-                type="date"
+            </div>
+            <div>
+              <span className="text-xs font-semibold text-[#434651] block mb-1.5">ĐẾN NGÀY</span>
+              <DateInput
                 value={issuedTo}
-                onChange={(event) => setIssuedTo(event.target.value)}
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm font-normal"
+                onChange={(val) => setIssuedTo(val)}
+                placeholder="dd/mm/yyyy"
               />
-            </label>
+            </div>
           </div>
           {isLoading ? (
             <CardGridSkeleton count={3} label="Đang tải thành tích" />

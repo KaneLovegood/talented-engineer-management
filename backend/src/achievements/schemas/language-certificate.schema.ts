@@ -8,8 +8,8 @@ export class LanguageCertificateEntity {
   @Prop({ required: true, type: String })
   _id!: string;
 
-  @Prop({ required: true, index: true, type: String })
-  languageId!: string; // Reference to LanguageEntity._id
+  @Prop({ default: '', index: true, type: String })
+  languageId?: string; // Reference to LanguageEntity._id
 
   @Prop({ required: true, uppercase: true, index: true, type: String })
   languageCode!: string; // EN, ZH, JA, KO, RU...

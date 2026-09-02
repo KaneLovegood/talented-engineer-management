@@ -5,6 +5,7 @@ import { AlertCircle, FileUp, LoaderCircle, UploadCloud, UserPlus, X } from 'luc
 import React, { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { DateInput } from '@/components/ui/date-input';
 import { uploadAchievementAttachment } from '@/features/achievements/api/achievements.api';
 import {
   admissionCycleErrorMessage,
@@ -225,13 +226,11 @@ export function PaperApplicationDialog({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">Ngày sinh <span className="text-rose-600">*</span></label>
-                <input
-                  type="date"
-                  required
+                <label className="block text-xs font-medium text-slate-700 mb-1">Ngày sinh <span className="text-rose-600">*</span></label>
+                <DateInput
                   value={dateOfBirth}
-                  onChange={(e) => setDateOfBirth(e.target.value)}
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                  onChange={(val) => setDateOfBirth(val)}
+                  placeholder="dd/mm/yyyy"
                 />
               </div>
 
