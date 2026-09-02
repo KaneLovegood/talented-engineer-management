@@ -1,6 +1,11 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { AchievementsModule } from '../achievements/achievements.module';
+import {
+  ApplicationAchievementEntity,
+  ApplicationAchievementSchema,
+} from '../achievements/schemas/application-achievement.schema';
 import { ApplicationEntity, ApplicationSchema } from '../achievements/schemas/application.schema';
 import {
   EvaluationCycleEntity,
@@ -24,9 +29,11 @@ import { MajorEntity, MajorSchema } from './schemas/major.schema';
 import { ProgramVersionEntity, ProgramVersionSchema } from './schemas/program-version.schema';
 import { ProgramEntity, ProgramSchema } from './schemas/program.schema';
 import { ProgramClassEntity, ProgramClassSchema } from '../program-classes/schemas/program-class.schema';
+import { ProgramEnrollmentEntity, ProgramEnrollmentSchema } from '../enrollments/schemas/program-enrollment.schema';
 
 @Module({
   imports: [
+    AchievementsModule,
     MongooseModule.forFeature([
       { name: FacultyEntity.name, schema: FacultySchema },
       { name: MajorEntity.name, schema: MajorSchema },
@@ -39,6 +46,8 @@ import { ProgramClassEntity, ProgramClassSchema } from '../program-classes/schem
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
       { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
       { name: ApplicationEntity.name, schema: ApplicationSchema },
+      { name: ApplicationAchievementEntity.name, schema: ApplicationAchievementSchema },
+      { name: ProgramEnrollmentEntity.name, schema: ProgramEnrollmentSchema },
     ]),
   ],
   controllers: [ProgramsController],

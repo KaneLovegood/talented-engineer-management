@@ -2056,8 +2056,18 @@ export class AchievementsService implements OnModuleInit {
     }
   }
 
+  async removeUnreferencedFiles(fileIds: string[]): Promise<void> {
+    for (const fileId of new Set(fileIds)) {
+      await this.removeUnreferencedFile(fileId);
+    }
+  }
+
   private async removeUnreferencedFile(fileId: string): Promise<void> {
-    if ((await this.achievementFileModel.countDocuments({ fileId, deletedAt: null })) > 0) {
+    const [achievementReferenceCount, paperFormReferenceCount] = await Promise.all([
+      this.achievementFileModel.countDocuments({ fileId, deletedAt: null }),
+      this.applicationModel.countDocuments({ paperFormFileId: fileId }),
+    ]);
+    if (achievementReferenceCount > 0 || paperFormReferenceCount > 0) {
       return;
     }
     const file = await this.fileModel.findById(fileId).select('+storageKey').exec();

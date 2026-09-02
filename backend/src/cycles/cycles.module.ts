@@ -11,6 +11,11 @@ import { StudentAchievementEntity, StudentAchievementSchema } from '../achieveme
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import { EnrollmentsModule } from '../enrollments/enrollments.module';
+import {
+  EnrollmentProgressionHistoryEntity,
+  EnrollmentProgressionHistorySchema,
+} from '../enrollments/schemas/enrollment-progression-history.schema';
+import { ProgramEnrollmentEntity, ProgramEnrollmentSchema } from '../enrollments/schemas/program-enrollment.schema';
 import { ProgramsModule } from '../programs/programs.module';
 import { ProgramVersionEntity, ProgramVersionSchema } from '../programs/schemas/program-version.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
@@ -37,6 +42,8 @@ import { ProgramCyclesService } from './program-cycles.service';
       { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
+      { name: ProgramEnrollmentEntity.name, schema: ProgramEnrollmentSchema },
+      { name: EnrollmentProgressionHistoryEntity.name, schema: EnrollmentProgressionHistorySchema },
     ]),
   ],
   controllers: [ProgramCyclesController],

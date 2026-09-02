@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { AchievementsService } from '../achievements/achievements.service';
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import type { CreateProgramDto } from './dto/create-program.dto';
 import { parseEntryCohortCode } from './program-cohort';
@@ -35,7 +36,10 @@ function getClassCodePrefix(majorName: string): string {
 
 @Injectable()
 export class ProgramsService {
-  constructor(private readonly programsRepository: ProgramsRepository) {}
+  constructor(
+    private readonly programsRepository: ProgramsRepository,
+    private readonly achievementsService: AchievementsService,
+  ) {}
 
   async getCreationOptions(user: AuthUser) {
     const isSystemAdministrator = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
@@ -223,7 +227,7 @@ export class ProgramsService {
     };
   }
 
-  async deleteProgram(id: string, user: AuthUser) {
+  async deleteProgram(id: string, user: AuthUser, adminReason?: string) {
     const program = await this.programsRepository.findProgramById(id);
     if (!program) {
       throw new NotFoundException('Chương trình không tồn tại.');
@@ -237,20 +241,16 @@ export class ProgramsService {
       throw new ForbiddenException('Bạn không có quyền xóa chương trình này.');
     }
 
-    const [hasApps, hasCycles] = await Promise.all([
-      this.programsRepository.hasApplications(program._id),
-      this.programsRepository.hasCycles(program._id),
-    ]);
-    if (hasCycles) {
-      throw new BadRequestException('Không thể xóa chương trình đã có đợt xét tuyển.');
-    }
-    if (hasApps) {
-      throw new BadRequestException(
-        'Không thể xóa chương trình đã có hồ sơ sinh viên ứng tuyển.',
-      );
+    if (isSystemAdmin && !adminReason?.trim()) {
+      throw new ForbiddenException('Quản trị viên hệ thống phải nhập lý do thực hiện.');
     }
 
-    await this.programsRepository.deleteProgram(program._id);
+    const paperFormFileIds = await this.programsRepository.deleteProgram(
+      program._id,
+      user,
+      adminReason,
+    );
+    await this.achievementsService.removeUnreferencedFiles(paperFormFileIds);
     return { message: 'Đã xóa chương trình thành công.' };
   }
 

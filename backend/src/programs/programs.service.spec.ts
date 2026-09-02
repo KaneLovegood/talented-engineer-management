@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import type { CreateProgramDto } from './dto/create-program.dto';
@@ -56,7 +56,7 @@ describe('ProgramsService createProgram', () => {
         .fn()
         .mockResolvedValue([{ id: 'rule-version-1' }]),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository);
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
 
     await service.createProgram(
       {
@@ -108,7 +108,7 @@ describe('ProgramsService createProgram', () => {
         .fn()
         .mockResolvedValue([{ id: 'rule-version-1' }]),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository);
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
     const input = {
       classes: [{ code: 'SE18A' }],
       code: 'SE_K18',
@@ -143,7 +143,7 @@ describe('ProgramsService createProgram', () => {
         .fn()
         .mockResolvedValue([{ id: 'rule-version-1' }]),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository);
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
     const input = {
       classes: [{ code: 'SE18A' }],
       code: 'SE_K18',
@@ -174,7 +174,7 @@ describe('ProgramsService coordinator scope', () => {
     const repository = {
       findPrograms: jest.fn().mockResolvedValue([]),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository);
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
 
     await service.listPrograms({
       ...majorHead,
@@ -184,5 +184,37 @@ describe('ProgramsService coordinator scope', () => {
     });
 
     expect(repository.findPrograms).toHaveBeenCalledWith({ _id: { $in: [programId] } });
+  });
+});
+
+describe('ProgramsService deletion', () => {
+  it('delegates a Program with closed cycles to the transactional deletion flow', async () => {
+    const programId = '01991f90-5f6b-7000-8000-000000000001';
+    const repository = {
+      deleteProgram: jest.fn().mockResolvedValue(['paper-file-1']),
+      findProgramById: jest.fn().mockResolvedValue({ _id: programId, majorCode: 'SE' }),
+    };
+    const achievementsService = { removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined) };
+    const Service = ProgramsService as unknown as new (...args: unknown[]) => ProgramsService;
+    const service = new Service(repository, achievementsService);
+
+    await expect(service.deleteProgram(programId, majorHead)).resolves.toEqual({
+      message: 'Đã xóa chương trình thành công.',
+    });
+    expect(repository.deleteProgram).toHaveBeenCalledWith(programId, majorHead, undefined);
+    expect(achievementsService.removeUnreferencedFiles).toHaveBeenCalledWith(['paper-file-1']);
+  });
+
+  it('requires a reason when a system administrator deletes a Program', async () => {
+    const repository = {
+      deleteProgram: jest.fn().mockResolvedValue([]),
+      findProgramById: jest.fn().mockResolvedValue({ _id: 'program-1', majorCode: 'SE' }),
+    };
+    const Service = ProgramsService as unknown as new (...args: unknown[]) => ProgramsService;
+    const service = new Service(repository, { removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined) });
+
+    await expect(
+      service.deleteProgram('program-1', { ...majorHead, majorCodes: [], roleCodes: ['SYSTEM_ADMINISTRATOR'] }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

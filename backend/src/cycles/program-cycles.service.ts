@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -30,6 +31,14 @@ import type { AuthUser, RoleCode } from '../auth/auth.types';
 import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
 import { EnrollmentsService } from '../enrollments/enrollments.service';
+import {
+  EnrollmentProgressionHistoryEntity,
+  type EnrollmentProgressionHistoryDocument,
+} from '../enrollments/schemas/enrollment-progression-history.schema';
+import {
+  ProgramEnrollmentEntity,
+  type ProgramEnrollmentDocument,
+} from '../enrollments/schemas/program-enrollment.schema';
 import { FileEntity, type FileDocument } from '../achievements/schemas/file.schema';
 import { ProgramsService } from '../programs/programs.service';
 import { ProgramVersionEntity, type ProgramVersionDocument } from '../programs/schemas/program-version.schema';
@@ -89,6 +98,10 @@ export class ProgramCyclesService {
     private readonly programsService: ProgramsService,
     private readonly achievementsService: AchievementsService,
     private readonly enrollmentsService: EnrollmentsService,
+    @InjectModel(ProgramEnrollmentEntity.name)
+    private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
+    @InjectModel(EnrollmentProgressionHistoryEntity.name)
+    private readonly progressionHistoryModel: Model<EnrollmentProgressionHistoryDocument>,
   ) {}
 
   async getCreationOptions(user: AuthUser, academicYear?: string) {
@@ -301,24 +314,72 @@ export class ProgramCyclesService {
     return this.mapCycle(updated!);
   }
 
-  async deleteCycle(user: AuthUser, cycleId: string) {
+  async deleteCycle(user: AuthUser, cycleId: string, adminReason?: string) {
     const cycle = await this.requireManagedCycle(user, cycleId);
-    if (cycle.status !== 'DRAFT') {
-      throw new ConflictException('Chỉ có thể xóa đợt ở trạng thái nháp.');
+    if (!user.roleCodes.some((role) => role === 'MAJOR_HEAD' || role === 'SYSTEM_ADMINISTRATOR')) {
+      throw new ForbiddenException('Bạn không có quyền xóa đợt xét tuyển này.');
     }
-    const blockers = await this.applicationModel.countDocuments({ evaluationCycleId: cycleId });
-    if (blockers) {
-      throw new ConflictException({ code: 'CYCLE_DELETE_BLOCKED', blockers });
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR') && !adminReason?.trim()) {
+      throw new ForbiddenException('Quản trị viên hệ thống phải nhập lý do thực hiện.');
     }
     const session = await this.connection.startSession();
+    let paperFormFileIds: string[] = [];
     try {
       await session.withTransaction(async () => {
+        const currentCycle = await this.cycleModel.findById(cycleId).session(session).exec();
+        if (!currentCycle) throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+        if (!['DRAFT', 'CLOSED', 'CANCELLED'].includes(currentCycle.status)) {
+          throw new ConflictException({
+            code: 'CYCLE_DELETE_BLOCKED',
+            enrollmentCount: 0,
+            message: 'Chỉ có thể xóa đợt ở trạng thái nháp, đã đóng hoặc đã hủy.',
+            progressionCount: 0,
+            status: currentCycle.status,
+          });
+        }
+        const [enrollmentCount, progressionCount] = await Promise.all([
+          this.enrollmentModel.countDocuments({ entryCycleId: cycleId }).session(session).exec(),
+          this.progressionHistoryModel.countDocuments({ evaluationCycleId: cycleId }).session(session).exec(),
+        ]);
+        if (enrollmentCount || progressionCount) {
+          throw new ConflictException({
+            code: 'CYCLE_DELETE_BLOCKED',
+            enrollmentCount,
+            message: 'Không thể xóa đợt xét tuyển đã tạo dữ liệu lịch sử.',
+            progressionCount,
+            status: currentCycle.status,
+          });
+        }
+        const applications = await this.applicationModel
+          .find({ evaluationCycleId: cycleId })
+          .select({ _id: 1, paperFormFileId: 1 })
+          .session(session)
+          .lean()
+          .exec();
+        const applicationIds = applications.map((application) => application._id);
+        paperFormFileIds = applications.flatMap((application) =>
+          application.paperFormFileId ? [application.paperFormFileId] : [],
+        );
+        await this.applicationAchievementModel.deleteMany(
+          { applicationId: { $in: applicationIds } },
+          { session },
+        );
+        await this.applicationModel.deleteMany({ evaluationCycleId: cycleId }, { session });
         await this.cycleModel.findByIdAndDelete(cycleId, { session });
-        await this.createAudit(user, 'DELETE', cycleId, this.mapCycle(cycle), null, null, session);
+        await this.createAudit(
+          user,
+          'DELETE',
+          cycleId,
+          this.mapCycle(currentCycle),
+          null,
+          adminReason?.trim() || null,
+          session,
+        );
       });
     } finally {
       await session.endSession();
     }
+    await this.achievementsService.removeUnreferencedFiles(paperFormFileIds);
     return null;
   }
 
