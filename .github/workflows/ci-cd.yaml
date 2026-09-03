@@ -214,24 +214,13 @@ jobs:
         with:
           authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
 
-      - name: Copy docker-compose.prod.yml to VPS
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.HOST }}
-          username: ${{ secrets.USER }}
-          key: ${{ secrets.SSH_KEY }}
-          port: ${{ secrets.PORT || 22 }}
-          source: "deploy/docker-compose.prod.yml"
-          target: "/opt/kstn"
-          strip_components: 1
-
       - name: SSH Deploy & Health Check Verification
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.HOST }}
           username: ${{ secrets.USER }}
           key: ${{ secrets.SSH_KEY }}
-          port: ${{ secrets.PORT || 22 }}
+          port: ${{ secrets.PORT }}
           script: |
             set -e
 
@@ -249,10 +238,17 @@ jobs:
             cd "$TARGET_DIR"
             echo "Working directory: $(pwd)"
 
-            # 2. Đăng nhập GHCR trên VPS
+            # 2. Tải trực tiếp docker-compose.prod.yml mới nhất từ GitHub
+            echo "Updating docker-compose.prod.yml from GitHub..."
+            curl -sSL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+              -H "Accept: application/vnd.github.v3.raw" \
+              "https://api.github.com/repos/${{ github.repository }}/contents/deploy/docker-compose.prod.yml?ref=${{ github.sha }}" \
+              -o docker-compose.prod.yml
+
+            # 3. Đăng nhập GHCR trên VPS
             echo "${{ secrets.GHCR_PAT || secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
-            # 3. Sao lưu IMAGE_TAG hiện tại để rollback nếu fail
+            # 4. Sao lưu IMAGE_TAG hiện tại để rollback nếu fail
             touch .env
             OLD_TAG=$(grep "^IMAGE_TAG=" .env | cut -d '=' -f2 || true)
             if [ -z "$OLD_TAG" ]; then
@@ -262,7 +258,7 @@ jobs:
             NEW_TAG="${{ needs.build-and-push-backend.outputs.short_sha }}"
             echo "Current Tag: $OLD_TAG | Deploying New Tag: $NEW_TAG"
 
-            # 4. Ghi đè IMAGE_TAG mới vào .env
+            # 5. Ghi đè IMAGE_TAG mới vào .env
             if grep -q "^IMAGE_TAG=" .env; then
               sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$NEW_TAG/" .env
             else
