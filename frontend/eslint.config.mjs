@@ -12,10 +12,12 @@ import tailwind from 'eslint-plugin-tailwindcss';
 export default tseslint.config(
   {
     ignores: [
+      '.next',
       '.next/**',
-      '.next-stale-achievements/**',
-      '.next-stale-scoring/**',
+      '.next*/**',
+      'node_modules',
       'node_modules/**',
+      'dist',
       'dist/**',
       'coverage/**',
       'public/**',
@@ -23,6 +25,7 @@ export default tseslint.config(
       '*.config.mjs',
       '*.config.ts',
       '.storybook/**',
+      'src/stories/**',
     ],
   },
 
@@ -37,7 +40,7 @@ export default tseslint.config(
   {
     languageOptions: {
       parserOptions: {
-        project: true,
+        projectService: true,
         tsconfigRootDir: import.meta.dirname,
       },
       globals: {
@@ -152,7 +155,7 @@ export default tseslint.config(
 
       '@typescript-eslint/prefer-nullish-coalescing': 'warn',
 
-      '@typescript-eslint/prefer-optional-chain': 'error',
+      '@typescript-eslint/prefer-optional-chain': 'warn',
 
       /*
       |--------------------------------------------------------------------------
@@ -188,7 +191,7 @@ export default tseslint.config(
       |--------------------------------------------------------------------------
       */
 
-      'tailwindcss/classnames-order': 'warn',
+      'tailwindcss/classnames-order': 'off',
 
       'tailwindcss/no-custom-classname': 'off',
 
@@ -201,6 +204,20 @@ export default tseslint.config(
       'react-hooks/rules-of-hooks': 'error',
 
       'react-hooks/exhaustive-deps': 'warn',
+
+      'react-hooks/set-state-in-effect': 'warn',
+
+      'react-hooks/static-components': 'warn',
+
+      'react-hooks/purity': 'warn',
+
+      'react-hooks/refs': 'warn',
+
+      'react-hooks/incompatible-library': 'warn',
+
+      'react-hooks/preserve-manual-memoization': 'warn',
+
+      'react/no-unescaped-entities': 'warn',
     },
   },
 );

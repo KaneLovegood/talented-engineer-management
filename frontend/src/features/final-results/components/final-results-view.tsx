@@ -1,15 +1,9 @@
 'use client';
 
-import {
-  Download,
-  FileSpreadsheet,
-  Info,
-  Search,
-  ShieldCheck,
-} from 'lucide-react';
+import { Download, FileSpreadsheet, Info, Search, ShieldCheck } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import { AccessDeniedView } from '@/components/layout/access-denied';
+import { Button } from '@/components/ui/button';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 
@@ -30,28 +24,34 @@ const students = [
 
 function FinalResultsContent() {
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <section className="space-y-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h1 className="font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] sm:text-[28px] sm:leading-9 md:text-[32px] md:leading-10 text-[#002b6b]">
+              <h1 className="font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] text-[#002b6b] sm:text-[28px] sm:leading-9 md:text-[32px] md:leading-10">
                 Duyệt kết quả cuối cùng
               </h1>
-              <p className="mt-1 text-xs sm:text-sm text-[#434651]">
+              <p className="mt-1 text-xs text-[#434651] sm:text-sm">
                 Kỳ tuyển sinh: Học kỳ 1, Năm học 2024-2025 • Ngành: Công nghệ Thông tin (CNTT)
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" className="h-10 border-[#c4c6d2] bg-white text-xs font-semibold hover:bg-[#f2f4f7]">
+              <Button
+                variant="outline"
+                className="h-10 border-[#c4c6d2] bg-white text-xs font-semibold hover:bg-[#f2f4f7]"
+              >
                 <Download className="mr-1.5 size-4" />
                 Xuất PDF
               </Button>
-              <Button variant="outline" className="h-10 border-[#c4c6d2] bg-white text-xs font-semibold hover:bg-[#f2f4f7]">
+              <Button
+                variant="outline"
+                className="h-10 border-[#c4c6d2] bg-white text-xs font-semibold hover:bg-[#f2f4f7]"
+              >
                 <FileSpreadsheet className="mr-1.5 size-4" />
                 Xuất Excel
               </Button>
-              <Button className="h-10 bg-[#002b6b] px-4 text-xs font-semibold text-white hover:bg-[#1a428a] shadow-xs">
+              <Button className="h-10 bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]">
                 <ShieldCheck className="mr-1.5 size-4" />
                 Duyệt kết quả
               </Button>
@@ -123,8 +123,7 @@ function FinalResultsContent() {
               <footer className="flex items-center justify-between border-t border-[#e0e3e6] p-4 text-[12px] text-[#434651]">
                 <span>Hiển thị 1-6 của 120 hồ sơ</span>
                 <span>
-                  ‹　<span className="rounded bg-[#002b6b] px-2 py-1 text-white">1</span>
-                  　2　3　…　›
+                  ‹ <span className="rounded bg-[#002b6b] px-2 py-1 text-white">1</span> 2 3 … ›
                 </span>
               </footer>
             </section>
@@ -195,9 +194,5 @@ export function FinalResultsView() {
     return <AccessDeniedView />;
   }
 
-  return (
-    <DashboardSession>
-      {() => <FinalResultsContent />}
-    </DashboardSession>
-  );
+  return <DashboardSession>{() => <FinalResultsContent />}</DashboardSession>;
 }

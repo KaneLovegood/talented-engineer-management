@@ -8,6 +8,5 @@
   "bracketSpacing": true,
   "bracketSameLine": false,
   "quoteProps": "as-needed",
-  "endOfLine": "lf",
-  "plugins": ["prettier-plugin-organize-imports"]
+  "endOfLine": "auto"
 }

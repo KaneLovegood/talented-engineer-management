@@ -1,7 +1,7 @@
 import { config } from 'dotenv';
-config({ path: '.env.local' });
-
 import { MongoClient } from 'mongodb';
+
+config({ path: '.env.local' });
 
 /**
  * Migration: Sync achievement type codes with CRITERION_CATALOG
@@ -30,7 +30,9 @@ const DELETE_CODES = ['GPA', 'LANGUAGE_CERTIFICATE'];
 
 async function migrate(): Promise<void> {
   const mongoUri = process.env.MONGODB_URI;
-  if (!mongoUri) throw new Error('MONGODB_URI is required.');
+  if (!mongoUri) {
+    throw new Error('MONGODB_URI is required.');
+  }
 
   const client = new MongoClient(mongoUri);
   try {

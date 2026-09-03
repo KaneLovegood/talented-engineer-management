@@ -16,7 +16,7 @@ export interface ClassificationProfileConfig {
   hash: string;
   requiredPatterns: IndicatorPattern[];
   indicatorPatterns: IndicatorPattern[];
-  negativePatterns: { pattern: string; penalty: number }[];
+  negativePatterns: Array<{ pattern: string; penalty: number }>;
   threshold: number;
   margin: number;
 }

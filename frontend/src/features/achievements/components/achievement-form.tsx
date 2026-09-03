@@ -38,37 +38,41 @@ function fieldSchema(field: AchievementAttributeField): z.ZodType {
   const v = field.validation;
 
   if (field.type === 'number') {
-    let numSchema = z.preprocess((val) => {
-      if (val === '' || val === null || val === undefined) return undefined;
-      const num = Number(val);
-      return isNaN(num) ? val : num;
-    }, z.number({ message: `${field.label} phải là số hợp lệ.` }).optional());
+    let numSchema = z.preprocess(
+      (val) => {
+        if (val === '' || val === null || val === undefined) {
+          return undefined;
+        }
+        const num = Number(val);
+        return isNaN(num) ? val : num;
+      },
+      z.number({ message: `${field.label} phải là số hợp lệ.` }).optional(),
+    );
 
     if (v) {
       if (v.integer) {
-        numSchema = numSchema.refine(
-          (val) => val === undefined || Number.isInteger(val),
-          { message: `${field.label} phải là số nguyên.` },
-        );
+        numSchema = numSchema.refine((val) => val === undefined || Number.isInteger(val), {
+          message: `${field.label} phải là số nguyên.`,
+        });
       }
       if (v.min !== undefined && v.min !== null) {
-        numSchema = numSchema.refine(
-          (val) => val === undefined || val >= v.min!,
-          { message: `${field.label} không được nhỏ hơn ${v.min}.` },
-        );
+        numSchema = numSchema.refine((val) => val === undefined || val >= v.min!, {
+          message: `${field.label} không được nhỏ hơn ${v.min}.`,
+        });
       }
       if (v.max !== undefined && v.max !== null) {
-        numSchema = numSchema.refine(
-          (val) => val === undefined || val <= v.max!,
-          { message: `${field.label} không được lớn hơn ${v.max}.` },
-        );
+        numSchema = numSchema.refine((val) => val === undefined || val <= v.max!, {
+          message: `${field.label} không được lớn hơn ${v.max}.`,
+        });
       }
       if (v.step !== undefined && v.step !== null && v.step > 0) {
         const step = v.step;
         const base = v.min !== undefined && v.min !== null ? v.min : 0;
         numSchema = numSchema.refine(
           (val) => {
-            if (val === undefined) return true;
+            if (val === undefined) {
+              return true;
+            }
             const count = (val - base) / step;
             return Math.abs(count - Math.round(count)) < 1e-4;
           },
@@ -93,24 +97,21 @@ function fieldSchema(field: AchievementAttributeField): z.ZodType {
 
   if (v) {
     if (v.minLength !== undefined) {
-      strSchema = strSchema.refine(
-        (val) => !val || val.length >= v.minLength!,
-        { message: `${field.label} phải có tối thiểu ${v.minLength} ký tự.` },
-      );
+      strSchema = strSchema.refine((val) => !val || val.length >= v.minLength!, {
+        message: `${field.label} phải có tối thiểu ${v.minLength} ký tự.`,
+      });
     }
     if (v.maxLength !== undefined) {
-      strSchema = strSchema.refine(
-        (val) => !val || val.length <= v.maxLength!,
-        { message: `${field.label} tối đa ${v.maxLength} ký tự.` },
-      );
+      strSchema = strSchema.refine((val) => !val || val.length <= v.maxLength!, {
+        message: `${field.label} tối đa ${v.maxLength} ký tự.`,
+      });
     }
   }
 
   if (field.type === 'select' && field.options?.length) {
-    strSchema = strSchema.refine(
-      (val) => !val || field.options?.includes(val),
-      { message: `${field.label} không hợp lệ.` },
-    );
+    strSchema = strSchema.refine((val) => !val || field.options?.includes(val), {
+      message: `${field.label} không hợp lệ.`,
+    });
   }
 
   if (field.required) {
@@ -199,7 +200,8 @@ export function AchievementForm({
     try {
       const safeValues: AchievementFormValues = {
         achievementTypeId: values?.achievementTypeId || selectedInitialType || '',
-        attributes: values?.attributes && typeof values.attributes === 'object' ? values.attributes : {},
+        attributes:
+          values?.attributes && typeof values.attributes === 'object' ? values.attributes : {},
       };
 
       const type = achievementTypes.find((item) => item.id === safeValues.achievementTypeId);
@@ -301,11 +303,15 @@ export function AchievementForm({
   );
 
   const activeSchema = useMemo(() => {
-    if (!activeType) return [];
+    if (!activeType) {
+      return [];
+    }
     const version = achievement?.attributesSchemaVersion ?? activeType.currentSchemaVersion;
     if (version && activeType.schemas) {
       const matched = activeType.schemas.find((s) => s.version === version);
-      if (matched) return matched.fields;
+      if (matched) {
+        return matched.fields;
+      }
     }
     return activeType.attributesSchema ?? [];
   }, [activeType, achievement]);
@@ -314,10 +320,18 @@ export function AchievementForm({
   useEffect(() => {
     if (achievement?.attributes && isLanguageCertificate) {
       const attrs = achievement.attributes as Record<string, any>;
-      if (attrs.languageCode) setSelectedLanguageCode(attrs.languageCode);
-      if (attrs.certificateCode) setSelectedCertificateCode(attrs.certificateCode);
-      if (attrs.schemeCode) setSelectedSchemeCode(attrs.schemeCode);
-      if (attrs.score !== undefined) setLanguageRawValue(String(attrs.score));
+      if (attrs.languageCode) {
+        setSelectedLanguageCode(attrs.languageCode);
+      }
+      if (attrs.certificateCode) {
+        setSelectedCertificateCode(attrs.certificateCode);
+      }
+      if (attrs.schemeCode) {
+        setSelectedSchemeCode(attrs.schemeCode);
+      }
+      if (attrs.score !== undefined) {
+        setLanguageRawValue(String(attrs.score));
+      }
     }
   }, [achievement, isLanguageCertificate]);
 
@@ -340,9 +354,16 @@ export function AchievementForm({
         setPreviewError(null);
 
         // Bind attributes
-        setValue('attributes.language', languages.find((l) => l.code === selectedLanguageCode)?.name || selectedLanguageCode);
+        setValue(
+          'attributes.language',
+          languages.find((l) => l.code === selectedLanguageCode)?.name || selectedLanguageCode,
+        );
         setValue('attributes.languageCode', selectedLanguageCode);
-        setValue('attributes.certificate', certificates.find((c) => c.code === selectedCertificateCode)?.name || selectedCertificateCode);
+        setValue(
+          'attributes.certificate',
+          certificates.find((c) => c.code === selectedCertificateCode)?.name ||
+            selectedCertificateCode,
+        );
         setValue('attributes.languageCertificateCode', selectedCertificateCode);
         setValue('attributes.scheme', activeScheme.name);
         setValue('attributes.schemeCode', activeScheme.code);
@@ -453,12 +474,16 @@ export function AchievementForm({
       const titleKey = Object.keys(attrs).find((k) =>
         /title|name|topic|paper|publication|ten|tenbaibao|tengiaithuong|tenchungchi/i.test(k),
       );
-      if (titleKey && attrs[titleKey]) title = String(attrs[titleKey]).trim();
+      if (titleKey && attrs[titleKey]) {
+        title = String(attrs[titleKey]).trim();
+      }
 
       const issuerKey = Object.keys(attrs).find((k) =>
         /issuer|organization|organizer|scope|donvi|noicap|phapvi/i.test(k),
       );
-      if (issuerKey && attrs[issuerKey]) issuer = String(attrs[issuerKey]).trim();
+      if (issuerKey && attrs[issuerKey]) {
+        issuer = String(attrs[issuerKey]).trim();
+      }
 
       const numKey = Object.keys(attrs).find(
         (k) =>
@@ -467,12 +492,16 @@ export function AchievementForm({
           attrs[k] !== null &&
           attrs[k] !== '',
       );
-      if (numKey && !isNaN(Number(attrs[numKey]))) numericValue = Number(attrs[numKey]);
+      if (numKey && !isNaN(Number(attrs[numKey]))) {
+        numericValue = Number(attrs[numKey]);
+      }
 
       const levelKey = Object.keys(attrs).find((k) =>
         /level|rank|scope|capdo|phamvi|hang/i.test(k),
       );
-      if (levelKey && attrs[levelKey]) level = String(attrs[levelKey]).trim();
+      if (levelKey && attrs[levelKey]) {
+        level = String(attrs[levelKey]).trim();
+      }
     }
 
     const dateKey = Object.keys(attrs).find((k) => /date|time|year|ngay|nam/i.test(k));
@@ -521,7 +550,7 @@ export function AchievementForm({
       onSubmit={handleSubmit(submit)}
       className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
     >
-      <div className="flex items-start justify-between gap-4 border-b pb-4 mb-5">
+      <div className="mb-5 flex items-start justify-between gap-4 border-b pb-4">
         <div>
           <h2 className="font-[family-name:var(--font-hanken)] text-lg font-bold text-slate-900">
             {achievement
@@ -540,7 +569,7 @@ export function AchievementForm({
           type="button"
           aria-label="Đóng biểu mẫu"
           onClick={onCancel}
-          className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+          className="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
         >
           <X aria-hidden="true" className="size-4.5" />
         </button>
@@ -564,16 +593,21 @@ export function AchievementForm({
 
         {/* MULTI-TIER LANGUAGE CERTIFICATE SECTION */}
         {isLanguageCertificate && (
-          <div className="sm:col-span-2 rounded-2xl border border-[#c4c6d2] bg-[#f8fafc] p-5 space-y-4">
+          <div className="space-y-4 rounded-2xl border border-[#c4c6d2] bg-[#f8fafc] p-5 sm:col-span-2">
             <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
               <Globe className="size-5 text-[#002b6b]" />
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Thông tin Chứng chỉ Ngoại ngữ Chuẩn hóa</h3>
-                <p className="text-[11px] text-slate-500">Hệ thống sẽ tự động đối sánh thang đo và chuẩn hóa sang Bậc CEFR / VN6 tương đương.</p>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Thông tin Chứng chỉ Ngoại ngữ Chuẩn hóa
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Hệ thống sẽ tự động đối sánh thang đo và chuẩn hóa sang Bậc CEFR / VN6 tương
+                  đương.
+                </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <span className={labelClassName}>1. NGÔN NGỮ *</span>
                 <select
@@ -631,9 +665,7 @@ export function AchievementForm({
             {/* Dynamic Value Input depending on scheme.valueType */}
             {activeScheme && (
               <div>
-                <span className={labelClassName}>
-                  3. ĐIỂM SỐ HOẶC CẤP BẬC ĐẠT ĐƯỢC *
-                </span>
+                <span className={labelClassName}>3. ĐIỂM SỐ HOẶC CẤP BẬC ĐẠT ĐƯỢC *</span>
 
                 {activeScheme.valueType === 'LEVEL' && activeScheme.allowedLevels?.length ? (
                   <select
@@ -651,9 +683,21 @@ export function AchievementForm({
                 ) : (
                   <input
                     type="number"
-                    step={activeScheme.step !== null && activeScheme.step !== undefined ? activeScheme.step : 'any'}
-                    min={activeScheme.minScore !== null && activeScheme.minScore !== undefined ? activeScheme.minScore : undefined}
-                    max={activeScheme.maxScore !== null && activeScheme.maxScore !== undefined ? activeScheme.maxScore : undefined}
+                    step={
+                      activeScheme.step !== null && activeScheme.step !== undefined
+                        ? activeScheme.step
+                        : 'any'
+                    }
+                    min={
+                      activeScheme.minScore !== null && activeScheme.minScore !== undefined
+                        ? activeScheme.minScore
+                        : undefined
+                    }
+                    max={
+                      activeScheme.maxScore !== null && activeScheme.maxScore !== undefined
+                        ? activeScheme.maxScore
+                        : undefined
+                    }
                     value={languageRawValue}
                     onChange={(e) => setLanguageRawValue(e.target.value)}
                     placeholder={`Nhập điểm (từ ${activeScheme.minScore ?? 0} đến ${activeScheme.maxScore ?? 100})`}
@@ -662,8 +706,9 @@ export function AchievementForm({
                 )}
 
                 {activeScheme.minScore !== null && activeScheme.minScore !== undefined && (
-                  <span className="mt-1 block text-[11px] text-slate-500 font-medium">
-                    Giới hạn hợp lệ: Từ {activeScheme.minScore} đến {activeScheme.maxScore} (Bước nhảy: {activeScheme.step || 'tùy ý'})
+                  <span className="mt-1 block text-[11px] font-medium text-slate-500">
+                    Giới hạn hợp lệ: Từ {activeScheme.minScore} đến {activeScheme.maxScore} (Bước
+                    nhảy: {activeScheme.step || 'tùy ý'})
                   </span>
                 )}
               </div>
@@ -673,12 +718,12 @@ export function AchievementForm({
             {previewResult?.normalized ? (
               <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-[#002b6b] to-[#1a428a] p-4 text-white shadow-xs">
                 <div className="flex items-center gap-3">
-                  <Sparkles className="size-6 text-amber-300 shrink-0" />
+                  <Sparkles className="size-6 shrink-0 text-amber-300" />
                   <div>
-                    <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300 block">
+                    <span className="block text-[10px] font-bold tracking-wider text-slate-300 uppercase">
                       KẾT QUẢ QUY ĐỔI CHUẨN HÓA
                     </span>
-                    <div className="flex items-baseline gap-2 mt-0.5">
+                    <div className="mt-0.5 flex items-baseline gap-2">
                       <span className="font-mono text-xl font-black text-white">
                         {previewResult.normalized.framework}: {previewResult.normalized.targetLevel}
                       </span>
@@ -687,7 +732,7 @@ export function AchievementForm({
                 </div>
               </div>
             ) : previewError ? (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 font-medium">
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
                 {previewError}
               </div>
             ) : null}
@@ -696,10 +741,10 @@ export function AchievementForm({
 
         {/* Dynamic schema fields configured for this type (rendered together with all input fields) */}
         {activeSchema.length > 0 && (
-          <div className="sm:col-span-2 space-y-3 pt-1">
+          <div className="space-y-3 pt-1 sm:col-span-2">
             {isLanguageCertificate && (
               <div className="border-t border-slate-200 pt-4">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-3">
+                <span className="mb-3 block text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                   THÔNG TIN CHI TIẾT
                 </span>
               </div>
@@ -709,7 +754,9 @@ export function AchievementForm({
                 <DynamicField
                   key={field.key}
                   field={field}
-                  error={(errors.attributes?.[field.key] as { message?: string } | undefined)?.message}
+                  error={
+                    (errors.attributes?.[field.key] as { message?: string } | undefined)?.message
+                  }
                   register={register}
                   setValue={setValue}
                   watch={watch}
@@ -721,19 +768,25 @@ export function AchievementForm({
 
         {/* Attachment Upload (Placed at the end of form inputs) */}
         {directSubmission && (
-          <div className="sm:col-span-2 pt-2">
-            <div className="border-t border-slate-200 pt-4 mb-2">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+          <div className="pt-2 sm:col-span-2">
+            <div className="mb-2 border-t border-slate-200 pt-4">
+              <span className="mb-1 block text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                 TỆP MINH CHỨNG ĐÍNH KÈM *
               </span>
-              <p className="text-xs text-slate-500">Tải lên hình ảnh hoặc bản scan PDF của chứng chỉ / quyết định để hội đồng xác thực.</p>
+              <p className="text-xs text-slate-500">
+                Tải lên hình ảnh hoặc bản scan PDF của chứng chỉ / quyết định để hội đồng xác thực.
+              </p>
             </div>
 
             {uploadedAttachment ? (
               <div className="flex min-h-11 items-center gap-3 rounded-xl border border-slate-300 bg-slate-50 px-4 text-sm">
-                <FileCheck2 aria-hidden="true" className="size-4.5 text-[#0b6b3e] shrink-0" />
-                <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{uploadedAttachment.originalName}</span>
-                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Đã tải lên</span>
+                <FileCheck2 aria-hidden="true" className="size-4.5 shrink-0 text-[#0b6b3e]" />
+                <span className="min-w-0 flex-1 truncate font-medium text-slate-800">
+                  {uploadedAttachment.originalName}
+                </span>
+                <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                  Đã tải lên
+                </span>
               </div>
             ) : (
               <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 px-4 py-4 text-sm text-[#434651] transition focus-within:ring-3 focus-within:ring-[#395ca5]/20 hover:border-[#002b6b] hover:bg-slate-50">
@@ -741,14 +794,18 @@ export function AchievementForm({
                 <span className="min-w-0 truncate font-semibold text-slate-700">
                   {selectedFile?.name ?? 'Chọn PDF, PNG hoặc JPEG (tối đa 10 MB)'}
                 </span>
-                <span className="text-xs text-slate-400">Nhấn để duyệt tệp từ thiết bị của bạn</span>
+                <span className="text-xs text-slate-400">
+                  Nhấn để duyệt tệp từ thiết bị của bạn
+                </span>
                 <input
                   type="file"
                   accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
                   className="sr-only"
                   onChange={(event) => {
                     const file = event.target.files?.[0] ?? null;
-                    if (file) void uploadSelectedFile(file);
+                    if (file) {
+                      void uploadSelectedFile(file);
+                    }
                   }}
                 />
               </label>
@@ -767,32 +824,35 @@ export function AchievementForm({
                 </div>
               </div>
             )}
-            {fileError && <span className="mt-1.5 block text-xs font-medium text-rose-600">{fileError}</span>}
+            {fileError && (
+              <span className="mt-1.5 block text-xs font-medium text-rose-600">{fileError}</span>
+            )}
           </div>
         )}
       </div>
 
-      <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end border-t pt-4">
-        <Button type="button" variant="outline" onClick={onCancel} className="h-10 px-4 text-xs font-semibold">
+      <div className="mt-6 flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:justify-end">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          className="h-10 px-4 text-xs font-semibold"
+        >
           Hủy bỏ
         </Button>
         <Button
           type="submit"
           disabled={isSubmitting || isUploading}
-          className="h-10 bg-[#002b6b] px-5 text-xs font-bold text-white hover:bg-[#1a428a] shadow-xs"
+          className="h-10 bg-[#002b6b] px-5 text-xs font-bold text-white shadow-xs hover:bg-[#1a428a]"
         >
           {isSubmitting ? (
-            <LoaderCircle aria-hidden="true" className="animate-spin size-4 mr-1.5" />
+            <LoaderCircle aria-hidden="true" className="mr-1.5 size-4 animate-spin" />
           ) : directSubmission ? (
-            <Send aria-hidden="true" className="size-4 mr-1.5" />
+            <Send aria-hidden="true" className="mr-1.5 size-4" />
           ) : (
-            <Award aria-hidden="true" className="size-4 mr-1.5" />
+            <Award aria-hidden="true" className="mr-1.5 size-4" />
           )}
-          {isSubmitting
-            ? 'Đang lưu...'
-            : directSubmission
-              ? 'Nộp xét duyệt'
-              : 'Lưu bản khai'}
+          {isSubmitting ? 'Đang lưu...' : directSubmission ? 'Nộp xét duyệt' : 'Lưu bản khai'}
         </Button>
       </div>
     </form>
@@ -855,7 +915,12 @@ function DynamicField({
     }
   } else if ((field.type === 'text' || field.type === 'textarea') && v) {
     const parts: string[] = [];
-    if (v.minLength !== undefined && v.minLength !== null && v.maxLength !== undefined && v.maxLength !== null) {
+    if (
+      v.minLength !== undefined &&
+      v.minLength !== null &&
+      v.maxLength !== undefined &&
+      v.maxLength !== null
+    ) {
       parts.push(`từ ${v.minLength} đến ${v.maxLength} ký tự`);
     } else if (v.minLength !== undefined && v.minLength !== null) {
       parts.push(`tối thiểu ${v.minLength} ký tự`);

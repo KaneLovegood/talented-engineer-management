@@ -4,17 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 
 export function useViewportActivation<T extends HTMLElement>(rootMargin = '320px 0px') {
   const targetRef = useRef<T>(null);
-  const [isActivated, setIsActivated] = useState(false);
+  const [isActivated, setIsActivated] = useState(
+    () => typeof window !== 'undefined' && !('IntersectionObserver' in window),
+  );
 
   useEffect(() => {
     const target = targetRef.current;
 
-    if (!target || isActivated) {
-      return;
-    }
-
-    if (!('IntersectionObserver' in window)) {
-      setIsActivated(true);
+    if (!target || isActivated || !('IntersectionObserver' in window)) {
       return;
     }
 

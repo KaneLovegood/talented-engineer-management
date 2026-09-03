@@ -3,7 +3,11 @@ import type {
   ExtractionJobStatus,
   OcrOutput,
 } from '../../extraction/extraction.types';
-import type { AiBatchStatus, AiExtractedFieldSnapshot } from './ai-achievement-intake.domain';
+import type {
+  AchievementCandidate,
+  AiBatchStatus,
+  AiExtractedFieldSnapshot,
+} from './ai-achievement-intake.domain';
 
 export interface TemporaryEvidenceUpload {
   path: string;
@@ -65,7 +69,7 @@ export interface AiIntakeProgress {
 }
 
 export interface AiIntakeJobResponse extends AiIntakeJobRecord {
-  candidate: import('./ai-achievement-intake.domain').AchievementCandidate;
+  candidate: AchievementCandidate;
 }
 
 export interface AiIntakeBatchResponse {

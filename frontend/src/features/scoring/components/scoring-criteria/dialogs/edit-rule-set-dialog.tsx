@@ -63,9 +63,9 @@ export function EditRuleSetDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-rule-set-title"
-      className="fixed inset-0 z-50 grid place-items-center bg-[#191c1e]/45 p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#191c1e]/45 p-4"
     >
-      <section className="w-full max-w-xl rounded-xl bg-white p-6 shadow-[0_16px_40px_rgba(0,0,0,0.2)] my-8">
+      <section className="my-8 w-full max-w-xl rounded-xl bg-white p-6 shadow-[0_16px_40px_rgba(0,0,0,0.2)]">
         <div className="flex items-center justify-between border-b border-[#c4c6d2]/60 pb-3">
           <div className="flex items-center gap-2">
             <span className="grid size-8 place-items-center rounded-lg bg-[#d9e2ff] text-[#002b6b]">
@@ -172,7 +172,7 @@ export function EditRuleSetDialog({
               disabled={isSaving}
               className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
             >
-              {isSaving ? <LoaderCircle className="size-4 animate-spin mr-1.5" /> : null}
+              {isSaving ? <LoaderCircle className="mr-1.5 size-4 animate-spin" /> : null}
               Lưu thay đổi
             </Button>
           </div>

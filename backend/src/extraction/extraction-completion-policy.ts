@@ -1,5 +1,5 @@
-import type { WorkerExtractionInput } from './extraction-input';
 import type { ClassificationResult, ExtractionJobStatus } from './extraction.types';
+import type { WorkerExtractionInput } from './extraction-input';
 
 type PinnedDefinition = WorkerExtractionInput['catalog']['definitions'][number];
 type PinnedAchievementType = WorkerExtractionInput['achievementTypes'][number];

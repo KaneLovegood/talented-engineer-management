@@ -1,26 +1,12 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Award,
-  BookOpen,
-  ChevronRight,
-  FileCode2,
-  Globe,
-  GraduationCap,
-  Medal,
-  Plus,
-  Search,
-  Sliders,
-  Sparkles,
-} from 'lucide-react';
+import { Award, BookOpen, Globe, GraduationCap, Medal, Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { AccessDeniedView } from '@/components/layout/access-denied';
+import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import { TableSkeleton } from '@/components/ui/skeleton';
-import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   createAchievementType,
   deleteAchievementType,
@@ -35,8 +21,10 @@ import type {
   AchievementConfigurationType,
   AchievementType,
 } from '@/features/achievements/types/achievement.types';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
+
 import { LanguageCertificateWorkspace } from './workspaces/language-certificate-workspace/language-certificate-workspace';
 import { StandardAchievementWorkspace } from './workspaces/standard-achievement-workspace';
 
@@ -68,9 +56,14 @@ export function AchievementTypesManagement() {
   const { user, canRead } = useRbac();
 
   const hasReadPermission = canRead('ACHIEVEMENT');
-  const canManage = user?.roleCodes.includes('SYSTEM_ADMINISTRATOR') || user?.roleCodes.includes('MAJOR_HEAD');
+  const canManage =
+    user?.roleCodes.includes('SYSTEM_ADMINISTRATOR') || user?.roleCodes.includes('MAJOR_HEAD');
 
-  const { data: types = [], isPending, error } = useQuery(achievementTypesQueryOptions(hasReadPermission));
+  const {
+    data: types = [],
+    isPending,
+    error,
+  } = useQuery(achievementTypesQueryOptions(hasReadPermission));
 
   const loadError = error
     ? getApiErrorMessage(error, { fallback: 'Không thể tải danh sách loại thành tích.' })
@@ -86,16 +79,20 @@ export function AchievementTypesManagement() {
   const [newTypeCode, setNewTypeCode] = useState('');
   const [newTypeName, setNewTypeName] = useState('');
   const [newTypeDesc, setNewTypeDesc] = useState('');
-  const [newTypeConfigType, setNewTypeConfigType] = useState<AchievementConfigurationType>('STANDARD');
+  const [newTypeConfigType, setNewTypeConfigType] =
+    useState<AchievementConfigurationType>('STANDARD');
 
   // Form states for editing basic info of selected type
   const [editTypeName, setEditTypeName] = useState('');
   const [editTypeDesc, setEditTypeDesc] = useState('');
-  const [editTypeConfigType, setEditTypeConfigType] = useState<AchievementConfigurationType>('STANDARD');
+  const [editTypeConfigType, setEditTypeConfigType] =
+    useState<AchievementConfigurationType>('STANDARD');
 
   const filteredTypes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return types;
+    if (!q) {
+      return types;
+    }
     return types.filter(
       (t) => t.name.toLowerCase().includes(q) || t.code.toLowerCase().includes(q),
     );
@@ -182,7 +179,9 @@ export function AchievementTypesManagement() {
     deleteMutation.isPending;
 
   const hasUnpublishedChanges = useMemo(() => {
-    if (!selectedType) return false;
+    if (!selectedType) {
+      return false;
+    }
     const schemas = selectedType.schemas || [];
     const latestPublished =
       schemas.find((s) => s.version === selectedType.currentSchemaVersion) ||
@@ -195,7 +194,9 @@ export function AchievementTypesManagement() {
     const currentFields = selectedType.attributesSchema || [];
     const publishedFields = latestPublished.fields || [];
 
-    if (currentFields.length !== publishedFields.length) return true;
+    if (currentFields.length !== publishedFields.length) {
+      return true;
+    }
 
     for (let i = 0; i < currentFields.length; i++) {
       const c = currentFields[i]!;
@@ -212,7 +213,9 @@ export function AchievementTypesManagement() {
 
       const optC = (c.options || []).filter(Boolean);
       const optP = (p.options || []).filter(Boolean);
-      if (JSON.stringify(optC) !== JSON.stringify(optP)) return true;
+      if (JSON.stringify(optC) !== JSON.stringify(optP)) {
+        return true;
+      }
 
       const valC = Object.fromEntries(
         Object.entries(c.validation || {}).filter(
@@ -224,7 +227,9 @@ export function AchievementTypesManagement() {
           ([, v]) => v !== undefined && v !== null && v !== '',
         ),
       );
-      if (JSON.stringify(valC) !== JSON.stringify(valP)) return true;
+      if (JSON.stringify(valC) !== JSON.stringify(valP)) {
+        return true;
+      }
     }
     return false;
   }, [selectedType]);
@@ -234,7 +239,9 @@ export function AchievementTypesManagement() {
   }
 
   const handleOpenEditTypeDialog = () => {
-    if (!selectedType) return;
+    if (!selectedType) {
+      return;
+    }
     setEditTypeName(selectedType.name);
     setEditTypeDesc(selectedType.description || '');
     setEditTypeConfigType(selectedType.configurationType || 'STANDARD');
@@ -247,29 +254,30 @@ export function AchievementTypesManagement() {
     selectedType?.code === 'FOREIGN_LANGUAGE_CERTIFICATE';
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
-      <div className="mx-auto max-w-[1560px] px-4 pt-20 sm:px-6 lg:px-8 space-y-6">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto max-w-[1560px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Top Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5] uppercase">
               QUẢN TRỊ CẤU HÌNH DỮ LIỆU & CHUẨN HÓA
             </p>
-            <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold sm:text-[30px] sm:leading-9 text-[#002b6b] flex items-center gap-2.5">
+            <h1 className="mt-1 flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold text-[#002b6b] sm:text-[30px] sm:leading-9">
               <Medal className="size-8 text-[#002b6b]" />
               Danh mục Loại thành tích
             </h1>
-            <p className="mt-1 text-xs sm:text-sm text-[#434651]">
-              Quản lý danh mục các loại thành tích xét tuyển, cấu hình trường động và ma trận chuẩn hóa ngoại ngữ theo thời gian thực.
+            <p className="mt-1 text-xs text-[#434651] sm:text-sm">
+              Quản lý danh mục các loại thành tích xét tuyển, cấu hình trường động và ma trận chuẩn
+              hóa ngoại ngữ theo thời gian thực.
             </p>
           </div>
 
           {canManage && (
             <Button
               onClick={() => setShowCreateDialog(true)}
-              className="bg-[#002b6b] text-white hover:bg-[#1a428a] h-10 text-xs font-bold px-4 shadow-sm shrink-0"
+              className="h-10 shrink-0 bg-[#002b6b] px-4 text-xs font-bold text-white shadow-sm hover:bg-[#1a428a]"
             >
-              <Plus className="size-4 mr-1.5" /> Tạo loại thành tích mới
+              <Plus className="mr-1.5 size-4" /> Tạo loại thành tích mới
             </Button>
           )}
         </div>
@@ -278,25 +286,25 @@ export function AchievementTypesManagement() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             {/* Left: Search input & Select Dropdown */}
-            <div className="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="flex flex-1 flex-col items-stretch gap-3 sm:flex-row sm:items-center">
               {/* Search input */}
-              <div className="relative flex-1 max-w-md">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <div className="relative max-w-md flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Tìm kiếm loại thành tích..."
-                  className="h-11 w-full rounded-xl border border-slate-300 bg-slate-50/70 pl-10 pr-3 text-xs sm:text-sm outline-none transition focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#395ca5]/20"
+                  className="h-11 w-full rounded-xl border border-slate-300 bg-slate-50/70 pr-3 pl-10 text-xs transition outline-none focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#395ca5]/20 sm:text-sm"
                 />
               </div>
 
               {/* Select Dropdown */}
-              <div className="flex-1 max-w-md">
+              <div className="max-w-md flex-1">
                 <select
                   value={selectedTypeId}
                   onChange={(e) => setSelectedTypeId(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-xs sm:text-sm font-semibold text-slate-900 outline-none transition focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                  className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-900 transition outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 sm:text-sm"
                 >
                   {filteredTypes.length === 0 ? (
                     <option value="">Không tìm thấy loại thành tích phù hợp</option>
@@ -315,13 +323,13 @@ export function AchievementTypesManagement() {
 
             {/* Right: Quick Info summary of currently selected type */}
             {selectedType && (
-              <div className="flex items-center gap-3 rounded-xl bg-[#edf3ff] px-4 py-2.5 text-xs text-[#002b6b] shrink-0 border border-[#c6d7fe]">
-                <div className="grid size-8 place-items-center rounded-lg bg-white shadow-xs shrink-0">
+              <div className="flex shrink-0 items-center gap-3 rounded-xl border border-[#c6d7fe] bg-[#edf3ff] px-4 py-2.5 text-xs text-[#002b6b]">
+                <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-white shadow-xs">
                   {getTypeIcon(selectedType.code, selectedType.configurationType)}
                 </div>
                 <div>
                   <span className="font-bold text-slate-900">{selectedType.name}</span>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-600 mt-0.5">
+                  <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-600">
                     <span>
                       {selectedType.configurationType === 'LANGUAGE_CERTIFICATE' ||
                       selectedType.code === 'LANGUAGE_CERTIFICATE' ||
@@ -364,7 +372,7 @@ export function AchievementTypesManagement() {
               />
             )
           ) : (
-            <div className="text-center py-20 text-sm text-slate-400 border border-dashed rounded-2xl bg-white">
+            <div className="rounded-2xl border border-dashed bg-white py-20 text-center text-sm text-slate-400">
               Chưa chọn loại thành tích nào.
             </div>
           )}
@@ -372,12 +380,14 @@ export function AchievementTypesManagement() {
 
         {/* Dialog: Create New Type */}
         {showCreateDialog && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-150">
-            <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+          <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 duration-150">
+            <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
               <h3 className="text-lg font-bold text-slate-900">Tạo loại thành tích mới</h3>
               <div className="space-y-3.5 text-xs">
                 <div>
-                  <label className="block font-semibold text-slate-600 mb-1">Mã định danh (Viết hoa, viết liền, không dấu)</label>
+                  <label className="mb-1 block font-semibold text-slate-600">
+                    Mã định danh (Viết hoa, viết liền, không dấu)
+                  </label>
                   <input
                     type="text"
                     value={newTypeCode}
@@ -387,7 +397,7 @@ export function AchievementTypesManagement() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-600 mb-1">Tên hiển thị</label>
+                  <label className="mb-1 block font-semibold text-slate-600">Tên hiển thị</label>
                   <input
                     type="text"
                     value={newTypeName}
@@ -397,20 +407,22 @@ export function AchievementTypesManagement() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-600 mb-1">Chế độ cấu hình</label>
+                  <label className="mb-1 block font-semibold text-slate-600">Chế độ cấu hình</label>
                   <select
                     value={newTypeConfigType}
                     onChange={(e) => setNewTypeConfigType(e.target.value as any)}
                     className={inputClass}
                   >
                     <option value="STANDARD">Biểu mẫu thông thường (Form thuộc tính động)</option>
-                    <option value="LANGUAGE_CERTIFICATE">Chứng chỉ ngoại ngữ (Cây đa tầng & Chuẩn hóa CEFR)</option>
+                    <option value="LANGUAGE_CERTIFICATE">
+                      Chứng chỉ ngoại ngữ (Cây đa tầng & Chuẩn hóa CEFR)
+                    </option>
                     <option value="PORTFOLIO">Hồ sơ năng lực tổng hợp</option>
                     <option value="COMPETITION">Giải thưởng & Kỳ thi</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-600 mb-1">Mô tả ngắn</label>
+                  <label className="mb-1 block font-semibold text-slate-600">Mô tả ngắn</label>
                   <textarea
                     value={newTypeDesc}
                     onChange={(e) => setNewTypeDesc(e.target.value)}
@@ -440,7 +452,7 @@ export function AchievementTypesManagement() {
                     }
                   }}
                   disabled={isBusy}
-                  className="h-9 text-xs bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                  className="h-9 bg-[#002b6b] text-xs text-white hover:bg-[#1a428a]"
                 >
                   Tạo mới
                 </Button>
@@ -451,14 +463,16 @@ export function AchievementTypesManagement() {
 
         {/* Dialog: Edit Type Info */}
         {showEditTypeDialog && selectedType && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-150">
-            <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+          <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 duration-150">
+            <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
               <h3 className="text-lg font-bold text-slate-900">
                 Chỉnh sửa loại thành tích ({selectedType.name})
               </h3>
               <div className="space-y-3.5 text-xs">
                 <div>
-                  <label className="block font-semibold text-slate-600 mb-1">Tên loại thành tích</label>
+                  <label className="mb-1 block font-semibold text-slate-600">
+                    Tên loại thành tích
+                  </label>
                   <input
                     type="text"
                     value={editTypeName}
@@ -468,20 +482,22 @@ export function AchievementTypesManagement() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-600 mb-1">Chế độ cấu hình</label>
+                  <label className="mb-1 block font-semibold text-slate-600">Chế độ cấu hình</label>
                   <select
                     value={editTypeConfigType}
                     onChange={(e) => setEditTypeConfigType(e.target.value as any)}
                     className={inputClass}
                   >
                     <option value="STANDARD">Biểu mẫu thông thường (Form thuộc tính động)</option>
-                    <option value="LANGUAGE_CERTIFICATE">Chứng chỉ ngoại ngữ (Cây đa tầng & Chuẩn hóa CEFR)</option>
+                    <option value="LANGUAGE_CERTIFICATE">
+                      Chứng chỉ ngoại ngữ (Cây đa tầng & Chuẩn hóa CEFR)
+                    </option>
                     <option value="PORTFOLIO">Hồ sơ năng lực tổng hợp</option>
                     <option value="COMPETITION">Giải thưởng & Kỳ thi</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-600 mb-1">Mô tả</label>
+                  <label className="mb-1 block font-semibold text-slate-600">Mô tả</label>
                   <textarea
                     value={editTypeDesc}
                     onChange={(e) => setEditTypeDesc(e.target.value)}
@@ -513,7 +529,7 @@ export function AchievementTypesManagement() {
                     }
                   }}
                   disabled={isBusy}
-                  className="h-9 text-xs bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                  className="h-9 bg-[#002b6b] text-xs text-white hover:bg-[#1a428a]"
                 >
                   Lưu thay đổi
                 </Button>

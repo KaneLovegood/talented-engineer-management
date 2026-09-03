@@ -10,20 +10,20 @@ import { Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../../auth/auth.types';
+import { type LanguageDocument, LanguageEntity } from '../schemas/language.schema';
 import {
-  LanguageCertificateSchemeEntity,
-  type LanguageCertificateSchemeDocument,
-} from '../schemas/language-certificate-scheme.schema';
-import {
-  LanguageCertificateEntity,
   type LanguageCertificateDocument,
+  LanguageCertificateEntity,
 } from '../schemas/language-certificate.schema';
 import {
-  LanguageNormalizationRuleEntity,
+  type LanguageCertificateSchemeDocument,
+  LanguageCertificateSchemeEntity,
+} from '../schemas/language-certificate-scheme.schema';
+import {
   type LanguageNormalizationRuleDocument,
+  LanguageNormalizationRuleEntity,
   type MappingRuleItem,
 } from '../schemas/language-normalization-rule.schema';
-import { LanguageEntity, type LanguageDocument } from '../schemas/language.schema';
 
 export interface NormalizedLevelResult {
   framework: string;
@@ -75,7 +75,7 @@ export class LanguageNormalizationService implements OnModuleInit {
     private readonly schemeModel: Model<LanguageCertificateSchemeDocument>,
     @InjectModel(LanguageNormalizationRuleEntity.name)
     private readonly ruleModel: Model<LanguageNormalizationRuleDocument>,
-  ) { }
+  ) {}
 
   async onModuleInit(): Promise<void> {
     await this.seedDefaults();
@@ -86,24 +86,147 @@ export class LanguageNormalizationService implements OnModuleInit {
     const existingCount = await this.languageModel.countDocuments().exec();
     if (existingCount === 0) {
       // 1. Languages
-      const langEN = { _id: uuidv7(), code: 'EN', name: 'Tiếng Anh', description: 'English language', displayOrder: 1, isActive: true };
-      const langZH = { _id: uuidv7(), code: 'ZH', name: 'Tiếng Trung (Hoa)', description: 'Chinese language', displayOrder: 2, isActive: true };
-      const langJA = { _id: uuidv7(), code: 'JA', name: 'Tiếng Nhật', description: 'Japanese language', displayOrder: 3, isActive: true };
-      const langKO = { _id: uuidv7(), code: 'KO', name: 'Tiếng Hàn', description: 'Korean language', displayOrder: 4, isActive: true };
-      const langRU = { _id: uuidv7(), code: 'RU', name: 'Tiếng Nga', description: 'Russian language', displayOrder: 5, isActive: true };
-      const langFR = { _id: uuidv7(), code: 'FR', name: 'Tiếng Pháp', description: 'French language', displayOrder: 6, isActive: true };
+      const langEN = {
+        _id: uuidv7(),
+        code: 'EN',
+        name: 'Tiếng Anh',
+        description: 'English language',
+        displayOrder: 1,
+        isActive: true,
+      };
+      const langZH = {
+        _id: uuidv7(),
+        code: 'ZH',
+        name: 'Tiếng Trung (Hoa)',
+        description: 'Chinese language',
+        displayOrder: 2,
+        isActive: true,
+      };
+      const langJA = {
+        _id: uuidv7(),
+        code: 'JA',
+        name: 'Tiếng Nhật',
+        description: 'Japanese language',
+        displayOrder: 3,
+        isActive: true,
+      };
+      const langKO = {
+        _id: uuidv7(),
+        code: 'KO',
+        name: 'Tiếng Hàn',
+        description: 'Korean language',
+        displayOrder: 4,
+        isActive: true,
+      };
+      const langRU = {
+        _id: uuidv7(),
+        code: 'RU',
+        name: 'Tiếng Nga',
+        description: 'Russian language',
+        displayOrder: 5,
+        isActive: true,
+      };
+      const langFR = {
+        _id: uuidv7(),
+        code: 'FR',
+        name: 'Tiếng Pháp',
+        description: 'French language',
+        displayOrder: 6,
+        isActive: true,
+      };
       await this.languageModel.insertMany([langEN, langZH, langJA, langKO, langRU, langFR]);
 
       // 2. Certificates (Linked by languageId)
-      const certIELTS = { _id: uuidv7(), languageId: langEN._id, languageCode: 'EN', code: 'IELTS', name: 'IELTS Academic', issuer: 'IDP / British Council', displayOrder: 1, isActive: true };
-      const certTOEIC = { _id: uuidv7(), languageId: langEN._id, languageCode: 'EN', code: 'TOEIC_LR', name: 'TOEIC (Listening & Reading)', issuer: 'ETS / IIG Việt Nam', displayOrder: 2, isActive: true };
-      const certTOEFL = { _id: uuidv7(), languageId: langEN._id, languageCode: 'EN', code: 'TOEFL_IBT', name: 'TOEFL iBT', issuer: 'ETS', displayOrder: 3, isActive: true };
-      const certVSTEP = { _id: uuidv7(), languageId: langEN._id, languageCode: 'EN', code: 'VSTEP', name: 'VSTEP (Bậc 3-5)', issuer: 'Bộ GD&ĐT / Các trường ĐH', displayOrder: 4, isActive: true };
-      const certHSK = { _id: uuidv7(), languageId: langZH._id, languageCode: 'ZH', code: 'HSK', name: 'HSK (Hán ngữ Thủy bình)', issuer: 'Hanban / CTI', displayOrder: 5, isActive: true };
-      const certTOPIK = { _id: uuidv7(), languageId: langKO._id, languageCode: 'KO', code: 'TOPIK', name: 'TOPIK (Năng lực tiếng Hàn)', issuer: 'NIIED Hàn Quốc', displayOrder: 6, isActive: true };
-      const certJLPT = { _id: uuidv7(), languageId: langJA._id, languageCode: 'JA', code: 'JLPT', name: 'JLPT (Năng lực Nhật ngữ)', issuer: 'Japan Foundation / JEES', displayOrder: 7, isActive: true };
-      const certTORFL = { _id: uuidv7(), languageId: langRU._id, languageCode: 'RU', code: 'TORFL', name: 'TORFL / TRKI', issuer: 'Bộ GD&KH Nga', displayOrder: 8, isActive: true };
-      await this.certificateModel.insertMany([certIELTS, certTOEIC, certTOEFL, certVSTEP, certHSK, certTOPIK, certJLPT, certTORFL]);
+      const certIELTS = {
+        _id: uuidv7(),
+        languageId: langEN._id,
+        languageCode: 'EN',
+        code: 'IELTS',
+        name: 'IELTS Academic',
+        issuer: 'IDP / British Council',
+        displayOrder: 1,
+        isActive: true,
+      };
+      const certTOEIC = {
+        _id: uuidv7(),
+        languageId: langEN._id,
+        languageCode: 'EN',
+        code: 'TOEIC_LR',
+        name: 'TOEIC (Listening & Reading)',
+        issuer: 'ETS / IIG Việt Nam',
+        displayOrder: 2,
+        isActive: true,
+      };
+      const certTOEFL = {
+        _id: uuidv7(),
+        languageId: langEN._id,
+        languageCode: 'EN',
+        code: 'TOEFL_IBT',
+        name: 'TOEFL iBT',
+        issuer: 'ETS',
+        displayOrder: 3,
+        isActive: true,
+      };
+      const certVSTEP = {
+        _id: uuidv7(),
+        languageId: langEN._id,
+        languageCode: 'EN',
+        code: 'VSTEP',
+        name: 'VSTEP (Bậc 3-5)',
+        issuer: 'Bộ GD&ĐT / Các trường ĐH',
+        displayOrder: 4,
+        isActive: true,
+      };
+      const certHSK = {
+        _id: uuidv7(),
+        languageId: langZH._id,
+        languageCode: 'ZH',
+        code: 'HSK',
+        name: 'HSK (Hán ngữ Thủy bình)',
+        issuer: 'Hanban / CTI',
+        displayOrder: 5,
+        isActive: true,
+      };
+      const certTOPIK = {
+        _id: uuidv7(),
+        languageId: langKO._id,
+        languageCode: 'KO',
+        code: 'TOPIK',
+        name: 'TOPIK (Năng lực tiếng Hàn)',
+        issuer: 'NIIED Hàn Quốc',
+        displayOrder: 6,
+        isActive: true,
+      };
+      const certJLPT = {
+        _id: uuidv7(),
+        languageId: langJA._id,
+        languageCode: 'JA',
+        code: 'JLPT',
+        name: 'JLPT (Năng lực Nhật ngữ)',
+        issuer: 'Japan Foundation / JEES',
+        displayOrder: 7,
+        isActive: true,
+      };
+      const certTORFL = {
+        _id: uuidv7(),
+        languageId: langRU._id,
+        languageCode: 'RU',
+        code: 'TORFL',
+        name: 'TORFL / TRKI',
+        issuer: 'Bộ GD&KH Nga',
+        displayOrder: 8,
+        isActive: true,
+      };
+      await this.certificateModel.insertMany([
+        certIELTS,
+        certTOEIC,
+        certTOEFL,
+        certVSTEP,
+        certHSK,
+        certTOPIK,
+        certJLPT,
+        certTORFL,
+      ]);
 
       // 3. Schemes (Linked by certificateId)
       const schemeIELTS = {
@@ -192,7 +315,14 @@ export class LanguageNormalizationService implements OnModuleInit {
         code: 'TORFL_LEVEL',
         name: 'Cấp bậc TORFL / TRKI',
         valueType: 'LEVEL' as const,
-        allowedLevels: ['TEU (A1)', 'TBU (A2)', 'TRKI-I (B1)', 'TRKI-II (B2)', 'TRKI-III (C1)', 'TRKI-IV (C2)'],
+        allowedLevels: [
+          'TEU (A1)',
+          'TBU (A2)',
+          'TRKI-I (B1)',
+          'TRKI-II (B2)',
+          'TRKI-III (C1)',
+          'TRKI-IV (C2)',
+        ],
         isActive: true,
       };
       await this.schemeModel.insertMany([
@@ -214,25 +344,46 @@ export class LanguageNormalizationService implements OnModuleInit {
     return this.languageModel.find().sort({ displayOrder: 1, code: 1 }).lean().exec();
   }
 
-  async listCertificates(languageId?: string, languageCode?: string): Promise<LanguageCertificateEntity[]> {
+  async listCertificates(
+    languageId?: string,
+    languageCode?: string,
+  ): Promise<LanguageCertificateEntity[]> {
     const filter: Record<string, unknown> = {};
-    if (languageId) filter.languageId = languageId;
-    else if (languageCode) filter.languageCode = languageCode.toUpperCase();
+    if (languageId) {
+      filter.languageId = languageId;
+    } else if (languageCode) {
+      filter.languageCode = languageCode.toUpperCase();
+    }
     return this.certificateModel.find(filter).sort({ displayOrder: 1, code: 1 }).lean().exec();
   }
 
-  async listSchemes(certificateId?: string, certificateCode?: string): Promise<LanguageCertificateSchemeEntity[]> {
+  async listSchemes(
+    certificateId?: string,
+    certificateCode?: string,
+  ): Promise<LanguageCertificateSchemeEntity[]> {
     const filter: Record<string, unknown> = {};
-    if (certificateId) filter.certificateId = certificateId;
-    else if (certificateCode) filter.certificateCode = certificateCode.toUpperCase();
+    if (certificateId) {
+      filter.certificateId = certificateId;
+    } else if (certificateCode) {
+      filter.certificateCode = certificateCode.toUpperCase();
+    }
     return this.schemeModel.find(filter).sort({ code: 1 }).lean().exec();
   }
 
-  async listRules(schemeId?: string, schemeCode?: string, targetFramework?: string): Promise<LanguageNormalizationRuleEntity[]> {
+  async listRules(
+    schemeId?: string,
+    schemeCode?: string,
+    targetFramework?: string,
+  ): Promise<LanguageNormalizationRuleEntity[]> {
     const filter: Record<string, unknown> = { status: 'ACTIVE' };
-    if (schemeId) filter.schemeId = schemeId;
-    else if (schemeCode) filter.schemeCode = schemeCode.toUpperCase();
-    if (targetFramework) filter.targetFramework = targetFramework.toUpperCase();
+    if (schemeId) {
+      filter.schemeId = schemeId;
+    } else if (schemeCode) {
+      filter.schemeCode = schemeCode.toUpperCase();
+    }
+    if (targetFramework) {
+      filter.targetFramework = targetFramework.toUpperCase();
+    }
     return this.ruleModel.find(filter).sort({ schemeCode: 1, version: -1 }).lean().exec();
   }
 
@@ -248,13 +399,23 @@ export class LanguageNormalizationService implements OnModuleInit {
 
     // Find scheme by ID or code
     const schemeQuery: Record<string, unknown> = {};
-    if (dto.schemeId) schemeQuery._id = dto.schemeId;
-    else if (dto.schemeCode) schemeQuery.code = dto.schemeCode.toUpperCase();
-    else throw new BadRequestException({ code: 'INVALID_SCHEME_VALUE', message: 'Vui lòng cung cấp schemeId hoặc schemeCode.' });
+    if (dto.schemeId) {
+      schemeQuery._id = dto.schemeId;
+    } else if (dto.schemeCode) {
+      schemeQuery.code = dto.schemeCode.toUpperCase();
+    } else {
+      throw new BadRequestException({
+        code: 'INVALID_SCHEME_VALUE',
+        message: 'Vui lòng cung cấp schemeId hoặc schemeCode.',
+      });
+    }
 
     const scheme = await this.schemeModel.findOne(schemeQuery).exec();
     if (!scheme) {
-      throw new NotFoundException({ code: 'NO_ACTIVE_RULESET', message: 'Không tìm thấy thang đo.' });
+      throw new NotFoundException({
+        code: 'NO_ACTIVE_RULESET',
+        message: 'Không tìm thấy thang đo.',
+      });
     }
 
     // Validate raw value against scheme constraints
@@ -271,22 +432,22 @@ export class LanguageNormalizationService implements OnModuleInit {
       rawValueType: scheme.valueType,
       normalized: norm.matched
         ? {
-          framework: norm.framework,
-          targetLevel: norm.targetLevel,
-          rank: norm.rank,
-          ruleSetCode: norm.ruleSetCode,
-          ruleSetVersion: norm.version,
-          description: norm.description,
-          evaluatedAt: new Date().toISOString(),
-        }
+            framework: norm.framework,
+            targetLevel: norm.targetLevel,
+            rank: norm.rank,
+            ruleSetCode: norm.ruleSetCode,
+            ruleSetVersion: norm.version,
+            description: norm.description,
+            evaluatedAt: new Date().toISOString(),
+          }
         : undefined,
       status: norm.matched ? 'MATCHED' : 'UNCLASSIFIED',
       description: norm.description,
       allFrameworkResults: norm.matched
         ? [
-          { framework: norm.framework, targetLevel: norm.targetLevel, rank: norm.rank },
-          { framework: 'VN6', targetLevel: `Bậc ${norm.rank}`, rank: norm.rank },
-        ]
+            { framework: norm.framework, targetLevel: norm.targetLevel, rank: norm.rank },
+            { framework: 'VN6', targetLevel: `Bậc ${norm.rank}`, rank: norm.rank },
+          ]
         : [],
     };
   }
@@ -294,34 +455,54 @@ export class LanguageNormalizationService implements OnModuleInit {
   /**
    * Validate scheme raw input based on its valueType & constraints
    */
-  private validateSchemeValue(scheme: LanguageCertificateSchemeEntity, value: string | number): void {
+  private validateSchemeValue(
+    scheme: LanguageCertificateSchemeEntity,
+    value: string | number,
+  ): void {
     if (value === undefined || value === null || value === '') {
-      throw new BadRequestException({ code: 'INVALID_SCHEME_VALUE', message: 'Giá trị nhập không được để trống.' });
+      throw new BadRequestException({
+        code: 'INVALID_SCHEME_VALUE',
+        message: 'Giá trị nhập không được để trống.',
+      });
     }
 
     if (scheme.valueType === 'NUMBER' || scheme.valueType === 'BAND') {
       const num = typeof value === 'number' ? value : Number(value);
       if (isNaN(num)) {
-        throw new BadRequestException({ code: 'INVALID_SCHEME_VALUE', message: `${scheme.name} phải là giá trị số hợp lệ.` });
+        throw new BadRequestException({
+          code: 'INVALID_SCHEME_VALUE',
+          message: `${scheme.name} phải là giá trị số hợp lệ.`,
+        });
       }
       if (scheme.minScore !== null && scheme.minScore !== undefined && num < scheme.minScore) {
-        throw new BadRequestException({ code: 'VALUE_BELOW_MIN', message: `Điểm nhập ${num} nhỏ hơn điểm tối thiểu ${scheme.minScore}.` });
+        throw new BadRequestException({
+          code: 'VALUE_BELOW_MIN',
+          message: `Điểm nhập ${num} nhỏ hơn điểm tối thiểu ${scheme.minScore}.`,
+        });
       }
       if (scheme.maxScore !== null && scheme.maxScore !== undefined && num > scheme.maxScore) {
-        throw new BadRequestException({ code: 'VALUE_ABOVE_MAX', message: `Điểm nhập ${num} vượt quá điểm tối đa ${scheme.maxScore}.` });
+        throw new BadRequestException({
+          code: 'VALUE_ABOVE_MAX',
+          message: `Điểm nhập ${num} vượt quá điểm tối đa ${scheme.maxScore}.`,
+        });
       }
       if (scheme.step !== null && scheme.step !== undefined && scheme.step > 0) {
         const step = scheme.step;
         const base = scheme.minScore ?? 0;
         const rem = Math.abs((num - base) % step);
         if (rem > 1e-5 && Math.abs(rem - step) > 1e-5) {
-          throw new BadRequestException({ code: 'INVALID_STEP', message: `Điểm nhập phải chia hết cho bước nhảy ${step}.` });
+          throw new BadRequestException({
+            code: 'INVALID_STEP',
+            message: `Điểm nhập phải chia hết cho bước nhảy ${step}.`,
+          });
         }
       }
     } else if (scheme.valueType === 'LEVEL') {
       const str = String(value).trim();
       if (scheme.allowedLevels && scheme.allowedLevels.length > 0) {
-        const matched = scheme.allowedLevels.some((l) => l.trim().toLowerCase() === str.toLowerCase());
+        const matched = scheme.allowedLevels.some(
+          (l) => l.trim().toLowerCase() === str.toLowerCase(),
+        );
         if (!matched) {
           throw new BadRequestException({
             code: 'INVALID_LEVEL',
@@ -338,7 +519,7 @@ export class LanguageNormalizationService implements OnModuleInit {
   async normalize(
     schemeCode: string,
     value: string | number,
-    targetFramework: string = 'CEFR',
+    targetFramework = 'CEFR',
   ): Promise<NormalizationResult> {
     const cleanScheme = schemeCode.trim().toUpperCase();
     const cleanFramework = targetFramework.trim().toUpperCase();
@@ -355,7 +536,7 @@ export class LanguageNormalizationService implements OnModuleInit {
     const scheme = await this.schemeModel.findOne({ code: cleanScheme }).exec();
     const valueType = scheme?.valueType || 'NUMBER';
 
-    if (!activeRuleDoc || !activeRuleDoc.rules?.length) {
+    if (!activeRuleDoc?.rules?.length) {
       return {
         matched: false,
         targetLevel: 'UNKNOWN',
@@ -548,7 +729,9 @@ export class LanguageNormalizationService implements OnModuleInit {
    * Validate rules for overlaps and valid interval bounds
    */
   private validateRulesIntegrity(rules: MappingRuleItem[]): void {
-    const numericRules = rules.filter((r) => r.matchType === 'NUMERIC_RANGE' || r.minScore !== undefined);
+    const numericRules = rules.filter(
+      (r) => r.matchType === 'NUMERIC_RANGE' || r.minScore !== undefined,
+    );
 
     for (let i = 0; i < numericRules.length; i++) {
       const a = numericRules[i]!;
@@ -586,11 +769,16 @@ export class LanguageNormalizationService implements OnModuleInit {
 
   // --- CATALOG MUTATIONS WITH SOFT DEACTIVATION SAFEGUARDS ---
 
-  async createLanguage(user: AuthUser, data: { code: string; name: string; description?: string }): Promise<LanguageEntity> {
+  async createLanguage(
+    user: AuthUser,
+    data: { code: string; name: string; description?: string },
+  ): Promise<LanguageEntity> {
     this.assertAdmin(user);
     const code = data.code.trim().toUpperCase();
     const existing = await this.languageModel.findOne({ code }).exec();
-    if (existing) throw new ConflictException(`Mã ngôn ngữ "${code}" đã tồn tại.`);
+    if (existing) {
+      throw new ConflictException(`Mã ngôn ngữ "${code}" đã tồn tại.`);
+    }
 
     return this.languageModel.create({
       _id: uuidv7(),
@@ -602,24 +790,40 @@ export class LanguageNormalizationService implements OnModuleInit {
     });
   }
 
-  async updateLanguage(user: AuthUser, id: string, data: Partial<LanguageEntity>): Promise<LanguageEntity> {
+  async updateLanguage(
+    user: AuthUser,
+    id: string,
+    data: Partial<LanguageEntity>,
+  ): Promise<LanguageEntity> {
     this.assertAdmin(user);
     const item = await this.languageModel.findById(id).exec();
-    if (!item) throw new NotFoundException('Không tìm thấy ngôn ngữ.');
-    if (data.name) item.name = data.name.trim();
-    if (data.description !== undefined) item.description = data.description.trim();
-    if (data.isActive !== undefined) item.isActive = data.isActive;
+    if (!item) {
+      throw new NotFoundException('Không tìm thấy ngôn ngữ.');
+    }
+    if (data.name) {
+      item.name = data.name.trim();
+    }
+    if (data.description !== undefined) {
+      item.description = data.description.trim();
+    }
+    if (data.isActive !== undefined) {
+      item.isActive = data.isActive;
+    }
     return item.save();
   }
 
   async deleteLanguage(user: AuthUser, id: string): Promise<void> {
     this.assertAdmin(user);
     const lang = await this.languageModel.findById(id).exec();
-    if (!lang) throw new NotFoundException('Không tìm thấy ngôn ngữ.');
+    if (!lang) {
+      throw new NotFoundException('Không tìm thấy ngôn ngữ.');
+    }
 
-    const inUse = await this.certificateModel.exists({
-      $or: [{ languageId: lang._id }, { languageCode: lang.code }],
-    }).exec();
+    const inUse = await this.certificateModel
+      .exists({
+        $or: [{ languageId: lang._id }, { languageCode: lang.code }],
+      })
+      .exec();
 
     if (inUse) {
       // Soft deactivation safeguard
@@ -630,12 +834,24 @@ export class LanguageNormalizationService implements OnModuleInit {
     await this.languageModel.deleteOne({ _id: id }).exec();
   }
 
-  async createCertificate(user: AuthUser, data: { languageId?: string; languageCode: string; code: string; name: string; issuer?: string; description?: string }): Promise<LanguageCertificateEntity> {
+  async createCertificate(
+    user: AuthUser,
+    data: {
+      languageId?: string;
+      languageCode: string;
+      code: string;
+      name: string;
+      issuer?: string;
+      description?: string;
+    },
+  ): Promise<LanguageCertificateEntity> {
     this.assertAdmin(user);
     const code = data.code.trim().toUpperCase();
     const languageCode = data.languageCode.trim().toUpperCase();
     const existing = await this.certificateModel.findOne({ code }).exec();
-    if (existing) throw new ConflictException(`Mã chứng chỉ "${code}" đã tồn tại.`);
+    if (existing) {
+      throw new ConflictException(`Mã chứng chỉ "${code}" đã tồn tại.`);
+    }
 
     let languageId = data.languageId;
     if (!languageId) {
@@ -656,14 +872,28 @@ export class LanguageNormalizationService implements OnModuleInit {
     });
   }
 
-  async updateCertificate(user: AuthUser, id: string, data: Partial<LanguageCertificateEntity>): Promise<LanguageCertificateEntity> {
+  async updateCertificate(
+    user: AuthUser,
+    id: string,
+    data: Partial<LanguageCertificateEntity>,
+  ): Promise<LanguageCertificateEntity> {
     this.assertAdmin(user);
     const item = await this.certificateModel.findById(id).exec();
-    if (!item) throw new NotFoundException('Không tìm thấy chứng chỉ.');
-    if (data.name) item.name = data.name.trim();
-    if (data.issuer !== undefined) item.issuer = data.issuer.trim();
-    if (data.description !== undefined) item.description = data.description.trim();
-    if (data.isActive !== undefined) item.isActive = data.isActive;
+    if (!item) {
+      throw new NotFoundException('Không tìm thấy chứng chỉ.');
+    }
+    if (data.name) {
+      item.name = data.name.trim();
+    }
+    if (data.issuer !== undefined) {
+      item.issuer = data.issuer.trim();
+    }
+    if (data.description !== undefined) {
+      item.description = data.description.trim();
+    }
+    if (data.isActive !== undefined) {
+      item.isActive = data.isActive;
+    }
     if (!item.languageId && item.languageCode) {
       const lang = await this.languageModel.findOne({ code: item.languageCode }).exec();
       item.languageId = lang?._id || '';
@@ -674,11 +904,15 @@ export class LanguageNormalizationService implements OnModuleInit {
   async deleteCertificate(user: AuthUser, id: string): Promise<void> {
     this.assertAdmin(user);
     const cert = await this.certificateModel.findById(id).exec();
-    if (!cert) throw new NotFoundException('Không tìm thấy chứng chỉ.');
+    if (!cert) {
+      throw new NotFoundException('Không tìm thấy chứng chỉ.');
+    }
 
-    const inUse = await this.schemeModel.exists({
-      $or: [{ certificateId: cert._id }, { certificateCode: cert.code }],
-    }).exec();
+    const inUse = await this.schemeModel
+      .exists({
+        $or: [{ certificateId: cert._id }, { certificateCode: cert.code }],
+      })
+      .exec();
 
     if (inUse) {
       cert.isActive = false;
@@ -688,14 +922,19 @@ export class LanguageNormalizationService implements OnModuleInit {
     await this.certificateModel.deleteOne({ _id: id }).exec();
   }
 
-  async createScheme(user: AuthUser, data: Partial<LanguageCertificateSchemeEntity>): Promise<LanguageCertificateSchemeEntity> {
+  async createScheme(
+    user: AuthUser,
+    data: Partial<LanguageCertificateSchemeEntity>,
+  ): Promise<LanguageCertificateSchemeEntity> {
     this.assertAdmin(user);
     if (!data.code || !data.name || (!data.certificateCode && !data.certificateId)) {
       throw new BadRequestException('Mã thang đo, tên và chứng chỉ là bắt buộc.');
     }
     const code = data.code.trim().toUpperCase();
     const existing = await this.schemeModel.findOne({ code }).exec();
-    if (existing) throw new ConflictException(`Mã thang đo "${code}" đã tồn tại.`);
+    if (existing) {
+      throw new ConflictException(`Mã thang đo "${code}" đã tồn tại.`);
+    }
 
     let certificateId = data.certificateId;
     let certificateCode = data.certificateCode?.trim().toUpperCase();
@@ -725,19 +964,43 @@ export class LanguageNormalizationService implements OnModuleInit {
     });
   }
 
-  async updateScheme(user: AuthUser, id: string, data: Partial<LanguageCertificateSchemeEntity>): Promise<LanguageCertificateSchemeEntity> {
+  async updateScheme(
+    user: AuthUser,
+    id: string,
+    data: Partial<LanguageCertificateSchemeEntity>,
+  ): Promise<LanguageCertificateSchemeEntity> {
     this.assertAdmin(user);
     const item = await this.schemeModel.findById(id).exec();
-    if (!item) throw new NotFoundException('Không tìm thấy thang đo.');
-    if (data.name) item.name = data.name.trim();
-    if (data.valueType) item.valueType = data.valueType;
-    if (data.minScore !== undefined) item.minScore = data.minScore;
-    if (data.maxScore !== undefined) item.maxScore = data.maxScore;
-    if (data.step !== undefined) item.step = data.step;
-    if (data.integer !== undefined) item.integer = data.integer;
-    if (data.allowedLevels !== undefined) item.allowedLevels = data.allowedLevels;
-    if (data.description !== undefined) item.description = data.description.trim();
-    if (data.isActive !== undefined) item.isActive = data.isActive;
+    if (!item) {
+      throw new NotFoundException('Không tìm thấy thang đo.');
+    }
+    if (data.name) {
+      item.name = data.name.trim();
+    }
+    if (data.valueType) {
+      item.valueType = data.valueType;
+    }
+    if (data.minScore !== undefined) {
+      item.minScore = data.minScore;
+    }
+    if (data.maxScore !== undefined) {
+      item.maxScore = data.maxScore;
+    }
+    if (data.step !== undefined) {
+      item.step = data.step;
+    }
+    if (data.integer !== undefined) {
+      item.integer = data.integer;
+    }
+    if (data.allowedLevels !== undefined) {
+      item.allowedLevels = data.allowedLevels;
+    }
+    if (data.description !== undefined) {
+      item.description = data.description.trim();
+    }
+    if (data.isActive !== undefined) {
+      item.isActive = data.isActive;
+    }
     if (!item.certificateId && item.certificateCode) {
       const cert = await this.certificateModel.findOne({ code: item.certificateCode }).exec();
       item.certificateId = cert?._id || '';
@@ -748,7 +1011,9 @@ export class LanguageNormalizationService implements OnModuleInit {
   async deleteScheme(user: AuthUser, id: string): Promise<void> {
     this.assertAdmin(user);
     const item = await this.schemeModel.findById(id).exec();
-    if (!item) throw new NotFoundException('Không tìm thấy thang đo.');
+    if (!item) {
+      throw new NotFoundException('Không tìm thấy thang đo.');
+    }
     item.isActive = false;
     await item.save();
   }
@@ -757,7 +1022,9 @@ export class LanguageNormalizationService implements OnModuleInit {
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
     if (!isSystemAdmin && !isMajorHead) {
-      throw new BadRequestException('Chỉ Quản trị viên hệ thống hoặc Trưởng ngành mới có quyền thực hiện thao tác này.');
+      throw new BadRequestException(
+        'Chỉ Quản trị viên hệ thống hoặc Trưởng ngành mới có quyền thực hiện thao tác này.',
+      );
     }
   }
 }

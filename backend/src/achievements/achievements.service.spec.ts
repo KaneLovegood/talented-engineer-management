@@ -1,4 +1,5 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+
 import type { AuthUser } from '../auth/auth.types';
 import { AchievementsService } from './achievements.service';
 
@@ -74,7 +75,9 @@ describe('AchievementsService Logic', () => {
         exec: jest.fn().mockResolvedValue(null),
       });
 
-      await expect(service.loadCycleForStudent(user, 'invalid-id')).rejects.toThrow(NotFoundException);
+      await expect(service.loadCycleForStudent(user, 'invalid-id')).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('should throw ForbiddenException if user is not eligible for cycle program', async () => {
@@ -94,7 +97,9 @@ describe('AchievementsService Logic', () => {
         }),
       });
 
-      await expect(service.loadCycleForStudent(user, 'cycle-1')).rejects.toThrow(ForbiddenException);
+      await expect(service.loadCycleForStudent(user, 'cycle-1')).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 });

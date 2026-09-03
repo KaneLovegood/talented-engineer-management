@@ -1,9 +1,10 @@
 import 'dotenv/config';
 
-import { MongoClient } from 'mongodb';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+
+import { MongoClient } from 'mongodb';
 import { v7 as uuidv7 } from 'uuid';
 
 interface CriterionDoc {
@@ -37,7 +38,9 @@ interface MigrationResult {
 }
 
 function extractValue(value: any): string | null {
-  if (value === undefined || value === null) return null;
+  if (value === undefined || value === null) {
+    return null;
+  }
   if (typeof value === 'object' && '$numberDecimal' in value) {
     return String(value.$numberDecimal).trim();
   }
@@ -45,7 +48,9 @@ function extractValue(value: any): string | null {
 }
 
 function computeRulesHash(rules: RuleDoc[]): string | null {
-  if (rules.length === 0) return null;
+  if (rules.length === 0) {
+    return null;
+  }
   const normalized = rules.map((rule) => ({
     ruleType: String(rule.ruleType).trim().toUpperCase(),
     metricCode: String(rule.metricCode).trim().toUpperCase(),

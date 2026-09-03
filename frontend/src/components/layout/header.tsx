@@ -1,14 +1,6 @@
 'use client';
 
-import {
-  Bell,
-  ChevronDown,
-  CircleHelp,
-  GraduationCap,
-  LogOut,
-  Menu,
-  Settings,
-} from 'lucide-react';
+import { Bell, ChevronDown, CircleHelp, LogOut, Menu, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
@@ -49,14 +41,14 @@ export function DashboardHeader({
   }, []);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#e0e3e6] bg-[#f7f9fc] px-3.5 sm:px-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[padding-left] duration-200 lg:pl-[calc(var(--sidebar-width)+1.5rem)] lg:pr-8">
+    <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#e0e3e6] bg-[#f7f9fc] px-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[padding-left] duration-200 sm:px-6 lg:pr-8 lg:pl-[calc(var(--sidebar-width)+1.5rem)]">
       {/* Mobile Menu Toggle & Branding */}
       <div className="flex items-center gap-2.5 lg:hidden">
         <button
           type="button"
           onClick={toggleMobileSidebar}
           aria-label="Mở menu điều hướng"
-          className="grid size-9 place-items-center rounded-lg text-[#434651] hover:bg-[#e0e3e6] hover:text-[#002b6b] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 cursor-pointer"
+          className="grid size-9 cursor-pointer place-items-center rounded-lg text-[#434651] transition-colors outline-none hover:bg-[#e0e3e6] hover:text-[#002b6b] focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
         >
           <Menu className="size-5" />
         </button>
@@ -67,7 +59,7 @@ export function DashboardHeader({
           <img
             src="/login/logo.webp"
             alt="Logo IUH"
-            className="h-7 sm:h-8 w-auto object-contain max-w-[140px] sm:max-w-[180px]"
+            className="h-7 w-auto max-w-[140px] object-contain sm:h-8 sm:max-w-[180px]"
           />
         </Link>
       </div>
@@ -96,16 +88,16 @@ export function DashboardHeader({
             aria-expanded={isDropdownOpen}
             aria-haspopup="true"
             aria-label={`Tài khoản ${userName}`}
-            className="flex items-center gap-2 rounded-lg py-1 pl-2 pr-1.5 transition-colors hover:bg-[#e0e3e6] outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
+            className="flex items-center gap-2 rounded-lg py-1 pr-1.5 pl-2 transition-colors outline-none hover:bg-[#e0e3e6] focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
           >
-            <span className="hidden text-xs font-semibold text-[#002b6b] sm:inline-block max-w-[160px] truncate">
+            <span className="hidden max-w-[160px] truncate text-xs font-semibold text-[#002b6b] sm:inline-block">
               {userName}
             </span>
             <img
               src={avatarSrc}
               onError={() => setAvatarSrc('/default-avatar.svg')}
               alt={userName}
-              className="size-8 rounded-full object-cover border border-[#c4c6d2]/50 shrink-0"
+              className="size-8 shrink-0 rounded-full border border-[#c4c6d2]/50 object-cover"
             />
             <ChevronDown
               aria-hidden="true"
@@ -116,17 +108,17 @@ export function DashboardHeader({
           </button>
 
           {isDropdownOpen && (
-            <div className="absolute right-0 mt-2 w-56 rounded-xl border border-[#e0e3e6] bg-white py-2 shadow-lg ring-1 ring-black/5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-              <div className="px-4 py-2 border-b border-[#e0e3e6]">
+            <div className="animate-in fade-in slide-in-from-top-2 absolute right-0 z-50 mt-2 w-56 rounded-xl border border-[#e0e3e6] bg-white py-2 shadow-lg ring-1 ring-black/5 duration-150">
+              <div className="border-b border-[#e0e3e6] px-4 py-2">
                 <p className="text-xs font-medium text-[#728287]">Tài khoản</p>
-                <p className="text-sm font-semibold text-[#002b6b] truncate">{userName}</p>
+                <p className="truncate text-sm font-semibold text-[#002b6b]">{userName}</p>
               </div>
 
               <div className="py-1">
                 <Link
                   href="/dashboard/settings"
                   onClick={() => setIsDropdownOpen(false)}
-                  className="flex w-full items-center gap-2.5 px-4 py-2 text-sm text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b] transition-colors"
+                  className="flex w-full items-center gap-2.5 px-4 py-2 text-sm text-[#434651] transition-colors hover:bg-[#f2f4f7] hover:text-[#002b6b]"
                 >
                   <Settings className="size-4 text-[#728287]" />
                   <span>Cài đặt</span>
@@ -139,7 +131,7 @@ export function DashboardHeader({
                       setIsDropdownOpen(false);
                       void onLogout();
                     }}
-                    className="flex w-full items-center gap-2.5 px-4 py-2 text-sm text-[#ba1a1a] hover:bg-[#ffdad6]/50 transition-colors disabled:opacity-50"
+                    className="flex w-full items-center gap-2.5 px-4 py-2 text-sm text-[#ba1a1a] transition-colors hover:bg-[#ffdad6]/50 disabled:opacity-50"
                   >
                     <LogOut className="size-4 text-[#ba1a1a]" />
                     <span>Đăng xuất</span>

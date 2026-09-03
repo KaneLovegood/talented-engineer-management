@@ -1,7 +1,7 @@
 import {
+  type AiIntakeJobSnapshot,
   buildAchievementCandidate,
   deriveAiBatchStatus,
-  type AiIntakeJobSnapshot,
 } from './ai-achievement-intake.domain';
 
 function job(overrides: Partial<AiIntakeJobSnapshot> = {}): AiIntakeJobSnapshot {

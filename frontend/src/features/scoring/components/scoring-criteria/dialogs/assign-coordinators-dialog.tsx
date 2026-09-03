@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, LoaderCircle, Shield, UserCheck, Users, X } from 'lucide-react';
+import { Check, LoaderCircle, UserCheck, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -35,7 +35,9 @@ export function AssignCoordinatorsDialog({
 
   const delegateMutation = useMutation({
     mutationFn: (coordinatorIds: string[]) => {
-      if (!ruleSet) throw new Error('No ruleSet selected');
+      if (!ruleSet) {
+        throw new Error('No ruleSet selected');
+      }
       return delegateRuleSetCoordinators(ruleSet.id, coordinatorIds);
     },
     onSuccess: () => {
@@ -50,11 +52,15 @@ export function AssignCoordinatorsDialog({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ruleSet) return;
+    if (!ruleSet) {
+      return;
+    }
     delegateMutation.mutate(selectedCoordinatorIds);
   };
 
-  if (!isOpen || !ruleSet) return null;
+  if (!isOpen || !ruleSet) {
+    return null;
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-xs">
@@ -82,7 +88,8 @@ export function AssignCoordinatorsDialog({
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <p className="text-xs text-[#728287]">
-            Chọn các Người phụ trách KSTN trong ngành được phép xem, cấu hình và cập nhật bộ tiêu chí này:
+            Chọn các Người phụ trách KSTN trong ngành được phép xem, cấu hình và cập nhật bộ tiêu
+            chí này:
           </p>
 
           <div className="max-h-60 overflow-y-auto rounded-xl border border-[#c4c6d2] bg-white p-2">

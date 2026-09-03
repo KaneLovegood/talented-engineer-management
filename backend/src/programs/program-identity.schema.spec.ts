@@ -1,5 +1,5 @@
-import { ProgramVersionSchema } from './schemas/program-version.schema';
 import { ProgramSchema } from './schemas/program.schema';
+import { ProgramVersionSchema } from './schemas/program-version.schema';
 
 jest.mock('uuid', () => ({ v7: () => 'generated-uuid-v7' }));
 

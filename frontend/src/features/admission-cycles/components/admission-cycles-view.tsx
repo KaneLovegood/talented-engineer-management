@@ -1,12 +1,11 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarDays,
   CalendarPlus,
   Clock,
   ExternalLink,
-  GraduationCap,
   Plus,
   RefreshCw,
   Search,
@@ -24,15 +23,14 @@ import {
   admissionCycleQueryKeys,
   admissionCyclesQueryOptions,
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
-import type {
-  AdmissionCycle,
-  AdmissionCycleStatus,
-} from '@/features/admission-cycles/types/admission-cycle.types';
+import type { AdmissionCycleStatus } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 
 function formatDateTime(isoString?: string | null): string {
-  if (!isoString) return '—';
+  if (!isoString) {
+    return '—';
+  }
   return new Intl.DateTimeFormat('vi-VN', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -72,12 +70,14 @@ export function AdmissionCyclesView() {
     return rawCycles.filter((c) => {
       const prog = programMap.get(c.programId);
       const q = searchQuery.toLowerCase().trim();
-      if (!q) return true;
+      if (!q) {
+        return true;
+      }
       return (
         c.name.toLowerCase().includes(q) ||
         c.academicYear.toLowerCase().includes(q) ||
-        (prog && prog.name.toLowerCase().includes(q)) ||
-        (prog && prog.code.toLowerCase().includes(q))
+        prog?.name.toLowerCase().includes(q) ||
+        prog?.code.toLowerCase().includes(q)
       );
     });
   }, [rawCycles, searchQuery, programMap]);
@@ -90,19 +90,20 @@ export function AdmissionCyclesView() {
   const isFetching = cyclesQuery.isFetching;
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 space-y-6">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-semibold tracking-wider uppercase text-[#395ca5]">
+            <p className="text-xs font-semibold tracking-wider text-[#395ca5] uppercase">
               Chương trình & Tuyển sinh
             </p>
-            <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-2xl font-bold sm:text-3xl text-slate-900">
+            <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900 sm:text-3xl">
               Đợt xét tuyển KSTN
             </h1>
             <p className="mt-1 text-sm text-[#434651]">
-              Quản lý các đợt xét tuyển, tiếp nhận hồ sơ trực tuyến và bản giấy theo từng phiên bản tiêu chí
+              Quản lý các đợt xét tuyển, tiếp nhận hồ sơ trực tuyến và bản giấy theo từng phiên bản
+              tiêu chí
             </p>
           </div>
 
@@ -110,7 +111,7 @@ export function AdmissionCyclesView() {
             <Button
               type="button"
               onClick={() => setIsCreateDialogOpen(true)}
-              className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a] shrink-0"
+              className="h-10 shrink-0 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
             >
               <Plus className="mr-1.5 size-4" /> Mở đợt xét tuyển
             </Button>
@@ -118,17 +119,17 @@ export function AdmissionCyclesView() {
         </div>
 
         {/* Filter Toolbar */}
-        <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4 shadow-3xs">
+        <div className="shadow-3xs grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label className="block text-xs font-semibold text-[#434651]">TÌM KIẾM</label>
             <div className="relative mt-1.5">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tên đợt, năm học, mã CT..."
-                className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white pl-9 pr-3 text-sm focus:border-[#002b6b] focus:outline-none"
+                className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white pr-3 pl-9 text-sm focus:border-[#002b6b] focus:outline-none"
               />
             </div>
           </div>
@@ -173,7 +174,9 @@ export function AdmissionCyclesView() {
               type="button"
               variant="ghost"
               disabled={isFetching}
-              onClick={() => void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all })}
+              onClick={() =>
+                void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all })
+              }
               className="h-10 w-full"
             >
               <RefreshCw className={`mr-2 size-4 ${isFetching ? 'animate-spin' : ''}`} />
@@ -190,11 +193,10 @@ export function AdmissionCyclesView() {
             <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-slate-100 text-slate-500">
               <CalendarDays className="size-7" />
             </div>
-            <h2 className="mt-3 text-base font-bold text-slate-900">
-              Chưa có đợt xét tuyển nào
-            </h2>
+            <h2 className="mt-3 text-base font-bold text-slate-900">Chưa có đợt xét tuyển nào</h2>
             <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-              Chủ nhiệm ngành hoặc Người phụ trách KSTN có thể nhấn &quot;Mở đợt xét tuyển&quot; để tạo đợt mới gắn với phiên bản tiêu chí đã công bố.
+              Chủ nhiệm ngành hoặc Người phụ trách KSTN có thể nhấn &quot;Mở đợt xét tuyển&quot; để
+              tạo đợt mới gắn với phiên bản tiêu chí đã công bố.
             </p>
             {hasCreatePermission && (
               <div className="mt-4">
@@ -239,7 +241,7 @@ export function AdmissionCyclesView() {
                     </div>
 
                     <div>
-                      <h2 className="text-base font-bold text-slate-900 line-clamp-2">
+                      <h2 className="line-clamp-2 text-base font-bold text-slate-900">
                         {cycle.name}
                       </h2>
                       <p className="mt-1 text-xs text-slate-500">
@@ -247,7 +249,7 @@ export function AdmissionCyclesView() {
                       </p>
                     </div>
 
-                    <div className="rounded-xl bg-slate-50 p-3 text-xs space-y-2 text-slate-600">
+                    <div className="space-y-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
                       <div className="flex items-center justify-between">
                         <span className="flex items-center gap-1 text-slate-500">
                           <Clock className="size-3.5" /> Hạn nhận hồ sơ:
@@ -273,12 +275,12 @@ export function AdmissionCyclesView() {
                     </div>
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-end">
+                  <div className="mt-4 flex items-center justify-end border-t border-slate-100 pt-3">
                     <Link href={`/dashboard/admission-cycles/${cycle.id}`} className="w-full">
                       <Button
                         type="button"
                         variant="outline"
-                        className="w-full text-xs font-semibold text-[#002b6b] border-[#002b6b]/30 hover:bg-[#002b6b] hover:text-white transition-colors"
+                        className="w-full border-[#002b6b]/30 text-xs font-semibold text-[#002b6b] transition-colors hover:bg-[#002b6b] hover:text-white"
                       >
                         <ExternalLink className="mr-1.5 size-3.5" /> Xem chi tiết & Hồ sơ
                       </Button>
@@ -299,4 +301,3 @@ export function AdmissionCyclesView() {
     </main>
   );
 }
-

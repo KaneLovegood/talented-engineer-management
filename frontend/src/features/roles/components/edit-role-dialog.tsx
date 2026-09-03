@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { notification, notifyApiError } from '@/lib/notification';
+
 import { updateRole } from '../api/roles.api';
 import { rolesQueryKeys } from '../hooks/roles.queries';
 import type { RoleItem } from '../types/roles.types';
@@ -47,7 +48,9 @@ export function EditRoleDialog({ isOpen, onClose, role }: EditRoleDialogProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!role || !name.trim()) return;
+    if (!role || !name.trim()) {
+      return;
+    }
 
     updateMutation.mutate({
       name: name.trim(),
@@ -56,18 +59,20 @@ export function EditRoleDialog({ isOpen, onClose, role }: EditRoleDialogProps) {
     });
   };
 
-  if (!isOpen || !role) return null;
+  if (!isOpen || !role) {
+    return null;
+  }
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-role-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200"
+      className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm duration-200"
     >
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200">
+      <div className="animate-in zoom-in-95 w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl duration-200">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-gradient-to-r from-slate-50 to-white">
+        <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-700">
               <Edit3 className="size-5" />
@@ -76,23 +81,26 @@ export function EditRoleDialog({ isOpen, onClose, role }: EditRoleDialogProps) {
               <h2 id="edit-role-title" className="text-lg font-bold text-[#002b6b]">
                 Chỉnh sửa vai trò
               </h2>
-              <p className="text-xs text-slate-500 font-mono">Mã: {role.code}</p>
+              <p className="font-mono text-xs text-slate-500">Mã: {role.code}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="size-5" />
           </button>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4 p-6">
           <div>
-            <label htmlFor="edit-role-name" className="block text-xs font-semibold uppercase text-slate-700 mb-1.5">
+            <label
+              htmlFor="edit-role-name"
+              className="mb-1.5 block text-xs font-semibold text-slate-700 uppercase"
+            >
               Tên vai trò <span className="text-red-500">*</span>
             </label>
             <input
@@ -101,12 +109,15 @@ export function EditRoleDialog({ isOpen, onClose, role }: EditRoleDialogProps) {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="edit-role-desc" className="block text-xs font-semibold uppercase text-slate-700 mb-1.5">
+            <label
+              htmlFor="edit-role-desc"
+              className="mb-1.5 block text-xs font-semibold text-slate-700 uppercase"
+            >
               Mô tả nhiệm vụ
             </label>
             <textarea
@@ -114,33 +125,36 @@ export function EditRoleDialog({ isOpen, onClose, role }: EditRoleDialogProps) {
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 resize-none"
+              className="w-full resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="edit-role-status" className="block text-xs font-semibold uppercase text-slate-700 mb-1.5">
+            <label
+              htmlFor="edit-role-status"
+              className="mb-1.5 block text-xs font-semibold text-slate-700 uppercase"
+            >
               Trạng thái
             </label>
             <select
               id="edit-role-status"
               value={status}
               onChange={(e) => setStatus(e.target.value as 'ACTIVE' | 'INACTIVE')}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
             >
               <option value="ACTIVE">Hoạt động (ACTIVE)</option>
               <option value="INACTIVE">Vô hiệu hóa (INACTIVE)</option>
             </select>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+          <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
             <Button type="button" variant="outline" onClick={onClose}>
               Hủy
             </Button>
             <Button
               type="submit"
               disabled={updateMutation.isPending || !name.trim()}
-              className="bg-[#002b6b] hover:bg-[#1a428a] text-white"
+              className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
             >
               {updateMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
             </Button>

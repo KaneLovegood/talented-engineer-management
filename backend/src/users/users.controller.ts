@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { type AuthUser } from '../auth/auth.types';
@@ -26,7 +17,7 @@ import { UsersService } from './users.service';
 @Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD', 'FACULTY_ADMINISTRATOR', 'KSTN_PROGRAM_COORDINATOR')
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) { }
+  constructor(private readonly usersService: UsersService) {}
 
   @Get()
   @RequirePermission('USER_READ')
@@ -69,10 +60,7 @@ export class UsersController {
 
   @Delete('coordinators/:id/delegation')
   @RequirePermission('COORDINATOR_DELETE')
-  revokeCoordinatorDelegation(
-    @CurrentUser() user: AuthUser,
-    @Param('id') coordinatorId: string,
-  ) {
+  revokeCoordinatorDelegation(@CurrentUser() user: AuthUser, @Param('id') coordinatorId: string) {
     return this.usersService.revokeCoordinatorDelegation(user, coordinatorId);
   }
 
@@ -84,11 +72,7 @@ export class UsersController {
 
   @Put(':id')
   @RequirePermission('USER_UPDATE')
-  updateUser(
-    @CurrentUser() user: AuthUser,
-    @Param('id') id: string,
-    @Body() dto: UpdateUserDto,
-  ) {
+  updateUser(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: UpdateUserDto) {
     return this.usersService.updateUser(user, id, dto);
   }
 }

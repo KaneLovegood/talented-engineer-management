@@ -7,8 +7,8 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 
-import { AuthorizationEngineService, type ResourceContext } from '../authorization-engine.service';
 import type { AuthUser } from '../auth.types';
+import { AuthorizationEngineService, type ResourceContext } from '../authorization-engine.service';
 import {
   PermissionRequirement,
   REQUIRED_PERMISSIONS_KEY,
@@ -48,7 +48,7 @@ export class PermissionsGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const user = request.user;
 
-    if (!user || !user.roleCodes || user.roleCodes.length === 0) {
+    if (!user?.roleCodes || user.roleCodes.length === 0) {
       throw new ForbiddenException('Bạn chưa đăng nhập hoặc không có vai trò hợp lệ.');
     }
 
@@ -70,7 +70,8 @@ export class PermissionsGuard implements CanActivate {
 
       if (!result.allowed) {
         throw new ForbiddenException(
-          result.reason ?? `Bạn không có quyền thực hiện thao tác này (yêu cầu: ${req.permission}).`,
+          result.reason ??
+            `Bạn không có quyền thực hiện thao tác này (yêu cầu: ${req.permission}).`,
         );
       }
     }
@@ -84,10 +85,13 @@ export class PermissionsGuard implements CanActivate {
     const body = request.body || {};
 
     return {
-      facultyCode: (params.facultyCode || query.facultyCode || body.facultyCode) as string | undefined,
+      facultyCode: (params.facultyCode || query.facultyCode || body.facultyCode) as
+        string | undefined,
       majorCode: (params.majorCode || query.majorCode || body.majorCode) as string | undefined,
-      programCode: (params.programCode || params.code || query.programCode || body.programCode) as string | undefined,
-      ownerId: (params.ownerId || query.ownerId || body.ownerId || body.createdByUserId) as string | undefined,
+      programCode: (params.programCode || params.code || query.programCode || body.programCode) as
+        string | undefined,
+      ownerId: (params.ownerId || query.ownerId || body.ownerId || body.createdByUserId) as
+        string | undefined,
       studentId: (params.studentId || query.studentId || body.studentId) as string | undefined,
       targetUserId: (params.userId || params.id) as string | undefined,
     };

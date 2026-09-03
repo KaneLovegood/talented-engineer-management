@@ -6,29 +6,28 @@ import {
   EvaluationCycleEntity,
   EvaluationCycleSchema,
 } from '../achievements/schemas/program-cycle.schema';
+import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
+import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import {
   ProgramVersionEntity,
   ProgramVersionSchema,
 } from '../programs/schemas/program-version.schema';
-import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import {
   EvaluationCriterionEntity,
   EvaluationCriterionSchema,
 } from './schemas/scoring-criteria.schema';
+import { ScoringRuleEntity, ScoringRuleSchema } from './schemas/scoring-rule.schema';
+import { ScoringRuleSetEntity, ScoringRuleSetSchema } from './schemas/scoring-set.schema';
 import {
   ScoringRuleSetVersionEntity,
   ScoringRuleSetVersionSchema,
 } from './schemas/scoring-set-version.schema';
-import { ScoringRuleSetEntity, ScoringRuleSetSchema } from './schemas/scoring-set.schema';
-import { ScoringRuleEntity, ScoringRuleSchema } from './schemas/scoring-rule.schema';
-import { ScoringValidatorService } from './scoring-validator.service';
 import { ScoringController } from './scoring.controller';
 import { ScoringService } from './scoring.service';
-
-import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
+import { ScoringValidatorService } from './scoring-validator.service';
 
 @Module({
   imports: [

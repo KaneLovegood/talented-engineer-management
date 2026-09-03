@@ -40,7 +40,9 @@ async function migrate(): Promise<void> {
     }
 
     for (const index of matchingIndexes) {
-      if (!index.name) continue;
+      if (!index.name) {
+        continue;
+      }
       await collection.dropIndex(index.name);
       console.log(`Dropped obsolete index ${index.name}.`);
     }

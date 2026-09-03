@@ -33,7 +33,10 @@ export const cycleCreationOptionsQueryOptions = (academicYear?: string, enabled 
     staleTime: 30_000,
   });
 
-export const admissionCyclesQueryOptions = (params: ListAdmissionCyclesParams = {}, enabled = true) =>
+export const admissionCyclesQueryOptions = (
+  params: ListAdmissionCyclesParams = {},
+  enabled = true,
+) =>
   queryOptions({
     enabled,
     queryFn: () => listAdmissionCycles(params),
@@ -56,4 +59,3 @@ export const cycleApplicationsQueryOptions = (cycleId: string, enabled = true) =
     queryKey: admissionCycleQueryKeys.applications(cycleId),
     staleTime: 15_000,
   });
-

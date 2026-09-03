@@ -13,19 +13,19 @@ import { v7 as uuidv7 } from 'uuid';
 import { type AuthUser, type AuthUserRecord } from '../auth/auth.types';
 import { BCRYPT_COST } from '../auth/demo-users.data';
 import { UsersRepository } from '../auth/repositories/users.repository';
-import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
+import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import {
-  RolePermissionEntity,
-  type RolePermissionDocument,
   resolveEffectiveScopes,
+  type RolePermissionDocument,
+  RolePermissionEntity,
 } from '../auth/schemas/role-permission.schema';
-import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
-import { FacultyEntity, type FacultyDocument } from '../programs/schemas/faculty.schema';
-import { MajorEntity, type MajorDocument } from '../programs/schemas/major.schema';
-import { ProgramEntity, type ProgramDocument } from '../programs/schemas/program.schema';
+import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
+import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
+import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
+import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 import {
-  ScoringRuleSetEntity,
   type ScoringRuleSetDocument,
+  ScoringRuleSetEntity,
 } from '../scoring/schemas/scoring-set.schema';
 import { AddCoordinatorDto } from './dto/add-coordinator.dto';
 import { AssignCoordinatorDelegationDto } from './dto/assign-coordinator-delegation.dto';
@@ -69,16 +69,24 @@ export class UsersService {
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
     private readonly usersRepository: UsersRepository,
-  ) { }
+  ) {}
 
   async listUsers(user: AuthUser, query: ListUsersQueryDto) {
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
 
     const filter: Record<string, unknown> = {};
-    if (query.role) filter.role = query.role;
-    if (query.status) filter.status = query.status;
-    if (query.facultyCode) filter.facultyCodes = query.facultyCode.trim().toUpperCase();
-    if (query.majorCode) filter.majorCodes = query.majorCode.trim().toUpperCase();
+    if (query.role) {
+      filter.role = query.role;
+    }
+    if (query.status) {
+      filter.status = query.status;
+    }
+    if (query.facultyCode) {
+      filter.facultyCodes = query.facultyCode.trim().toUpperCase();
+    }
+    if (query.majorCode) {
+      filter.majorCodes = query.majorCode.trim().toUpperCase();
+    }
 
     const andConditions: Array<Record<string, unknown>> = [];
 
@@ -105,7 +113,9 @@ export class UsersService {
             .lean()
             .exec();
           userMajors.forEach((m) => {
-            if (m.facultyCode) userFaculties.add(m.facultyCode);
+            if (m.facultyCode) {
+              userFaculties.add(m.facultyCode);
+            }
           });
         }
         const facultyList = Array.from(userFaculties);
@@ -148,11 +158,7 @@ export class UsersService {
       const search = query.search.trim();
       const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       andConditions.push({
-        $or: [
-          { name: regex },
-          { institutionalCode: regex },
-          { institutionalEmail: regex },
-        ],
+        $or: [{ name: regex }, { institutionalCode: regex }, { institutionalEmail: regex }],
       });
     }
 
@@ -210,7 +216,9 @@ export class UsersService {
       const inMajorScope = dtoMajors.every((code) => user.majorCodes.includes(code));
 
       if ((dtoFaculties.length > 0 && !inFacultyScope) || (dtoMajors.length > 0 && !inMajorScope)) {
-        throw new ForbiddenException('Bạn chỉ có thể tạo tài khoản thuộc phạm vi khoa/ngành của mình.');
+        throw new ForbiddenException(
+          'Bạn chỉ có thể tạo tài khoản thuộc phạm vi khoa/ngành của mình.',
+        );
       }
     }
 
@@ -351,12 +359,12 @@ export class UsersService {
     }
 
     const coordinators = await this.usersRepository.findCoordinators(filter);
-    if (!coordinators.length) return [];
+    if (!coordinators.length) {
+      return [];
+    }
 
     const coordinatorIds = coordinators.map((c) => c.id);
-    const allProgramIds = [
-      ...new Set(coordinators.flatMap((c) => c.programIds ?? [])),
-    ];
+    const allProgramIds = [...new Set(coordinators.flatMap((c) => c.programIds ?? []))];
 
     const [programs, delegatedRuleSets] = await Promise.all([
       allProgramIds.length
@@ -453,9 +461,7 @@ export class UsersService {
 
         for (const id of normalizedProgramIds) {
           if (!allowedMajorProgramIds.has(id)) {
-            throw new BadRequestException(
-              `Chương trình ${id} không thuộc ngành do bạn quản lý.`,
-            );
+            throw new BadRequestException(`Chương trình ${id} không thuộc ngành do bạn quản lý.`);
           }
         }
 
@@ -489,10 +495,7 @@ export class UsersService {
               .find({
                 _id: { $in: targetRuleSetIds },
                 deletedAt: null,
-                $or: [
-                  { ownerMajorHeadId: user.id },
-                  { majorCode: { $in: user.majorCodes } },
-                ],
+                $or: [{ ownerMajorHeadId: user.id }, { majorCode: { $in: user.majorCodes } }],
               })
               .select({ _id: 1 })
               .session(session)
@@ -509,10 +512,7 @@ export class UsersService {
               {
                 _id: { $nin: targetRuleSetIds },
                 allowedCoordinatorIds: coordinatorId,
-                $or: [
-                  { ownerMajorHeadId: user.id },
-                  { majorCode: { $in: user.majorCodes } },
-                ],
+                $or: [{ ownerMajorHeadId: user.id }, { majorCode: { $in: user.majorCodes } }],
               },
               { $pull: { allowedCoordinatorIds: coordinatorId } },
               { session },
@@ -587,11 +587,11 @@ export class UsersService {
         dto.institutionalCode.trim(),
       );
       if (existingCode) {
-        throw new ConflictException(`Mã định danh hoặc email '${dto.institutionalCode}' đã được sử dụng.`);
+        throw new ConflictException(
+          `Mã định danh hoặc email '${dto.institutionalCode}' đã được sử dụng.`,
+        );
       }
-      const existingEmail = await this.usersRepository.findByIdentifier(
-        dto.email.trim(),
-      );
+      const existingEmail = await this.usersRepository.findByIdentifier(dto.email.trim());
       if (existingEmail) {
         throw new ConflictException(`Email hoặc mã định danh '${dto.email}' đã được sử dụng.`);
       }
@@ -707,11 +707,8 @@ export class UsersService {
           isActive: true,
           ...(!isSystemAdmin
             ? {
-              $or: [
-                { ownerMajorHeadId: user.id },
-                { majorCode: { $in: user.majorCodes } },
-              ],
-            }
+                $or: [{ ownerMajorHeadId: user.id }, { majorCode: { $in: user.majorCodes } }],
+              }
             : {}),
         })
         .select({ _id: 1, majorCode: 1, name: 1, programId: 1 })
@@ -799,7 +796,9 @@ export class UsersService {
   }
 
   private async assertProgramIdsExist(programIds?: string[], majorCodes?: string[]): Promise<void> {
-    if (!programIds?.length) return;
+    if (!programIds?.length) {
+      return;
+    }
 
     const ids = [...new Set(programIds.map((id) => id.trim()))];
     const count = await this.programModel
@@ -809,7 +808,9 @@ export class UsersService {
       })
       .exec();
     if (count !== ids.length) {
-      throw new BadRequestException('Một hoặc nhiều chương trình không tồn tại hoặc ngoài phạm vi.');
+      throw new BadRequestException(
+        'Một hoặc nhiều chương trình không tồn tại hoặc ngoài phạm vi.',
+      );
     }
   }
 

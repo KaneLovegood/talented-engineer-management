@@ -9,15 +9,9 @@ interface MetricCardProps {
   valueClassName: string;
 }
 
-function MetricCard({
-  icon: Icon,
-  iconClassName,
-  label,
-  value,
-  valueClassName,
-}: MetricCardProps) {
+function MetricCard({ icon: Icon, iconClassName, label, value, valueClassName }: MetricCardProps) {
   return (
-    <article className="rounded-xl border border-[#c4c6d2]/30 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] flex min-h-[116px] items-center justify-between max-w-sm">
+    <article className="flex min-h-[116px] max-w-sm items-center justify-between rounded-xl border border-[#c4c6d2]/30 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
       <div className="min-w-0">
         <p className="max-w-[185px] text-[12px] leading-4 font-semibold tracking-[0.05em] text-[#434651] uppercase">
           {label}

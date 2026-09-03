@@ -11,7 +11,6 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-
 export class ApplicationCriterionSelectionDto {
   @IsString()
   @Matches(/^[A-Za-z][A-Za-z0-9_]*$/)

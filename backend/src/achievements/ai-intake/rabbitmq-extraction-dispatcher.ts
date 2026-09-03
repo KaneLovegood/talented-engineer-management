@@ -2,7 +2,7 @@ import { once } from 'node:events';
 
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { connect, type ChannelModel, type ConfirmChannel, type ConsumeMessage } from 'amqplib';
+import { type ChannelModel, type ConfirmChannel, connect, type ConsumeMessage } from 'amqplib';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
@@ -10,8 +10,8 @@ import {
   CompleteExtractionJobDto,
   FailExtractionJobDto,
 } from '../../extraction/dto/extraction-job.dto';
-import { ExtractionJobsService } from '../../extraction/extraction-jobs.service';
 import { LeaseLostError } from '../../extraction/extraction.types';
+import { ExtractionJobsService } from '../../extraction/extraction-jobs.service';
 import type { ExtractionDispatchGateway } from './ai-achievement-intake.service';
 
 export const ACHIEVEMENT_EXCHANGE = 'achievement.exchange';

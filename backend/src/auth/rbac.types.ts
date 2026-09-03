@@ -12,13 +12,7 @@ export interface UserScopeAssignment {
 export const RBAC_SCOPES = ['ALL', 'FACULTY', 'MAJOR', 'OWN'] as const;
 export type RbacScope = (typeof RBAC_SCOPES)[number];
 
-export const RBAC_ACTIONS = [
-  'READ',
-  'CREATE',
-  'UPDATE',
-  'DELETE',
-  'APPROVE',
-] as const;
+export const RBAC_ACTIONS = ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE'] as const;
 export type RbacAction = (typeof RBAC_ACTIONS)[number];
 
 export const RBAC_RESOURCES = [
@@ -226,7 +220,8 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     resource: 'COORDINATOR',
     action: 'UPDATE',
     name: 'Cập nhật phân công người phụ trách',
-    description: 'Cho phép chỉnh sửa phạm vi phân công, chương trình và bộ tiêu chí của người phụ trách',
+    description:
+      'Cho phép chỉnh sửa phạm vi phân công, chương trình và bộ tiêu chí của người phụ trách',
   },
   {
     code: 'COORDINATOR_DELETE',
@@ -522,4 +517,3 @@ export function calculateEffectivePermissions(
   const baseSet = new Set(basePermissions);
   return delegatedPermissions.filter((p) => baseSet.has(p));
 }
-

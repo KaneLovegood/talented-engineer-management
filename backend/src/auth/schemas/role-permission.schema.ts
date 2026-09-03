@@ -36,7 +36,12 @@ export const RolePermissionSchema = SchemaFactory.createForClass(RolePermissionE
 RolePermissionSchema.index({ roleCode: 1, permissionCode: 1 }, { unique: true });
 
 /** Resolve the effective scope list for a role-permission record */
-export function resolveEffectiveScopes(rp: { scope: RbacScope; scopes?: RbacScope[] }): RbacScope[] {
-  if (rp.scopes && rp.scopes.length > 0) return rp.scopes;
+export function resolveEffectiveScopes(rp: {
+  scope: RbacScope;
+  scopes?: RbacScope[];
+}): RbacScope[] {
+  if (rp.scopes && rp.scopes.length > 0) {
+    return rp.scopes;
+  }
   return [rp.scope];
 }

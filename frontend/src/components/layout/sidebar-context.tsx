@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 
 interface SidebarContextType {
   closeMobileSidebar: () => void;
@@ -30,10 +30,7 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
   const toggleMobileSidebar = useCallback(() => setIsMobileOpen((prev) => !prev), []);
 
   useEffect(() => {
-    document.documentElement.style.setProperty(
-      '--sidebar-width',
-      isCollapsed ? '4rem' : '16rem',
-    );
+    document.documentElement.style.setProperty('--sidebar-width', isCollapsed ? '4rem' : '16rem');
   }, [isCollapsed]);
 
   // Prevent background scroll when mobile sidebar is open
@@ -67,4 +64,3 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
 export function useSidebar() {
   return useContext(SidebarContext);
 }
-

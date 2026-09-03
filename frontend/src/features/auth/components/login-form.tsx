@@ -175,7 +175,10 @@ export function LoginForm() {
       </p>
       <p className="text-center text-[13px] leading-[18px] text-[#434651]">
         Chưa có tài khoản?{' '}
-        <Link href="/register/student" className="font-semibold text-[#1a428a] underline-offset-2 hover:underline">
+        <Link
+          href="/register/student"
+          className="font-semibold text-[#1a428a] underline-offset-2 hover:underline"
+        >
           Đăng ký sinh viên
         </Link>
       </p>

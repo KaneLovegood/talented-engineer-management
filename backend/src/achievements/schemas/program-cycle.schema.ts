@@ -1,6 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { type HydratedDocument, SchemaTypes, type Types } from 'mongoose';
-
 import { v7 as uuidv7 } from 'uuid';
 
 @Schema({ collection: 'program_cycles', timestamps: true, versionKey: false })
@@ -17,7 +16,10 @@ export class EvaluationCycleEntity {
   @Prop({ required: true, trim: true })
   academicYear!: string;
 
-  @Prop({ enum: ['ADMISSION', 'PROMOTION', 'COMPLETION', 'SUPPLEMENTARY_RECRUITMENT'], required: true })
+  @Prop({
+    enum: ['ADMISSION', 'PROMOTION', 'COMPLETION', 'SUPPLEMENTARY_RECRUITMENT'],
+    required: true,
+  })
   type!: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | 'SUPPLEMENTARY_RECRUITMENT';
 
   @Prop({ default: 1, min: 1, required: true, type: Number })
