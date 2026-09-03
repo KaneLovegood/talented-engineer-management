@@ -39,7 +39,7 @@ services:
     container_name: kstn-backend
     restart: always
     depends_on:
-      # - mongodb # Bật lại nếu dùng MongoDB local container thay vì Atlas
+      - mongodb
       - redis
     environment:
       - NODE_ENV=production
