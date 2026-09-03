@@ -51,8 +51,16 @@ export async function updateProgramStatus(
   await apiClient.patch(`/programs/${id}/status`, { status });
 }
 
-export async function deleteProgram(id: string): Promise<void> {
-  await apiClient.delete(`/programs/${id}`);
+export async function deleteProgram(
+  id: string,
+  adminReason?: string,
+): Promise<{ message: string }> {
+  const trimmedReason = adminReason?.trim();
+  return (
+    await apiClient.delete<{ message: string }>(`/programs/${id}`, {
+      data: trimmedReason ? { adminReason: trimmedReason } : undefined,
+    })
+  ).data;
 }
 
 // ----------------------------------------------------

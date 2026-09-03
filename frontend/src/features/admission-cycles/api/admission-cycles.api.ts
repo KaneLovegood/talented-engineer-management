@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 import { apiClient } from '@/features/auth/api/auth.api';
+import { formatCycleDeleteBlockedMessage } from '@/lib/api-error';
 import type {
   AdmissionCycle,
   AdmissionCycleStatus,
@@ -58,8 +59,13 @@ export async function updateAdmissionCycleStatus(
   return (await apiClient.patch<AdmissionCycle>(`/program-cycles/${id}/status`, { status })).data;
 }
 
-export async function deleteAdmissionCycle(id: string): Promise<null> {
-  return (await apiClient.delete<null>(`/program-cycles/${id}`)).data;
+export async function deleteAdmissionCycle(id: string, adminReason?: string): Promise<null> {
+  const trimmedReason = adminReason?.trim();
+  return (
+    await apiClient.delete<null>(`/program-cycles/${id}`, {
+      data: trimmedReason ? { adminReason: trimmedReason } : undefined,
+    })
+  ).data;
 }
 
 export async function listCycleApplications(id: string): Promise<CycleApplicationSummary[]> {
@@ -94,10 +100,13 @@ export function admissionCycleErrorMessage(error: unknown): string {
   }
   const body = error.response?.data as
     | {
-        blockers?: number;
+        blockingCycleStatuses?: string[];
         code?: string;
+        enrollmentCount?: number;
         issues?: Array<{ message: string }>;
         message?: string | string[];
+        progressionCount?: number;
+        status?: string;
       }
     | undefined;
 
@@ -105,7 +114,7 @@ export function admissionCycleErrorMessage(error: unknown): string {
     return 'Phiên bản bộ tiêu chí chưa được liên kết với chương trình học.';
   }
   if (body?.code === 'CYCLE_DELETE_BLOCKED') {
-    return `Không thể xóa đợt xét tuyển vì đã có ${body.blockers ?? 0} hồ sơ đăng ký.`;
+    return formatCycleDeleteBlockedMessage(body, typeof body.message === 'string' ? body.message : undefined);
   }
   if (body?.code === 'PAPER_SUBMISSION_NOT_ALLOWED') {
     return 'Đợt xét tuyển này không cho phép nộp hồ sơ giấy.';

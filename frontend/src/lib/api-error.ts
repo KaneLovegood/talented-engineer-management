@@ -1,14 +1,20 @@
 import axios, { AxiosError } from 'axios';
 
 interface ApiErrorPayload {
+  blockingCycleStatuses?: unknown;
   code?: unknown;
+  enrollmentCount?: unknown;
   fieldErrors?: unknown;
   message?: unknown;
+  progressionCount?: unknown;
+  status?: unknown;
+  [key: string]: unknown;
 }
 
 export interface ApiError {
   code: string;
   fieldErrors?: Record<string, string>;
+  payload?: Record<string, unknown>;
   retryAfterSeconds?: number;
   status: number;
   message?: string;
@@ -72,6 +78,72 @@ function parseRetryAfter(value: unknown): number | undefined {
   return undefined;
 }
 
+export const CYCLE_STATUS_LABELS: Record<string, string> = {
+  CANCELLED: 'Đã hủy',
+  CLOSED: 'Đã kết thúc nhận hồ sơ',
+  DRAFT: 'Bản nháp',
+  OPEN: 'Đang nhận hồ sơ',
+  PUBLISHED: 'Đã công bố kết quả',
+  RESULT_READY: 'Đã có kết quả',
+  SCHEDULED: 'Đã lên lịch',
+  UNDER_REVIEW: 'Đang xét duyệt',
+};
+
+export function formatCycleDeleteBlockedMessage(
+  payload?: Record<string, unknown>,
+  fallbackMessage?: string,
+): string {
+  const enrollmentCount = typeof payload?.enrollmentCount === 'number' ? payload.enrollmentCount : 0;
+  const progressionCount = typeof payload?.progressionCount === 'number' ? payload.progressionCount : 0;
+  const status = typeof payload?.status === 'string' ? payload.status : undefined;
+
+  const historyReasons: string[] = [];
+  if (enrollmentCount > 0) {
+    historyReasons.push(`${enrollmentCount} sinh viên trúng tuyển/nhập học`);
+  }
+  if (progressionCount > 0) {
+    historyReasons.push(`${progressionCount} bản ghi chuyển giai đoạn`);
+  }
+
+  if (historyReasons.length > 0) {
+    return `Không thể xóa đợt xét tuyển vì đã có dữ liệu lịch sử (${historyReasons.join(', ')}).`;
+  }
+
+  if (status && !['DRAFT', 'CLOSED', 'CANCELLED'].includes(status)) {
+    const statusLabel = CYCLE_STATUS_LABELS[status] ?? status;
+    return `Không thể xóa đợt xét tuyển ở trạng thái "${statusLabel}". Chỉ có thể xóa đợt ở trạng thái bản nháp, đã đóng hoặc đã hủy.`;
+  }
+
+  return fallbackMessage || 'Không thể xóa đợt xét tuyển do trạng thái hoặc dữ liệu lịch sử đang chặn.';
+}
+
+export function formatProgramDeleteBlockedMessage(
+  payload?: Record<string, unknown>,
+  fallbackMessage?: string,
+): string {
+  const enrollmentCount = typeof payload?.enrollmentCount === 'number' ? payload.enrollmentCount : 0;
+  const blockingCycleStatuses = Array.isArray(payload?.blockingCycleStatuses)
+    ? (payload.blockingCycleStatuses as string[])
+    : [];
+
+  const reasons: string[] = [];
+  if (blockingCycleStatuses.length > 0) {
+    const statusNames = blockingCycleStatuses
+      .map((s) => CYCLE_STATUS_LABELS[s] ?? s)
+      .join(', ');
+    reasons.push(`đợt xét tuyển ở trạng thái (${statusNames})`);
+  }
+  if (enrollmentCount > 0) {
+    reasons.push(`${enrollmentCount} sinh viên đã trúng tuyển/nhập học`);
+  }
+
+  if (reasons.length > 0) {
+    return `Không thể xóa chương trình vì còn ${reasons.join(' và ')}.`;
+  }
+
+  return fallbackMessage || 'Không thể xóa chương trình vì còn dữ liệu lịch sử hoặc đợt xét tuyển đang chặn.';
+}
+
 export function normalizeApiError(error: unknown): ApiError {
   if (!axios.isAxiosError<ApiErrorPayload>(error)) {
     return { code: 'UNKNOWN_ERROR', status: 0 };
@@ -90,6 +162,7 @@ export function normalizeApiError(error: unknown): ApiError {
   return {
     code,
     fieldErrors: parseFieldErrors(payload?.fieldErrors),
+    payload: payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : undefined,
     retryAfterSeconds: parseRetryAfter(error.response.headers['retry-after']),
     status: error.response.status,
     message: payload && typeof payload.message === 'string' ? payload.message : undefined,
@@ -98,6 +171,15 @@ export function normalizeApiError(error: unknown): ApiError {
 
 export function getApiErrorMessage(error: unknown, options: ApiErrorMessageOptions = {}): string {
   const apiError = normalizeApiError(error);
+
+  if (apiError.code === 'CYCLE_DELETE_BLOCKED') {
+    return formatCycleDeleteBlockedMessage(apiError.payload, apiError.message);
+  }
+
+  if (apiError.code === 'PROGRAM_DELETE_BLOCKED') {
+    return formatProgramDeleteBlockedMessage(apiError.payload, apiError.message);
+  }
+
   const codeMessage = ERROR_MESSAGES[apiError.code];
 
   if (codeMessage) {

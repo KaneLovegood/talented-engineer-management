@@ -36,6 +36,7 @@ import {
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { deleteProgram, updateProgramStatus } from '@/features/programs/api/programs.api';
+import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import {
   programCreationOptionsQueryOptions,
   programQueryKeys,
@@ -98,6 +99,7 @@ export function ProgramsView() {
   const hasReadPermission = canRead('PROGRAM');
 
   const [programToDelete, setProgramToDelete] = useState<ProgramSummary | null>(null);
+  const [deleteAdminReason, setDeleteAdminReason] = useState('');
 
   const [{ faculty, q: query, status }, setFilters] = useQueryStates({
     faculty: parseAsString.withDefault('ALL'),
@@ -131,11 +133,14 @@ export function ProgramsView() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => deleteProgram(id),
+    mutationFn: ({ id, adminReason }: { id: string; adminReason?: string }) =>
+      deleteProgram(id, adminReason),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
       notification.success('Đã xóa chương trình thành công.');
       setProgramToDelete(null);
+      setDeleteAdminReason('');
     },
     onError: (err) => {
       notification.error(getApiErrorMessage(err));
@@ -504,7 +509,10 @@ export function ProgramsView() {
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 destructive
-                                onClick={() => setProgramToDelete(program)}
+                                onClick={() => {
+                                  setDeleteAdminReason('');
+                                  setProgramToDelete(program);
+                                }}
                               >
                                 <Trash2 className="mr-2 size-4" />
                                 Xóa chương trình
@@ -557,24 +565,62 @@ export function ProgramsView() {
       {/* Confirmation Modal for Program Deletion */}
       <ConfirmationModal
         isOpen={Boolean(programToDelete)}
-        onClose={() => setProgramToDelete(null)}
+        onClose={() => {
+          setProgramToDelete(null);
+          setDeleteAdminReason('');
+        }}
         onConfirm={async () => {
-          if (programToDelete) {
-            await deleteMutation.mutateAsync(programToDelete.id);
+          if (!programToDelete) return;
+          if (isSystemAdministrator && !deleteAdminReason.trim()) {
+            notification.error('Vui lòng nhập lý do xóa.');
+            return;
           }
+          await deleteMutation.mutateAsync({
+            id: programToDelete.id,
+            adminReason: isSystemAdministrator ? deleteAdminReason.trim() : undefined,
+          });
         }}
         variant="destructive"
         title="Xóa chương trình học"
         description={
           programToDelete
-            ? `Bạn có chắc chắn muốn xóa chương trình "${programToDelete.name}" (${programToDelete.code})? Hành động này sẽ xóa toàn bộ phiên bản chương trình liên quan và không thể hoàn tác.`
+            ? `Bạn có chắc chắn muốn xóa chương trình "${programToDelete.name}" (${programToDelete.code})? Hành động này không thể hoàn tác.`
             : ''
         }
-        note="Lưu ý: Chỉ có thể xóa chương trình khi chưa có bất kỳ hồ sơ ứng tuyển nào của sinh viên."
         confirmText="Xác nhận xóa"
         cancelText="Hủy"
         isLoading={deleteMutation.isPending}
-      />
+      >
+        <div className="space-y-3 pt-2">
+          <div className="rounded-xl border border-amber-200/80 bg-amber-50/80 p-3.5 text-xs text-amber-900">
+            <p className="font-semibold">
+              Hệ thống sẽ tự động xóa tất cả các đợt xét tuyển và hồ sơ chưa công bố kết quả thuộc chương trình này.
+            </p>
+            <p className="mt-1 leading-relaxed text-amber-800">
+              Dữ liệu thành tích gốc và minh chứng của sinh viên vẫn được bảo lưu an toàn. Chỉ có thể xóa chương trình khi không còn đợt xét tuyển nào đang mở hoặc đã công bố kết quả, và chưa có sinh viên nào trúng tuyển/nhập học.
+            </p>
+          </div>
+
+          {isSystemAdministrator && (
+            <div className="space-y-1.5">
+              <label
+                htmlFor="delete-program-admin-reason"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Lý do xóa (bắt buộc đối với Quản trị hệ thống) <span className="text-rose-600">*</span>
+              </label>
+              <textarea
+                id="delete-program-admin-reason"
+                rows={3}
+                value={deleteAdminReason}
+                onChange={(e) => setDeleteAdminReason(e.target.value)}
+                placeholder="Nhập lý do xóa chương trình học..."
+                className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#002b6b] focus:outline-none focus:ring-1 focus:ring-[#002b6b]"
+              />
+            </div>
+          )}
+        </div>
+      </ConfirmationModal>
     </main>
   );
 }
