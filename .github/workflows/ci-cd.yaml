@@ -37,15 +37,17 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
       - name: Setup pnpm
         uses: pnpm/action-setup@v3
         with:
           version: 9
+
+      - name: Setup Node.js 22 with pnpm cache
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: backend/pnpm-lock.yaml
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
@@ -78,15 +80,17 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
       - name: Setup pnpm
         uses: pnpm/action-setup@v3
         with:
           version: 9
+
+      - name: Setup Node.js 22 with pnpm cache
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
@@ -109,7 +113,7 @@ jobs:
         working-directory: frontend
 
   # ==========================================
-  # STAGE 2: PREPARE RELEASE METADATA
+  # STAGE 2: PREPARE RELEASE METADATA (FULL SHA)
   # ==========================================
   prepare:
     name: Prepare Release Metadata
@@ -121,13 +125,10 @@ jobs:
       owner: ${{ steps.meta.outputs.owner }}
       name: ${{ steps.meta.outputs.name }}
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
       - name: Compute Release Metadata
         id: meta
         run: |
-          echo "image_tag=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "image_tag=${{ github.sha }}" >> "$GITHUB_OUTPUT"
           echo "owner=$(echo ${{ github.repository_owner }} | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
           echo "name=$(echo ${{ github.event.repository.name }} | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
@@ -159,7 +160,6 @@ jobs:
           file: ./backend/docker/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ needs.prepare.outputs.owner }}/${{ needs.prepare.outputs.name }}-backend:latest
             ghcr.io/${{ needs.prepare.outputs.owner }}/${{ needs.prepare.outputs.name }}-backend:${{ needs.prepare.outputs.image_tag }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -189,7 +189,6 @@ jobs:
           file: ./frontend/docker/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ needs.prepare.outputs.owner }}/${{ needs.prepare.outputs.name }}-frontend:latest
             ghcr.io/${{ needs.prepare.outputs.owner }}/${{ needs.prepare.outputs.name }}-frontend:${{ needs.prepare.outputs.image_tag }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -238,57 +237,82 @@ jobs:
               "https://api.github.com/repos/${{ github.repository }}/contents/deploy/docker-compose.prod.yml?ref=${{ github.sha }}" \
               -o docker-compose.prod.yml
 
-            # 3. Đăng nhập GHCR trên VPS
+            # 3. Validate cấu hình docker compose trước khi thực hiện
+            echo "Validating Docker Compose configuration..."
+            docker compose -f docker-compose.prod.yml config -q
+
+            # 4. Đăng nhập GHCR trên VPS
             echo "${{ secrets.GHCR_PAT || secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
-            # 4. Sao lưu IMAGE_TAG hiện tại để rollback nếu fail
+            # 5. Khai báo thông tin phiên bản
             touch .env
             OLD_TAG=$(grep "^IMAGE_TAG=" .env | cut -d '=' -f2 || true)
-            if [ -z "$OLD_TAG" ]; then
-              OLD_TAG="latest"
-            fi
-
             NEW_TAG="${{ needs.prepare.outputs.image_tag }}"
-            echo "Current Tag: $OLD_TAG | Deploying New Tag: $NEW_TAG"
+            IMAGE_OWNER="${{ needs.prepare.outputs.owner }}"
+            IMAGE_NAME="${{ needs.prepare.outputs.name }}"
 
-            # 5. Ghi đè IMAGE_TAG mới vào .env
+            echo "Current Tag: ${OLD_TAG:-none} | Target Tag: $NEW_TAG"
+
+            # 6. Hàm pull image kèm cơ chế retry (3 lần, chờ 10s nếu rớt mạng)
+            pull_with_retry() {
+              local image="$1"
+              for attempt in 1 2 3; do
+                echo "Pulling $image (attempt $attempt/3)..."
+                if docker pull "$image"; then
+                  echo "✅ Successfully pulled $image"
+                  return 0
+                fi
+                if [ "$attempt" -lt 3 ]; then
+                  echo "⚠️ Pull failed. Retrying in 10 seconds..."
+                  sleep 10
+                fi
+              done
+              echo "❌ Failed to pull $image after 3 attempts"
+              return 1
+            }
+
+            BACKEND_IMAGE="ghcr.io/${IMAGE_OWNER}/${IMAGE_NAME}-backend:${NEW_TAG}"
+            FRONTEND_IMAGE="ghcr.io/${IMAGE_OWNER}/${IMAGE_NAME}-frontend:${NEW_TAG}"
+
+            # 7. Pull image mới trước - nếu fail dừng ngay mà KHÔNG chạm vào .env hay container cũ
+            echo "Pre-fetching container images with retry..."
+            pull_with_retry "$BACKEND_IMAGE"
+            pull_with_retry "$FRONTEND_IMAGE"
+
+            # 8. Sao lưu .env trước khi cập nhật
+            cp .env .env.backup
+
+            # 9. Ghi đè phiên bản và metadata mới vào .env
             if grep -q "^IMAGE_TAG=" .env; then
               sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$NEW_TAG/" .env
             else
               echo "IMAGE_TAG=$NEW_TAG" >> .env
             fi
 
-            # Tự động đồng bộ IMAGE_OWNER và IMAGE_NAME vào .env
-            IMAGE_OWNER="${{ needs.prepare.outputs.owner }}"
-            IMAGE_NAME="${{ needs.prepare.outputs.name }}"
             if grep -q "^IMAGE_OWNER=" .env; then
               sed -i "s/^IMAGE_OWNER=.*/IMAGE_OWNER=$IMAGE_OWNER/" .env
             else
               echo "IMAGE_OWNER=$IMAGE_OWNER" >> .env
             fi
+
             if grep -q "^IMAGE_NAME=" .env; then
               sed -i "s/^IMAGE_NAME=.*/IMAGE_NAME=$IMAGE_NAME/" .env
             else
               echo "IMAGE_NAME=$IMAGE_NAME" >> .env
             fi
 
-            # 6. Pull image mới đã build từ GHCR (VPS không build code)
-            echo "Pulling latest container images for $NEW_TAG..."
-            docker compose -f docker-compose.prod.yml pull backend frontend
+            # Đảm bảo BACKEND_URL trỏ đúng service nội bộ trong mạng Docker
+            if grep -q "^BACKEND_URL=" .env; then
+              sed -i "s|^BACKEND_URL=.*|BACKEND_URL=http://backend:3000|" .env
+            else
+              echo "BACKEND_URL=http://backend:3000" >> .env
+            fi
 
-            # 7. Recreate container với downtime tối thiểu
+            # 10. Recreate container với downtime tối thiểu
             echo "Recreating backend and frontend containers..."
             docker compose -f docker-compose.prod.yml up -d backend frontend
 
-            # 8. Chạy migrations tự động (nếu có script migration)
-            echo "Checking database migration status..."
-            docker compose -f docker-compose.prod.yml exec -T backend sh -c '
-              if [ -f package.json ] && grep -q "\"typecheck\"" package.json; then
-                echo "Database connection verified."
-              fi
-            ' || true
-
-            # 9. HEALTH CHECK PROBE LOOP
+            # 11. HEALTH CHECK PROBE LOOP
             echo "Waiting for services to warm up..."
             sleep 6
 
@@ -309,16 +333,22 @@ jobs:
               sleep 4
             done
 
-            # 10. TỰ ĐỘNG ROLLBACK NẾU HEALTH CHECK THẤT BẠI
+            # 12. TỰ ĐỘNG ROLLBACK NẾU HEALTH CHECK THẤT BẠI
             if [ "$HEALTHY" = false ]; then
-              echo "❌ Health check failed! Initiating AUTOMATIC ROLLBACK to: $OLD_TAG"
-              sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$OLD_TAG/" .env
-              docker compose -f docker-compose.prod.yml up -d backend frontend
-              echo "Rollback completed. Exiting with failure."
+              echo "❌ Health check failed! Initiating AUTOMATIC ROLLBACK..."
+              if [ -f .env.backup ] && [ -n "$OLD_TAG" ]; then
+                echo "Restoring previous environment (Tag: $OLD_TAG)..."
+                cp .env.backup .env
+                docker compose -f docker-compose.prod.yml up -d backend frontend
+                echo "Rollback completed."
+              else
+                echo "No valid previous tag or backup found to rollback."
+              fi
               exit 1
             fi
 
             echo "✅ Deployment SUCCESSFUL! Service is running healthy on image tag: $NEW_TAG"
 
-            # 11. Dọn dẹp image cũ không dùng
+            # 13. Dọn dẹp backup và image cũ không dùng
+            rm -f .env.backup
             docker image prune -f
