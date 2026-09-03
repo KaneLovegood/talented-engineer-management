@@ -109,22 +109,38 @@ jobs:
         working-directory: frontend
 
   # ==========================================
-  # STAGE 2: PARALLEL DOCKER BUILD & PUSH GHCR
+  # STAGE 2: PREPARE RELEASE METADATA
   # ==========================================
-  build-and-push-backend:
-    name: Build & Push Backend Docker Image
+  prepare:
+    name: Prepare Release Metadata
     needs: [ci-backend, ci-frontend]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
-      short_sha: ${{ steps.slug.outputs.sha_short }}
+      image_tag: ${{ steps.meta.outputs.image_tag }}
+      owner: ${{ steps.meta.outputs.owner }}
+      name: ${{ steps.meta.outputs.name }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Compute Short Git SHA
-        id: slug
-        run: echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Compute Release Metadata
+        id: meta
+        run: |
+          echo "image_tag=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "owner=$(echo ${{ github.repository_owner }} | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+          echo "name=$(echo ${{ github.event.repository.name }} | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+  # ==========================================
+  # STAGE 3: PARALLEL DOCKER BUILD & PUSH GHCR
+  # ==========================================
+  build-and-push-backend:
+    name: Build & Push Backend Docker Image
+    needs: [prepare]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -135,12 +151,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Downcase Repo Details
-        id: repo_details
-        run: |
-          echo "owner=$(echo ${{ github.repository_owner }} | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
-          echo "name=$(echo ${{ github.event.repository.name }} | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
       - name: Build and Push Backend Image
         uses: docker/build-push-action@v5
@@ -149,25 +159,18 @@ jobs:
           file: ./backend/docker/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ steps.repo_details.outputs.owner }}/${{ steps.repo_details.outputs.name }}-backend:latest
-            ghcr.io/${{ steps.repo_details.outputs.owner }}/${{ steps.repo_details.outputs.name }}-backend:${{ steps.slug.outputs.sha_short }}
+            ghcr.io/${{ needs.prepare.outputs.owner }}/${{ needs.prepare.outputs.name }}-backend:latest
+            ghcr.io/${{ needs.prepare.outputs.owner }}/${{ needs.prepare.outputs.name }}-backend:${{ needs.prepare.outputs.image_tag }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   build-and-push-frontend:
     name: Build & Push Frontend Docker Image
-    needs: [ci-backend, ci-frontend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [prepare]
     runs-on: ubuntu-latest
-    outputs:
-      short_sha: ${{ steps.slug.outputs.sha_short }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-
-      - name: Compute Short Git SHA
-        id: slug
-        run: echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -179,12 +182,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Downcase Repo Details
-        id: repo_details
-        run: |
-          echo "owner=$(echo ${{ github.repository_owner }} | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
-          echo "name=$(echo ${{ github.event.repository.name }} | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
-
       - name: Build and Push Frontend Image
         uses: docker/build-push-action@v5
         with:
@@ -192,23 +189,19 @@ jobs:
           file: ./frontend/docker/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ steps.repo_details.outputs.owner }}/${{ steps.repo_details.outputs.name }}-frontend:latest
-            ghcr.io/${{ steps.repo_details.outputs.owner }}/${{ steps.repo_details.outputs.name }}-frontend:${{ steps.slug.outputs.sha_short }}
+            ghcr.io/${{ needs.prepare.outputs.owner }}/${{ needs.prepare.outputs.name }}-frontend:latest
+            ghcr.io/${{ needs.prepare.outputs.owner }}/${{ needs.prepare.outputs.name }}-frontend:${{ needs.prepare.outputs.image_tag }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   # ==========================================
-  # STAGE 3: VPS DEPLOYMENT & HEALTH CHECK
+  # STAGE 4: VPS DEPLOYMENT & HEALTH CHECK
   # ==========================================
   deploy:
     name: Deploy to VPS (Zero-Build Runtime)
-    needs: [build-and-push-backend, build-and-push-frontend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [prepare, build-and-push-backend, build-and-push-frontend]
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
       - name: Connect to Tailscale
         uses: tailscale/github-action@v3
         with:
@@ -255,7 +248,7 @@ jobs:
               OLD_TAG="latest"
             fi
 
-            NEW_TAG="${{ needs.build-and-push-backend.outputs.short_sha }}"
+            NEW_TAG="${{ needs.prepare.outputs.image_tag }}"
             echo "Current Tag: $OLD_TAG | Deploying New Tag: $NEW_TAG"
 
             # 5. Ghi đè IMAGE_TAG mới vào .env
@@ -265,25 +258,29 @@ jobs:
               echo "IMAGE_TAG=$NEW_TAG" >> .env
             fi
 
-            # Tự động đồng bộ IMAGE_OWNER và IMAGE_NAME nếu chưa có trong .env
-            REPO_OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-            REPO_NAME=$(echo "${{ github.event.repository.name }}" | tr '[:upper:]' '[:lower:]')
-            if ! grep -q "^IMAGE_OWNER=" .env; then
-              echo "IMAGE_OWNER=$REPO_OWNER" >> .env
+            # Tự động đồng bộ IMAGE_OWNER và IMAGE_NAME vào .env
+            IMAGE_OWNER="${{ needs.prepare.outputs.owner }}"
+            IMAGE_NAME="${{ needs.prepare.outputs.name }}"
+            if grep -q "^IMAGE_OWNER=" .env; then
+              sed -i "s/^IMAGE_OWNER=.*/IMAGE_OWNER=$IMAGE_OWNER/" .env
+            else
+              echo "IMAGE_OWNER=$IMAGE_OWNER" >> .env
             fi
-            if ! grep -q "^IMAGE_NAME=" .env; then
-              echo "IMAGE_NAME=$REPO_NAME" >> .env
+            if grep -q "^IMAGE_NAME=" .env; then
+              sed -i "s/^IMAGE_NAME=.*/IMAGE_NAME=$IMAGE_NAME/" .env
+            else
+              echo "IMAGE_NAME=$IMAGE_NAME" >> .env
             fi
 
-            # 5. Pull image mới đã build từ GHCR (VPS không build code)
+            # 6. Pull image mới đã build từ GHCR (VPS không build code)
             echo "Pulling latest container images for $NEW_TAG..."
             docker compose -f docker-compose.prod.yml pull backend frontend
 
-            # 6. Recreate container với downtime tối thiểu
+            # 7. Recreate container với downtime tối thiểu
             echo "Recreating backend and frontend containers..."
             docker compose -f docker-compose.prod.yml up -d backend frontend
 
-            # 7. Chạy migrations tự động (nếu có script migration)
+            # 8. Chạy migrations tự động (nếu có script migration)
             echo "Checking database migration status..."
             docker compose -f docker-compose.prod.yml exec -T backend sh -c '
               if [ -f package.json ] && grep -q "\"typecheck\"" package.json; then
@@ -291,7 +288,7 @@ jobs:
               fi
             ' || true
 
-            # 8. HEALTH CHECK PROBE LOOP
+            # 9. HEALTH CHECK PROBE LOOP
             echo "Waiting for services to warm up..."
             sleep 6
 
@@ -312,7 +309,7 @@ jobs:
               sleep 4
             done
 
-            # 9. TỰ ĐỘNG ROLLBACK NẾU HEALTH CHECK THẤT BẠI
+            # 10. TỰ ĐỘNG ROLLBACK NẾU HEALTH CHECK THẤT BẠI
             if [ "$HEALTHY" = false ]; then
               echo "❌ Health check failed! Initiating AUTOMATIC ROLLBACK to: $OLD_TAG"
               sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$OLD_TAG/" .env
@@ -323,5 +320,5 @@ jobs:
 
             echo "✅ Deployment SUCCESSFUL! Service is running healthy on image tag: $NEW_TAG"
 
-            # 10. Dọn dẹp image cũ không dùng
+            # 11. Dọn dẹp image cũ không dùng
             docker image prune -f
