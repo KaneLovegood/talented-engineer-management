@@ -1,0 +1,15 @@
+echo "🚀 [pre-push] Running full lint and build checks before pushing..."
+
+echo "📦 1/4 Linting backend..."
+pnpm --dir backend lint
+
+echo "📦 2/4 Linting frontend..."
+pnpm --dir frontend lint
+
+echo "🔨 3/4 Building backend..."
+pnpm --dir backend build
+
+echo "🔨 4/4 Building frontend..."
+pnpm --dir frontend build
+
+echo "✅ [pre-push] All checks passed! Proceeding with push."
