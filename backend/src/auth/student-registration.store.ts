@@ -44,7 +44,9 @@ export class StudentRegistrationStore implements OnModuleDestroy {
     const client = this.client();
     const key = this.attemptKey(token);
     const count = await client.incr(key);
-    if (count === 1) await client.expire(key, 300);
+    if (count === 1) {
+      await client.expire(key, 300);
+    }
     return count;
   }
 
@@ -57,7 +59,9 @@ export class StudentRegistrationStore implements OnModuleDestroy {
     const client = this.client();
     const key = this.hourlyEmailKey(studentCode);
     const count = await client.incr(key);
-    if (count === 1) await client.expire(key, 3_600);
+    if (count === 1) {
+      await client.expire(key, 3_600);
+    }
     return count <= 5;
   }
 
@@ -75,14 +79,18 @@ export class StudentRegistrationStore implements OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.redis) await this.redis.quit();
+    if (this.redis) {
+      await this.redis.quit();
+    }
   }
 
   private client(): Redis {
     if (!this.redis) {
       throw new ServiceUnavailableException('Registration storage is not configured.');
     }
-    if (this.redis.status === 'wait') void this.redis.connect();
+    if (this.redis.status === 'wait') {
+      void this.redis.connect();
+    }
     return this.redis;
   }
 

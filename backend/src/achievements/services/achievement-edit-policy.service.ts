@@ -3,11 +3,11 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Model } from 'mongoose';
 
 import { LOCKING_APPLICATION_STATUSES } from '../constants/application-status.constants';
+import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
 import {
   type ApplicationAchievementDocument,
   ApplicationAchievementEntity,
 } from '../schemas/application-achievement.schema';
-import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
 import {
   type StudentAchievementDocument,
   StudentAchievementEntity,

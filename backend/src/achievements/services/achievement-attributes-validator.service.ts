@@ -26,7 +26,7 @@ export class AchievementAttributesValidatorService {
     const keys = new Set<string>();
 
     for (const field of schema) {
-      if (!field.key || !field.key.trim()) {
+      if (!field.key?.trim()) {
         throw new BadRequestException({
           code: 'FIELD_KEY_REQUIRED',
           message: 'Khóa (key) của trường thông tin không được để trống.',
@@ -42,10 +42,18 @@ export class AchievementAttributesValidatorService {
       keys.add(field.key);
 
       const v = field.validation;
-      if (!v) continue;
+      if (!v) {
+        continue;
+      }
 
       if (field.type === 'number') {
-        if (v.min !== undefined && v.min !== null && v.max !== undefined && v.max !== null && v.min > v.max) {
+        if (
+          v.min !== undefined &&
+          v.min !== null &&
+          v.max !== undefined &&
+          v.max !== null &&
+          v.min > v.max
+        ) {
           throw new BadRequestException({
             code: 'MIN_GREATER_THAN_MAX',
             message: `Giá trị tối thiểu (${v.min}) không thể lớn hơn giá trị tối đa (${v.max}) ở trường "${field.label}".`,
@@ -169,4 +177,3 @@ export class AchievementAttributesValidatorService {
     }
   }
 }
-

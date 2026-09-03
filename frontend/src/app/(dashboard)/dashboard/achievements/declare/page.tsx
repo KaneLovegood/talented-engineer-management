@@ -1,5 +1,6 @@
-import { DeclareAchievementView } from '@/features/achievements/components/declare-achievement-view';
 import { Suspense } from 'react';
+
+import { DeclareAchievementView } from '@/features/achievements/components/declare-achievement-view';
 
 export default function DeclareAchievementPage() {
   return (

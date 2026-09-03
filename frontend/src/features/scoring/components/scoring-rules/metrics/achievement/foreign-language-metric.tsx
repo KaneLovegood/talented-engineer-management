@@ -443,7 +443,7 @@ export function parseRulesToLanguageRows(rules: ScoringRuleInput[]): LanguageRul
 
     let certTypeId = 'CUSTOM';
     let customCertName = '';
-    let minScoreText = rawVal;
+    let minScoreText: string;
     let levelBadge = '';
 
     const matchedCert = CERTIFICATE_OPTIONS.find(
@@ -715,7 +715,9 @@ function buildDefaultB1ToC1Groups(): LanguageRuleRowState[] {
     );
     for (const cert of certsWithPresets) {
       const preset = cert.presetLevels[lv.presetIndex];
-      if (!preset) continue;
+      if (!preset) {
+        continue;
+      }
       rows.push({
         id: `matrix-${lv.level}-${cert.id}-${timestamp}`,
         certTypeId: cert.id,
@@ -749,16 +751,40 @@ function LevelGroupCard({
   onAddCert: (certTypeId: string) => void;
   onCertChange: (certRowId: string, patch: Partial<LanguageRuleRowState>) => void;
 }) {
-  const levelColor =
-    group.levelKey.startsWith('C1')
-      ? { bg: 'bg-[#fef3c7]', border: 'border-[#fbbf24]', text: 'text-[#92400e]', badge: 'bg-[#f59e0b]' }
-      : group.levelKey.startsWith('C2')
-        ? { bg: 'bg-[#fce7f3]', border: 'border-[#f472b6]', text: 'text-[#9d174d]', badge: 'bg-[#ec4899]' }
-        : group.levelKey.startsWith('B2')
-          ? { bg: 'bg-[#dbeafe]', border: 'border-[#60a5fa]', text: 'text-[#1e40af]', badge: 'bg-[#3b82f6]' }
-          : group.levelKey.startsWith('B1')
-            ? { bg: 'bg-[#d1fae5]', border: 'border-[#34d399]', text: 'text-[#065f46]', badge: 'bg-[#10b981]' }
-            : { bg: 'bg-[#f1f5f9]', border: 'border-[#94a3b8]', text: 'text-[#334155]', badge: 'bg-[#64748b]' };
+  const levelColor = group.levelKey.startsWith('C1')
+    ? {
+        bg: 'bg-[#fef3c7]',
+        border: 'border-[#fbbf24]',
+        text: 'text-[#92400e]',
+        badge: 'bg-[#f59e0b]',
+      }
+    : group.levelKey.startsWith('C2')
+      ? {
+          bg: 'bg-[#fce7f3]',
+          border: 'border-[#f472b6]',
+          text: 'text-[#9d174d]',
+          badge: 'bg-[#ec4899]',
+        }
+      : group.levelKey.startsWith('B2')
+        ? {
+            bg: 'bg-[#dbeafe]',
+            border: 'border-[#60a5fa]',
+            text: 'text-[#1e40af]',
+            badge: 'bg-[#3b82f6]',
+          }
+        : group.levelKey.startsWith('B1')
+          ? {
+              bg: 'bg-[#d1fae5]',
+              border: 'border-[#34d399]',
+              text: 'text-[#065f46]',
+              badge: 'bg-[#10b981]',
+            }
+          : {
+              bg: 'bg-[#f1f5f9]',
+              border: 'border-[#94a3b8]',
+              text: 'text-[#334155]',
+              badge: 'bg-[#64748b]',
+            };
 
   // Build compact pills
   const pills = group.certificates.map((cert) => {
@@ -801,16 +827,14 @@ function LevelGroupCard({
       className={`rounded-xl border-2 ${levelColor.border} ${levelColor.bg}/30 overflow-hidden transition-all duration-200`}
     >
       {/* Header */}
-      <div
-        className={`flex items-center justify-between gap-3 px-4 py-3 ${levelColor.bg}/50`}
-      >
-        <div className="flex items-center gap-3 min-w-0 flex-1">
+      <div className={`flex items-center justify-between gap-3 px-4 py-3 ${levelColor.bg}/50`}>
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <span
             className={`shrink-0 rounded-lg ${levelColor.badge} px-3 py-1 text-xs font-bold text-white shadow-sm`}
           >
             {group.levelKey}
           </span>
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {pills.map((pill, i) => (
               <span
                 key={pill.rowId}
@@ -818,20 +842,16 @@ function LevelGroupCard({
                 title={`${pill.certLabel} ${pill.scoreDisplay}`}
               >
                 <span className="font-semibold">{pill.certLabel}</span>
-                {pill.scoreDisplay && (
-                  <span className="text-[#64748b]">{pill.scoreDisplay}</span>
-                )}
-                {i < pills.length - 1 && (
-                  <span className="text-[#cbd5e1] ml-0.5">·</span>
-                )}
+                {pill.scoreDisplay && <span className="text-[#64748b]">{pill.scoreDisplay}</span>}
+                {i < pills.length - 1 && <span className="ml-0.5 text-[#cbd5e1]">·</span>}
               </span>
             ))}
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
           <div className="flex items-center gap-1.5">
-            <label className="text-[11px] font-bold text-[#475569] whitespace-nowrap">Điểm:</label>
+            <label className="text-[11px] font-bold whitespace-nowrap text-[#475569]">Điểm:</label>
             <input
               type="number"
               min="0"
@@ -881,7 +901,7 @@ function LevelGroupCard({
                     }
                   }}
                   defaultValue=""
-                  className="h-8 rounded-lg border border-[#002b6b]/30 bg-[#edf3ff] px-2 pr-7 text-xs font-semibold text-[#002b6b] outline-none cursor-pointer hover:bg-[#dbeafe]"
+                  className="h-8 cursor-pointer rounded-lg border border-[#002b6b]/30 bg-[#edf3ff] px-2 pr-7 text-xs font-semibold text-[#002b6b] outline-none hover:bg-[#dbeafe]"
                 >
                   <option value="" disabled>
                     + Thêm chứng chỉ...
@@ -909,8 +929,8 @@ function LevelGroupCard({
                   key={cert.id}
                   className="flex items-center gap-3 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-3 transition-colors hover:bg-[#f1f5f9]"
                 >
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-1 flex items-center gap-2">
                       <span className="text-xs font-bold text-[#1e293b]">{certName}</span>
                       {cert.certTypeId === 'CUSTOM' && (
                         <input
@@ -925,7 +945,9 @@ function LevelGroupCard({
                       )}
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-medium text-[#64748b]">Yêu cầu tối thiểu:</span>
+                      <span className="text-[11px] font-medium text-[#64748b]">
+                        Yêu cầu tối thiểu:
+                      </span>
                       <LanguageMinimumScoreField
                         ariaLabel={`Mốc điểm ${certName}`}
                         certTypeId={cert.certTypeId}
@@ -1078,9 +1100,7 @@ export function ForeignLanguageConfiguration({
   };
 
   const handleCertChange = (certRowId: string, patch: Partial<LanguageRuleRowState>) => {
-    updateRows(
-      rows.map((row) => (row.id === certRowId ? { ...row, ...patch } : row)),
-    );
+    updateRows(rows.map((row) => (row.id === certRowId ? { ...row, ...patch } : row)));
   };
 
   // ── Preset loaders ──
@@ -1091,7 +1111,9 @@ export function ForeignLanguageConfiguration({
   };
 
   const handleAddLevel = () => {
-    if (!newLevelKey.trim()) return;
+    if (!newLevelKey.trim()) {
+      return;
+    }
     // Add one default cert (IELTS) with empty score to this new level
     const existing = levelGroups.find((g) => g.levelKey === newLevelKey.trim());
     if (existing) {
@@ -1116,7 +1138,9 @@ export function ForeignLanguageConfiguration({
 
   const handleBonusRowChange = (id: string, patch: Partial<LanguageBonusRowState>) => {
     const updated = bonusRows.map((row) => {
-      if (row.id !== id) return row;
+      if (row.id !== id) {
+        return row;
+      }
       const next = { ...row, ...patch };
       if (patch.certTypeId && patch.certTypeId !== row.certTypeId) {
         const preset = LANGUAGE_BONUS_PRESETS.find(
@@ -1141,7 +1165,9 @@ export function ForeignLanguageConfiguration({
 
   const handleAddBonusRow = () => {
     const preset = LANGUAGE_BONUS_PRESETS[0];
-    if (!preset) return;
+    if (!preset) {
+      return;
+    }
     updateBonusRows([...bonusRows, { id: `bonus-${Date.now()}`, ...preset }]);
   };
 
@@ -1150,7 +1176,9 @@ export function ForeignLanguageConfiguration({
     const missingPresets = LANGUAGE_BONUS_PRESETS.filter(
       (preset) => !configuredMilestones.has(bonusMilestoneKey(preset)),
     );
-    if (missingPresets.length === 0) return;
+    if (missingPresets.length === 0) {
+      return;
+    }
     const timestamp = Date.now();
     updateBonusRows([
       ...bonusRows,
@@ -1191,7 +1219,8 @@ export function ForeignLanguageConfiguration({
               2. Cấu hình quy đổi điểm Chứng chỉ Ngoại ngữ
             </h3>
             <p className="mt-1 text-[13px] text-[#62656f]">
-              Mỗi bậc chuẩn hóa (CEFR/VN6) tự động gom tất cả chứng chỉ tương đương. Chỉ cần nhập <strong>1 điểm quy đổi</strong> cho mỗi bậc.
+              Mỗi bậc chuẩn hóa (CEFR/VN6) tự động gom tất cả chứng chỉ tương đương. Chỉ cần nhập{' '}
+              <strong>1 điểm quy đổi</strong> cho mỗi bậc.
             </p>
           </div>
           <button
@@ -1241,7 +1270,11 @@ export function ForeignLanguageConfiguration({
                   <td className="border p-2 font-bold text-[#002b6b]">C1</td>
                   <td className="border p-2 font-semibold">Bậc 5</td>
                   <td className="border p-2">8.5</td>
-                  <td className="border p-2 text-[11px]">Nghe: 490 | Đọc: 455<br />Nói: 180 | Viết: 180</td>
+                  <td className="border p-2 text-[11px]">
+                    Nghe: 490 | Đọc: 455
+                    <br />
+                    Nói: 180 | Viết: 180
+                  </td>
                   <td className="border p-2 text-[#94a3b8]">—</td>
                   <td className="border p-2 font-bold text-[#2563eb]">6.5</td>
                   <td className="border p-2">94</td>
@@ -1251,7 +1284,11 @@ export function ForeignLanguageConfiguration({
                   <td className="border p-2 font-bold text-[#002b6b]">B2</td>
                   <td className="border p-2 font-semibold">Bậc 4</td>
                   <td className="border p-2">6.0</td>
-                  <td className="border p-2 text-[11px]">Nghe: 400 | Đọc: 385<br />Nói: 160 | Viết: 150</td>
+                  <td className="border p-2 text-[11px]">
+                    Nghe: 400 | Đọc: 385
+                    <br />
+                    Nói: 160 | Viết: 150
+                  </td>
                   <td className="border p-2 text-[#94a3b8]">—</td>
                   <td className="border p-2 font-bold text-[#2563eb]">5.5</td>
                   <td className="border p-2">46</td>
@@ -1261,7 +1298,11 @@ export function ForeignLanguageConfiguration({
                   <td className="border p-2 font-bold text-[#002b6b]">B1</td>
                   <td className="border p-2 font-semibold">Bậc 3</td>
                   <td className="border p-2">4.0</td>
-                  <td className="border p-2 text-[11px]">Nghe: 275 | Đọc: 275<br />Nói: 120 | Viết: 120</td>
+                  <td className="border p-2 text-[11px]">
+                    Nghe: 275 | Đọc: 275
+                    <br />
+                    Nói: 120 | Viết: 120
+                  </td>
                   <td className="border p-2">450</td>
                   <td className="border p-2 font-bold text-[#2563eb]">4.0</td>
                   <td className="border p-2">30</td>
@@ -1278,9 +1319,7 @@ export function ForeignLanguageConfiguration({
         <div className="mb-4 flex flex-col gap-3 border-b border-[#e2e8f0] pb-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <Award className="size-5 text-[#2563eb]" />
-            <h4 className="text-sm font-semibold text-[#002b6b]">
-              Bậc quy đổi chứng chỉ
-            </h4>
+            <h4 className="text-sm font-semibold text-[#002b6b]">Bậc quy đổi chứng chỉ</h4>
             {levelGroups.length > 0 && (
               <span className="rounded-full bg-[#002b6b] px-2 py-0.5 text-[10px] font-bold text-white">
                 {levelGroups.length} bậc
@@ -1313,7 +1352,9 @@ export function ForeignLanguageConfiguration({
                 >
                   <option value="">Chọn bậc...</option>
                   {addableLevels.map((lv) => (
-                    <option key={lv} value={lv}>{lv}</option>
+                    <option key={lv} value={lv}>
+                      {lv}
+                    </option>
                   ))}
                   <option value="__custom">Tự nhập bậc khác...</option>
                 </select>
@@ -1335,7 +1376,10 @@ export function ForeignLanguageConfiguration({
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setShowAddLevelInput(false); setNewLevelKey(''); }}
+                  onClick={() => {
+                    setShowAddLevelInput(false);
+                    setNewLevelKey('');
+                  }}
                   className="h-8 rounded-lg px-2 text-xs text-[#64748b] hover:bg-[#f1f5f9]"
                 >
                   Hủy
@@ -1362,7 +1406,8 @@ export function ForeignLanguageConfiguration({
               Chưa có bậc quy đổi nào được cấu hình
             </p>
             <p className="mt-1 mb-4 max-w-md text-xs text-[#94a3b8]">
-              Nạp nhanh bộ chuẩn B1 – C1 với tất cả chứng chỉ tương đương, hoặc thêm từng bậc thủ công.
+              Nạp nhanh bộ chuẩn B1 – C1 với tất cả chứng chỉ tương đương, hoặc thêm từng bậc thủ
+              công.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <button
@@ -1594,13 +1639,13 @@ export function ForeignLanguageConfiguration({
                       key={group.levelKey}
                       className="flex items-center justify-between rounded-lg border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs shadow-sm"
                     >
-                      <div className="flex-1 min-w-0">
+                      <div className="min-w-0 flex-1">
                         <span className="font-bold text-[#002b6b]">{group.levelKey}</span>
                         <span className="ml-2 text-[#64748b]">
                           ({certCount} chứng chỉ: {certNames})
                         </span>
                       </div>
-                      <div className="text-right shrink-0 ml-3">
+                      <div className="ml-3 shrink-0 text-right">
                         <span className="font-bold text-[#002b6b]">{group.convertedScore}đ</span>
                         <span className="ml-1 text-[10px] text-[#64748b]">
                           (×{weight} = {(group.convertedScore * weight).toFixed(1)}đ)

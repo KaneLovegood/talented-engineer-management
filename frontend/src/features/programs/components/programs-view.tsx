@@ -79,8 +79,7 @@ function getProgramStatusTheme(status: ProgramStatus) {
 
   return {
     badgeClass: 'border border-rose-200/80 bg-rose-50 text-rose-700',
-    cardClass:
-      'border-slate-200/90 border-l-4 border-l-rose-500 bg-white hover:border-l-rose-600',
+    cardClass: 'border-slate-200/90 border-l-4 border-l-rose-500 bg-white hover:border-l-rose-600',
     dotColor: 'bg-rose-500',
     iconBoxClass: 'border-rose-200/60 bg-rose-50/80 text-rose-700',
     label: statusLabels.INACTIVE,
@@ -99,9 +98,7 @@ function ProgramDetailModal({ program, coordinators, isOpen, onClose }: ProgramD
     return null;
   }
 
-  const assignedCoordinators = coordinators.filter((c) =>
-    c.programIds?.includes(program.id),
-  );
+  const assignedCoordinators = coordinators.filter((c) => c.programIds?.includes(program.id));
   const theme = getProgramStatusTheme(program.status);
 
   return (
@@ -512,9 +509,7 @@ export function ProgramsView() {
               const theme = getProgramStatusTheme(program.status);
 
               const assignedCoordinators =
-                coordinatorsQuery.data?.filter((c) =>
-                  c.programIds?.includes(program.id),
-                ) ?? [];
+                coordinatorsQuery.data?.filter((c) => c.programIds?.includes(program.id)) ?? [];
 
               return (
                 <article
@@ -537,7 +532,10 @@ export function ProgramsView() {
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${theme.badgeClass}`}
                         >
-                          <span className={`size-1.5 rounded-full ${theme.dotColor}`} aria-hidden="true" />
+                          <span
+                            className={`size-1.5 rounded-full ${theme.dotColor}`}
+                            aria-hidden="true"
+                          />
                           {theme.label}
                         </span>
 

@@ -285,4 +285,3 @@ export interface ListReusableCriteriaParams {
   page?: number;
   limit?: number;
 }
-

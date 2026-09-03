@@ -8,21 +8,18 @@ import {
 } from '../achievements/schemas/program-cycle.schema';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
+import { ScoringRuleSetEntity, ScoringRuleSetSchema } from '../scoring/schemas/scoring-set.schema';
 import {
   ScoringRuleSetVersionEntity,
   ScoringRuleSetVersionSchema,
 } from '../scoring/schemas/scoring-set-version.schema';
-import {
-  ScoringRuleSetEntity,
-  ScoringRuleSetSchema,
-} from '../scoring/schemas/scoring-set.schema';
 import { ProgramsController } from './programs.controller';
 import { ProgramsRepository } from './programs.repository';
 import { ProgramsService } from './programs.service';
 import { FacultyEntity, FacultySchema } from './schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from './schemas/major.schema';
-import { ProgramVersionEntity, ProgramVersionSchema } from './schemas/program-version.schema';
 import { ProgramEntity, ProgramSchema } from './schemas/program.schema';
+import { ProgramVersionEntity, ProgramVersionSchema } from './schemas/program-version.schema';
 
 @Module({
   imports: [

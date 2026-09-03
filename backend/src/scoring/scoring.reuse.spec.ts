@@ -82,24 +82,30 @@ function createFixture() {
   };
   const ruleSetModel = {
     find: jest.fn().mockReturnValue(query([source, unavailableSource])),
-    findOne: jest.fn().mockImplementation(({ _id }: { _id: string }) =>
-      query(_id === source._id ? source : null),
-    ),
+    findOne: jest
+      .fn()
+      .mockImplementation(({ _id }: { _id: string }) => query(_id === source._id ? source : null)),
   };
   const versionModel = {
     find: jest.fn().mockReturnValue(query([version])),
-    findById: jest.fn().mockImplementation((id: string) => query(id === version._id ? version : null)),
+    findById: jest
+      .fn()
+      .mockImplementation((id: string) => query(id === version._id ? version : null)),
   };
   const criterionModel = {
     countDocuments: jest.fn().mockReturnValue(query(1)),
-    find: jest.fn().mockImplementation((filter: { _id?: string; scoringRuleSetVersionId?: string }) =>
-      query(
-        filter._id === criterion._id || filter.scoringRuleSetVersionId === version._id
-          ? [criterion]
-          : [],
+    find: jest
+      .fn()
+      .mockImplementation((filter: { _id?: string; scoringRuleSetVersionId?: string }) =>
+        query(
+          filter._id === criterion._id || filter.scoringRuleSetVersionId === version._id
+            ? [criterion]
+            : [],
+        ),
       ),
-    ),
-    findById: jest.fn().mockImplementation((id: string) => query(id === criterion._id ? criterion : null)),
+    findById: jest
+      .fn()
+      .mockImplementation((id: string) => query(id === criterion._id ? criterion : null)),
   };
   const ruleModel = {
     aggregate: jest.fn().mockReturnValue(query([])),
@@ -160,8 +166,8 @@ describe('ScoringService reuse discovery', () => {
     const fixture = createFixture();
     fixture.version.status = 'ARCHIVED';
 
-    await expect(fixture.service.getReusableCriterion(user, fixture.criterion._id)).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      fixture.service.getReusableCriterion(user, fixture.criterion._id),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

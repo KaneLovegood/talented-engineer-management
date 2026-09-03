@@ -1,13 +1,10 @@
 'use client';
 
-import {
-  Search,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { AccessDeniedView } from '@/components/layout/access-denied';
+import { Button } from '@/components/ui/button';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 
@@ -59,11 +56,13 @@ function MetricCard({ accent, label, value }: { accent?: 'danger'; label: string
         {label}
       </p>
       <p
-        className={`mt-2 font-[family-name:var(--font-hanken)] text-[28px] sm:text-[32px] leading-10 font-bold tracking-[-0.02em] ${accent === 'danger' ? 'text-[#ba1a1a]' : label === 'Tổng giảng viên tham gia' ? 'text-[#002b6b]' : 'text-[#191c1e]'}`}
+        className={`mt-2 font-[family-name:var(--font-hanken)] text-[28px] leading-10 font-bold tracking-[-0.02em] sm:text-[32px] ${accent === 'danger' ? 'text-[#ba1a1a]' : label === 'Tổng giảng viên tham gia' ? 'text-[#002b6b]' : 'text-[#191c1e]'}`}
       >
         {value}
       </p>
-      {accent === 'danger' ? <span className="absolute inset-y-0 left-0 w-1.5 bg-[#ba1a1a]" /> : null}
+      {accent === 'danger' ? (
+        <span className="absolute inset-y-0 left-0 w-1.5 bg-[#ba1a1a]" />
+      ) : null}
     </article>
   );
 }
@@ -77,7 +76,7 @@ function ReviewerAssignmentsContent() {
     );
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <section
           aria-labelledby="reviewer-assignments-title"
@@ -87,16 +86,19 @@ function ReviewerAssignmentsContent() {
             <div>
               <h1
                 id="reviewer-assignments-title"
-                className="font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] sm:text-[28px] sm:leading-9 md:text-[32px] md:leading-10 text-[#002b6b]"
+                className="font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] text-[#002b6b] sm:text-[28px] sm:leading-9 md:text-[32px] md:leading-10"
               >
                 Phân công giảng viên đánh giá
               </h1>
-              <p className="mt-1 text-xs sm:text-sm text-[#434651]">
+              <p className="mt-1 text-xs text-[#434651] sm:text-sm">
                 Phân bổ hội đồng giảng viên thẩm định và chấm điểm hồ sơ xét tuyển.
               </p>
             </div>
 
-            <section aria-label="Tổng quan phân công" className="grid gap-4 grid-cols-1 sm:grid-cols-3">
+            <section
+              aria-label="Tổng quan phân công"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+            >
               <MetricCard label="Tổng giảng viên tham gia" value="15" />
               <MetricCard accent="danger" label="Hồ sơ chưa phân công" value="45" />
               <MetricCard label="Hồ sơ đã phân công" value="80" />
@@ -283,9 +285,5 @@ export function ReviewerAssignmentsView() {
     return <AccessDeniedView />;
   }
 
-  return (
-    <DashboardSession>
-      {() => <ReviewerAssignmentsContent />}
-    </DashboardSession>
-  );
+  return <DashboardSession>{() => <ReviewerAssignmentsContent />}</DashboardSession>;
 }

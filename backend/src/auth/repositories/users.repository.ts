@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 
 import type { AuthUserRecord, RoleCode } from '../auth.types';
-import { AuthUserEntity, type AuthUserDocument } from '../schemas/auth-user.schema';
+import { type AuthUserDocument, AuthUserEntity } from '../schemas/auth-user.schema';
 
 @Injectable()
 export class UsersRepository {
@@ -99,16 +99,30 @@ export class UsersRepository {
     },
   ): Promise<AuthUserRecord | null> {
     const updateFields: Record<string, unknown> = {};
-    if (data.name !== undefined) updateFields.name = data.name.trim();
+    if (data.name !== undefined) {
+      updateFields.name = data.name.trim();
+    }
     if (data.institutionalEmail !== undefined) {
       updateFields.institutionalEmail = data.institutionalEmail.trim().toLowerCase();
     }
-    if (data.role !== undefined) updateFields.role = data.role;
-    if (data.status !== undefined) updateFields.status = data.status;
-    if (data.facultyCodes !== undefined) updateFields.facultyCodes = data.facultyCodes;
-    if (data.majorCodes !== undefined) updateFields.majorCodes = data.majorCodes;
-    if (data.programIds !== undefined) updateFields.programIds = data.programIds;
-    if (data.passwordHash !== undefined) updateFields.passwordHash = data.passwordHash;
+    if (data.role !== undefined) {
+      updateFields.role = data.role;
+    }
+    if (data.status !== undefined) {
+      updateFields.status = data.status;
+    }
+    if (data.facultyCodes !== undefined) {
+      updateFields.facultyCodes = data.facultyCodes;
+    }
+    if (data.majorCodes !== undefined) {
+      updateFields.majorCodes = data.majorCodes;
+    }
+    if (data.programIds !== undefined) {
+      updateFields.programIds = data.programIds;
+    }
+    if (data.passwordHash !== undefined) {
+      updateFields.passwordHash = data.passwordHash;
+    }
 
     const user = await this.authUserModel
       .findByIdAndUpdate(id, { $set: updateFields }, { returnDocument: 'after' })

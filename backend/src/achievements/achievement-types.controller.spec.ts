@@ -56,7 +56,13 @@ describe('AchievementTypesController', () => {
 
   it('should update type', async () => {
     const dto = { name: 'New Name' };
-    const mockType = { id: '1', code: 'A', name: 'New Name', description: '', attributesSchema: [] };
+    const mockType = {
+      id: '1',
+      code: 'A',
+      name: 'New Name',
+      description: '',
+      attributesSchema: [],
+    };
     service.updateType.mockResolvedValue(mockType);
     const res = await controller.update(user, '1', dto);
     expect(res).toEqual(mockType);

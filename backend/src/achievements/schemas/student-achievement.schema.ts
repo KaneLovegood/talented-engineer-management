@@ -43,10 +43,22 @@ export class StudentAchievementEntity {
   @Prop({ default: 1, min: 1, required: true, type: Number })
   attributesSchemaVersion!: number;
 
-  @Prop({ default: 'DRAFT', enum: [...ACHIEVEMENT_STATUSES], index: true, required: true, type: String })
+  @Prop({
+    default: 'DRAFT',
+    enum: [...ACHIEVEMENT_STATUSES],
+    index: true,
+    required: true,
+    type: String,
+  })
   status!: AchievementStatus;
 
-  @Prop({ default: 'MANUAL', enum: ['MANUAL', 'AI_ASSISTED'], index: true, required: true, type: String })
+  @Prop({
+    default: 'MANUAL',
+    enum: ['MANUAL', 'AI_ASSISTED'],
+    index: true,
+    required: true,
+    type: String,
+  })
   sourceFlow!: 'MANUAL' | 'AI_ASSISTED';
 
   @Prop({ default: null, type: String })

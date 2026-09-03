@@ -3,4 +3,3 @@ import { AdmissionCyclesView } from '@/features/admission-cycles/components/admi
 export default function AdmissionCyclesPage() {
   return <AdmissionCyclesView />;
 }
-

@@ -1,7 +1,7 @@
 'use client';
 
-import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
+import * as React from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -29,7 +29,7 @@ function DropdownMenuContent({
         <Menu.Popup
           data-slot="dropdown-menu-content"
           className={cn(
-            'z-50 min-w-[180px] overflow-hidden rounded-xl border border-[#c4c6d2]/50 bg-white p-1.5 text-[#191c1e] shadow-lg shadow-black/5 outline-none transition-all',
+            'z-50 min-w-[180px] overflow-hidden rounded-xl border border-[#c4c6d2]/50 bg-white p-1.5 text-[#191c1e] shadow-lg shadow-black/5 transition-all outline-none',
             className,
           )}
           {...props}
@@ -50,7 +50,7 @@ function DropdownMenuItem({
     <Menu.Item
       data-slot="dropdown-menu-item"
       className={cn(
-        'relative flex cursor-pointer select-none items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#191c1e] outline-none transition-colors data-[highlighted]:bg-[#f2f4f7] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'relative flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#191c1e] transition-colors outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-[#f2f4f7]',
         destructive &&
           'text-[#ba1a1a] data-[highlighted]:bg-[#ffdad6]/60 data-[highlighted]:text-[#93000a]',
         className,
@@ -73,10 +73,7 @@ function DropdownMenuSeparator({
   );
 }
 
-function DropdownMenuLabel({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+function DropdownMenuLabel({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       data-slot="dropdown-menu-label"

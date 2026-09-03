@@ -1,11 +1,13 @@
 import { config } from 'dotenv';
-config({ path: '.env.local' });
-
 import { MongoClient } from 'mongodb';
+
+config({ path: '.env.local' });
 
 async function updateForeignLangConfig(): Promise<void> {
   const mongoUri = process.env.MONGODB_URI;
-  if (!mongoUri) throw new Error('MONGODB_URI is required.');
+  if (!mongoUri) {
+    throw new Error('MONGODB_URI is required.');
+  }
 
   const client = new MongoClient(mongoUri);
   try {
@@ -15,10 +17,12 @@ async function updateForeignLangConfig(): Promise<void> {
 
     const result = await types.updateOne(
       { code: 'FOREIGN_LANGUAGE_CERTIFICATE' },
-      { $set: { configurationType: 'LANGUAGE_CERTIFICATE', updatedAt: new Date() } }
+      { $set: { configurationType: 'LANGUAGE_CERTIFICATE', updatedAt: new Date() } },
     );
 
-    console.log(`[OK] Updated FOREIGN_LANGUAGE_CERTIFICATE configurationType to LANGUAGE_CERTIFICATE (modified: ${result.modifiedCount})`);
+    console.log(
+      `[OK] Updated FOREIGN_LANGUAGE_CERTIFICATE configurationType to LANGUAGE_CERTIFICATE (modified: ${result.modifiedCount})`,
+    );
 
     const updated = await types.findOne({ code: 'FOREIGN_LANGUAGE_CERTIFICATE' });
     console.log('Updated document:', {

@@ -1,13 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Calculator,
-  Plus,
-  Scale,
-  Send,
-  Trash2,
-} from 'lucide-react';
+import { Calculator, Plus, Scale, Send, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -15,8 +9,8 @@ import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import {
   getLanguageCertificateSchemes,
   getLanguageNormalizationRules,
-  saveNormalizationRuleSet,
   type MappingIntervalRuleItem,
+  saveNormalizationRuleSet,
 } from '@/features/achievements/api/language-normalization.api';
 import { notification, notifyApiError } from '@/lib/notification';
 
@@ -25,7 +19,10 @@ interface LanguageNormalizationTabProps {
   onOpenCalculator?: () => void;
 }
 
-export function LanguageNormalizationTab({ canManage, onOpenCalculator }: LanguageNormalizationTabProps) {
+export function LanguageNormalizationTab({
+  canManage,
+  onOpenCalculator,
+}: LanguageNormalizationTabProps) {
   const queryClient = useQueryClient();
 
   const [matrixTargetFramework, setMatrixTargetFramework] = useState('CEFR');
@@ -40,7 +37,8 @@ export function LanguageNormalizationTab({ canManage, onOpenCalculator }: Langua
 
   const { data: rawRules } = useQuery({
     queryKey: ['normalization-rules', selectedSchemeCode, matrixTargetFramework],
-    queryFn: () => getLanguageNormalizationRules(undefined, selectedSchemeCode, matrixTargetFramework),
+    queryFn: () =>
+      getLanguageNormalizationRules(undefined, selectedSchemeCode, matrixTargetFramework),
     enabled: Boolean(selectedSchemeCode),
   });
 
@@ -67,30 +65,30 @@ export function LanguageNormalizationTab({ canManage, onOpenCalculator }: Langua
   return (
     <div className="space-y-6">
       {/* Framework, Scheme Selectors & Publish Button on 1 Row */}
-      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-4">
-          <div className="flex-1 max-w-xs">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs xl:flex-row xl:items-end">
+        <div className="flex flex-1 flex-col items-stretch gap-4 sm:flex-row sm:items-center">
+          <div className="max-w-xs flex-1">
+            <span className="mb-1 block text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
               KHUNG CHUẨN HÓA MỤC TIÊU
             </span>
             <select
               value={matrixTargetFramework}
               onChange={(e) => setMatrixTargetFramework(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-[#002b6b] outline-none transition focus:border-[#002b6b]"
+              className="h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-[#002b6b] transition outline-none focus:border-[#002b6b]"
             >
               <option value="CEFR">Khung Châu Âu (CEFR: A1 - C2)</option>
               <option value="VN6">Khung Ngoại ngữ 6 Bậc Việt Nam (Bậc 1 - 6)</option>
             </select>
           </div>
 
-          <div className="flex-1 max-w-sm">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">
+          <div className="max-w-sm flex-1">
+            <span className="mb-1 block text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
               CHỨNG CHỈ & THANG ĐO ÁP DỤNG
             </span>
             <select
               value={selectedSchemeCode}
               onChange={(e) => setSelectedSchemeCode(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-800 outline-none transition focus:border-[#002b6b]"
+              className="h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-800 transition outline-none focus:border-[#002b6b]"
             >
               {dbSchemes.length === 0 ? (
                 <option value="IELTS_OVERALL">IELTS (Overall Band 0 - 9.0)</option>
@@ -108,12 +106,12 @@ export function LanguageNormalizationTab({ canManage, onOpenCalculator }: Langua
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex shrink-0 items-center gap-2.5">
           {onOpenCalculator && (
             <Button
               variant="outline"
               onClick={onOpenCalculator}
-              className="h-10 px-4 text-xs font-bold border-[#002b6b]/30 bg-[#edf3ff] text-[#002b6b] hover:bg-[#d9e6ff] shadow-2xs whitespace-nowrap"
+              className="h-10 border-[#002b6b]/30 bg-[#edf3ff] px-4 text-xs font-bold whitespace-nowrap text-[#002b6b] shadow-2xs hover:bg-[#d9e6ff]"
             >
               <Calculator className="mr-1.5 size-4" /> Thử nghiệm quy đổi
             </Button>
@@ -123,9 +121,10 @@ export function LanguageNormalizationTab({ canManage, onOpenCalculator }: Langua
             <Button
               onClick={() => setShowPublishRuleConfirm(true)}
               disabled={saveRuleMutation.isPending}
-              className="bg-[#0b6b3e] text-white hover:bg-[#07522f] h-10 px-5 font-bold text-xs shadow-xs shrink-0 whitespace-nowrap"
+              className="h-10 shrink-0 bg-[#0b6b3e] px-5 text-xs font-bold whitespace-nowrap text-white shadow-xs hover:bg-[#07522f]"
             >
-              <Send className="mr-1.5 size-4" /> Công bố phiên bản quy tắc mới (v{(rules[0]?.version ?? 0) + 1})
+              <Send className="mr-1.5 size-4" /> Công bố phiên bản quy tắc mới (v
+              {(rules[0]?.version ?? 0) + 1})
             </Button>
           )}
         </div>
@@ -133,14 +132,17 @@ export function LanguageNormalizationTab({ canManage, onOpenCalculator }: Langua
 
       {/* Rules Matrix Table */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-        <div className="bg-[#f8fafc] px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div className="flex items-center justify-between border-b border-slate-200 bg-[#f8fafc] px-6 py-4">
           <div>
-            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
               <Scale className="size-4.5 text-[#002b6b]" />
               Bảng phân bổ dải điểm & cấp bậc quy đổi tương đương
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Phiên bản đang hoạt động: <strong className="text-[#002b6b]">v{rules[0]?.version ?? 1} ({rules[0]?.ruleSetCode ?? 'CEFR_STANDARDS'})</strong>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Phiên bản đang hoạt động:{' '}
+              <strong className="text-[#002b6b]">
+                v{rules[0]?.version ?? 1} ({rules[0]?.ruleSetCode ?? 'CEFR_STANDARDS'})
+              </strong>
             </p>
           </div>
 
@@ -162,23 +164,23 @@ export function LanguageNormalizationTab({ canManage, onOpenCalculator }: Langua
                   },
                 ]);
               }}
-              className="h-8 text-xs border-slate-300 text-[#002b6b]"
+              className="h-8 border-slate-300 text-xs text-[#002b6b]"
             >
-              <Plus className="size-3.5 mr-1" /> Thêm mốc quy đổi
+              <Plus className="mr-1 size-3.5" /> Thêm mốc quy đổi
             </Button>
           )}
         </div>
 
         <div className="overflow-x-auto p-6">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                <th className="pb-3 text-center w-16">Hạng Rank</th>
-                <th className="pb-3 w-28">Mức chuẩn ({matrixTargetFramework})</th>
-                <th className="pb-3 w-48">Kiểu khớp</th>
-                <th className="pb-3 w-60">Điều kiện áp dụng</th>
+              <tr className="border-b text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+                <th className="w-16 pb-3 text-center">Hạng Rank</th>
+                <th className="w-28 pb-3">Mức chuẩn ({matrixTargetFramework})</th>
+                <th className="w-48 pb-3">Kiểu khớp</th>
+                <th className="w-60 pb-3">Điều kiện áp dụng</th>
                 <th className="pb-3">Mô tả / Ý nghĩa năng lực</th>
-                {canManage && <th className="pb-3 text-center w-12">Xóa</th>}
+                {canManage && <th className="w-12 pb-3 text-center">Xóa</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -190,10 +192,11 @@ export function LanguageNormalizationTab({ canManage, onOpenCalculator }: Langua
                 </tr>
               ) : (
                 editableRules.map((rule, idx) => {
-                  const matchType = rule.matchType || (rule.minScore !== undefined ? 'NUMERIC_RANGE' : 'LEVEL');
+                  const matchType =
+                    rule.matchType || (rule.minScore !== undefined ? 'NUMERIC_RANGE' : 'LEVEL');
 
                   return (
-                    <tr key={idx} className="hover:bg-slate-50/60 transition">
+                    <tr key={idx} className="transition hover:bg-slate-50/60">
                       <td className="py-3 text-center font-mono font-bold text-[#002b6b]">
                         <input
                           type="number"
@@ -207,7 +210,7 @@ export function LanguageNormalizationTab({ canManage, onOpenCalculator }: Langua
                               prev.map((r, i) => (i === idx ? { ...r, rank: val } : r)),
                             );
                           }}
-                          className="h-8 w-12 rounded-lg border border-slate-300 px-1 font-bold text-[#002b6b] text-xs font-mono text-center mx-auto"
+                          className="mx-auto h-8 w-12 rounded-lg border border-slate-300 px-1 text-center font-mono text-xs font-bold text-[#002b6b]"
                         />
                       </td>
 
@@ -223,7 +226,7 @@ export function LanguageNormalizationTab({ canManage, onOpenCalculator }: Langua
                             );
                           }}
                           placeholder="vd: B2"
-                          className="h-8 w-20 rounded-lg border border-slate-300 px-2 font-bold text-slate-800 text-xs text-center"
+                          className="h-8 w-20 rounded-lg border border-slate-300 px-2 text-center text-xs font-bold text-slate-800"
                         />
                       </td>
 
@@ -235,7 +238,9 @@ export function LanguageNormalizationTab({ canManage, onOpenCalculator }: Langua
                             const newType = e.target.value as any;
                             setEditableRules((prev) =>
                               prev.map((r, i) => {
-                                if (i !== idx) return r;
+                                if (i !== idx) {
+                                  return r;
+                                }
                                 if (newType === 'NUMERIC_RANGE') {
                                   return {
                                     ...r,
@@ -291,9 +296,9 @@ export function LanguageNormalizationTab({ canManage, onOpenCalculator }: Langua
                                 );
                               }}
                               placeholder="Min"
-                              className="h-8 w-20 rounded-lg border border-slate-300 px-2 text-xs font-mono text-center"
+                              className="h-8 w-20 rounded-lg border border-slate-300 px-2 text-center font-mono text-xs"
                             />
-                            <span className="text-slate-400 font-sans font-bold">→</span>
+                            <span className="font-sans font-bold text-slate-400">→</span>
                             <input
                               type="number"
                               step="any"
@@ -306,7 +311,7 @@ export function LanguageNormalizationTab({ canManage, onOpenCalculator }: Langua
                                 );
                               }}
                               placeholder="Max"
-                              className="h-8 w-20 rounded-lg border border-slate-300 px-2 text-xs font-mono text-center"
+                              className="h-8 w-20 rounded-lg border border-slate-300 px-2 text-center font-mono text-xs"
                             />
                           </div>
                         ) : matchType === 'LEVEL' ? (
@@ -360,8 +365,10 @@ export function LanguageNormalizationTab({ canManage, onOpenCalculator }: Langua
                         <td className="py-3 text-center">
                           <button
                             type="button"
-                            onClick={() => setEditableRules((prev) => prev.filter((_, i) => i !== idx))}
-                            className="grid size-7 place-items-center mx-auto rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                            onClick={() =>
+                              setEditableRules((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="mx-auto grid size-7 place-items-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                             title="Xóa mốc"
                           >
                             <Trash2 className="size-3.5" />

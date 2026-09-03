@@ -2,8 +2,8 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { type HydratedDocument, SchemaTypes } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-import type { WorkerExtractionInput } from '../extraction-input';
 import type { ClassificationResult } from '../extraction.types';
+import type { WorkerExtractionInput } from '../extraction-input';
 
 export interface ComponentPointer {
   id: string;

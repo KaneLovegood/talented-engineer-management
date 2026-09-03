@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { notification, notifyApiError } from '@/lib/notification';
+
 import { addCoordinator } from '../api/users.api';
 import { userCreationOptionsQueryOptions, usersQueryKeys } from '../hooks/users.queries';
 import type { AddCoordinatorInput } from '../types/users.types';
@@ -81,7 +82,9 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    return null;
+  }
 
   const availableUsers = options?.availableUsers ?? [];
 
@@ -94,9 +97,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
               <UserPlus className="size-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-[#191c1e]">
-                Thêm / Phân công Người phụ trách
-              </h2>
+              <h2 className="text-lg font-bold text-[#191c1e]">Thêm / Phân công Người phụ trách</h2>
               <p className="text-xs text-[#728287]">
                 Chỉ định giảng viên phụ trách chương trình KSTN và phân quyền bộ tiêu chí
               </p>
@@ -158,8 +159,9 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
                   ))}
                 </select>
               ) : (
-                <p className="text-xs text-amber-600 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-                  Không tìm thấy cán bộ nào trong khoa/ngành hoặc tất cả đã là Người phụ trách. Bạn có thể chuyển sang tab &quot;Tạo tài khoản mới&quot;.
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-600">
+                  Không tìm thấy cán bộ nào trong khoa/ngành hoặc tất cả đã là Người phụ trách. Bạn
+                  có thể chuyển sang tab &quot;Tạo tài khoản mới&quot;.
                 </p>
               )}
             </div>
@@ -259,13 +261,9 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
                           }}
                           className="size-4 rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
                         />
-                        <span className="text-xs font-medium text-slate-900">
-                          {program.name}
-                        </span>
+                        <span className="text-xs font-medium text-slate-900">{program.name}</span>
                       </div>
-                      <span className="font-mono text-[10px] text-slate-500">
-                        {program.code}
-                      </span>
+                      <span className="font-mono text-[10px] text-slate-500">{program.code}</span>
                     </label>
                   ))}
                 </div>

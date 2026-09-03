@@ -1,8 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 
-export type LanguageNormalizationRuleDocument =
-  HydratedDocument<LanguageNormalizationRuleEntity>;
+export type LanguageNormalizationRuleDocument = HydratedDocument<LanguageNormalizationRuleEntity>;
 
 export type NormalizationMatchType = 'NUMERIC_RANGE' | 'EXACT_VALUE' | 'LEVEL';
 

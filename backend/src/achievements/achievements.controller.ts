@@ -22,11 +22,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
-import type {
-  AchievementEvidenceResponse,
-  AchievementTypeResponse,
-  StudentAchievementResponse,
-} from './achievement.types';
+import type { AchievementEvidenceResponse, StudentAchievementResponse } from './achievement.types';
 import { AchievementsService } from './achievements.service';
 import { CreateAchievementDto } from './dto/create-achievement.dto';
 import { CreateSubmittedAchievementDto } from './dto/create-submitted-achievement.dto';
@@ -66,7 +62,6 @@ export class AchievementsController {
       sourceFlow: 'MANUAL',
     });
   }
-
 
   @Get('my')
   @RequirePermission('ACHIEVEMENT_READ')

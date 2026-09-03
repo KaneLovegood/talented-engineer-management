@@ -1,11 +1,11 @@
 import type {
   AchievementAttachment,
-  AiAchievementBatch,
-  AiAchievementBatchItem,
   AchievementEvidence,
   AchievementInput,
   AchievementType,
   ActiveCycle,
+  AiAchievementBatch,
+  AiAchievementBatchItem,
   ApplicationFormPrefillResponse,
   StudentAchievement,
   StudentApplication,
@@ -50,9 +50,8 @@ export async function saveApplicationDraft(
     submissionMethod?: 'ONLINE' | 'PAPER';
   },
 ): Promise<StudentApplication> {
-  return (
-    await apiClient.put<StudentApplication>(`/student/applications/${cycleId}/draft`, input)
-  ).data;
+  return (await apiClient.put<StudentApplication>(`/student/applications/${cycleId}/draft`, input))
+    .data;
 }
 
 export async function submitApplication(cycleId: string): Promise<StudentApplication> {
@@ -235,7 +234,9 @@ export async function getAchievementType(id: string): Promise<AchievementType> {
   return (await apiClient.get<AchievementType>(`/achievements/types/${id}`)).data;
 }
 
-export async function createAchievementType(input: Partial<AchievementType>): Promise<AchievementType> {
+export async function createAchievementType(
+  input: Partial<AchievementType>,
+): Promise<AchievementType> {
   return (await apiClient.post<AchievementType>('/achievements/types', input)).data;
 }
 
@@ -260,9 +261,15 @@ export async function getReviewerApplications(
   programId?: string,
 ): Promise<any[]> {
   const params: Record<string, string> = {};
-  if (programId && programId !== 'ALL') params.programId = programId;
-  if (cycleId && cycleId !== 'ALL') params.cycleId = cycleId;
-  if (status && status !== 'ALL') params.status = status;
+  if (programId && programId !== 'ALL') {
+    params.programId = programId;
+  }
+  if (cycleId && cycleId !== 'ALL') {
+    params.cycleId = cycleId;
+  }
+  if (status && status !== 'ALL') {
+    params.status = status;
+  }
   return (await apiClient.get<any[]>('/reviewer/applications', { params })).data;
 }
 

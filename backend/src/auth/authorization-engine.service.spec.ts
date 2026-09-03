@@ -1,5 +1,5 @@
-import { AuthorizationEngineService } from './authorization-engine.service';
 import type { AuthUser } from './auth.types';
+import { AuthorizationEngineService } from './authorization-engine.service';
 
 describe('AuthorizationEngineService', () => {
   let service: AuthorizationEngineService;

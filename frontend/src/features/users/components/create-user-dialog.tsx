@@ -1,15 +1,16 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LoaderCircle, ShieldAlert, UserPlus, X } from 'lucide-react';
+import { LoaderCircle, UserPlus, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ROLE_CODES, type RoleCode } from '@/features/auth/types/auth.types';
+import { notification, notifyApiError } from '@/lib/notification';
+
 import { createUser } from '../api/users.api';
 import { userCreationOptionsQueryOptions, usersQueryKeys } from '../hooks/users.queries';
-import type { CreateUserInput, UserStatus } from '../types/users.types';
-import { notification, notifyApiError } from '@/lib/notification';
+import type { UserStatus } from '../types/users.types';
 
 const ROLE_LABELS: Record<RoleCode, string> = {
   STUDENT: 'Sinh viên',
@@ -87,7 +88,9 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
     });
   };
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    return null;
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-xs">
@@ -194,7 +197,9 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#42474e]">Trạng thái tài khoản</label>
+              <label className="block text-xs font-semibold text-[#42474e]">
+                Trạng thái tài khoản
+              </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as 'ACTIVE' | 'DISABLED')}
@@ -230,7 +235,9 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
                         }}
                         className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
                       />
-                      <span className="truncate">{f.name} ({f.code})</span>
+                      <span className="truncate">
+                        {f.name} ({f.code})
+                      </span>
                     </label>
                   ))}
                 </div>
@@ -254,7 +261,9 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
                         }}
                         className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
                       />
-                      <span className="truncate">{m.name} ({m.code})</span>
+                      <span className="truncate">
+                        {m.name} ({m.code})
+                      </span>
                     </label>
                   ))}
                 </div>
@@ -262,7 +271,9 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
 
               {/* Programs */}
               <div>
-                <label className="block text-xs font-semibold text-[#42474e]">Chương trình KSTN</label>
+                <label className="block text-xs font-semibold text-[#42474e]">
+                  Chương trình KSTN
+                </label>
                 <div className="mt-1 max-h-32 overflow-y-auto rounded-lg border border-[#c4c6d2] bg-white p-2 text-xs">
                   {options?.programs.map((p) => (
                     <label key={p.code} className="flex items-center gap-2 py-1">
@@ -278,7 +289,9 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
                         }}
                         className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
                       />
-                      <span className="truncate">{p.name} ({p.code})</span>
+                      <span className="truncate">
+                        {p.name} ({p.code})
+                      </span>
                     </label>
                   ))}
                 </div>

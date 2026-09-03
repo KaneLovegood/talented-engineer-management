@@ -45,10 +45,18 @@ export function validateAchievementInput(
   achievementType?: AchievementType,
 ): AchievementInputErrors {
   const errors: AchievementInputErrors = {};
-  if (!input.achievementTypeId) errors.achievementTypeId = 'Vui lòng chọn loại thành tích.';
-  if (!input.title.trim()) errors.title = 'Vui lòng nhập tên thành tích.';
-  if (!input.issuer.trim()) errors.issuer = 'Vui lòng nhập đơn vị cấp.';
-  if (!input.issuedDate) errors.issuedDate = 'Vui lòng chọn ngày cấp.';
+  if (!input.achievementTypeId) {
+    errors.achievementTypeId = 'Vui lòng chọn loại thành tích.';
+  }
+  if (!input.title.trim()) {
+    errors.title = 'Vui lòng nhập tên thành tích.';
+  }
+  if (!input.issuer.trim()) {
+    errors.issuer = 'Vui lòng nhập đơn vị cấp.';
+  }
+  if (!input.issuedDate) {
+    errors.issuedDate = 'Vui lòng chọn ngày cấp.';
+  }
   for (const field of achievementType?.attributesSchema ?? []) {
     const value = input.attributes[field.key];
     const errorKey = `attributes.${field.key}`;
@@ -56,7 +64,9 @@ export function validateAchievementInput(
       errors[errorKey] = `Vui lòng nhập ${field.label.toLowerCase()}.`;
       continue;
     }
-    if (value === undefined || value === null || value === '') continue;
+    if (value === undefined || value === null || value === '') {
+      continue;
+    }
     if (field.type === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) {
       errors[errorKey] = `${field.label} phải là số hợp lệ.`;
     }

@@ -1,4 +1,4 @@
-import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
+import { type ExecutionContext, ForbiddenException } from '@nestjs/common';
 import type { Reflector } from '@nestjs/core';
 
 import type { AuthUser, RoleCode } from '../auth.types';
@@ -17,8 +17,12 @@ function context(user?: AuthUser): ExecutionContext {
 function guard(options: { isPublic?: boolean; roles?: RoleCode[] }): RolesGuard {
   const reflector = {
     getAllAndOverride: jest.fn((key: string) => {
-      if (key === IS_PUBLIC_KEY) return options.isPublic;
-      if (key === REQUIRED_ROLES_KEY) return options.roles;
+      if (key === IS_PUBLIC_KEY) {
+        return options.isPublic;
+      }
+      if (key === REQUIRED_ROLES_KEY) {
+        return options.roles;
+      }
       return undefined;
     }),
   };

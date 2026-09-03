@@ -1,5 +1,6 @@
-import { IsArray, IsEnum, IsOptional, IsString, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
+import { IsArray, IsEnum, IsOptional, IsString, ValidateNested } from 'class-validator';
+
 import { AchievementAttributeFieldDto } from './create-achievement-type.dto';
 
 export class UpdateAchievementTypeDto {

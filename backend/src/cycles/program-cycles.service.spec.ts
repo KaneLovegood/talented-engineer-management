@@ -62,9 +62,9 @@ function createService(options?: { applicationCount?: number; versionStatus?: st
     findOne: jest.fn().mockReturnValue(query({ roundNumber: 1 })),
   };
   const programModel = {
-    findById: jest.fn().mockReturnValue(
-      query({ _id: programId, majorCode: 'SE', status: 'ACTIVE' }),
-    ),
+    findById: jest
+      .fn()
+      .mockReturnValue(query({ _id: programId, majorCode: 'SE', status: 'ACTIVE' })),
   };
   return new ProgramCyclesService(
     { startSession: jest.fn().mockResolvedValue(session()) } as never,
@@ -76,7 +76,9 @@ function createService(options?: { applicationCount?: number; versionStatus?: st
     {} as never,
     programModel as never,
     { exists: jest.fn().mockReturnValue(query({ _id: 'linked-version' })) } as never,
-    { findById: jest.fn().mockReturnValue(query({ status: options?.versionStatus ?? 'PUBLISHED' })) } as never,
+    {
+      findById: jest.fn().mockReturnValue(query({ status: options?.versionStatus ?? 'PUBLISHED' })),
+    } as never,
     { countDocuments: jest.fn().mockResolvedValue(1) } as never,
     {} as never,
     { create: jest.fn().mockResolvedValue([]) } as never,
@@ -131,7 +133,9 @@ describe('ProgramCyclesService', () => {
   });
 
   it('blocks deleting a draft cycle with applications', async () => {
-    await expect(createService({ applicationCount: 1 }).deleteCycle(manager, cycleId)).rejects.toMatchObject({
+    await expect(
+      createService({ applicationCount: 1 }).deleteCycle(manager, cycleId),
+    ).rejects.toMatchObject({
       response: { blockers: 1, code: 'CYCLE_DELETE_BLOCKED' },
     });
   });

@@ -1,10 +1,11 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, FilePenLine, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowLeft, FilePenLine, Sparkles } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import {
@@ -12,7 +13,6 @@ import {
   uploadAchievementAttachment,
 } from '@/features/achievements/api/achievements.api';
 import { AchievementErrorBoundary } from '@/features/achievements/components/achievement-error-boundary';
-import { AccessDeniedView } from '@/components/layout/access-denied';
 import { AchievementForm } from '@/features/achievements/components/achievement-form';
 import { AiAchievementIntakePanel } from '@/features/achievements/components/ai-achievement-intake-panel';
 import {
@@ -81,7 +81,9 @@ export function DeclareAchievementView() {
       input: AchievementInput;
     }) => {
       const attachmentId = evidence?.attachmentId ?? null;
-      if (!attachmentId) throw new Error('ATTACHMENT_REQUIRED');
+      if (!attachmentId) {
+        throw new Error('ATTACHMENT_REQUIRED');
+      }
       return createSubmittedAchievement({ ...input, attachmentId });
     },
     onSuccess: () => {
@@ -120,7 +122,7 @@ export function DeclareAchievementView() {
   const isLoadingTypes = achievementTypesQuery.isPending;
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         {/* Header Navigation */}
         <div className="mb-6 flex items-center justify-between">
@@ -128,7 +130,7 @@ export function DeclareAchievementView() {
             type="button"
             variant="ghost"
             onClick={() => router.push('/dashboard/achievements')}
-            className="flex items-center gap-1.5 text-sm text-slate-650 hover:text-[#002b6b]"
+            className="text-slate-650 flex items-center gap-1.5 text-sm hover:text-[#002b6b]"
           >
             <ArrowLeft className="size-4" /> Quay lại danh sách thành tích
           </Button>
@@ -152,7 +154,7 @@ export function DeclareAchievementView() {
         ) : loadError ? (
           <div
             role="alert"
-            className="rounded-xl border border-[#ffb4ab] bg-[#ffdad6] p-5 text-[#93000a] mt-6"
+            className="mt-6 rounded-xl border border-[#ffb4ab] bg-[#ffdad6] p-5 text-[#93000a]"
           >
             <p className="font-semibold">Không thể tải cấu hình loại thành tích</p>
             <p className="mt-1 text-sm">{loadError}</p>
@@ -177,16 +179,17 @@ export function DeclareAchievementView() {
                 <div>
                   <h3 className="text-lg font-bold text-slate-900">Khai báo thủ công</h3>
                   <p className="mt-2 text-sm leading-relaxed text-[#434651]">
-                    Tự tay nhập các thông tin thuộc tính của thành tích (tên bài báo, cấp chứng chỉ, điểm số,...) và tải lên tệp minh chứng đi kèm.
+                    Tự tay nhập các thông tin thuộc tính của thành tích (tên bài báo, cấp chứng chỉ,
+                    điểm số,...) và tải lên tệp minh chứng đi kèm.
                   </p>
                 </div>
               </div>
-              <div className="mt-6 pt-4 border-t border-slate-100">
+              <div className="mt-6 border-t border-slate-100 pt-4">
                 <Button
                   type="button"
                   disabled={achievementTypes.length === 0}
                   onClick={() => setIntakeMode('MANUAL')}
-                  className="w-full h-10 border border-[#002b6b] bg-white text-[#002b6b] font-semibold hover:bg-slate-50"
+                  className="h-10 w-full border border-[#002b6b] bg-white font-semibold text-[#002b6b] hover:bg-slate-50"
                 >
                   Bắt đầu nhập thủ công
                 </Button>
@@ -202,21 +205,23 @@ export function DeclareAchievementView() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-lg font-bold text-slate-900">AI hỗ trợ từ minh chứng</h3>
-                    <span className="rounded-md bg-[#002b6b] px-2 py-0.5 text-[10px] font-bold text-white uppercase tracking-wider">
+                    <span className="rounded-md bg-[#002b6b] px-2 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
                       Khuyên dùng ✨
                     </span>
                   </div>
                   <p className="mt-2 text-sm leading-relaxed text-[#434651]">
-                    Tải trực tiếp các ảnh chụp hoặc tệp PDF minh chứng lên. AI sẽ tự động đọc, nhận diện loại thành tích và trích xuất điền nháp toàn bộ thông tin cho bạn xác nhận lại.
+                    Tải trực tiếp các ảnh chụp hoặc tệp PDF minh chứng lên. AI sẽ tự động đọc, nhận
+                    diện loại thành tích và trích xuất điền nháp toàn bộ thông tin cho bạn xác nhận
+                    lại.
                   </p>
                 </div>
               </div>
-              <div className="mt-6 pt-4 border-t border-slate-100">
+              <div className="mt-6 border-t border-slate-100 pt-4">
                 <Button
                   type="button"
                   disabled={achievementTypes.length === 0}
                   onClick={() => setIntakeMode('AI')}
-                  className="w-full h-10 bg-[#002b6b] text-white font-semibold hover:bg-[#1a428a]"
+                  className="h-10 w-full bg-[#002b6b] font-semibold text-white hover:bg-[#1a428a]"
                 >
                   Sử dụng AI hỗ trợ
                 </Button>

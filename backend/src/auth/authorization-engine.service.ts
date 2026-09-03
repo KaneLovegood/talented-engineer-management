@@ -1,11 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import type { AuthUser, RoleCode } from './auth.types';
+
+import { MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
+import { ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
+import type { AuthUser } from './auth.types';
 import {
   calculateEffectivePermissions,
   ROLE_BASE_PERMISSIONS,
-  type ScopeType,
   UserScopeAssignment,
 } from './rbac.types';
 import { DelegationDocument, DelegationEntity } from './schemas/delegation.schema';
@@ -14,8 +16,6 @@ import {
   UserRoleAssignmentDocument,
   UserRoleAssignmentEntity,
 } from './schemas/user-role-assignment.schema';
-import { MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
-import { ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 
 export interface ResourceContext {
   facultyCode?: string;
@@ -108,7 +108,12 @@ export class AuthorizationEngineService {
 
     // 5. Resolve Delegation Constraint (if user is KSTN_PROGRAM_COORDINATOR or has resource-level delegation)
     if (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) {
-      const delegationResult = await this.resolveDelegation(user, permissionCode, context, basePermissions);
+      const delegationResult = await this.resolveDelegation(
+        user,
+        permissionCode,
+        context,
+        basePermissions,
+      );
       if (!delegationResult.allowed) {
         return delegationResult;
       }
@@ -125,23 +130,16 @@ export class AuthorizationEngineService {
    * Resolves base permissions (either from static defaults or assignment DB override)
    */
   async resolveBasePermissions(user: AuthUser): Promise<string[]> {
-    const assignments = await this.roleAssignmentModel
-      .find({ userId: user.id })
-      .lean()
-      .exec();
+    const assignments = await this.roleAssignmentModel.find({ userId: user.id }).lean().exec();
 
     const userPermissions = new Set<string>();
 
     // Map base permissions from assigned roles
-    const assignedRoles = assignments.length > 0
-      ? assignments.map((a) => a.roleCode)
-      : user.roleCodes;
+    const assignedRoles =
+      assignments.length > 0 ? assignments.map((a) => a.roleCode) : user.roleCodes;
 
     for (const roleCode of assignedRoles) {
-      const rolePerms = await this.rolePermissionModel
-        .find({ roleCode })
-        .lean()
-        .exec();
+      const rolePerms = await this.rolePermissionModel.find({ roleCode }).lean().exec();
 
       if (rolePerms.length > 0) {
         rolePerms.forEach((rp) => userPermissions.add(rp.permissionCode));
@@ -241,7 +239,10 @@ export class AuthorizationEngineService {
     let effectiveMajorCode = context.majorCode?.toUpperCase();
 
     if (!effectiveMajorCode && context.programCode) {
-      const program = await this.programModel.findOne({ code: context.programCode.toUpperCase() }).lean().exec();
+      const program = await this.programModel
+        .findOne({ code: context.programCode.toUpperCase() })
+        .lean()
+        .exec();
       if (program) {
         effectiveMajorCode = program.majorCode.toUpperCase();
         effectiveFacultyCode = effectiveFacultyCode ?? program.facultyCode.toUpperCase();

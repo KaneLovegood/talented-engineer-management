@@ -39,10 +39,6 @@ import {
   withForeignLanguageConfig,
 } from '@/features/scoring/components/scoring-rules/metrics/achievement/foreign-language-metric';
 import {
-  emptyRule,
-  RuleRow,
-} from '@/features/scoring/components/scoring-rules/metrics/standard/standard-rule-metric';
-import {
   AUTHOR_ROLE_SUGGESTIONS,
   type AuthorRoleRow,
   type BaseScoreRow,
@@ -52,6 +48,10 @@ import {
   PUBLICATION_TYPE_SUGGESTIONS,
   withScientificPublicationConfig,
 } from '@/features/scoring/components/scoring-rules/metrics/achievement/scientific-publication-metric';
+import {
+  emptyRule,
+  RuleRow,
+} from '@/features/scoring/components/scoring-rules/metrics/standard/standard-rule-metric';
 import { criterionCatalogQueryOptions } from '@/features/scoring/hooks/scoring.queries';
 import type {
   CreditRegulationConfig,
@@ -111,7 +111,9 @@ export interface InlineStandardDraft {
 
 export function getConductScoreDisplayConfig(criterion: EvaluationCriterion) {
   const rules = criterion.rules.filter((rule) => rule.metricCode === 'CONDUCT_SCORE');
-  if (rules.length === 0) return null;
+  if (rules.length === 0) {
+    return null;
+  }
   const base = rules.find((rule) => rule.maxInclusive === false) ?? rules[0];
   const bonus = rules.find((rule) => rule !== base);
   return {
@@ -130,7 +132,10 @@ export function getProfessionalTrainingDisplayConfig(criterion: EvaluationCriter
       allowOffline: criterion.professionalTrainingConfig.allowOffline ?? true,
     };
   }
-  if (criterion.criterionTypeCode !== 'PROFESSIONAL_TRAINING' && criterion.code !== 'PROFESSIONAL_TRAINING') {
+  if (
+    criterion.criterionTypeCode !== 'PROFESSIONAL_TRAINING' &&
+    criterion.code !== 'PROFESSIONAL_TRAINING'
+  ) {
     return null;
   }
   const base = criterion.rules.find((rule) => rule.maxInclusive === false) ?? criterion.rules[0];
@@ -1612,6 +1617,10 @@ function ScientificPublicationDetails({
     onChange(withScientificPublicationConfig(draftValue, baseRows, nextRows));
   };
 
+  const [selectedPubType, setSelectedPubType] = useState<string>(() => {
+    return baseRows[0]?.publicationType ?? 'ALL';
+  });
+
   if (isEditing && draftValue) {
     return (
       <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
@@ -1899,10 +1908,6 @@ function ScientificPublicationDetails({
     );
   }
 
-  const [selectedPubType, setSelectedPubType] = useState<string>(() => {
-    return baseRows[0]?.publicationType ?? 'ALL';
-  });
-
   const selectedRow = baseRows.find((r) => r.publicationType === selectedPubType) ?? baseRows[0];
 
   return (
@@ -1927,7 +1932,7 @@ function ScientificPublicationDetails({
                   id={`pub-type-select-${criterion.id}`}
                   value={selectedPubType}
                   onChange={(e) => setSelectedPubType(e.target.value)}
-                  className="h-8 max-w-[230px] truncate rounded-lg border border-[#c4c6d2] bg-white px-2 text-xs font-semibold text-[#002b6b] shadow-xs outline-none transition-colors focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]"
+                  className="h-8 max-w-[230px] truncate rounded-lg border border-[#c4c6d2] bg-white px-2 text-xs font-semibold text-[#002b6b] shadow-xs transition-colors outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]"
                 >
                   {baseRows.map((r, i) => (
                     <option key={i} value={r.publicationType}>
@@ -1948,7 +1953,7 @@ function ScientificPublicationDetails({
             <div className="mt-3 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2">
                 <span className="shrink-0 font-medium text-[#64748b]">Loại công bố:</span>
-                <span className="font-bold text-[#1e293b] text-right">
+                <span className="text-right font-bold text-[#1e293b]">
                   {selectedRow.publicationType}
                 </span>
               </div>
@@ -1984,7 +1989,9 @@ function ScientificPublicationDetails({
                   {baseRows.map((row, idx) => (
                     <tr key={idx} className="transition-colors hover:bg-[#f8fafc]/60">
                       <td className="px-2.5 py-2 font-medium text-[#1e293b]">
-                        {row.publicationType || <span className="text-gray-400 italic">(Trống)</span>}
+                        {row.publicationType || (
+                          <span className="text-gray-400 italic">(Trống)</span>
+                        )}
                       </td>
                       <td className="px-2 py-2 whitespace-nowrap">
                         <span className="inline-flex items-center rounded-md border border-[#c7d2fe]/70 bg-[#eef2ff] px-2 py-0.5 text-[10px] font-medium text-[#3538cd]">
@@ -2184,6 +2191,27 @@ function ForeignLanguageDetails({
     updateBonusRows(bonusRows.filter((_, index) => index !== rowIndex));
   };
 
+  const availableCertOptions = useMemo(() => {
+    const certIds = new Set<string>();
+    rows.forEach((r) => certIds.add(r.certTypeId));
+    bonusRows.forEach((r) => certIds.add(r.certTypeId));
+
+    return Array.from(certIds).map((id) => {
+      if (id === 'CUSTOM') {
+        const customRow =
+          rows.find((r) => r.certTypeId === 'CUSTOM') ||
+          bonusRows.find((r) => r.certTypeId === 'CUSTOM');
+        return { id, label: customRow?.customCertName || 'Chứng chỉ tự nhập' };
+      }
+      const opt = CERTIFICATE_OPTIONS.find((c) => c.id === id);
+      return { id, label: opt?.label || id };
+    });
+  }, [rows, bonusRows]);
+
+  const [selectedCertFilter, setSelectedCertFilter] = useState<string>(() => {
+    return rows[0]?.certTypeId ?? 'ALL';
+  });
+
   if (isEditing) {
     return (
       <section aria-label={`Cấu hình chi tiết ${criterion.name}`} className="space-y-4">
@@ -2218,12 +2246,24 @@ function ForeignLanguageDetails({
               <table className="w-full min-w-[780px] table-fixed text-left text-xs">
                 <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] font-semibold text-[#475467]">
                   <tr>
-                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[26%]' : 'w-[30%]'}`}>Loại chứng chỉ</th>
-                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[18%]' : 'w-[20%]'}`}>Mức đạt</th>
-                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[24%]' : 'w-[28%]'}`}>Yêu cầu tối thiểu</th>
-                    <th className={`px-3.5 py-2.5 text-right ${weight !== 1 ? 'w-[12%]' : 'w-[14%]'}`}>Điểm quy đổi</th>
+                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[26%]' : 'w-[30%]'}`}>
+                      Loại chứng chỉ
+                    </th>
+                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[18%]' : 'w-[20%]'}`}>
+                      Mức đạt
+                    </th>
+                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[24%]' : 'w-[28%]'}`}>
+                      Yêu cầu tối thiểu
+                    </th>
+                    <th
+                      className={`px-3.5 py-2.5 text-right ${weight !== 1 ? 'w-[12%]' : 'w-[14%]'}`}
+                    >
+                      Điểm quy đổi
+                    </th>
                     {weight !== 1 ? (
-                      <th className="w-[12%] px-3.5 py-2.5 text-right text-[#2563eb]">Sau trọng số</th>
+                      <th className="w-[12%] px-3.5 py-2.5 text-right text-[#2563eb]">
+                        Sau trọng số
+                      </th>
                     ) : null}
                     <th className="w-12 px-2 py-2.5 text-center">
                       <span className="sr-only">Thao tác</span>
@@ -2357,12 +2397,24 @@ function ForeignLanguageDetails({
               <table className="w-full min-w-[780px] table-fixed text-left text-xs">
                 <thead className="border-b border-[#e2e8f0] bg-[#f5f3ff] font-semibold text-[#475467]">
                   <tr>
-                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[26%]' : 'w-[30%]'}`}>Loại chứng chỉ</th>
-                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[18%]' : 'w-[20%]'}`}>Mức đạt</th>
-                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[24%]' : 'w-[28%]'}`}>Mốc thưởng</th>
-                    <th className={`px-3.5 py-2.5 text-right ${weight !== 1 ? 'w-[12%]' : 'w-[14%]'}`}>Điểm thưởng</th>
+                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[26%]' : 'w-[30%]'}`}>
+                      Loại chứng chỉ
+                    </th>
+                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[18%]' : 'w-[20%]'}`}>
+                      Mức đạt
+                    </th>
+                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[24%]' : 'w-[28%]'}`}>
+                      Mốc thưởng
+                    </th>
+                    <th
+                      className={`px-3.5 py-2.5 text-right ${weight !== 1 ? 'w-[12%]' : 'w-[14%]'}`}
+                    >
+                      Điểm thưởng
+                    </th>
                     {weight !== 1 ? (
-                      <th className="w-[12%] px-3.5 py-2.5 text-right text-[#2563eb]">Sau trọng số</th>
+                      <th className="w-[12%] px-3.5 py-2.5 text-right text-[#2563eb]">
+                        Sau trọng số
+                      </th>
                     ) : null}
                     <th className="w-12 px-2 py-2.5 text-center">
                       <span className="sr-only">Thao tác</span>
@@ -2425,9 +2477,7 @@ function ForeignLanguageDetails({
                           ariaLabel={`Mốc thưởng quy tắc ${rowIndex + 1}`}
                           certTypeId={row.certTypeId}
                           value={row.minScoreText}
-                          onChange={(minScoreText) =>
-                            updateBonusRow(rowIndex, { minScoreText })
-                          }
+                          onChange={(minScoreText) => updateBonusRow(rowIndex, { minScoreText })}
                         />
                       </td>
                       <td className="px-3.5 py-2.5 text-right">
@@ -2490,27 +2540,6 @@ function ForeignLanguageDetails({
     );
   }
 
-  const availableCertOptions = useMemo(() => {
-    const certIds = new Set<string>();
-    rows.forEach((r) => certIds.add(r.certTypeId));
-    bonusRows.forEach((r) => certIds.add(r.certTypeId));
-
-    return Array.from(certIds).map((id) => {
-      if (id === 'CUSTOM') {
-        const customRow =
-          rows.find((r) => r.certTypeId === 'CUSTOM') ||
-          bonusRows.find((r) => r.certTypeId === 'CUSTOM');
-        return { id, label: customRow?.customCertName || 'Chứng chỉ tự nhập' };
-      }
-      const opt = CERTIFICATE_OPTIONS.find((c) => c.id === id);
-      return { id, label: opt?.label || id };
-    });
-  }, [rows, bonusRows]);
-
-  const [selectedCertFilter, setSelectedCertFilter] = useState<string>(() => {
-    return rows[0]?.certTypeId ?? 'ALL';
-  });
-
   const activeFilter = availableCertOptions.some((opt) => opt.id === selectedCertFilter)
     ? selectedCertFilter
     : selectedCertFilter === 'ALL'
@@ -2555,7 +2584,7 @@ function ForeignLanguageDetails({
               id={`cert-view-select-${criterion.id}`}
               value={activeFilter}
               onChange={(e) => setSelectedCertFilter(e.target.value)}
-              className="h-8 rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-semibold text-[#002b6b] shadow-sm outline-none transition-colors focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+              className="h-8 rounded-md border border-[#c4c6d2] bg-white px-2 text-xs font-semibold text-[#002b6b] shadow-sm transition-colors outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
             >
               {availableCertOptions.map((opt) => (
                 <option key={opt.id} value={opt.id}>
@@ -2579,12 +2608,24 @@ function ForeignLanguageDetails({
             <table className="w-full min-w-[640px] table-fixed text-left text-xs">
               <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] font-semibold text-[#475467]">
                 <tr>
-                  <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[28%]' : 'w-[32%]'}`}>Loại chứng chỉ</th>
-                  <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[20%]' : 'w-[22%]'}`}>Mức đạt</th>
-                  <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[24%]' : 'w-[28%]'}`}>Yêu cầu tối thiểu</th>
-                  <th className={`px-3.5 py-2.5 text-right ${weight !== 1 ? 'w-[14%]' : 'w-[18%]'}`}>Điểm quy đổi</th>
+                  <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[28%]' : 'w-[32%]'}`}>
+                    Loại chứng chỉ
+                  </th>
+                  <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[20%]' : 'w-[22%]'}`}>
+                    Mức đạt
+                  </th>
+                  <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[24%]' : 'w-[28%]'}`}>
+                    Yêu cầu tối thiểu
+                  </th>
+                  <th
+                    className={`px-3.5 py-2.5 text-right ${weight !== 1 ? 'w-[14%]' : 'w-[18%]'}`}
+                  >
+                    Điểm quy đổi
+                  </th>
                   {weight !== 1 && (
-                    <th className="w-[14%] px-3.5 py-2.5 text-right text-[#2563eb]">Sau trọng số</th>
+                    <th className="w-[14%] px-3.5 py-2.5 text-right text-[#2563eb]">
+                      Sau trọng số
+                    </th>
                   )}
                 </tr>
               </thead>
@@ -2638,9 +2679,7 @@ function ForeignLanguageDetails({
               <h5 className="text-xs font-bold text-[#3730a3]">
                 Mốc thưởng thêm khi đạt trình độ cao
               </h5>
-              <p className="text-[11px] text-[#64748b]">
-                Áp dụng mốc thưởng cao nhất phù hợp.
-              </p>
+              <p className="text-[11px] text-[#64748b]">Áp dụng mốc thưởng cao nhất phù hợp.</p>
             </div>
             {activeFilter !== 'ALL' && (
               <span className="rounded bg-[#eeeafe] px-2 py-0.5 text-[10px] font-semibold text-[#4f46e5]">
@@ -2659,12 +2698,24 @@ function ForeignLanguageDetails({
               <table className="w-full min-w-[640px] table-fixed text-left text-xs">
                 <thead className="border-b border-[#e2e8f0] bg-[#f5f3ff] font-semibold text-[#475467]">
                   <tr>
-                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[28%]' : 'w-[32%]'}`}>Loại chứng chỉ</th>
-                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[20%]' : 'w-[22%]'}`}>Mức đạt</th>
-                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[24%]' : 'w-[28%]'}`}>Mốc thưởng</th>
-                    <th className={`px-3.5 py-2.5 text-right ${weight !== 1 ? 'w-[14%]' : 'w-[18%]'}`}>Điểm thưởng</th>
+                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[28%]' : 'w-[32%]'}`}>
+                      Loại chứng chỉ
+                    </th>
+                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[20%]' : 'w-[22%]'}`}>
+                      Mức đạt
+                    </th>
+                    <th className={`px-3.5 py-2.5 ${weight !== 1 ? 'w-[24%]' : 'w-[28%]'}`}>
+                      Mốc thưởng
+                    </th>
+                    <th
+                      className={`px-3.5 py-2.5 text-right ${weight !== 1 ? 'w-[14%]' : 'w-[18%]'}`}
+                    >
+                      Điểm thưởng
+                    </th>
                     {weight !== 1 && (
-                      <th className="w-[14%] px-3.5 py-2.5 text-right text-[#2563eb]">Sau trọng số</th>
+                      <th className="w-[14%] px-3.5 py-2.5 text-right text-[#2563eb]">
+                        Sau trọng số
+                      </th>
                     )}
                   </tr>
                 </thead>
@@ -2673,11 +2724,13 @@ function ForeignLanguageDetails({
                     const certificateName =
                       row.certTypeId === 'CUSTOM'
                         ? row.customCertName || 'Chứng chỉ tự nhập'
-                        : CERTIFICATE_OPTIONS.find((option) => option.id === row.certTypeId)?.label ||
-                          'Chứng chỉ';
+                        : CERTIFICATE_OPTIONS.find((option) => option.id === row.certTypeId)
+                            ?.label || 'Chứng chỉ';
                     return (
                       <tr key={row.id} className="hover:bg-[#f8f7ff]">
-                        <td className="px-3.5 py-2.5 font-bold text-[#3730a3]">{certificateName}</td>
+                        <td className="px-3.5 py-2.5 font-bold text-[#3730a3]">
+                          {certificateName}
+                        </td>
                         <td className="px-3.5 py-2.5">
                           {row.levelBadge ? (
                             <span className="inline-flex rounded border border-[#ddd6fe] bg-[#f5f3ff] px-2 py-0.5 text-[10px] font-semibold text-[#5b21b6]">

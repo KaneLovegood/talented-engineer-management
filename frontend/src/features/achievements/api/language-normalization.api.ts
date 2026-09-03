@@ -97,19 +97,39 @@ export async function getLanguages(): Promise<LanguageItem[]> {
   return res.data;
 }
 
-export async function getLanguageCertificates(query?: { languageId?: string; languageCode?: string }): Promise<LanguageCertificateItem[]> {
+export async function getLanguageCertificates(query?: {
+  languageId?: string;
+  languageCode?: string;
+}): Promise<LanguageCertificateItem[]> {
   const params: Record<string, string> = {};
-  if (query?.languageId) params.languageId = query.languageId;
-  if (query?.languageCode) params.languageCode = query.languageCode;
-  const res = await apiClient.get<LanguageCertificateItem[]>('/language-normalization/certificates', { params });
+  if (query?.languageId) {
+    params.languageId = query.languageId;
+  }
+  if (query?.languageCode) {
+    params.languageCode = query.languageCode;
+  }
+  const res = await apiClient.get<LanguageCertificateItem[]>(
+    '/language-normalization/certificates',
+    { params },
+  );
   return res.data;
 }
 
-export async function getLanguageCertificateSchemes(query?: { certificateId?: string; certificateCode?: string }): Promise<LanguageCertificateSchemeItem[]> {
+export async function getLanguageCertificateSchemes(query?: {
+  certificateId?: string;
+  certificateCode?: string;
+}): Promise<LanguageCertificateSchemeItem[]> {
   const params: Record<string, string> = {};
-  if (query?.certificateId) params.certificateId = query.certificateId;
-  if (query?.certificateCode) params.certificateCode = query.certificateCode;
-  const res = await apiClient.get<LanguageCertificateSchemeItem[]>('/language-normalization/schemes', { params });
+  if (query?.certificateId) {
+    params.certificateId = query.certificateId;
+  }
+  if (query?.certificateCode) {
+    params.certificateCode = query.certificateCode;
+  }
+  const res = await apiClient.get<LanguageCertificateSchemeItem[]>(
+    '/language-normalization/schemes',
+    { params },
+  );
   return res.data;
 }
 
@@ -119,10 +139,19 @@ export async function getLanguageNormalizationRules(
   targetFramework?: string,
 ): Promise<LanguageNormalizationRuleItem[]> {
   const params: Record<string, string> = {};
-  if (schemeId) params.schemeId = schemeId;
-  if (schemeCode) params.schemeCode = schemeCode;
-  if (targetFramework) params.targetFramework = targetFramework;
-  const res = await apiClient.get<LanguageNormalizationRuleItem[]>('/language-normalization/rules', { params });
+  if (schemeId) {
+    params.schemeId = schemeId;
+  }
+  if (schemeCode) {
+    params.schemeCode = schemeCode;
+  }
+  if (targetFramework) {
+    params.targetFramework = targetFramework;
+  }
+  const res = await apiClient.get<LanguageNormalizationRuleItem[]>(
+    '/language-normalization/rules',
+    { params },
+  );
   return res.data;
 }
 
@@ -132,15 +161,25 @@ export async function previewNormalization(data: {
   value: string | number;
   targetFramework?: string;
 }): Promise<PreviewNormalizationResponse> {
-  const res = await apiClient.post<PreviewNormalizationResponse>('/language-normalization/preview', data);
+  const res = await apiClient.post<PreviewNormalizationResponse>(
+    '/language-normalization/preview',
+    data,
+  );
   return res.data;
 }
 
-export async function createLanguage(data: { code: string; name: string; description?: string }): Promise<LanguageItem> {
+export async function createLanguage(data: {
+  code: string;
+  name: string;
+  description?: string;
+}): Promise<LanguageItem> {
   return (await apiClient.post<LanguageItem>('/language-normalization/languages', data)).data;
 }
 
-export async function updateLanguage(id: string, data: Partial<LanguageItem>): Promise<LanguageItem> {
+export async function updateLanguage(
+  id: string,
+  data: Partial<LanguageItem>,
+): Promise<LanguageItem> {
   return (await apiClient.put<LanguageItem>(`/language-normalization/languages/${id}`, data)).data;
 }
 
@@ -156,23 +195,42 @@ export async function createCertificate(data: {
   issuer?: string;
   description?: string;
 }): Promise<LanguageCertificateItem> {
-  return (await apiClient.post<LanguageCertificateItem>('/language-normalization/certificates', data)).data;
+  return (
+    await apiClient.post<LanguageCertificateItem>('/language-normalization/certificates', data)
+  ).data;
 }
 
-export async function updateCertificate(id: string, data: Partial<LanguageCertificateItem>): Promise<LanguageCertificateItem> {
-  return (await apiClient.put<LanguageCertificateItem>(`/language-normalization/certificates/${id}`, data)).data;
+export async function updateCertificate(
+  id: string,
+  data: Partial<LanguageCertificateItem>,
+): Promise<LanguageCertificateItem> {
+  return (
+    await apiClient.put<LanguageCertificateItem>(`/language-normalization/certificates/${id}`, data)
+  ).data;
 }
 
 export async function deleteCertificate(id: string): Promise<void> {
   await apiClient.delete(`/language-normalization/certificates/${id}`);
 }
 
-export async function createScheme(data: Partial<LanguageCertificateSchemeItem>): Promise<LanguageCertificateSchemeItem> {
-  return (await apiClient.post<LanguageCertificateSchemeItem>('/language-normalization/schemes', data)).data;
+export async function createScheme(
+  data: Partial<LanguageCertificateSchemeItem>,
+): Promise<LanguageCertificateSchemeItem> {
+  return (
+    await apiClient.post<LanguageCertificateSchemeItem>('/language-normalization/schemes', data)
+  ).data;
 }
 
-export async function updateScheme(id: string, data: Partial<LanguageCertificateSchemeItem>): Promise<LanguageCertificateSchemeItem> {
-  return (await apiClient.put<LanguageCertificateSchemeItem>(`/language-normalization/schemes/${id}`, data)).data;
+export async function updateScheme(
+  id: string,
+  data: Partial<LanguageCertificateSchemeItem>,
+): Promise<LanguageCertificateSchemeItem> {
+  return (
+    await apiClient.put<LanguageCertificateSchemeItem>(
+      `/language-normalization/schemes/${id}`,
+      data,
+    )
+  ).data;
 }
 
 export async function deleteScheme(id: string): Promise<void> {
@@ -186,5 +244,7 @@ export async function saveNormalizationRuleSet(data: {
   rules: MappingIntervalRuleItem[];
   publishNewVersion?: boolean;
 }): Promise<LanguageNormalizationRuleItem> {
-  return (await apiClient.post<LanguageNormalizationRuleItem>('/language-normalization/rules', data)).data;
+  return (
+    await apiClient.post<LanguageNormalizationRuleItem>('/language-normalization/rules', data)
+  ).data;
 }

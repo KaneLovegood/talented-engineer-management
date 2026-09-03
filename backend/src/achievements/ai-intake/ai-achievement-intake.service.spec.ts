@@ -4,8 +4,8 @@ import type { AuthUser } from '../../auth/auth.types';
 import type { StudentAchievementResponse } from '../achievement.types';
 import type { CreateAchievementDto } from '../dto/create-achievement.dto';
 import {
-  AiAchievementIntakeService,
   type AchievementIntakeGateway,
+  AiAchievementIntakeService,
   type ExtractionDispatchGateway,
 } from './ai-achievement-intake.service';
 import type {
@@ -123,7 +123,9 @@ class FakeStore implements AiIntakeStore {
 
   async markConfirmed(_ownerId: string, jobId: string, achievementId: string): Promise<void> {
     const found = this.currentBatch?.jobs.find((item) => item.id === jobId);
-    if (found) found.confirmedAchievementId = achievementId;
+    if (found) {
+      found.confirmedAchievementId = achievementId;
+    }
   }
 
   async retry(_ownerId: string, jobId: string): Promise<boolean> {
@@ -161,7 +163,9 @@ class FakeAchievements implements AchievementIntakeGateway {
 
   async getMineById(_user: AuthUser, id: string) {
     const found = this.existing.get(id);
-    if (!found) throw new NotFoundException();
+    if (!found) {
+      throw new NotFoundException();
+    }
     return found;
   }
 }

@@ -1,13 +1,7 @@
 export const RBAC_SCOPES = ['ALL', 'FACULTY', 'MAJOR', 'OWN'] as const;
 export type RbacScope = (typeof RBAC_SCOPES)[number];
 
-export const RBAC_ACTIONS = [
-  'READ',
-  'CREATE',
-  'UPDATE',
-  'DELETE',
-  'APPROVE',
-] as const;
+export const RBAC_ACTIONS = ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE'] as const;
 export type RbacAction = (typeof RBAC_ACTIONS)[number];
 
 export const RBAC_RESOURCES = [

@@ -6,8 +6,8 @@ import {
   getAdmissionCycle,
   getAdmissionCycles,
   getApplicationFormPrefill,
-  getMyApplication,
   getMyAchievements,
+  getMyApplication,
   getMyApplications,
 } from '@/features/achievements/api/achievements.api';
 
@@ -82,4 +82,3 @@ export const applicationFormPrefillQueryOptions = (cycleId: string, enabled = tr
     queryKey: achievementQueryKeys.formPrefill(cycleId),
     staleTime: 5 * 60_000,
   });
-

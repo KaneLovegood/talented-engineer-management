@@ -12,12 +12,12 @@ import { type AuthUser } from '../auth/auth.types';
 import { SYSTEM_PERMISSIONS } from '../auth/rbac.types';
 import { AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { PermissionDocument, PermissionEntity } from '../auth/schemas/permission.schema';
+import { RoleDocument, RoleEntity } from '../auth/schemas/role.schema';
 import {
+  resolveEffectiveScopes,
   RolePermissionDocument,
   RolePermissionEntity,
-  resolveEffectiveScopes,
 } from '../auth/schemas/role-permission.schema';
-import { RoleDocument, RoleEntity } from '../auth/schemas/role.schema';
 import { CloneRoleDto } from './dto/clone-role.dto';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
@@ -45,7 +45,7 @@ export class RolesService implements OnModuleInit {
     private readonly rolePermissionModel: Model<RolePermissionDocument>,
     @InjectModel(AuthUserEntity.name)
     private readonly userModel: Model<AuthUserDocument>,
-  ) { }
+  ) {}
 
   async onModuleInit(): Promise<void> {
     await this.permissionModel.bulkWrite(
@@ -67,7 +67,11 @@ export class RolesService implements OnModuleInit {
     );
 
     // Auto-grant coordinator permissions to default managerial roles if not already present
-    const managerialRoles = ['MAJOR_HEAD', 'FACULTY_ADMINISTRATOR', 'FACULTY_LEADERSHIP_REPRESENTATIVE'];
+    const managerialRoles = [
+      'MAJOR_HEAD',
+      'FACULTY_ADMINISTRATOR',
+      'FACULTY_LEADERSHIP_REPRESENTATIVE',
+    ];
     const coordinatorPermissions = [
       { code: 'COORDINATOR_READ', scope: 'FACULTY' as const },
       { code: 'COORDINATOR_CREATE', scope: 'FACULTY' as const },
@@ -79,7 +83,10 @@ export class RolesService implements OnModuleInit {
       const existingRole = await this.roleModel.findOne({ code: roleCode });
       if (existingRole) {
         for (const perm of coordinatorPermissions) {
-          if (roleCode === 'FACULTY_LEADERSHIP_REPRESENTATIVE' && perm.code !== 'COORDINATOR_READ') {
+          if (
+            roleCode === 'FACULTY_LEADERSHIP_REPRESENTATIVE' &&
+            perm.code !== 'COORDINATOR_READ'
+          ) {
             continue;
           }
           await this.rolePermissionModel.updateOne(
@@ -117,7 +124,9 @@ export class RolesService implements OnModuleInit {
         }
 
         roles = roles.filter((r) => {
-          if (!r.isSystem) return true; // custom roles are manageable by permitted roles
+          if (!r.isSystem) {
+            return true;
+          } // custom roles are manageable by permitted roles
           const level = ROLE_LEVEL_HIERARCHY[r.code] ?? 'ALL';
           return allowedLevels.has(level);
         });
@@ -132,14 +141,14 @@ export class RolesService implements OnModuleInit {
       { $group: { _id: '$role', count: { $sum: 1 } } },
     ]);
 
-    const countMap = new Map<string, number>(
-      userCounts.map((item) => [item._id, item.count]),
-    );
+    const countMap = new Map<string, number>(userCounts.map((item) => [item._id, item.count]));
 
     // Get permission count per role
-    const rolePermissions = await this.rolePermissionModel.find({
-      roleCode: { $in: roleCodes },
-    }).lean();
+    const rolePermissions = await this.rolePermissionModel
+      .find({
+        roleCode: { $in: roleCodes },
+      })
+      .lean();
 
     const permMap = new Map<string, number>();
     for (const rp of rolePermissions) {
@@ -186,9 +195,7 @@ export class RolesService implements OnModuleInit {
       }
     }
 
-    const permissions = await this.rolePermissionModel
-      .find({ roleCode: role.code })
-      .lean();
+    const permissions = await this.rolePermissionModel.find({ roleCode: role.code }).lean();
 
     const userCount = await this.userModel.countDocuments({ role: role.code as any });
 
@@ -257,7 +264,11 @@ export class RolesService implements OnModuleInit {
 
   async updateRole(code: string, dto: UpdateRoleDto, user?: AuthUser) {
     const targetCode = code.toUpperCase();
-    if (user && user.roleCodes.includes(targetCode as any) && !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+    if (
+      user &&
+      user.roleCodes.includes(targetCode as any) &&
+      !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
+    ) {
       throw new ForbiddenException('Bạn không thể chỉnh sửa thông tin vai trò của chính mình.');
     }
 
@@ -266,9 +277,15 @@ export class RolesService implements OnModuleInit {
       throw new NotFoundException(`Không tìm thấy vai trò với mã: ${code}`);
     }
 
-    if (dto.name !== undefined) role.name = dto.name.trim();
-    if (dto.description !== undefined) role.description = dto.description.trim();
-    if (dto.status !== undefined) role.status = dto.status;
+    if (dto.name !== undefined) {
+      role.name = dto.name.trim();
+    }
+    if (dto.description !== undefined) {
+      role.description = dto.description.trim();
+    }
+    if (dto.status !== undefined) {
+      role.status = dto.status;
+    }
 
     await role.save();
     return this.getRoleByCode(code, user);
@@ -335,13 +352,13 @@ export class RolesService implements OnModuleInit {
     return permissions;
   }
 
-  async updateRolePermissions(
-    code: string,
-    dto: UpdateRolePermissionsDto,
-    user?: AuthUser,
-  ) {
+  async updateRolePermissions(code: string, dto: UpdateRolePermissionsDto, user?: AuthUser) {
     const targetCode = code.toUpperCase();
-    if (user && user.roleCodes.includes(targetCode as any) && !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+    if (
+      user &&
+      user.roleCodes.includes(targetCode as any) &&
+      !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
+    ) {
       throw new ForbiddenException('Bạn không thể chỉnh sửa ma trận quyền của chính vai trò mình.');
     }
 
@@ -383,9 +400,7 @@ export class RolesService implements OnModuleInit {
     }
 
     const role = await this.roleModel.findOne({ code: user.role }).lean();
-    const permissions = await this.rolePermissionModel
-      .find({ roleCode: user.role })
-      .lean();
+    const permissions = await this.rolePermissionModel.find({ roleCode: user.role }).lean();
 
     const allPerms = await this.permissionModel.find().lean();
     const permDetailMap = new Map(allPerms.map((p) => [p.code, p]));

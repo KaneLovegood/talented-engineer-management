@@ -1,11 +1,13 @@
 import { config } from 'dotenv';
-config({ path: '.env.local' });
-
 import { MongoClient } from 'mongodb';
+
+config({ path: '.env.local' });
 
 async function fix(): Promise<void> {
   const mongoUri = process.env.MONGODB_URI;
-  if (!mongoUri) throw new Error('MONGODB_URI is required.');
+  if (!mongoUri) {
+    throw new Error('MONGODB_URI is required.');
+  }
 
   const client = new MongoClient(mongoUri);
   try {
@@ -33,14 +35,19 @@ async function fix(): Promise<void> {
       { achievementTypeId: oldId },
       { $set: { achievementTypeId: newId, updatedAt: new Date() } },
     );
-    console.log(`[OK] Reassigned ${achResult.modifiedCount} student_achievements: GPA (${oldId}) → ACADEMIC_TRANSCRIPT (${newId})`);
+    console.log(
+      `[OK] Reassigned ${achResult.modifiedCount} student_achievements: GPA (${oldId}) → ACADEMIC_TRANSCRIPT (${newId})`,
+    );
 
     // Delete the GPA type
     const delResult = await types.deleteOne({ _id: gpaType._id });
     console.log(`[OK] Deleted orphan type "GPA" (deleted: ${delResult.deletedCount})`);
 
     // Final summary
-    const allTypes = await types.find({}, { projection: { code: 1, name: 1 } }).sort({ code: 1 }).toArray();
+    const allTypes = await types
+      .find({}, { projection: { code: 1, name: 1 } })
+      .sort({ code: 1 })
+      .toArray();
     console.log('\n--- Final achievement types ---');
     allTypes.forEach((t) => console.log(`  ${t.code}: ${t.name}`));
     console.log('--- Done ---');
