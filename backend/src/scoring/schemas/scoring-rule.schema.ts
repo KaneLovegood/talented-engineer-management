@@ -12,10 +12,10 @@ export class ScoringRuleEntity {
   @Prop({ index: true, ref: 'EvaluationCriterionEntity', required: true, type: String })
   evaluationCriterionId!: string;
 
-  @Prop({ enum: [...RULE_TYPES], required: true })
+  @Prop({ enum: [...RULE_TYPES], required: true, type: String })
   ruleType!: RuleType;
 
-  @Prop({ index: true, required: true, trim: true, uppercase: true })
+  @Prop({ index: true, required: true, trim: true, uppercase: true, type: String })
   metricCode!: string;
 
   @Prop({ default: null, type: SchemaTypes.Decimal128 })
