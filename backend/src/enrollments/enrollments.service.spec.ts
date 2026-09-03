@@ -191,6 +191,41 @@ describe('EnrollmentsService', () => {
     ]);
   });
 
+  it('assigns to the least populated class when studentsPerClass is null', async () => {
+    const repository = {
+      enrollments: [] as any[],
+      async createAdmission(input: any) {
+        const enrollment = { ...input, status: 'ACTIVE', currentKstnYear: 1 };
+        this.enrollments.push(enrollment);
+        return enrollment;
+      },
+      async findActiveEnrollment() {
+        return null;
+      },
+      async findAdmissionClass() {
+        return {
+          classes: [
+            { classId: 'class-b', memberCount: 2 },
+            { classId: 'class-a', memberCount: 0 },
+          ],
+          studentsPerClass: null,
+        };
+      },
+    };
+    const service = new EnrollmentsService(repository as never);
+    await service.applyPublishedOutcome({
+      cycleId: 'cycle-1',
+      decidedByUserId: 'user-1',
+      effectiveAt: new Date(),
+      programId: 'program-1',
+      programVersionId: 'version-1',
+      result: 'ADMITTED',
+      studentId: 'student-1',
+      type: 'ADMISSION',
+    });
+    expect(repository.enrollments[0].classId).toBe('class-a');
+  });
+
   it('rejects an admission when every configured class is full', async () => {
     const repository = new ClassCapacityRepository(['class-a'], 1);
     const service = new EnrollmentsService(repository as never);

@@ -47,7 +47,14 @@ export class EnrollmentsService {
       if (existing) return existing;
 
       const assignment = await this.repository.findAdmissionClass(input.programId, session);
-      if (assignment.studentsPerClass === null) return this.repository.createAdmission(input, session);
+      if (assignment.classes.length === 0) {
+        return this.repository.createAdmission(input, session);
+      }
+
+      if (assignment.studentsPerClass === null) {
+        const sortedClasses = [...assignment.classes].sort((a, b) => a.memberCount - b.memberCount);
+        return this.repository.createAdmission({ ...input, classId: sortedClasses[0].classId }, session);
+      }
 
       const programClass = assignment.classes.find(
         (item) => item.memberCount < assignment.studentsPerClass!,

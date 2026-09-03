@@ -2,6 +2,8 @@ import type { AuthUser } from '../auth/auth.types';
 import { ReviewerApplicationsController } from './reviewer-applications.controller';
 import type { AchievementsService } from './achievements.service';
 
+jest.mock('./achievements.service', () => ({ AchievementsService: class AchievementsService {} }));
+
 describe('ReviewerApplicationsController', () => {
   let controller: ReviewerApplicationsController;
   let service: jest.Mocked<AchievementsService>;
@@ -67,6 +69,7 @@ describe('ReviewerApplicationsController', () => {
     const res = await controller.updateStatus(user, 'app-1', { status: 'APPROVED' });
     expect(res).toEqual(mockApp);
     expect(service.updateApplicationStatus).toHaveBeenCalledWith(user, 'app-1', {
+      result: 'ADMITTED',
       status: 'APPROVED',
     });
   });

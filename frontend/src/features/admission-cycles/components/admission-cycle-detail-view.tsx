@@ -362,6 +362,36 @@ export function AdmissionCycleDetailView() {
                   </Button>
                 )}
 
+                {hasUpdatePermission && cycle.status === 'CLOSED' && (
+                  <Button
+                    type="button"
+                    onClick={() => setStatusTarget('UNDER_REVIEW')}
+                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                  >
+                    <FileCheck className="mr-1.5 size-4" /> Bắt đầu xét duyệt
+                  </Button>
+                )}
+
+                {hasUpdatePermission && cycle.status === 'UNDER_REVIEW' && (
+                  <Button
+                    type="button"
+                    onClick={() => setStatusTarget('RESULT_READY')}
+                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                  >
+                    <CheckCircle2 className="mr-1.5 size-4" /> Chốt kết quả
+                  </Button>
+                )}
+
+                {hasUpdatePermission && cycle.status === 'RESULT_READY' && (
+                  <Button
+                    type="button"
+                    onClick={() => setStatusTarget('PUBLISHED')}
+                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                  >
+                    <CheckCircle2 className="mr-1.5 size-4" /> Công bố kết quả
+                  </Button>
+                )}
+
                 {canDeleteCycle && ['DRAFT', 'CLOSED', 'CANCELLED'].includes(cycle.status) && (
                   <Button
                     type="button"
@@ -646,7 +676,13 @@ export function AdmissionCycleDetailView() {
               ? 'Mở nhận hồ sơ xét tuyển?'
               : statusTarget === 'CLOSED'
                 ? 'Đóng nhận hồ sơ xét tuyển?'
-                : statusTarget === 'SCHEDULED'
+                : statusTarget === 'UNDER_REVIEW'
+                  ? 'Bắt đầu xét duyệt hồ sơ?'
+                  : statusTarget === 'RESULT_READY'
+                    ? 'Chốt kết quả xét tuyển?'
+                    : statusTarget === 'PUBLISHED'
+                      ? 'Công bố kết quả xét tuyển?'
+                      : statusTarget === 'SCHEDULED'
                   ? 'Lên lịch mở đợt xét tuyển?'
                   : 'Hủy đợt xét tuyển này?'
           }
@@ -655,7 +691,13 @@ export function AdmissionCycleDetailView() {
               ? 'Khi mở đợt, sinh viên đủ điều kiện sẽ có thể đăng ký và nộp hồ sơ xét tuyển.'
               : statusTarget === 'CLOSED'
                 ? 'Khi đóng đợt, sinh viên sẽ không thể nộp thêm hồ sơ hoặc chỉnh sửa hồ sơ nữa.'
-                : statusTarget === 'CANCELLED'
+              : statusTarget === 'UNDER_REVIEW'
+                ? 'Hồ sơ đã duyệt có thể được chốt kết quả trúng tuyển.'
+                : statusTarget === 'RESULT_READY'
+                  ? 'Sau khi chốt, bạn có thể công bố kết quả chính thức.'
+                  : statusTarget === 'PUBLISHED'
+                    ? 'Sinh viên trúng tuyển sẽ được ghi nhận vào lớp KSTN còn chỗ.'
+                    : statusTarget === 'CANCELLED'
                   ? 'Đợt xét tuyển sẽ bị hủy bỏ và không thể mở lại.'
                   : 'Đợt xét tuyển sẽ chuyển sang trạng thái đã lên lịch.'
           }

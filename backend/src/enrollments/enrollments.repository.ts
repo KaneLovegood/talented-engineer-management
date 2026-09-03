@@ -54,7 +54,6 @@ export class EnrollmentsRepository {
     const programQuery = this.programModel.findById(programId).select('studentsPerClass');
     if (session) programQuery.session(session);
     const program = await programQuery.lean().exec();
-    if (!program?.studentsPerClass) return { classes: [], studentsPerClass: null };
 
     const classesQuery = this.programClassModel.find({ programId }).sort({ code: 1 }).select('_id');
     if (session) classesQuery.session(session);
@@ -65,7 +64,7 @@ export class EnrollmentsRepository {
       if (session) countQuery.session(session);
       members.push({ classId: programClass._id, memberCount: await countQuery.exec() });
     }
-    return { classes: members, studentsPerClass: program.studentsPerClass };
+    return { classes: members, studentsPerClass: program?.studentsPerClass ?? null };
   }
 
   findActiveEnrollment(studentId: string, programId: string, session?: ClientSession) {
