@@ -88,7 +88,7 @@ describe('ProgramsRepository deletion', () => {
         expect.objectContaining({ action: 'DELETE', entityId: cycleId, entityType: 'PROGRAM_CYCLE' }),
         expect.objectContaining({ action: 'DELETE_PROGRAM', entityId: programId, entityType: 'PROGRAM' }),
       ]),
-      { session },
+      { ordered: true, session },
     );
     expect(session.endSession).toHaveBeenCalled();
   });
@@ -215,7 +215,7 @@ describe('ProgramsRepository createProgram', () => {
         { code: 'DHKTPM18AKSTN', name: 'Lớp DHKTPM18AKSTN', programId: 'program-1' },
         { code: 'DHKTPM18BKSTN', name: 'Lớp DHKTPM18BKSTN', programId: 'program-1' },
       ],
-      { session },
+      { ordered: true, session },
     );
     expect(auditModel.create).toHaveBeenCalledWith(
       [

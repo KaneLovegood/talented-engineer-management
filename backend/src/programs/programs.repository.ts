@@ -180,7 +180,7 @@ export class ProgramsRepository {
               reason: adminReason?.trim() || null,
             },
           ],
-          { session },
+          { ordered: true, session },
         );
       });
     } finally {
@@ -370,7 +370,7 @@ export class ProgramsRepository {
             ...programClass,
             programId: program._id,
           })),
-          { session },
+          { ordered: true, session },
         );
         await this.auditModel.create(
           [
