@@ -1,0 +1,8 @@
+{
+  "backend/**/*.{ts,js,json}": [
+    "pnpm --dir backend exec prettier --write"
+  ],
+  "frontend/**/*.{ts,tsx,js,jsx,json}": [
+    "pnpm --dir frontend exec prettier --write"
+  ]
+}
