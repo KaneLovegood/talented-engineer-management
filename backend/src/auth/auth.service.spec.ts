@@ -22,7 +22,7 @@ const databaseUser: AuthUserRecord = {
   majorCodes: [],
   name: 'Student',
   passwordHash: 'password-hash',
-  programCodes: [],
+  programIds: [],
   role: 'STUDENT',
   status: 'ACTIVE',
 };

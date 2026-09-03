@@ -13,14 +13,21 @@ export class AchievementTypeEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
 
-  @Prop({ required: true, trim: true, unique: true, uppercase: true })
+  @Prop({ required: true, trim: true, unique: true, uppercase: true, type: String })
   code!: string;
 
-  @Prop({ required: true, trim: true })
+  @Prop({ required: true, trim: true, type: String })
   name!: string;
 
-  @Prop({ default: '', trim: true })
+  @Prop({ default: '', trim: true, type: String })
   description!: string;
+
+  @Prop({
+    default: 'STANDARD',
+    enum: ['STANDARD', 'LANGUAGE_CERTIFICATE', 'PORTFOLIO', 'COMPETITION'],
+    type: String,
+  })
+  configurationType!: string;
 
   @Prop({ default: [], type: [String] })
   classificationAliases!: string[];
@@ -31,7 +38,7 @@ export class AchievementTypeEntity {
   @Prop({ default: [], type: [Object] })
   schemas!: Array<{ version: number; fields: AchievementAttributeField[] }>;
 
-  @Prop({ default: 1, min: 1, required: true })
+  @Prop({ default: 1, min: 1, type: Number })
   currentSchemaVersion!: number;
 
   createdAt!: Date;

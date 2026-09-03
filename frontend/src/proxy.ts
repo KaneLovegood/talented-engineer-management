@@ -68,7 +68,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
-  if (nextUrl.pathname === '/' && role) {
+  if ((nextUrl.pathname === '/' || nextUrl.pathname === '/login') && role) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
@@ -76,5 +76,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/', '/dashboard/:path*'],
+  matcher: ['/', '/login', '/dashboard/:path*'],
 };

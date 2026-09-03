@@ -8,6 +8,7 @@ import {
 
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import type { CreateProgramDto } from './dto/create-program.dto';
+import { parseEntryCohortCode } from './program-cohort';
 import { type ProgramScopeFilter, ProgramsRepository } from './programs.repository';
 import type { ProgramStatus } from './schemas/program.schema';
 
@@ -69,9 +70,10 @@ export class ProgramsService {
         : undefined;
       return {
         code: program.code,
-        cohortYear: version?.cohortYear ?? null,
         createdAt: program.createdAt.toISOString(),
         description: program.description,
+        entryCohortCode: program.entryCohortCode,
+        entryYear: program.entryYear,
         facultyCode: program.facultyCode,
         facultyName: facultyNames.get(program.facultyCode) ?? program.facultyCode,
         id: program._id.toString(),
@@ -90,9 +92,6 @@ export class ProgramsService {
     const role = isSystemAdministrator
       ? 'SYSTEM_ADMINISTRATOR'
       : (user.roleCodes[0] ?? 'MAJOR_HEAD');
-    if (isSystemAdministrator && !dto.adminReason?.trim()) {
-      throw new BadRequestException('Quản trị viên hệ thống phải nhập lý do khi tạo chương trình.');
-    }
 
     const effectiveFacultyCodes =
       !isSystemAdministrator && (!user.facultyCodes || user.facultyCodes.length === 0)
@@ -127,14 +126,23 @@ export class ProgramsService {
       );
     }
 
+    let cohortIdentity: ReturnType<typeof parseEntryCohortCode>;
+    try {
+      cohortIdentity = parseEntryCohortCode(dto.entryCohortCode);
+    } catch {
+      throw new BadRequestException('Khóa tuyển sinh không hợp lệ.');
+    }
+    const { entryCohortCode, entryYear } = cohortIdentity;
+
     try {
       const { program, version } = await this.programsRepository.createProgram({
         actorRole: role,
         actorUserId: user.id,
         adminReason: dto.adminReason,
-        cohortYear: dto.cohortYear,
         code: dto.code,
         description: dto.description?.trim() ?? '',
+        entryCohortCode,
+        entryYear,
         facultyCode: major.facultyCode,
         majorCode: major.code,
         name: dto.name,
@@ -143,11 +151,12 @@ export class ProgramsService {
       });
       return {
         code: program.code,
+        entryCohortCode: program.entryCohortCode,
+        entryYear: program.entryYear,
         id: program._id.toString(),
         name: program.name,
         status: program.status,
         version: {
-          cohortYear: version.cohortYear,
           id: version._id.toString(),
           scoringRuleSetVersionIds: version.scoringRuleSetVersionIds,
           totalKstnYears: version.totalKstnYears,
@@ -157,6 +166,12 @@ export class ProgramsService {
       };
     } catch (error) {
       if (this.isDuplicateKeyError(error)) {
+        const keyPattern = (error as { keyPattern?: Record<string, unknown> }).keyPattern;
+        if (keyPattern?.majorCode === 1 && keyPattern.entryCohortCode === 1) {
+          throw new ConflictException(
+            'Chương trình của ngành và khóa tuyển sinh này đã tồn tại.',
+          );
+        }
         throw new ConflictException('Mã chương trình đã tồn tại.');
       }
       throw error;
@@ -174,7 +189,7 @@ export class ProgramsService {
       user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
     const isCoordinator =
       user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
-      user.programCodes.includes(program.code);
+      user.programIds.includes(program._id);
 
     if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
       throw new ForbiddenException('Bạn không có quyền thay đổi trạng thái chương trình này.');
@@ -203,7 +218,13 @@ export class ProgramsService {
       throw new ForbiddenException('Bạn không có quyền xóa chương trình này.');
     }
 
-    const hasApps = await this.programsRepository.hasApplications(program._id, program.code);
+    const [hasApps, hasCycles] = await Promise.all([
+      this.programsRepository.hasApplications(program._id),
+      this.programsRepository.hasCycles(program._id),
+    ]);
+    if (hasCycles) {
+      throw new BadRequestException('Không thể xóa chương trình đã có đợt xét tuyển.');
+    }
     if (hasApps) {
       throw new BadRequestException(
         'Không thể xóa chương trình đã có hồ sơ sinh viên ứng tuyển.',
@@ -214,7 +235,7 @@ export class ProgramsService {
     return { message: 'Đã xóa chương trình thành công.' };
   }
 
-  private buildScopeFilter(user: AuthUser): ProgramScopeFilter {
+  buildScopeFilter(user: AuthUser): ProgramScopeFilter {
     const roles = user.roleCodes;
     if (roles.some((role) => GLOBAL_READ_ROLES.has(role))) return {};
     if (
@@ -228,7 +249,7 @@ export class ProgramsService {
       return { majorCode: { $in: user.majorCodes.length ? user.majorCodes : ['__NONE__'] } };
     }
     if (roles.includes('KSTN_PROGRAM_COORDINATOR')) {
-      return { code: { $in: user.programCodes.length ? user.programCodes : ['__NONE__'] } };
+      return { _id: { $in: user.programIds.length ? user.programIds : ['__NONE__'] } };
     }
     return { status: 'ACTIVE' };
   }

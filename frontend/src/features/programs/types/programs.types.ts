@@ -62,9 +62,10 @@ export interface ProgramCreationOptions {
 
 export interface ProgramSummary {
   code: string;
-  cohortYear: number | null;
   createdAt: string;
   description: string;
+  entryCohortCode: string;
+  entryYear: number;
   facultyCode: string;
   facultyName: string;
   id: string;
@@ -79,8 +80,8 @@ export interface ProgramSummary {
 export interface CreateProgramInput {
   adminReason?: string;
   code: string;
-  cohortYear: number;
   description: string;
+  entryCohortCode: string;
   majorCode: string;
   name: string;
   scoringRuleSetVersionIds: string[];
@@ -89,11 +90,12 @@ export interface CreateProgramInput {
 
 export interface CreatedProgram {
   code: string;
+  entryCohortCode: string;
+  entryYear: number;
   id: string;
   name: string;
   status: ProgramStatus;
   version: {
-    cohortYear: number;
     id: string;
     scoringRuleSetVersionIds: string[];
     totalKstnYears: number;

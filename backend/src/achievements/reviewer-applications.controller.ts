@@ -1,0 +1,54 @@
+import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+
+import type { AuthUser } from '../auth/auth.types';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { AchievementsService } from './achievements.service';
+
+@ApiTags('Reviewer Applications')
+@ApiBearerAuth('bearer-auth')
+@Controller('reviewer/applications')
+@Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+export class ReviewerApplicationsController {
+  constructor(private readonly achievementsService: AchievementsService) {}
+
+  @Get()
+  @RequirePermission('APPLICATION_READ')
+  list(
+    @CurrentUser() user: AuthUser,
+    @Query('cycleId') cycleId?: string,
+    @Query('status') status?: string,
+    @Query('programId') programId?: string,
+  ): Promise<any[]> {
+    return this.achievementsService.listApplicationsForReviewer(user, { cycleId, status, programId });
+  }
+
+  @Get(':id')
+  @RequirePermission('APPLICATION_READ')
+  getById(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<any> {
+    return this.achievementsService.getApplicationDetails(user, id);
+  }
+
+  @Put(':id/achievements/:achievementId/review')
+  @RequirePermission('APPLICATION_APPROVE')
+  reviewAchievement(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Param('achievementId') achievementId: string,
+    @Body() dto: { status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT'; comment?: string },
+  ): Promise<any> {
+    return this.achievementsService.updateAchievementReviewStatus(user, id, achievementId, dto);
+  }
+
+  @Put(':id/status')
+  @RequirePermission('APPLICATION_APPROVE')
+  updateStatus(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: { status: string; result?: string; score?: number; scoreBreakdown?: any[] },
+  ): Promise<any> {
+    return this.achievementsService.updateApplicationStatus(user, id, dto);
+  }
+}

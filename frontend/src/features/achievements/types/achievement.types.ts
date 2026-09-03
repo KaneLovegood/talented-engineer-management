@@ -3,6 +3,15 @@ export type AchievementSourceFlow = 'MANUAL' | 'AI_ASSISTED';
 
 export type AttributeFieldType = 'text' | 'number' | 'date' | 'select' | 'textarea';
 
+export interface AttributeFieldValidation {
+  min?: number;
+  max?: number;
+  step?: number;
+  integer?: boolean;
+  minLength?: number;
+  maxLength?: number;
+}
+
 export interface AchievementAttributeField {
   key: string;
   label: string;
@@ -10,14 +19,24 @@ export interface AchievementAttributeField {
   required?: boolean;
   options?: string[];
   placeholder?: string;
+  validation?: AttributeFieldValidation;
 }
+
+export type AchievementConfigurationType =
+  | 'STANDARD'
+  | 'LANGUAGE_CERTIFICATE'
+  | 'PORTFOLIO'
+  | 'COMPETITION';
 
 export interface AchievementType {
   id: string;
   code: string;
   name: string;
   description: string;
+  configurationType?: AchievementConfigurationType;
   attributesSchema: AchievementAttributeField[];
+  schemas?: Array<{ version: number; fields: AchievementAttributeField[] }>;
+  currentSchemaVersion?: number;
 }
 
 export interface AchievementEvidence {
@@ -48,6 +67,7 @@ export interface StudentAchievement {
   textValue: string | null;
   level: string | null;
   attributes: Record<string, unknown>;
+  attributesSchemaVersion?: number;
   status: AchievementStatus;
   sourceFlow: AchievementSourceFlow;
   aiJobId: string | null;
@@ -71,7 +91,14 @@ export interface ActiveCycleCriterion {
 export interface ActiveCycle {
   id: string;
   name: string;
-  type: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+  type: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | 'SUPPLEMENTARY_RECRUITMENT';
+  programId: string;
+  programName?: string;
+  programCode?: string;
+  facultyName?: string;
+  academicYear?: string;
+  roundNumber: number;
+  allowPaperSubmission: boolean;
   applicationStartAt: string;
   applicationEndAt: string;
   isExpired: boolean;
@@ -87,10 +114,44 @@ export interface ActiveCycle {
 export interface StudentApplication {
   id: string | null;
   cycleId: string;
+  cycleName?: string;
+  academicYear?: string | null;
+  programId?: string;
+  programName?: string;
+  programCode?: string;
+  facultyName?: string;
+  totalScore?: number;
+  scoreBreakdown?: Array<Record<string, unknown>>;
   status: string;
+  result?: string | null;
   submittedAt: string | null;
   updatedAt: string | null;
   selections: Array<{ criterionCode: string; achievementIds: string[] }>;
+  applicationForm: Record<string, unknown> | null;
+  submissionMethod: 'ONLINE' | 'PAPER';
+  paperReceivedAt: string | null;
+}
+
+export interface ApplicationFormFieldPrefill<T = string | null> {
+  value: T;
+  source: 'USER' | 'ACHIEVEMENT' | 'PROGRAM' | null;
+}
+
+export interface ApplicationFormPrefillResponse {
+  academicAchievements: ApplicationFormFieldPrefill;
+  academicResult: ApplicationFormFieldPrefill;
+  className: ApplicationFormFieldPrefill;
+  cohortCode: ApplicationFormFieldPrefill;
+  conductResult: ApplicationFormFieldPrefill;
+  dateOfBirth: ApplicationFormFieldPrefill;
+  facultyName: ApplicationFormFieldPrefill;
+  fullName: ApplicationFormFieldPrefill;
+  languageCertificate: ApplicationFormFieldPrefill;
+  majorName: ApplicationFormFieldPrefill;
+  phone: ApplicationFormFieldPrefill;
+  placeOfBirth: ApplicationFormFieldPrefill;
+  specialization: ApplicationFormFieldPrefill;
+  studentCode: ApplicationFormFieldPrefill;
 }
 
 export interface AchievementInput {

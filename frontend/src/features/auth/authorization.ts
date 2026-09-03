@@ -7,53 +7,93 @@ export interface PagePermission {
   roles?: readonly RoleCode[];
 }
 
+export const STAFF_ROLES: readonly RoleCode[] = [
+  'SYSTEM_ADMINISTRATOR',
+  'MAJOR_HEAD',
+  'FACULTY_ADMINISTRATOR',
+  'KSTN_PROGRAM_COORDINATOR',
+  'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+  'SCHOOL_LEADERSHIP',
+  'FACULTY_LEADERSHIP_REPRESENTATIVE',
+] as const;
+
 // Keep the most specific paths first. This table protects page navigation only;
 // NestJS guards and service-level scope checks remain authoritative for data.
 export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   {
     path: '/dashboard/users',
     requiredPermission: 'USER_READ',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/roles',
     requiredPermission: 'ROLE_READ',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/permissions',
     requiredPermission: 'ROLE_READ',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/coordinators',
     requiredPermission: 'COORDINATOR_READ',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/programs/new',
     requiredPermission: 'PROGRAM_CREATE',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/reviewer-assignments',
     requiredPermission: 'APPLICATION_APPROVE',
+    roles: STAFF_ROLES,
+  },
+  {
+    path: '/dashboard/achievements/types',
+    requiredPermission: 'ACHIEVEMENT_READ',
+    roles: ['MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR'],
+  },
+  {
+    path: '/dashboard/achievements/language-normalization',
+    requiredPermission: 'ACHIEVEMENT_READ',
+    roles: ['MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR'],
+  },
+  {
+    path: '/dashboard/achievements/declare',
+    roles: ['STUDENT'],
   },
   {
     path: '/dashboard/achievements',
-    requiredPermission: 'ACHIEVEMENT_READ',
+    roles: ['STUDENT'],
+  },
+  {
+    path: '/dashboard/cycles',
     roles: ['STUDENT'],
   },
   {
     path: '/dashboard/applications',
-    requiredPermission: 'APPLICATION_READ',
+    roles: ['STUDENT', ...STAFF_ROLES],
   },
   {
-    path: '/dashboard/evaluation-criteria',
+    path: '/dashboard/scoring',
     requiredPermission: 'CRITERIA_READ',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/final-results',
     requiredPermission: 'APPLICATION_READ',
   },
   {
+    path: '/dashboard/admission-cycles',
+    requiredPermission: 'PROGRAM_READ',
+    roles: STAFF_ROLES,
+  },
+  {
     path: '/dashboard/programs',
     requiredPermission: 'PROGRAM_READ',
+    roles: STAFF_ROLES,
   },
   {
     exact: true,
@@ -67,7 +107,7 @@ function matchesPage(pathname: string, { exact = false, path }: PagePermission):
 
 /**
  * Determine if a user with the given roleCodes and permissions can view/access a dashboard path.
- * Checks dynamic RBAC permissions from the database, and specific role restrictions if defined.
+ * Sinh viên (STUDENT) has independent student-only access without depending on RBAC matrix.
  */
 export function canAccessDashboardPath(
   roleCodes: readonly RoleCode[] | readonly string[],
@@ -78,12 +118,26 @@ export function canAccessDashboardPath(
     return false;
   }
 
+  const isStudent = roleCodes.includes('STUDENT');
+
+  // Student specific logic: purely independent of RBAC matrix
+  if (isStudent) {
+    const studentAllowedPaths = [
+      '/dashboard',
+      '/dashboard/cycles',
+      '/dashboard/achievements',
+      '/dashboard/achievements/declare',
+      '/dashboard/final-results',
+    ];
+    return studentAllowedPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  }
+
   const permission = PAGE_PERMISSIONS.find((candidate) => matchesPage(pathname, candidate));
   if (!permission) {
     return false;
   }
 
-  // If a role restriction is specified (e.g. Thành tích sinh viên dành riêng cho STUDENT)
+  // If a role restriction is specified
   if (permission.roles && permission.roles.length > 0) {
     const hasAllowedRole = roleCodes.some((r) =>
       (permission.roles as readonly string[]).includes(r),
@@ -93,12 +147,17 @@ export function canAccessDashboardPath(
     }
   }
 
-  // If no requiredPermission (e.g. /dashboard overview), any authenticated user with a valid role can access
+  // System Administrator full bypass
+  if (roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+    return true;
+  }
+
+  // If no requiredPermission, authenticated staff can access
   if (!permission.requiredPermission) {
     return true;
   }
 
-  // Pure RBAC: check if userPermissions includes requiredPermission
+  // Pure RBAC for staff roles
   if (Array.isArray(userPermissions)) {
     return userPermissions.includes(permission.requiredPermission);
   }

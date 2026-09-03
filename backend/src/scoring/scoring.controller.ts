@@ -11,6 +11,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import type { AuthUser } from '../auth/auth.types';
 import { ROLE_CODES } from '../auth/auth.types';
@@ -21,6 +22,9 @@ import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
 import { CriterionDto } from './dto/criterion.dto';
 import { DelegateCoordinatorsDto } from './dto/delegate-coordinators.dto';
+import { ListReusableCriteriaQueryDto } from './dto/list-reusable-criteria-query.dto';
+import { ListReusableSourcesQueryDto } from './dto/list-reusable-sources-query.dto';
+import { ListReusableSourceVersionsQueryDto } from './dto/list-reusable-source-versions-query.dto';
 import { ListRuleSetsQueryDto } from './dto/list-rule-sets-query.dto';
 import { PublishVersionDto } from './dto/publish-version.dto';
 import { UpdateRuleSetDto } from './dto/update-rule-set.dto';
@@ -28,6 +32,9 @@ import { ScoringService } from './scoring.service';
 import type {
   CriterionCatalogResponse,
   EvaluationCriterionResponse,
+  ReusableCriteriaListResponse,
+  ReusableSourceListResponse,
+  ReusableSourceVersionsResponse,
   RuleSetVersionResponse,
   ScoringRuleSetListResponse,
   ScoringRuleSetResponse,
@@ -36,6 +43,8 @@ import type {
 
 const UUID_V7_PIPE = new ParseUUIDPipe({ version: '7' });
 
+@ApiTags('Scoring Rules & Criteria')
+@ApiBearerAuth('bearer-auth')
 @Controller('scoring')
 export class ScoringController {
   constructor(private readonly scoringService: ScoringService) {}
@@ -44,6 +53,44 @@ export class ScoringController {
   @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR')
   getCriterionCatalog(@CurrentUser() user: AuthUser): CriterionCatalogResponse[] {
     return this.scoringService.getCriterionCatalog(user);
+  }
+
+  @Get('reuse/sources')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  listReusableSources(
+    @CurrentUser() user: AuthUser,
+    @Query() query: ListReusableSourcesQueryDto,
+  ): Promise<ReusableSourceListResponse> {
+    return this.scoringService.listReusableSources(user, query);
+  }
+
+  @Get('reuse/sources/:sourceId/versions')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  listReusableSourceVersions(
+    @CurrentUser() user: AuthUser,
+    @Param('sourceId', UUID_V7_PIPE) sourceId: string,
+    @Query() query: ListReusableSourceVersionsQueryDto,
+  ): Promise<ReusableSourceVersionsResponse> {
+    return this.scoringService.listReusableSourceVersions(user, sourceId, query.excludeVersionId);
+  }
+
+  @Get('reuse/versions/:versionId/criteria')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  listReusableCriteria(
+    @CurrentUser() user: AuthUser,
+    @Param('versionId', UUID_V7_PIPE) versionId: string,
+    @Query() query: ListReusableCriteriaQueryDto,
+  ): Promise<ReusableCriteriaListResponse> {
+    return this.scoringService.listReusableCriteria(user, versionId, query);
+  }
+
+  @Get('reuse/criteria/:criterionId')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  getReusableCriterion(
+    @CurrentUser() user: AuthUser,
+    @Param('criterionId', UUID_V7_PIPE) criterionId: string,
+  ): Promise<EvaluationCriterionResponse> {
+    return this.scoringService.getReusableCriterion(user, criterionId);
   }
 
   @Get('rule-sets')
@@ -179,8 +226,17 @@ export class ScoringController {
     return this.scoringService.listCriteria(user, versionId);
   }
 
+  @Post('versions/:versionId/archive')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
+  archiveVersion(
+    @CurrentUser() user: AuthUser,
+    @Param('versionId', UUID_V7_PIPE) versionId: string,
+  ): Promise<RuleSetVersionResponse> {
+    return this.scoringService.archiveVersion(user, versionId);
+  }
+
   @Delete('versions/:versionId')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
   deleteVersion(
     @CurrentUser() user: AuthUser,
     @Param('versionId', UUID_V7_PIPE) versionId: string,

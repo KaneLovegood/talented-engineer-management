@@ -19,6 +19,75 @@ export class AchievementAttributesValidatorService {
     return schema.fields;
   }
 
+  /**
+   * Validate the administrator's field configuration itself
+   */
+  validateSchemaConfig(schema: AchievementAttributeField[]): void {
+    const keys = new Set<string>();
+
+    for (const field of schema) {
+      if (!field.key || !field.key.trim()) {
+        throw new BadRequestException({
+          code: 'FIELD_KEY_REQUIRED',
+          message: 'Khóa (key) của trường thông tin không được để trống.',
+        });
+      }
+      field.key = field.key.trim().toUpperCase();
+      if (keys.has(field.key)) {
+        throw new BadRequestException({
+          code: 'DUPLICATE_FIELD_KEY',
+          message: `Khóa trường "${field.key}" bị trùng lặp.`,
+        });
+      }
+      keys.add(field.key);
+
+      const v = field.validation;
+      if (!v) continue;
+
+      if (field.type === 'number') {
+        if (v.min !== undefined && v.min !== null && v.max !== undefined && v.max !== null && v.min > v.max) {
+          throw new BadRequestException({
+            code: 'MIN_GREATER_THAN_MAX',
+            message: `Giá trị tối thiểu (${v.min}) không thể lớn hơn giá trị tối đa (${v.max}) ở trường "${field.label}".`,
+          });
+        }
+        if (v.step !== undefined && v.step !== null && v.step <= 0) {
+          throw new BadRequestException({
+            code: 'INVALID_STEP',
+            message: `Bước nhảy (step) phải lớn hơn 0 ở trường "${field.label}".`,
+          });
+        }
+      } else {
+        if (
+          (v.min !== undefined && v.min !== null) ||
+          (v.max !== undefined && v.max !== null) ||
+          (v.step !== undefined && v.step !== null) ||
+          v.integer !== undefined
+        ) {
+          throw new BadRequestException({
+            code: 'INVALID_VALIDATION_FOR_TYPE',
+            message: `Các ràng buộc min/max/step/integer chỉ áp dụng cho trường kiểu số ở "${field.label}".`,
+          });
+        }
+        if (
+          v.minLength !== undefined &&
+          v.minLength !== null &&
+          v.maxLength !== undefined &&
+          v.maxLength !== null &&
+          v.minLength > v.maxLength
+        ) {
+          throw new BadRequestException({
+            code: 'MIN_LENGTH_GREATER_THAN_MAX',
+            message: `Độ dài tối thiểu không thể lớn hơn độ dài tối đa ở trường "${field.label}".`,
+          });
+        }
+      }
+    }
+  }
+
+  /**
+   * Validate student submission values against the field schema and validation rules
+   */
   validate(schema: AchievementAttributeField[], attributes: Record<string, unknown>): void {
     const allowedKeys = new Set(schema.map((field) => field.key));
     for (const key of Object.keys(attributes)) {
@@ -26,23 +95,78 @@ export class AchievementAttributesValidatorService {
         throw new BadRequestException(`Thuộc tính "${key}" không thuộc bộ tiêu chí.`);
       }
     }
+
     for (const field of schema) {
-      const value = attributes[field.key];
-      if (field.required && (value === undefined || value === null || value === '')) {
+      const rawValue = attributes[field.key];
+      if (field.required && (rawValue === undefined || rawValue === null || rawValue === '')) {
         throw new BadRequestException(`Vui lòng nhập "${field.label}".`);
       }
-      if (value === undefined || value === null || value === '') {
+      if (rawValue === undefined || rawValue === null || rawValue === '') {
         continue;
       }
-      if (field.type === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) {
-        throw new BadRequestException(`"${field.label}" phải là số hợp lệ.`);
-      }
-      if (field.type !== 'number' && typeof value !== 'string') {
-        throw new BadRequestException(`"${field.label}" phải là chuỗi.`);
-      }
-      if (field.type === 'select' && field.options && !field.options.includes(String(value))) {
-        throw new BadRequestException(`Giá trị của "${field.label}" không hợp lệ.`);
+
+      const v = field.validation;
+
+      if (field.type === 'number') {
+        const num = typeof rawValue === 'number' ? rawValue : Number(rawValue);
+        if (isNaN(num) || !Number.isFinite(num)) {
+          throw new BadRequestException(`"${field.label}" phải là số hợp lệ.`);
+        }
+
+        if (v) {
+          if (v.integer && !Number.isInteger(num)) {
+            throw new BadRequestException({
+              code: 'INVALID_INTEGER',
+              message: `"${field.label}" phải là số nguyên.`,
+            });
+          }
+          if (v.min !== undefined && v.min !== null && num < v.min) {
+            throw new BadRequestException({
+              code: 'MIN_VALUE_VIOLATION',
+              message: `"${field.label}" không được nhỏ hơn ${v.min}.`,
+            });
+          }
+          if (v.max !== undefined && v.max !== null && num > v.max) {
+            throw new BadRequestException({
+              code: 'MAX_VALUE_VIOLATION',
+              message: `"${field.label}" không được lớn hơn ${v.max}.`,
+            });
+          }
+          if (v.step !== undefined && v.step !== null && v.step > 0) {
+            const base = v.min !== undefined && v.min !== null ? v.min : 0;
+            const count = (num - base) / v.step;
+            if (Math.abs(count - Math.round(count)) > 1e-4) {
+              throw new BadRequestException({
+                code: 'STEP_VIOLATION',
+                message: `"${field.label}" phải chia hết cho bước nhảy ${v.step}.`,
+              });
+            }
+          }
+        }
+      } else if (field.type === 'text' || field.type === 'textarea') {
+        if (typeof rawValue !== 'string') {
+          throw new BadRequestException(`"${field.label}" phải là chuỗi.`);
+        }
+        if (v) {
+          if (v.minLength !== undefined && v.minLength !== null && rawValue.length < v.minLength) {
+            throw new BadRequestException({
+              code: 'MIN_LENGTH_VIOLATION',
+              message: `"${field.label}" phải có ít nhất ${v.minLength} ký tự.`,
+            });
+          }
+          if (v.maxLength !== undefined && v.maxLength !== null && rawValue.length > v.maxLength) {
+            throw new BadRequestException({
+              code: 'MAX_LENGTH_VIOLATION',
+              message: `"${field.label}" không được vượt quá ${v.maxLength} ký tự.`,
+            });
+          }
+        }
+      } else if (field.type === 'select') {
+        if (field.options && !field.options.includes(String(rawValue))) {
+          throw new BadRequestException(`Giá trị của "${field.label}" không hợp lệ.`);
+        }
       }
     }
   }
 }
+

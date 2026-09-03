@@ -50,7 +50,7 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
       setRole(user.role);
       setSelectedFaculties(user.facultyCodes ?? []);
       setSelectedMajors(user.majorCodes ?? []);
-      setSelectedPrograms(user.programCodes ?? []);
+      setSelectedPrograms(user.programIds ?? []);
       setStatus(user.status);
     }
   }, [user]);
@@ -83,7 +83,7 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
       institutionalEmail: institutionalEmail.trim(),
       majorCodes: selectedMajors,
       name: name.trim(),
-      programCodes: selectedPrograms,
+      programIds: selectedPrograms,
       role,
       status,
     };
@@ -257,12 +257,12 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
                     <label key={p.code} className="flex items-center gap-2 py-1">
                       <input
                         type="checkbox"
-                        checked={selectedPrograms.includes(p.code)}
+                        checked={selectedPrograms.includes(p.id)}
                         onChange={(e) => {
                           if (e.target.checked) {
-                            setSelectedPrograms([...selectedPrograms, p.code]);
+                            setSelectedPrograms([...selectedPrograms, p.id]);
                           } else {
-                            setSelectedPrograms(selectedPrograms.filter((c) => c !== p.code));
+                            setSelectedPrograms(selectedPrograms.filter((id) => id !== p.id));
                           }
                         }}
                         className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"

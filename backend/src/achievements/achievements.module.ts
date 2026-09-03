@@ -13,18 +13,25 @@ import {
   ExtractionResultEntity,
   ExtractionResultSchema,
 } from '../extraction/schemas/extraction-result.schema';
+import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
+import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
+import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import {
   EvaluationCriterionEntity,
   EvaluationCriterionSchema,
-} from '../scoring/schemas/evaluation-criterion.schema';
+} from '../scoring/schemas/scoring-criteria.schema';
 import {
   ScoringRuleSetVersionEntity,
   ScoringRuleSetVersionSchema,
-} from '../scoring/schemas/scoring-rule-set-version.schema';
+} from '../scoring/schemas/scoring-set-version.schema';
+import {
+  ScoringRuleEntity,
+  ScoringRuleSchema,
+} from '../scoring/schemas/scoring-rule.schema';
 import {
   ScoringRuleSetEntity,
   ScoringRuleSetSchema,
-} from '../scoring/schemas/scoring-rule-set.schema';
+} from '../scoring/schemas/scoring-set.schema';
 import { AchievementEvidenceController } from './achievement-evidence.controller';
 
 import { AchievementsController } from './achievements.controller';
@@ -54,7 +61,7 @@ import {
   ApplicationAchievementSchema,
 } from './schemas/application-achievement.schema';
 import { ApplicationEntity, ApplicationSchema } from './schemas/application.schema';
-import { EvaluationCycleEntity, EvaluationCycleSchema } from './schemas/evaluation-cycle.schema';
+import { EvaluationCycleEntity, EvaluationCycleSchema } from './schemas/program-cycle.schema';
 import { FileEntity, FileSchema } from './schemas/file.schema';
 import {
   StudentAchievementEntity,
@@ -63,6 +70,25 @@ import {
 import { AchievementAttributesValidatorService } from './services/achievement-attributes-validator.service';
 import { AchievementEditPolicyService } from './services/achievement-edit-policy.service';
 import { StudentApplicationsController } from './student-applications.controller';
+
+import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
+import { AchievementTypesController } from './achievement-types.controller';
+import { ReviewerApplicationsController } from './reviewer-applications.controller';
+import { LanguageNormalizationController } from './language-normalization.controller';
+import { LanguageNormalizationService } from './services/language-normalization.service';
+import { LanguageEntity, LanguageSchema } from './schemas/language.schema';
+import {
+  LanguageCertificateEntity,
+  LanguageCertificateSchema,
+} from './schemas/language-certificate.schema';
+import {
+  LanguageCertificateSchemeEntity,
+  LanguageCertificateSchemeSchema,
+} from './schemas/language-certificate-scheme.schema';
+import {
+  LanguageNormalizationRuleEntity,
+  LanguageNormalizationRuleSchema,
+} from './schemas/language-normalization-rule.schema';
 
 @Module({
   imports: [
@@ -79,18 +105,30 @@ import { StudentApplicationsController } from './student-applications.controller
       { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
+      { name: ScoringRuleEntity.name, schema: ScoringRuleSchema },
+      { name: ProgramEntity.name, schema: ProgramSchema },
+      { name: FacultyEntity.name, schema: FacultySchema },
+      { name: MajorEntity.name, schema: MajorSchema },
       { name: AchievementIntakeBatchEntity.name, schema: AchievementIntakeBatchSchema },
       { name: ExtractionJobEntity.name, schema: ExtractionJobSchema },
       { name: ExtractionResultEntity.name, schema: ExtractionResultSchema },
       { name: ClassificationDecisionEntity.name, schema: ClassificationDecisionSchema },
+      { name: AuthUserEntity.name, schema: AuthUserSchema },
+      { name: LanguageEntity.name, schema: LanguageSchema },
+      { name: LanguageCertificateEntity.name, schema: LanguageCertificateSchema },
+      { name: LanguageCertificateSchemeEntity.name, schema: LanguageCertificateSchemeSchema },
+      { name: LanguageNormalizationRuleEntity.name, schema: LanguageNormalizationRuleSchema },
     ]),
   ],
   controllers: [
+    AchievementTypesController,
     AiAchievementIntakeController,
     AchievementsController,
     AttachmentsController,
     AchievementEvidenceController,
     StudentApplicationsController,
+    ReviewerApplicationsController,
+    LanguageNormalizationController,
   ],
   providers: [
     AchievementsService,
@@ -99,9 +137,12 @@ import { StudentApplicationsController } from './student-applications.controller
     AiAchievementIntakeService,
     MongooseAiIntakeStore,
     RabbitMqExtractionDispatcher,
+    LanguageNormalizationService,
     { provide: ACHIEVEMENT_INTAKE_GATEWAY, useExisting: AchievementsService },
     { provide: AI_INTAKE_STORE, useExisting: MongooseAiIntakeStore },
     { provide: EXTRACTION_DISPATCH_GATEWAY, useExisting: RabbitMqExtractionDispatcher },
   ],
+  exports: [AchievementsService, LanguageNormalizationService],
 })
 export class AchievementsModule {}
+

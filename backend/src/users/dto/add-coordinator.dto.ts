@@ -1,4 +1,4 @@
-import { ArrayUnique, IsArray, IsEmail, IsOptional, IsString } from 'class-validator';
+import { ArrayUnique, IsArray, IsEmail, IsOptional, IsString, IsUUID } from 'class-validator';
 
 export class AddCoordinatorDto {
   @IsOptional()
@@ -31,9 +31,9 @@ export class AddCoordinatorDto {
 
   @IsOptional()
   @IsArray()
-  @IsString({ each: true })
+  @IsUUID('7', { each: true })
   @ArrayUnique()
-  programCodes?: string[];
+  programIds?: string[];
 
   @IsOptional()
   @IsArray()

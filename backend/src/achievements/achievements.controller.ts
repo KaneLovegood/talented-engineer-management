@@ -14,6 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { diskStorage } from 'multer';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -39,6 +40,8 @@ interface EvidenceUpload {
   size: number;
 }
 
+@ApiTags('Achievements')
+@ApiBearerAuth('bearer-auth')
 @Controller('achievements')
 @Roles('STUDENT')
 export class AchievementsController {
@@ -64,11 +67,6 @@ export class AchievementsController {
     });
   }
 
-  @Get('types')
-  @RequirePermission('ACHIEVEMENT_READ')
-  listTypes(@CurrentUser() user: AuthUser): Promise<AchievementTypeResponse[]> {
-    return this.achievementsService.listTypes(user);
-  }
 
   @Get('my')
   @RequirePermission('ACHIEVEMENT_READ')

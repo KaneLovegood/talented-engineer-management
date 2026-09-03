@@ -19,7 +19,7 @@ import {
 } from './auth.types';
 import type { LoginDto } from './dto/login.dto';
 import { LoginAttemptsService } from './login-attempts.service';
-import { SYSTEM_PERMISSIONS } from './rbac.types';
+import { ROLE_BASE_PERMISSIONS, SYSTEM_PERMISSIONS } from './rbac.types';
 import { AuthSessionsRepository } from './repositories/auth-sessions.repository';
 import { UsersRepository } from './repositories/users.repository';
 import {
@@ -240,7 +240,7 @@ export class AuthService {
       majorCodes: record.majorCodes ?? [],
       name: record.name,
       permissions,
-      programCodes: record.programCodes ?? [],
+      programIds: record.programIds ?? [],
       roleCodes: [this.resolveRole(record.role)],
     };
   }
@@ -252,11 +252,13 @@ export class AuthService {
     if (assignments.length > 0) {
       return [...new Set(assignments.map((a) => a.permissionCode))];
     }
-    // If no assignments are configured in DB yet for SYSTEM_ADMINISTRATOR, fallback to default full SYSTEM_PERMISSIONS
-    if (roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
-      return SYSTEM_PERMISSIONS.map((p) => p.code);
+    // Fallback to canonical ROLE_BASE_PERMISSIONS for the roles
+    const permissions = new Set<string>();
+    for (const r of roleCodes) {
+      const perms = ROLE_BASE_PERMISSIONS[r] ?? [];
+      perms.forEach((p) => permissions.add(p));
     }
-    return [];
+    return Array.from(permissions);
   }
 
   private resolveRole(role: string | undefined): RoleCode {

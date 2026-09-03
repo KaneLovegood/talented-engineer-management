@@ -6,6 +6,11 @@ import type {
   CriterionCategoryDefinition,
   CriterionInput,
   EvaluationCriterion,
+  ListReusableCriteriaParams,
+  ListReusableSourcesParams,
+  ReusableCriteriaListResponse,
+  ReusableSourceListResponse,
+  ReusableSourceVersionsResponse,
   RuleSetListParams,
   RuleSetVersion,
   ScoringRuleSet,
@@ -108,6 +113,10 @@ export async function listCriteria(versionId: string): Promise<EvaluationCriteri
     .data;
 }
 
+export async function archiveVersion(versionId: string): Promise<RuleSetVersion> {
+  return (await apiClient.post<RuleSetVersion>(`/scoring/versions/${versionId}/archive`)).data;
+}
+
 export async function deleteVersion(versionId: string): Promise<void> {
   await apiClient.delete(`/scoring/versions/${versionId}`);
 }
@@ -168,6 +177,56 @@ export async function getRuleSetCoordinators(
       `/scoring/rule-sets/${ruleSetId}/coordinators`,
     )
   ).data;
+}
+
+export async function listReusableSources(
+  params: ListReusableSourcesParams,
+): Promise<ReusableSourceListResponse> {
+  return (
+    await apiClient.get<ReusableSourceListResponse>('/scoring/reuse/sources', {
+      params: {
+        kind: params.kind,
+        search: params.search?.trim() || undefined,
+        page: params.page ?? 1,
+        limit: params.limit ?? 20,
+      },
+    })
+  ).data;
+}
+
+export async function listReusableSourceVersions(
+  sourceId: string,
+  excludeVersionId?: string,
+): Promise<ReusableSourceVersionsResponse> {
+  return (
+    await apiClient.get<ReusableSourceVersionsResponse>(
+      `/scoring/reuse/sources/${sourceId}/versions`,
+      {
+        params: excludeVersionId ? { excludeVersionId } : undefined,
+      },
+    )
+  ).data;
+}
+
+export async function listReusableCriteria(
+  versionId: string,
+  params: ListReusableCriteriaParams = {},
+): Promise<ReusableCriteriaListResponse> {
+  return (
+    await apiClient.get<ReusableCriteriaListResponse>(
+      `/scoring/reuse/versions/${versionId}/criteria`,
+      {
+        params: {
+          page: params.page ?? 1,
+          limit: params.limit ?? 10,
+        },
+      },
+    )
+  ).data;
+}
+
+export async function getReusableCriterion(criterionId: string): Promise<EvaluationCriterion> {
+  return (await apiClient.get<EvaluationCriterion>(`/scoring/reuse/criteria/${criterionId}`)).data;
 }
 
 export function scoringErrorMessage(error: unknown): string {

@@ -27,8 +27,12 @@ export class ApplicationAchievementEntity {
     default: 'PENDING',
     enum: ['PENDING', 'APPROVED', 'REJECTED', 'NEEDS_SUPPLEMENT'],
     required: true,
+    type: String,
   })
   reviewStatus!: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
+
+  @Prop({ default: null, trim: true, type: String })
+  reviewerComment!: string | null;
 
   createdAt!: Date;
 }

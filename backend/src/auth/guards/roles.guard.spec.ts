@@ -33,7 +33,7 @@ const student: AuthUser = {
   institutionalCode: 'student',
   majorCodes: [],
   name: 'Student',
-  programCodes: [],
+  programIds: [],
   roleCodes: ['STUDENT'],
 };
 
@@ -50,11 +50,11 @@ describe('RolesGuard', () => {
     expect(guard({ roles: ['STUDENT'] }).canActivate(context(student))).toBe(true);
   });
 
-  it('rejects a request context containing multiple roles', () => {
-    expect(() =>
-      guard({ roles: ['STUDENT', 'MAJOR_HEAD'] }).canActivate(
+  it('allows a request context containing multiple roles if at least one matches', () => {
+    expect(
+      guard({ roles: ['STUDENT'] }).canActivate(
         context({ ...student, roleCodes: ['STUDENT', 'MAJOR_HEAD'] }),
       ),
-    ).toThrow(ForbiddenException);
+    ).toBe(true);
   });
 });

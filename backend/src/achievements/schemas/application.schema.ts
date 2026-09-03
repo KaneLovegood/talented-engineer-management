@@ -5,6 +5,7 @@ import { v7 as uuidv7 } from 'uuid';
 export const APPLICATION_STATUSES = [
   'DRAFT',
   'SUBMITTED',
+  'PENDING',
   'UNDER_REVIEW',
   'NEEDS_SUPPLEMENT',
   'RESUBMITTED',
@@ -27,7 +28,7 @@ export class ApplicationEntity {
   @Prop({ index: true, ref: 'EvaluationCycleEntity', required: true, type: String })
   evaluationCycleId!: string;
 
-  @Prop({ default: 'DRAFT', enum: [...APPLICATION_STATUSES], index: true, required: true })
+  @Prop({ default: 'DRAFT', enum: [...APPLICATION_STATUSES], index: true, required: true, type: String })
   status!: ApplicationStatus;
 
   @Prop({ default: '0', type: SchemaTypes.Decimal128 })
@@ -56,6 +57,21 @@ export class ApplicationEntity {
 
   @Prop({ default: {}, type: Object })
   studentProfileSnapshot!: Record<string, unknown>;
+
+  @Prop({ default: null, type: Object })
+  applicationForm!: Record<string, unknown> | null;
+
+  @Prop({ default: 'ONLINE', enum: ['ONLINE', 'PAPER'], type: String })
+  submissionMethod!: 'ONLINE' | 'PAPER';
+
+  @Prop({ default: null, type: String })
+  paperFormFileId!: string | null;
+
+  @Prop({ default: null, type: Date })
+  paperReceivedAt!: Date | null;
+
+  @Prop({ default: null, type: String })
+  recordedByUserId!: string | null;
 
   @Prop({ default: null, type: String })
   scoringRuleSetVersionId!: string | null;

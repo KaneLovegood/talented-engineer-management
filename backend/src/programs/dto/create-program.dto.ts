@@ -14,6 +14,8 @@ import {
   Min,
 } from 'class-validator';
 
+import { ENTRY_COHORT_CODE_PATTERN } from '../program-cohort';
+
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 const uppercase = ({ value }: { value: unknown }) =>
@@ -44,10 +46,12 @@ export class CreateProgramDto {
   @MaxLength(1_000)
   description?: string;
 
-  @IsInt()
-  @Min(1)
-  @Max(2100)
-  cohortYear!: number;
+  @Transform(uppercase)
+  @IsString()
+  @Matches(ENTRY_COHORT_CODE_PATTERN, {
+    message: 'Khóa tuyển sinh phải có định dạng K và một số nguyên dương, ví dụ K18.',
+  })
+  entryCohortCode!: string;
 
   @IsInt()
   @Min(1)

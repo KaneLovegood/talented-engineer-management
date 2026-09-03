@@ -2,6 +2,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import * as dns from 'node:dns';
 import { AppModule } from './app.module';
@@ -15,7 +16,11 @@ async function bootstrap() {
 
   app.set('trust proxy', configService.getOrThrow<false | 'loopback'>('TRUST_PROXY'));
   app.setGlobalPrefix('api');
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+    }),
+  );
   app.enableCors({
     origin: frontendUrl,
     credentials: true,
@@ -28,6 +33,32 @@ async function bootstrap() {
     }),
   );
   app.enableShutdownHooks();
+
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('KSTN Management System API')
+    .setDescription('Tài liệu API Hệ thống Quản lý Kỹ sư Tài năng (KSTN) - IUH')
+    .setVersion('1.0')
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        name: 'Authorization',
+        description: 'Nhập JWT access token',
+        in: 'header',
+      },
+      'bearer-auth',
+    )
+    .addCookieAuth('access_token')
+    .build();
+
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('api/docs', app, document, {
+    swaggerOptions: {
+      persistAuthorization: true,
+    },
+    customSiteTitle: 'KSTN API Documentation',
+  });
 
   await app.listen(configService.getOrThrow<number>('PORT'));
 }

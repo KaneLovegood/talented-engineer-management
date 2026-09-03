@@ -5,16 +5,17 @@ import { ApplicationEntity, ApplicationSchema } from '../achievements/schemas/ap
 import {
   EvaluationCycleEntity,
   EvaluationCycleSchema,
-} from '../achievements/schemas/evaluation-cycle.schema';
+} from '../achievements/schemas/program-cycle.schema';
+import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import {
   ScoringRuleSetVersionEntity,
   ScoringRuleSetVersionSchema,
-} from '../scoring/schemas/scoring-rule-set-version.schema';
+} from '../scoring/schemas/scoring-set-version.schema';
 import {
   ScoringRuleSetEntity,
   ScoringRuleSetSchema,
-} from '../scoring/schemas/scoring-rule-set.schema';
+} from '../scoring/schemas/scoring-set.schema';
 import { ProgramsController } from './programs.controller';
 import { ProgramsRepository } from './programs.repository';
 import { ProgramsService } from './programs.service';
@@ -29,6 +30,7 @@ import { ProgramEntity, ProgramSchema } from './schemas/program.schema';
       { name: FacultyEntity.name, schema: FacultySchema },
       { name: MajorEntity.name, schema: MajorSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
+      { name: AuthUserEntity.name, schema: AuthUserSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
       { name: ProgramVersionEntity.name, schema: ProgramVersionSchema },
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
@@ -39,5 +41,6 @@ import { ProgramEntity, ProgramSchema } from './schemas/program.schema';
   ],
   controllers: [ProgramsController],
   providers: [ProgramsRepository, ProgramsService],
+  exports: [ProgramsService],
 })
 export class ProgramsModule {}

@@ -1,3 +1,14 @@
+export const SCOPE_TYPES = ['ALL', 'FACULTY', 'MAJOR', 'PROGRAM'] as const;
+export type ScopeType = (typeof SCOPE_TYPES)[number];
+
+export const OWNERSHIP_POLICIES = ['OWN'] as const;
+export type OwnershipPolicy = (typeof OWNERSHIP_POLICIES)[number];
+
+export interface UserScopeAssignment {
+  scopeId: string; // '*', 'FIT', 'SE', 'FIT_SE_K18'
+  scopeType: ScopeType;
+}
+
 export const RBAC_SCOPES = ['ALL', 'FACULTY', 'MAJOR', 'OWN'] as const;
 export type RbacScope = (typeof RBAC_SCOPES)[number];
 
@@ -172,6 +183,20 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     action: 'DELETE',
     name: 'Xóa / Rút hồ sơ xét tuyển',
     description: 'Cho phép xóa hoặc rút hồ sơ xét tuyển',
+  },
+  {
+    code: 'APPLICATION_REVIEW',
+    resource: 'APPLICATION',
+    action: 'APPROVE',
+    name: 'Đánh giá / Thẩm định hồ sơ xét tuyển',
+    description: 'Cho phép xem xét và đánh giá tính hợp lệ của hồ sơ',
+  },
+  {
+    code: 'APPLICATION_SCORE',
+    resource: 'APPLICATION',
+    action: 'UPDATE',
+    name: 'Chấm điểm hồ sơ xét tuyển',
+    description: 'Cho phép nhập và cập nhật điểm tiêu chí cho hồ sơ',
   },
   {
     code: 'APPLICATION_APPROVE',
@@ -375,3 +400,126 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     description: 'Cho phép phê duyệt và xuất báo cáo dữ liệu chính thức',
   },
 ];
+
+export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
+  SYSTEM_ADMINISTRATOR: SYSTEM_PERMISSIONS.map((p) => p.code),
+  SCHOOL_LEADERSHIP: [
+    'PROGRAM_READ',
+    'CRITERIA_READ',
+    'ACHIEVEMENT_READ',
+    'APPLICATION_READ',
+    'COORDINATOR_READ',
+    'USER_READ',
+    'FACULTY_READ',
+    'MAJOR_READ',
+    'REPORT_READ',
+    'REPORT_APPROVE',
+  ],
+  ACADEMIC_AFFAIRS_REPRESENTATIVE: [
+    'PROGRAM_READ',
+    'CRITERIA_READ',
+    'ACHIEVEMENT_READ',
+    'APPLICATION_READ',
+    'COORDINATOR_READ',
+    'USER_READ',
+    'FACULTY_READ',
+    'MAJOR_READ',
+    'REPORT_READ',
+    'REPORT_CREATE',
+    'REPORT_UPDATE',
+    'REPORT_APPROVE',
+  ],
+  FACULTY_LEADERSHIP_REPRESENTATIVE: [
+    'PROGRAM_READ',
+    'CRITERIA_READ',
+    'ACHIEVEMENT_READ',
+    'APPLICATION_READ',
+    'COORDINATOR_READ',
+    'USER_READ',
+    'FACULTY_READ',
+    'MAJOR_READ',
+    'REPORT_READ',
+  ],
+  FACULTY_ADMINISTRATOR: [
+    'PROGRAM_READ',
+    'CRITERIA_READ',
+    'ACHIEVEMENT_READ',
+    'APPLICATION_READ',
+    'COORDINATOR_READ',
+    'COORDINATOR_CREATE',
+    'COORDINATOR_UPDATE',
+    'COORDINATOR_DELETE',
+    'USER_READ',
+    'USER_CREATE',
+    'USER_UPDATE',
+    'USER_DELETE',
+    'ROLE_READ',
+    'FACULTY_READ',
+    'MAJOR_READ',
+    'REPORT_READ',
+  ],
+  MAJOR_HEAD: [
+    'PROGRAM_READ',
+    'PROGRAM_CREATE',
+    'PROGRAM_UPDATE',
+    'PROGRAM_DELETE',
+    'PROGRAM_APPROVE',
+    'CRITERIA_READ',
+    'CRITERIA_CREATE',
+    'CRITERIA_UPDATE',
+    'CRITERIA_DELETE',
+    'CRITERIA_APPROVE',
+    'COORDINATOR_READ',
+    'COORDINATOR_CREATE',
+    'COORDINATOR_UPDATE',
+    'COORDINATOR_DELETE',
+    'APPLICATION_READ',
+    'APPLICATION_APPROVE',
+    'ACHIEVEMENT_READ',
+    'ACHIEVEMENT_APPROVE',
+    'USER_READ',
+    'FACULTY_READ',
+    'MAJOR_READ',
+    'REPORT_READ',
+  ],
+  KSTN_PROGRAM_COORDINATOR: [
+    'PROGRAM_READ',
+    'CRITERIA_READ',
+    'APPLICATION_READ',
+    'APPLICATION_REVIEW',
+    'APPLICATION_SCORE',
+    'APPLICATION_UPDATE',
+    'APPLICATION_APPROVE',
+    'ACHIEVEMENT_READ',
+    'ACHIEVEMENT_APPROVE',
+    'REPORT_READ',
+  ],
+  STUDENT: [
+    'PROGRAM_READ',
+    'CRITERIA_READ',
+    'ACHIEVEMENT_READ',
+    'ACHIEVEMENT_CREATE',
+    'ACHIEVEMENT_UPDATE',
+    'ACHIEVEMENT_DELETE',
+    'APPLICATION_READ',
+    'APPLICATION_CREATE',
+    'APPLICATION_UPDATE',
+    'APPLICATION_DELETE',
+  ],
+};
+
+/**
+ * Calculates effective permissions by finding the intersection:
+ * delegation.permissions ⊆ role.basePermissions
+ */
+export function calculateEffectivePermissions(
+  basePermissions: string[],
+  delegatedPermissions?: string[],
+): string[] {
+  if (!delegatedPermissions || delegatedPermissions.length === 0) {
+    return basePermissions;
+  }
+  const baseSet = new Set(basePermissions);
+  return delegatedPermissions.filter((p) => baseSet.has(p));
+}
+

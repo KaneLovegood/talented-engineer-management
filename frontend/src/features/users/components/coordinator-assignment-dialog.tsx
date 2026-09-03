@@ -30,13 +30,13 @@ export function CoordinatorAssignmentDialog({
 
   useEffect(() => {
     if (coordinator) {
-      setSelectedPrograms(coordinator.assignedPrograms.map((p) => p.code));
+      setSelectedPrograms(coordinator.assignedPrograms.map((p) => p.id));
       setSelectedRuleSets(coordinator.delegatedRuleSets.map((rs) => rs.id));
     }
   }, [coordinator]);
 
   const assignMutation = useMutation({
-    mutationFn: (input: { programCodes: string[]; scoringRuleSetIds: string[] }) => {
+    mutationFn: (input: { programIds: string[]; scoringRuleSetIds: string[] }) => {
       if (!coordinator) throw new Error('No coordinator selected');
       return assignCoordinatorDelegation(coordinator.id, input);
     },
@@ -55,7 +55,7 @@ export function CoordinatorAssignmentDialog({
     if (!coordinator) return;
 
     assignMutation.mutate({
-      programCodes: selectedPrograms,
+      programIds: selectedPrograms,
       scoringRuleSetIds: selectedRuleSets,
     });
   };
@@ -114,13 +114,13 @@ export function CoordinatorAssignmentDialog({
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
-                          checked={selectedPrograms.includes(program.code)}
+                          checked={selectedPrograms.includes(program.id)}
                           onChange={(e) => {
                             if (e.target.checked) {
-                              setSelectedPrograms([...selectedPrograms, program.code]);
+                              setSelectedPrograms([...selectedPrograms, program.id]);
                             } else {
                               setSelectedPrograms(
-                                selectedPrograms.filter((c) => c !== program.code),
+                                selectedPrograms.filter((id) => id !== program.id),
                               );
                             }
                           }}

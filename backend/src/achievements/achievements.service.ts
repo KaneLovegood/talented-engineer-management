@@ -16,37 +16,25 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import type { ClientSession, Connection, Model } from 'mongoose';
-import { v7 as uuidv7 } from 'uuid';
-
-import type { AuthUser } from '../auth/auth.types';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import { type ClientSession, Connection, Model, Types } from 'mongoose';
 import {
   type EvaluationCriterionDocument,
   EvaluationCriterionEntity,
-} from '../scoring/schemas/evaluation-criterion.schema';
+} from '../scoring/schemas/scoring-criteria.schema';
+import {
+  type ScoringRuleDocument,
+  ScoringRuleEntity,
+} from '../scoring/schemas/scoring-rule.schema';
 import {
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
-} from '../scoring/schemas/scoring-rule-set-version.schema';
+} from '../scoring/schemas/scoring-set-version.schema';
 import {
   type ScoringRuleSetDocument,
   ScoringRuleSetEntity,
-} from '../scoring/schemas/scoring-rule-set.schema';
-
-import type {
-  AchievementAttachmentResponse,
-  AchievementAttributeField,
-  AchievementEvidenceResponse,
-  AchievementSourceFlow,
-  AchievementTypeResponse,
-  ActiveCycleResponse,
-  StudentAchievementResponse,
-  StudentApplicationResponse,
-} from './achievement.types';
-import { LOCKING_APPLICATION_STATUSES } from './constants/application-status.constants';
-import { CreateAchievementDto } from './dto/create-achievement.dto';
-import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
-import { UpdateAchievementDto } from './dto/update-achievement.dto';
+} from '../scoring/schemas/scoring-set.schema';
 import {
   type AchievementFileDocument,
   AchievementFileEntity,
@@ -67,7 +55,7 @@ import { type ApplicationDocument, ApplicationEntity } from './schemas/applicati
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
-} from './schemas/evaluation-cycle.schema';
+} from './schemas/program-cycle.schema';
 import { type FileDocument, FileEntity } from './schemas/file.schema';
 import {
   type StudentAchievementDocument,
@@ -75,23 +63,52 @@ import {
 } from './schemas/student-achievement.schema';
 import { AchievementAttributesValidatorService } from './services/achievement-attributes-validator.service';
 import { AchievementEditPolicyService } from './services/achievement-edit-policy.service';
+import { v7 as uuidv7 } from 'uuid';
+
+import { LOCKING_APPLICATION_STATUSES } from './constants/application-status.constants';
+import { CreateAchievementDto } from './dto/create-achievement.dto';
+import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
+import { UpdateAchievementDto } from './dto/update-achievement.dto';
+import { CreateAchievementTypeDto } from './dto/create-achievement-type.dto';
+import { UpdateAchievementTypeDto } from './dto/update-achievement-type.dto';
+import { ApplicationFormDto } from '../cycles/dto/application-form.dto';
+
+import type {
+  AchievementAttachmentResponse,
+  AchievementAttributeField,
+  AchievementEvidenceResponse,
+  AchievementSourceFlow,
+  AchievementTypeResponse,
+  ActiveCycleResponse,
+  StudentAchievementResponse,
+  StudentApplicationResponse,
+} from './achievement.types';
+import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
+import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
+import type { AuthUser } from '../auth/auth.types';
+import { FacultyEntity, type FacultyDocument } from '../programs/schemas/faculty.schema';
+import { MajorEntity, type MajorDocument } from '../programs/schemas/major.schema';
 
 const DEFAULT_ACHIEVEMENT_TYPES: Array<{
   code: string;
   name: string;
   description: string;
+  configurationType?: string;
   classificationAliases: string[];
   attributesSchema: AchievementAttributeField[];
 }> = [
   {
-    code: 'RESEARCH_PUBLICATION',
+    // criterionTypeCode: 'SCIENTIFIC_PUBLICATION'
+    code: 'SCIENTIFIC_PUBLICATION',
     name: 'Bài báo khoa học',
-    description: 'Công bố khoa học trên tạp chí hoặc hội nghị.',
+    description: 'Công bố khoa học trên tạp chí hoặc hội nghị trong nước và quốc tế.',
     classificationAliases: [
       'Công bố khoa học',
+      'Bài báo khoa học',
       'Research paper',
       'Journal article',
       'Conference paper',
+      'Scientific publication',
     ],
     attributesSchema: [
       { key: 'publicationName', label: 'Tên tạp chí / hội nghị', required: true, type: 'text' },
@@ -102,17 +119,21 @@ const DEFAULT_ACHIEVEMENT_TYPES: Array<{
         required: true,
         type: 'select',
       },
+      { key: 'authorRole', label: 'Vai trò tác giả', options: ['Tác giả thứ nhất', 'Đồng tác giả', 'Tác giả liên hệ'], type: 'select' },
       { key: 'doi', label: 'DOI hoặc đường dẫn công bố', type: 'text' },
     ],
   },
   {
-    code: 'ACADEMIC_AWARD',
-    name: 'Giải thưởng học thuật',
-    description: 'Giải thưởng từ cuộc thi học thuật, nghiên cứu hoặc đổi mới sáng tạo.',
+    // criterionTypeCode: 'COMPETITION_AWARD'
+    code: 'COMPETITION_AWARD',
+    name: 'Giải thưởng cuộc thi',
+    description: 'Giải thưởng từ cuộc thi học thuật, nghiên cứu, kỹ năng hoặc đổi mới sáng tạo.',
     classificationAliases: [
       'Giấy chứng nhận đạt giải',
       'Giải nghiên cứu khoa học',
+      'Giải thưởng cuộc thi',
       'Academic award',
+      'Competition award',
       'Research award',
     ],
     attributesSchema: [
@@ -130,51 +151,65 @@ const DEFAULT_ACHIEVEMENT_TYPES: Array<{
         required: true,
         type: 'select',
       },
+      { key: 'competitionName', label: 'Tên cuộc thi', type: 'text' },
     ],
   },
   {
-    code: 'CERTIFICATE',
-    name: 'Chứng chỉ chuyên môn',
-    description: 'Chứng chỉ ngoại ngữ, công nghệ hoặc chuyên môn còn giá trị.',
+    // criterionTypeCode: 'FOREIGN_LANGUAGE_CERTIFICATE'
+    code: 'FOREIGN_LANGUAGE_CERTIFICATE',
+    name: 'Chứng chỉ ngoại ngữ',
+    description: 'Chứng chỉ ngoại ngữ quốc tế hoặc trong nước còn hiệu lực (IELTS, TOEIC, VSTEP, HSK, JLPT, ...).',
+    configurationType: 'LANGUAGE_CERTIFICATE',
     classificationAliases: [
       'Chứng chỉ ngoại ngữ',
       'Phiếu điểm ngoại ngữ',
       'Score report',
       'Certificate of proficiency',
+      'Language certificate',
       'IELTS',
       'TOEIC',
       'TOEFL',
       'VSTEP',
+      'HSK',
+      'JLPT',
+      'TOPIK',
       'Cambridge English',
     ],
     attributesSchema: [
-      { key: 'certificateCode', label: 'Mã chứng chỉ', type: 'text' },
+      { key: 'certificateCode', label: 'Mã chứng chỉ / Loại chứng chỉ', required: true, type: 'text' },
       { key: 'score', label: 'Điểm', type: 'number' },
-      { key: 'certificateLevel', label: 'Cấp độ', type: 'text' },
+      { key: 'certificateLevel', label: 'Cấp độ (Bậc / Band)', type: 'text' },
       { key: 'expiryDate', label: 'Ngày hết hạn', type: 'date' },
     ],
   },
   {
+    // criterionTypeCode: 'GPA' and 'CREDIT_REGULATION' (shared type — same document source)
     code: 'ACADEMIC_TRANSCRIPT',
     name: 'Bảng điểm học tập',
-    description: 'Bảng điểm, phiếu điểm học kỳ hoặc kết quả học tập của sinh viên.',
+    description: 'Bảng điểm, phiếu điểm học kỳ hoặc kết quả học tập của sinh viên (GPA, số tín chỉ).',
     classificationAliases: [
       'Phiếu điểm học kỳ',
       'Bảng điểm',
+      'Kết quả học tập',
       'Academic transcript',
       'Grade report',
+      'GPA report',
       'Statement of results',
+      'Semester grade report',
     ],
     attributesSchema: [
       { key: 'semesterAverage', label: 'TB các môn', type: 'number' },
-      { key: 'gradePointAverage', label: 'Điểm trung bình', type: 'number' },
+      { key: 'gradePointAverage', label: 'Điểm trung bình tích lũy (GPA)', type: 'number' },
+      { key: 'creditsCompleted', label: 'Tín chỉ đã đạt', type: 'number' },
+      { key: 'creditsFailedOrInProgress', label: 'Tín chỉ không đạt / đang học', type: 'number' },
       { key: 'academicClassification', label: 'Xếp loại', type: 'text' },
     ],
   },
   {
+    // criterionTypeCode: 'CONDUCT_SCORE'
     code: 'CONDUCT_SCORE',
     name: 'Điểm rèn luyện',
-    description: 'Kết quả đánh giá điểm rèn luyện của sinh viên.',
+    description: 'Kết quả đánh giá điểm rèn luyện của sinh viên do nhà trường cấp.',
     classificationAliases: [
       'Kết quả rèn luyện',
       'Phiếu đánh giá kết quả rèn luyện',
@@ -182,11 +217,63 @@ const DEFAULT_ACHIEVEMENT_TYPES: Array<{
       'Student conduct assessment',
     ],
     attributesSchema: [
-      { key: 'conductScore', label: 'Điểm rèn luyện', type: 'number' },
+      { key: 'conductScore', label: 'Điểm rèn luyện', required: true, type: 'number' },
       { key: 'conductClassification', label: 'Xếp loại', type: 'text' },
     ],
   },
+  {
+    // criterionTypeCode: 'PROFESSIONAL_TRAINING'
+    code: 'PROFESSIONAL_TRAINING',
+    name: 'Bồi dưỡng chuyên môn',
+    description: 'Chứng chỉ, bằng cấp hoặc xác nhận hoàn thành khóa bồi dưỡng chuyên môn, kỹ năng.',
+    classificationAliases: [
+      'Chứng nhận bồi dưỡng',
+      'Chứng chỉ kỹ năng',
+      'Chứng chỉ chuyên môn',
+      'Training certificate',
+      'Professional development certificate',
+      'Skill certificate',
+    ],
+    attributesSchema: [
+      { key: 'trainingName', label: 'Tên khóa bồi dưỡng', required: true, type: 'text' },
+      {
+        key: 'trainingType',
+        label: 'Hình thức',
+        options: ['Trực tiếp', 'Trực tuyến', 'Kết hợp'],
+        type: 'select',
+      },
+      { key: 'durationHours', label: 'Thời lượng (giờ)', type: 'number' },
+      { key: 'organizer', label: 'Đơn vị tổ chức', type: 'text' },
+    ],
+  },
+  {
+    // criterionTypeCode: 'EXTRACURRICULAR_ACTIVITY'
+    code: 'EXTRACURRICULAR_ACTIVITY',
+    name: 'Hoạt động ngoại khóa',
+    description: 'Xác nhận tham gia hoạt động ngoại khóa, phong trào sinh viên, tình nguyện, câu lạc bộ.',
+    classificationAliases: [
+      'Giấy xác nhận hoạt động',
+      'Hoạt động ngoại khóa',
+      'Hoạt động tình nguyện',
+      'Extracurricular activity',
+      'Student activities',
+      'Volunteer certificate',
+      'Club membership',
+    ],
+    attributesSchema: [
+      { key: 'activityName', label: 'Tên hoạt động', required: true, type: 'text' },
+      {
+        key: 'activityType',
+        label: 'Loại hoạt động',
+        options: ['Tình nguyện', 'Câu lạc bộ', 'Phong trào sinh viên', 'Sự kiện trường', 'Khác'],
+        type: 'select',
+      },
+      { key: 'role', label: 'Vai trò', type: 'text' },
+      { key: 'organization', label: 'Đơn vị / Tổ chức', type: 'text' },
+    ],
+  },
 ];
+
 
 export interface UploadedFile {
   path: string;
@@ -222,16 +309,25 @@ export class AchievementsService implements OnModuleInit {
     private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
+    @InjectModel(ProgramEntity.name)
+    private readonly programModel: Model<ProgramDocument>,
     @InjectModel(EvaluationCriterionEntity.name)
     private readonly criterionModel: Model<EvaluationCriterionDocument>,
     @InjectModel(ScoringRuleSetEntity.name)
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     @InjectModel(ScoringRuleSetVersionEntity.name)
     private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
+    @InjectModel(ScoringRuleEntity.name)
+    private readonly scoringRuleModel: Model<ScoringRuleDocument>,
     private readonly attributesValidator: AchievementAttributesValidatorService,
     private readonly editPolicy: AchievementEditPolicyService,
-
     configService: ConfigService,
+    @InjectModel(AuthUserEntity.name)
+    private readonly authUserModel: Model<AuthUserDocument>,
+    @InjectModel(FacultyEntity.name)
+    private readonly facultyModel: Model<FacultyDocument>,
+    @InjectModel(MajorEntity.name)
+    private readonly majorModel: Model<MajorDocument>,
   ) {
     this.uploadDirectory =
       configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ??
@@ -262,7 +358,6 @@ export class AchievementsService implements OnModuleInit {
   }
 
   async listTypes(user: AuthUser): Promise<AchievementTypeResponse[]> {
-    this.assertStudent(user);
     const types = await this.achievementTypeModel.find().sort({ name: 1 }).lean().exec();
     return types.map((type) => this.mapType(type));
   }
@@ -286,7 +381,7 @@ export class AchievementsService implements OnModuleInit {
     user: AuthUser,
     uploadedFile: UploadedFile,
   ): Promise<AchievementAttachmentResponse> {
-    this.assertStudent(user);
+    this.assertCanUploadAttachment(user);
     try {
       const mimeType = await this.detectMimeType(uploadedFile.path);
       const checksum = await this.calculateChecksum(uploadedFile.path);
@@ -372,9 +467,49 @@ export class AchievementsService implements OnModuleInit {
     };
   }
 
-  async getActiveCycle(user: AuthUser): Promise<ActiveCycleResponse> {
+  async getAdmissionCycles(user: AuthUser): Promise<ActiveCycleResponse[]> {
     this.assertStudent(user);
-    const cycle = await this.ensureActiveCycle();
+    const userPrograms = user.programIds || [];
+    const userMajors = user.majorCodes || [];
+    const userFaculties = user.facultyCodes || [];
+
+    const conditions: any[] = [];
+    if (userPrograms.length) conditions.push({ _id: { $in: userPrograms } });
+    if (userMajors.length) conditions.push({ majorCode: { $in: userMajors } });
+    if (userFaculties.length) conditions.push({ facultyCode: { $in: userFaculties } });
+
+    let programQuery: any = {};
+    if (conditions.length > 0) {
+      programQuery.$or = conditions;
+    }
+
+    const programs = await this.programModel
+      .find(programQuery)
+      .select({ _id: 1, name: 1, code: 1, facultyId: 1 })
+      .lean()
+      .exec();
+
+    const programIds = programs.map((program) => program._id);
+    const now = new Date();
+    const cycleQuery: any = {
+      applicationEndAt: { $gte: now },
+      applicationStartAt: { $lte: now },
+      status: 'OPEN',
+    };
+    if (conditions.length > 0) {
+      cycleQuery.programId = { $in: programIds };
+    }
+
+    const cycles = await this.evaluationCycleModel
+      .find(cycleQuery)
+      .sort({ applicationEndAt: 1 })
+      .exec();
+    return Promise.all(cycles.map((cycle) => this.getAdmissionCycle(user, cycle._id)));
+  }
+
+  async getAdmissionCycle(user: AuthUser, cycleId: string): Promise<ActiveCycleResponse> {
+    this.assertStudent(user);
+    const cycle = await this.loadCycleForStudent(user, cycleId);
     const profile = await this.getCycleCriteria(cycle);
     if (!profile) throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
 
@@ -389,12 +524,20 @@ export class AchievementsService implements OnModuleInit {
     return this.mapActiveCycle(cycle, profile, ruleSet, version);
   }
 
-  async getActiveApplication(user: AuthUser): Promise<StudentApplicationResponse> {
+  async getMyApplications(user: AuthUser): Promise<StudentApplicationResponse[]> {
     this.assertStudent(user);
-    const cycle = await this.ensureActiveCycle();
+    const applications = await this.applicationModel
+      .find({ studentId: user.id })
+      .sort({ updatedAt: -1 })
+      .exec();
+    return Promise.all(applications.map((application) => this.mapApplication(application)));
+  }
+
+  async getMyApplication(user: AuthUser, cycleId: string): Promise<StudentApplicationResponse> {
+    this.assertStudent(user);
+    const cycle = await this.loadCycleForStudent(user, cycleId);
     const application = await this.applicationModel
       .findOne({ evaluationCycleId: cycle._id, studentId: user.id })
-      .lean()
       .exec();
     if (!application) {
       return {
@@ -404,6 +547,9 @@ export class AchievementsService implements OnModuleInit {
         submittedAt: null,
         updatedAt: null,
         selections: [],
+        applicationForm: null,
+        paperReceivedAt: null,
+        submissionMethod: 'ONLINE',
       };
     }
     return this.mapApplication(application);
@@ -411,11 +557,13 @@ export class AchievementsService implements OnModuleInit {
 
   async saveApplicationDraft(
     user: AuthUser,
+    cycleId: string,
     dto: SaveApplicationDraftDto,
   ): Promise<StudentApplicationResponse> {
     this.assertStudent(user);
-    const cycle = await this.ensureActiveCycle();
-    this.assertCycleAcceptsApplications(cycle);
+    const cycle = await this.loadCycleForStudent(user, cycleId, {
+      checkUniqueActiveProgramApplication: true,
+    });
     const { profile, selections } = await this.validateSelections(user.id, cycle, dto);
     void profile;
     const existing = await this.applicationModel
@@ -426,6 +574,10 @@ export class AchievementsService implements OnModuleInit {
       .exec();
     if (existing && existing.status !== 'DRAFT') {
       throw new ConflictException('Hồ sơ đã nộp không thể chỉnh sửa.');
+    }
+    const submissionMethod = dto.submissionMethod ?? existing?.submissionMethod ?? 'ONLINE';
+    if (submissionMethod === 'PAPER' && !cycle.allowPaperSubmission) {
+      throw new BadRequestException({ code: 'PAPER_SUBMISSION_NOT_ALLOWED' });
     }
     const applicationId = existing?._id ?? uuidv7();
     const session = await this.connection.startSession();
@@ -438,7 +590,9 @@ export class AchievementsService implements OnModuleInit {
                 _id: applicationId,
                 studentId: user.id,
                 evaluationCycleId: cycle._id,
+                applicationForm: dto.applicationForm ? { ...dto.applicationForm } : null,
                 status: 'DRAFT',
+                submissionMethod,
               },
             ],
             { session },
@@ -447,7 +601,13 @@ export class AchievementsService implements OnModuleInit {
         await this.replaceApplicationSelections(applicationId, user.id, selections, session);
         await this.applicationModel.updateOne(
           { _id: applicationId },
-          { $set: { updatedAt: new Date() } },
+          {
+            $set: {
+              applicationForm: dto.applicationForm ?? existing?.applicationForm ?? null,
+              submissionMethod,
+              updatedAt: new Date(),
+            },
+          },
           { session },
         );
       });
@@ -458,10 +618,11 @@ export class AchievementsService implements OnModuleInit {
     return this.mapApplication(saved!);
   }
 
-  async submitApplication(user: AuthUser): Promise<StudentApplicationResponse> {
+  async submitApplication(user: AuthUser, cycleId: string): Promise<StudentApplicationResponse> {
     this.assertStudent(user);
-    const cycle = await this.ensureActiveCycle();
-    this.assertCycleAcceptsApplications(cycle);
+    const cycle = await this.loadCycleForStudent(user, cycleId, {
+      checkUniqueActiveProgramApplication: true,
+    });
     const profile = await this.getCycleCriteria(cycle);
     if (!profile) throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
 
@@ -474,6 +635,19 @@ export class AchievementsService implements OnModuleInit {
       .exec();
     if (!application) {
       throw new BadRequestException('Vui lòng lưu hồ sơ nháp trước khi nộp.');
+    }
+    const formErrors = validateSync(
+      plainToInstance(ApplicationFormDto, application.applicationForm ?? {}),
+    );
+    if (formErrors.length) {
+      throw new BadRequestException({
+        code: 'APPLICATION_FORM_INCOMPLETE',
+        message:
+          'Vui lòng điền đầy đủ tất cả thông tin bắt buộc và xác nhận cam kết trong Đơn xin xét tuyển (PHỤ LỤC 1).',
+      });
+    }
+    if (application.submissionMethod === 'PAPER' && !cycle.allowPaperSubmission) {
+      throw new BadRequestException({ code: 'PAPER_SUBMISSION_NOT_ALLOWED' });
     }
     const links = await this.applicationAchievementModel
       .find({ applicationId: application._id })
@@ -505,27 +679,37 @@ export class AchievementsService implements OnModuleInit {
         const selectedAchievementIds = [
           ...new Set(currentLinks.map((link) => link.sourceAchievementId)),
         ];
-        const evidenceLinks = await this.achievementFileModel
+        if (application.submissionMethod === 'ONLINE') {
+          const evidenceLinks = await this.achievementFileModel
           .find({ achievementId: { $in: selectedAchievementIds }, deletedAt: null })
           .select({ achievementId: 1 })
           .session(session)
           .lean()
           .exec();
-        const withEvidence = new Set(evidenceLinks.map((link) => link.achievementId));
-        const missingEvidenceAchievementIds = selectedAchievementIds.filter(
-          (id) => !withEvidence.has(id),
-        );
+          const withEvidence = new Set(evidenceLinks.map((link) => link.achievementId));
+          const missingEvidenceAchievementIds = selectedAchievementIds.filter(
+            (id) => !withEvidence.has(id),
+          );
         if (missingEvidenceAchievementIds.length) {
           throw new BadRequestException({
             code: 'APPLICATION_EVIDENCE_REQUIRED',
             message: 'Một số thành tích chưa có tệp minh chứng.',
             achievementIds: missingEvidenceAchievementIds,
           });
+          }
         }
         const result = await this.applicationModel.findOneAndUpdate(
           { _id: application._id, status: 'DRAFT' },
-          { $set: { status: 'SUBMITTED', submittedAt: new Date() } },
-          { new: true, session },
+          {
+            $set: {
+              paperReceivedAt: application.submissionMethod === 'PAPER' ? null : application.paperReceivedAt,
+              scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
+              status: 'SUBMITTED',
+              studentProfileSnapshot: application.applicationForm,
+              submittedAt: new Date(),
+            },
+          },
+          { returnDocument: 'after', session },
         );
         if (!result) {
           throw new ConflictException({
@@ -560,6 +744,29 @@ export class AchievementsService implements OnModuleInit {
     return this.mapApplication(submitted!);
   }
 
+  async withdrawApplication(user: AuthUser, cycleId: string): Promise<null> {
+    this.assertStudent(user);
+    await this.loadCycleForStudent(user, cycleId);
+    const application = await this.applicationModel.findOne({
+      evaluationCycleId: cycleId,
+      status: 'DRAFT',
+      studentId: user.id,
+    });
+    if (!application) {
+      throw new ConflictException('Chỉ có thể rút hồ sơ nháp.');
+    }
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.applicationAchievementModel.deleteMany({ applicationId: application._id }, { session });
+        await this.applicationModel.deleteOne({ _id: application._id }, { session });
+      });
+    } finally {
+      await session.endSession();
+    }
+    return null;
+  }
+
   async create(user: AuthUser, dto: CreateAchievementDto): Promise<StudentAchievementResponse> {
     this.assertStudent(user);
     const type = await this.requireType(dto.achievementTypeId);
@@ -570,6 +777,59 @@ export class AchievementsService implements OnModuleInit {
     );
 
     const achievementId = uuidv7();
+    const attrs = dto.attributes ?? {};
+    const resolvedTitle =
+      dto.title?.trim() ||
+      (attrs.publicationName as string)?.trim() ||
+      (attrs.title as string)?.trim() ||
+      (attrs.certificateCode ? `${type.name} - ${attrs.certificateCode}` : '') ||
+      type.name;
+    const resolvedIssuer =
+      dto.issuer?.trim() ||
+      (attrs.issuer as string)?.trim() ||
+      (attrs.organization as string)?.trim() ||
+      (attrs.competitionScope as string)?.trim() ||
+      (attrs.publicationScope as string)?.trim() ||
+      type.name ||
+      'Chưa cập nhật';
+    const resolvedIssuedDate = dto.issuedDate
+      ? new Date(dto.issuedDate)
+      : attrs.issuedDate
+        ? new Date(attrs.issuedDate as string)
+        : attrs.expiryDate
+          ? new Date(attrs.expiryDate as string)
+          : new Date();
+    const resolvedNumeric =
+      dto.numericValue ??
+      (typeof attrs.score === 'number'
+        ? attrs.score
+        : typeof attrs.numericValue === 'number'
+          ? attrs.numericValue
+          : typeof attrs.gpa === 'number'
+            ? attrs.gpa
+            : typeof attrs.gradePointAverage === 'number'
+              ? attrs.gradePointAverage
+              : typeof attrs.conductScore === 'number'
+                ? attrs.conductScore
+                : typeof attrs.semesterAverage === 'number'
+                  ? attrs.semesterAverage
+                  : null);
+    const resolvedText =
+      dto.textValue?.trim() ||
+      (attrs.textValue as string)?.trim() ||
+      (attrs.academicClassification as string)?.trim() ||
+      (attrs.conductClassification as string)?.trim() ||
+      (attrs.awardRank as string)?.trim() ||
+      null;
+    const resolvedLevel =
+      dto.level?.trim() ||
+      (attrs.level as string)?.trim() ||
+      (attrs.certificateLevel as string)?.trim() ||
+      (attrs.competitionScope as string)?.trim() ||
+      (attrs.publicationScope as string)?.trim() ||
+      (attrs.awardRank as string)?.trim() ||
+      null;
+
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
@@ -579,13 +839,13 @@ export class AchievementsService implements OnModuleInit {
               _id: achievementId,
               studentId: user.id,
               achievementTypeId: type._id,
-              title: dto.title.trim(),
-              issuer: dto.issuer.trim(),
-              issuedDate: new Date(dto.issuedDate),
-              numericValue: dto.numericValue ?? null,
-              textValue: dto.textValue?.trim() || null,
-              level: dto.level?.trim() || null,
-              attributes: dto.attributes ?? {},
+              title: resolvedTitle,
+              issuer: resolvedIssuer,
+              issuedDate: resolvedIssuedDate,
+              numericValue: resolvedNumeric,
+              textValue: resolvedText,
+              level: resolvedLevel,
+              attributes: attrs,
               attributesSchemaVersion: schemaVersion,
               status: 'DRAFT',
             },
@@ -657,6 +917,59 @@ export class AchievementsService implements OnModuleInit {
 
     const achievementId = uuidv7();
     const submittedAt = new Date();
+    const attrs = dto.attributes ?? {};
+    const resolvedTitle =
+      dto.title?.trim() ||
+      (attrs.publicationName as string)?.trim() ||
+      (attrs.title as string)?.trim() ||
+      (attrs.certificateCode ? `${type.name} - ${attrs.certificateCode}` : '') ||
+      type.name;
+    const resolvedIssuer =
+      dto.issuer?.trim() ||
+      (attrs.issuer as string)?.trim() ||
+      (attrs.organization as string)?.trim() ||
+      (attrs.competitionScope as string)?.trim() ||
+      (attrs.publicationScope as string)?.trim() ||
+      type.name ||
+      'Chưa cập nhật';
+    const resolvedIssuedDate = dto.issuedDate
+      ? new Date(dto.issuedDate)
+      : attrs.issuedDate
+        ? new Date(attrs.issuedDate as string)
+        : attrs.expiryDate
+          ? new Date(attrs.expiryDate as string)
+          : new Date();
+    const resolvedNumeric =
+      dto.numericValue ??
+      (typeof attrs.score === 'number'
+        ? attrs.score
+        : typeof attrs.numericValue === 'number'
+          ? attrs.numericValue
+          : typeof attrs.gpa === 'number'
+            ? attrs.gpa
+            : typeof attrs.gradePointAverage === 'number'
+              ? attrs.gradePointAverage
+              : typeof attrs.conductScore === 'number'
+                ? attrs.conductScore
+                : typeof attrs.semesterAverage === 'number'
+                  ? attrs.semesterAverage
+                  : null);
+    const resolvedText =
+      dto.textValue?.trim() ||
+      (attrs.textValue as string)?.trim() ||
+      (attrs.academicClassification as string)?.trim() ||
+      (attrs.conductClassification as string)?.trim() ||
+      (attrs.awardRank as string)?.trim() ||
+      null;
+    const resolvedLevel =
+      dto.level?.trim() ||
+      (attrs.level as string)?.trim() ||
+      (attrs.certificateLevel as string)?.trim() ||
+      (attrs.competitionScope as string)?.trim() ||
+      (attrs.publicationScope as string)?.trim() ||
+      (attrs.awardRank as string)?.trim() ||
+      null;
+
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
@@ -666,18 +979,18 @@ export class AchievementsService implements OnModuleInit {
               _id: achievementId,
               aiJobId: options.aiJobId,
               achievementTypeId: type._id,
-              attributes: dto.attributes ?? {},
+              attributes: attrs,
               attributesSchemaVersion: schemaVersion,
-              issuedDate: new Date(dto.issuedDate),
-              issuer: dto.issuer.trim(),
-              level: dto.level?.trim() || null,
-              numericValue: dto.numericValue ?? null,
+              issuedDate: resolvedIssuedDate,
+              issuer: resolvedIssuer,
+              level: resolvedLevel,
+              numericValue: resolvedNumeric,
               sourceFlow: options.sourceFlow,
               status: 'PENDING',
               studentId: user.id,
               submittedAt,
-              textValue: dto.textValue?.trim() || null,
-              title: dto.title.trim(),
+              textValue: resolvedText,
+              title: resolvedTitle,
             },
           ],
           { session },
@@ -965,7 +1278,7 @@ export class AchievementsService implements OnModuleInit {
                     verificationStatus: 'PENDING',
                   },
                 },
-                { new: true, session },
+                { returnDocument: 'after', session },
               )) ?? undefined;
           } else {
             [link] = await this.achievementFileModel.create(
@@ -1039,7 +1352,7 @@ export class AchievementsService implements OnModuleInit {
         .select({ programId: 1 })
         .lean()
         .exec();
-      authorized = cycles.some((cycle) => user.programCodes.includes(cycle.programId));
+      authorized = cycles.some((cycle) => user.programIds.includes(cycle.programId));
     }
     if (!authorized) {
       throw new ForbiddenException('Bạn không có quyền tải tệp minh chứng này.');
@@ -1202,6 +1515,7 @@ export class AchievementsService implements OnModuleInit {
         textValue: achievement.textValue ?? null,
         level: achievement.level ?? null,
         attributes: achievement.attributes ?? {},
+        attributesSchemaVersion: achievement.attributesSchemaVersion ?? 1,
         status: achievement.status,
         sourceFlow: achievement.sourceFlow ?? 'MANUAL',
         aiJobId: achievement.aiJobId ?? null,
@@ -1214,64 +1528,118 @@ export class AchievementsService implements OnModuleInit {
     });
   }
 
-  private async ensureActiveCycle(): Promise<EvaluationCycleDocument> {
-    const existing = await this.evaluationCycleModel
-      .findOne({ status: 'OPEN' })
-      .sort({ applicationEndAt: 1 })
-      .exec();
-    if (existing) {
-      if (existing.name.includes('undefined')) {
-        const version = await this.ruleSetVersionModel
-          .findById(existing.scoringRuleSetVersionId)
+  async getApplicationFormPrefill(user: AuthUser, cycleId: string) {
+    this.assertStudent(user);
+    const cycle = await this.loadCycleForStudent(user, cycleId);
+    const program = await this.programModel.findById(cycle.programId).lean().exec();
+    if (!program) throw new NotFoundException('Không tìm thấy chương trình.');
+    const [major, faculty, achievements, types] = await Promise.all([
+      this.majorModel.findOne({ code: program.majorCode }).lean().exec(),
+      this.facultyModel.findOne({ code: program.facultyCode }).lean().exec(),
+      this.studentAchievementModel.find({ studentId: user.id }).sort({ issuedDate: -1 }).lean().exec(),
+      this.achievementTypeModel.find().select({ _id: 1, code: 1 }).lean().exec(),
+    ]);
+    const typeById = new Map(types.map((type) => [type._id, type.code]));
+    const byType = (code: string) =>
+      achievements.find((achievement) => typeById.get(achievement.achievementTypeId) === code);
+    const transcript = byType('ACADEMIC_TRANSCRIPT');
+    const conduct = byType('CONDUCT_SCORE');
+    const certificate = byType('CERTIFICATE');
+    const academicAchievements = achievements
+      .filter((achievement) => {
+        const code = typeById.get(achievement.achievementTypeId);
+        return code === 'RESEARCH_PUBLICATION' || code === 'ACADEMIC_AWARD';
+      })
+      .map((achievement) => achievement.title)
+      .join('; ');
+    const field = (value: unknown, source: 'USER' | 'ACHIEVEMENT' | 'PROGRAM' | null) => ({
+      value: value ?? null,
+      source: value === null || value === undefined || value === '' ? null : source,
+    });
+
+    return {
+      academicAchievements: field(academicAchievements || null, 'ACHIEVEMENT'),
+      academicResult: field(transcript?.attributes?.gradePointAverage?.toString() ?? null, 'ACHIEVEMENT'),
+      className: field(null, null),
+      cohortCode: field(program.entryCohortCode, 'PROGRAM'),
+      conductResult: field(
+        conduct
+          ? [conduct.attributes?.conductScore, conduct.attributes?.conductClassification]
+              .filter((value) => value !== null && value !== undefined && value !== '')
+              .join(' - ')
+          : null,
+        'ACHIEVEMENT',
+      ),
+      dateOfBirth: field(null, null),
+      facultyName: field(faculty?.name ?? program.facultyCode, 'PROGRAM'),
+      fullName: field(user.name, 'USER'),
+      languageCertificate: field(
+        certificate
+          ? [certificate.attributes?.certificateCode, certificate.attributes?.score]
+              .filter((value) => value !== null && value !== undefined && value !== '')
+              .join(' - ')
+          : null,
+        'ACHIEVEMENT',
+      ),
+      majorName: field(major?.name ?? program.majorCode, 'PROGRAM'),
+      phone: field(null, null),
+      placeOfBirth: field(null, null),
+      specialization: field(null, null),
+      studentCode: field(user.institutionalCode, 'USER'),
+    };
+  }
+
+  private assertCanUploadAttachment(user: AuthUser): void {
+    if (
+      !user.roleCodes.some((role) =>
+        ['STUDENT', 'ACADEMIC_AFFAIRS_REPRESENTATIVE', 'FACULTY_ADMINISTRATOR', 'MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR'].includes(role),
+      )
+    ) {
+      throw new ForbiddenException('Bạn không có quyền tải tệp đính kèm.');
+    }
+  }
+
+  async loadCycleForStudent(
+    user: AuthUser,
+    cycleId: string,
+    options?: { checkUniqueActiveProgramApplication?: boolean },
+  ): Promise<EvaluationCycleDocument> {
+    const cycle = await this.evaluationCycleModel.findById(cycleId).exec();
+    if (!cycle) {
+      throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+    }
+    this.assertCycleAcceptsApplications(cycle);
+    const program = await this.programModel.findById(cycle.programId).lean().exec();
+    if (!program || (!user.programIds.includes(cycle.programId) && !user.majorCodes.includes(program.majorCode))) {
+      throw new ForbiddenException({
+        code: 'CYCLE_NOT_ELIGIBLE',
+        message: 'Bạn không thuộc ngành/chương trình của đợt xét tuyển này.',
+      });
+    }
+    if (options?.checkUniqueActiveProgramApplication) {
+      const otherApplications = await this.applicationModel
+        .find({
+          evaluationCycleId: { $ne: cycleId },
+          status: { $in: ['SUBMITTED', 'UNDER_REVIEW', 'RESUBMITTED', 'APPROVED', 'SCORED', 'PUBLISHED'] },
+          studentId: user.id,
+        })
+        .lean()
+        .exec();
+
+      for (const existing of otherApplications) {
+        const existingCycle = await this.evaluationCycleModel
+          .findById(existing.evaluationCycleId)
           .lean()
           .exec();
-        const ruleSet = version
-          ? await this.ruleSetModel.findById(version.scoringRuleSetId).lean().exec()
-          : null;
-        const currentYear = new Date().getFullYear();
-        existing.name = `Đợt xét tuyển ${ruleSet?.name ?? 'KSTN'} - Năm học ${existing.academicYear || `${currentYear}-${currentYear + 1}`}`;
-        await existing.save();
+        if (existingCycle?.programId === cycle.programId && existingCycle?.status === 'OPEN') {
+          throw new ConflictException({
+            code: 'APPLICATION_ALREADY_EXISTS_IN_PROGRAM',
+            message: `Bạn đã nộp một hồ sơ xét tuyển trong chương trình này ở đợt "${existingCycle.name}".`,
+          });
+        }
       }
-      return existing;
     }
-    const activeRuleSetIds = await this.ruleSetModel
-      .find({ deletedAt: null, isActive: { $ne: false } })
-      .distinct('_id')
-      .exec();
-    const profile: any = await this.ruleSetVersionModel
-      .findOne({ scoringRuleSetId: { $in: activeRuleSetIds }, status: 'PUBLISHED' })
-      .sort({ publishedAt: -1, versionNumber: -1 })
-      .exec();
-    if (!profile) {
-      throw new NotFoundException('Hiện tại không có đợt xét tuyển nào.');
-    }
-    const ruleSet = await this.ruleSetModel.findById(profile.scoringRuleSetId).lean().exec();
-    const ruleSetName = ruleSet?.name ?? 'KSTN';
-    const currentYear = new Date().getFullYear();
-    const cycleName = `Đợt xét tuyển ${ruleSetName} - Năm học ${currentYear}-${currentYear + 1}`;
-    const now = new Date();
-    return this.evaluationCycleModel
-      .findOneAndUpdate(
-        { scoringRuleSetVersionId: profile._id, status: 'OPEN' },
-        {
-          $setOnInsert: {
-            _id: uuidv7(),
-            name: cycleName,
-            type: 'ADMISSION',
-            scoringRuleSetVersionId: profile._id,
-            programId: ruleSet?.programId ?? profile.scoringRuleSetId,
-            academicYear: `${currentYear}-${currentYear + 1}`,
-            eligibleUniversityYear: 1,
-            applicationStartAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
-            applicationEndAt: new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000),
-            reviewStartAt: new Date(now.getTime() + 91 * 24 * 60 * 60 * 1000),
-            reviewEndAt: new Date(now.getTime() + 100 * 24 * 60 * 60 * 1000),
-            status: 'OPEN',
-          },
-        },
-        { new: true, upsert: true },
-      )
-      .exec();
+    return cycle;
   }
 
   private async getCycleCriteria(cycle: EvaluationCycleDocument) {
@@ -1337,7 +1705,7 @@ export class AchievementsService implements OnModuleInit {
     const ownedCount = await this.studentAchievementModel.countDocuments({
       _id: { $in: achievementIds },
       studentId,
-      status: { $in: ['DRAFT', 'APPROVED', 'NEEDS_SUPPLEMENT'] },
+      status: { $in: ['DRAFT', 'PENDING', 'APPROVED', 'NEEDS_SUPPLEMENT'] },
     });
     if (ownedCount !== achievementIds.length) {
       throw new NotFoundException('Không tìm thấy một hoặc nhiều thành tích khả dụng.');
@@ -1386,6 +1754,7 @@ export class AchievementsService implements OnModuleInit {
             textValue: achievement.textValue,
             level: achievement.level,
             attributes: achievement.attributes,
+            attributesSchemaVersion: achievement.attributesSchemaVersion ?? 1,
             status: achievement.status,
             files: files.map((file) => ({
               fileId: file._id,
@@ -1411,36 +1780,137 @@ export class AchievementsService implements OnModuleInit {
       .sort({ criterionCode: 1, createdAt: 1 })
       .lean()
       .exec();
-    const grouped = new Map<string, string[]>();
+    const grouped = new Map<string, any[]>();
     for (const link of links) {
-      const ids = grouped.get(link.criterionCode) ?? [];
-      ids.push(link.sourceAchievementId);
-      grouped.set(link.criterionCode, ids);
+      const items = grouped.get(link.criterionCode) ?? [];
+      items.push(link);
+      grouped.set(link.criterionCode, items);
     }
+
+    const cycle = await this.evaluationCycleModel.findById(application.evaluationCycleId).exec();
+    let cycleName = cycle?.name;
+    if (!cycleName || cycleName.includes('undefined')) {
+      if (cycle?.scoringRuleSetVersionId) {
+        const version = await this.ruleSetVersionModel.findById(cycle.scoringRuleSetVersionId).lean().exec();
+        const ruleSet = version ? await this.ruleSetModel.findById(version.scoringRuleSetId).lean().exec() : null;
+        if (ruleSet?.name) {
+          cycleName = `Đợt xét tuyển ${ruleSet.name}`;
+        }
+      }
+    }
+    if (!cycleName) {
+      cycleName = 'Đợt xét tuyển KSTN';
+    }
+
+    let program: any = null;
+    let faculty: any = null;
+    if (cycle?.programId) {
+      program = await this.programModel.findById(cycle.programId).exec();
+      if (program?.facultyId) {
+        faculty = await this.facultyModel.findById(program.facultyId).exec();
+      }
+    }
+
+    let totalScore: number | undefined = undefined;
+    if (application.totalScore !== undefined && application.totalScore !== null) {
+      const rawStr =
+        typeof application.totalScore === 'object' && '$numberDecimal' in application.totalScore
+          ? String(application.totalScore.$numberDecimal)
+          : application.totalScore.toString?.() ?? String(application.totalScore);
+      if (rawStr && rawStr !== '[object Object]') {
+        const parsed = parseFloat(rawStr);
+        if (!isNaN(parsed)) {
+          totalScore = parsed;
+        }
+      }
+    }
+    if ((totalScore === undefined || isNaN(totalScore)) && Array.isArray(application.scoreBreakdown) && application.scoreBreakdown.length > 0) {
+      const sum = application.scoreBreakdown.reduce((acc: number, item: any) => {
+        const s = item.score ?? item.finalScore ?? 0;
+        return acc + (typeof s === 'number' ? s : parseFloat(String(s)) || 0);
+      }, 0);
+      totalScore = sum;
+    }
+
+    const scoreMap = new Map<string, number>();
+    if (Array.isArray(application.scoreBreakdown)) {
+      for (const item of application.scoreBreakdown) {
+        if (item.criterionCode && item.score !== undefined) {
+          scoreMap.set(item.criterionCode, Number(item.score));
+        }
+      }
+    }
+
+    const selections = [...grouped].map(([criterionCode, items]) => {
+      const critScore = scoreMap.get(criterionCode);
+      return {
+        criterionCode,
+        achievementIds: items.map((i) => i.sourceAchievementId),
+        score: critScore !== undefined ? critScore : totalScore !== undefined && totalScore > 0 ? totalScore : undefined,
+        items: items.map((i) => ({
+          id: i._id,
+          sourceAchievementId: i.sourceAchievementId,
+          criterionCode: i.criterionCode,
+          reviewStatus: i.reviewStatus,
+          reviewerComment: i.reviewerComment ?? null,
+          score: critScore,
+          snapshot: i.achievementSnapshot ?? {},
+        })),
+      };
+    });
+
     return {
       id: application._id,
+      applicationForm: application.applicationForm ?? null,
       cycleId: application.evaluationCycleId,
+      cycleName,
+      academicYear: cycle?.academicYear ?? null,
+      programId: program?._id ?? cycle?.programId ?? null,
+      programName: program?.name ?? 'Chương trình KSTN',
+      programCode: program?.code ?? '',
+      facultyName: faculty?.name ?? 'Khoa đào tạo',
+      totalScore,
+      scoreBreakdown: application.scoreBreakdown ?? [],
+      paperReceivedAt: application.paperReceivedAt
+        ? new Date(application.paperReceivedAt).toISOString()
+        : null,
       status: application.status,
+      result: application.result ?? null,
       submittedAt: application.submittedAt ? new Date(application.submittedAt).toISOString() : null,
+      submissionMethod: application.submissionMethod ?? 'ONLINE',
       updatedAt: application.updatedAt ? new Date(application.updatedAt).toISOString() : null,
-      selections: [...grouped].map(([criterionCode, achievementIds]) => ({
-        criterionCode,
-        achievementIds,
-      })),
+      selections,
     };
   }
 
-  private mapActiveCycle(
+  private async mapActiveCycle(
     cycle: EvaluationCycleDocument,
     profile: Record<string, any>,
     ruleSet?: Record<string, any> | null,
     version?: Record<string, any> | null,
-  ): ActiveCycleResponse {
+  ): Promise<ActiveCycleResponse> {
     const ruleSetName = ruleSet?.name ?? cycle.name;
     const versionCode = version ? `Phiên bản ${version.versionNumber}` : 'Phiên bản 1';
     const programCode = ruleSet?.programId ?? 'KSTN';
+
+    let program: any = null;
+    let faculty: any = null;
+    if (cycle.programId) {
+      program = await this.programModel.findById(cycle.programId).exec();
+      if (program?.facultyId) {
+        faculty = await this.facultyModel.findById(program.facultyId).exec();
+      }
+    }
+
     return {
       id: cycle._id,
+      allowPaperSubmission: cycle.allowPaperSubmission,
+      programId: cycle.programId,
+      programName: program?.name ?? 'Chương trình KSTN',
+      programCode: program?.code ?? '',
+      facultyName: faculty?.name ?? 'Khoa đào tạo',
+      academicYear: cycle.academicYear ?? '',
+      roundNumber: cycle.roundNumber,
       name: cycle.name && !cycle.name.includes('undefined') ? cycle.name : `Đợt xét tuyển ${ruleSetName}`,
       type: cycle.type,
       applicationStartAt: cycle.applicationStartAt.toISOString(),
@@ -1452,15 +1922,26 @@ export class AchievementsService implements OnModuleInit {
         versionCode: versionCode,
         title: ruleSetName,
       },
-      criteria: profile.map((item: Record<string, any>) => ({
-        code: item.code,
-        name: item.name,
-        condition: item.description,
-        evidence: '',
-        isMandatory: item.isMandatory,
-        requiresStudentSelection: true,
-        pointsDescription: String(item.maxScore),
-      })),
+      criteria: profile.map((item: Record<string, any>) => {
+        let conditionText = item.description || '';
+        if (item.gpaConfig) {
+          conditionText = `GPA tích lũy tối thiểu: ≥ ${item.gpaConfig.minimumGpa ?? 3.2} (thang điểm ${item.gpaConfig.scale ?? 4}).`;
+        } else if (item.creditConfig) {
+          conditionText = `Số tín chỉ tích lũy tối thiểu: ≥ ${item.creditConfig.minimumPassedCredits ?? 30} tín chỉ. ${item.creditConfig.allowFailedCredits ? '' : 'Không nợ tín chỉ / Không có tín chỉ không đạt.'}`;
+        } else if (item.professionalTrainingConfig) {
+          conditionText = `Thời lượng tối thiểu: ≥ ${item.professionalTrainingConfig.minimumDurationHours ?? 30} giờ bồi dưỡng chuyên môn.`;
+        }
+
+        return {
+          code: item.code,
+          name: item.name,
+          condition: conditionText,
+          evidence: item.evidence || '',
+          isMandatory: item.isMandatory,
+          requiresStudentSelection: true,
+          pointsDescription: String(item.maxScore),
+        };
+      }),
     };
   }
 
@@ -1474,7 +1955,14 @@ export class AchievementsService implements OnModuleInit {
       code: type.code,
       name: type.name,
       description: type.description,
+      configurationType:
+        type.configurationType ||
+        (type.code === 'FOREIGN_LANGUAGE_CERTIFICATE' || type.code === 'LANGUAGE_CERTIFICATE'
+          ? 'LANGUAGE_CERTIFICATE'
+          : 'STANDARD'),
       attributesSchema: type.attributesSchema ?? [],
+      schemas: type.schemas ?? [],
+      currentSchemaVersion: type.currentSchemaVersion ?? 1,
     };
   }
 
@@ -1579,5 +2067,415 @@ export class AchievementsService implements OnModuleInit {
     file.deletedAt = new Date();
     await file.save();
     await this.safeUnlink(join(this.uploadDirectory, file.storageKey));
+  }
+
+  private assertAdminOrMajorHead(user: AuthUser): void {
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
+    if (!isSystemAdmin && !isMajorHead) {
+      throw new ForbiddenException('Bạn không có quyền quản lý danh mục thành tích.');
+    }
+  }
+
+  async getTypeById(user: AuthUser, id: string): Promise<AchievementTypeResponse> {
+    const type = await this.achievementTypeModel.findById(id).exec();
+    if (!type) {
+      throw new NotFoundException('Không tìm thấy loại thành tích.');
+    }
+    return this.mapType(type);
+  }
+
+  async createType(user: AuthUser, dto: CreateAchievementTypeDto): Promise<AchievementTypeResponse> {
+    this.assertAdminOrMajorHead(user);
+    const existing = await this.achievementTypeModel.findOne({ code: dto.code.trim().toUpperCase() }).exec();
+    if (existing) {
+      throw new ConflictException('Mã loại thành tích đã tồn tại.');
+    }
+    const attributesSchema = dto.attributesSchema ?? [];
+    if (attributesSchema.length) {
+      this.attributesValidator.validateSchemaConfig(attributesSchema);
+    }
+    const type = await this.achievementTypeModel.create({
+      _id: uuidv7(),
+      code: dto.code.trim().toUpperCase(),
+      name: dto.name.trim(),
+      description: dto.description?.trim() ?? '',
+      configurationType:
+        dto.configurationType ||
+        (dto.code.trim().toUpperCase() === 'LANGUAGE_CERTIFICATE' ? 'LANGUAGE_CERTIFICATE' : 'STANDARD'),
+      classificationAliases: dto.classificationAliases ?? [],
+      attributesSchema,
+      schemas: [{ version: 1, fields: attributesSchema }],
+      currentSchemaVersion: 1,
+    });
+    return this.mapType(type);
+  }
+
+  async updateType(user: AuthUser, id: string, dto: UpdateAchievementTypeDto): Promise<AchievementTypeResponse> {
+    this.assertAdminOrMajorHead(user);
+    const type = await this.achievementTypeModel.findById(id).exec();
+    if (!type) {
+      throw new NotFoundException('Không tìm thấy loại thành tích.');
+    }
+
+    if (dto.attributesSchema !== undefined) {
+      this.attributesValidator.validateSchemaConfig(dto.attributesSchema);
+      type.attributesSchema = dto.attributesSchema;
+    }
+    if (dto.name !== undefined) type.name = dto.name.trim();
+    if (dto.description !== undefined) type.description = dto.description.trim();
+    if (dto.configurationType !== undefined) type.configurationType = dto.configurationType;
+    if (dto.classificationAliases !== undefined) type.classificationAliases = dto.classificationAliases;
+
+    await type.save();
+    return this.mapType(type);
+  }
+
+  async publishTypeSchema(user: AuthUser, id: string): Promise<AchievementTypeResponse> {
+    this.assertAdminOrMajorHead(user);
+    const type = await this.achievementTypeModel.findById(id).exec();
+    if (!type) {
+      throw new NotFoundException('Không tìm thấy loại thành tích.');
+    }
+
+    const nextVersion = type.currentSchemaVersion + 1;
+    type.schemas.push({ version: nextVersion, fields: type.attributesSchema });
+    type.currentSchemaVersion = nextVersion;
+
+    await type.save();
+    return this.mapType(type);
+  }
+
+  async deleteType(user: AuthUser, id: string): Promise<{ success: boolean; message: string }> {
+    this.assertAdminOrMajorHead(user);
+    const type = await this.achievementTypeModel.findById(id).exec();
+    if (!type) {
+      throw new NotFoundException('Không tìm thấy loại thành tích.');
+    }
+
+    const inUse = await this.studentAchievementModel.exists({ achievementTypeId: id }).exec();
+    if (inUse) {
+      throw new ConflictException('Không thể xóa loại thành tích này do đã có minh chứng/thành tích của sinh viên sử dụng.');
+    }
+
+    await this.achievementTypeModel.deleteOne({ _id: id }).exec();
+    return { success: true, message: 'Đã xóa loại thành tích thành công.' };
+  }
+
+  async listApplicationsForReviewer(
+    user: AuthUser,
+    query: { programId?: string; cycleId?: string; status?: string },
+  ): Promise<any[]> {
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
+    const isCoordinator = user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
+
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+      throw new ForbiddenException('Bạn không có quyền xem danh sách hồ sơ.');
+    }
+
+    const filter: Record<string, any> = {};
+    if (query.cycleId) {
+      filter.evaluationCycleId = query.cycleId;
+    }
+    if (query.status) {
+      if (query.status === 'PENDING' || query.status === 'SUBMITTED') {
+        filter.status = { $in: ['SUBMITTED', 'PENDING'] };
+      } else {
+        filter.status = query.status;
+      }
+    } else {
+      filter.status = { $ne: 'DRAFT' };
+    }
+
+    if (query.programId) {
+      const cyclesInProgram = await this.evaluationCycleModel
+        .find({ programId: query.programId })
+        .distinct('_id')
+        .exec();
+      if (filter.evaluationCycleId) {
+        if (typeof filter.evaluationCycleId === 'string' && !cyclesInProgram.map(String).includes(String(filter.evaluationCycleId))) {
+          return [];
+        }
+      } else {
+        filter.evaluationCycleId = { $in: cyclesInProgram };
+      }
+    }
+
+    if (!isSystemAdmin) {
+      const allowedProgramIds = user.programIds || [];
+      const userCycleIds = await this.evaluationCycleModel
+        .find({ programId: { $in: allowedProgramIds } })
+        .distinct('_id')
+        .exec();
+      if (filter.evaluationCycleId) {
+        if (typeof filter.evaluationCycleId === 'string') {
+          if (!userCycleIds.map(String).includes(String(filter.evaluationCycleId))) {
+            return [];
+          }
+        }
+      } else {
+        filter.evaluationCycleId = { $in: userCycleIds };
+      }
+    }
+
+    const applications = await this.applicationModel.find(filter).sort({ submittedAt: -1 }).exec();
+    const resultList: any[] = [];
+
+    const cyclesCache = new Map<string, any>();
+    const programsCache = new Map<string, any>();
+    const facultiesCache = new Map<string, any>();
+
+    for (const app of applications) {
+      const student = await this.authUserModel.findById(app.studentId).exec();
+
+      let cycle = cyclesCache.get(app.evaluationCycleId);
+      if (!cycle) {
+        cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+        if (cycle) cyclesCache.set(app.evaluationCycleId, cycle);
+      }
+
+      let program: any = null;
+      let faculty: any = null;
+      if (cycle?.programId) {
+        program = programsCache.get(cycle.programId);
+        if (!program) {
+          program = await this.programModel.findById(cycle.programId).exec();
+          if (program) programsCache.set(cycle.programId, program);
+        }
+        if (program?.facultyId) {
+          faculty = facultiesCache.get(program.facultyId);
+          if (!faculty) {
+            faculty = await this.facultyModel.findById(program.facultyId).exec();
+            if (faculty) facultiesCache.set(program.facultyId, faculty);
+          }
+        }
+      }
+
+      resultList.push({
+        id: app._id,
+        studentId: app.studentId,
+        studentName: student?.name ?? 'Sinh viên',
+        studentCode: student?.institutionalCode ?? 'N/A',
+        cycleId: app.evaluationCycleId,
+        cycleName: cycle?.name ?? 'Đợt xét tuyển KSTN',
+        academicYear: cycle?.academicYear ?? null,
+        programId: program?._id ?? cycle?.programId ?? null,
+        programName: program?.name ?? 'Chương trình KSTN',
+        programCode: program?.code ?? '',
+        facultyId: faculty?._id ?? program?.facultyId ?? null,
+        facultyName: faculty?.name ?? 'Khoa đào tạo',
+        status: app.status,
+        totalScore: Number(app.totalScore.toString()),
+        rank: app.rank,
+        result: app.result,
+        submittedAt: app.submittedAt?.toISOString() ?? null,
+        updatedAt: app.updatedAt?.toISOString() ?? null,
+      });
+    }
+    return resultList;
+  }
+
+  async getApplicationDetails(user: AuthUser, id: string): Promise<any> {
+    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
+    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
+    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
+
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+      throw new ForbiddenException('Bạn không có quyền xem chi tiết hồ sơ.');
+    }
+
+    const app = await this.applicationModel.findById(id).exec();
+    if (!app) {
+      throw new NotFoundException('Không tìm thấy hồ sơ.');
+    }
+
+    if (!isSystemAdmin) {
+      const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+      if (!cycle || !user.programIds?.includes(cycle.programId)) {
+        throw new ForbiddenException('Bạn không có quyền truy cập hồ sơ này.');
+      }
+    }
+
+    const student = await this.authUserModel.findById(app.studentId).exec();
+    const achievements = await this.applicationAchievementModel.find({ applicationId: id }).exec();
+    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+    let criteria: any[] = [];
+    const rulesByCriterion = new Map<string, any[]>();
+    if (cycle?.scoringRuleSetVersionId) {
+      criteria = await this.criterionModel
+        .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
+        .sort({ code: 1 })
+        .lean()
+        .exec();
+
+      const critIds = criteria.map((c) => c._id);
+      if (critIds.length > 0) {
+        const rules = await this.scoringRuleModel
+          .find({ evaluationCriterionId: { $in: critIds } })
+          .lean()
+          .exec();
+        for (const r of rules) {
+          const arr = rulesByCriterion.get(r.evaluationCriterionId) || [];
+          arr.push({
+            id: r._id,
+            ruleType: r.ruleType,
+            metricCode: r.metricCode,
+            categoryValue: r.categoryValue,
+            minValue:
+              r.minValue !== null && r.minValue !== undefined
+                ? Number(r.minValue.toString())
+                : null,
+            minInclusive: r.minInclusive,
+            maxValue:
+              r.maxValue !== null && r.maxValue !== undefined
+                ? Number(r.maxValue.toString())
+                : null,
+            maxInclusive: r.maxInclusive,
+            convertedScore: Number(r.convertedScore?.toString?.() ?? r.convertedScore ?? 0),
+          });
+          rulesByCriterion.set(r.evaluationCriterionId, arr);
+        }
+      }
+    }
+    const allTypes = await this.achievementTypeModel.find().lean().exec();
+    const typeMap = new Map(allTypes.map((t) => [t._id.toString(), t]));
+
+    return {
+      id: app._id,
+      studentId: app.studentId,
+      studentName: student?.name ?? 'Sinh viên',
+      studentCode: student?.institutionalCode ?? 'N/A',
+      evaluationCycleId: app.evaluationCycleId,
+      cycleName: cycle?.name ?? 'Đợt xét tuyển KSTN',
+      status: app.status,
+      totalScore: Number(app.totalScore.toString()),
+      scoreBreakdown: app.scoreBreakdown ?? [],
+      rank: app.rank,
+      result: app.result,
+      submittedAt: app.submittedAt?.toISOString() ?? null,
+      updatedAt: app.updatedAt?.toISOString() ?? null,
+      criteria: criteria.map((c) => ({
+        id: c._id,
+        code: c.code,
+        name: c.name,
+        description: c.description,
+        maxScore: Number(c.maxScore?.toString?.() ?? c.maxScore ?? 10),
+        weight: Number(c.weight?.toString?.() ?? c.weight ?? 1),
+        isMandatory: c.isMandatory ?? false,
+        gpaConfig: c.gpaConfig,
+        creditConfig: c.creditConfig,
+        professionalTrainingConfig: c.professionalTrainingConfig,
+        rules: rulesByCriterion.get(c._id) ?? [],
+      })),
+      achievements: achievements.map((ach) => {
+        const snap = (ach.achievementSnapshot || {}) as any;
+        const typeInfo = typeMap.get(snap.achievementTypeId?.toString());
+        return {
+          id: ach._id,
+          sourceAchievementId: ach.sourceAchievementId,
+          criterionCode: ach.criterionCode,
+          reviewStatus: ach.reviewStatus,
+          reviewerComment: ach.reviewerComment ?? null,
+          achievementTypeName: typeInfo?.name ?? snap.achievementTypeName ?? 'Thành tích',
+          snapshot: {
+            ...snap,
+            achievementTypeName: typeInfo?.name ?? snap.achievementTypeName ?? 'Thành tích',
+          },
+        };
+      }),
+    };
+  }
+
+  async updateAchievementReviewStatus(
+    user: AuthUser,
+    id: string,
+    achievementId: string,
+    dto: { status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT'; comment?: string },
+  ): Promise<any> {
+    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
+    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
+    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
+
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+      throw new ForbiddenException('Bạn không có quyền đánh giá thành tích.');
+    }
+
+    const app = await this.applicationModel.findById(id).exec();
+    if (!app) {
+      throw new NotFoundException('Không tìm thấy hồ sơ.');
+    }
+
+    if (!isSystemAdmin) {
+      const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+      if (!cycle || !user.programIds?.includes(cycle.programId)) {
+        throw new ForbiddenException('Bạn không có quyền đánh giá hồ sơ này.');
+      }
+    }
+
+    const ach = await this.applicationAchievementModel.findOne({
+      applicationId: id,
+      sourceAchievementId: achievementId,
+    }).exec();
+    if (!ach) {
+      throw new NotFoundException('Không tìm thấy thành tích trong hồ sơ.');
+    }
+
+    ach.reviewStatus = dto.status;
+    ach.reviewerComment = dto.comment || null;
+    await ach.save();
+
+    const studentAch = await this.studentAchievementModel.findById(achievementId).exec();
+    if (studentAch) {
+      studentAch.status = dto.status === 'NEEDS_SUPPLEMENT' ? 'NEEDS_SUPPLEMENT' : dto.status === 'APPROVED' ? 'APPROVED' : 'DRAFT';
+      studentAch.reviewerComment = dto.comment || null;
+      await studentAch.save();
+    }
+
+    return {
+      achievementId,
+      status: ach.reviewStatus,
+      comment: ach.reviewerComment,
+    };
+  }
+
+  async updateApplicationStatus(
+    user: AuthUser,
+    id: string,
+    dto: { status: string; result?: string; score?: number; scoreBreakdown?: any[] },
+  ): Promise<any> {
+    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
+    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
+    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
+
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+      throw new ForbiddenException('Bạn không có quyền cập nhật trạng thái hồ sơ.');
+    }
+
+    const app = await this.applicationModel.findById(id).exec();
+    if (!app) {
+      throw new NotFoundException('Không tìm thấy hồ sơ.');
+    }
+
+    if (!isSystemAdmin) {
+      const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+      if (!cycle || !user.programIds?.includes(cycle.programId)) {
+        throw new ForbiddenException('Bạn không có quyền cập nhật hồ sơ này.');
+      }
+    }
+
+    app.status = dto.status as any;
+    if (dto.result !== undefined) {
+      app.result = dto.result;
+    }
+    if (dto.score !== undefined) {
+      app.totalScore = Types.Decimal128.fromString(String(dto.score));
+    }
+    if (dto.scoreBreakdown !== undefined) {
+      app.scoreBreakdown = dto.scoreBreakdown;
+    }
+    await app.save();
+
+    return this.getApplicationDetails(user, id);
   }
 }

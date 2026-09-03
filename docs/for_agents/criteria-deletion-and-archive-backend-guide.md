@@ -103,7 +103,7 @@ Suggested response payload for `409`:
   "blockers": {
     "publishedVersionCount": 1,
     "programVersionCount": 2,
-    "evaluationCycleCount": 1,
+    "programCycleCount": 1,
     "applicationCount": 18,
     "externalRuleSourceReferenceCount": 1
   }
@@ -139,9 +139,9 @@ the deletion. A set is eligible only when every count below is zero.
 | Blocker | Query concept | Why it blocks |
 | --- | --- | --- |
 | previously published version | version has `status = PUBLISHED` or `publishedAt != null` | published versions are historical records |
-| program attachment | `ProgramVersion.scoringRuleSetVersionIds` contains a target version ID | a program version pins criteria history |
-| evaluation cycle | `EvaluationCycle.scoringRuleSetVersionId` is a target version ID | a cycle pins the exact scoring version |
-| application | `Application.scoringRuleSetVersionId` is a target version ID | application scoring snapshots must remain reproducible |
+| program attachment | `ProgramVersion.criteriaSetVersionIds` contains a target version ID | a program version pins criteria history |
+| program cycle | `ProgramCycle.criteriaSetVersionId` is a target version ID | a cycle pins the exact scoring version |
+| application | `Application.criteriaSetVersionId` is a target version ID | application scoring snapshots must remain reproducible |
 | external rule-source use | a criterion outside the target versions has `rulesSourceCriterionId` in target criterion IDs | deleting the source would break a copied criterion's rule ownership |
 
 Do not infer application safety only from cycles: count `Application` directly.
@@ -164,12 +164,10 @@ Within a MongoDB session transaction:
    document and do not write a `DELETE` audit record.
 5. Delete child records in dependency order:
 
-   ```text
-   scoring_rules (evaluationCriterionId in target criterion IDs)
-   -> evaluation_criteria (version ID in target version IDs)
-   -> scoring_rule_set_versions (rule set ID)
-   -> scoring_rule_sets (target ID)
-   ```
+   scoring_rules (scoringCriterionId in target criterion IDs)
+   -> scoring_criteria (scoringSetVersionId in target version IDs)
+   -> scoring_set_versions (scoringSetId)
+   -> scoring_sets (target ID)
 
 6. Create one `DELETE` audit event in the same transaction with the target ID,
    actor, and counts for deleted versions, criteria, and rules. Do not include

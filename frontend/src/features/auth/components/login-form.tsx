@@ -2,6 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { LoaderCircle } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -171,6 +172,12 @@ export function LoginForm() {
 
       <p className="text-center text-[13px] leading-[18px] text-[#434651]">
         Tài khoản hiện được cung cấp từ hệ thống dữ liệu thử nghiệm.
+      </p>
+      <p className="text-center text-[13px] leading-[18px] text-[#434651]">
+        Chưa có tài khoản?{' '}
+        <Link href="/register/student" className="font-semibold text-[#1a428a] underline-offset-2 hover:underline">
+          Đăng ký sinh viên
+        </Link>
       </p>
       <div className="rounded-md bg-[#f2f6ff] p-3" aria-label="Tài khoản demo">
         <p className="text-center text-xs text-[#434651]">

@@ -9,7 +9,7 @@ export interface DemoUser {
   institutionalCode: string;
   majorCodes?: string[];
   name: string;
-  programCodes?: string[];
+  programIds?: string[];
   role: RoleCode;
 }
 
@@ -59,7 +59,7 @@ export const DEMO_USERS: DemoUser[] = [
     institutionalCode: 'kstn-coordinator.demo',
     facultyCodes: ['FIT'],
     majorCodes: ['SE'],
-    programCodes: ['KSTN-SE'],
+    programIds: [],
     name: 'Người phụ trách KSTN 1',
     institutionalEmail: 'kstn-coordinator.demo@iuh.edu.vn',
     role: 'KSTN_PROGRAM_COORDINATOR',
@@ -68,7 +68,7 @@ export const DEMO_USERS: DemoUser[] = [
     institutionalCode: 'kstn-coordinator2.demo',
     facultyCodes: ['FIT'],
     majorCodes: ['SE'],
-    programCodes: [],
+    programIds: [],
     name: 'Người phụ trách KSTN 2',
     institutionalEmail: 'kstn-coordinator2.demo@iuh.edu.vn',
     role: 'KSTN_PROGRAM_COORDINATOR',

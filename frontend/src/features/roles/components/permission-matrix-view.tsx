@@ -19,6 +19,7 @@ import {
   Sparkles,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -27,6 +28,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { TableSkeleton } from '@/components/ui/skeleton';
+import { useDebounce } from '@/hooks/use-debounce';
+import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification, notifyApiError } from '@/lib/notification';
 import { deleteRole, updateRolePermissions } from '../api/roles.api';
@@ -90,7 +93,7 @@ const RESOURCE_METADATA: Record<
     label: 'Vai trò & Phân quyền',
     description: 'Cấu hình vai trò và ma trận quyền hạn hệ thống',
     actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
-    allowedScopes: ['ALL'],
+    allowedScopes: ['ALL', 'FACULTY', 'MAJOR'],
   },
   FACULTY: {
     label: 'Cơ cấu Khoa',
@@ -126,7 +129,7 @@ export function PermissionMatrixView() {
   const searchParams = useSearchParams();
   const initialRoleCode = searchParams.get('role') || 'SYSTEM_ADMINISTRATOR';
 
-  const { canRead, canCreate, canUpdate, canDelete } = useRbac();
+  const { user, isSystemAdmin, canRead, canCreate, canUpdate, canDelete } = useRbac();
   const canReadMatrix = canRead('ROLE');
   const canCreateRole = canCreate('ROLE');
   const canUpdateMatrix = canUpdate('ROLE');
@@ -135,10 +138,19 @@ export function PermissionMatrixView() {
   const { data: roles = [], isLoading: isLoadingRoles } = useQuery({
     ...rolesQueryOptions(),
     enabled: canReadMatrix,
+    refetchOnMount: 'always',
   });
-  const [selectedRoleCode, setSelectedRoleCode] = useState<string>(initialRoleCode);
-  const [activeTab, setActiveTab] = useState<RoleTab>('ALL');
+  const [selectedRoleCode, setSelectedRoleCode] = useState<string>(
+    searchParams.get('role') || '',
+  );
+
+  // A user cannot edit or delete their own role unless they are SYSTEM_ADMINISTRATOR
+  const isOwnRole = Boolean(
+    user?.roleCodes?.some((rc) => rc.toUpperCase() === selectedRoleCode.toUpperCase()),
+  );
+  const canEditCurrentRole = isSystemAdmin || (canUpdateMatrix && !isOwnRole);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
 
   // Dialog states
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -147,16 +159,11 @@ export function PermissionMatrixView() {
   const [deletingRole, setDeletingRole] = useState<RoleItem | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  // Filtered roles based on tab and search
+  // Filtered roles based on debounced search
   const filteredRoles = useMemo(() => {
     let list = roles;
-    if (activeTab === 'SYSTEM') {
-      list = list.filter((r) => r.isSystem);
-    } else if (activeTab === 'CUSTOM') {
-      list = list.filter((r) => !r.isSystem);
-    }
-    if (search.trim()) {
-      const term = search.toLowerCase().trim();
+    if (debouncedSearch.trim()) {
+      const term = debouncedSearch.toLowerCase().trim();
       list = list.filter(
         (r) =>
           r.name.toLowerCase().includes(term) ||
@@ -165,38 +172,48 @@ export function PermissionMatrixView() {
       );
     }
     return list;
-  }, [roles, activeTab, search]);
+  }, [roles, debouncedSearch]);
 
   useEffect(() => {
-    if (roles.length > 0 && !roles.some((r) => r.code === selectedRoleCode)) {
-      setSelectedRoleCode(roles[0].code);
+    if (roles.length > 0) {
+      if (!selectedRoleCode || !roles.some((r) => r.code === selectedRoleCode)) {
+        setSelectedRoleCode(roles[0].code);
+      }
     }
   }, [roles, selectedRoleCode]);
 
-  const { data: roleDetail, isLoading: isLoadingRoleDetail } = useQuery(
-    roleDetailQueryOptions(selectedRoleCode),
-  );
+  const { data: roleDetail, isLoading: isLoadingRoleDetail } = useQuery({
+    ...roleDetailQueryOptions(selectedRoleCode),
+    enabled: Boolean(selectedRoleCode) && canReadMatrix,
+  });
 
   // Local state for permissions matrix: Map<permissionCode, scope>
   const [matrixState, setMatrixState] = useState<Map<string, RbacScope>>(new Map());
   const [resourceScopes, setResourceScopes] = useState<Map<RbacResource, RbacScope>>(new Map());
+  // Multi-scope state — only used for resources that support it (currently USER)
+  const [resourceMultiScopes, setResourceMultiScopes] = useState<Map<RbacResource, RbacScope[]>>(new Map());
+  const [openMultiScopeDropdown, setOpenMultiScopeDropdown] = useState<RbacResource | null>(null);
 
   // Initialize matrix state from server roleDetail
   useEffect(() => {
     if (roleDetail) {
       const nextMap = new Map<string, RbacScope>();
       const nextResourceScopes = new Map<RbacResource, RbacScope>();
+      const nextMultiScopes = new Map<RbacResource, RbacScope[]>();
 
       for (const p of roleDetail.permissions) {
         nextMap.set(p.permissionCode, p.scope);
         const resource = p.permissionCode.split('_')[0] as RbacResource;
         if (resource && !nextResourceScopes.has(resource)) {
           nextResourceScopes.set(resource, p.scope);
+          const effectiveScopes = p.scopes?.length ? p.scopes : [p.scope];
+          nextMultiScopes.set(resource, effectiveScopes);
         }
       }
 
       setMatrixState(nextMap);
       setResourceScopes(nextResourceScopes);
+      setResourceMultiScopes(nextMultiScopes);
     }
   }, [roleDetail]);
 
@@ -209,6 +226,7 @@ export function PermissionMatrixView() {
       void queryClient.invalidateQueries({
         queryKey: rolesQueryKeys.detail(selectedRoleCode),
       });
+      void getCurrentUser(true);
     },
     onError: (error) => {
       notifyApiError(error, { fallback: 'Không thể lưu ma trận phân quyền.' });
@@ -246,6 +264,7 @@ export function PermissionMatrixView() {
 
   const handleChangeResourceScope = (resource: RbacResource, scope: RbacScope) => {
     setResourceScopes((prev) => new Map(prev).set(resource, scope));
+    setResourceMultiScopes((prev) => new Map(prev).set(resource, [scope]));
     setMatrixState((prev) => {
       const next = new Map(prev);
       for (const [permCode] of next) {
@@ -254,6 +273,39 @@ export function PermissionMatrixView() {
         }
       }
       return next;
+    });
+  };
+
+  const handleToggleMultiScope = (resource: RbacResource, scope: RbacScope) => {
+    setResourceMultiScopes((prev) => {
+      const current = prev.get(resource) ?? ['ALL'];
+      let next: RbacScope[];
+      if (scope === 'ALL') {
+        next = ['ALL'];
+      } else {
+        const withoutAll = current.filter((s) => s !== 'ALL');
+        if (withoutAll.includes(scope)) {
+          next = withoutAll.filter((s) => s !== scope);
+          if (next.length === 0) next = ['ALL'];
+        } else {
+          next = [...withoutAll, scope];
+        }
+      }
+      const updated = new Map(prev).set(resource, next);
+      // Sync primary scope = most permissive
+      const priority: Record<string, number> = { ALL: 4, FACULTY: 3, MAJOR: 2, OWN: 1 };
+      const primary = next.reduce((best, s) =>
+        (priority[s] ?? 0) > (priority[best] ?? 0) ? s : best,
+      );
+      setResourceScopes((ps) => new Map(ps).set(resource, primary));
+      setMatrixState((pm) => {
+        const m = new Map(pm);
+        for (const [permCode] of m) {
+          if (permCode.startsWith(`${resource}_`)) m.set(permCode, primary);
+        }
+        return m;
+      });
+      return updated;
     });
   };
 
@@ -308,6 +360,9 @@ export function PermissionMatrixView() {
       RbacResource,
       typeof RESOURCE_METADATA[RbacResource],
     ][]) {
+      if (resKey === 'ACHIEVEMENT' && selectedRoleCode !== 'STUDENT') {
+        continue;
+      }
       const scope = resourceScopes.get(resKey) || 'ALL';
       let actionsToAdd: RbacAction[] = [];
 
@@ -330,6 +385,36 @@ export function PermissionMatrixView() {
     setMatrixState(next);
   };
 
+  // Detect if there are unsaved modifications compared to roleDetail
+  const isDirty = useMemo(() => {
+    if (!roleDetail) return false;
+    if (matrixState.size !== roleDetail.permissions.length) return true;
+
+    for (const p of roleDetail.permissions) {
+      if (!matrixState.has(p.permissionCode)) return true;
+      if (matrixState.get(p.permissionCode) !== p.scope) return true;
+    }
+
+    for (const [res, ms] of resourceMultiScopes.entries()) {
+      const origPerms = roleDetail.permissions.filter((p) =>
+        p.permissionCode.startsWith(`${res}_`),
+      );
+      if (origPerms.length > 0) {
+        const origScopes = origPerms[0].scopes?.length
+          ? origPerms[0].scopes
+          : [origPerms[0].scope];
+        if (
+          ms.length !== origScopes.length ||
+          !ms.every((s) => origScopes.includes(s))
+        ) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }, [roleDetail, matrixState, resourceMultiScopes]);
+
   // Detect Warnings: has mutation permissions but missing READ
   const warnings = useMemo(() => {
     const list: Array<{ resource: RbacResource; message: string }> = [];
@@ -337,6 +422,9 @@ export function PermissionMatrixView() {
       RbacResource,
       typeof RESOURCE_METADATA[RbacResource],
     ][]) {
+      if (resKey === 'ACHIEVEMENT' && selectedRoleCode !== 'STUDENT') {
+        continue;
+      }
       const hasRead = matrixState.has(`${resKey}_READ`);
       const hasMutations = meta.actions.some(
         (a) => a !== 'READ' && matrixState.has(`${resKey}_${a}`),
@@ -349,15 +437,25 @@ export function PermissionMatrixView() {
       }
     }
     return list;
-  }, [matrixState]);
+  }, [matrixState, selectedRoleCode]);
 
   const handleSave = () => {
-    const assignments: RolePermissionAssignment[] = Array.from(matrixState.entries()).map(
-      ([code, scope]) => ({
-        permissionCode: code,
-        scope,
-      }),
-    );
+    const assignments: RolePermissionAssignment[] = Array.from(matrixState.entries())
+      .filter(([code]) => {
+        if (selectedRoleCode !== 'STUDENT' && code.startsWith('ACHIEVEMENT_')) {
+          return false;
+        }
+        return true;
+      })
+      .map(([code, scope]) => {
+        const resource = code.split('_')[0] as RbacResource;
+        const multiScopes = resourceMultiScopes.get(resource);
+        return {
+          permissionCode: code,
+          scope,
+          scopes: multiScopes?.length ? multiScopes : [scope],
+        };
+      });
     updateMutation.mutate(assignments);
   };
 
@@ -396,78 +494,44 @@ export function PermissionMatrixView() {
               </div>
             </div>
 
-            <Button
-              onClick={() => setIsCreateOpen(true)}
-              className="gap-2 bg-[#0077ff] hover:bg-[#0062d2] text-white shadow-sm font-semibold rounded-xl px-4 py-2"
-            >
-              <Plus className="size-4" />
-              <span>Tạo vai trò</span>
-            </Button>
+            {canCreateRole && (
+              <Button
+                onClick={() => setIsCreateOpen(true)}
+                className="gap-2 bg-[#0077ff] hover:bg-[#0062d2] text-white shadow-sm font-semibold rounded-xl px-4 py-2"
+              >
+                <Plus className="size-4" />
+                <span>Tạo vai trò</span>
+              </Button>
+            )}
           </div>
 
-          {/* Filter / Tabs Bar */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl bg-slate-100 p-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('SYSTEM')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${activeTab === 'SYSTEM'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                >
-                  Vai trò hệ thống
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('CUSTOM')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${activeTab === 'CUSTOM'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                >
-                  Vai trò tùy chỉnh
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('ALL')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${activeTab === 'ALL'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                >
-                  Tất cả vai trò
-                </button>
-              </div>
-
-              <span className="text-xs text-slate-500 hidden md:inline">
-                {filteredRoles.length} vai trò •{' '}
-                {activeTab === 'SYSTEM'
-                  ? 'Chỉ hiển thị các vai trò dùng cho quản trị hệ thống.'
-                  : activeTab === 'CUSTOM'
-                    ? 'Hiển thị các vai trò tùy chỉnh do quản trị viên tạo.'
-                    : 'Tất cả các vai trò trong hệ thống.'}
-              </span>
-            </div>
-
-            {/* Search Input */}
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
+          {/* Search Bar */}
+          <div className="flex items-center justify-between bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
+            <div className="relative w-full">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm vai trò..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-3 py-1.5 text-xs placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                placeholder="Tìm kiếm vai trò theo tên hoặc mã..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-8 py-2 text-xs placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 transition-all"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
           {/* Master-Detail Layout (2 Columns) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* Left Column: Role List (4 cols) */}
-            <div className="lg:col-span-4 flex flex-col gap-2.5">
+            {/* Left Column: Role List (4 cols) with Scroll Box */}
+            <div className="lg:col-span-4 flex flex-col gap-2.5 max-h-[calc(100vh-230px)] overflow-y-auto pr-1.5 scrollbar-thin scrollbar-thumb-slate-200 hover:scrollbar-thumb-slate-300">
               {isLoadingRoles ? (
                 <div className="p-4 bg-white rounded-2xl border border-slate-200">
                   <TableSkeleton rows={5} />
@@ -484,9 +548,9 @@ export function PermissionMatrixView() {
                       key={role.code}
                       type="button"
                       onClick={() => setSelectedRoleCode(role.code)}
-                      className={`w-full text-left p-3.5 rounded-2xl border transition-all duration-150 relative ${isSelected
-                          ? 'border-blue-500 bg-blue-50/60 shadow-xs ring-2 ring-blue-500/20'
-                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 shadow-2xs'
+                      className={`w-full text-left p-3.5 rounded-2xl border transition-all duration-150 relative shrink-0 ${isSelected
+                        ? 'border-blue-500 bg-blue-50/60 shadow-xs ring-2 ring-blue-500/20'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 shadow-2xs'
                         }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -556,18 +620,6 @@ export function PermissionMatrixView() {
                           <h2 className="text-lg font-bold text-slate-900">
                             {roleDetail.name}
                           </h2>
-                          <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
-                            {roleDetail.code}
-                          </span>
-                          {roleDetail.isSystem ? (
-                            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                              Quản trị hệ thống
-                            </span>
-                          ) : (
-                            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
-                              Tùy chỉnh
-                            </span>
-                          )}
                           <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
                             {matrixState.size} quyền
                           </span>
@@ -582,118 +634,129 @@ export function PermissionMatrixView() {
                             ? 'Vai trò hệ thống: không thể đổi tên hay xoá. Bạn vẫn chỉnh được mô tả và quyền.'
                             : 'Vai trò tùy chỉnh: có thể chỉnh sửa tên, mô tả hoặc xóa khi không có tài khoản liên kết.'}
                         </p>
-                      </div>
 
-                      {/* Options menu */}
-                      <div className="relative">
-                        <button
-                          type="button"
-                          onClick={() => setIsMenuOpen((prev) => !prev)}
-                          aria-label="Tùy chọn vai trò"
-                          className="grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
-                        >
-                          <MoreVertical className="size-4" />
-                        </button>
-
-                        {isMenuOpen && (
-                          <div className="absolute right-0 top-full mt-1.5 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg z-20 animate-in fade-in zoom-in-95 duration-150">
-                            {canUpdateMatrix && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setIsMenuOpen(false);
-                                  setEditingRole(roleDetail);
-                                }}
-                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100"
-                              >
-                                <Edit2 className="size-3.5" />
-                                <span>Chỉnh sửa thông tin</span>
-                              </button>
-                            )}
-                            {canCreateRole && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setIsMenuOpen(false);
-                                  setCloningRole(roleDetail);
-                                }}
-                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-purple-700 hover:bg-purple-50"
-                              >
-                                <Copy className="size-3.5" />
-                                <span>Nhân bản vai trò</span>
-                              </button>
-                            )}
-                            {canDeleteRole && !roleDetail.isSystem && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setIsMenuOpen(false);
-                                  setDeletingRole(roleDetail);
-                                }}
-                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50"
-                              >
-                                <Trash2 className="size-3.5" />
-                                <span>Xóa vai trò</span>
-                              </button>
-                            )}
+                        {isOwnRole && !isSystemAdmin && (
+                          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200/80 px-2.5 py-1 rounded-lg mt-2">
+                            <ShieldCheck className="size-3.5 shrink-0" />
+                            <span>Vai trò hiện tại của bạn (chỉ xem, không thể tự chỉnh sửa quyền của chính mình)</span>
                           </div>
                         )}
                       </div>
+
+                      {/* Options menu */}
+                      {(canEditCurrentRole || canCreateRole || (canDeleteRole && !roleDetail.isSystem && !isOwnRole)) && (
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() => setIsMenuOpen((prev) => !prev)}
+                            aria-label="Tùy chọn vai trò"
+                            className="grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                          >
+                            <MoreVertical className="size-4" />
+                          </button>
+
+                          {isMenuOpen && (
+                            <div className="absolute right-0 top-full mt-1.5 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg z-20 animate-in fade-in zoom-in-95 duration-150">
+                              {canEditCurrentRole && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setIsMenuOpen(false);
+                                    setEditingRole(roleDetail);
+                                  }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100"
+                                >
+                                  <Edit2 className="size-3.5" />
+                                  <span>Chỉnh sửa thông tin</span>
+                                </button>
+                              )}
+                              {canCreateRole && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setIsMenuOpen(false);
+                                    setCloningRole(roleDetail);
+                                  }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-purple-700 hover:bg-purple-50"
+                                >
+                                  <Copy className="size-3.5" />
+                                  <span>Nhân bản vai trò</span>
+                                </button>
+                              )}
+                              {canDeleteRole && !roleDetail.isSystem && !isOwnRole && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setIsMenuOpen(false);
+                                    setDeletingRole(roleDetail);
+                                  }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                  <span>Xóa vai trò</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {/* Preset Buttons */}
-                    <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
-                      <span className="text-xs text-slate-500 font-medium mr-1">Áp dụng mẫu:</span>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleApplyPreset('VIEWER')}
-                        className="h-7 gap-1.5 text-xs border-slate-200 rounded-lg px-2.5"
-                      >
-                        <Eye className="size-3.5" />
-                        <span>Chỉ xem</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleApplyPreset('EDITOR')}
-                        className="h-7 gap-1.5 text-xs border-slate-200 rounded-lg px-2.5"
-                      >
-                        <FileEdit className="size-3.5" />
-                        <span>Biên tập</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleApplyPreset('MANAGER')}
-                        className="h-7 gap-1.5 text-xs border-slate-200 rounded-lg px-2.5"
-                      >
-                        <FolderLock className="size-3.5" />
-                        <span>Quản lý</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleApplyPreset('FULL_ACCESS')}
-                        className="h-7 gap-1.5 text-xs border-blue-200 text-blue-700 hover:bg-blue-50 rounded-lg px-2.5"
-                      >
-                        <Sparkles className="size-3.5" />
-                        <span>Toàn quyền</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleApplyPreset('CLEAR')}
-                        className="h-7 text-xs text-red-600 hover:bg-red-50 rounded-lg px-2.5"
-                      >
-                        Bỏ chọn
-                      </Button>
-                    </div>
+                    {canEditCurrentRole && (
+                      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+                        <span className="text-xs text-slate-500 font-medium mr-1">Áp dụng mẫu:</span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleApplyPreset('VIEWER')}
+                          className="h-7 gap-1.5 text-xs border-slate-200 rounded-lg px-2.5"
+                        >
+                          <Eye className="size-3.5" />
+                          <span>Chỉ xem</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleApplyPreset('EDITOR')}
+                          className="h-7 gap-1.5 text-xs border-slate-200 rounded-lg px-2.5"
+                        >
+                          <FileEdit className="size-3.5" />
+                          <span>Biên tập</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleApplyPreset('MANAGER')}
+                          className="h-7 gap-1.5 text-xs border-slate-200 rounded-lg px-2.5"
+                        >
+                          <FolderLock className="size-3.5" />
+                          <span>Quản lý</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleApplyPreset('FULL_ACCESS')}
+                          className="h-7 gap-1.5 text-xs border-blue-200 text-blue-700 hover:bg-blue-50 rounded-lg px-2.5"
+                        >
+                          <Sparkles className="size-3.5" />
+                          <span>Toàn quyền</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleApplyPreset('CLEAR')}
+                          className="h-7 text-xs text-red-600 hover:bg-red-50 rounded-lg px-2.5"
+                        >
+                          Bỏ chọn
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -721,222 +784,290 @@ export function PermissionMatrixView() {
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs border-collapse min-w-[760px]">
+                    <table className="w-full text-left text-xs border-collapse">
                       <thead>
                         <tr className="border-b border-slate-100 bg-slate-50/90 font-semibold uppercase tracking-wider text-slate-700">
-                          <th className="py-3 px-4 w-52">Tài nguyên</th>
-                          <th className="py-3 px-2 text-center w-16">Xem</th>
-                          <th className="py-3 px-2 text-center w-16">Tạo</th>
-                          <th className="py-3 px-2 text-center w-16">Sửa</th>
-                          <th className="py-3 px-2 text-center w-16">Xóa</th>
-                          <th className="py-3 px-2 text-center w-16">Duyệt</th>
-                          <th className="py-3 px-3 w-48">Phạm vi</th>
-                          <th className="py-3 px-4 text-right w-36">Thao tác</th>
+                          <th className="py-3 pl-4 pr-2">Tài nguyên</th>
+                          <th className="py-3 px-1 text-center w-10">Xem</th>
+                          <th className="py-3 px-1 text-center w-10">Tạo</th>
+                          <th className="py-3 px-1 text-center w-10">Sửa</th>
+                          <th className="py-3 px-1 text-center w-10">Xóa</th>
+                          <th className="py-3 px-1 text-center w-10">Duyệt</th>
+                          <th className="py-3 px-2 text-center w-44">Phạm vi</th>
+                          {canEditCurrentRole && (
+                            <th className="py-3 pl-1 pr-4 text-center w-28">Thao tác</th>
+                          )}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-slate-800">
-                        {(Object.keys(RESOURCE_METADATA) as RbacResource[]).map((resource) => {
-                          const meta = RESOURCE_METADATA[resource];
-                          const currentScope = resourceScopes.get(resource) || 'ALL';
+                        {(Object.keys(RESOURCE_METADATA) as RbacResource[])
+                          .map((resource) => {
+                            const meta = RESOURCE_METADATA[resource];
+                            const currentScope = resourceScopes.get(resource) || 'ALL';
 
-                          const hasRead = meta.actions.includes('READ');
-                          const isReadChecked = matrixState.has(`${resource}_READ`);
+                            const hasRead = meta.actions.includes('READ');
+                            const isReadChecked = matrixState.has(`${resource}_READ`);
 
-                          const hasCreate = meta.actions.includes('CREATE');
-                          const isCreateChecked = matrixState.has(`${resource}_CREATE`);
+                            const hasCreate = meta.actions.includes('CREATE');
+                            const isCreateChecked = matrixState.has(`${resource}_CREATE`);
 
-                          const hasUpdate = meta.actions.includes('UPDATE');
-                          const isUpdateChecked = matrixState.has(`${resource}_UPDATE`);
+                            const hasUpdate = meta.actions.includes('UPDATE');
+                            const isUpdateChecked = matrixState.has(`${resource}_UPDATE`);
 
-                          const hasDelete = meta.actions.includes('DELETE');
-                          const isDeleteChecked = matrixState.has(`${resource}_DELETE`);
+                            const hasDelete = meta.actions.includes('DELETE');
+                            const isDeleteChecked = matrixState.has(`${resource}_DELETE`);
 
-                          const hasApprove = meta.actions.includes('APPROVE');
-                          const isApproveChecked = matrixState.has(`${resource}_APPROVE`);
+                            const hasApprove = meta.actions.includes('APPROVE');
+                            const isApproveChecked = matrixState.has(`${resource}_APPROVE`);
 
-                          return (
-                            <tr key={resource} className="hover:bg-slate-50/60 transition-colors">
-                              {/* Resource Name */}
-                              <td className="py-3 px-4">
-                                <div>
-                                  <p className="font-bold text-slate-900">{meta.label}</p>
-                                  <p className="font-mono text-[10px] text-blue-700">{resource}</p>
-                                </div>
-                              </td>
+                            return (
+                              <tr key={resource} className="hover:bg-slate-50/60 transition-colors">
+                                {/* Resource Name */}
+                                <td className="py-3 pl-4 pr-2">
+                                  <p className="font-semibold text-slate-900 leading-tight">{meta.label}</p>
+                                  <p className="font-mono text-[10px] text-blue-600 font-medium uppercase mt-0.5">
+                                    {resource}
+                                  </p>
+                                </td>
 
-                              {/* READ */}
-                              <td className="py-3 px-2 text-center">
-                                {hasRead ? (
-                                  <label className="inline-flex items-center justify-center cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      checked={isReadChecked}
-                                      onChange={() => handleToggleAction(resource, 'READ')}
-                                      className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600 focus:ring-offset-0 cursor-pointer"
-                                    />
-                                  </label>
-                                ) : (
-                                  <span className="text-slate-300 text-[10px]">—</span>
+                                {/* READ */}
+                                <td className="py-3 px-1 text-center">
+                                  {hasRead ? (
+                                    <label className="inline-flex items-center justify-center cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        disabled={!canEditCurrentRole}
+                                        checked={isReadChecked}
+                                        onChange={() => handleToggleAction(resource, 'READ')}
+                                        className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600 focus:ring-offset-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                                      />
+                                    </label>
+                                  ) : (
+                                    <span className="text-slate-300 text-[10px]">—</span>
+                                  )}
+                                </td>
+
+                                {/* CREATE */}
+                                <td className="py-3 px-1 text-center">
+                                  {hasCreate ? (
+                                    <label className="inline-flex items-center justify-center cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        disabled={!canEditCurrentRole}
+                                        checked={isCreateChecked}
+                                        onChange={() => handleToggleAction(resource, 'CREATE')}
+                                        className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600 focus:ring-offset-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                                      />
+                                    </label>
+                                  ) : (
+                                    <span className="text-slate-300 text-[10px]">—</span>
+                                  )}
+                                </td>
+
+                                {/* UPDATE */}
+                                <td className="py-3 px-1 text-center">
+                                  {hasUpdate ? (
+                                    <label className="inline-flex items-center justify-center cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        disabled={!canEditCurrentRole}
+                                        checked={isUpdateChecked}
+                                        onChange={() => handleToggleAction(resource, 'UPDATE')}
+                                        className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600 focus:ring-offset-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                                      />
+                                    </label>
+                                  ) : (
+                                    <span className="text-slate-300 text-[10px]">—</span>
+                                  )}
+                                </td>
+
+                                {/* DELETE */}
+                                <td className="py-3 px-1 text-center">
+                                  {hasDelete ? (
+                                    <label className="inline-flex items-center justify-center cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        disabled={!canEditCurrentRole}
+                                        checked={isDeleteChecked}
+                                        onChange={() => handleToggleAction(resource, 'DELETE')}
+                                        className="size-4 rounded border-slate-300 text-red-600 focus:ring-red-600 focus:ring-offset-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                                      />
+                                    </label>
+                                  ) : (
+                                    <span className="text-slate-300 text-[10px]">—</span>
+                                  )}
+                                </td>
+
+                                {/* APPROVE */}
+                                <td className="py-3 px-1 text-center">
+                                  {hasApprove ? (
+                                    <label className="inline-flex items-center justify-center cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        disabled={!canEditCurrentRole}
+                                        checked={isApproveChecked}
+                                        onChange={() => handleToggleAction(resource, 'APPROVE')}
+                                        className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600 focus:ring-offset-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                                      />
+                                    </label>
+                                  ) : (
+                                    <span className="text-slate-300 text-[10px]">—</span>
+                                  )}
+                                </td>
+
+                                {/* SCOPE SELECTOR */}
+                                <td className="py-3 px-2 w-44">
+                                  {resource === 'USER' && meta.allowedScopes.length > 1 ? (
+                                    // Multi-select scope combobox for resources with FACULTY+MAJOR scope
+                                    <div className="relative w-full">
+                                      <button
+                                        type="button"
+                                        disabled={!canEditCurrentRole}
+                                        onClick={() => setOpenMultiScopeDropdown(openMultiScopeDropdown === resource ? null : resource)}
+                                        className="w-full flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-800 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 hover:border-slate-300 disabled:opacity-60 disabled:cursor-not-allowed"
+                                      >
+                                        <span className="truncate">
+                                          {(() => {
+                                            const ms = resourceMultiScopes.get(resource) ?? [currentScope];
+                                            if (ms.includes('ALL')) return SCOPE_LABELS['ALL'].label;
+                                            return ms.map((s) => SCOPE_LABELS[s]?.label ?? s).join(' + ');
+                                          })()}
+                                        </span>
+                                        <span className="ml-1 text-slate-400">▾</span>
+                                      </button>
+
+                                      {openMultiScopeDropdown === resource && canEditCurrentRole && (
+                                        <>
+                                          <div
+                                            className="fixed inset-0 z-10"
+                                            onClick={() => setOpenMultiScopeDropdown(null)}
+                                          />
+                                          <div className="absolute left-0 top-full mt-1 w-48 z-20 rounded-xl border border-slate-200 bg-white shadow-lg p-2 space-y-1">
+                                            {meta.allowedScopes.map((scope) => {
+                                              const ms = resourceMultiScopes.get(resource) ?? [currentScope];
+                                              const isChecked = scope === 'ALL'
+                                                ? ms.includes('ALL')
+                                                : ms.includes(scope) && !ms.includes('ALL');
+                                              return (
+                                                <label
+                                                  key={scope}
+                                                  className="flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer hover:bg-slate-50"
+                                                >
+                                                  <input
+                                                    type="checkbox"
+                                                    checked={isChecked}
+                                                    onChange={() => handleToggleMultiScope(resource, scope)}
+                                                    className="size-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-600 cursor-pointer"
+                                                  />
+                                                  <span className="text-[11px] font-medium text-slate-700">
+                                                    {SCOPE_LABELS[scope].label}
+                                                  </span>
+                                                </label>
+                                              );
+                                            })}
+                                          </div>
+                                        </>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    // Single-select scope dropdown for other resources
+                                    <select
+                                      value={currentScope}
+                                      disabled={!canEditCurrentRole}
+                                      onChange={(e) =>
+                                        handleChangeResourceScope(resource, e.target.value as RbacScope)
+                                      }
+                                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:opacity-60 disabled:cursor-not-allowed"
+                                    >
+                                      {meta.allowedScopes.map((scope) => (
+                                        <option key={scope} value={scope}>
+                                          {SCOPE_LABELS[scope].label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  )}
+                                </td>
+
+                                {/* ROW QUICK ACTIONS */}
+                                {canEditCurrentRole && (
+                                  <td className="py-3 pl-1 pr-4 text-center whitespace-nowrap w-28">
+                                    <div className="flex items-center justify-center gap-1 text-[11px]">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRowSelectAll(resource)}
+                                        className="px-1 py-0.5 rounded text-blue-700 hover:bg-blue-50 font-medium"
+                                      >
+                                        Tất cả
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRowSelectCrud(resource)}
+                                        className="px-1 py-0.5 rounded text-slate-600 hover:bg-slate-100 font-medium"
+                                      >
+                                        CRUD
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRowDeselectAll(resource)}
+                                        className="px-1 py-0.5 rounded text-red-600 hover:bg-red-50 font-medium"
+                                      >
+                                        Bỏ
+                                      </button>
+                                    </div>
+                                  </td>
                                 )}
-                              </td>
-
-                              {/* CREATE */}
-                              <td className="py-3 px-2 text-center">
-                                {hasCreate ? (
-                                  <label className="inline-flex items-center justify-center cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      checked={isCreateChecked}
-                                      onChange={() => handleToggleAction(resource, 'CREATE')}
-                                      className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600 focus:ring-offset-0 cursor-pointer"
-                                    />
-                                  </label>
-                                ) : (
-                                  <span className="text-slate-300 text-[10px]">—</span>
-                                )}
-                              </td>
-
-                              {/* UPDATE */}
-                              <td className="py-3 px-2 text-center">
-                                {hasUpdate ? (
-                                  <label className="inline-flex items-center justify-center cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      checked={isUpdateChecked}
-                                      onChange={() => handleToggleAction(resource, 'UPDATE')}
-                                      className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600 focus:ring-offset-0 cursor-pointer"
-                                    />
-                                  </label>
-                                ) : (
-                                  <span className="text-slate-300 text-[10px]">—</span>
-                                )}
-                              </td>
-
-                              {/* DELETE */}
-                              <td className="py-3 px-2 text-center">
-                                {hasDelete ? (
-                                  <label className="inline-flex items-center justify-center cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      checked={isDeleteChecked}
-                                      onChange={() => handleToggleAction(resource, 'DELETE')}
-                                      className="size-4 rounded border-slate-300 text-red-600 focus:ring-red-600 focus:ring-offset-0 cursor-pointer"
-                                    />
-                                  </label>
-                                ) : (
-                                  <span className="text-slate-300 text-[10px]">—</span>
-                                )}
-                              </td>
-
-                              {/* APPROVE */}
-                              <td className="py-3 px-2 text-center">
-                                {hasApprove ? (
-                                  <label className="inline-flex items-center justify-center cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      checked={isApproveChecked}
-                                      onChange={() => handleToggleAction(resource, 'APPROVE')}
-                                      className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600 focus:ring-offset-0 cursor-pointer"
-                                    />
-                                  </label>
-                                ) : (
-                                  <span className="text-slate-300 text-[10px]">—</span>
-                                )}
-                              </td>
-
-                              {/* SCOPE SELECTOR */}
-                              <td className="py-3 px-3">
-                                <select
-                                  value={currentScope}
-                                  onChange={(e) =>
-                                    handleChangeResourceScope(resource, e.target.value as RbacScope)
-                                  }
-                                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-800 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-                                >
-                                  {meta.allowedScopes.map((scope) => (
-                                    <option key={scope} value={scope}>
-                                      {SCOPE_LABELS[scope].label}
-                                    </option>
-                                  ))}
-                                </select>
-                              </td>
-
-                              {/* ROW QUICK ACTIONS */}
-                              <td className="py-3 px-4 text-right whitespace-nowrap">
-                                <div className="flex items-center justify-end gap-1 text-[11px]">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRowSelectAll(resource)}
-                                    className="px-1.5 py-0.5 rounded text-blue-700 hover:bg-blue-50 font-medium"
-                                  >
-                                    Tất cả
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRowSelectCrud(resource)}
-                                    className="px-1.5 py-0.5 rounded text-slate-600 hover:bg-slate-100 font-medium"
-                                  >
-                                    CRUD
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRowDeselectAll(resource)}
-                                    className="px-1.5 py-0.5 rounded text-red-600 hover:bg-red-50 font-medium"
-                                  >
-                                    Bỏ
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
+                              </tr>
+                            );
+                          })}
                       </tbody>
                     </table>
                   </div>
                 )}
               </div>
 
-              {/* Sticky Bottom Save Bar */}
-              <div className="sticky bottom-4 z-20 flex items-center justify-between gap-4 p-3.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg">
-                <div className="flex items-center gap-2.5">
-                  <div className="grid size-8 place-items-center rounded-lg bg-blue-50 text-blue-700 font-bold text-xs">
-                    <Lock className="size-4" />
+              {/* Sticky Bottom Save Bar (Only shown when modified and allowed to edit) */}
+              {canEditCurrentRole && isDirty && (
+                <div className="sticky bottom-4 z-20 flex items-center justify-between gap-4 p-3.5 rounded-2xl bg-white/95 backdrop-blur-md border border-blue-200 shadow-xl ring-2 ring-blue-500/10 animate-in fade-in slide-in-from-bottom-4 duration-200">
+                  <div className="flex items-center gap-2.5">
+                    <div className="grid size-8 place-items-center rounded-lg bg-blue-50 text-blue-700 font-bold text-xs">
+                      <Lock className="size-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">
+                        Có thay đổi chưa lưu (<span className="text-blue-700">{matrixState.size}</span> quyền hạn)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Cho vai trò <strong className="text-slate-800">{roleDetail?.name}</strong>
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">
-                      Đã cấu hình <span className="text-blue-700">{matrixState.size}</span> quyền hạn
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Cho vai trò <strong className="text-slate-800">{roleDetail?.name}</strong>
-                    </p>
+
+                  <div className="flex items-center gap-2.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleReset}
+                      disabled={updateMutation.isPending}
+                      className="gap-1.5 text-xs border-slate-300 rounded-xl"
+                    >
+                      <RotateCcw className="size-3.5" />
+                      <span>Hoàn tác</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleSave}
+                      disabled={!canEditCurrentRole || updateMutation.isPending}
+                      className="gap-1.5 bg-[#002b6b] hover:bg-[#1a428a] text-white shadow-md rounded-xl font-semibold text-xs px-4 disabled:opacity-50"
+                    >
+                      <Save className="size-3.5" />
+                      <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu ma trận quyền'}</span>
+                    </Button>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-2.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleReset}
-                    disabled={updateMutation.isPending}
-                    className="gap-1.5 text-xs border-slate-300 rounded-xl"
-                  >
-                    <RotateCcw className="size-3.5" />
-                    <span>Hoàn tác</span>
-                  </Button>
-
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={handleSave}
-                    disabled={!canUpdateMatrix || updateMutation.isPending}
-                    className="gap-1.5 bg-[#002b6b] hover:bg-[#1a428a] text-white shadow-md rounded-xl font-semibold text-xs px-4 disabled:opacity-50"
-                  >
-                    <Save className="size-3.5" />
-                    <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu ma trận quyền'}</span>
-                  </Button>
-                </div>
-              </div>
+              )}
             </div>
           </div>
         </div>

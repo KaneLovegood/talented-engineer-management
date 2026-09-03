@@ -1,4 +1,4 @@
-﻿# KSTN Program Management - Cycles, applications, and reviews
+# KSTN Program Management - Cycles, applications, and reviews
 
 > Part of the normative KSTN agent specification. Return to [the specification index](../KSTN_Agent_Spec_EN.md) for the reading order.
 
@@ -26,7 +26,7 @@ applicationEndAt
 reviewStartAt
 reviewEndAt
 status
-scoringRuleSetVersionId
+criteriaSetVersionId
 createdByUserId
 createdAt
 updatedAt
@@ -144,7 +144,7 @@ At submission time, store:
 studentProfileSnapshotJson
 selectedAchievementSnapshots
 evidenceSnapshotMetadata
-scoringRuleSetVersionId
+criteriaSetVersionId
 submittedAt
 ```
 

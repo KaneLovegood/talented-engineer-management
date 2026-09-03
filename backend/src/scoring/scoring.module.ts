@@ -5,7 +5,7 @@ import { ApplicationEntity, ApplicationSchema } from '../achievements/schemas/ap
 import {
   EvaluationCycleEntity,
   EvaluationCycleSchema,
-} from '../achievements/schemas/evaluation-cycle.schema';
+} from '../achievements/schemas/program-cycle.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
@@ -17,12 +17,12 @@ import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema
 import {
   EvaluationCriterionEntity,
   EvaluationCriterionSchema,
-} from './schemas/evaluation-criterion.schema';
+} from './schemas/scoring-criteria.schema';
 import {
   ScoringRuleSetVersionEntity,
   ScoringRuleSetVersionSchema,
-} from './schemas/scoring-rule-set-version.schema';
-import { ScoringRuleSetEntity, ScoringRuleSetSchema } from './schemas/scoring-rule-set.schema';
+} from './schemas/scoring-set-version.schema';
+import { ScoringRuleSetEntity, ScoringRuleSetSchema } from './schemas/scoring-set.schema';
 import { ScoringRuleEntity, ScoringRuleSchema } from './schemas/scoring-rule.schema';
 import { ScoringValidatorService } from './scoring-validator.service';
 import { ScoringController } from './scoring.controller';

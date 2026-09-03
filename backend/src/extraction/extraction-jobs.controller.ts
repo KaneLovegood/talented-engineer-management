@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -11,6 +12,8 @@ import {
 } from './dto/extraction-job.dto';
 import { ExtractionJobsService } from './extraction-jobs.service';
 
+@ApiTags('Extraction Jobs')
+@ApiBearerAuth('bearer-auth')
 @Controller('extraction-jobs')
 @UseGuards(RolesGuard)
 @Roles('STUDENT')

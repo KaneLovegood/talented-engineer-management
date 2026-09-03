@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, Model, Types } from 'mongoose';
+import { Connection, Model } from 'mongoose';
 
 import {
   ApplicationDocument,
@@ -9,7 +9,8 @@ import {
 import {
   EvaluationCycleDocument,
   EvaluationCycleEntity,
-} from '../achievements/schemas/evaluation-cycle.schema';
+} from '../achievements/schemas/program-cycle.schema';
+import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
 import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
 import { MajorDocument, MajorEntity } from './schemas/major.schema';
@@ -19,19 +20,20 @@ import { ProgramDocument, ProgramEntity, type ProgramStatus } from './schemas/pr
 import {
   ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
-} from '../scoring/schemas/scoring-rule-set-version.schema';
+} from '../scoring/schemas/scoring-set-version.schema';
 import {
   ScoringRuleSetDocument,
   ScoringRuleSetEntity,
-} from '../scoring/schemas/scoring-rule-set.schema';
+} from '../scoring/schemas/scoring-set.schema';
 
 export interface CreateProgramPersistenceInput {
   actorRole: string;
   actorUserId: string;
   adminReason?: string;
-  cohortYear: number;
   code: string;
   description?: string;
+  entryCohortCode: string;
+  entryYear: number;
   facultyCode: string;
   majorCode: string;
   name: string;
@@ -40,7 +42,7 @@ export interface CreateProgramPersistenceInput {
 }
 
 export interface ProgramScopeFilter {
-  code?: { $in: string[] };
+  _id?: { $in: string[] };
   facultyCode?: { $in: string[] };
   majorCode?: { $in: string[] };
   status?: ProgramStatus;
@@ -57,6 +59,8 @@ export class ProgramsRepository {
     private readonly majorModel: Model<MajorDocument>,
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
+    @InjectModel(AuthUserEntity.name)
+    private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
     @InjectModel(ProgramVersionEntity.name)
@@ -72,17 +76,16 @@ export class ProgramsRepository {
   ) {}
 
   findProgramById(id: string): Promise<ProgramDocument | null> {
-    if (!Types.ObjectId.isValid(id)) return Promise.resolve(null);
     return this.programModel.findById(id).exec();
   }
 
   updateProgramStatus(id: string, status: ProgramStatus): Promise<ProgramDocument | null> {
-    return this.programModel.findByIdAndUpdate(id, { status }, { new: true }).exec();
+    return this.programModel.findByIdAndUpdate(id, { status }, { returnDocument: 'after' }).exec();
   }
 
-  async hasApplications(programId: Types.ObjectId, programCode: string): Promise<boolean> {
+  async hasApplications(programId: string): Promise<boolean> {
     const cycles = await this.evaluationCycleModel
-      .find({ programId: { $in: [programCode, programId.toString()] } })
+      .find({ programId })
       .select({ _id: 1 })
       .exec();
 
@@ -96,10 +99,19 @@ export class ProgramsRepository {
     return false;
   }
 
-  async deleteProgram(programId: Types.ObjectId): Promise<void> {
+  async hasCycles(programId: string): Promise<boolean> {
+    return (await this.evaluationCycleModel.countDocuments({ programId })) > 0;
+  }
+
+  async deleteProgram(programId: string): Promise<void> {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.authUserModel.updateMany(
+          { programIds: programId },
+          { $pull: { programIds: programId } },
+          { session },
+        );
         await this.programVersionModel.deleteMany({ programId }, { session });
         await this.programModel.findByIdAndDelete(programId, { session });
       });
@@ -236,7 +248,7 @@ export class ProgramsRepository {
     return this.programModel.find(filter).sort({ createdAt: -1 }).exec();
   }
 
-  findProgramVersions(programIds: Types.ObjectId[]): Promise<ProgramVersionDocument[]> {
+  findProgramVersions(programIds: string[]): Promise<ProgramVersionDocument[]> {
     return this.programVersionModel.find({ programId: { $in: programIds } }).exec();
   }
 
@@ -256,6 +268,8 @@ export class ProgramsRepository {
               code: input.code,
               createdByUserId: input.actorUserId,
               description: input.description,
+              entryCohortCode: input.entryCohortCode,
+              entryYear: input.entryYear,
               facultyCode: input.facultyCode,
               majorCode: input.majorCode,
               name: input.name,
@@ -268,7 +282,6 @@ export class ProgramsRepository {
         const [version] = await this.programVersionModel.create(
           [
             {
-              cohortYear: input.cohortYear,
               createdByUserId: input.actorUserId,
               programId: program._id,
               scoringRuleSetVersionIds: input.scoringRuleSetVersionIds,
@@ -290,6 +303,8 @@ export class ProgramsRepository {
               actorUserId: input.actorUserId,
               afterState: {
                 code: program.code,
+                entryCohortCode: program.entryCohortCode,
+                entryYear: program.entryYear,
                 facultyCode: program.facultyCode,
                 majorCode: program.majorCode,
                 status: program.status,

@@ -14,6 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { diskStorage } from 'multer';
 import { createReadStream } from 'node:fs';
@@ -27,8 +28,16 @@ import { AchievementsService, type UploadedFile as EvidenceUpload } from './achi
 
 const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024;
 
+@ApiTags('Attachments')
+@ApiBearerAuth('bearer-auth')
 @Controller('attachments')
-@Roles('STUDENT')
+@Roles(
+  'STUDENT',
+  'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+  'FACULTY_ADMINISTRATOR',
+  'MAJOR_HEAD',
+  'KSTN_PROGRAM_COORDINATOR',
+)
 export class AttachmentsController {
   constructor(private readonly achievements: AchievementsService) {}
 

@@ -11,6 +11,7 @@ import {
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 
 import { Public } from '../auth/decorators/public.decorator';
@@ -23,6 +24,7 @@ import {
 import { ExtractionJobsService } from './extraction-jobs.service';
 import { ExtractionWorkerGuard } from './guards/extraction-worker.guard';
 
+@ApiTags('Extraction Worker')
 @Public()
 @UseGuards(ExtractionWorkerGuard)
 @Controller('internal/extraction-worker')

@@ -11,6 +11,7 @@ export interface ApiError {
   fieldErrors?: Record<string, string>;
   retryAfterSeconds?: number;
   status: number;
+  message?: string;
 }
 
 export interface ApiErrorMessageOptions {
@@ -20,6 +21,8 @@ export interface ApiErrorMessageOptions {
 
 const ERROR_MESSAGES: Record<string, string> = {
   ACHIEVEMENT_LOCKED: 'Thành tích đang được sử dụng trong hồ sơ nên không thể thay đổi.',
+  APPLICATION_ALREADY_EXISTS_IN_PROGRAM:
+    'Bạn đã nộp một hồ sơ xét tuyển trong chương trình này ở một đợt đang mở.',
   APPLICATION_ALREADY_SUBMITTED: 'Hồ sơ đã được nộp và không thể chỉnh sửa.',
   AUTH_INVALID_CREDENTIALS: 'Thông tin đăng nhập không chính xác.',
   AUTH_SESSION_EXPIRED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
@@ -30,6 +33,8 @@ const ERROR_MESSAGES: Record<string, string> = {
     'Bộ tiêu chí đã từng được công bố hoặc có dữ liệu liên kết nên không thể xóa vĩnh viễn.',
   SCORING_RULE_SET_VERSION_DELETE_BLOCKED:
     'Phiên bản đã có dữ liệu liên kết hoặc từng được công bố nên không thể xóa vĩnh viễn.',
+  SCORING_RULE_SET_VERSION_ARCHIVE_BLOCKED:
+    'Phiên bản đã được công bố hoặc có dữ liệu liên kết nên không thể lưu trữ.',
   SCORING_VERSION_CONFLICT: 'Phiên bản đã thay đổi. Vui lòng tải lại dữ liệu trước khi tiếp tục.',
   UNSUPPORTED_FILE_TYPE: 'Định dạng tệp không được hỗ trợ.',
   UNKNOWN_ERROR: 'Đã xảy ra lỗi. Vui lòng thử lại.',
@@ -87,6 +92,7 @@ export function normalizeApiError(error: unknown): ApiError {
     fieldErrors: parseFieldErrors(payload?.fieldErrors),
     retryAfterSeconds: parseRetryAfter(error.response.headers['retry-after']),
     status: error.response.status,
+    message: payload && typeof payload.message === 'string' ? payload.message : undefined,
   };
 }
 
@@ -96,6 +102,10 @@ export function getApiErrorMessage(error: unknown, options: ApiErrorMessageOptio
 
   if (codeMessage) {
     return codeMessage;
+  }
+
+  if (apiError.message) {
+    return apiError.message;
   }
 
   const customStatusMessage = options.statusMessages?.[apiError.status];

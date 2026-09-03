@@ -11,7 +11,7 @@ const user: AuthUser = {
   institutionalCode: 'student.demo',
   majorCodes: [],
   name: 'Student Demo',
-  programCodes: [],
+  programIds: [],
   roleCodes: ['STUDENT'],
 };
 
