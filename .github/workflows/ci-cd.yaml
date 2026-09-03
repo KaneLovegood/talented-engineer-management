@@ -210,7 +210,6 @@ jobs:
           host: ${{ secrets.HOST }}
           username: ${{ secrets.USER }}
           key: ${{ secrets.SSH_KEY }}
-          password: ${{ secrets.SSH_PASSWORD }}
           port: ${{ secrets.PORT || 22 }}
           script: |
             set -e
