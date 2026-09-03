@@ -19,7 +19,9 @@ export function InfoTooltip({ description }: InfoTooltipProps) {
 
   const updatePosition = useCallback(() => {
     const trigger = triggerRef.current;
-    if (!trigger) return;
+    if (!trigger) {
+      return;
+    }
 
     const rect = trigger.getBoundingClientRect();
     const tooltipWidth = 288;
@@ -35,7 +37,9 @@ export function InfoTooltip({ description }: InfoTooltipProps) {
   }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      return;
+    }
 
     updatePosition();
     window.addEventListener('resize', updatePosition);

@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { CriterionConfigurationDetails } from '@/features/scoring/components/scoring-rules/inspectors/metric-inspectors';
 import {
   getConductScoreConfig,
   validateConductScoreConfig,
@@ -38,10 +39,6 @@ import {
   validateScientificPublicationConfig,
   withScientificPublicationConfig,
 } from '@/features/scoring/components/scoring-rules/metrics/achievement/scientific-publication-metric';
-import {
-  CriterionConfigurationDetails,
-  getProfessionalTrainingDisplayConfig,
-} from '@/features/scoring/components/scoring-rules/inspectors/metric-inspectors';
 import {
   getMetricDraft,
   getMetricKind,
@@ -494,7 +491,7 @@ export function ScoringCriterionCard({
                 value={draft.description}
                 onChange={(e) => setDraft((prev) => ({ ...prev, description: e.target.value }))}
                 placeholder="Nhập ghi chú áp dụng nếu có..."
-                className="h-9 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-xs text-[#191c1e] outline-none transition-colors focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                className="h-9 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-xs text-[#191c1e] transition-colors outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
               />
             </div>
           </div>

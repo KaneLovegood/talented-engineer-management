@@ -13,8 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
-import type { AuthUser } from '../auth/auth.types';
-import { ROLE_CODES } from '../auth/auth.types';
+import { type AuthUser, ROLE_CODES } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CopyCriteriaDto } from './dto/copy-criteria.dto';
@@ -23,8 +22,8 @@ import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
 import { CriterionDto } from './dto/criterion.dto';
 import { DelegateCoordinatorsDto } from './dto/delegate-coordinators.dto';
 import { ListReusableCriteriaQueryDto } from './dto/list-reusable-criteria-query.dto';
-import { ListReusableSourcesQueryDto } from './dto/list-reusable-sources-query.dto';
 import { ListReusableSourceVersionsQueryDto } from './dto/list-reusable-source-versions-query.dto';
+import { ListReusableSourcesQueryDto } from './dto/list-reusable-sources-query.dto';
 import { ListRuleSetsQueryDto } from './dto/list-rule-sets-query.dto';
 import { PublishVersionDto } from './dto/publish-version.dto';
 import { UpdateRuleSetDto } from './dto/update-rule-set.dto';

@@ -185,10 +185,7 @@ export function ReusableCriterionCard({
               {detailQuery.isPending ? (
                 <DetailSkeleton className="bg-[#f7f9fc]" label="Đang tải chi tiết quy tắc" />
               ) : detailQuery.error ? (
-                <p
-                  role="alert"
-                  className="rounded-lg bg-[#ffdad6] p-2.5 text-xs text-[#93000a]"
-                >
+                <p role="alert" className="rounded-lg bg-[#ffdad6] p-2.5 text-xs text-[#93000a]">
                   {scoringErrorMessage(detailQuery.error)}
                 </p>
               ) : detailQuery.data ? (
@@ -201,4 +198,3 @@ export function ReusableCriterionCard({
     </article>
   );
 }
-

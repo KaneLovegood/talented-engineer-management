@@ -8,10 +8,7 @@ import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.sc
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
-import {
-  ScoringRuleSetEntity,
-  ScoringRuleSetSchema,
-} from '../scoring/schemas/scoring-set.schema';
+import { ScoringRuleSetEntity, ScoringRuleSetSchema } from '../scoring/schemas/scoring-set.schema';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 

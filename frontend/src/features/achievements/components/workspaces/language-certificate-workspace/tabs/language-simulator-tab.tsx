@@ -1,10 +1,7 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
-import {
-  Sparkles,
-  TestTube,
-} from 'lucide-react';
+import { Sparkles, TestTube } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -39,20 +36,23 @@ export function LanguageSimulatorTab() {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       {/* Input Panel */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
+      <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
         <div>
-          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+          <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <TestTube className="size-5 text-[#002b6b]" />
             Bộ Thử Nghiệm Quy Đổi (Read-only)
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Mô phỏng tức thời kết quả chuẩn hóa từ Backend Normalization Engine mà không làm thay đổi dữ liệu thật.
+          <p className="mt-0.5 text-xs text-slate-500">
+            Mô phỏng tức thời kết quả chuẩn hóa từ Backend Normalization Engine mà không làm thay
+            đổi dữ liệu thật.
           </p>
         </div>
 
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Loại chứng chỉ & Thang đo</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-600">
+              Loại chứng chỉ & Thang đo
+            </label>
             <select
               value={simSchemeCode}
               onChange={(e) => setSimSchemeCode(e.target.value)}
@@ -74,7 +74,9 @@ export function LanguageSimulatorTab() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Khung chuẩn hóa mục tiêu</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-600">
+              Khung chuẩn hóa mục tiêu
+            </label>
             <select
               value={simFramework}
               onChange={(e) => setSimFramework(e.target.value)}
@@ -87,7 +89,9 @@ export function LanguageSimulatorTab() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Giá trị nhập (Điểm hoặc Cấp bậc)</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-600">
+              Giá trị nhập (Điểm hoặc Cấp bậc)
+            </label>
             <input
               type="text"
               value={simRawValue}
@@ -106,7 +110,7 @@ export function LanguageSimulatorTab() {
               })
             }
             disabled={simMutation.isPending}
-            className="w-full h-11 bg-[#002b6b] hover:bg-[#1a428a] text-white font-bold text-xs shadow-md"
+            className="h-11 w-full bg-[#002b6b] text-xs font-bold text-white shadow-md hover:bg-[#1a428a]"
           >
             <Sparkles className="mr-2 size-4" />
             {simMutation.isPending ? 'Đang tính toán...' : 'Chạy thử nghiệm quy đổi'}
@@ -115,19 +119,22 @@ export function LanguageSimulatorTab() {
       </div>
 
       {/* Output Panel */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col justify-between">
+      <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
         <div>
-          <h3 className="text-base font-bold text-slate-900 mb-4">Kết quả từ Normalization Engine</h3>
+          <h3 className="mb-4 text-base font-bold text-slate-900">
+            Kết quả từ Normalization Engine
+          </h3>
 
           {simResult ? (
             <div className="space-y-4">
               <div
-                className={`rounded-2xl p-6 text-white ${simResult.matched
-                  ? 'bg-gradient-to-br from-[#002b6b] to-[#1a428a]'
-                  : 'bg-gradient-to-br from-amber-600 to-amber-800'
-                  }`}
+                className={`rounded-2xl p-6 text-white ${
+                  simResult.matched
+                    ? 'bg-gradient-to-br from-[#002b6b] to-[#1a428a]'
+                    : 'bg-gradient-to-br from-amber-600 to-amber-800'
+                }`}
               >
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-200 block">
+                <span className="block text-xs font-semibold tracking-wider text-slate-200 uppercase">
                   BẬC CHUẨN HÓA ({simResult.normalized?.framework || simFramework})
                 </span>
                 <div className="mt-2 flex items-baseline gap-3">
@@ -140,21 +147,21 @@ export function LanguageSimulatorTab() {
                 )}
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
+              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
                 <div className="flex justify-between">
                   <span className="text-slate-500">Giá trị đầu vào:</span>
-                  <strong className="text-slate-800 font-mono">
+                  <strong className="font-mono text-slate-800">
                     {simResult.rawValue} ({simResult.rawValueType})
                   </strong>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Mã thang đo (Scheme):</span>
-                  <strong className="text-[#002b6b] font-mono">{simResult.schemeCode}</strong>
+                  <strong className="font-mono text-[#002b6b]">{simResult.schemeCode}</strong>
                 </div>
                 {simResult.normalized && (
                   <div className="flex justify-between">
                     <span className="text-slate-500">Phiên bản RuleSet:</span>
-                    <strong className="text-slate-800 font-mono">
+                    <strong className="font-mono text-slate-800">
                       {simResult.normalized.ruleSetCode} (v{simResult.normalized.ruleSetVersion})
                     </strong>
                   </div>
@@ -162,8 +169,9 @@ export function LanguageSimulatorTab() {
                 <div className="flex justify-between">
                   <span className="text-slate-500">Trạng thái:</span>
                   <span
-                    className={`font-bold ${simResult.matched ? 'text-emerald-600' : 'text-amber-600'
-                      }`}
+                    className={`font-bold ${
+                      simResult.matched ? 'text-emerald-600' : 'text-amber-600'
+                    }`}
                   >
                     {simResult.matched ? 'Đạt ngưỡng quy đổi' : 'Chưa đạt / Không khớp'}
                   </span>
@@ -171,8 +179,8 @@ export function LanguageSimulatorTab() {
               </div>
 
               {simResult.allFrameworkResults && simResult.allFrameworkResults.length > 0 && (
-                <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1.5 text-xs">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+                  <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
                     Quy đổi chéo đa khung chuẩn
                   </span>
                   <div className="flex flex-wrap gap-2 pt-1">
@@ -190,8 +198,10 @@ export function LanguageSimulatorTab() {
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-12 text-center text-slate-400">
-              <Sparkles className="size-10 mx-auto mb-2 text-slate-300" />
-              <p className="text-xs font-medium">Nhập thông tin bên trái và nhấn chạy thử nghiệm để kiểm tra kết quả quy đổi.</p>
+              <Sparkles className="mx-auto mb-2 size-10 text-slate-300" />
+              <p className="text-xs font-medium">
+                Nhập thông tin bên trái và nhấn chạy thử nghiệm để kiểm tra kết quả quy đổi.
+              </p>
             </div>
           )}
         </div>

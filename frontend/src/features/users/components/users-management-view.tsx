@@ -2,9 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  BookOpen,
   Building2,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -16,22 +14,19 @@ import {
   Power,
   RotateCcw,
   Search,
-  Shield,
-  ShieldCheck,
-  UserCheck,
   Users,
   X,
-  XCircle,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { AccessDeniedView } from '@/components/layout/access-denied';
+import { Button } from '@/components/ui/button';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
-import { ROLE_CODES, type RoleCode } from '@/features/auth/types/auth.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { ROLE_CODES, type RoleCode } from '@/features/auth/types/auth.types';
+import { notification, notifyApiError } from '@/lib/notification';
+
 import { updateUser } from '../api/users.api';
 import {
   userCreationOptionsQueryOptions,
@@ -42,7 +37,6 @@ import type { User, UserStatus } from '../types/users.types';
 import { CreateUserDialog } from './create-user-dialog';
 import { EditUserDialog } from './edit-user-dialog';
 import { EffectivePermissionsDialog } from './effective-permissions-dialog';
-import { notification, notifyApiError } from '@/lib/notification';
 
 const ROLE_LABELS: Record<RoleCode, string> = {
   STUDENT: 'Sinh viên',
@@ -55,10 +49,7 @@ const ROLE_LABELS: Record<RoleCode, string> = {
   SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
 };
 
-const ROLE_BADGE_CONFIG: Record<
-  RoleCode,
-  { badgeStyle: string; dotStyle: string }
-> = {
+const ROLE_BADGE_CONFIG: Record<RoleCode, { badgeStyle: string; dotStyle: string }> = {
   STUDENT: {
     badgeStyle: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
     dotStyle: 'bg-emerald-500',
@@ -94,9 +85,13 @@ const ROLE_BADGE_CONFIG: Record<
 };
 
 function getUserInitials(name: string): string {
-  if (!name) return 'U';
+  if (!name) {
+    return 'U';
+  }
   const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
@@ -175,14 +170,13 @@ export function UsersManagementView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <div className="space-y-6">
-
           {/* Page Header */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <div className="grid size-11 place-items-center rounded-xl bg-[#002b6b] text-white shadow-md shadow-[#002b6b]/20 shrink-0">
+              <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#002b6b] text-white shadow-md shadow-[#002b6b]/20">
                 <Users className="size-5" />
               </div>
               <div>
@@ -209,10 +203,9 @@ export function UsersManagementView() {
           {/* Filter Bar */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              
               {/* Search Input */}
               <div className="relative flex-1">
-                <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   placeholder="Tìm kiếm theo tên, MSSV/MSG hoặc email..."
@@ -221,13 +214,13 @@ export function UsersManagementView() {
                     setSearch(e.target.value);
                     setPage(1);
                   }}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-9 pr-9 text-sm text-slate-800 outline-none transition-all focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#002b6b]/10 placeholder:text-slate-400"
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 pr-9 pl-9 text-sm text-slate-800 transition-all outline-none placeholder:text-slate-400 focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#002b6b]/10"
                 />
                 {search && (
                   <button
                     type="button"
                     onClick={() => setSearch('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                   >
                     <X className="size-4" />
                   </button>
@@ -236,7 +229,7 @@ export function UsersManagementView() {
 
               {/* Select Filters Group */}
               <div className="flex flex-wrap items-center gap-2.5">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 mr-1">
+                <div className="mr-1 flex items-center gap-1.5 text-xs font-medium text-slate-500">
                   <Filter className="size-3.5" />
                   <span>Bộ lọc:</span>
                 </div>
@@ -249,7 +242,7 @@ export function UsersManagementView() {
                       setSelectedRole((e.target.value as RoleCode) || undefined);
                       setPage(1);
                     }}
-                    className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pl-3 pr-8 text-xs font-medium text-slate-700 outline-none transition-all hover:border-slate-300 hover:bg-white focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#002b6b]/10"
+                    className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#002b6b]/10"
                   >
                     <option value="">Tất cả vai trò</option>
                     {ROLE_CODES.map((r) => (
@@ -258,7 +251,7 @@ export function UsersManagementView() {
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
                 </div>
 
                 {/* Major Select */}
@@ -269,7 +262,7 @@ export function UsersManagementView() {
                       setSelectedMajor(e.target.value || undefined);
                       setPage(1);
                     }}
-                    className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pl-3 pr-8 text-xs font-medium text-slate-700 outline-none transition-all hover:border-slate-300 hover:bg-white focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#002b6b]/10"
+                    className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#002b6b]/10"
                   >
                     <option value="">Tất cả ngành</option>
                     {options?.majors.map((m) => (
@@ -278,7 +271,7 @@ export function UsersManagementView() {
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
                 </div>
 
                 {/* Status Select */}
@@ -289,13 +282,13 @@ export function UsersManagementView() {
                       setSelectedStatus((e.target.value as 'ACTIVE' | 'DISABLED') || undefined);
                       setPage(1);
                     }}
-                    className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pl-3 pr-8 text-xs font-medium text-slate-700 outline-none transition-all hover:border-slate-300 hover:bg-white focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#002b6b]/10"
+                    className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#002b6b]/10"
                   >
                     <option value="">Tất cả trạng thái</option>
                     <option value="ACTIVE">Hoạt động</option>
                     <option value="DISABLED">Vô hiệu hóa</option>
                   </select>
-                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
                 </div>
 
                 {/* Clear Filters Button */}
@@ -341,8 +334,8 @@ export function UsersManagementView() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm min-w-[960px]">
-                  <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                <table className="w-full min-w-[960px] text-left text-sm">
+                  <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold tracking-wider whitespace-nowrap text-slate-500 uppercase">
                     <tr>
                       <th className="px-6 py-3.5 whitespace-nowrap">Mã định danh</th>
                       <th className="px-6 py-3.5 whitespace-nowrap">Người dùng</th>
@@ -356,11 +349,10 @@ export function UsersManagementView() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {items.map((item) => {
-                      const roleConfig =
-                        ROLE_BADGE_CONFIG[item.role] ?? {
-                          badgeStyle: 'bg-slate-100 text-slate-700 border-slate-200',
-                          dotStyle: 'bg-slate-400',
-                        };
+                      const roleConfig = ROLE_BADGE_CONFIG[item.role] ?? {
+                        badgeStyle: 'bg-slate-100 text-slate-700 border-slate-200',
+                        dotStyle: 'bg-slate-400',
+                      };
 
                       return (
                         <tr
@@ -377,14 +369,16 @@ export function UsersManagementView() {
                           {/* User Avatar + Name & Email */}
                           <td className="px-6 py-4 align-middle whitespace-nowrap">
                             <div className="flex items-center gap-3">
-                              <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#002b6b]/10 bg-gradient-to-br from-[#002b6b]/10 to-[#1a428a]/20 font-bold text-xs text-[#002b6b] shadow-2xs">
+                              <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#002b6b]/10 bg-gradient-to-br from-[#002b6b]/10 to-[#1a428a]/20 text-xs font-bold text-[#002b6b] shadow-2xs">
                                 {getUserInitials(item.name)}
                               </div>
                               <div>
                                 <div className="font-semibold text-slate-900 transition-colors group-hover:text-[#002b6b]">
                                   {item.name}
                                 </div>
-                                <div className="text-xs text-slate-500 font-normal">{item.email}</div>
+                                <div className="text-xs font-normal text-slate-500">
+                                  {item.email}
+                                </div>
                               </div>
                             </div>
                           </td>
@@ -392,9 +386,11 @@ export function UsersManagementView() {
                           {/* Role Badge */}
                           <td className="px-6 py-4 align-middle whitespace-nowrap">
                             <span
-                              className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-medium shadow-2xs whitespace-nowrap ${roleConfig.badgeStyle}`}
+                              className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-medium whitespace-nowrap shadow-2xs ${roleConfig.badgeStyle}`}
                             >
-                              <span className={`mr-1.5 size-1.5 rounded-full shrink-0 ${roleConfig.dotStyle}`} />
+                              <span
+                                className={`mr-1.5 size-1.5 shrink-0 rounded-full ${roleConfig.dotStyle}`}
+                              />
                               {ROLE_LABELS[item.role] ?? item.role}
                             </span>
                           </td>
@@ -405,25 +401,23 @@ export function UsersManagementView() {
                               {item.facultyCodes?.map((f) => (
                                 <span
                                   key={f}
-                                  className="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 whitespace-nowrap"
+                                  className="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-slate-700"
                                 >
-                                  <Building2 className="size-3 text-slate-400 shrink-0" />
+                                  <Building2 className="size-3 shrink-0 text-slate-400" />
                                   <span>Khoa {f}</span>
                                 </span>
                               ))}
                               {item.majorCodes?.map((m) => (
                                 <span
                                   key={m}
-                                  className="inline-flex items-center gap-1 rounded-md border border-blue-200/80 bg-blue-50/70 px-2 py-0.5 text-[11px] font-medium text-blue-800 whitespace-nowrap"
+                                  className="inline-flex items-center gap-1 rounded-md border border-blue-200/80 bg-blue-50/70 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-blue-800"
                                 >
-                                  <GraduationCap className="size-3 text-blue-600 shrink-0" />
+                                  <GraduationCap className="size-3 shrink-0 text-blue-600" />
                                   <span>Ngành {m}</span>
                                 </span>
                               ))}
                               {!!item.programIds?.length && (
-                                <span
-                                  className="inline-flex items-center gap-1 rounded-md border border-purple-200/60 bg-purple-50 px-2 py-0.5 text-[11px] font-medium text-purple-700"
-                                >
+                                <span className="inline-flex items-center gap-1 rounded-md border border-purple-200/60 bg-purple-50 px-2 py-0.5 text-[11px] font-medium text-purple-700">
                                   <GraduationCap className="size-3 text-purple-500" />
                                   {item.programIds.length} chương trình
                                 </span>
@@ -431,7 +425,7 @@ export function UsersManagementView() {
                               {!item.facultyCodes?.length &&
                                 !item.majorCodes?.length &&
                                 !item.programIds?.length && (
-                                  <span className="text-xs italic text-slate-400 whitespace-nowrap">
+                                  <span className="text-xs whitespace-nowrap text-slate-400 italic">
                                     Toàn trường / Mặc định
                                   </span>
                                 )}
@@ -441,13 +435,13 @@ export function UsersManagementView() {
                           {/* Status */}
                           <td className="px-6 py-4 align-middle whitespace-nowrap">
                             {item.status === 'ACTIVE' ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 whitespace-nowrap">
-                                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-700">
+                                <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-500" />
                                 Hoạt động
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 whitespace-nowrap">
-                                <span className="size-1.5 rounded-full bg-slate-400 shrink-0" />
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-slate-600">
+                                <span className="size-1.5 shrink-0 rounded-full bg-slate-400" />
                                 Vô hiệu hóa
                               </span>
                             )}
@@ -455,7 +449,7 @@ export function UsersManagementView() {
 
                           {/* Actions */}
                           {hasAnyRowAction && (
-                            <td className="px-6 py-4 align-middle text-right whitespace-nowrap">
+                            <td className="px-6 py-4 text-right align-middle whitespace-nowrap">
                               <div className="flex items-center justify-end gap-1.5">
                                 {canReadRole && (
                                   <Button
@@ -463,7 +457,7 @@ export function UsersManagementView() {
                                     size="sm"
                                     onClick={() => setViewingEffectiveUser(item)}
                                     title="Xem quyền hiệu lực (Effective Permissions)"
-                                    className="size-8 p-0 rounded-lg text-blue-700 hover:bg-blue-50 transition-colors"
+                                    className="size-8 rounded-lg p-0 text-blue-700 transition-colors hover:bg-blue-50"
                                   >
                                     <Lock className="size-4" />
                                   </Button>
@@ -474,7 +468,7 @@ export function UsersManagementView() {
                                     size="sm"
                                     onClick={() => setEditingUser(item)}
                                     title="Chỉnh sửa tài khoản"
-                                    className="size-8 p-0 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-[#002b6b] transition-colors"
+                                    className="size-8 rounded-lg p-0 text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
                                   >
                                     <Edit2 className="size-4" />
                                   </Button>
@@ -489,8 +483,12 @@ export function UsersManagementView() {
                                         status: item.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE',
                                       })
                                     }
-                                    title={item.status === 'ACTIVE' ? 'Vô hiệu hóa tài khoản' : 'Kích hoạt tài khoản'}
-                                    className={`size-8 p-0 rounded-lg transition-colors ${
+                                    title={
+                                      item.status === 'ACTIVE'
+                                        ? 'Vô hiệu hóa tài khoản'
+                                        : 'Kích hoạt tài khoản'
+                                    }
+                                    className={`size-8 rounded-lg p-0 transition-colors ${
                                       item.status === 'ACTIVE'
                                         ? 'text-rose-600 hover:bg-rose-50'
                                         : 'text-emerald-600 hover:bg-emerald-50'
@@ -514,8 +512,9 @@ export function UsersManagementView() {
             {pagination && pagination.totalPages > 1 && (
               <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-6 py-3.5 sm:flex-row">
                 <div className="text-xs text-slate-500">
-                  Hiển thị <span className="font-medium text-slate-700">{items.length}</span> trên tổng số{' '}
-                  <span className="font-medium text-slate-700">{pagination.total}</span> tài khoản
+                  Hiển thị <span className="font-medium text-slate-700">{items.length}</span> trên
+                  tổng số <span className="font-medium text-slate-700">{pagination.total}</span> tài
+                  khoản
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
@@ -523,7 +522,7 @@ export function UsersManagementView() {
                     size="sm"
                     disabled={!pagination.hasPreviousPage}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="h-8 gap-1 rounded-lg text-xs border-slate-200 hover:bg-white"
+                    className="h-8 gap-1 rounded-lg border-slate-200 text-xs hover:bg-white"
                   >
                     <ChevronLeft className="size-3.5" /> Trước
                   </Button>
@@ -535,7 +534,7 @@ export function UsersManagementView() {
                     size="sm"
                     disabled={!pagination.hasNextPage}
                     onClick={() => setPage((p) => p + 1)}
-                    className="h-8 gap-1 rounded-lg text-xs border-slate-200 hover:bg-white"
+                    className="h-8 gap-1 rounded-lg border-slate-200 text-xs hover:bg-white"
                   >
                     Sau <ChevronRight className="size-3.5" />
                   </Button>
@@ -543,7 +542,6 @@ export function UsersManagementView() {
               </div>
             )}
           </div>
-
         </div>
       </div>
 
@@ -562,4 +560,3 @@ export function UsersManagementView() {
     </main>
   );
 }
-

@@ -30,7 +30,7 @@ export const Default: Story = {
 
 export const PrimaryAction: Story = {
   render: () => (
-    <Button className="bg-[#002b6b] hover:bg-[#1a428a] text-white shadow-md gap-2 rounded-xl">
+    <Button className="gap-2 rounded-xl bg-[#002b6b] text-white shadow-md hover:bg-[#1a428a]">
       <Save className="size-4" />
       <span>Lưu ma trận quyền</span>
     </Button>
@@ -39,7 +39,7 @@ export const PrimaryAction: Story = {
 
 export const CreateAction: Story = {
   render: () => (
-    <Button className="bg-[#0077ff] hover:bg-[#0062d2] text-white shadow-sm font-semibold rounded-xl gap-2">
+    <Button className="gap-2 rounded-xl bg-[#0077ff] font-semibold text-white shadow-sm hover:bg-[#0062d2]">
       <Plus className="size-4" />
       <span>Tạo vai trò</span>
     </Button>
@@ -48,7 +48,7 @@ export const CreateAction: Story = {
 
 export const OutlineWithIcon: Story = {
   render: () => (
-    <Button variant="outline" className="border-slate-300 gap-2 rounded-xl">
+    <Button variant="outline" className="gap-2 rounded-xl border-slate-300">
       <ArrowLeft className="size-4" />
       <span>Quay lại</span>
     </Button>

@@ -1,10 +1,11 @@
 'use client';
 
-import type {
-  CriterionInput,
-  EvaluationCriterion,
-} from '@/features/scoring/types/scoring.types';
+import type { CriterionInput, EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 
+import {
+  CriterionConfigurationDetails,
+  type InlineStandardDraft,
+} from './inspectors/metric-inspectors';
 import {
   calculateGpaConfig,
   ConductScoreEditor,
@@ -15,10 +16,6 @@ import {
 import { CompetitionAwardConfiguration } from './metrics/achievement/competition-award-metric';
 import { ExtracurricularActivityConfiguration } from './metrics/achievement/extracurricular-metric';
 import { ForeignLanguageConfiguration } from './metrics/achievement/foreign-language-metric';
-import {
-  CriterionConfigurationDetails,
-  type InlineStandardDraft,
-} from './inspectors/metric-inspectors';
 import { ScientificPublicationConfiguration } from './metrics/achievement/scientific-publication-metric';
 
 export type MetricKind =
@@ -41,14 +38,24 @@ export function getMetricKind(criterion: EvaluationCriterion): MetricKind {
   const type = criterion.criterionTypeCode ?? criterion.code;
   const metrics = new Set(criterion.rules.map((rule) => rule.metricCode));
 
-  if (criterion.gpaConfig || type === 'GPA') {return 'GPA';}
-  if (type === 'CONDUCT_SCORE' || metrics.has('CONDUCT_SCORE')) {return 'CONDUCT_SCORE';}
-  if (criterion.creditConfig || type === 'CREDIT_REGULATION') {return 'CREDIT_REGULATION';}
+  if (criterion.gpaConfig || type === 'GPA') {
+    return 'GPA';
+  }
+  if (type === 'CONDUCT_SCORE' || metrics.has('CONDUCT_SCORE')) {
+    return 'CONDUCT_SCORE';
+  }
+  if (criterion.creditConfig || type === 'CREDIT_REGULATION') {
+    return 'CREDIT_REGULATION';
+  }
   if (criterion.professionalTrainingConfig || type === 'PROFESSIONAL_TRAINING') {
     return 'PROFESSIONAL_TRAINING';
   }
-  if (type === 'COMPETITION_AWARD') {return 'COMPETITION_AWARD';}
-  if (type === 'EXTRACURRICULAR_ACTIVITY') {return 'EXTRACURRICULAR';}
+  if (type === 'COMPETITION_AWARD') {
+    return 'COMPETITION_AWARD';
+  }
+  if (type === 'EXTRACURRICULAR_ACTIVITY') {
+    return 'EXTRACURRICULAR';
+  }
   if (
     type === 'SCIENTIFIC_PUBLICATION' ||
     metrics.has('PUBLICATION_TYPE_STATUS') ||
@@ -110,7 +117,13 @@ export function ScoringRuleEditor({
 }) {
   switch (criterionTypeCode) {
     case 'GPA':
-      return <GpaEditor calculation={calculateGpaConfig(value.gpaConfig)} value={value} onChange={onChange} />;
+      return (
+        <GpaEditor
+          calculation={calculateGpaConfig(value.gpaConfig)}
+          value={value}
+          onChange={onChange}
+        />
+      );
     case 'CONDUCT_SCORE':
       return <ConductScoreEditor value={value} onChange={onChange} />;
     case 'CREDIT_REGULATION':

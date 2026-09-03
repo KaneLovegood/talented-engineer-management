@@ -36,17 +36,23 @@ export function useRbac() {
   const permissions: string[] = user?.permissions ?? [];
 
   const hasPermission = (permissionCode: string): boolean => {
-    if (isSystemAdmin) return true;
+    if (isSystemAdmin) {
+      return true;
+    }
     return permissions.includes(permissionCode);
   };
 
   const hasAnyPermission = (...permissionCodes: string[]): boolean => {
-    if (isSystemAdmin) return true;
+    if (isSystemAdmin) {
+      return true;
+    }
     return permissionCodes.some((code) => permissions.includes(code));
   };
 
   const hasAllPermissions = (...permissionCodes: string[]): boolean => {
-    if (isSystemAdmin) return true;
+    if (isSystemAdmin) {
+      return true;
+    }
     return permissionCodes.every((code) => permissions.includes(code));
   };
 
@@ -55,7 +61,9 @@ export function useRbac() {
     resource: RbacResource | string,
     context?: ResourceContext,
   ): boolean => {
-    if (isSystemAdmin) return true;
+    if (isSystemAdmin) {
+      return true;
+    }
 
     // Check base permission
     if (!hasPermission(`${resource}_${action}`)) {
@@ -68,8 +76,12 @@ export function useRbac() {
 
     // Ownership check for students
     if (user.roleCodes?.includes('STUDENT')) {
-      if (context.studentId && context.studentId !== user.id) return false;
-      if (context.ownerId && context.ownerId !== user.id) return false;
+      if (context.studentId && context.studentId !== user.id) {
+        return false;
+      }
+      if (context.ownerId && context.ownerId !== user.id) {
+        return false;
+      }
     }
 
     // Major scope check for Major Head

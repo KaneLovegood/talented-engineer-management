@@ -1,6 +1,5 @@
 import axios from 'axios';
 
-import { apiClient } from '@/features/auth/api/auth.api';
 import type {
   AdmissionCycle,
   AdmissionCycleStatus,
@@ -12,8 +11,11 @@ import type {
   RecordPaperApplicationInput,
   UpdateAdmissionCycleInput,
 } from '@/features/admission-cycles/types/admission-cycle.types';
+import { apiClient } from '@/features/auth/api/auth.api';
 
-export async function getCycleCreationOptions(academicYear?: string): Promise<CycleCreationOption[]> {
+export async function getCycleCreationOptions(
+  academicYear?: string,
+): Promise<CycleCreationOption[]> {
   return (
     await apiClient.get<CycleCreationOption[]>('/program-cycles/creation-options', {
       params: academicYear ? { academicYear } : undefined,
@@ -63,16 +65,16 @@ export async function deleteAdmissionCycle(id: string): Promise<null> {
 }
 
 export async function listCycleApplications(id: string): Promise<CycleApplicationSummary[]> {
-  return (await apiClient.get<CycleApplicationSummary[]>(`/program-cycles/${id}/applications`)).data;
+  return (await apiClient.get<CycleApplicationSummary[]>(`/program-cycles/${id}/applications`))
+    .data;
 }
 
 export async function recordPaperApplication(
   cycleId: string,
   input: RecordPaperApplicationInput,
 ): Promise<unknown> {
-  return (
-    await apiClient.post<unknown>(`/program-cycles/${cycleId}/paper-applications`, input)
-  ).data;
+  return (await apiClient.post<unknown>(`/program-cycles/${cycleId}/paper-applications`, input))
+    .data;
 }
 
 export async function confirmPaperApplication(
@@ -118,4 +120,3 @@ export function admissionCycleErrorMessage(error: unknown): string {
   }
   return body?.message ?? 'Không thể kết nối đến máy chủ.';
 }
-

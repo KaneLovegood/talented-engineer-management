@@ -6,9 +6,6 @@ import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { DetailSkeleton } from '@/components/ui/skeleton';
-import { ScoringCriterionCard } from '../criterion/scoring-criterion-card';
-import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
-import { CriteriaSummaryStickyBar } from '../summary/criteria-summary-sticky-bar';
 import {
   criterionCatalogQueryOptions,
   systemTemplateCriteriaQueryOptions,
@@ -18,6 +15,10 @@ import type {
   SystemScoringTemplate,
 } from '@/features/scoring/types/scoring.types';
 import { getApiErrorMessage } from '@/lib/api-error';
+
+import { ScoringCriterionCard } from '../criterion/scoring-criterion-card';
+import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
+import { CriteriaSummaryStickyBar } from '../summary/criteria-summary-sticky-bar';
 
 export function SystemTemplateCriteriaDetail({
   onBack,
@@ -105,7 +106,7 @@ export function SystemTemplateCriteriaDetail({
             <CriteriaSummaryStickyBar criteria={criteria} />
             <div className="grid gap-4">
               {criteria.map((criterion) => (
-              <ScoringCriterionCard
+                <ScoringCriterionCard
                   key={criterion.id}
                   criterion={criterion}
                   categoryLabel={

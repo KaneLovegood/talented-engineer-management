@@ -4,9 +4,7 @@ import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types
 
 import { getMetricDraft, getMetricKind } from './scoring-rule-dispatcher';
 
-function criterion(
-  overrides: Partial<EvaluationCriterion> = {},
-): EvaluationCriterion {
+function criterion(overrides: Partial<EvaluationCriterion> = {}): EvaluationCriterion {
   return {
     id: 'criterion-1',
     versionId: 'version-1',

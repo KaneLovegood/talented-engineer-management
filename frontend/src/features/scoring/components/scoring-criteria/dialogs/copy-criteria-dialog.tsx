@@ -134,7 +134,7 @@ export function CopyCriteriaDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-[#001b3d]/45 p-3 sm:p-5 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 grid place-items-center bg-[#001b3d]/45 p-3 backdrop-blur-[2px] sm:p-5"
       onMouseDown={onClose}
     >
       <section
@@ -173,7 +173,7 @@ export function CopyCriteriaDialog({
         {/* Body Content */}
         <div className="space-y-5 overflow-y-auto p-6">
           {/* Source Selection Card */}
-          <div className="rounded-xl border border-[#e0e3e6] bg-[#f7f9fc] p-4.5 space-y-4">
+          <div className="space-y-4 rounded-xl border border-[#e0e3e6] bg-[#f7f9fc] p-4.5">
             {/* Kind switcher and search */}
             <div className="grid gap-3.5 sm:grid-cols-2">
               <div className="grid h-10 grid-cols-2 items-center rounded-lg border border-[#d5d8df] bg-[#eceef1] p-1">
@@ -353,7 +353,9 @@ export function CopyCriteriaDialog({
                   {selectedCriterionIds.length} đã chọn
                 </span>
                 {criteriaPagination?.total ? (
-                  <span className="text-xs text-[#747782]">/ {criteriaPagination.total} tiêu chí</span>
+                  <span className="text-xs text-[#747782]">
+                    / {criteriaPagination.total} tiêu chí
+                  </span>
                 ) : null}
               </div>
 
@@ -375,18 +377,18 @@ export function CopyCriteriaDialog({
                 <div className="grid size-12 place-items-center rounded-full bg-[#f2f4f7] text-[#747782]">
                   <FileText className="size-6" />
                 </div>
-                <p className="mt-3 text-sm font-semibold text-[#191c1e]">Chưa chọn bộ tiêu chí nguồn</p>
+                <p className="mt-3 text-sm font-semibold text-[#191c1e]">
+                  Chưa chọn bộ tiêu chí nguồn
+                </p>
                 <p className="mt-1 text-xs text-[#747782]">
-                  Vui lòng chọn một mẫu hệ thống hoặc bộ tiêu chí có sẵn ở phía trên để xem các tiêu chí có thể tái sử dụng.
+                  Vui lòng chọn một mẫu hệ thống hoặc bộ tiêu chí có sẵn ở phía trên để xem các tiêu
+                  chí có thể tái sử dụng.
                 </p>
               </div>
             ) : criteriaQuery.isPending && !criteriaQuery.data ? (
               <DetailSkeleton className="bg-[#f7f9fc]" label="Đang tải tiêu chí nguồn" />
             ) : criteriaQuery.error ? (
-              <p
-                role="alert"
-                className="rounded-lg bg-[#ffdad6] p-3 text-sm text-[#93000a]"
-              >
+              <p role="alert" className="rounded-lg bg-[#ffdad6] p-3 text-sm text-[#93000a]">
                 {scoringErrorMessage(criteriaQuery.error)}
               </p>
             ) : criteria.length ? (
@@ -432,9 +434,7 @@ export function CopyCriteriaDialog({
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={
-                          !criteriaPagination.hasPreviousPage || criteriaQuery.isFetching
-                        }
+                        disabled={!criteriaPagination.hasPreviousPage || criteriaQuery.isFetching}
                         onClick={() => setCriteriaPage((p) => Math.max(1, p - 1))}
                         className="h-8 px-3 text-xs"
                       >
@@ -487,7 +487,8 @@ export function CopyCriteriaDialog({
             ) : (
               <Copy aria-hidden="true" className="size-4" />
             )}
-            Sao chép {selectedCriterionIds.length ? `${selectedCriterionIds.length} tiêu chí` : 'tiêu chí'}
+            Sao chép{' '}
+            {selectedCriterionIds.length ? `${selectedCriterionIds.length} tiêu chí` : 'tiêu chí'}
           </Button>
         </footer>
       </section>

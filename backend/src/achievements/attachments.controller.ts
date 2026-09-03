@@ -1,3 +1,4 @@
+import { createReadStream } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname } from 'node:path';
 
@@ -17,7 +18,6 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { diskStorage } from 'multer';
-import { createReadStream } from 'node:fs';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';

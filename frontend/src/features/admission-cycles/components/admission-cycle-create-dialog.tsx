@@ -115,7 +115,9 @@ export function AdmissionCycleCreateDialog({
     },
   });
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    return null;
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -152,11 +154,15 @@ export function AdmissionCycleCreateDialog({
       return;
     }
     if (appEnd > revStart) {
-      setErrorMessage('Thời gian kết thúc nhận hồ sơ phải trước hoặc bằng thời gian bắt đầu xét duyệt.');
+      setErrorMessage(
+        'Thời gian kết thúc nhận hồ sơ phải trước hoặc bằng thời gian bắt đầu xét duyệt.',
+      );
       return;
     }
     if (revStart > revEnd) {
-      setErrorMessage('Thời gian bắt đầu xét duyệt phải trước hoặc bằng thời gian kết thúc xét duyệt.');
+      setErrorMessage(
+        'Thời gian bắt đầu xét duyệt phải trước hoặc bằng thời gian kết thúc xét duyệt.',
+      );
       return;
     }
 
@@ -185,15 +191,15 @@ export function AdmissionCycleCreateDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-cycle-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#191c1e]/50 p-4 backdrop-blur-xs animate-in fade-in"
+      className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-[#191c1e]/50 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <section
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl animate-in zoom-in-95"
+        className="animate-in zoom-in-95 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#e0e3e6] px-6 py-4 bg-slate-50/70">
+        <div className="flex items-center justify-between border-b border-[#e0e3e6] bg-slate-50/70 px-6 py-4">
           <div className="flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-xl bg-[#e9efff] text-[#002b6b]">
               <CalendarPlus className="size-5" />
@@ -210,7 +216,7 @@ export function AdmissionCycleCreateDialog({
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition-colors"
+            className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-700"
             aria-label="Đóng"
           >
             <X className="size-5" />
@@ -218,13 +224,13 @@ export function AdmissionCycleCreateDialog({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="flex-1 space-y-5 overflow-y-auto p-6">
           {errorMessage && (
             <div
               role="alert"
               className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800"
             >
-              <AlertCircle className="size-4 shrink-0 mt-0.5" />
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
               <span>{errorMessage}</span>
             </div>
           )}
@@ -276,7 +282,7 @@ export function AdmissionCycleCreateDialog({
                   : 'border border-blue-200 bg-blue-50 text-blue-900'
               }`}
             >
-              <Info className="size-4 shrink-0 mt-0.5" />
+              <Info className="mt-0.5 size-4 shrink-0" />
               <div>
                 <span className="font-bold">Đợt số {nextRoundNumber}: </span>
                 {isSupplementaryRound
@@ -329,9 +335,7 @@ export function AdmissionCycleCreateDialog({
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-semibold text-[#434651]">
-              MÔ TẢ / GHI CHÚ
-            </label>
+            <label className="block text-xs font-semibold text-[#434651]">MÔ TẢ / GHI CHÚ</label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -399,14 +403,19 @@ export function AdmissionCycleCreateDialog({
               onChange={(e) => setAllowPaperSubmission(e.target.checked)}
               className="size-4 rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
             />
-            <label htmlFor="allowPaperSubmission" className="cursor-pointer text-xs leading-relaxed text-slate-700">
-              <span className="font-bold text-slate-900">Cho phép nộp hồ sơ giấy tại Khoa:</span> Sinh viên có thể in Đơn xin xét tuyển và nộp trực tiếp tại Văn phòng Khoa để cán bộ tiếp nhận.
+            <label
+              htmlFor="allowPaperSubmission"
+              className="cursor-pointer text-xs leading-relaxed text-slate-700"
+            >
+              <span className="font-bold text-slate-900">Cho phép nộp hồ sơ giấy tại Khoa:</span>{' '}
+              Sinh viên có thể in Đơn xin xét tuyển và nộp trực tiếp tại Văn phòng Khoa để cán bộ
+              tiếp nhận.
             </label>
           </div>
 
           {/* Timeline */}
-          <div className="rounded-xl border border-[#e0e3e6] p-4 bg-slate-50/50 space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#002b6b]">
+          <div className="space-y-3 rounded-xl border border-[#e0e3e6] bg-slate-50/50 p-4">
+            <h3 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase">
               Khung thời gian tổ chức đợt
             </h3>
 
@@ -490,4 +499,3 @@ export function AdmissionCycleCreateDialog({
     </div>
   );
 }
-

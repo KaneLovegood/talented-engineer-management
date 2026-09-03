@@ -1,12 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Post,
-  Put,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { type AuthUser } from '../auth/auth.types';
@@ -24,7 +16,7 @@ import { RolesService } from './roles.service';
 @Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD')
 @Controller('roles')
 export class RolesController {
-  constructor(private readonly rolesService: RolesService) { }
+  constructor(private readonly rolesService: RolesService) {}
 
   @Get()
   @RequirePermission('ROLE_READ')
@@ -58,7 +50,11 @@ export class RolesController {
 
   @Put(':code')
   @RequirePermission('ROLE_UPDATE')
-  updateRole(@CurrentUser() user: AuthUser, @Param('code') code: string, @Body() dto: UpdateRoleDto) {
+  updateRole(
+    @CurrentUser() user: AuthUser,
+    @Param('code') code: string,
+    @Body() dto: UpdateRoleDto,
+  ) {
     return this.rolesService.updateRole(code, dto, user);
   }
 
@@ -84,4 +80,3 @@ export class RolesController {
     return this.rolesService.updateRolePermissions(code, dto, user);
   }
 }
-

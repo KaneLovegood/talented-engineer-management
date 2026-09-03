@@ -35,13 +35,13 @@ import type {
   FailExtractionJobDto,
   SubmitVerificationRevisionDto,
 } from './dto/extraction-job.dto';
+import { type ExtractionError, type ExtractionJobStatus, LeaseLostError } from './extraction.types';
 import {
   PinnedSelectionError,
   resolveExtractionTerminalStatus,
   resolvePinnedSelection,
 } from './extraction-completion-policy';
 import { buildWorkerExtractionInput } from './extraction-input';
-import { type ExtractionError, type ExtractionJobStatus, LeaseLostError } from './extraction.types';
 import {
   type ClassificationDecisionDocument,
   ClassificationDecisionEntity,

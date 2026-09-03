@@ -1,14 +1,15 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, CheckSquare, LoaderCircle, Shield, Sliders, X } from 'lucide-react';
+import { BookOpen, CheckSquare, LoaderCircle, Sliders, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { notification, notifyApiError } from '@/lib/notification';
+
 import { assignCoordinatorDelegation } from '../api/users.api';
 import { userCreationOptionsQueryOptions, usersQueryKeys } from '../hooks/users.queries';
 import type { CoordinatorDelegation } from '../types/users.types';
-import { notification, notifyApiError } from '@/lib/notification';
 
 interface CoordinatorAssignmentDialogProps {
   coordinator: CoordinatorDelegation | null;
@@ -37,7 +38,9 @@ export function CoordinatorAssignmentDialog({
 
   const assignMutation = useMutation({
     mutationFn: (input: { programIds: string[]; scoringRuleSetIds: string[] }) => {
-      if (!coordinator) throw new Error('No coordinator selected');
+      if (!coordinator) {
+        throw new Error('No coordinator selected');
+      }
       return assignCoordinatorDelegation(coordinator.id, input);
     },
     onSuccess: () => {
@@ -52,7 +55,9 @@ export function CoordinatorAssignmentDialog({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!coordinator) return;
+    if (!coordinator) {
+      return;
+    }
 
     assignMutation.mutate({
       programIds: selectedPrograms,
@@ -60,7 +65,9 @@ export function CoordinatorAssignmentDialog({
     });
   };
 
-  if (!isOpen || !coordinator) return null;
+  if (!isOpen || !coordinator) {
+    return null;
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-xs">
@@ -71,9 +78,7 @@ export function CoordinatorAssignmentDialog({
               <Sliders className="size-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-[#191c1e]">
-                Phân quyền Người phụ trách
-              </h2>
+              <h2 className="text-lg font-bold text-[#191c1e]">Phân quyền Người phụ trách</h2>
               <p className="text-xs text-[#728287]">
                 Gán quyền quản lý chương trình và bộ tiêu chí cho{' '}
                 <span className="font-semibold text-[#002b6b]">{coordinator.name}</span> (
@@ -100,7 +105,8 @@ export function CoordinatorAssignmentDialog({
               </h3>
             </div>
             <p className="mt-1 text-xs text-[#728287]">
-              Người phụ trách được phân công chương trình sẽ có quyền quản lý chương trình và bộ tiêu chí gắn liền.
+              Người phụ trách được phân công chương trình sẽ có quyền quản lý chương trình và bộ
+              tiêu chí gắn liền.
             </p>
 
             <div className="mt-3 max-h-44 overflow-y-auto rounded-lg border border-[#c4c6d2] bg-white p-2">
@@ -127,9 +133,7 @@ export function CoordinatorAssignmentDialog({
                           className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
                         />
                         <div>
-                          <div className="text-xs font-semibold text-[#191c1e]">
-                            {program.name}
-                          </div>
+                          <div className="text-xs font-semibold text-[#191c1e]">{program.name}</div>
                           <div className="text-[11px] text-[#728287]">Mã: {program.code}</div>
                         </div>
                       </div>
@@ -156,7 +160,8 @@ export function CoordinatorAssignmentDialog({
               </h3>
             </div>
             <p className="mt-1 text-xs text-[#728287]">
-              Cấp quyền cho Người phụ trách được CRUD bộ tiêu chí do bạn tạo hoặc trong ngành bạn quản lý.
+              Cấp quyền cho Người phụ trách được CRUD bộ tiêu chí do bạn tạo hoặc trong ngành bạn
+              quản lý.
             </p>
 
             <div className="mt-3 max-h-44 overflow-y-auto rounded-lg border border-[#c4c6d2] bg-white p-2">

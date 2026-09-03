@@ -1,16 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Award,
-  ChevronRight,
-  Edit2,
-  Globe,
-  Plus,
-  Sliders,
-  Sparkles,
-  Trash2,
-} from 'lucide-react';
+import { Award, ChevronRight, Edit2, Globe, Plus, Sliders, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -26,12 +17,10 @@ import {
   getLanguageCertificates,
   getLanguageCertificateSchemes,
   getLanguages,
+  type LanguageCertificateSchemeItem,
   updateCertificate,
   updateLanguage,
   updateScheme,
-  type LanguageCertificateItem,
-  type LanguageCertificateSchemeItem,
-  type LanguageItem,
 } from '@/features/achievements/api/language-normalization.api';
 import { notification, notifyApiError } from '@/lib/notification';
 
@@ -77,7 +66,9 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
   const [editingSchemeId, setEditingSchemeId] = useState<string | null>(null);
   const [schemeCode, setSchemeCode] = useState('');
   const [schemeName, setSchemeName] = useState('');
-  const [schemeValueType, setSchemeValueType] = useState<'NUMBER' | 'BAND' | 'LEVEL' | 'BOOLEAN'>('NUMBER');
+  const [schemeValueType, setSchemeValueType] = useState<'NUMBER' | 'BAND' | 'LEVEL' | 'BOOLEAN'>(
+    'NUMBER',
+  );
   const [schemeMin, setSchemeMin] = useState('');
   const [schemeMax, setSchemeMax] = useState('');
   const [schemeStep, setSchemeStep] = useState('');
@@ -167,7 +158,11 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
       description?: string;
     }) =>
       data.id
-        ? updateCertificate(data.id, { name: data.name, issuer: data.issuer, description: data.description })
+        ? updateCertificate(data.id, {
+            name: data.name,
+            issuer: data.issuer,
+            description: data.description,
+          })
         : createCertificate(data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['language-certificates'] });
@@ -222,27 +217,27 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
     <div className="space-y-4">
       {/* Breadcrumb Path Guide */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-100/80 px-4 py-2.5 text-xs text-slate-600">
-        <span className="font-bold text-[#002b6b] flex items-center gap-1">
-          <Globe className="size-3.5" /> {selectedLangObj?.name || selectedLanguageCode} ({selectedLanguageCode})
+        <span className="flex items-center gap-1 font-bold text-[#002b6b]">
+          <Globe className="size-3.5" /> {selectedLangObj?.name || selectedLanguageCode} (
+          {selectedLanguageCode})
         </span>
         <ChevronRight className="size-3.5 text-slate-400" />
-        <span className="font-bold text-[#002b6b] flex items-center gap-1">
-          <Award className="size-3.5" /> {selectedCertObj?.name || selectedCertificateCode || 'Chưa chọn'}
+        <span className="flex items-center gap-1 font-bold text-[#002b6b]">
+          <Award className="size-3.5" />{' '}
+          {selectedCertObj?.name || selectedCertificateCode || 'Chưa chọn'}
         </span>
         <ChevronRight className="size-3.5 text-slate-400" />
-        <span className="font-medium text-slate-700">
-          {schemes.length} thang đo đang kích hoạt
-        </span>
+        <span className="font-medium text-slate-700">{schemes.length} thang đo đang kích hoạt</span>
       </div>
 
       {/* 3-Column Catalog Grid (Spacious, Full width, Clean) */}
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Col 1: Languages */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div>
-            <div className="flex items-center justify-between border-b pb-3 mb-4">
+            <div className="mb-4 flex items-center justify-between border-b pb-3">
               <div>
-                <h2 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
+                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 sm:text-base">
                   <Globe className="size-4 text-[#002b6b]" /> 1. Ngôn ngữ ({languages.length})
                 </h2>
                 <p className="text-[11px] text-slate-500">Chọn thứ tiếng để quản lý danh mục</p>
@@ -257,18 +252,18 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                     setLangDesc('');
                     setShowLanguageDialog(true);
                   }}
-                  className="bg-[#002b6b] text-white hover:bg-[#1a428a] h-8 text-xs font-bold px-2.5"
+                  className="h-8 bg-[#002b6b] px-2.5 text-xs font-bold text-white hover:bg-[#1a428a]"
                 >
-                  <Plus className="size-3.5 mr-1" /> Thêm
+                  <Plus className="mr-1 size-3.5" /> Thêm
                 </Button>
               )}
             </div>
 
-            <div className="space-y-2.5 max-h-[550px] overflow-y-auto pr-1">
+            <div className="max-h-[550px] space-y-2.5 overflow-y-auto pr-1">
               {isPendingLangs ? (
                 <TableSkeleton label="Đang tải ngôn ngữ" rows={4} />
               ) : languages.length === 0 ? (
-                <p className="text-center py-10 text-xs text-slate-400 border border-dashed rounded-xl">
+                <p className="rounded-xl border border-dashed py-10 text-center text-xs text-slate-400">
                   Chưa có ngôn ngữ nào.
                 </p>
               ) : (
@@ -282,25 +277,31 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                         setSelectedLanguageCode(lang.code);
                         setSelectedLanguageId(lang.id || (lang as any)._id);
                       }}
-                      className={`flex items-center justify-between p-3.5 rounded-xl border cursor-pointer transition-all ${isSelected
-                        ? 'border-[#002b6b] bg-[#edf3ff] shadow-sm ring-2 ring-[#002b6b]/15'
-                        : 'border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50'
-                        }`}
+                      className={`flex cursor-pointer items-center justify-between rounded-xl border p-3.5 transition-all ${
+                        isSelected
+                          ? 'border-[#002b6b] bg-[#edf3ff] shadow-sm ring-2 ring-[#002b6b]/15'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                      }`}
                     >
                       <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-slate-900">{lang.name}</span>
-                          <span className="font-mono text-[10px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
+                          <span className="text-sm font-bold text-slate-900">{lang.name}</span>
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600">
                             {lang.code}
                           </span>
                         </div>
                         {lang.description && (
-                          <p className="text-xs text-slate-500 truncate mt-0.5">{lang.description}</p>
+                          <p className="mt-0.5 truncate text-xs text-slate-500">
+                            {lang.description}
+                          </p>
                         )}
                       </div>
 
                       {canManage && (
-                        <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <div
+                          className="flex shrink-0 items-center gap-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <button
                             type="button"
                             onClick={() => {
@@ -310,7 +311,7 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                               setLangDesc(lang.description || '');
                               setShowLanguageDialog(true);
                             }}
-                            className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition"
+                            className="grid size-7 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700"
                             title="Sửa ngôn ngữ"
                           >
                             <Edit2 className="size-3.5" />
@@ -324,7 +325,7 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                                 name: lang.name,
                               })
                             }
-                            className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                            className="grid size-7 place-items-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                             title="Xóa ngôn ngữ"
                           >
                             <Trash2 className="size-3.5" />
@@ -340,14 +341,17 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
         </div>
 
         {/* Col 2: Certificates */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div>
-            <div className="flex items-center justify-between border-b pb-3 mb-4">
+            <div className="mb-4 flex items-center justify-between border-b pb-3">
               <div>
-                <h2 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
-                  <Award className="size-4 text-[#002b6b]" /> 2. Chứng chỉ con ({certificates.length})
+                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 sm:text-base">
+                  <Award className="size-4 text-[#002b6b]" /> 2. Chứng chỉ con (
+                  {certificates.length})
                 </h2>
-                <p className="text-[11px] text-slate-500">Các loại chứng chỉ thuộc tiếng {selectedLanguageCode}</p>
+                <p className="text-[11px] text-slate-500">
+                  Các loại chứng chỉ thuộc tiếng {selectedLanguageCode}
+                </p>
               </div>
               {canManage && (
                 <Button
@@ -360,19 +364,20 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                     setCertDesc('');
                     setShowCertificateDialog(true);
                   }}
-                  className="bg-[#002b6b] text-white hover:bg-[#1a428a] h-8 text-xs font-bold px-2.5"
+                  className="h-8 bg-[#002b6b] px-2.5 text-xs font-bold text-white hover:bg-[#1a428a]"
                 >
-                  <Plus className="size-3.5 mr-1" /> Thêm
+                  <Plus className="mr-1 size-3.5" /> Thêm
                 </Button>
               )}
             </div>
 
-            <div className="space-y-2.5 max-h-[550px] overflow-y-auto pr-1">
+            <div className="max-h-[550px] space-y-2.5 overflow-y-auto pr-1">
               {isPendingCerts ? (
                 <TableSkeleton label="Đang tải chứng chỉ" rows={4} />
               ) : certificates.length === 0 ? (
-                <p className="text-center py-10 text-xs text-slate-400 border border-dashed rounded-xl">
-                  Chưa có chứng chỉ nào cho tiếng {selectedLanguageCode}. Nhấn &ldquo;+ Thêm&rdquo; để tạo mới.
+                <p className="rounded-xl border border-dashed py-10 text-center text-xs text-slate-400">
+                  Chưa có chứng chỉ nào cho tiếng {selectedLanguageCode}. Nhấn &ldquo;+ Thêm&rdquo;
+                  để tạo mới.
                 </p>
               ) : (
                 certificates.map((cert) => {
@@ -385,27 +390,31 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                         setSelectedCertificateCode(cert.code);
                         setSelectedCertificateId(cert.id || (cert as any)._id);
                       }}
-                      className={`flex items-center justify-between p-3.5 rounded-xl border cursor-pointer transition-all ${isSelected
-                        ? 'border-[#002b6b] bg-[#edf3ff] shadow-sm ring-2 ring-[#002b6b]/15'
-                        : 'border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50'
-                        }`}
+                      className={`flex cursor-pointer items-center justify-between rounded-xl border p-3.5 transition-all ${
+                        isSelected
+                          ? 'border-[#002b6b] bg-[#edf3ff] shadow-sm ring-2 ring-[#002b6b]/15'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                      }`}
                     >
                       <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-slate-900">{cert.name}</span>
-                          <span className="font-mono text-[10px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
+                          <span className="text-sm font-bold text-slate-900">{cert.name}</span>
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600">
                             {cert.code}
                           </span>
                         </div>
                         {cert.issuer && (
-                          <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                          <p className="mt-0.5 truncate text-[11px] text-slate-500">
                             Đơn vị cấp: <strong className="text-slate-700">{cert.issuer}</strong>
                           </p>
                         )}
                       </div>
 
                       {canManage && (
-                        <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <div
+                          className="flex shrink-0 items-center gap-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <button
                             type="button"
                             onClick={() => {
@@ -416,7 +425,7 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                               setCertDesc(cert.description || '');
                               setShowCertificateDialog(true);
                             }}
-                            className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition"
+                            className="grid size-7 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700"
                             title="Sửa chứng chỉ"
                           >
                             <Edit2 className="size-3.5" />
@@ -430,7 +439,7 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                                 name: cert.name,
                               })
                             }
-                            className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                            className="grid size-7 place-items-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                             title="Xóa chứng chỉ"
                           >
                             <Trash2 className="size-3.5" />
@@ -446,15 +455,18 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
         </div>
 
         {/* Col 3: Schemes (Single Source of Truth) */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div>
-            <div className="flex items-center justify-between border-b pb-3 mb-4">
+            <div className="mb-4 flex items-center justify-between border-b pb-3">
               <div>
-                <h2 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
+                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 sm:text-base">
                   <Sliders className="size-4 text-[#002b6b]" /> 3. Thang đo ({schemes.length})
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Cấu hình thang điểm / cấp độ của <strong className="text-[#002b6b]">{selectedCertificateCode || 'chứng chỉ'}</strong>
+                  Cấu hình thang điểm / cấp độ của{' '}
+                  <strong className="text-[#002b6b]">
+                    {selectedCertificateCode || 'chứng chỉ'}
+                  </strong>
                 </p>
               </div>
               {canManage && selectedCertificateCode && (
@@ -473,18 +485,18 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                     setSchemeDesc('');
                     setShowSchemeDialog(true);
                   }}
-                  className="bg-[#002b6b] text-white hover:bg-[#1a428a] h-8 text-xs font-bold px-2.5"
+                  className="h-8 bg-[#002b6b] px-2.5 text-xs font-bold text-white hover:bg-[#1a428a]"
                 >
-                  <Plus className="size-3.5 mr-1" /> Thêm
+                  <Plus className="mr-1 size-3.5" /> Thêm
                 </Button>
               )}
             </div>
 
-            <div className="space-y-3 max-h-[550px] overflow-y-auto pr-1">
+            <div className="max-h-[550px] space-y-3 overflow-y-auto pr-1">
               {isPendingSchemes ? (
                 <TableSkeleton label="Đang tải thang đo" rows={4} />
               ) : schemes.length === 0 ? (
-                <p className="text-center py-10 text-xs text-slate-400 border border-dashed rounded-xl">
+                <p className="rounded-xl border border-dashed py-10 text-center text-xs text-slate-400">
                   {selectedCertificateCode
                     ? `Chưa có thang đo nào cho ${selectedCertificateCode}. Nhấn "+ Thêm" để thiết lập.`
                     : 'Vui lòng chọn chứng chỉ ở cột 2.'}
@@ -493,12 +505,12 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                 schemes.map((scheme) => (
                   <div
                     key={scheme.code}
-                    className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2.5 hover:bg-slate-50 transition"
+                    className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/60 p-4 transition hover:bg-slate-50"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-slate-900">{scheme.name}</span>
-                        <span className="font-mono text-[10px] font-bold bg-[#edf3ff] text-[#002b6b] px-2 py-0.5 rounded">
+                        <span className="text-sm font-bold text-slate-900">{scheme.name}</span>
+                        <span className="rounded bg-[#edf3ff] px-2 py-0.5 font-mono text-[10px] font-bold text-[#002b6b]">
                           {scheme.valueType}
                         </span>
                       </div>
@@ -512,15 +524,27 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                               setSchemeCode(scheme.code);
                               setSchemeName(scheme.name);
                               setSchemeValueType(scheme.valueType);
-                              setSchemeMin(scheme.minScore !== undefined && scheme.minScore !== null ? String(scheme.minScore) : '');
-                              setSchemeMax(scheme.maxScore !== undefined && scheme.maxScore !== null ? String(scheme.maxScore) : '');
-                              setSchemeStep(scheme.step !== undefined && scheme.step !== null ? String(scheme.step) : '');
+                              setSchemeMin(
+                                scheme.minScore !== undefined && scheme.minScore !== null
+                                  ? String(scheme.minScore)
+                                  : '',
+                              );
+                              setSchemeMax(
+                                scheme.maxScore !== undefined && scheme.maxScore !== null
+                                  ? String(scheme.maxScore)
+                                  : '',
+                              );
+                              setSchemeStep(
+                                scheme.step !== undefined && scheme.step !== null
+                                  ? String(scheme.step)
+                                  : '',
+                              );
                               setSchemeInteger(Boolean(scheme.integer));
                               setSchemeAllowedLevels(scheme.allowedLevels?.join(', ') || '');
                               setSchemeDesc(scheme.description || '');
                               setShowSchemeDialog(true);
                             }}
-                            className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition"
+                            className="grid size-7 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
                             title="Sửa thang đo"
                           >
                             <Edit2 className="size-3.5" />
@@ -534,7 +558,7 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                                 name: scheme.name,
                               })
                             }
-                            className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                            className="grid size-7 place-items-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                             title="Xóa thang đo"
                           >
                             <Trash2 className="size-3.5" />
@@ -545,22 +569,22 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
 
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       {scheme.minScore !== null && scheme.minScore !== undefined && (
-                        <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-mono font-bold text-emerald-700">
+                        <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-700">
                           Min: {scheme.minScore}
                         </span>
                       )}
                       {scheme.maxScore !== null && scheme.maxScore !== undefined && (
-                        <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-mono font-bold text-emerald-700">
+                        <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-700">
                           Max: {scheme.maxScore}
                         </span>
                       )}
                       {scheme.step !== null && scheme.step !== undefined && (
-                        <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-mono font-bold text-blue-700">
+                        <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-700">
                           Step: {scheme.step}
                         </span>
                       )}
                       {scheme.allowedLevels && scheme.allowedLevels.length > 0 && (
-                        <span className="text-xs text-slate-600 block w-full mt-1">
+                        <span className="mt-1 block w-full text-xs text-slate-600">
                           Cấp bậc: <strong>{scheme.allowedLevels.join(', ')}</strong>
                         </span>
                       )}
@@ -575,14 +599,16 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
 
       {/* MODAL: Language Create/Edit */}
       {showLanguageDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+        <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 duration-150">
+          <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
             <h3 className="text-lg font-bold text-slate-900">
               {editingLanguageId ? 'Chỉnh sửa ngôn ngữ' : 'Thêm ngôn ngữ mới'}
             </h3>
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Mã ngôn ngữ (2-3 ký tự viết hoa)</label>
+                <label className="mb-1 block font-semibold text-slate-600">
+                  Mã ngôn ngữ (2-3 ký tự viết hoa)
+                </label>
                 <input
                   type="text"
                   value={langCode}
@@ -593,7 +619,7 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Tên ngôn ngữ</label>
+                <label className="mb-1 block font-semibold text-slate-600">Tên ngôn ngữ</label>
                 <input
                   type="text"
                   value={langName}
@@ -603,7 +629,7 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Mô tả</label>
+                <label className="mb-1 block font-semibold text-slate-600">Mô tả</label>
                 <textarea
                   value={langDesc}
                   onChange={(e) => setLangDesc(e.target.value)}
@@ -612,8 +638,12 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                 />
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t">
-              <Button variant="outline" onClick={() => setShowLanguageDialog(false)} className="h-9 text-xs">
+            <div className="flex justify-end gap-2 border-t pt-2">
+              <Button
+                variant="outline"
+                onClick={() => setShowLanguageDialog(false)}
+                className="h-9 text-xs"
+              >
                 Hủy
               </Button>
               <Button
@@ -628,7 +658,7 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                   }
                 }}
                 disabled={langMutation.isPending}
-                className="bg-[#002b6b] text-white hover:bg-[#1a428a] h-9 text-xs"
+                className="h-9 bg-[#002b6b] text-xs text-white hover:bg-[#1a428a]"
               >
                 Lưu
               </Button>
@@ -639,14 +669,16 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
 
       {/* MODAL: Certificate Create/Edit */}
       {showCertificateDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+        <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 duration-150">
+          <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
             <h3 className="text-lg font-bold text-slate-900">
-              {editingCertId ? 'Chỉnh sửa chứng chỉ' : `Thêm chứng chỉ cho tiếng ${selectedLanguageCode}`}
+              {editingCertId
+                ? 'Chỉnh sửa chứng chỉ'
+                : `Thêm chứng chỉ cho tiếng ${selectedLanguageCode}`}
             </h3>
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Mã chứng chỉ</label>
+                <label className="mb-1 block font-semibold text-slate-600">Mã chứng chỉ</label>
                 <input
                   type="text"
                   value={certCode}
@@ -657,7 +689,7 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Tên chứng chỉ</label>
+                <label className="mb-1 block font-semibold text-slate-600">Tên chứng chỉ</label>
                 <input
                   type="text"
                   value={certName}
@@ -667,7 +699,9 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Đơn vị cấp / Ban hành</label>
+                <label className="mb-1 block font-semibold text-slate-600">
+                  Đơn vị cấp / Ban hành
+                </label>
                 <input
                   type="text"
                   value={certIssuer}
@@ -677,8 +711,12 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                 />
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t">
-              <Button variant="outline" onClick={() => setShowCertificateDialog(false)} className="h-9 text-xs">
+            <div className="flex justify-end gap-2 border-t pt-2">
+              <Button
+                variant="outline"
+                onClick={() => setShowCertificateDialog(false)}
+                className="h-9 text-xs"
+              >
                 Hủy
               </Button>
               <Button
@@ -696,7 +734,7 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                   }
                 }}
                 disabled={certMutation.isPending}
-                className="bg-[#002b6b] text-white hover:bg-[#1a428a] h-9 text-xs"
+                className="h-9 bg-[#002b6b] text-xs text-white hover:bg-[#1a428a]"
               >
                 Lưu
               </Button>
@@ -707,14 +745,18 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
 
       {/* MODAL: Scheme Create/Edit */}
       {showSchemeDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 duration-150">
+          <div className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <h3 className="text-lg font-bold text-slate-900">
-              {editingSchemeId ? 'Chỉnh sửa thang đo Scheme' : `Thêm thang đo cho ${selectedCertificateCode}`}
+              {editingSchemeId
+                ? 'Chỉnh sửa thang đo Scheme'
+                : `Thêm thang đo cho ${selectedCertificateCode}`}
             </h3>
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Mã thang đo (Scheme Code)</label>
+                <label className="mb-1 block font-semibold text-slate-600">
+                  Mã thang đo (Scheme Code)
+                </label>
                 <input
                   type="text"
                   value={schemeCode}
@@ -725,7 +767,7 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Tên thang đo</label>
+                <label className="mb-1 block font-semibold text-slate-600">Tên thang đo</label>
                 <input
                   type="text"
                   value={schemeName}
@@ -735,23 +777,29 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Kiểu giá trị (Value Type)</label>
+                <label className="mb-1 block font-semibold text-slate-600">
+                  Kiểu giá trị (Value Type)
+                </label>
                 <select
                   value={schemeValueType}
                   onChange={(e) => setSchemeValueType(e.target.value as any)}
                   className={inputClass}
                 >
-                  <option value="NUMBER">Số nguyên hoặc thực (ví dụ: TOEIC 10 - 990, TOEFL 0 - 120)</option>
+                  <option value="NUMBER">
+                    Số nguyên hoặc thực (ví dụ: TOEIC 10 - 990, TOEFL 0 - 120)
+                  </option>
                   <option value="BAND">Thang điểm Band (ví dụ: IELTS 0 - 9.0)</option>
-                  <option value="LEVEL">Bậc / Cấp độ chữ (ví dụ: HSK 1 - 6, TOPIK 1 - 6, JLPT N5 - N1)</option>
+                  <option value="LEVEL">
+                    Bậc / Cấp độ chữ (ví dụ: HSK 1 - 6, TOPIK 1 - 6, JLPT N5 - N1)
+                  </option>
                   <option value="BOOLEAN">Đạt / Không đạt (Pass / Fail)</option>
                 </select>
               </div>
 
               {(schemeValueType === 'NUMBER' || schemeValueType === 'BAND') && (
-                <div className="grid grid-cols-3 gap-2.5 rounded-xl bg-slate-50 p-3 border border-slate-200">
+                <div className="grid grid-cols-3 gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Điểm Min</label>
+                    <label className="mb-1 block font-semibold text-slate-600">Điểm Min</label>
                     <input
                       type="number"
                       step="any"
@@ -762,7 +810,7 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Điểm Max</label>
+                    <label className="mb-1 block font-semibold text-slate-600">Điểm Max</label>
                     <input
                       type="number"
                       step="any"
@@ -773,7 +821,9 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Bước nhảy (Step)</label>
+                    <label className="mb-1 block font-semibold text-slate-600">
+                      Bước nhảy (Step)
+                    </label>
                     <input
                       type="number"
                       step="any"
@@ -788,7 +838,9 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
 
               {schemeValueType === 'LEVEL' && (
                 <div>
-                  <label className="block font-semibold text-slate-600 mb-1">Các cấp bậc cho phép (Ngăn cách dấu phẩy)</label>
+                  <label className="mb-1 block font-semibold text-slate-600">
+                    Các cấp bậc cho phép (Ngăn cách dấu phẩy)
+                  </label>
                   <input
                     type="text"
                     value={schemeAllowedLevels}
@@ -800,8 +852,12 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
               )}
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t">
-              <Button variant="outline" onClick={() => setShowSchemeDialog(false)} className="h-9 text-xs">
+            <div className="flex justify-end gap-2 border-t pt-3">
+              <Button
+                variant="outline"
+                onClick={() => setShowSchemeDialog(false)}
+                className="h-9 text-xs"
+              >
                 Hủy
               </Button>
               <Button
@@ -820,7 +876,10 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                         step: schemeStep ? Number(schemeStep) : undefined,
                         integer: schemeInteger,
                         allowedLevels: schemeAllowedLevels
-                          ? schemeAllowedLevels.split(',').map((l) => l.trim()).filter(Boolean)
+                          ? schemeAllowedLevels
+                              .split(',')
+                              .map((l) => l.trim())
+                              .filter(Boolean)
                           : undefined,
                         description: schemeDesc.trim(),
                       },
@@ -828,7 +887,7 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
                   }
                 }}
                 disabled={schemeMutation.isPending}
-                className="bg-[#002b6b] text-white hover:bg-[#1a428a] h-9 text-xs"
+                className="h-9 bg-[#002b6b] text-xs text-white hover:bg-[#1a428a]"
               >
                 Lưu thang đo
               </Button>
@@ -843,12 +902,13 @@ export function LanguageCatalogTab({ canManage }: LanguageCatalogTabProps) {
           isOpen={Boolean(showDeleteConfirm)}
           onClose={() => setShowDeleteConfirm(null)}
           variant="danger"
-          title={`Xác nhận xóa / ẩn ${showDeleteConfirm.type === 'LANGUAGE'
-            ? 'ngôn ngữ'
-            : showDeleteConfirm.type === 'CERTIFICATE'
-              ? 'chứng chỉ'
-              : 'thang đo'
-            }`}
+          title={`Xác nhận xóa / ẩn ${
+            showDeleteConfirm.type === 'LANGUAGE'
+              ? 'ngôn ngữ'
+              : showDeleteConfirm.type === 'CERTIFICATE'
+                ? 'chứng chỉ'
+                : 'thang đo'
+          }`}
           description={`Bạn có chắc chắn muốn xóa hoặc ẩn "${showDeleteConfirm.name}" không?`}
           note="Hệ thống sẽ chuyển trạng thái sang không hoạt động để bảo vệ toàn vẹn dữ liệu cho các hồ sơ lịch sử của sinh viên."
           confirmText="Xác nhận"

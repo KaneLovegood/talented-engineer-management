@@ -308,7 +308,7 @@ describe('Scoring Criteria Reuse - UX & Data Flow Behaviors', () => {
   });
 
   it('8. Expanding a single card only fetches detail for that criterion and reuses cache', () => {
-    const expandedCriterionId: string = 'crit-1';
+    const expandedCriterionId: string | null = 'crit-1';
 
     const card1DetailOptions = reusableCriterionQueryOptions(
       'crit-1',

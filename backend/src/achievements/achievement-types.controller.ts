@@ -18,14 +18,26 @@ export class AchievementTypesController {
 
   @Get()
   @RequirePermission('ACHIEVEMENT_READ')
-  @Roles('STUDENT', 'MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR', 'FACULTY_ADMINISTRATOR', 'KSTN_PROGRAM_COORDINATOR')
+  @Roles(
+    'STUDENT',
+    'MAJOR_HEAD',
+    'SYSTEM_ADMINISTRATOR',
+    'FACULTY_ADMINISTRATOR',
+    'KSTN_PROGRAM_COORDINATOR',
+  )
   list(@CurrentUser() user: AuthUser): Promise<AchievementTypeResponse[]> {
     return this.achievementsService.listTypes(user);
   }
 
   @Get(':id')
   @RequirePermission('ACHIEVEMENT_READ')
-  @Roles('STUDENT', 'MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR', 'FACULTY_ADMINISTRATOR', 'KSTN_PROGRAM_COORDINATOR')
+  @Roles(
+    'STUDENT',
+    'MAJOR_HEAD',
+    'SYSTEM_ADMINISTRATOR',
+    'FACULTY_ADMINISTRATOR',
+    'KSTN_PROGRAM_COORDINATOR',
+  )
   getById(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
@@ -74,4 +86,3 @@ export class AchievementTypesController {
     return this.achievementsService.publishTypeSchema(user, id);
   }
 }
-

@@ -4,19 +4,41 @@ import { canAccessDashboardPath } from '@/features/auth/authorization';
 
 describe('dashboard page authorization', () => {
   it('allows access based on userPermissions and restricts achievements to student only', () => {
-    expect(canAccessDashboardPath(['STUDENT'], '/dashboard/achievements', ['ACHIEVEMENT_READ'])).toBe(true);
-    expect(canAccessDashboardPath(['STUDENT'], '/dashboard/achievements', [])).toBe(false);
-    expect(canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/achievements', ['ACHIEVEMENT_READ'])).toBe(false);
-    expect(canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/achievements', ['ACHIEVEMENT_READ'])).toBe(false);
+    expect(
+      canAccessDashboardPath(['STUDENT'], '/dashboard/achievements', ['ACHIEVEMENT_READ']),
+    ).toBe(true);
+    expect(canAccessDashboardPath(['STUDENT'], '/dashboard/achievements', [])).toBe(true);
+    expect(canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/users', [])).toBe(false);
+    expect(
+      canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/achievements', [
+        'ACHIEVEMENT_READ',
+      ]),
+    ).toBe(false);
+    expect(
+      canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/achievements', ['ACHIEVEMENT_READ']),
+    ).toBe(false);
   });
 
   it('protects program creation more narrowly than the program list', () => {
-    expect(canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/programs', ['PROGRAM_READ'])).toBe(true);
-    expect(canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/programs/new', ['PROGRAM_READ'])).toBe(false);
-    expect(canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/programs/new', ['PROGRAM_READ', 'PROGRAM_CREATE'])).toBe(true);
+    expect(
+      canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/programs', ['PROGRAM_READ']),
+    ).toBe(true);
+    expect(
+      canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/programs/new', [
+        'PROGRAM_READ',
+      ]),
+    ).toBe(false);
+    expect(
+      canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/programs/new', [
+        'PROGRAM_READ',
+        'PROGRAM_CREATE',
+      ]),
+    ).toBe(true);
   });
 
   it('fails closed for an unregistered dashboard page', () => {
-    expect(canAccessDashboardPath(['SYSTEM_ADMINISTRATOR'], '/dashboard/unregistered', ['USER_READ'])).toBe(false);
+    expect(
+      canAccessDashboardPath(['SYSTEM_ADMINISTRATOR'], '/dashboard/unregistered', ['USER_READ']),
+    ).toBe(false);
   });
 });

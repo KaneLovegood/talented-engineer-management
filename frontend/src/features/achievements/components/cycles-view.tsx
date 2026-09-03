@@ -1,8 +1,8 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarRange, Shield } from 'lucide-react';
 
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
 import { AdmissionCycleList } from '@/features/achievements/components/admission-cycle-list';
 import {
@@ -10,7 +10,6 @@ import {
   myAchievementsQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { AccessDeniedView } from '@/components/layout/access-denied';
 import { useViewportActivation } from '@/hooks/use-viewport-activation';
 
 export function CyclesView() {
@@ -31,7 +30,7 @@ export function CyclesView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -39,7 +38,8 @@ export function CyclesView() {
               Đợt xét tuyển KSTN
             </h1>
             <p className="mt-1 max-w-2xl text-sm text-[#434651]">
-              Theo dõi đợt xét tuyển, đối chiếu các tiêu chí và tiến hành nộp hồ sơ đăng ký xét tuyển lớp Kỹ sư Tài năng.
+              Theo dõi đợt xét tuyển, đối chiếu các tiêu chí và tiến hành nộp hồ sơ đăng ký xét
+              tuyển lớp Kỹ sư Tài năng.
             </p>
           </div>
         </div>

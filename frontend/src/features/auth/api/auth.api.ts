@@ -1,9 +1,11 @@
-import type { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import axios from 'axios';
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
-import type { AuthResponse, AuthUser, LoginInput } from '@/features/auth/types/auth.types';
-import { assertAuthUser } from '@/features/auth/types/auth.types';
-
+import {
+  assertAuthUser,
+  type AuthResponse,
+  type AuthUser,
+  type LoginInput,
+} from '@/features/auth/types/auth.types';
 import {
   getAuthSessionSnapshot,
   subscribeToAuthSession as subscribeToAuthSessionStore,

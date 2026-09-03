@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { notification, notifyApiError } from '@/lib/notification';
+
 import { createRole } from '../api/roles.api';
 import { rolesQueryKeys } from '../hooks/roles.queries';
 import type { CreateRoleInput } from '../types/roles.types';
@@ -83,7 +84,9 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!code.trim() || !name.trim()) return;
+    if (!code.trim() || !name.trim()) {
+      return;
+    }
 
     createMutation.mutate({
       code: code.toUpperCase().trim(),
@@ -93,18 +96,20 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
     });
   };
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    return null;
+  }
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-role-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200"
+      className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm duration-200"
     >
-      <div className="w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200">
+      <div className="animate-in zoom-in-95 flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl duration-200">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-gradient-to-r from-slate-50 to-white">
+        <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-700">
               <Shield className="size-5" />
@@ -122,17 +127,20 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
             type="button"
             onClick={handleClose}
             aria-label="Đóng"
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="size-5" />
           </button>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <form onSubmit={handleSubmit} className="flex-1 space-y-5 overflow-y-auto p-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="role-code" className="block text-xs font-semibold uppercase text-slate-700 mb-1.5">
+              <label
+                htmlFor="role-code"
+                className="mb-1.5 block text-xs font-semibold text-slate-700 uppercase"
+              >
                 Mã vai trò <span className="text-red-500">*</span>
               </label>
               <input
@@ -142,13 +150,16 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s+/g, '_'))}
                 placeholder="VD: FACULTY_COORDINATOR"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-mono placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 uppercase"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-sm uppercase placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
               />
               <p className="mt-1 text-[11px] text-slate-500">Chữ in hoa, số và dấu gạch dưới</p>
             </div>
 
             <div>
-              <label htmlFor="role-name" className="block text-xs font-semibold uppercase text-slate-700 mb-1.5">
+              <label
+                htmlFor="role-name"
+                className="mb-1.5 block text-xs font-semibold text-slate-700 uppercase"
+              >
                 Tên hiển thị <span className="text-red-500">*</span>
               </label>
               <input
@@ -158,13 +169,16 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="VD: Người phụ trách khoa"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="role-description" className="block text-xs font-semibold uppercase text-slate-700 mb-1.5">
+            <label
+              htmlFor="role-description"
+              className="mb-1.5 block text-xs font-semibold text-slate-700 uppercase"
+            >
               Mô tả nhiệm vụ
             </label>
             <textarea
@@ -173,13 +187,13 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Mô tả phạm vi và quyền hạn của vai trò này..."
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 resize-none"
+              className="w-full resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
             />
           </div>
 
           {/* Preset Selector */}
           <div>
-            <label className="block text-xs font-semibold uppercase text-slate-700 mb-2">
+            <label className="mb-2 block text-xs font-semibold text-slate-700 uppercase">
               Chọn mẫu quyền khởi tạo
             </label>
             <div className="grid grid-cols-1 gap-2.5">
@@ -191,7 +205,7 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
                     key={item.id}
                     type="button"
                     onClick={() => setPreset(item.id as CreateRoleInput['preset'])}
-                    className={`flex items-start gap-3 p-3 rounded-xl border text-left transition-all ${
+                    className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-all ${
                       isSelected
                         ? 'border-blue-600 bg-blue-50/60 ring-2 ring-blue-600/20'
                         : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
@@ -204,11 +218,11 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
                     >
                       <Icon className="size-4" />
                     </div>
-                    <div className="flex-1 min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-semibold text-slate-800">{item.name}</span>
                         <span
-                          className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
                             isSelected
                               ? 'bg-blue-200/80 text-blue-800'
                               : 'bg-slate-100 text-slate-600'
@@ -217,7 +231,7 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
                           {item.badge}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">{item.desc}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">{item.desc}</p>
                     </div>
                   </button>
                 );
@@ -226,14 +240,14 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+          <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
             <Button type="button" variant="outline" onClick={handleClose}>
               Hủy
             </Button>
             <Button
               type="submit"
               disabled={createMutation.isPending || !code.trim() || !name.trim()}
-              className="bg-[#002b6b] hover:bg-[#1a428a] text-white"
+              className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
             >
               {createMutation.isPending ? 'Đang tạo...' : 'Tạo vai trò'}
             </Button>

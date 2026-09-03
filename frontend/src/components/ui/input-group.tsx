@@ -15,7 +15,7 @@ export const InputGroup = React.forwardRef<HTMLDivElement, InputGroupProps>(
         className={cn(
           'flex h-10 w-full overflow-hidden rounded-lg border border-[#c4c6d2] bg-white transition focus-within:border-[#002b6b] focus-within:ring-3 focus-within:ring-[#395ca5]/20',
           Boolean(error) &&
-            'border-[#ba1a1a] hover:border-[#ba1a1a] focus-within:border-[#ba1a1a] focus-within:ring-[#ba1a1a]/20',
+            'border-[#ba1a1a] focus-within:border-[#ba1a1a] focus-within:ring-[#ba1a1a]/20 hover:border-[#ba1a1a]',
           disabled && 'cursor-not-allowed bg-[#f2f4f7] text-[#5d5f68]',
           className,
         )}

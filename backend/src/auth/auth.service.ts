@@ -3,10 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { InjectModel } from '@nestjs/mongoose';
 import { compare } from 'bcrypt';
 import type { CookieOptions, Response } from 'express';
-
-import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 
 import { ConcurrentRefreshException } from './auth.errors';
@@ -19,13 +18,10 @@ import {
 } from './auth.types';
 import type { LoginDto } from './dto/login.dto';
 import { LoginAttemptsService } from './login-attempts.service';
-import { ROLE_BASE_PERMISSIONS, SYSTEM_PERMISSIONS } from './rbac.types';
+import { ROLE_BASE_PERMISSIONS } from './rbac.types';
 import { AuthSessionsRepository } from './repositories/auth-sessions.repository';
 import { UsersRepository } from './repositories/users.repository';
-import {
-  RolePermissionDocument,
-  RolePermissionEntity,
-} from './schemas/role-permission.schema';
+import { RolePermissionDocument, RolePermissionEntity } from './schemas/role-permission.schema';
 
 const ACCESS_COOKIE = 'access_token';
 const REFRESH_COOKIE = 'refresh_token';
