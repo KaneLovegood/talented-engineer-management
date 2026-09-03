@@ -34,11 +34,11 @@ services:
   # 3. BACKEND: NESTJS API
   # ==========================================
   backend:
-    image: ghcr.io/${IMAGE_OWNER:-kanelovegood}/${IMAGE_NAME:-talented-engineer-management}-backend:${IMAGE_TAG:-latest}
+    image: ghcr.io/${IMAGE_OWNER:-trinhhao42}/${IMAGE_NAME:-talented-engineer-management}-backend:${IMAGE_TAG:-latest}
     container_name: kstn-backend
     restart: always
     depends_on:
-      - mongodb
+      # - mongodb # Bật lại nếu dùng MongoDB local container thay vì Atlas
       - redis
     environment:
       - NODE_ENV=production
@@ -51,12 +51,17 @@ services:
       - JWT_AUDIENCE=${JWT_AUDIENCE:-kstn-web}
       - JWT_ACCESS_TTL_SECONDS=${JWT_ACCESS_TTL_SECONDS:-900}
       - JWT_REFRESH_TTL_SECONDS=${JWT_REFRESH_TTL_SECONDS:-604800}
-      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-root}:${MONGO_ROOT_PASS}@mongodb:27017/?replicaSet=rs0&authSource=admin
-      - MONGODB_DATABASE=${MONGODB_DATABASE:-kstn_prod}
+      - MONGODB_URI=${MONGODB_URI}
+      - MONGODB_DATABASE=${MONGODB_DATABASE:-talented-engineer-management}
       - REDIS_URL=redis://redis:6379
       - SMTP_URL=${SMTP_URL}
       - SMTP_FROM=${SMTP_FROM}
       - ACHIEVEMENT_UPLOAD_DIR=/app/uploads/achievements
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}
+      - SUPABASE_SECRET_KEY=${SUPABASE_SECRET_KEY}
+      - SUPABASE_JWKS_URL=${SUPABASE_JWKS_URL}
+      - EXTRACTION_WORKER_SECRET=${EXTRACTION_WORKER_SECRET}
     volumes:
       - kstn_uploads:/app/uploads
     networks:
@@ -68,7 +73,7 @@ services:
   # 4. FRONTEND: NEXT.JS APPLICATION
   # ==========================================
   frontend:
-    image: ghcr.io/${IMAGE_OWNER:-kanelovegood}/${IMAGE_NAME:-talented-engineer-management}-frontend:${IMAGE_TAG:-latest}
+    image: ghcr.io/${IMAGE_OWNER:-trinhhao42}/${IMAGE_NAME:-talented-engineer-management}-frontend:${IMAGE_TAG:-latest}
     container_name: kstn-frontend
     restart: always
     depends_on:

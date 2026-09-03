@@ -7,6 +7,7 @@ on:
     paths:
       - 'backend/**'
       - 'frontend/**'
+      - 'deploy/**'
       - '.github/workflows/ci-cd.yaml'
   pull_request:
     branches:
@@ -14,6 +15,7 @@ on:
     paths:
       - 'backend/**'
       - 'frontend/**'
+      - 'deploy/**'
       - '.github/workflows/ci-cd.yaml'
 
 concurrency:
@@ -204,10 +206,24 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
       - name: Connect to Tailscale
         uses: tailscale/github-action@v3
         with:
           authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+
+      - name: Copy docker-compose.prod.yml to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.PORT || 22 }}
+          source: "deploy/docker-compose.prod.yml"
+          target: "/opt/kstn"
+          strip_components: 1
 
       - name: SSH Deploy & Health Check Verification
         uses: appleboy/ssh-action@v1.0.3
@@ -251,6 +267,16 @@ jobs:
               sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$NEW_TAG/" .env
             else
               echo "IMAGE_TAG=$NEW_TAG" >> .env
+            fi
+
+            # Tự động đồng bộ IMAGE_OWNER và IMAGE_NAME nếu chưa có trong .env
+            REPO_OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+            REPO_NAME=$(echo "${{ github.event.repository.name }}" | tr '[:upper:]' '[:lower:]')
+            if ! grep -q "^IMAGE_OWNER=" .env; then
+              echo "IMAGE_OWNER=$REPO_OWNER" >> .env
+            fi
+            if ! grep -q "^IMAGE_NAME=" .env; then
+              echo "IMAGE_NAME=$REPO_NAME" >> .env
             fi
 
             # 5. Pull image mới đã build từ GHCR (VPS không build code)
