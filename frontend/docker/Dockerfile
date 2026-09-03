@@ -16,6 +16,7 @@ COPY . .
 
 # Build Next.js app in production mode
 ENV NODE_ENV=production
+ENV BACKEND_URL=http://backend:3000
 ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN pnpm build
@@ -29,6 +30,7 @@ RUN apk add --no-cache curl
 WORKDIR /app
 
 ENV NODE_ENV=production
+ENV BACKEND_URL=http://backend:3000
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=4000
 
