@@ -426,13 +426,13 @@ export class AchievementsService implements OnModuleInit {
       const mimeType = await this.detectMimeType(uploadedFile.path);
       const checksum = await this.calculateChecksum(uploadedFile.path);
       let file = await this.fileModel
-        .findOne({ checksum, deletedAt: null, uploadedByUserId: user.id })
+        .findOne({ checksum, uploadedByUserId: user.id })
         .select('+storageKey')
         .lean()
         .exec();
-      let duplicate = Boolean(file);
+      let duplicate = Boolean(file && !file.deletedAt);
 
-      if (file) {
+      if (file && !file.deletedAt) {
         if (
           this.isMinio &&
           this.minioStorageService.isEnabled() &&
@@ -457,44 +457,61 @@ export class AchievementsService implements OnModuleInit {
           await this.moveFile(uploadedFile.path, destination);
         }
 
-        try {
-          file = (
-            await this.fileModel.create({
-              _id: uuidv7(),
-              checksum,
-              mimeType,
-              originalName: basename(uploadedFile.originalname),
-              sizeBytes: uploadedFile.size,
-              storageKey,
-              storageProvider,
-              uploadedByUserId: user.id,
-            })
-          ).toObject();
-        } catch (error) {
-          if (storageProvider === 'minio') {
-            await this.minioStorageService.deleteFile(storageKey);
-          } else {
-            await this.safeUnlink(destination);
+        if (file && file.deletedAt) {
+          await this.fileModel.updateOne(
+            { _id: file._id },
+            {
+              $set: {
+                deletedAt: null,
+                originalName: basename(uploadedFile.originalname),
+                storageProvider,
+                storageKey,
+                mimeType,
+                sizeBytes: uploadedFile.size,
+              },
+            },
+          );
+          file = await this.fileModel.findById(file._id).select('+storageKey').lean().exec();
+        } else {
+          try {
+            file = (
+              await this.fileModel.create({
+                _id: uuidv7(),
+                checksum,
+                mimeType,
+                originalName: basename(uploadedFile.originalname),
+                sizeBytes: uploadedFile.size,
+                storageKey,
+                storageProvider,
+                uploadedByUserId: user.id,
+              })
+            ).toObject();
+          } catch (error) {
+            if (storageProvider === 'minio') {
+              await this.minioStorageService.deleteFile(storageKey);
+            } else {
+              await this.safeUnlink(destination);
+            }
+            if ((error as { code?: number }).code !== 11000) {
+              throw error;
+            }
+            file = await this.fileModel
+              .findOne({ checksum, uploadedByUserId: user.id })
+              .lean()
+              .exec();
+            if (!file) {
+              throw error;
+            }
+            duplicate = true;
           }
-          if ((error as { code?: number }).code !== 11000) {
-            throw error;
-          }
-          file = await this.fileModel
-            .findOne({ checksum, deletedAt: null, uploadedByUserId: user.id })
-            .lean()
-            .exec();
-          if (!file) {
-            throw error;
-          }
-          duplicate = true;
         }
       }
 
       return {
-        id: String(file._id),
-        mimeType: file.mimeType,
-        originalName: file.originalName,
-        sizeBytes: file.sizeBytes,
+        id: String(file!._id),
+        mimeType: file!.mimeType,
+        originalName: file!.originalName,
+        sizeBytes: file!.sizeBytes,
         duplicate,
       };
     } catch (error) {
@@ -1274,11 +1291,21 @@ export class AchievementsService implements OnModuleInit {
       const mimeType = await this.detectMimeType(uploadedFile.path);
       const checksum = await this.calculateChecksum(uploadedFile.path);
       let file = await this.fileModel
-        .findOne({ checksum, deletedAt: null, uploadedByUserId: user.id })
+        .findOne({ checksum, uploadedByUserId: user.id })
+        .select('+storageKey')
         .lean()
         .exec();
 
-      if (file) {
+      if (file && !file.deletedAt) {
+        if (
+          this.isMinio &&
+          this.minioStorageService.isEnabled() &&
+          file.storageProvider !== 'minio' &&
+          file.storageKey
+        ) {
+          await this.minioStorageService.uploadFile(file.storageKey, uploadedFile.path, mimeType);
+          await this.fileModel.updateOne({ _id: file._id }, { $set: { storageProvider: 'minio' } });
+        }
         await this.safeUnlink(uploadedFile.path);
       } else {
         const extension = this.extensionForMime(mimeType);
@@ -1294,40 +1321,57 @@ export class AchievementsService implements OnModuleInit {
           await this.moveFile(uploadedFile.path, destination);
         }
 
-        try {
-          file = (
-            await this.fileModel.create({
-              _id: uuidv7(),
-              originalName: basename(uploadedFile.originalname),
-              storageProvider,
-              storageKey,
-              mimeType,
-              sizeBytes: uploadedFile.size,
-              checksum,
-              uploadedByUserId: user.id,
-            })
-          ).toObject();
-        } catch (error) {
-          if (storageProvider === 'minio') {
-            await this.minioStorageService.deleteFile(storageKey);
-          } else {
-            await this.safeUnlink(destination);
-          }
-          if ((error as { code?: number }).code !== 11000) {
-            throw error;
-          }
-          file = await this.fileModel
-            .findOne({ checksum, deletedAt: null, uploadedByUserId: user.id })
-            .lean()
-            .exec();
-          if (!file) {
-            throw error;
+        if (file && file.deletedAt) {
+          await this.fileModel.updateOne(
+            { _id: file._id },
+            {
+              $set: {
+                deletedAt: null,
+                originalName: basename(uploadedFile.originalname),
+                storageProvider,
+                storageKey,
+                mimeType,
+                sizeBytes: uploadedFile.size,
+              },
+            },
+          );
+          file = await this.fileModel.findById(file._id).select('+storageKey').lean().exec();
+        } else {
+          try {
+            file = (
+              await this.fileModel.create({
+                _id: uuidv7(),
+                originalName: basename(uploadedFile.originalname),
+                storageProvider,
+                storageKey,
+                mimeType,
+                sizeBytes: uploadedFile.size,
+                checksum,
+                uploadedByUserId: user.id,
+              })
+            ).toObject();
+          } catch (error) {
+            if (storageProvider === 'minio') {
+              await this.minioStorageService.deleteFile(storageKey);
+            } else {
+              await this.safeUnlink(destination);
+            }
+            if ((error as { code?: number }).code !== 11000) {
+              throw error;
+            }
+            file = await this.fileModel
+              .findOne({ checksum, uploadedByUserId: user.id })
+              .lean()
+              .exec();
+            if (!file) {
+              throw error;
+            }
           }
         }
       }
 
       const existingLink = await this.achievementFileModel
-        .findOne({ achievementId, fileId: file._id })
+        .findOne({ achievementId, fileId: file!._id })
         .lean()
         .exec();
       if (existingLink && !existingLink.deletedAt) {
@@ -1390,7 +1434,7 @@ export class AchievementsService implements OnModuleInit {
       } finally {
         await session.endSession();
       }
-      return this.mapEvidence(link!.toObject(), file);
+      return this.mapEvidence(link!.toObject(), file!);
     } catch (error) {
       await this.safeUnlink(uploadedFile.path);
       throw error;
