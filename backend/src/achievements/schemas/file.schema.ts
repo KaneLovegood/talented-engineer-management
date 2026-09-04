@@ -40,4 +40,7 @@ export class FileEntity {
 
 export type FileDocument = HydratedDocument<FileEntity>;
 export const FileSchema = SchemaFactory.createForClass(FileEntity);
-FileSchema.index({ uploadedByUserId: 1, checksum: 1 }, { unique: true });
+FileSchema.index(
+  { uploadedByUserId: 1, checksum: 1 },
+  { unique: true, partialFilterExpression: { deletedAt: null } },
+);

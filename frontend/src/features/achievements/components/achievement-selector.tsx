@@ -26,6 +26,7 @@ import React, { useMemo, useState } from 'react';
 
 import {
   createAchievement,
+  createSubmittedAchievement,
   uploadAchievementAttachment,
 } from '@/features/achievements/api/achievements.api';
 import { AchievementForm } from '@/features/achievements/components/achievement-form';
@@ -743,9 +744,17 @@ export function AchievementSelector({
                   directSubmission={true}
                   initialInput={initialManualInput}
                   onCancel={() => setIsDeclaring(false)}
-                  onSave={async (input) => {
+                  onSave={async (input, _id, evidence) => {
                     try {
-                      const created = await createAchievement(input);
+                      let created: StudentAchievement;
+                      if (evidence?.attachmentId) {
+                        created = await createSubmittedAchievement({
+                          ...input,
+                          attachmentId: evidence.attachmentId,
+                        });
+                      } else {
+                        created = await createAchievement(input);
+                      }
                       await queryClient.invalidateQueries({
                         queryKey: achievementQueryKeys.mine(),
                       });
@@ -770,8 +779,12 @@ export function AchievementSelector({
                   achievementTypes={achievementTypes}
                   onClose={() => setIsDeclaring(false)}
                   onManualFallback={() => setDeclareMode('MANUAL')}
-                  onAchievementsCreated={async () => {
+                  onAchievementsCreated={async (newAchievements) => {
                     await queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
+                    if (newAchievements?.length) {
+                      const newIds = newAchievements.map((a) => a.id);
+                      onChange([...selectedIds, ...newIds]);
+                    }
                     setIsDeclaring(false);
                     notification.success('Đã nộp thành tích qua AI thành công!');
                   }}
