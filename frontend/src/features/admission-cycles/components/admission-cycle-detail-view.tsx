@@ -46,6 +46,7 @@ import type {
   AdmissionCycleStatus,
   CycleApplicationSummary,
 } from '@/features/admission-cycles/types/admission-cycle.types';
+import { ApplicationStatusBadge } from '@/features/applications/components/application-status-badge';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 import { notification } from '@/lib/notification';
@@ -526,9 +527,7 @@ export function AdmissionCycleDetailView() {
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 font-bold text-slate-700">
-                          {app.status}
-                        </span>
+                        <ApplicationStatusBadge status={app.status} />
                       </td>
                       <td className="px-4 py-3 text-right">
                         {app.submissionMethod === 'PAPER' &&

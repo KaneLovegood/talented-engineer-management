@@ -2565,6 +2565,47 @@ export class AchievementsService implements OnModuleInit {
       }
     }
 
+    if (dto.status === 'APPROVED') {
+      const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+      if (cycle?.scoringRuleSetVersionId) {
+        const mandatoryCriteria = await this.criterionModel
+          .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId, isMandatory: true })
+          .lean()
+          .exec();
+
+        if (mandatoryCriteria.length > 0) {
+          const achievements = await this.applicationAchievementModel
+            .find({ applicationId: id })
+            .lean()
+            .exec();
+
+          for (const crit of mandatoryCriteria) {
+            const matched = achievements.find((a) => a.criterionCode === crit.code);
+            if (!matched) {
+              throw new BadRequestException(
+                `Không thể duyệt đạt hồ sơ: Tiêu chí bắt buộc "${crit.name}" chưa nộp minh chứng.`,
+              );
+            }
+            if (matched.reviewStatus === 'REJECTED') {
+              throw new BadRequestException(
+                `Không thể duyệt đạt hồ sơ do tiêu chí bắt buộc "${crit.name}" không đạt.`,
+              );
+            }
+            if (matched.reviewStatus === 'NEEDS_SUPPLEMENT') {
+              throw new BadRequestException(
+                `Không thể duyệt đạt hồ sơ do tiêu chí bắt buộc "${crit.name}" cần bổ sung minh chứng.`,
+              );
+            }
+            if (matched.reviewStatus !== 'APPROVED') {
+              throw new BadRequestException(
+                `Không thể duyệt đạt hồ sơ: Tiêu chí bắt buộc "${crit.name}" chưa được thẩm định đạt.`,
+              );
+            }
+          }
+        }
+      }
+    }
+
     app.status = dto.status as any;
     if (dto.result !== undefined) {
       app.result = dto.result;

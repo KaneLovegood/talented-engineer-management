@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LoaderCircle } from 'lucide-react';
+import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -35,13 +35,15 @@ const schema = z
 type FormValues = z.infer<typeof schema>;
 
 const inputClass =
-  'h-10 w-full rounded border border-[#c4c6d2] px-3 text-sm outline-none focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7]';
+  'h-9.5 w-full rounded border border-[#c4c6d2] px-3 text-sm outline-none focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7]';
 
 export function StudentRegistrationForm() {
   const router = useRouter();
   const [majors, setMajors] = useState<StudentMajor[]>([]);
   const [loadingMajors, setLoadingMajors] = useState(true);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const {
     formState: { errors, isSubmitting },
     handleSubmit,
@@ -92,31 +94,36 @@ export function StudentRegistrationForm() {
   });
 
   return (
-    <form className="mt-8 space-y-4" noValidate onSubmit={onSubmit}>
-      <FormField label="Họ và tên" required error={errors.fullName?.message} htmlFor="fullName">
-        <input
-          id="fullName"
-          autoComplete="name"
-          disabled={isSubmitting}
-          className={inputClass}
-          {...register('fullName')}
-        />
-      </FormField>
-      <FormField
-        label="Mã số sinh viên"
-        required
-        error={errors.studentCode?.message}
-        htmlFor="studentCode"
-      >
-        <input
-          id="studentCode"
-          inputMode="numeric"
-          autoComplete="username"
-          disabled={isSubmitting}
-          className={inputClass}
-          {...register('studentCode')}
-        />
-      </FormField>
+    <form className="mt-5 space-y-3" noValidate onSubmit={onSubmit}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <FormField label="Họ và tên" required error={errors.fullName?.message} htmlFor="fullName">
+          <input
+            id="fullName"
+            autoComplete="name"
+            placeholder="Ví dụ: Nguyễn Văn A"
+            disabled={isSubmitting}
+            className={inputClass}
+            {...register('fullName')}
+          />
+        </FormField>
+        <FormField
+          label="Mã số sinh viên"
+          required
+          error={errors.studentCode?.message}
+          htmlFor="studentCode"
+        >
+          <input
+            id="studentCode"
+            inputMode="numeric"
+            autoComplete="username"
+            placeholder="Ví dụ: 20012345"
+            disabled={isSubmitting}
+            className={inputClass}
+            {...register('studentCode')}
+          />
+        </FormField>
+      </div>
+
       <FormField label="Khoa / ngành" required error={errors.majorId?.message} htmlFor="majorId">
         <Select
           id="majorId"
@@ -132,76 +139,108 @@ export function StudentRegistrationForm() {
           ))}
         </Select>
       </FormField>
+
       <FormField
         label="Email sinh viên"
         required
         error={errors.emailLocalPart?.message}
-        helper="Hệ thống mặc định hậu tố email IUH."
+        helper="Hệ thống tự động gắn đuôi @student.iuh.edu.vn"
       >
         <div className="flex">
           <input
             aria-label="Phần trước @ của email sinh viên"
+            placeholder="mssv hoặc mssv.ten"
             disabled={isSubmitting}
-            className="h-10 min-w-0 flex-1 rounded-l border border-[#c4c6d2] px-3 text-sm outline-none focus:z-10 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20"
+            className="h-9.5 min-w-0 flex-1 rounded-l border border-[#c4c6d2] px-3 text-sm outline-none focus:z-10 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20"
             {...register('emailLocalPart')}
           />
           <span
             aria-hidden="true"
-            className="flex h-10 items-center rounded-r border border-l-0 border-[#c4c6d2] bg-[#f2f4f7] px-3 text-xs text-[#434651]"
+            className="flex h-9.5 shrink-0 items-center rounded-r border border-l-0 border-[#c4c6d2] bg-[#f2f4f7] px-3 text-xs font-semibold text-[#434651]"
           >
             @student.iuh.edu.vn
           </span>
         </div>
       </FormField>
-      <FormField label="Mật khẩu" required error={errors.password?.message} htmlFor="password">
-        <input
-          id="password"
-          type="password"
-          autoComplete="new-password"
-          disabled={isSubmitting}
-          className={inputClass}
-          {...register('password')}
-        />
-      </FormField>
-      <FormField
-        label="Nhập lại mật khẩu"
-        required
-        error={errors.confirmPassword?.message}
-        htmlFor="confirmPassword"
-      >
-        <input
-          id="confirmPassword"
-          type="password"
-          autoComplete="new-password"
-          disabled={isSubmitting}
-          className={inputClass}
-          {...register('confirmPassword')}
-        />
-      </FormField>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <FormField label="Mật khẩu" required error={errors.password?.message} htmlFor="password">
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              placeholder="Tối thiểu 8 ký tự"
+              disabled={isSubmitting}
+              className={`${inputClass} pr-9`}
+              {...register('password')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-700"
+              tabIndex={-1}
+              title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+            >
+              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </div>
+        </FormField>
+        <FormField
+          label="Nhập lại mật khẩu"
+          required
+          error={errors.confirmPassword?.message}
+          htmlFor="confirmPassword"
+        >
+          <div className="relative">
+            <input
+              id="confirmPassword"
+              type={showConfirmPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              placeholder="Nhập lại mật khẩu"
+              disabled={isSubmitting}
+              className={`${inputClass} pr-9`}
+              {...register('confirmPassword')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword((prev) => !prev)}
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-700"
+              tabIndex={-1}
+              title={showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+            >
+              {showConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </div>
+        </FormField>
+      </div>
+
       {serverError ? (
-        <p role="alert" className="rounded bg-[#ffdad6] px-3 py-2 text-sm text-[#93000a]">
+        <p
+          role="alert"
+          className="rounded bg-[#ffdad6] px-3 py-2 text-xs font-semibold text-[#93000a]"
+        >
           {serverError}
         </p>
       ) : null}
+
       <Button
         type="submit"
         disabled={isSubmitting || loadingMajors}
-        className="h-10 w-full rounded bg-[#1a428a] text-white hover:bg-[#002b6b]"
+        className="h-10 w-full rounded bg-[#1a428a] text-sm font-semibold text-white shadow-sm hover:bg-[#002b6b]"
       >
         {isSubmitting ? (
           <>
-            <LoaderCircle aria-hidden="true" className="animate-spin" /> Đang gửi OTP
+            <LoaderCircle aria-hidden="true" className="mr-1.5 size-4 animate-spin" /> Đang gửi
+            OTP...
           </>
         ) : (
           'Đăng ký'
         )}
       </Button>
-      <p className="text-center text-sm text-[#434651]">
+      <p className="text-center text-xs text-[#434651]">
         Đã có tài khoản?{' '}
-        <Link
-          href="/login"
-          className="font-semibold text-[#1a428a] underline-offset-2 hover:underline"
-        >
+        <Link href="/login" className="font-bold text-[#1a428a] underline-offset-2 hover:underline">
           Đăng nhập
         </Link>
       </p>
