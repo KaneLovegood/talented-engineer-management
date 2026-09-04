@@ -2,10 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-import {
-  PROGRAM_ENROLLMENT_STATUSES,
-  type ProgramEnrollmentStatus,
-} from '../enrollments.types';
+import { PROGRAM_ENROLLMENT_STATUSES, type ProgramEnrollmentStatus } from '../enrollments.types';
 
 @Schema({ collection: 'program_enrollments', timestamps: true, versionKey: false })
 export class ProgramEnrollmentEntity {

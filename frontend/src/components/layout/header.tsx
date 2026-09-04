@@ -1,14 +1,6 @@
 'use client';
 
-import {
-  Bell,
-  ChevronDown,
-  CircleHelp,
-  LogOut,
-  Menu,
-  Settings,
-  User,
-} from 'lucide-react';
+import { Bell, ChevronDown, CircleHelp, LogOut, Menu, Settings, User } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
@@ -124,7 +116,7 @@ export function DashboardHeader({
                 <Link
                   href="/dashboard/profile"
                   onClick={() => setIsDropdownOpen(false)}
-                  className="flex w-full items-center gap-2.5 px-4 py-2 text-sm text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b] transition-colors"
+                  className="flex w-full items-center gap-2.5 px-4 py-2 text-sm text-[#434651] transition-colors hover:bg-[#f2f4f7] hover:text-[#002b6b]"
                 >
                   <User className="size-4 text-[#728287]" />
                   <span>Trang cá nhân</span>
