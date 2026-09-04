@@ -23,13 +23,13 @@ import {
   downloadAchievementEvidence,
   getAchievement,
 } from '@/features/achievements/api/achievements.api';
-import { apiClient } from '@/features/auth/api/auth.api';
 import type { PendingEvidenceUpload } from '@/features/achievements/hooks/use-save-achievement';
 import type {
   AchievementEvidence,
   AchievementStatus,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
+import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification, notifyApiError } from '@/lib/notification';
 

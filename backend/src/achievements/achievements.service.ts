@@ -5,8 +5,6 @@ import { basename, join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-import { MinioStorageService } from '../storage/minio-storage.service';
-
 import {
   BadRequestException,
   ConflictException,
@@ -45,6 +43,7 @@ import {
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../scoring/schemas/scoring-set-version.schema';
+import { MinioStorageService } from '../storage/minio-storage.service';
 import type {
   AchievementAttachmentResponse,
   AchievementAttributeField,

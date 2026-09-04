@@ -1,11 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { config } from 'dotenv';
-
-if (existsSync('.env.local')) {
-  config({ path: '.env.local' });
-}
-config();
 
 import {
   CreateBucketCommand,
@@ -13,7 +7,13 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { config } from 'dotenv';
 import { MongoClient } from 'mongodb';
+
+if (existsSync('.env.local')) {
+  config({ path: '.env.local' });
+}
+config();
 
 async function migrateFilesToMinio(): Promise<void> {
   const mongoUri =
