@@ -102,12 +102,15 @@ export function admissionCycleErrorMessage(error: unknown): string {
   }
   const body = error.response?.data as
     | {
+        availableSeats?: number;
         blockingCycleStatuses?: string[];
         code?: string;
         enrollmentCount?: number;
         issues?: Array<{ message: string }>;
+        largestClassSize?: number;
         message?: string | string[];
         progressionCount?: number;
+        requiredSeats?: number;
         status?: string;
       }
     | undefined;
@@ -120,6 +123,18 @@ export function admissionCycleErrorMessage(error: unknown): string {
   }
   if (body?.code === 'PAPER_SUBMISSION_NOT_ALLOWED') {
     return 'Đợt xét tuyển này không cho phép nộp hồ sơ giấy.';
+  }
+  if (body?.code === 'PROGRAM_CLASS_NOT_CONFIGURED') {
+    return 'Chương trình chưa được cấu hình lớp hoặc sĩ số tối đa mỗi lớp.';
+  }
+  if (body?.code === 'PROGRAM_CLASS_CAPACITY_EXCEEDED') {
+    return `Tổng chỗ còn lại trong các lớp (${body.availableSeats ?? 0}) không đủ cho ${body.requiredSeats ?? 0} sinh viên trúng tuyển.`;
+  }
+  if (body?.code === 'CYCLE_RESULTS_LOCKED') {
+    return 'Đợt xét tuyển đã chốt kết quả hoặc công bố, không thể chỉnh sửa kết quả duyệt.';
+  }
+  if (body?.code === 'PROGRAM_CLASS_CAPACITY_BELOW_ENROLLMENT') {
+    return `Sĩ số tối đa không thể nhỏ hơn số sinh viên hiện có trong lớp (${body.largestClassSize ?? 0} sinh viên).`;
   }
   if (body?.issues?.length) {
     return body.issues.map((issue) => issue.message).join(' ');

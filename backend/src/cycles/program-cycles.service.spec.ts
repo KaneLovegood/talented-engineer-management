@@ -41,12 +41,13 @@ function createService(options?: {
     paperFormFileId?: string | null;
     rank?: number | null;
     result: string;
+    status?: string;
     studentId: string;
     submittedAt?: Date | null;
   }>;
   cycleStatus?: string;
   enrollmentCount?: number;
-  enrollmentsService?: { applyPublishedOutcome: jest.Mock };
+  enrollmentsService?: { applyPublishedOutcome: jest.Mock; assertAdmissionCapacity?: jest.Mock };
   progressionCount?: number;
   versionStatus?: string;
 }) {
@@ -90,6 +91,7 @@ function createService(options?: {
     ),
   };
   const applicationModel = {
+    countDocuments: jest.fn().mockReturnValue(query(1)),
     deleteMany: jest.fn().mockResolvedValue({}),
     find: jest.fn().mockReturnValue(query(options?.applications ?? [])),
     updateMany: jest.fn().mockResolvedValue({}),
@@ -257,6 +259,47 @@ describe('ProgramCyclesService', () => {
         result: 'ADMITTED',
         type: 'ADMISSION',
       }),
+      expect.anything(),
+    );
+  });
+
+  it('finalizes unresolved applications and verifies admission capacity before locking results', async () => {
+    const enrollmentsService = {
+      applyPublishedOutcome: jest.fn().mockResolvedValue({}),
+      assertAdmissionCapacity: jest.fn().mockResolvedValue({}),
+    };
+    const service = createService({
+      applications: [
+        {
+          _id: 'application-pending',
+          result: 'PENDING',
+          status: 'SUBMITTED',
+          studentId: 'student-pending',
+        },
+        {
+          _id: 'application-admitted',
+          result: 'ADMITTED',
+          status: 'APPROVED',
+          studentId: 'student-admitted',
+        },
+      ],
+      cycleStatus: 'UNDER_REVIEW',
+      enrollmentsService,
+    });
+
+    await service.updateStatus(manager, cycleId, 'RESULT_READY');
+
+    expect(service.testModels.applicationModel.updateMany).toHaveBeenCalledWith(
+      {
+        evaluationCycleId: cycleId,
+        status: { $in: ['SUBMITTED', 'RESUBMITTED', 'NEEDS_SUPPLEMENT'] },
+      },
+      { $set: { result: 'NOT_ADMITTED', status: 'REJECTED' } },
+      expect.objectContaining({ session: expect.anything() }),
+    );
+    expect(enrollmentsService.assertAdmissionCapacity).toHaveBeenCalledWith(
+      programId,
+      1,
       expect.anything(),
     );
   });

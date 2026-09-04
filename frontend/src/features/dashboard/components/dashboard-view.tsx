@@ -494,15 +494,26 @@ function StudentDashboardContent() {
                             </span>
                           </td>
                           <td className="px-4 py-3.5 text-center">
-                            <Link href="/dashboard/applications">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-8 border-[#002b6b]/30 px-3 text-xs font-semibold text-[#002b6b] shadow-2xs hover:bg-[#002b6b] hover:text-white"
-                              >
-                                <Eye className="mr-1.5 size-3.5" /> Xem hồ sơ
-                              </Button>
-                            </Link>
+                            {app.status === 'NEEDS_SUPPLEMENT' ? (
+                              <Link href={`/dashboard/cycles?cycleId=${app.cycleId}`}>
+                                <Button
+                                  size="sm"
+                                  className="h-8 bg-orange-600 px-3 text-xs font-semibold text-white shadow-2xs hover:bg-orange-700"
+                                >
+                                  <Sparkles className="mr-1.5 size-3.5" /> Bổ sung ngay
+                                </Button>
+                              </Link>
+                            ) : (
+                              <Link href="/dashboard/applications">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 border-[#002b6b]/30 px-3 text-xs font-semibold text-[#002b6b] shadow-2xs hover:bg-[#002b6b] hover:text-white"
+                                >
+                                  <Eye className="mr-1.5 size-3.5" /> Xem hồ sơ
+                                </Button>
+                              </Link>
+                            )}
                           </td>
                         </tr>
                       );

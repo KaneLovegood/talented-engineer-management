@@ -28,11 +28,13 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { admissionCycleErrorMessage } from '@/features/admission-cycles/api/admission-cycles.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   createProgramClass,
   deleteProgramClass,
   updateProgramClass,
+  updateProgramClassCapacity,
 } from '@/features/programs/api/programs.api';
 import {
   programClassesQueryOptions,
@@ -92,10 +94,52 @@ export function ProgramDetailView() {
     return false;
   }, [user, program]);
 
+  const canUpdateCapacity = useMemo(() => {
+    if (!user || !program) return false;
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) return true;
+    if (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes?.includes(program.majorCode)) {
+      return true;
+    }
+    return false;
+  }, [user, program]);
+
+  const [isCapacityModalOpen, setIsCapacityModalOpen] = useState(false);
+  const [capacityInput, setCapacityInput] = useState('');
+
+  const updateCapacityMutation = useMutation({
+    mutationFn: (studentsPerClass: number) =>
+      updateProgramClassCapacity(programId, studentsPerClass),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      notification.success('Đã cập nhật sĩ số tối đa mỗi lớp thành công.');
+      setIsCapacityModalOpen(false);
+    },
+    onError: (error) => {
+      notification.error(admissionCycleErrorMessage(error));
+    },
+  });
+
+  const capacityStats = useMemo(() => {
+    const studentsPerClass = program?.studentsPerClass ?? null;
+    const totalEnrolled = classes.reduce((sum, c) => sum + (c.memberCount || 0), 0);
+    const totalCapacity = studentsPerClass !== null ? classes.length * studentsPerClass : null;
+    const availableSeats =
+      totalCapacity !== null ? Math.max(0, totalCapacity - totalEnrolled) : null;
+    return {
+      availableSeats,
+      studentsPerClass,
+      totalCapacity,
+      totalEnrolled,
+    };
+  }, [program, classes]);
+
   const createClassMutation = useMutation({
     mutationFn: (input: CreateProgramClassInput) => createProgramClass(programId, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
       notification.success('Đã tạo lớp KSTN mới thành công.');
       setIsCreateClassOpen(false);
       setClassCode('');
@@ -128,6 +172,7 @@ export function ProgramDetailView() {
       deleteProgramClass(programId, input.classId, input.reason),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
       notification.success('Đã xóa lớp.');
       setClassToDelete(null);
     },
@@ -323,20 +368,86 @@ export function ProgramDetailView() {
               </p>
             </div>
 
-            {canManageClasses && (
-              <Button
-                type="button"
-                onClick={() => {
-                  setClassCode('');
-                  setClassName('');
-                  setAdminReason('');
-                  setIsCreateClassOpen(true);
-                }}
-                className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a] shrink-0"
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {canUpdateCapacity && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setCapacityInput(
+                      program?.studentsPerClass ? String(program.studentsPerClass) : '',
+                    );
+                    setIsCapacityModalOpen(true);
+                  }}
+                  className="h-10 border-slate-300 text-slate-700 hover:bg-slate-50"
+                >
+                  <Edit className="mr-1.5 size-4" /> Cấu hình sĩ số tối đa
+                </Button>
+              )}
+
+              {canManageClasses && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setClassCode('');
+                    setClassName('');
+                    setAdminReason('');
+                    setIsCreateClassOpen(true);
+                  }}
+                  className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
+                >
+                  <Plus className="mr-1.5 size-4" /> Tạo lớp mới
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Capacity Summary Stats Strip */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+              <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                Sĩ số tối đa / lớp
+              </span>
+              <span className="mt-0.5 block text-base font-bold text-slate-900">
+                {capacityStats.studentsPerClass !== null
+                  ? `${capacityStats.studentsPerClass} SV/lớp`
+                  : 'Chưa cấu hình'}
+              </span>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+              <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                Tổng sức chứa ({classes.length} lớp)
+              </span>
+              <span className="mt-0.5 block text-base font-bold text-slate-900">
+                {capacityStats.totalCapacity !== null
+                  ? `${capacityStats.totalCapacity} chỗ`
+                  : 'Chưa xác định'}
+              </span>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+              <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                Đã xếp lớp
+              </span>
+              <span className="mt-0.5 block text-base font-bold text-[#002b6b]">
+                {capacityStats.totalEnrolled} sinh viên
+              </span>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+              <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                Chỗ còn trống
+              </span>
+              <span
+                className={`mt-0.5 block text-base font-bold ${
+                  capacityStats.availableSeats !== null && capacityStats.availableSeats > 0
+                    ? 'text-emerald-700'
+                    : 'text-slate-500'
+                }`}
               >
-                <Plus className="mr-1.5 size-4" /> Tạo lớp mới
-              </Button>
-            )}
+                {capacityStats.availableSeats !== null
+                  ? `${capacityStats.availableSeats} chỗ`
+                  : 'Chưa xác định'}
+              </span>
+            </div>
           </div>
 
           {/* Classes Grid */}
@@ -399,7 +510,8 @@ export function ProgramDetailView() {
                         <Users className="size-4 text-[#002b6b]" /> Sĩ số hiện tại:
                       </span>
                       <span className="font-bold text-sm text-slate-900">
-                        {cls.memberCount} sinh viên
+                        {cls.memberCount}
+                        {program.studentsPerClass ? ` / ${program.studentsPerClass}` : ''} sinh viên
                       </span>
                     </div>
                   </div>
@@ -651,6 +763,41 @@ export function ProgramDetailView() {
           }
           confirmText="Xác nhận xóa lớp"
         />
+
+        {/* Update Capacity Modal */}
+        <ConfirmationModal
+          isOpen={isCapacityModalOpen}
+          onClose={() => setIsCapacityModalOpen(false)}
+          onConfirm={() => {
+            const num = parseInt(capacityInput, 10);
+            if (isNaN(num) || num <= 0) {
+              notification.error('Vui lòng nhập sĩ số tối đa hợp lệ (> 0).');
+              return;
+            }
+            updateCapacityMutation.mutate(num);
+          }}
+          isLoading={updateCapacityMutation.isPending}
+          title="Cấu hình sĩ số tối đa mỗi lớp"
+          description="Quy định số lượng sinh viên tối đa được phân bổ vào mỗi lớp KSTN thuộc chương trình này."
+          confirmText="Lưu cấu hình"
+        >
+          <div className="space-y-3 pt-3">
+            <label className="block text-xs font-semibold text-slate-700">
+              Sĩ số tối đa mỗi lớp:
+              <input
+                type="number"
+                min="1"
+                value={capacityInput}
+                onChange={(e) => setCapacityInput(e.target.value)}
+                placeholder="VD: 30"
+                className="mt-1.5 h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold outline-none focus:border-[#002b6b]"
+              />
+            </label>
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              * Lưu ý: Sĩ số tối đa không thể nhỏ hơn số sinh viên hiện có trong bất kỳ lớp nào của chương trình.
+            </p>
+          </div>
+        </ConfirmationModal>
       </div>
     </main>
   );

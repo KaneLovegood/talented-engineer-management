@@ -63,13 +63,12 @@ describe('ReviewerApplicationsController', () => {
     });
   });
 
-  it('should update application status', async () => {
+  it('forwards only the reviewer decision to the service', async () => {
     const mockApp = { id: 'app-1', status: 'APPROVED' };
     service.updateApplicationStatus.mockResolvedValue(mockApp);
     const res = await controller.updateStatus(user, 'app-1', { status: 'APPROVED' });
     expect(res).toEqual(mockApp);
     expect(service.updateApplicationStatus).toHaveBeenCalledWith(user, 'app-1', {
-      result: 'ADMITTED',
       status: 'APPROVED',
     });
   });

@@ -46,15 +46,7 @@ export class EnrollmentsService {
       const existing = await this.repository.findActiveEnrollment(input.studentId, input.programId, session);
       if (existing) return existing;
 
-      const assignment = await this.repository.findAdmissionClass(input.programId, session);
-      if (assignment.classes.length === 0) {
-        return this.repository.createAdmission(input, session);
-      }
-
-      if (assignment.studentsPerClass === null) {
-        const sortedClasses = [...assignment.classes].sort((a, b) => a.memberCount - b.memberCount);
-        return this.repository.createAdmission({ ...input, classId: sortedClasses[0].classId }, session);
-      }
+      const assignment = await this.assertAdmissionCapacity(input.programId, 1, session);
 
       const programClass = assignment.classes.find(
         (item) => item.memberCount < assignment.studentsPerClass!,
@@ -95,5 +87,24 @@ export class EnrollmentsService {
       toKstnYear,
     }, session);
     return enrollment;
+  }
+
+  async assertAdmissionCapacity(programId: string, requiredSeats: number, session?: ClientSession) {
+    const assignment = await this.repository.findAdmissionClass(programId, session);
+    if (assignment.classes.length === 0 || assignment.studentsPerClass === null) {
+      throw new ConflictException({ code: 'PROGRAM_CLASS_NOT_CONFIGURED' });
+    }
+    const availableSeats = assignment.classes.reduce(
+      (total, item) => total + Math.max(0, assignment.studentsPerClass! - item.memberCount),
+      0,
+    );
+    if (availableSeats < requiredSeats) {
+      throw new ConflictException({
+        availableSeats,
+        code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED',
+        requiredSeats,
+      });
+    }
+    return assignment;
   }
 }

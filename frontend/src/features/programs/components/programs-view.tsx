@@ -16,6 +16,7 @@ import {
   Search,
   Trash2,
   UserCheck,
+  Users,
   X,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -401,6 +402,14 @@ export function ProgramsView() {
                           <BookOpenCheck className="size-3" />
                           {program.scoringRuleSetCount} bộ tiêu chí
                         </span>
+
+                        {program.studentsPerClass !== undefined &&
+                        program.studentsPerClass !== null ? (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#e0f2fe] px-2.5 py-0.5 text-[10px] font-bold text-[#0369a1]">
+                            <Users className="size-3" />
+                            {program.studentsPerClass} SV/lớp
+                          </span>
+                        ) : null}
                       </div>
 
                       {/* Title */}

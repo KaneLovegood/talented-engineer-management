@@ -173,6 +173,17 @@ export async function moveEnrollmentClass(
   ).data;
 }
 
+export async function updateProgramClassCapacity(
+  programId: string,
+  studentsPerClass: number,
+): Promise<ProgramSummary> {
+  return (
+    await apiClient.patch<ProgramSummary>(`/programs/${programId}/class-capacity`, {
+      studentsPerClass,
+    })
+  ).data;
+}
+
 // ----------------------------------------------------
 // Student Profile API
 // ----------------------------------------------------

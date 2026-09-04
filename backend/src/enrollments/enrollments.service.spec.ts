@@ -136,7 +136,7 @@ describe('EnrollmentsService', () => {
     ]);
   });
 
-  it('creates one active year-one enrollment for a published admission result', async () => {
+  it('rejects admission when classes are not configured', async () => {
     const repository = new InMemoryEnrollmentsRepository();
     const service = new EnrollmentsService(repository as never);
     const input = {
@@ -150,21 +150,9 @@ describe('EnrollmentsService', () => {
       type: 'ADMISSION' as const,
     };
 
-    await service.applyPublishedOutcome(input);
-    await service.applyPublishedOutcome(input);
-
-    expect(repository.enrollments).toEqual([
-      {
-        admittedAt: new Date('2026-08-31T00:00:00.000Z'),
-        classId: null,
-        currentKstnYear: 1,
-        entryCycleId: '01991f90-5f6b-7000-8000-000000000001',
-        programId: '01991f90-5f6b-7000-8000-000000000002',
-        programVersionId: '01991f90-5f6b-7000-8000-000000000003',
-        status: 'ACTIVE',
-        studentId: '01991f90-5f6b-7000-8000-000000000004',
-      },
-    ]);
+    await expect(service.applyPublishedOutcome(input)).rejects.toMatchObject({
+      response: { code: 'PROGRAM_CLASS_NOT_CONFIGURED' },
+    });
   });
 
   it('fills class A before assigning students to class B', async () => {
@@ -191,7 +179,7 @@ describe('EnrollmentsService', () => {
     ]);
   });
 
-  it('assigns to the least populated class when studentsPerClass is null', async () => {
+  it('rejects admission when class capacity is not configured', async () => {
     const repository = {
       enrollments: [] as any[],
       async createAdmission(input: any) {
@@ -213,7 +201,7 @@ describe('EnrollmentsService', () => {
       },
     };
     const service = new EnrollmentsService(repository as never);
-    await service.applyPublishedOutcome({
+    await expect(service.applyPublishedOutcome({
       cycleId: 'cycle-1',
       decidedByUserId: 'user-1',
       effectiveAt: new Date(),
@@ -222,8 +210,9 @@ describe('EnrollmentsService', () => {
       result: 'ADMITTED',
       studentId: 'student-1',
       type: 'ADMISSION',
+    })).rejects.toMatchObject({
+      response: { code: 'PROGRAM_CLASS_NOT_CONFIGURED' },
     });
-    expect(repository.enrollments[0].classId).toBe('class-a');
   });
 
   it('rejects an admission when every configured class is full', async () => {

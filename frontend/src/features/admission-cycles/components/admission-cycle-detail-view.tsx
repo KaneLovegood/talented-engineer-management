@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
@@ -80,12 +80,18 @@ export function AdmissionCycleDetailView() {
   const program = programsQuery.data?.find((p) => p.id === cycle?.programId);
 
   const isMajorHead = user?.roleCodes?.includes('MAJOR_HEAD') ?? false;
+  const canFinalizeAndPublish = isMajorHead && hasUpdatePermission;
   const canDeleteCycle =
     isSystemAdmin ||
     (isMajorHead &&
       (!program?.majorCode ||
         !user?.majorCodes?.length ||
         user.majorCodes.includes(program.majorCode)));
+
+  const unresolvedAppsCount = useMemo(() => {
+    return applications.filter((app) => app.status !== 'APPROVED' && app.status !== 'REJECTED')
+      .length;
+  }, [applications]);
 
   const [isPaperDialogOpen, setIsPaperDialogOpen] = useState(false);
   const [confirmApp, setConfirmApp] = useState<CycleApplicationSummary | null>(null);
@@ -96,6 +102,12 @@ export function AdmissionCycleDetailView() {
 
   // Status confirmation modal state
   const [statusTarget, setStatusTarget] = useState<AdmissionCycleStatus | null>(null);
+  const [capacityError, setCapacityError] = useState<{
+    availableSeats?: number;
+    code: string;
+    message: string;
+    requiredSeats?: number;
+  } | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteAdminReason, setDeleteAdminReason] = useState('');
 
@@ -112,10 +124,22 @@ export function AdmissionCycleDetailView() {
       void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
       notification.success('Đã cập nhật trạng thái đợt xét tuyển.');
       setStatusTarget(null);
+      setCapacityError(null);
     },
-    onError: (error) => {
-      notification.error(admissionCycleErrorMessage(error));
-      setStatusTarget(null);
+    onError: (error: any) => {
+      const code = error?.response?.data?.code;
+      if (code === 'PROGRAM_CLASS_NOT_CONFIGURED' || code === 'PROGRAM_CLASS_CAPACITY_EXCEEDED') {
+        setCapacityError({
+          availableSeats: error.response?.data?.availableSeats,
+          code,
+          message: admissionCycleErrorMessage(error),
+          requiredSeats: error.response?.data?.requiredSeats,
+        });
+      } else {
+        notification.error(admissionCycleErrorMessage(error));
+        setStatusTarget(null);
+        setCapacityError(null);
+      }
     },
   });
 
@@ -372,20 +396,26 @@ export function AdmissionCycleDetailView() {
                   </Button>
                 )}
 
-                {hasUpdatePermission && cycle.status === 'UNDER_REVIEW' && (
+                {canFinalizeAndPublish && cycle.status === 'UNDER_REVIEW' && (
                   <Button
                     type="button"
-                    onClick={() => setStatusTarget('RESULT_READY')}
+                    onClick={() => {
+                      setCapacityError(null);
+                      setStatusTarget('RESULT_READY');
+                    }}
                     className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
                   >
                     <CheckCircle2 className="mr-1.5 size-4" /> Chốt kết quả
                   </Button>
                 )}
 
-                {hasUpdatePermission && cycle.status === 'RESULT_READY' && (
+                {canFinalizeAndPublish && cycle.status === 'RESULT_READY' && (
                   <Button
                     type="button"
-                    onClick={() => setStatusTarget('PUBLISHED')}
+                    onClick={() => {
+                      setCapacityError(null);
+                      setStatusTarget('PUBLISHED');
+                    }}
                     className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
                   >
                     <CheckCircle2 className="mr-1.5 size-4" /> Công bố kết quả
@@ -693,14 +723,17 @@ export function AdmissionCycleDetailView() {
         {/* Status transition confirmation modal */}
         <ConfirmationModal
           isOpen={Boolean(statusTarget)}
-          onClose={() => setStatusTarget(null)}
+          onClose={() => {
+            setStatusTarget(null);
+            setCapacityError(null);
+          }}
           onConfirm={() => {
             if (statusTarget) {
               statusMutation.mutate(statusTarget);
             }
           }}
           isLoading={statusMutation.isPending}
-          variant={statusTarget === 'CANCELLED' ? 'danger' : 'warning'}
+          variant={statusTarget === 'CANCELLED' || capacityError ? 'danger' : 'warning'}
           title={
             statusTarget === 'OPEN'
               ? 'Mở nhận hồ sơ xét tuyển?'
@@ -724,15 +757,42 @@ export function AdmissionCycleDetailView() {
               : statusTarget === 'UNDER_REVIEW'
                 ? 'Hồ sơ đã duyệt có thể được chốt kết quả trúng tuyển.'
                 : statusTarget === 'RESULT_READY'
-                  ? 'Sau khi chốt, bạn có thể công bố kết quả chính thức.'
+                  ? 'Sau khi chốt, kết quả duyệt sẽ được khóa cố định. Bạn có thể công bố kết quả chính thức.'
                   : statusTarget === 'PUBLISHED'
-                    ? 'Sinh viên trúng tuyển sẽ được ghi nhận vào lớp KSTN còn chỗ.'
+                    ? 'Sinh viên trúng tuyển sẽ được ghi nhận và tự động xếp vào các lớp KSTN còn chỗ.'
                     : statusTarget === 'CANCELLED'
                   ? 'Đợt xét tuyển sẽ bị hủy bỏ và không thể mở lại.'
                   : 'Đợt xét tuyển sẽ chuyển sang trạng thái đã lên lịch.'
           }
           confirmText="Xác nhận thay đổi"
-        />
+        >
+          {capacityError && (
+            <div className="mt-3 space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
+              <div className="flex items-start gap-2 font-semibold">
+                <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600" />
+                <span>{capacityError.message}</span>
+              </div>
+              {cycle?.programId && (
+                <div className="pt-1">
+                  <Link
+                    href={`/dashboard/programs/${cycle.programId}`}
+                    className="inline-flex items-center gap-1.5 font-bold text-[#002b6b] hover:underline"
+                  >
+                    <span>Đi đến trang Chương trình để cấu hình lớp / sĩ số</span> &rarr;
+                  </Link>
+                </div>
+              )}
+            </div>
+          )}
+
+          {!capacityError && statusTarget === 'RESULT_READY' && unresolvedAppsCount > 0 && (
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+              <p>
+                Hiện có <strong>{unresolvedAppsCount}</strong> hồ sơ chưa có quyết định Đạt hoặc Không đạt. Khi chốt kết quả, các hồ sơ này sẽ tự động chuyển thành <strong>Không đạt</strong>.
+              </p>
+            </div>
+          )}
+        </ConfirmationModal>
 
         {/* Delete cycle confirmation modal */}
         <ConfirmationModal

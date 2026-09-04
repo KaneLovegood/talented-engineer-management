@@ -97,6 +97,50 @@ export class ProgramsRepository {
     return this.programModel.findByIdAndUpdate(id, { status }, { returnDocument: 'after' }).exec();
   }
 
+  async findLargestClassSize(programId: string): Promise<number> {
+    const classes = await this.programClassModel.find({ programId }).select('_id').lean().exec();
+    if (!classes.length) return 0;
+    const counts = await this.programEnrollmentModel.aggregate<{ memberCount: number }>([
+      { $match: { classId: { $in: classes.map((item) => item._id) }, status: 'ACTIVE' } },
+      { $group: { _id: '$classId', memberCount: { $sum: 1 } } },
+      { $sort: { memberCount: -1 } },
+      { $limit: 1 },
+    ]);
+    return counts[0]?.memberCount ?? 0;
+  }
+
+  async updateClassCapacity(
+    id: string,
+    studentsPerClass: number,
+    user: AuthUser,
+  ): Promise<ProgramDocument | null> {
+    const session = await this.connection.startSession();
+    let updated: ProgramDocument | null = null;
+    try {
+      await session.withTransaction(async () => {
+        updated = await this.programModel.findByIdAndUpdate(
+          id,
+          { $set: { studentsPerClass } },
+          { returnDocument: 'after', session },
+        );
+        await this.auditModel.create(
+          [{
+            action: 'UPDATE_CLASS_CAPACITY',
+            actorRole: user.roleCodes[0] ?? 'MAJOR_HEAD',
+            actorUserId: user.id,
+            afterState: { studentsPerClass },
+            entityId: id,
+            entityType: 'PROGRAM',
+          }],
+          { session },
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+    return updated;
+  }
+
   async deleteProgram(programId: string, user: AuthUser, adminReason?: string): Promise<string[]> {
     let paperFormFileIds: string[] = [];
     const session = await this.connection.startSession();
