@@ -180,8 +180,7 @@ export function AdmissionCycleDetailView() {
   const hasUpdatePermission = canUpdate('PROGRAM');
 
   const canApprove =
-    user?.roleCodes.includes('MAJOR_HEAD') ||
-    user?.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
+    user?.roleCodes.includes('MAJOR_HEAD') || user?.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
 
   // Queries
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));
@@ -255,8 +254,7 @@ export function AdmissionCycleDetailView() {
           (app.status === 'SUBMITTED' || app.status === 'PENDING')) ||
         app.status === statusFilter;
 
-      const matchesMethod =
-        methodFilter === 'ALL' || app.submissionMethod === methodFilter;
+      const matchesMethod = methodFilter === 'ALL' || app.submissionMethod === methodFilter;
 
       return matchesSearch && matchesStatus && matchesMethod;
     });
@@ -266,15 +264,10 @@ export function AdmissionCycleDetailView() {
   const stats = useMemo(() => {
     const total = applications.length;
     const pending = applications.filter(
-      (a: any) =>
-        a.status === 'SUBMITTED' ||
-        a.status === 'PENDING' ||
-        a.status === 'UNDER_REVIEW',
+      (a: any) => a.status === 'SUBMITTED' || a.status === 'PENDING' || a.status === 'UNDER_REVIEW',
     ).length;
     const approved = applications.filter((a: any) => a.status === 'APPROVED').length;
-    const supplement = applications.filter(
-      (a: any) => a.status === 'NEEDS_SUPPLEMENT',
-    ).length;
+    const supplement = applications.filter((a: any) => a.status === 'NEEDS_SUPPLEMENT').length;
     const rejected = applications.filter((a: any) => a.status === 'REJECTED').length;
     return { approved, pending, rejected, supplement, total };
   }, [applications]);
@@ -345,9 +338,7 @@ export function AdmissionCycleDetailView() {
       const scoreMap: Record<string, number> = {};
 
       detail.criteria?.forEach((crit: any) => {
-        const existing = detail.scoreBreakdown?.find(
-          (b: any) => b.criterionCode === crit.code,
-        );
+        const existing = detail.scoreBreakdown?.find((b: any) => b.criterionCode === crit.code);
         if (existing) {
           autoMap[crit.code] = existing.isAutoScored !== false;
           scoreMap[crit.code] = Number(existing.score);
@@ -359,9 +350,7 @@ export function AdmissionCycleDetailView() {
 
       const initialCollapsed: Record<string, boolean> = {};
       detail.criteria?.forEach((crit: any) => {
-        const hasAch = detail.achievements?.some(
-          (a: any) => a.criterionCode === crit.code,
-        );
+        const hasAch = detail.achievements?.some((a: any) => a.criterionCode === crit.code);
         if (!hasAch) {
           initialCollapsed[crit.code] = true;
         }
@@ -381,9 +370,7 @@ export function AdmissionCycleDetailView() {
     let totalScoreSum = 0;
 
     const items = detail.criteria.map((crit: any) => {
-      const matchedAch = detail.achievements?.find(
-        (a: any) => a.criterionCode === crit.code,
-      );
+      const matchedAch = detail.achievements?.find((a: any) => a.criterionCode === crit.code);
       const isAuto = autoScoring[crit.code] !== false;
 
       let computedAutoScore = 0;
@@ -392,11 +379,7 @@ export function AdmissionCycleDetailView() {
         const isApproved = matchedAch.reviewStatus === 'APPROVED';
 
         // GPA
-        if (
-          crit.gpaConfig ||
-          crit.code === 'GPA' ||
-          crit.criterionTypeCode === 'GPA'
-        ) {
+        if (crit.gpaConfig || crit.code === 'GPA' || crit.criterionTypeCode === 'GPA') {
           const rawGpa =
             snap.GPA ??
             snap.SCORE_AVG_4 ??
@@ -451,12 +434,8 @@ export function AdmissionCycleDetailView() {
           if (cfg) {
             const minPassed = Number(cfg.minimumPassedCredits ?? 38);
             const baseBonus = Number(cfg.baseBonusScore ?? 10);
-            const threshold = cfg.bonusCreditThreshold
-              ? Number(cfg.bonusCreditThreshold)
-              : null;
-            const addBonus = cfg.additionalBonusScore
-              ? Number(cfg.additionalBonusScore)
-              : 0;
+            const threshold = cfg.bonusCreditThreshold ? Number(cfg.bonusCreditThreshold) : null;
+            const addBonus = cfg.additionalBonusScore ? Number(cfg.additionalBonusScore) : 0;
 
             if (!isNaN(creditsVal) && creditsVal >= minPassed) {
               let score = baseBonus;
@@ -490,18 +469,13 @@ export function AdmissionCycleDetailView() {
             rawLvl.includes('BẬC 4') ||
             rawLvl.includes('BẬC 5') ||
             rawLvl.includes('BẬC 6') ||
-            (!isNaN(rawNum) &&
-              rawNum >= 5.5 &&
-              (rawTitle.includes('IELTS') || rawNum <= 9.0));
+            (!isNaN(rawNum) && rawNum >= 5.5 && (rawTitle.includes('IELTS') || rawNum <= 9.0));
 
           const isStandardB1 =
             rawLvl.includes('B1') ||
             rawLvl.includes('BẬC 3') ||
             rawLvl.includes('BẬC 0') ||
-            (!isNaN(rawNum) &&
-              rawNum >= 4.0 &&
-              rawNum <= 5.0 &&
-              rawTitle.includes('IELTS')) ||
+            (!isNaN(rawNum) && rawNum >= 4.0 && rawNum <= 5.0 && rawTitle.includes('IELTS')) ||
             (!isNaN(rawNum) &&
               rawNum >= 450 &&
               (rawTitle.includes('TOEIC') || rawTitle.includes('VSTEP')));
@@ -520,19 +494,13 @@ export function AdmissionCycleDetailView() {
           }
         }
         // Professional Training
-        else if (
-          crit.professionalTrainingConfig ||
-          crit.code === 'PROFESSIONAL_TRAINING'
-        ) {
-          computedAutoScore =
-            crit.professionalTrainingConfig?.baseBonusScore ?? crit.maxScore;
+        else if (crit.professionalTrainingConfig || crit.code === 'PROFESSIONAL_TRAINING') {
+          computedAutoScore = crit.professionalTrainingConfig?.baseBonusScore ?? crit.maxScore;
         }
         // General Criteria with rules
         else if (crit.rules && crit.rules.length > 0) {
           const rawNum = Number(snap.numericValue);
-          const rawText = String(
-            snap.textValue || snap.level || snap.title || '',
-          ).toUpperCase();
+          const rawText = String(snap.textValue || snap.level || snap.title || '').toUpperCase();
           let matchedScore: number | null = null;
           for (const r of crit.rules) {
             const ruleScore = Number(r.convertedScore);
@@ -604,13 +572,8 @@ export function AdmissionCycleDetailView() {
   });
 
   const updateAppStatusMutation = useMutation({
-    mutationFn: ({
-      appId,
-      status,
-    }: {
-      appId: string;
-      status: ApplicationReviewDecision;
-    }) => updateReviewerApplicationStatus(appId, status),
+    mutationFn: ({ appId, status }: { appId: string; status: ApplicationReviewDecision }) =>
+      updateReviewerApplicationStatus(appId, status),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ['reviewer', 'application-detail', selectedAppId],
@@ -633,11 +596,7 @@ export function AdmissionCycleDetailView() {
     if (!detail || isReadOnly) {
       return;
     }
-    if (
-      appStatus !== 'APPROVED' &&
-      appStatus !== 'REJECTED' &&
-      appStatus !== 'NEEDS_SUPPLEMENT'
-    ) {
+    if (appStatus !== 'APPROVED' && appStatus !== 'REJECTED' && appStatus !== 'NEEDS_SUPPLEMENT') {
       notification.error(
         'Vui lòng chọn quyết định phê duyệt (Duyệt đạt, Không đạt hoặc Yêu cầu bổ sung).',
       );
@@ -674,14 +633,10 @@ export function AdmissionCycleDetailView() {
   const [editDescription, setEditDescription] = useState('');
 
   const statusMutation = useMutation({
-    mutationFn: (status: AdmissionCycleStatus) =>
-      updateAdmissionCycleStatus(cycleId, status),
+    mutationFn: (status: AdmissionCycleStatus) => updateAdmissionCycleStatus(cycleId, status),
     onError: (error: any) => {
       const code = error?.response?.data?.code;
-      if (
-        code === 'PROGRAM_CLASS_NOT_CONFIGURED' ||
-        code === 'PROGRAM_CLASS_CAPACITY_EXCEEDED'
-      ) {
+      if (code === 'PROGRAM_CLASS_NOT_CONFIGURED' || code === 'PROGRAM_CLASS_CAPACITY_EXCEEDED') {
         setCapacityError({
           availableSeats: error.response?.data?.availableSeats,
           code,
@@ -751,11 +706,8 @@ export function AdmissionCycleDetailView() {
   });
 
   const editMutation = useMutation({
-    mutationFn: (input: {
-      applicationEndAt?: string;
-      description?: string;
-      quota?: number;
-    }) => updateAdmissionCycle(cycleId, input),
+    mutationFn: (input: { applicationEndAt?: string; description?: string; quota?: number }) =>
+      updateAdmissionCycle(cycleId, input),
     onError: (error) => {
       notification.error(admissionCycleErrorMessage(error));
     },
@@ -789,9 +741,7 @@ export function AdmissionCycleDetailView() {
         <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <AlertCircle className="mx-auto size-8 text-rose-500" />
-            <h2 className="mt-3 text-lg font-bold text-slate-900">
-              Không tìm thấy đợt xét tuyển
-            </h2>
+            <h2 className="mt-3 text-lg font-bold text-slate-900">Không tìm thấy đợt xét tuyển</h2>
             <p className="mt-1 text-xs text-slate-500">
               Đợt xét tuyển không tồn tại hoặc bạn không có quyền truy cập.
             </p>
@@ -811,17 +761,12 @@ export function AdmissionCycleDetailView() {
   const isExpired = Date.now() > new Date(cycle.applicationEndAt).getTime();
   const canReopen = cycle.status === 'CLOSED' && !isExpired;
   const hasAnyAction =
-    (hasUpdatePermission &&
-      ['DRAFT', 'SCHEDULED', 'OPEN', 'CLOSED'].includes(cycle.status)) ||
-    (canFinalizeAndPublish &&
-      ['UNDER_REVIEW', 'RESULT_READY'].includes(cycle.status)) ||
-    (canDeleteCycle &&
-      ['DRAFT', 'CLOSED', 'CANCELLED'].includes(cycle.status));
+    (hasUpdatePermission && ['DRAFT', 'SCHEDULED', 'OPEN', 'CLOSED'].includes(cycle.status)) ||
+    (canFinalizeAndPublish && ['UNDER_REVIEW', 'RESULT_READY'].includes(cycle.status)) ||
+    (canDeleteCycle && ['DRAFT', 'CLOSED', 'CANCELLED'].includes(cycle.status));
 
   function openEditDialog() {
-    setEditApplicationEndAt(
-      cycle?.applicationEndAt ? cycle.applicationEndAt.slice(0, 16) : '',
-    );
+    setEditApplicationEndAt(cycle?.applicationEndAt ? cycle.applicationEndAt.slice(0, 16) : '');
     setEditQuota(cycle?.quota ? String(cycle.quota) : '');
     setEditDescription(cycle?.description ?? '');
     setIsEditDialogOpen(true);
@@ -861,7 +806,7 @@ export function AdmissionCycleDetailView() {
         {/* 2-COLUMN UNIFIED LAYOUT: MAIN CONTENT (Applications & Review) + SIDEBAR (Cycle Info) */}
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
           {/* MAIN CONTENT AREA: FOCUS ON APPLICATIONS & REVIEW WORKSPACE */}
-          <section className="space-y-5 min-w-0">
+          <section className="min-w-0 space-y-5">
             {/* Applications Table Card */}
             <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
               {/* Header with Title & Action Button */}
@@ -890,7 +835,7 @@ export function AdmissionCycleDetailView() {
               {/* Toolbar: Search and Filters */}
               <div className="mt-4 grid gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 sm:grid-cols-12">
                 {/* Search */}
-                <div className="sm:col-span-6 relative">
+                <div className="relative sm:col-span-6">
                   <Search className="absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
@@ -945,8 +890,8 @@ export function AdmissionCycleDetailView() {
                         : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại'}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Khi sinh viên nộp hồ sơ trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách
-                      sẽ hiển thị tại đây.
+                      Khi sinh viên nộp hồ sơ trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách sẽ
+                      hiển thị tại đây.
                     </p>
                   </div>
                 ) : (
@@ -954,13 +899,23 @@ export function AdmissionCycleDetailView() {
                     <table className="w-full min-w-[760px] text-left text-xs">
                       <thead className="border-b border-slate-200 bg-slate-50/80 font-bold tracking-wider text-slate-600 uppercase">
                         <tr>
-                          <th className="px-3.5 py-3 whitespace-nowrap text-center w-12">STT</th>
-                          <th className="px-3.5 py-3 whitespace-nowrap min-w-[170px]">Sinh viên</th>
-                          <th className="px-3.5 py-3 whitespace-nowrap text-center min-w-[120px]">Hình thức nộp</th>
-                          <th className="px-3.5 py-3 whitespace-nowrap min-w-[140px]">Thời điểm nộp</th>
-                          <th className="px-3.5 py-3 whitespace-nowrap text-center min-w-[110px]">Điểm tổng kết</th>
-                          <th className="px-3.5 py-3 whitespace-nowrap text-center min-w-[130px]">Trạng thái hồ sơ</th>
-                          <th className="px-3.5 py-3 whitespace-nowrap text-right min-w-[130px]">Thao tác</th>
+                          <th className="w-12 px-3.5 py-3 text-center whitespace-nowrap">STT</th>
+                          <th className="min-w-[170px] px-3.5 py-3 whitespace-nowrap">Sinh viên</th>
+                          <th className="min-w-[120px] px-3.5 py-3 text-center whitespace-nowrap">
+                            Hình thức nộp
+                          </th>
+                          <th className="min-w-[140px] px-3.5 py-3 whitespace-nowrap">
+                            Thời điểm nộp
+                          </th>
+                          <th className="min-w-[110px] px-3.5 py-3 text-center whitespace-nowrap">
+                            Điểm tổng kết
+                          </th>
+                          <th className="min-w-[130px] px-3.5 py-3 text-center whitespace-nowrap">
+                            Trạng thái hồ sơ
+                          </th>
+                          <th className="min-w-[130px] px-3.5 py-3 text-right whitespace-nowrap">
+                            Thao tác
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -971,17 +926,17 @@ export function AdmissionCycleDetailView() {
                           return (
                             <tr
                               key={app.id}
-                              className="transition-colors hover:bg-slate-50/80 cursor-pointer"
+                              className="cursor-pointer transition-colors hover:bg-slate-50/80"
                               onClick={() => setSelectedAppId(app.id)}
                             >
-                              <td className="px-3.5 py-3 font-semibold text-slate-500 text-center whitespace-nowrap">
+                              <td className="px-3.5 py-3 text-center font-semibold whitespace-nowrap text-slate-500">
                                 {idx + 1}
                               </td>
                               <td className="px-3.5 py-3">
-                                <div className="font-bold text-slate-900 whitespace-nowrap">
+                                <div className="font-bold whitespace-nowrap text-slate-900">
                                   {app.studentName || 'Sinh viên'}
                                 </div>
-                                <div className="font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                                <div className="font-mono text-[11px] whitespace-nowrap text-slate-500">
                                   {app.studentCode && app.studentCode !== '—'
                                     ? `MSSV: ${app.studentCode}`
                                     : app.studentId}
@@ -990,31 +945,31 @@ export function AdmissionCycleDetailView() {
                               <td className="px-3.5 py-3 text-center whitespace-nowrap">
                                 {isPaper ? (
                                   <div className="inline-flex flex-col items-center gap-0.5">
-                                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 whitespace-nowrap">
+                                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-amber-800">
                                       Hồ sơ giấy
                                     </span>
                                     {isPaperReceived ? (
-                                      <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 whitespace-nowrap">
+                                      <span className="flex items-center gap-1 text-[10px] font-bold whitespace-nowrap text-emerald-700">
                                         <CheckCircle2 className="size-3" /> Đã nhận
                                       </span>
                                     ) : (
-                                      <span className="text-[10px] font-bold text-amber-700 whitespace-nowrap">
+                                      <span className="text-[10px] font-bold whitespace-nowrap text-amber-700">
                                         Chờ nộp bản giấy
                                       </span>
                                     )}
                                   </div>
                                 ) : (
-                                  <span className="inline-block rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-800 whitespace-nowrap">
+                                  <span className="inline-block rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-blue-800">
                                     Trực tuyến
                                   </span>
                                 )}
                               </td>
-                              <td className="px-3.5 py-3 text-slate-600 whitespace-nowrap">
+                              <td className="px-3.5 py-3 whitespace-nowrap text-slate-600">
                                 {formatDateTime(app.submittedAt)}
                               </td>
                               <td className="px-3.5 py-3 text-center whitespace-nowrap">
                                 {app.totalScore !== undefined && app.totalScore !== null ? (
-                                  <span className="inline-block rounded-md border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-bold text-[#002b6b] whitespace-nowrap">
+                                  <span className="inline-block rounded-md border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-bold whitespace-nowrap text-[#002b6b]">
                                     {Number(app.totalScore).toFixed(2)}
                                   </span>
                                 ) : (
@@ -1031,7 +986,7 @@ export function AdmissionCycleDetailView() {
                                 </span>
                               </td>
                               <td
-                                className="px-3.5 py-3 text-right whitespace-nowrap space-x-1.5"
+                                className="space-x-1.5 px-3.5 py-3 text-right whitespace-nowrap"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 {isPaper && !isPaperReceived && hasUpdatePermission && (
@@ -1040,7 +995,7 @@ export function AdmissionCycleDetailView() {
                                     size="sm"
                                     variant="outline"
                                     onClick={() => setConfirmApp(app)}
-                                    className="h-7 border-amber-300 bg-amber-50 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 whitespace-nowrap"
+                                    className="h-7 border-amber-300 bg-amber-50 text-[11px] font-semibold whitespace-nowrap text-amber-900 hover:bg-amber-100"
                                   >
                                     <CheckCircle2 className="mr-1 size-3" /> Nhận giấy
                                   </Button>
@@ -1050,7 +1005,7 @@ export function AdmissionCycleDetailView() {
                                   type="button"
                                   size="sm"
                                   onClick={() => setSelectedAppId(app.id)}
-                                  className="h-7 bg-[#002b6b] text-[11px] font-semibold text-white hover:bg-[#1a428a] whitespace-nowrap"
+                                  className="h-7 bg-[#002b6b] text-[11px] font-semibold whitespace-nowrap text-white hover:bg-[#1a428a]"
                                 >
                                   <Eye className="mr-1 size-3" />
                                   {isReadOnly ? 'Xem hồ sơ' : 'Thẩm định'}
@@ -1082,7 +1037,7 @@ export function AdmissionCycleDetailView() {
 
                 {/* Title & Metadata tags */}
                 <div>
-                  <h1 className="font-[family-name:var(--font-hanken)] text-lg font-bold text-slate-900 leading-snug">
+                  <h1 className="font-[family-name:var(--font-hanken)] text-lg leading-snug font-bold text-slate-900">
                     {cycle.name}
                   </h1>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -1096,21 +1051,19 @@ export function AdmissionCycleDetailView() {
                 </div>
 
                 {cycle.description && (
-                  <p className="text-xs leading-relaxed text-slate-600">
-                    {cycle.description}
-                  </p>
+                  <p className="text-xs leading-relaxed text-slate-600">{cycle.description}</p>
                 )}
 
                 {/* Status Action Buttons */}
                 {hasAnyAction && (
-                  <div className="space-y-2 pt-3 border-t border-slate-100">
+                  <div className="space-y-2 border-t border-slate-100 pt-3">
                     {hasUpdatePermission && cycle.status === 'DRAFT' && (
                       <>
                         <Button
                           type="button"
                           size="sm"
                           onClick={() => setStatusTarget('OPEN')}
-                          className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
+                          className="h-8.5 w-full justify-center bg-[#002b6b] text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
                         >
                           <Play className="mr-1.5 size-3.5" /> Mở nhận hồ sơ
                         </Button>
@@ -1120,7 +1073,7 @@ export function AdmissionCycleDetailView() {
                             variant="outline"
                             size="sm"
                             onClick={() => setStatusTarget('SCHEDULED')}
-                            className="w-full text-xs h-8.5 font-medium justify-center"
+                            className="h-8.5 w-full justify-center text-xs font-medium"
                           >
                             <Calendar className="mr-1.5 size-3.5" /> Lên lịch
                           </Button>
@@ -1129,7 +1082,7 @@ export function AdmissionCycleDetailView() {
                             variant="outline"
                             size="sm"
                             onClick={() => setStatusTarget('CANCELLED')}
-                            className="w-full border-rose-200 text-rose-700 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                            className="h-8.5 w-full justify-center border-rose-200 text-xs font-medium text-rose-700 hover:bg-rose-50"
                           >
                             <XCircle className="mr-1.5 size-3.5" /> Hủy đợt
                           </Button>
@@ -1143,7 +1096,7 @@ export function AdmissionCycleDetailView() {
                               setDeleteAdminReason('');
                               setIsDeleteModalOpen(true);
                             }}
-                            className="w-full text-rose-700 border-rose-200 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                            className="h-8.5 w-full justify-center border-rose-200 text-xs font-medium text-rose-700 hover:bg-rose-50"
                           >
                             <Trash2 className="mr-1.5 size-3.5" /> Xóa đợt
                           </Button>
@@ -1157,7 +1110,7 @@ export function AdmissionCycleDetailView() {
                           type="button"
                           size="sm"
                           onClick={() => setStatusTarget('OPEN')}
-                          className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
+                          className="h-8.5 w-full justify-center bg-[#002b6b] text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
                         >
                           <Play className="mr-1.5 size-3.5" /> Mở nhận ngay
                         </Button>
@@ -1166,7 +1119,7 @@ export function AdmissionCycleDetailView() {
                           variant="outline"
                           size="sm"
                           onClick={() => setStatusTarget('CANCELLED')}
-                          className="w-full border-rose-200 text-rose-700 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                          className="h-8.5 w-full justify-center border-rose-200 text-xs font-medium text-rose-700 hover:bg-rose-50"
                         >
                           <XCircle className="mr-1.5 size-3.5" /> Hủy đợt
                         </Button>
@@ -1179,7 +1132,7 @@ export function AdmissionCycleDetailView() {
                           type="button"
                           size="sm"
                           onClick={() => setStatusTarget('CLOSED')}
-                          className="w-full bg-slate-900 text-white hover:bg-slate-800 text-xs h-8.5 font-semibold justify-center shadow-xs"
+                          className="h-8.5 w-full justify-center bg-slate-900 text-xs font-semibold text-white shadow-xs hover:bg-slate-800"
                         >
                           <CheckCircle2 className="mr-1.5 size-3.5" /> Đóng nhận hồ sơ
                         </Button>
@@ -1189,7 +1142,7 @@ export function AdmissionCycleDetailView() {
                             variant="outline"
                             size="sm"
                             onClick={openEditDialog}
-                            className="w-full text-xs h-8.5 font-medium justify-center"
+                            className="h-8.5 w-full justify-center text-xs font-medium"
                           >
                             <Edit className="mr-1.5 size-3.5" /> Gia hạn
                           </Button>
@@ -1198,7 +1151,7 @@ export function AdmissionCycleDetailView() {
                             variant="outline"
                             size="sm"
                             onClick={() => setStatusTarget('CANCELLED')}
-                            className="w-full border-rose-200 text-rose-700 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                            className="h-8.5 w-full justify-center border-rose-200 text-xs font-medium text-rose-700 hover:bg-rose-50"
                           >
                             <XCircle className="mr-1.5 size-3.5" /> Hủy đợt
                           </Button>
@@ -1212,18 +1165,20 @@ export function AdmissionCycleDetailView() {
                           type="button"
                           size="sm"
                           onClick={() => setStatusTarget('UNDER_REVIEW')}
-                          className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
+                          className="h-8.5 w-full justify-center bg-[#002b6b] text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
                         >
                           <FileCheck className="mr-1.5 size-3.5" /> Bắt đầu xét duyệt
                         </Button>
-                        <div className={`grid ${canReopen && canDeleteCycle ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+                        <div
+                          className={`grid ${canReopen && canDeleteCycle ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}
+                        >
                           {canReopen && (
                             <Button
                               type="button"
                               variant="outline"
                               size="sm"
                               onClick={() => setStatusTarget('OPEN')}
-                              className="w-full text-xs h-8.5 font-medium justify-center"
+                              className="h-8.5 w-full justify-center text-xs font-medium"
                             >
                               <RotateCcw className="mr-1.5 size-3.5" /> Mở lại nhận hồ sơ
                             </Button>
@@ -1237,7 +1192,7 @@ export function AdmissionCycleDetailView() {
                                 setDeleteAdminReason('');
                                 setIsDeleteModalOpen(true);
                               }}
-                              className="w-full text-rose-700 border-rose-200 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                              className="h-8.5 w-full justify-center border-rose-200 text-xs font-medium text-rose-700 hover:bg-rose-50"
                             >
                               <Trash2 className="mr-1.5 size-3.5" /> Xóa đợt
                             </Button>
@@ -1254,7 +1209,7 @@ export function AdmissionCycleDetailView() {
                           setCapacityError(null);
                           setStatusTarget('RESULT_READY');
                         }}
-                        className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
+                        className="h-8.5 w-full justify-center bg-[#002b6b] text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
                       >
                         <CheckCircle2 className="mr-1.5 size-3.5" /> Chốt kết quả
                       </Button>
@@ -1268,7 +1223,7 @@ export function AdmissionCycleDetailView() {
                           setCapacityError(null);
                           setStatusTarget('PUBLISHED');
                         }}
-                        className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
+                        className="h-8.5 w-full justify-center bg-[#002b6b] text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
                       >
                         <CheckCircle2 className="mr-1.5 size-3.5" /> Công bố kết quả
                       </Button>
@@ -1283,7 +1238,7 @@ export function AdmissionCycleDetailView() {
                           setDeleteAdminReason('');
                           setIsDeleteModalOpen(true);
                         }}
-                        className="w-full text-rose-700 border-rose-200 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                        className="h-8.5 w-full justify-center border-rose-200 text-xs font-medium text-rose-700 hover:bg-rose-50"
                       >
                         <Trash2 className="mr-1.5 size-3.5" /> Xóa đợt
                       </Button>
@@ -1406,7 +1361,7 @@ export function AdmissionCycleDetailView() {
               </div>
             </div>
           </aside>
-                </div>
+        </div>
 
         {/* ========================================================================= */}
         {/* FULL EVALUATION & SCORING WORKSPACE (MODAL / OVERLAY) */}
@@ -1419,7 +1374,7 @@ export function AdmissionCycleDetailView() {
                 <button
                   type="button"
                   onClick={() => setSelectedAppId(null)}
-                  className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
+                  className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
                 >
                   <ArrowLeft className="size-4" /> Quay lại danh sách
                 </button>
@@ -1429,9 +1384,7 @@ export function AdmissionCycleDetailView() {
                     {detail && (
                       <span
                         className={`rounded px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                          isReadOnly
-                            ? 'bg-slate-100 text-slate-700'
-                            : 'bg-[#edf3ff] text-[#002b6b]'
+                          isReadOnly ? 'bg-slate-100 text-slate-700' : 'bg-[#edf3ff] text-[#002b6b]'
                         }`}
                       >
                         {isReadOnly ? 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)' : 'THẨM ĐỊNH'}
@@ -1485,7 +1438,7 @@ export function AdmissionCycleDetailView() {
                 <button
                   type="button"
                   onClick={() => setSelectedAppId(null)}
-                  className="ml-2 grid size-9 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                  className="ml-2 grid size-9 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
                   title="Đóng giao diện"
                 >
                   <X className="size-5" />
@@ -1510,7 +1463,9 @@ export function AdmissionCycleDetailView() {
                     <AlertCircle className="size-6" />
                   </div>
                   <div className="space-y-1">
-                    <h3 className="text-base font-bold text-slate-900">Không thể tải thông tin hồ sơ</h3>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Không thể tải thông tin hồ sơ
+                    </h3>
                     <p role="alert" className="text-sm text-slate-600">
                       {getApiErrorMessage(detailError, {
                         fallback: 'Không thể tải chi tiết hồ sơ xét tuyển.',
@@ -1522,7 +1477,7 @@ export function AdmissionCycleDetailView() {
                       type="button"
                       variant="outline"
                       onClick={() => void refetchDetail()}
-                      className="h-9 text-xs cursor-pointer"
+                      className="h-9 cursor-pointer text-xs"
                     >
                       Thử lại
                     </Button>
@@ -1530,7 +1485,7 @@ export function AdmissionCycleDetailView() {
                       type="button"
                       variant="secondary"
                       onClick={() => setSelectedAppId(null)}
-                      className="h-9 text-xs cursor-pointer"
+                      className="h-9 cursor-pointer text-xs"
                     >
                       Đóng
                     </Button>
@@ -1555,9 +1510,7 @@ export function AdmissionCycleDetailView() {
                         </div>
                         <p className="text-xs text-slate-600">
                           {detail?.programName} · Đợt xét tuyển:{' '}
-                          <span className="font-semibold text-slate-800">
-                            {detail?.cycleName}
-                          </span>
+                          <span className="font-semibold text-slate-800">{detail?.cycleName}</span>
                         </p>
                       </div>
 
@@ -1571,8 +1524,7 @@ export function AdmissionCycleDetailView() {
                         </span>
                         {detail?.submissionMethod === 'PAPER' && (
                           <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
-                            Hồ sơ giấy{' '}
-                            {detail.paperReceivedAt ? '(Đã nhận)' : '(Chờ nộp)'}
+                            Hồ sơ giấy {detail.paperReceivedAt ? '(Đã nhận)' : '(Chờ nộp)'}
                           </span>
                         )}
                       </div>
@@ -1582,7 +1534,7 @@ export function AdmissionCycleDetailView() {
                   {/* Criteria Cards Section */}
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                      <h3 className="text-sm font-bold tracking-wider text-slate-900 uppercase">
                         Danh sách tiêu chí & Minh chứng ({detail?.criteria?.length || 0})
                       </h3>
                       <span className="text-xs text-slate-500">
@@ -1597,8 +1549,7 @@ export function AdmissionCycleDetailView() {
                       const matchedAch = item?.matchedAch;
                       const isCollapsed = collapsedCards[crit.code] ?? false;
                       const currentStatus =
-                        (matchedAch &&
-                          localReviewStatuses[matchedAch.sourceAchievementId]) ||
+                        (matchedAch && localReviewStatuses[matchedAch.sourceAchievementId]) ||
                         matchedAch?.reviewStatus ||
                         'PENDING';
                       const isSupplementRequested = currentStatus === 'NEEDS_SUPPLEMENT';
@@ -1607,21 +1558,19 @@ export function AdmissionCycleDetailView() {
                       return (
                         <div
                           key={crit.id || crit.code}
-                          className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden"
+                          className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
                         >
                           {/* Criterion Card Header */}
                           <div
                             onClick={() => toggleCardCollapse(crit.code)}
-                            className="flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50/80 transition-colors"
+                            className="flex cursor-pointer items-center justify-between p-4 transition-colors hover:bg-slate-50/80"
                           >
                             <div className="flex items-center gap-3">
                               <span className="rounded-lg bg-[#e9efff] p-2 text-[#002b6b]">
                                 <FileCheck2 className="size-4" />
                               </span>
                               <div>
-                                <h4 className="text-sm font-bold text-slate-900">
-                                  {crit.name}
-                                </h4>
+                                <h4 className="text-sm font-bold text-slate-900">{crit.name}</h4>
                                 <span className="text-[11px] font-semibold text-slate-500">
                                   Mã: {crit.code} · Điểm tối đa: {crit.maxScore}đ
                                 </span>
@@ -1635,10 +1584,7 @@ export function AdmissionCycleDetailView() {
                                   {item?.activeScore.toFixed(2)}đ
                                 </span>
                               </div>
-                              <button
-                                type="button"
-                                className="text-slate-400 hover:text-slate-600"
-                              >
+                              <button type="button" className="text-slate-400 hover:text-slate-600">
                                 {isCollapsed ? (
                                   <ChevronDown className="size-4" />
                                 ) : (
@@ -1650,7 +1596,7 @@ export function AdmissionCycleDetailView() {
 
                           {/* Criterion Body */}
                           {!isCollapsed && (
-                            <div className="border-t border-slate-100 p-5 space-y-4">
+                            <div className="space-y-4 border-t border-slate-100 p-5">
                               {/* Scoring Controls for this Criterion */}
                               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs">
                                 <div className="flex items-center gap-2">
@@ -1658,7 +1604,7 @@ export function AdmissionCycleDetailView() {
                                   <span className="font-semibold text-slate-700">
                                     Chế độ chấm điểm:
                                   </span>
-                                  <label className="inline-flex items-center gap-1.5 cursor-pointer ml-2">
+                                  <label className="ml-2 inline-flex cursor-pointer items-center gap-1.5">
                                     <input
                                       type="radio"
                                       name={`scoring-mode-${crit.code}`}
@@ -1676,7 +1622,7 @@ export function AdmissionCycleDetailView() {
                                       Tự động tính ({item?.autoScore.toFixed(2)}đ)
                                     </span>
                                   </label>
-                                  <label className="inline-flex items-center gap-1.5 cursor-pointer ml-3">
+                                  <label className="ml-3 inline-flex cursor-pointer items-center gap-1.5">
                                     <input
                                       type="radio"
                                       name={`scoring-mode-${crit.code}`}
@@ -1727,11 +1673,11 @@ export function AdmissionCycleDetailView() {
                               ) : (
                                 <div className="space-y-4">
                                   {/* Snapshot Attributes */}
-                                  <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                                  <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
                                     <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
                                       Thông tin minh chứng sinh viên khai báo
                                     </span>
-                                    <div className="grid gap-3 sm:grid-cols-2 text-xs">
+                                    <div className="grid gap-3 text-xs sm:grid-cols-2">
                                       {snap.title && (
                                         <div className="sm:col-span-2">
                                           <span className="block text-[11px] font-medium text-slate-500">
@@ -1764,18 +1710,16 @@ export function AdmissionCycleDetailView() {
                                           </div>
                                         )}
                                       {snap.attributes &&
-                                        Object.entries(snap.attributes).map(
-                                          ([k, v]) => (
-                                            <div key={k}>
-                                              <span className="block text-[11px] font-medium text-slate-500">
-                                                {getFieldLabel(k, achievementTypes)}:
-                                              </span>
-                                              <span className="mt-0.5 block font-semibold text-slate-800">
-                                                {String(v)}
-                                              </span>
-                                            </div>
-                                          ),
-                                        )}
+                                        Object.entries(snap.attributes).map(([k, v]) => (
+                                          <div key={k}>
+                                            <span className="block text-[11px] font-medium text-slate-500">
+                                              {getFieldLabel(k, achievementTypes)}:
+                                            </span>
+                                            <span className="mt-0.5 block font-semibold text-slate-800">
+                                              {String(v)}
+                                            </span>
+                                          </div>
+                                        ))}
                                     </div>
                                   </div>
 
@@ -1795,7 +1739,7 @@ export function AdmissionCycleDetailView() {
                                           return (
                                             <div
                                               key={file.fileId}
-                                              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs hover:bg-slate-100 transition-colors"
+                                              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs transition-colors hover:bg-slate-100"
                                             >
                                               <div className="flex min-w-0 items-center gap-2">
                                                 <FileText className="size-4 shrink-0 text-[#002b6b]" />
@@ -1816,7 +1760,7 @@ export function AdmissionCycleDetailView() {
                                                       url: fileUrl,
                                                     })
                                                   }
-                                                  className="grid size-7 place-items-center rounded-lg border border-slate-200 bg-white text-[#002b6b] hover:bg-[#edf3ff] transition-colors cursor-pointer"
+                                                  className="grid size-7 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-[#002b6b] transition-colors hover:bg-[#edf3ff]"
                                                   title="Xem trực tiếp tệp"
                                                 >
                                                   <Eye className="size-3.5" />
@@ -1824,7 +1768,7 @@ export function AdmissionCycleDetailView() {
                                                 <a
                                                   href={fileUrl}
                                                   download={file.originalName}
-                                                  className="grid size-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                                                  className="grid size-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
                                                   title="Tải về"
                                                 >
                                                   <Download className="size-3.5" />
@@ -1858,9 +1802,7 @@ export function AdmissionCycleDetailView() {
                                                   achId: matchedAch.sourceAchievementId,
                                                   appId: detail.id,
                                                   comment:
-                                                    localComments[
-                                                      matchedAch.sourceAchievementId
-                                                    ],
+                                                    localComments[matchedAch.sourceAchievementId],
                                                   status: newStatus,
                                                 });
                                               }
@@ -1886,15 +1828,12 @@ export function AdmissionCycleDetailView() {
                                               type="text"
                                               placeholder="Ghi chú lý do / yêu cầu bổ sung cho sinh viên..."
                                               value={
-                                                localComments[
-                                                  matchedAch.sourceAchievementId
-                                                ] ?? ''
+                                                localComments[matchedAch.sourceAchievementId] ?? ''
                                               }
                                               onChange={(e) =>
                                                 setLocalComments((prev) => ({
                                                   ...prev,
-                                                  [matchedAch.sourceAchievementId]:
-                                                    e.target.value,
+                                                  [matchedAch.sourceAchievementId]: e.target.value,
                                                 }))
                                               }
                                               className="h-9 flex-1 rounded-lg border border-amber-300 bg-amber-50/40 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
@@ -1907,15 +1846,11 @@ export function AdmissionCycleDetailView() {
                                                   achId: matchedAch.sourceAchievementId,
                                                   appId: detail.id,
                                                   comment:
-                                                    localComments[
-                                                      matchedAch.sourceAchievementId
-                                                    ],
+                                                    localComments[matchedAch.sourceAchievementId],
                                                   status: 'NEEDS_SUPPLEMENT',
                                                 })
                                               }
-                                              disabled={
-                                                reviewAchievementMutation.isPending
-                                              }
+                                              disabled={reviewAchievementMutation.isPending}
                                               className="h-9 bg-amber-600 px-3 text-xs font-semibold text-white hover:bg-amber-700"
                                             >
                                               Lưu ghi chú
@@ -1957,9 +1892,7 @@ export function AdmissionCycleDetailView() {
                     </span>
 
                     <div className="mt-4 flex items-baseline justify-between">
-                      <span className="text-xs font-semibold text-slate-600">
-                        Điểm tổng kết:
-                      </span>
+                      <span className="text-xs font-semibold text-slate-600">Điểm tổng kết:</span>
                       <span className="font-mono text-3xl font-bold text-[#002b6b]">
                         {scoringDetails.totalScore.toFixed(2)}
                       </span>
@@ -1969,13 +1902,10 @@ export function AdmissionCycleDetailView() {
                       <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
                         <div className="flex items-center justify-between font-semibold">
                           <span className="text-slate-500">Điểm sàn yêu cầu:</span>
-                          <span className="text-slate-800">
-                            {cycle.minimumRequiredScore} điểm
-                          </span>
+                          <span className="text-slate-800">{cycle.minimumRequiredScore} điểm</span>
                         </div>
                         <div className="mt-1.5 flex items-center gap-1.5 font-bold">
-                          {scoringDetails.totalScore >=
-                          Number(cycle.minimumRequiredScore) ? (
+                          {scoringDetails.totalScore >= Number(cycle.minimumRequiredScore) ? (
                             <span className="flex items-center gap-1 text-emerald-700">
                               <CheckCircle2 className="size-3.5" /> Đạt điểm sàn yêu cầu
                             </span>
@@ -2000,7 +1930,7 @@ export function AdmissionCycleDetailView() {
                             className="flex items-center justify-between"
                           >
                             <span
-                              className="truncate text-slate-600 max-w-[200px]"
+                              className="max-w-[200px] truncate text-slate-600"
                               title={item.criterion.name}
                             >
                               {item.criterion.name}
@@ -2015,14 +1945,14 @@ export function AdmissionCycleDetailView() {
                   </div>
 
                   {/* Decision Panel */}
-                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                  <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                     <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
                       Quyết định phê duyệt hồ sơ
                     </span>
 
                     {!isReadOnly ? (
                       <div className="space-y-3">
-                        <label className="flex items-center gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50 cursor-pointer">
+                        <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50">
                           <input
                             type="radio"
                             name="app-decision"
@@ -2041,7 +1971,7 @@ export function AdmissionCycleDetailView() {
                           </div>
                         </label>
 
-                        <label className="flex items-center gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50 cursor-pointer">
+                        <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50">
                           <input
                             type="radio"
                             name="app-decision"
@@ -2060,7 +1990,7 @@ export function AdmissionCycleDetailView() {
                           </div>
                         </label>
 
-                        <label className="flex items-center gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50 cursor-pointer">
+                        <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50">
                           <input
                             type="radio"
                             name="app-decision"
@@ -2083,7 +2013,7 @@ export function AdmissionCycleDetailView() {
                           type="button"
                           onClick={handleSaveEvaluation}
                           disabled={updateAppStatusMutation.isPending}
-                          className="w-full h-10 bg-[#002b6b] text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
+                          className="h-10 w-full bg-[#002b6b] text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
                         >
                           <CheckCircle2 className="mr-1.5 size-4" />
                           {updateAppStatusMutation.isPending
@@ -2127,7 +2057,7 @@ export function AdmissionCycleDetailView() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="animate-in zoom-in-95 flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl overflow-hidden"
+              className="animate-in zoom-in-95 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
             >
               <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
                 <div className="flex min-w-0 items-center gap-2">
@@ -2147,14 +2077,14 @@ export function AdmissionCycleDetailView() {
                   <button
                     type="button"
                     onClick={() => setPreviewFile(null)}
-                    className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                    className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                   >
                     <X className="size-4" />
                   </button>
                 </div>
               </div>
 
-              <div className="flex flex-1 items-center justify-center overflow-auto bg-slate-100 p-4 min-h-[400px]">
+              <div className="flex min-h-[400px] flex-1 items-center justify-center overflow-auto bg-slate-100 p-4">
                 {previewFile.originalName.toLowerCase().endsWith('.pdf') ? (
                   <iframe
                     src={previewFile.url}
@@ -2216,10 +2146,8 @@ export function AdmissionCycleDetailView() {
               </h3>
               <p className="text-xs leading-relaxed text-slate-600">
                 Xác nhận thí sinh{' '}
-                <strong className="font-mono text-slate-900">
-                  {confirmApp.studentId}
-                </strong>{' '}
-                đã nộp bản cứng đơn xin xét tuyển tại Văn phòng Khoa.
+                <strong className="font-mono text-slate-900">{confirmApp.studentId}</strong> đã nộp
+                bản cứng đơn xin xét tuyển tại Văn phòng Khoa.
               </p>
 
               <div>
@@ -2229,9 +2157,7 @@ export function AdmissionCycleDetailView() {
                 <div className="mt-1.5 flex items-center gap-2">
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50">
                     <UploadCloud className="size-3.5 text-[#002b6b]" />
-                    <span>
-                      {confirmScanFile ? confirmScanFile.name : 'Chọn tệp scan'}
-                    </span>
+                    <span>{confirmScanFile ? confirmScanFile.name : 'Chọn tệp scan'}</span>
                     <input
                       type="file"
                       accept=".pdf,.png,.jpg,.jpeg"
@@ -2243,9 +2169,7 @@ export function AdmissionCycleDetailView() {
                     <LoaderCircle className="size-4 animate-spin text-[#002b6b]" />
                   )}
                   {confirmAttachmentId && (
-                    <span className="text-xs font-semibold text-emerald-700">
-                      ✓ Đã tải
-                    </span>
+                    <span className="text-xs font-semibold text-emerald-700">✓ Đã tải</span>
                   )}
                 </div>
               </div>
@@ -2278,9 +2202,7 @@ export function AdmissionCycleDetailView() {
                   disabled={confirmPaperMutation.isPending || isUploadingScan}
                   className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
                 >
-                  {confirmPaperMutation.isPending
-                    ? 'Đang lưu...'
-                    : 'Xác nhận tiếp nhận'}
+                  {confirmPaperMutation.isPending ? 'Đang lưu...' : 'Xác nhận tiếp nhận'}
                 </Button>
               </div>
             </div>
@@ -2302,9 +2224,7 @@ export function AdmissionCycleDetailView() {
             }
           }}
           isLoading={statusMutation.isPending}
-          variant={
-            statusTarget === 'CANCELLED' || capacityError ? 'danger' : 'warning'
-          }
+          variant={statusTarget === 'CANCELLED' || capacityError ? 'danger' : 'warning'}
           title={
             statusTarget === 'OPEN'
               ? 'Mở nhận hồ sơ xét tuyển?'
@@ -2356,17 +2276,15 @@ export function AdmissionCycleDetailView() {
             </div>
           )}
 
-          {!capacityError &&
-            statusTarget === 'RESULT_READY' &&
-            unresolvedAppsCount > 0 && (
-              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                <p>
-                  Hiện có <strong>{unresolvedAppsCount}</strong> hồ sơ chưa có quyết định
-                  Đạt hoặc Không đạt. Khi chốt kết quả, các hồ sơ này sẽ tự động chuyển thành{' '}
-                  <strong>Không đạt</strong>.
-                </p>
-              </div>
-            )}
+          {!capacityError && statusTarget === 'RESULT_READY' && unresolvedAppsCount > 0 && (
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+              <p>
+                Hiện có <strong>{unresolvedAppsCount}</strong> hồ sơ chưa có quyết định Đạt hoặc
+                Không đạt. Khi chốt kết quả, các hồ sơ này sẽ tự động chuyển thành{' '}
+                <strong>Không đạt</strong>.
+              </p>
+            </div>
+          )}
         </ConfirmationModal>
 
         {/* ========================================================================= */}
@@ -2383,9 +2301,7 @@ export function AdmissionCycleDetailView() {
               notification.error('Vui lòng nhập lý do xóa.');
               return;
             }
-            deleteMutation.mutate(
-              isSystemAdmin ? deleteAdminReason.trim() : undefined,
-            );
+            deleteMutation.mutate(isSystemAdmin ? deleteAdminReason.trim() : undefined);
           }}
           isLoading={deleteMutation.isPending}
           variant="danger"
@@ -2421,7 +2337,7 @@ export function AdmissionCycleDetailView() {
                   value={deleteAdminReason}
                   onChange={(e) => setDeleteAdminReason(e.target.value)}
                   placeholder="Nhập lý do xóa đợt xét tuyển..."
-                  className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#002b6b] focus:outline-none focus:ring-1 focus:ring-[#002b6b]"
+                  className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
                 />
               </div>
             )}
@@ -2463,9 +2379,7 @@ export function AdmissionCycleDetailView() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Chỉ tiêu (SV)
-                </label>
+                <label className="block text-xs font-semibold text-slate-700">Chỉ tiêu (SV)</label>
                 <input
                   type="number"
                   min={1}

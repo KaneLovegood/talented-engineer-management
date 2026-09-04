@@ -205,16 +205,18 @@ describe('EnrollmentsService', () => {
       },
     };
     const service = new EnrollmentsService(repository as never);
-    await expect(service.applyPublishedOutcome({
-      cycleId: 'cycle-1',
-      decidedByUserId: 'user-1',
-      effectiveAt: new Date(),
-      programId: 'program-1',
-      programVersionId: 'version-1',
-      result: 'ADMITTED',
-      studentId: 'student-1',
-      type: 'ADMISSION',
-    })).rejects.toMatchObject({
+    await expect(
+      service.applyPublishedOutcome({
+        cycleId: 'cycle-1',
+        decidedByUserId: 'user-1',
+        effectiveAt: new Date(),
+        programId: 'program-1',
+        programVersionId: 'version-1',
+        result: 'ADMITTED',
+        studentId: 'student-1',
+        type: 'ADMISSION',
+      }),
+    ).rejects.toMatchObject({
       response: { code: 'PROGRAM_CLASS_NOT_CONFIGURED' },
     });
   });

@@ -1,15 +1,19 @@
-echo "🚀 [pre-push] Running full lint and build checks before pushing..."
+echo "🚀 [pre-push] Running full CI checks (format check, lint, typecheck, build)..."
 
-echo "📦 1/4 Linting backend..."
+echo "🎨 1/4 Format checking backend & frontend..."
+pnpm --dir backend format:check
+pnpm --dir frontend format:check
+
+echo "📦 2/4 Linting backend & frontend..."
 pnpm --dir backend lint
-
-echo "📦 2/4 Linting frontend..."
 pnpm --dir frontend lint
 
-echo "🔨 3/4 Building backend..."
-pnpm --dir backend build
+echo "🔎 3/4 Typechecking backend & frontend..."
+pnpm --dir backend typecheck
+pnpm --dir frontend typecheck
 
-echo "🔨 4/4 Building frontend..."
+echo "🔨 4/4 Building backend & frontend..."
+pnpm --dir backend build
 pnpm --dir frontend build
 
-echo "✅ [pre-push] All checks passed! Proceeding with push."
+echo "✅ [pre-push] All 4 checks passed! Proceeding with push."

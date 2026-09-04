@@ -911,8 +911,11 @@ export function StudentApplicationStepper({
                 >
                   <AlertCircle aria-hidden="true" className="size-5 shrink-0 text-orange-600" />
                   <div>
-                    <span className="font-semibold">Hồ sơ được yêu cầu bổ sung thông tin hoặc minh chứng:</span>{' '}
-                    Vui lòng cập nhật các trường thông tin hoặc bổ sung minh chứng cần thiết, sau đó bấm <strong>Nộp lại hồ sơ bổ sung</strong> ở bước 3.
+                    <span className="font-semibold">
+                      Hồ sơ được yêu cầu bổ sung thông tin hoặc minh chứng:
+                    </span>{' '}
+                    Vui lòng cập nhật các trường thông tin hoặc bổ sung minh chứng cần thiết, sau đó
+                    bấm <strong>Nộp lại hồ sơ bổ sung</strong> ở bước 3.
                   </div>
                 </div>
               )}
