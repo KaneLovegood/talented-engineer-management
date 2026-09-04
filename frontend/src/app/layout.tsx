@@ -20,10 +20,13 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://kstn.iuh.edu.vn';
+const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://kstn.fit.iuh.edu.vn';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
+  alternates: {
+    canonical: './',
+  },
   title: {
     default: 'KSTN IUH - Hệ Thống Quản Lý Chương Trình Kỹ Sư Tài Năng',
     template: '%s | KSTN IUH',

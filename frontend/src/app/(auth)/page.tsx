@@ -4,9 +4,12 @@ import Image from 'next/image';
 import { LoginForm } from '@/features/auth/components/login-form';
 
 export const metadata: Metadata = {
-  title: 'Đăng nhập',
+  title: 'Đăng nhập - Chương trình Kỹ sư Tài năng',
   description:
-    'Đăng nhập vào Hệ thống Quản lý Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH).',
+    'Đăng nhập vào Hệ thống Quản lý Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH). Tra cứu kết quả và nộp hồ sơ xét tuyển.',
+  alternates: {
+    canonical: '/',
+  },
 };
 
 export default function LoginPage() {
