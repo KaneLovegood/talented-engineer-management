@@ -6,10 +6,10 @@ import {
   CalendarPlus,
   Clock,
   ExternalLink,
+  GraduationCap,
   Plus,
   RefreshCw,
   Search,
-  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useMemo, useState } from 'react';
@@ -68,6 +68,9 @@ export function AdmissionCyclesView() {
   const rawCycles = cyclesQuery.data ?? [];
   const filteredCycles = useMemo(() => {
     return rawCycles.filter((c) => {
+      if (c.status === 'CANCELLED') {
+        return false;
+      }
       const prog = programMap.get(c.programId);
       const q = searchQuery.toLowerCase().trim();
       if (!q) {
@@ -119,8 +122,8 @@ export function AdmissionCyclesView() {
         </div>
 
         {/* Filter Toolbar */}
-        <div className="shadow-3xs grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs md:flex-row md:items-end">
+          <div className="flex-1">
             <label className="block text-xs font-semibold text-[#434651]">TÌM KIẾM</label>
             <div className="relative mt-1.5">
               <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
@@ -134,7 +137,7 @@ export function AdmissionCyclesView() {
             </div>
           </div>
 
-          <div>
+          <div className="w-full md:w-64">
             <label className="block text-xs font-semibold text-[#434651]">CHƯƠNG TRÌNH</label>
             <select
               value={selectedProgramId}
@@ -150,14 +153,14 @@ export function AdmissionCyclesView() {
             </select>
           </div>
 
-          <div>
+          <div className="w-full md:w-56">
             <label className="block text-xs font-semibold text-[#434651]">TRẠNG THÁI</label>
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
               className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm focus:border-[#002b6b] focus:outline-none"
             >
-              <option value="ALL">Tất cả trạng thái</option>
+              <option value="ALL">Tất cả đợt hiện hành</option>
               <option value="OPEN">Đang nhận hồ sơ</option>
               <option value="SCHEDULED">Đã lên lịch</option>
               <option value="DRAFT">Bản nháp</option>
@@ -165,21 +168,20 @@ export function AdmissionCyclesView() {
               <option value="UNDER_REVIEW">Đang xét duyệt</option>
               <option value="RESULT_READY">Đã có kết quả</option>
               <option value="PUBLISHED">Đã công bố</option>
-              <option value="CANCELLED">Đã hủy</option>
             </select>
           </div>
 
-          <div className="flex items-end">
+          <div className="shrink-0">
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               disabled={isFetching}
               onClick={() =>
                 void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all })
               }
-              className="h-10 w-full"
+              className="h-10 border-[#c4c6d2] px-3.5 text-xs font-semibold text-slate-700 hover:border-[#002b6b] hover:text-[#002b6b]"
             >
-              <RefreshCw className={`mr-2 size-4 ${isFetching ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`mr-1.5 size-3.5 ${isFetching ? 'animate-spin' : ''}`} />
               Làm mới
             </Button>
           </div>
@@ -211,7 +213,7 @@ export function AdmissionCyclesView() {
             )}
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="space-y-3">
             {filteredCycles.map((cycle) => {
               const program = programMap.get(cycle.programId);
               const isSupplementary = cycle.roundNumber > 1;
@@ -219,11 +221,20 @@ export function AdmissionCyclesView() {
               return (
                 <div
                   key={cycle.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition-all hover:border-[#395ca5]/50 hover:shadow-md"
+                  className="group flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs transition-all hover:border-[#395ca5]/50 hover:shadow-sm sm:p-5 lg:flex-row lg:items-center lg:justify-between"
                 >
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
+                  {/* Left: Icon, Title & Badges */}
+                  <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                    <div className="hidden size-11 shrink-0 place-items-center rounded-xl border border-[#395ca5]/20 bg-[#e9efff] text-[#002b6b] shadow-2xs sm:grid">
+                      <GraduationCap className="size-5" />
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <h2 className="text-base font-bold text-slate-900 transition-colors group-hover:text-[#002b6b]">
+                        {cycle.name}
+                      </h2>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
                         <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2 py-0.5 font-mono text-[11px] font-bold text-[#002b6b]">
                           {program?.code ?? 'PROGRAM'}
                         </span>
@@ -236,51 +247,42 @@ export function AdmissionCyclesView() {
                         >
                           Đợt {cycle.roundNumber} {isSupplementary ? '(Bổ sung)' : ''}
                         </span>
+                        <AdmissionCycleStatusBadge status={cycle.status} />
+                        <span className="text-xs text-slate-300">•</span>
+                        <span className="text-xs font-medium text-slate-500">
+                          Năm học:{' '}
+                          <strong className="font-semibold text-slate-700">
+                            {cycle.academicYear}
+                          </strong>
+                        </span>
                       </div>
-                      <AdmissionCycleStatusBadge status={cycle.status} />
-                    </div>
 
-                    <div>
-                      <h2 className="line-clamp-2 text-base font-bold text-slate-900">
-                        {cycle.name}
-                      </h2>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Năm học: <strong className="text-slate-800">{cycle.academicYear}</strong>
-                      </p>
-                    </div>
-
-                    <div className="space-y-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1 text-slate-500">
-                          <Clock className="size-3.5" /> Hạn nhận hồ sơ:
-                        </span>
-                        <span className="font-semibold text-slate-800">
-                          {formatDateTime(cycle.applicationEndAt)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1 text-slate-500">
-                          <Users className="size-3.5" /> Chỉ tiêu:
-                        </span>
-                        <span className="font-semibold text-slate-800">
-                          {cycle.quota ? `${cycle.quota} SV` : 'Không giới hạn'}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">Đơn giấy tại Khoa:</span>
-                        <span className="font-semibold text-slate-800">
-                          {cycle.allowPaperSubmission ? '✓ Cho phép' : '✕ Chỉ online'}
-                        </span>
-                      </div>
+                      {cycle.description && (
+                        <p className="line-clamp-1 pt-0.5 text-xs text-slate-500">
+                          {cycle.description}
+                        </p>
+                      )}
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-end border-t border-slate-100 pt-3">
-                    <Link href={`/dashboard/admission-cycles/${cycle.id}`} className="w-full">
+                  {/* Right: Key Info + Action Button */}
+                  <div className="flex shrink-0 flex-col gap-4 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:gap-6 lg:border-t-0 lg:pt-0">
+                    <div className="grid grid-cols-2 gap-3 text-xs text-slate-600 sm:flex sm:items-center sm:gap-5">
+                      <div className="space-y-0.5">
+                        <span className="block text-[11px] font-medium text-slate-400">
+                          Hạn nhận hồ sơ
+                        </span>
+                        <span className="flex items-center gap-1 font-semibold text-slate-800">
+                          <Clock className="size-3.5 text-slate-400" />
+                          {formatDateTime(cycle.applicationEndAt)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <Link href={`/dashboard/admission-cycles/${cycle.id}`} className="shrink-0">
                       <Button
                         type="button"
-                        variant="outline"
-                        className="w-full border-[#002b6b]/30 text-xs font-semibold text-[#002b6b] transition-colors hover:bg-[#002b6b] hover:text-white"
+                        className="h-9.5 w-full bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1a428a] sm:w-auto"
                       >
                         <ExternalLink className="mr-1.5 size-3.5" /> Xem chi tiết & Hồ sơ
                       </Button>

@@ -3,7 +3,6 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
-  Award,
   BarChart3,
   CalendarDays,
   CalendarRange,
@@ -297,65 +296,66 @@ function StudentDashboardContent() {
               </p>
             </div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="space-y-3">
               {cycles.map((cycle) => {
                 const hasApplied = applications.some((a) => a.cycleId === cycle.id);
 
                 return (
                   <article
                     key={cycle.id}
-                    className="flex flex-col justify-between rounded-2xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] transition-shadow hover:shadow-md"
+                    className="group flex flex-col gap-4 rounded-2xl border border-[#c4c6d2]/40 bg-white p-4 shadow-xs transition-all hover:border-[#395ca5]/50 hover:shadow-sm sm:p-5 lg:flex-row lg:items-center lg:justify-between"
                   >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex rounded-full border border-[#c6d7fe] bg-[#edf3ff] px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[#002b6b] uppercase">
-                          {cycle.type === 'ADMISSION'
-                            ? 'Tuyển sinh mới'
-                            : cycle.type === 'PROMOTION'
-                              ? 'Xét chuyển tiếp'
-                              : 'Xét tuyển KSTN'}
-                        </span>
-                        {hasApplied ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                            <CheckCircle2 className="size-3" /> Đã nộp hồ sơ
-                          </span>
-                        ) : (
-                          <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                            Đang mở nhận hồ sơ
-                          </span>
-                        )}
+                    {/* Left: Icon, Title & Badges */}
+                    <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                      <div className="hidden size-11 shrink-0 place-items-center rounded-xl border border-[#395ca5]/20 bg-[#e9efff] text-[#002b6b] shadow-2xs sm:grid">
+                        <GraduationCap className="size-5" />
                       </div>
 
-                      <div>
-                        <h3 className="text-base leading-snug font-bold text-slate-900">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <h3 className="text-base font-bold text-slate-900 transition-colors group-hover:text-[#002b6b]">
                           {cycle.name}
                         </h3>
-                        <p className="mt-1 text-xs font-medium text-[#002b6b]">
-                          {cycle.programName || 'Chương trình Kỹ sư Tài năng'}
-                          {cycle.facultyName ? ` • ${cycle.facultyName}` : ''}
-                        </p>
-                      </div>
 
-                      <div className="space-y-1.5 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
-                        <div className="flex items-center justify-between text-slate-600">
-                          <span>Thời gian nhận:</span>
-                          <span className="font-semibold text-slate-800">
-                            {formatDate(cycle.applicationStartAt)} -{' '}
-                            {formatDate(cycle.applicationEndAt)}
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <span className="inline-flex rounded-md border border-[#c6d7fe] bg-[#edf3ff] px-2 py-0.5 text-[11px] font-bold text-[#002b6b]">
+                            {cycle.type === 'ADMISSION'
+                              ? 'Tuyển sinh mới'
+                              : cycle.type === 'PROMOTION'
+                                ? 'Xét chuyển tiếp'
+                                : 'Xét tuyển KSTN'}
                           </span>
-                        </div>
-                        <div className="flex items-center justify-between text-slate-600">
-                          <span>Số tiêu chí xét:</span>
-                          <span className="font-semibold text-slate-800">
-                            {cycle.criteria?.length || 0} tiêu chí
+                          {hasApplied ? (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                              <CheckCircle2 className="size-3" /> Đã nộp hồ sơ
+                            </span>
+                          ) : (
+                            <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                              Đang mở nhận hồ sơ
+                            </span>
+                          )}
+                          <span className="text-xs text-slate-300">•</span>
+                          <span className="text-xs font-medium text-[#002b6b]">
+                            {cycle.programName || 'Chương trình Kỹ sư Tài năng'}
+                            {cycle.facultyName ? ` • ${cycle.facultyName}` : ''}
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-4 border-t border-slate-100 pt-3">
-                      <Link href="/dashboard/cycles" className="block w-full">
-                        <Button className="h-9 w-full bg-[#002b6b] text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]">
+                    {/* Right: Key Info + Action Button */}
+                    <div className="flex shrink-0 flex-col gap-4 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:gap-6 lg:border-t-0 lg:pt-0">
+                      <div className="space-y-0.5">
+                        <span className="block text-[11px] font-medium text-slate-400">
+                          Thời gian nhận hồ sơ
+                        </span>
+                        <span className="flex items-center gap-1 font-semibold text-slate-800">
+                          <Clock className="size-3.5 text-slate-400" />
+                          {formatDate(cycle.applicationStartAt)} –{' '}
+                          {formatDate(cycle.applicationEndAt)}
+                        </span>
+                      </div>
+                      <Link href="/dashboard/cycles" className="shrink-0">
+                        <Button className="h-9.5 w-full bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1a428a] sm:w-auto">
                           <Eye className="mr-1.5 size-3.5" />
                           {hasApplied ? 'Xem chi tiết & Hồ sơ' : 'Xem chi tiết & Đăng ký'}
                         </Button>
@@ -561,18 +561,18 @@ function StudentDashboardContent() {
             </div>
           </Link>
 
-          <Link href="/dashboard/final-results" className="group block">
+          <Link href="/dashboard/applications" className="group block">
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:border-[#002b6b] hover:shadow-md">
               <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-700 transition-colors group-hover:bg-amber-700 group-hover:text-white">
-                  <Award className="size-5" />
+                <span className="grid size-10 place-items-center rounded-xl bg-purple-50 text-purple-700 transition-colors group-hover:bg-purple-700 group-hover:text-white">
+                  <FileText className="size-5" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 transition-colors group-hover:text-amber-700">
-                    Kết quả & Bảng xếp hạng
+                  <h3 className="text-sm font-bold text-slate-900 transition-colors group-hover:text-purple-700">
+                    Hồ sơ xét tuyển
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Tra cứu kết quả trúng tuyển chính thức
+                    Theo dõi trạng thái và kết quả hồ sơ đã nộp
                   </p>
                 </div>
               </div>

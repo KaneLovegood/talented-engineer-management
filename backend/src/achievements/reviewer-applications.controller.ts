@@ -11,7 +11,7 @@ import { UpdateApplicationDecisionDto } from './dto/update-application-decision.
 @ApiTags('Reviewer Applications')
 @ApiBearerAuth('bearer-auth')
 @Controller('reviewer/applications')
-@Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
+@Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
 export class ReviewerApplicationsController {
   constructor(private readonly achievementsService: AchievementsService) {}
 
@@ -39,6 +39,7 @@ export class ReviewerApplicationsController {
   }
 
   @Put(':id/achievements/:achievementId/review')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
   @RequirePermission('APPLICATION_APPROVE')
   reviewAchievement(
     @CurrentUser() user: AuthUser,
@@ -51,6 +52,7 @@ export class ReviewerApplicationsController {
   }
 
   @Put(':id/status')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
   @RequirePermission('APPLICATION_APPROVE')
   updateStatus(
     @CurrentUser() user: AuthUser,
