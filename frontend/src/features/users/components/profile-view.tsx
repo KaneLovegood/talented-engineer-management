@@ -23,10 +23,7 @@ import { Button } from '@/components/ui/button';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import type { RoleCode } from '@/features/auth/types/auth.types';
-import {
-  listProgramClasses,
-  updateMyStudentProfile,
-} from '@/features/programs/api/programs.api';
+import { listProgramClasses, updateMyStudentProfile } from '@/features/programs/api/programs.api';
 import {
   myProfileQueryOptions,
   programQueryKeys,
@@ -50,19 +47,35 @@ const ROLE_LABELS: Record<RoleCode, string> = {
 const ROLE_COLORS: Record<RoleCode, { bg: string; border: string; text: string }> = {
   STUDENT: { bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-700' },
   MAJOR_HEAD: { bg: 'bg-indigo-50', border: 'border-indigo-200', text: 'text-indigo-700' },
-  KSTN_PROGRAM_COORDINATOR: { bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-700' },
+  KSTN_PROGRAM_COORDINATOR: {
+    bg: 'bg-emerald-50',
+    border: 'border-emerald-200',
+    text: 'text-emerald-700',
+  },
   FACULTY_ADMINISTRATOR: { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-700' },
-  FACULTY_LEADERSHIP_REPRESENTATIVE: { bg: 'bg-purple-50', border: 'border-purple-200', text: 'text-purple-700' },
-  ACADEMIC_AFFAIRS_REPRESENTATIVE: { bg: 'bg-cyan-50', border: 'border-cyan-200', text: 'text-cyan-700' },
+  FACULTY_LEADERSHIP_REPRESENTATIVE: {
+    bg: 'bg-purple-50',
+    border: 'border-purple-200',
+    text: 'text-purple-700',
+  },
+  ACADEMIC_AFFAIRS_REPRESENTATIVE: {
+    bg: 'bg-cyan-50',
+    border: 'border-cyan-200',
+    text: 'text-cyan-700',
+  },
   SCHOOL_LEADERSHIP: { bg: 'bg-rose-50', border: 'border-rose-200', text: 'text-rose-700' },
   SYSTEM_ADMINISTRATOR: { bg: 'bg-slate-900', border: 'border-slate-800', text: 'text-white' },
 };
 
 function formatDate(dateString?: string | null) {
-  if (!dateString) return 'Chưa cập nhật';
+  if (!dateString) {
+    return 'Chưa cập nhật';
+  }
   try {
     const d = new Date(dateString);
-    if (isNaN(d.getTime())) return dateString;
+    if (isNaN(d.getTime())) {
+      return dateString;
+    }
     return d.toLocaleDateString('vi-VN', {
       day: '2-digit',
       month: '2-digit',
@@ -133,9 +146,15 @@ export function ProfileView() {
   function handleSaveStudentProfile(e: React.FormEvent) {
     e.preventDefault();
     const publishedFields: string[] = [];
-    if (publishEmail) publishedFields.push('institutionalEmail');
-    if (publishPhone) publishedFields.push('phone');
-    if (publishDob) publishedFields.push('dateOfBirth');
+    if (publishEmail) {
+      publishedFields.push('institutionalEmail');
+    }
+    if (publishPhone) {
+      publishedFields.push('phone');
+    }
+    if (publishDob) {
+      publishedFields.push('dateOfBirth');
+    }
 
     updateProfileMutation.mutate({
       dateOfBirth: dateOfBirth ? dateOfBirth : undefined,
@@ -161,8 +180,8 @@ export function ProfileView() {
   };
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 space-y-6">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div>
           <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5] uppercase">
@@ -186,7 +205,7 @@ export function ProfileView() {
                   alt={user.name}
                   className="size-20 rounded-full border-2 border-slate-100 object-cover shadow-xs"
                 />
-                <span className="absolute bottom-0 right-0 grid size-5 place-items-center rounded-full bg-emerald-500 ring-2 ring-white">
+                <span className="absolute right-0 bottom-0 grid size-5 place-items-center rounded-full bg-emerald-500 ring-2 ring-white">
                   <CheckCircle2 className="size-3.5 text-white" />
                 </span>
               </div>
@@ -235,8 +254,8 @@ export function ProfileView() {
         <div className="grid gap-6 lg:grid-cols-3">
           {/* Left Column: Account Details */}
           <div className="space-y-6 lg:col-span-1">
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+            <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+              <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-sm font-bold text-slate-900">
                 <User className="size-4 text-[#002b6b]" />
                 Thông tin định danh
               </h3>
@@ -244,7 +263,9 @@ export function ProfileView() {
               <div className="space-y-3 text-xs">
                 <div>
                   <span className="font-semibold text-slate-500">Mã định danh (MSSV / MSG)</span>
-                  <p className="mt-0.5 font-mono font-bold text-slate-800">{user.institutionalCode}</p>
+                  <p className="mt-0.5 font-mono font-bold text-slate-800">
+                    {user.institutionalCode}
+                  </p>
                 </div>
                 <div>
                   <span className="font-semibold text-slate-500">Họ và tên</span>
@@ -256,7 +277,9 @@ export function ProfileView() {
                 </div>
                 <div>
                   <span className="font-semibold text-slate-500">Vai trò hệ thống</span>
-                  <p className="mt-0.5 font-medium text-slate-800">{ROLE_LABELS[roleCode] ?? roleCode}</p>
+                  <p className="mt-0.5 font-medium text-slate-800">
+                    {ROLE_LABELS[roleCode] ?? roleCode}
+                  </p>
                 </div>
                 <div>
                   <span className="font-semibold text-slate-500">Ngày tạo tài khoản</span>
@@ -267,8 +290,8 @@ export function ProfileView() {
 
             {/* Scope Information for Staff */}
             {!isStudent && (
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+              <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+                <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-sm font-bold text-slate-900">
                   <Building2 className="size-4 text-[#002b6b]" />
                   Phạm vi quản lý
                 </h3>
@@ -281,7 +304,7 @@ export function ProfileView() {
                         user.facultyCodes.map((f) => (
                           <span
                             key={f}
-                            className="rounded-md bg-indigo-50 border border-indigo-200 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700"
+                            className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700"
                           >
                             {f}
                           </span>
@@ -299,7 +322,7 @@ export function ProfileView() {
                         user.majorCodes.map((m) => (
                           <span
                             key={m}
-                            className="rounded-md bg-purple-50 border border-purple-200 px-2 py-0.5 font-mono text-[11px] font-semibold text-purple-700"
+                            className="rounded-md border border-purple-200 bg-purple-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-purple-700"
                           >
                             {m}
                           </span>
@@ -319,15 +342,15 @@ export function ProfileView() {
             {isStudent ? (
               <>
                 {/* Student Class Info Card */}
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs space-y-4">
-                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+                <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+                  <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-base font-bold text-slate-900">
                     <Users className="size-5 text-[#002b6b]" />
                     Lớp sinh hoạt KSTN
                   </h3>
 
                   {myClass && enrolledProgram ? (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-2">
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="rounded-md border border-emerald-300 bg-emerald-100 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800">
@@ -336,11 +359,17 @@ export function ProfileView() {
                             <span className="text-sm font-bold text-slate-900">{myClass.name}</span>
                           </div>
                           <p className="mt-1 text-xs text-slate-600">
-                            Chương trình: <strong>{enrolledProgram.name}</strong> ({enrolledProgram.code})
+                            Chương trình: <strong>{enrolledProgram.name}</strong> (
+                            {enrolledProgram.code})
                           </p>
                         </div>
-                        <Link href={`/dashboard/programs/${enrolledProgram.id}/classes/${myClass.id}`}>
-                          <Button size="sm" className="bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs">
+                        <Link
+                          href={`/dashboard/programs/${enrolledProgram.id}/classes/${myClass.id}`}
+                        >
+                          <Button
+                            size="sm"
+                            className="bg-[#002b6b] text-xs text-white hover:bg-[#1a428a]"
+                          >
                             <ExternalLink className="mr-1.5 size-3" /> Xem danh sách lớp
                           </Button>
                         </Link>
@@ -348,16 +377,16 @@ export function ProfileView() {
                     </div>
                   ) : (
                     <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
-                      <GraduationCap className="mx-auto size-7 text-slate-400 mb-1" />
+                      <GraduationCap className="mx-auto mb-1 size-7 text-slate-400" />
                       Chưa có thông tin phân lớp KSTN chính thức.
                     </div>
                   )}
                 </div>
 
                 {/* Student Profile & Privacy Settings */}
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs space-y-5">
+                <div className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
                   <div className="border-b border-slate-100 pb-3">
-                    <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
                       <ShieldCheck className="size-5 text-[#002b6b]" />
                       Thông tin liên hệ & Quyền riêng tư
                     </h3>
@@ -369,41 +398,43 @@ export function ProfileView() {
                   <form onSubmit={handleSaveStudentProfile} className="space-y-4">
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
                           Số điện thoại cá nhân
                         </label>
                         <div className="relative">
-                          <Phone className="absolute left-3 top-2.5 size-4 text-slate-400" />
+                          <Phone className="absolute top-2.5 left-3 size-4 text-slate-400" />
                           <input
                             type="tel"
                             value={phone}
                             onChange={(e) => setPhone(e.target.value)}
                             placeholder="Ví dụ: 0912345678"
-                            className="h-10 w-full rounded-lg border border-slate-300 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:outline-none focus:ring-1 focus:ring-[#002b6b]"
+                            className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
                           />
                         </div>
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
                           Ngày sinh
                         </label>
                         <div className="relative">
-                          <Calendar className="absolute left-3 top-2.5 size-4 text-slate-400" />
+                          <Calendar className="absolute top-2.5 left-3 size-4 text-slate-400" />
                           <input
                             type="date"
                             value={dateOfBirth}
                             onChange={(e) => setDateOfBirth(e.target.value)}
-                            className="h-10 w-full rounded-lg border border-slate-300 pl-9 pr-3 text-xs text-slate-800 focus:border-[#002b6b] focus:outline-none focus:ring-1 focus:ring-[#002b6b]"
+                            className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
                           />
                         </div>
                       </div>
                     </div>
 
                     <div className="space-y-3 pt-2">
-                      <p className="text-xs font-bold text-slate-700">Công khai thông tin cho bạn cùng lớp:</p>
+                      <p className="text-xs font-bold text-slate-700">
+                        Công khai thông tin cho bạn cùng lớp:
+                      </p>
 
-                      <label className="flex items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50 cursor-pointer">
+                      <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
                         <input
                           type="checkbox"
                           checked={publishEmail}
@@ -411,12 +442,16 @@ export function ProfileView() {
                           className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
                         />
                         <div className="text-xs">
-                          <span className="font-semibold text-slate-800">Hiển thị Email trường</span>
-                          <p className="text-slate-500 text-[11px]">Cho phép các bạn cùng lớp nhìn thấy email của bạn</p>
+                          <span className="font-semibold text-slate-800">
+                            Hiển thị Email trường
+                          </span>
+                          <p className="text-[11px] text-slate-500">
+                            Cho phép các bạn cùng lớp nhìn thấy email của bạn
+                          </p>
                         </div>
                       </label>
 
-                      <label className="flex items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50 cursor-pointer">
+                      <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
                         <input
                           type="checkbox"
                           checked={publishPhone}
@@ -424,12 +459,16 @@ export function ProfileView() {
                           className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
                         />
                         <div className="text-xs">
-                          <span className="font-semibold text-slate-800">Hiển thị Số điện thoại</span>
-                          <p className="text-slate-500 text-[11px]">Cho phép các bạn cùng lớp nhìn thấy số điện thoại</p>
+                          <span className="font-semibold text-slate-800">
+                            Hiển thị Số điện thoại
+                          </span>
+                          <p className="text-[11px] text-slate-500">
+                            Cho phép các bạn cùng lớp nhìn thấy số điện thoại
+                          </p>
                         </div>
                       </label>
 
-                      <label className="flex items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50 cursor-pointer">
+                      <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
                         <input
                           type="checkbox"
                           checked={publishDob}
@@ -438,16 +477,18 @@ export function ProfileView() {
                         />
                         <div className="text-xs">
                           <span className="font-semibold text-slate-800">Hiển thị Ngày sinh</span>
-                          <p className="text-slate-500 text-[11px]">Cho phép các bạn cùng lớp nhìn thấy ngày sinh</p>
+                          <p className="text-[11px] text-slate-500">
+                            Cho phép các bạn cùng lớp nhìn thấy ngày sinh
+                          </p>
                         </div>
                       </label>
                     </div>
 
-                    <div className="pt-2 flex justify-end">
+                    <div className="flex justify-end pt-2">
                       <Button
                         type="submit"
                         disabled={updateProfileMutation.isPending}
-                        className="bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs font-semibold"
+                        className="bg-[#002b6b] text-xs font-semibold text-white hover:bg-[#1a428a]"
                       >
                         <Save className="mr-1.5 size-3.5" />
                         {updateProfileMutation.isPending ? 'Đang lưu...' : 'Lưu cài đặt hồ sơ'}
@@ -458,8 +499,8 @@ export function ProfileView() {
               </>
             ) : (
               /* Staff Permissions & Privileges Card */
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs space-y-4">
-                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+              <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+                <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-base font-bold text-slate-900">
                   <Lock className="size-5 text-[#002b6b]" />
                   Quyền hạn hiệu lực trên hệ thống
                 </h3>

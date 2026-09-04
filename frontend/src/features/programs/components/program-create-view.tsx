@@ -82,7 +82,9 @@ function getEffectiveTemplateKind(
 }
 
 function deriveClassCodePrefix(majorName?: string): string {
-  if (!majorName) return '';
+  if (!majorName) {
+    return '';
+  }
   const abbreviation = majorName
     .replace(/[Đđ]/g, (letter) => (letter === 'Đ' ? 'D' : 'd'))
     .normalize('NFD')
@@ -100,7 +102,9 @@ function generateDefaultClassCode(
   cohortNumber: string,
   index: number,
 ): string {
-  if (!classCodePrefix || !cohortNumber) return '';
+  if (!classCodePrefix || !cohortNumber) {
+    return '';
+  }
   const letter = String.fromCharCode(65 + index);
   return `${classCodePrefix}${cohortNumber}${letter}KSTN`;
 }
@@ -572,8 +576,12 @@ export function ProgramCreateView() {
 
   const suggestedClassCodes = useMemo(() => {
     const num = Number(targetClasses);
-    if (!Number.isInteger(num) || num < 1 || num > 26) return [];
-    if (!effectiveClassCodePrefix || !effectiveCohortNumber) return [];
+    if (!Number.isInteger(num) || num < 1 || num > 26) {
+      return [];
+    }
+    if (!effectiveClassCodePrefix || !effectiveCohortNumber) {
+      return [];
+    }
     return Array.from({ length: num }, (_, i) =>
       generateDefaultClassCode(effectiveClassCodePrefix, effectiveCohortNumber, i),
     );
@@ -581,7 +589,9 @@ export function ProgramCreateView() {
 
   const effectiveClassCodes = useMemo(() => {
     const num = Number(targetClasses);
-    if (!Number.isInteger(num) || num < 1 || num > 26) return [];
+    if (!Number.isInteger(num) || num < 1 || num > 26) {
+      return [];
+    }
     if (!isClassCodesCustomized) {
       return suggestedClassCodes;
     }
@@ -782,7 +792,9 @@ export function ProgramCreateView() {
       return false;
     }
     if (!effectiveClassCodes.length) {
-      setError('Chưa có danh sách mã lớp. Vui lòng kiểm tra lại ngành và khóa tuyển sinh ở Bước 1.');
+      setError(
+        'Chưa có danh sách mã lớp. Vui lòng kiểm tra lại ngành và khóa tuyển sinh ở Bước 1.',
+      );
       return false;
     }
     const CLASS_CODE_PATTERN = /^[A-Z0-9]+(?:[_-][A-Z0-9]+)*$/;
@@ -809,9 +821,15 @@ export function ProgramCreateView() {
       return;
     }
     if (step > currentStep) {
-      if (currentStep === 1 && !validateStep1()) return;
-      if (currentStep === 2 && !validateStep2()) return;
-      if (currentStep === 3 && !validateStep3()) return;
+      if (currentStep === 1 && !validateStep1()) {
+        return;
+      }
+      if (currentStep === 2 && !validateStep2()) {
+        return;
+      }
+      if (currentStep === 3 && !validateStep3()) {
+        return;
+      }
       if (currentStep === 1 && step >= 3 && !validateStep2()) {
         setCurrentStep(2);
         return;
@@ -1305,7 +1323,8 @@ export function ProgramCreateView() {
                             )}
                           </div>
                           <p className="mt-0.5 text-xs text-[#747782]">
-                            Hệ thống tự động gợi ý mã lớp theo ngành và khóa. Bạn có thể giữ nguyên hoặc tùy chỉnh từng mã lớp.
+                            Hệ thống tự động gợi ý mã lớp theo ngành và khóa. Bạn có thể giữ nguyên
+                            hoặc tùy chỉnh từng mã lớp.
                           </p>
                         </div>
                         {isClassCodesCustomized && (
@@ -1313,7 +1332,7 @@ export function ProgramCreateView() {
                             type="button"
                             variant="outline"
                             onClick={handleResetClassCodes}
-                            className="h-7 border-[#002b6b]/30 bg-white text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5 shrink-0 self-start sm:self-auto cursor-pointer"
+                            className="h-7 shrink-0 cursor-pointer self-start border-[#002b6b]/30 bg-white text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5 sm:self-auto"
                           >
                             <RefreshCw className="mr-1.5 size-3" />
                             Đặt lại mã gợi ý
@@ -1330,7 +1349,8 @@ export function ProgramCreateView() {
                             >
                               <div className="flex items-center justify-between text-[#747782]">
                                 <span className="font-semibold text-[#191c1e]">
-                                  Lớp {index + 1}: <span className="text-[#002b6b]">{`Lớp ${classCode || '...'}`}</span>
+                                  Lớp {index + 1}:{' '}
+                                  <span className="text-[#002b6b]">{`Lớp ${classCode || '...'}`}</span>
                                 </span>
                                 <span className="font-mono text-[10px] font-bold text-[#747782]">
                                   #{String.fromCharCode(65 + index)}
@@ -1340,7 +1360,7 @@ export function ProgramCreateView() {
                                 value={classCode}
                                 onChange={(e) => handleClassCodeChange(index, e.target.value)}
                                 placeholder={`Ví dụ: ${generateDefaultClassCode(effectiveClassCodePrefix, effectiveCohortNumber, index)}`}
-                                className="h-8 font-mono text-xs font-semibold uppercase tracking-wider"
+                                className="h-8 font-mono text-xs font-semibold tracking-wider uppercase"
                               />
                             </div>
                           ))}
@@ -1525,7 +1545,7 @@ export function ProgramCreateView() {
                             </span>
                           ))}
                           {effectiveClassCodes.length > 6 && (
-                            <span className="text-[10px] text-[#747782] self-center">
+                            <span className="self-center text-[10px] text-[#747782]">
                               +{effectiveClassCodes.length - 6} lớp khác
                             </span>
                           )}

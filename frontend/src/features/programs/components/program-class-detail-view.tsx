@@ -6,23 +6,14 @@ import {
   ArrowLeft,
   Calendar,
   CalendarDays,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Edit,
   Eye,
-  FileText,
-  GraduationCap,
-  Info,
-  LoaderCircle,
   Mail,
-  MoreVertical,
   Phone,
-  Plus,
   RefreshCw,
   Search,
-  Trash2,
-  UserCheck,
   UserMinus,
   Users,
   X,
@@ -31,16 +22,11 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import React, { useMemo, useState } from 'react';
 
-import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import {
-  getClassStudent,
-  moveEnrollmentClass,
-  updateClassStudent,
-} from '@/features/programs/api/programs.api';
+import { moveEnrollmentClass, updateClassStudent } from '@/features/programs/api/programs.api';
 import {
   classStudentsQueryOptions,
   programClassesQueryOptions,
@@ -50,7 +36,6 @@ import {
 import type {
   ClassStudent,
   MoveEnrollmentInput,
-  ProgramClass,
   UpdateClassStudentInput,
 } from '@/features/programs/types/programs.types';
 import { getApiErrorMessage } from '@/lib/api-error';
@@ -89,8 +74,12 @@ export function ProgramClassDetailView() {
 
   // Capabilities
   const canManageStudents = useMemo(() => {
-    if (!user || !program) return false;
-    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) return true;
+    if (!user || !program) {
+      return false;
+    }
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      return true;
+    }
     if (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes?.includes(program.majorCode)) {
       return true;
     }
@@ -145,7 +134,9 @@ export function ProgramClassDetailView() {
       setStudentToRemove(null);
     },
     onError: (error) => {
-      notification.error(getApiErrorMessage(error, { fallback: 'Không thể chuyển/bỏ lớp cho sinh viên.' }));
+      notification.error(
+        getApiErrorMessage(error, { fallback: 'Không thể chuyển/bỏ lớp cho sinh viên.' }),
+      );
     },
   });
 
@@ -159,7 +150,9 @@ export function ProgramClassDetailView() {
 
   function handleEditSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!studentToEdit) return;
+    if (!studentToEdit) {
+      return;
+    }
     updateStudentMutation.mutate({
       data: {
         adminReason: isSystemAdmin ? adminReason.trim() : undefined,
@@ -173,7 +166,9 @@ export function ProgramClassDetailView() {
 
   function handleMoveSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!studentToMove || !targetMoveClassId) return;
+    if (!studentToMove || !targetMoveClassId) {
+      return;
+    }
     moveEnrollmentMutation.mutate({
       enrollmentId: studentToMove.enrollmentId,
       payload: {
@@ -214,8 +209,8 @@ export function ProgramClassDetailView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 space-y-6">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
         {/* Navigation Breadcrumb */}
         <div>
           <Link
@@ -229,7 +224,7 @@ export function ProgramClassDetailView() {
         {/* Header Card */}
         <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-7">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="space-y-2 min-w-0 flex-1">
+            <div className="min-w-0 flex-1 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2.5 py-0.5 font-mono text-xs font-bold text-[#002b6b]">
                   {currentClass?.code ?? 'CLASS'}
@@ -258,9 +253,9 @@ export function ProgramClassDetailView() {
         </div>
 
         {/* Table Toolbar */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-3xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+        <div className="shadow-3xs flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative max-w-md flex-1">
+            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
@@ -269,7 +264,7 @@ export function ProgramClassDetailView() {
                 setCurrentPage(1);
               }}
               placeholder="Tìm theo MSSV hoặc họ tên..."
-              className="h-10 w-full rounded-lg border border-slate-300 pl-9 pr-3 text-xs focus:border-[#002b6b] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs focus:border-[#002b6b] focus:outline-none"
             />
           </div>
 
@@ -290,8 +285,8 @@ export function ProgramClassDetailView() {
         </div>
 
         {/* Student Roster Table */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs space-y-4">
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+        <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <Users className="size-5 text-[#002b6b]" />
             Danh sách sinh viên trong lớp ({pagination?.total ?? students.length})
           </h2>
@@ -301,7 +296,9 @@ export function ProgramClassDetailView() {
           ) : students.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
               <Users className="mx-auto size-8 text-slate-400" />
-              <p className="mt-2 text-sm font-semibold text-slate-700">Chưa có sinh viên nào trong lớp</p>
+              <p className="mt-2 text-sm font-semibold text-slate-700">
+                Chưa có sinh viên nào trong lớp
+              </p>
               <p className="mt-1 text-xs text-slate-500">
                 {searchQuery
                   ? 'Không tìm thấy sinh viên phù hợp với từ khóa.'
@@ -311,7 +308,7 @@ export function ProgramClassDetailView() {
           ) : (
             <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-50 font-bold uppercase tracking-wider text-slate-600">
+                <thead className="border-b border-slate-200 bg-slate-50 font-bold tracking-wider text-slate-600 uppercase">
                   <tr>
                     <th className="px-4 py-3">STT</th>
                     <th className="px-4 py-3">Mã SV</th>
@@ -336,9 +333,11 @@ export function ProgramClassDetailView() {
                       : 'SV';
 
                     return (
-                      <tr key={st.id} className="hover:bg-slate-50/80 transition-colors">
+                      <tr key={st.id} className="transition-colors hover:bg-slate-50/80">
                         <td className="px-4 py-3 font-semibold text-slate-500">{stt}</td>
-                        <td className="px-4 py-3 font-mono font-bold text-slate-900">{st.studentCode}</td>
+                        <td className="px-4 py-3 font-mono font-bold text-slate-900">
+                          {st.studentCode}
+                        </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2.5">
                             <span className="grid size-7 place-items-center rounded-full bg-[#e9efff] text-[11px] font-bold text-[#002b6b]">
@@ -477,12 +476,12 @@ export function ProgramClassDetailView() {
           <div
             role="dialog"
             aria-modal="true"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs animate-in fade-in"
+            className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
             onClick={() => setSelectedStudentForView(null)}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 animate-in zoom-in-95"
+              className="animate-in zoom-in-95 w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
             >
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <h3 className="text-base font-bold text-slate-900">Hồ sơ sinh viên</h3>
@@ -506,33 +505,37 @@ export function ProgramClassDetailView() {
                     .toUpperCase() || 'SV'}
                 </div>
                 <div>
-                  <h4 className="font-bold text-slate-900 text-sm">{selectedStudentForView.name}</h4>
-                  <p className="font-mono text-xs text-slate-500">{selectedStudentForView.studentCode}</p>
+                  <h4 className="text-sm font-bold text-slate-900">
+                    {selectedStudentForView.name}
+                  </h4>
+                  <p className="font-mono text-xs text-slate-500">
+                    {selectedStudentForView.studentCode}
+                  </p>
                 </div>
               </div>
 
               <div className="space-y-2.5 text-xs text-slate-700">
-                <div className="flex justify-between py-1 border-b border-slate-100">
+                <div className="flex justify-between border-b border-slate-100 py-1">
                   <span className="text-slate-500">Chương trình:</span>
                   <span className="font-semibold text-slate-900">{program.name}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-slate-100">
+                <div className="flex justify-between border-b border-slate-100 py-1">
                   <span className="text-slate-500">Lớp KSTN:</span>
                   <span className="font-semibold text-slate-900">{currentClass?.name ?? '—'}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-slate-100">
+                <div className="flex justify-between border-b border-slate-100 py-1">
                   <span className="text-slate-500">Email:</span>
                   <span className="font-semibold text-slate-900">
                     {selectedStudentForView.institutionalEmail || '—'}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-slate-100">
+                <div className="flex justify-between border-b border-slate-100 py-1">
                   <span className="text-slate-500">Số điện thoại:</span>
                   <span className="font-semibold text-slate-900">
                     {selectedStudentForView.phone || '—'}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-slate-100">
+                <div className="flex justify-between border-b border-slate-100 py-1">
                   <span className="text-slate-500">Ngày sinh:</span>
                   <span className="font-semibold text-slate-900">
                     {selectedStudentForView.dateOfBirth
@@ -560,12 +563,12 @@ export function ProgramClassDetailView() {
           <div
             role="dialog"
             aria-modal="true"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs animate-in fade-in"
+            className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
             onClick={() => setStudentToEdit(null)}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 animate-in zoom-in-95"
+              className="animate-in zoom-in-95 w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
             >
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <h3 className="text-base font-bold text-slate-900">Sửa thông tin sinh viên</h3>
@@ -580,14 +583,18 @@ export function ProgramClassDetailView() {
 
               <form onSubmit={handleEditSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">MÃ SINH VIÊN (MSSV)</label>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    MÃ SINH VIÊN (MSSV)
+                  </label>
                   <input
                     type="text"
                     disabled
                     value={studentToEdit.studentCode}
                     className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-xs text-slate-500"
                   />
-                  <p className="mt-0.5 text-[11px] text-slate-400">Mã sinh viên là cố định theo tài khoản.</p>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    Mã sinh viên là cố định theo tài khoản.
+                  </p>
                 </div>
 
                 <div>
@@ -601,7 +608,9 @@ export function ProgramClassDetailView() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">SỐ ĐIỆN THOẠI</label>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    SỐ ĐIỆN THOẠI
+                  </label>
                   <input
                     type="tel"
                     value={editPhone}
@@ -664,15 +673,17 @@ export function ProgramClassDetailView() {
           <div
             role="dialog"
             aria-modal="true"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs animate-in fade-in"
+            className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
             onClick={() => setStudentToMove(null)}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 animate-in zoom-in-95"
+              className="animate-in zoom-in-95 w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
             >
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                <h3 className="text-base font-bold text-slate-900">Chuyển sinh viên sang lớp khác</h3>
+                <h3 className="text-base font-bold text-slate-900">
+                  Chuyển sinh viên sang lớp khác
+                </h3>
                 <button
                   type="button"
                   onClick={() => setStudentToMove(null)}
@@ -683,7 +694,7 @@ export function ProgramClassDetailView() {
               </div>
 
               <form onSubmit={handleMoveSubmit} className="space-y-4">
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-1">
+                <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
                   <p>
                     Sinh viên: <strong>{studentToMove.name}</strong> ({studentToMove.studentCode})
                   </p>
@@ -693,7 +704,9 @@ export function ProgramClassDetailView() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">CHỌN LỚP ĐÍCH</label>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    CHỌN LỚP ĐÍCH
+                  </label>
                   <select
                     value={targetMoveClassId}
                     onChange={(e) => setTargetMoveClassId(e.target.value)}

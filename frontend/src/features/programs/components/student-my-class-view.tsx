@@ -2,9 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   Calendar,
-  CheckCircle2,
   ExternalLink,
   GraduationCap,
   Info,
@@ -13,7 +11,6 @@ import {
   Phone,
   Save,
   ShieldCheck,
-  User,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -23,10 +20,7 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import {
-  listProgramClasses,
-  updateMyStudentProfile,
-} from '@/features/programs/api/programs.api';
+import { listProgramClasses, updateMyStudentProfile } from '@/features/programs/api/programs.api';
 import {
   myProfileQueryOptions,
   programQueryKeys,
@@ -112,9 +106,15 @@ export function StudentMyClassView() {
   function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
     const publishedFields: string[] = [];
-    if (publishEmail) publishedFields.push('institutionalEmail');
-    if (publishPhone) publishedFields.push('phone');
-    if (publishDob) publishedFields.push('dateOfBirth');
+    if (publishEmail) {
+      publishedFields.push('institutionalEmail');
+    }
+    if (publishPhone) {
+      publishedFields.push('phone');
+    }
+    if (publishDob) {
+      publishedFields.push('dateOfBirth');
+    }
 
     updateProfileMutation.mutate({
       dateOfBirth: dateOfBirth ? dateOfBirth : undefined,
@@ -124,8 +124,8 @@ export function StudentMyClassView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 space-y-6">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
         {/* Page Title */}
         <div>
           <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5] uppercase">
@@ -140,15 +140,15 @@ export function StudentMyClassView() {
         </div>
 
         {/* Class Enrollment Status Section */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs space-y-4">
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+        <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <Users className="size-5 text-[#002b6b]" />
             Thông tin lớp sinh hoạt KSTN
           </h2>
 
           {myClass && enrolledProgram ? (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/40 p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="rounded-md border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-800">
@@ -168,29 +168,36 @@ export function StudentMyClassView() {
                 <Link href={`/dashboard/programs/${enrolledProgram.id}/classes/${myClass.id}`}>
                   <Button
                     type="button"
-                    className="bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs shrink-0"
+                    className="shrink-0 bg-[#002b6b] text-xs text-white hover:bg-[#1a428a]"
                   >
-                    <ExternalLink className="mr-1.5 size-3.5" /> Danh sách bạn cùng lớp ({myClass.memberCount} SV)
+                    <ExternalLink className="mr-1.5 size-3.5" /> Danh sách bạn cùng lớp (
+                    {myClass.memberCount} SV)
                   </Button>
                 </Link>
               </div>
             </div>
           ) : enrolledProgram ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-900 flex items-start gap-3">
-              <Info className="size-5 shrink-0 text-amber-700 mt-0.5" />
+            <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-900">
+              <Info className="mt-0.5 size-5 shrink-0 text-amber-700" />
               <div>
-                <p className="font-bold text-sm">Bạn đã trúng tuyển chương trình {enrolledProgram.name}</p>
+                <p className="text-sm font-bold">
+                  Bạn đã trúng tuyển chương trình {enrolledProgram.name}
+                </p>
                 <p className="mt-1">
-                  Hiện tại bạn chưa được xếp vào lớp học cụ thể. Khoa sẽ phân lớp và cập nhật thông tin tại đây trong thời gian sớm nhất.
+                  Hiện tại bạn chưa được xếp vào lớp học cụ thể. Khoa sẽ phân lớp và cập nhật thông
+                  tin tại đây trong thời gian sớm nhất.
                 </p>
               </div>
             </div>
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
               <GraduationCap className="mx-auto size-8 text-slate-400" />
-              <p className="mt-2 text-sm font-semibold text-slate-700">Chưa có thông tin trúng tuyển chính thức</p>
+              <p className="mt-2 text-sm font-semibold text-slate-700">
+                Chưa có thông tin trúng tuyển chính thức
+              </p>
               <p className="mt-1 text-xs text-slate-500">
-                Chức năng lớp học KSTN chỉ hiển thị khi bạn đã có kết quả trúng tuyển chính thức (PUBLISHED) từ các đợt xét tuyển.
+                Chức năng lớp học KSTN chỉ hiển thị khi bạn đã có kết quả trúng tuyển chính thức
+                (PUBLISHED) từ các đợt xét tuyển.
               </p>
               <div className="mt-4">
                 <Link href="/dashboard/cycles">
@@ -204,14 +211,15 @@ export function StudentMyClassView() {
         </div>
 
         {/* Personal Profile & Privacy Settings */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs space-y-5">
+        <div className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
           <div className="border-b border-slate-100 pb-3">
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
               <ShieldCheck className="size-5 text-[#002b6b]" />
               Hồ sơ sinh viên & Cài đặt quyền riêng tư
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Bạn cùng lớp luôn thấy Họ tên và Mã sinh viên. Bạn có thể chủ động chọn những trường thông tin muốn công khai cho bạn cùng lớp.
+              Bạn cùng lớp luôn thấy Họ tên và Mã sinh viên. Bạn có thể chủ động chọn những trường
+              thông tin muốn công khai cho bạn cùng lớp.
             </p>
           </div>
 
@@ -219,7 +227,7 @@ export function StudentMyClassView() {
             <div className="grid gap-4 sm:grid-cols-2">
               {/* Readonly Identifiers */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 flex items-center gap-1">
+                <label className="block flex items-center gap-1 text-xs font-semibold text-slate-700">
                   <Lock className="size-3 text-slate-400" /> MÃ SINH VIÊN (MSSV)
                 </label>
                 <input
@@ -231,7 +239,7 @@ export function StudentMyClassView() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 flex items-center gap-1">
+                <label className="block flex items-center gap-1 text-xs font-semibold text-slate-700">
                   <Lock className="size-3 text-slate-400" /> HỌ VÀ TÊN
                 </label>
                 <input
@@ -246,18 +254,18 @@ export function StudentMyClassView() {
             {/* Configurable Publish Fields */}
             <div className="space-y-4 pt-2">
               {/* Institutional Email */}
-              <div className="rounded-xl border border-slate-200 p-4 space-y-2">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div className="space-y-2 rounded-xl border border-slate-200 p-4">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                       <Mail className="size-4 text-[#395ca5]" /> EMAIL SINH VIÊN
                     </label>
-                    <p className="text-xs font-medium text-slate-900 mt-0.5">
+                    <p className="mt-0.5 text-xs font-medium text-slate-900">
                       {profile?.institutionalEmail ?? user?.email ?? '—'}
                     </p>
                   </div>
 
-                  <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-slate-700">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 select-none">
                     <input
                       type="checkbox"
                       checked={publishEmail}
@@ -270,10 +278,10 @@ export function StudentMyClassView() {
               </div>
 
               {/* Phone Number */}
-              <div className="rounded-xl border border-slate-200 p-4 space-y-2">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="flex-1 max-w-sm">
-                    <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+              <div className="space-y-2 rounded-xl border border-slate-200 p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="max-w-sm flex-1">
+                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                       <Phone className="size-4 text-[#395ca5]" /> SỐ ĐIỆN THOẠI
                     </label>
                     <input
@@ -285,7 +293,7 @@ export function StudentMyClassView() {
                     />
                   </div>
 
-                  <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-slate-700 self-end sm:self-center">
+                  <label className="flex cursor-pointer items-center gap-2 self-end text-xs font-medium text-slate-700 select-none sm:self-center">
                     <input
                       type="checkbox"
                       checked={publishPhone}
@@ -298,10 +306,10 @@ export function StudentMyClassView() {
               </div>
 
               {/* Date of Birth */}
-              <div className="rounded-xl border border-slate-200 p-4 space-y-2">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="flex-1 max-w-sm">
-                    <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+              <div className="space-y-2 rounded-xl border border-slate-200 p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="max-w-sm flex-1">
+                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                       <Calendar className="size-4 text-[#395ca5]" /> NGÀY SINH
                     </label>
                     <input
@@ -312,7 +320,7 @@ export function StudentMyClassView() {
                     />
                   </div>
 
-                  <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-slate-700 self-end sm:self-center">
+                  <label className="flex cursor-pointer items-center gap-2 self-end text-xs font-medium text-slate-700 select-none sm:self-center">
                     <input
                       type="checkbox"
                       checked={publishDob}
@@ -329,7 +337,7 @@ export function StudentMyClassView() {
               <Button
                 type="submit"
                 disabled={updateProfileMutation.isPending}
-                className="bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-10 px-5"
+                className="h-10 bg-[#002b6b] px-5 text-xs text-white hover:bg-[#1a428a]"
               >
                 <Save className="mr-1.5 size-4" />
                 {updateProfileMutation.isPending ? 'Đang lưu...' : 'Lưu cài đặt hồ sơ'}
@@ -341,4 +349,3 @@ export function StudentMyClassView() {
     </main>
   );
 }
-
