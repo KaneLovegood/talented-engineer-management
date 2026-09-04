@@ -171,15 +171,12 @@ export function LoginForm() {
       </Button>
 
       <p className="text-center text-[13px] leading-[18px] text-[#434651]">
-        Tài khoản hiện được cung cấp từ hệ thống dữ liệu thử nghiệm.
-      </p>
-      <p className="text-center text-[13px] leading-[18px] text-[#434651]">
-        Chưa có tài khoản?{' '}
+        Sinh viên chưa có tài khoản?{' '}
         <Link
           href="/register/student"
           className="font-semibold text-[#1a428a] underline-offset-2 hover:underline"
         >
-          Đăng ký sinh viên
+          Đăng ký tại đây
         </Link>
       </p>
       <div className="rounded-md bg-[#f2f6ff] p-3" aria-label="Tài khoản demo">
