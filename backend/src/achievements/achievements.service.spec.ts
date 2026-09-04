@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import { AchievementsService } from './achievements.service';
@@ -32,6 +32,7 @@ describe('AchievementsService Logic', () => {
     };
     applicationModel = {
       countDocuments: jest.fn(),
+      findById: jest.fn(),
       findOne: jest.fn(),
     };
     achievementFileModel = {
@@ -134,6 +135,83 @@ describe('AchievementsService Logic', () => {
       await service.removeUnreferencedFiles(['file-1']);
 
       expect(fileModel.findById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateApplicationStatus', () => {
+    const reviewer: AuthUser = {
+      createdAt: null,
+      email: 'reviewer@example.com',
+      facultyCodes: [],
+      id: 'reviewer-1',
+      institutionalCode: 'reviewer',
+      majorCodes: [],
+      name: 'Reviewer',
+      programIds: ['program-1'],
+      roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
+    };
+
+    it('overwrites an admitted result when the reviewer changes the decision to rejected', async () => {
+      const application = {
+        evaluationCycleId: 'cycle-1',
+        result: 'ADMITTED',
+        save: jest.fn().mockResolvedValue(undefined),
+        status: 'APPROVED',
+      };
+      applicationModel.findById.mockReturnValue({ exec: jest.fn().mockResolvedValue(application) });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'UNDER_REVIEW' }),
+      });
+      jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
+
+      await service.updateApplicationStatus(reviewer, 'application-1', { status: 'REJECTED' });
+
+      expect(application).toMatchObject({ result: 'NOT_ADMITTED', status: 'REJECTED' });
+    });
+
+    it('rejects a reviewer decision after results are finalized', async () => {
+      applicationModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          evaluationCycleId: 'cycle-1',
+          save: jest.fn().mockResolvedValue(undefined),
+        }),
+      });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'RESULT_READY' }),
+      });
+      jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
+
+      await expect(
+        service.updateApplicationStatus(reviewer, 'application-1', { status: 'APPROVED' }),
+      ).rejects.toMatchObject({
+        response: { code: 'CYCLE_RESULTS_LOCKED' },
+      });
+    });
+
+    it('rejects an achievement review after results are finalized', async () => {
+      applicationModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ evaluationCycleId: 'cycle-1' }),
+      });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'RESULT_READY' }),
+      });
+
+      (service as any).applicationAchievementModel = {
+        findOne: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({ reviewStatus: 'PENDING', save: jest.fn() }),
+        }),
+      };
+      (service as any).studentAchievementModel = {
+        findById: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
+      };
+
+      await expect(
+        service.updateAchievementReviewStatus(reviewer, 'application-1', 'achievement-1', {
+          status: 'APPROVED',
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'CYCLE_RESULTS_LOCKED' },
+      });
     });
   });
 });

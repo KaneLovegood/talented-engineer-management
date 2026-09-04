@@ -6,15 +6,17 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { AchievementsService } from './achievements.service';
+import { UpdateApplicationDecisionDto } from './dto/update-application-decision.dto';
 
 @ApiTags('Reviewer Applications')
 @ApiBearerAuth('bearer-auth')
 @Controller('reviewer/applications')
-@Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+@Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
 export class ReviewerApplicationsController {
   constructor(private readonly achievementsService: AchievementsService) {}
 
   @Get()
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
   @RequirePermission('APPLICATION_READ')
   list(
     @CurrentUser() user: AuthUser,
@@ -30,6 +32,7 @@ export class ReviewerApplicationsController {
   }
 
   @Get(':id')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
   @RequirePermission('APPLICATION_READ')
   getById(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<any> {
     return this.achievementsService.getApplicationDetails(user, id);
@@ -52,12 +55,8 @@ export class ReviewerApplicationsController {
   updateStatus(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
-    @Body() dto: { status: string; result?: string; score?: number; scoreBreakdown?: any[] },
+    @Body() dto: UpdateApplicationDecisionDto,
   ): Promise<any> {
-    return this.achievementsService.updateApplicationStatus(
-      user,
-      id,
-      dto.status === 'APPROVED' && dto.result === undefined ? { ...dto, result: 'ADMITTED' } : dto,
-    );
+    return this.achievementsService.updateApplicationStatus(user, id, dto);
   }
 }

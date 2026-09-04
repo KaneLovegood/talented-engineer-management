@@ -6,29 +6,47 @@ import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Download,
   Edit,
+  Eye,
   FileCheck,
+  FileCheck2,
   FileText,
   GraduationCap,
   LoaderCircle,
+  Lock,
   Play,
   RotateCcw,
+  Search,
+  Sparkles,
   Trash2,
   UploadCloud,
   UserPlus,
   Users,
+  X,
   XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
-import { uploadAchievementAttachment } from '@/features/achievements/api/achievements.api';
+import { CardGridSkeleton, TableSkeleton } from '@/components/ui/skeleton';
+import {
+  type ApplicationReviewDecision,
+  getAchievementTypes,
+  getReviewerApplicationDetails,
+  getReviewerApplications,
+  reviewApplicationAchievement,
+  updateReviewerApplicationStatus,
+  uploadAchievementAttachment,
+} from '@/features/achievements/api/achievements.api';
+import type { AchievementType } from '@/features/achievements/types/achievement.types';
 import {
   admissionCycleErrorMessage,
   confirmPaperApplication,
@@ -47,10 +65,99 @@ import type {
   AdmissionCycleStatus,
   CycleApplicationSummary,
 } from '@/features/admission-cycles/types/admission-cycle.types';
-import { ApplicationStatusBadge } from '@/features/applications/components/application-status-badge';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
+import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
+
+const statusDisplayNames: Record<string, string> = {
+  APPROVED: 'Đã duyệt',
+  DRAFT: 'Bản nháp',
+  NEEDS_SUPPLEMENT: 'Cần bổ sung',
+  PENDING: 'Đang chờ duyệt',
+  PUBLISHED: 'Đã công bố',
+  REJECTED: 'Không đạt',
+  SCORED: 'Đã chấm điểm',
+  SUBMITTED: 'Đang chờ duyệt',
+  UNDER_REVIEW: 'Đang thẩm định',
+};
+
+const statusClassNames: Record<string, string> = {
+  APPROVED: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+  DRAFT: 'bg-slate-100 text-slate-700',
+  NEEDS_SUPPLEMENT: 'bg-orange-50 text-orange-800 border border-orange-200',
+  PENDING: 'bg-amber-50 text-amber-800 border border-amber-200',
+  PUBLISHED: 'bg-[#edf3ff] text-[#002b6b] border border-[#c6d7fe]',
+  REJECTED: 'bg-rose-50 text-rose-800 border border-rose-200',
+  SCORED: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+  SUBMITTED: 'bg-amber-50 text-amber-800 border border-amber-200',
+  UNDER_REVIEW: 'bg-blue-50 text-blue-800 border border-blue-200',
+};
+
+const standardFieldLabels: Record<string, string> = {
+  ACCUMULATED_CREDITS: 'Số tín chỉ tích lũy',
+  AWARD_LEVEL: 'Cấp độ giải thưởng',
+  AWARD_RANK: 'Hạng / Giải thưởng',
+  CERTIFICATECODE: 'Số hiệu / Mã chứng chỉ',
+  CERTIFICATE_CODE: 'Số hiệu / Mã chứng chỉ',
+  CREDITS: 'Số tín chỉ',
+  CUMULATIVE_GPA_4: 'Điểm GPA tích lũy hệ 4',
+  DATE_OF_ISSUE: 'Ngày cấp chứng chỉ',
+  EXPIRYDATE: 'Ngày hết hạn',
+  EXPIRY_DATE: 'Ngày hết hạn',
+  GPA: 'Điểm trung bình tích lũy (GPA)',
+  JOURNAL_NAME: 'Tên tạp chí / Hội nghị',
+  ORGANIZER: 'Đơn vị tổ chức',
+  OUTSTANDING_CREDITS: 'Số tín chỉ nợ / chưa đạt',
+  PROJECT_NAME: 'Tên dự án',
+  RESEARCH_TOPIC: 'Tên đề tài nghiên cứu',
+  ROLE: 'Vai trò tham gia',
+  SCORE_AVG_4: 'Điểm trung bình hệ 4 (GPA)',
+  SEMESTER_ACADEMIC_PERFORMANCE: 'Xếp loại học lực',
+  TOTAL_CREDITS: 'Tổng số tín chỉ',
+  TRAINING_HOURS: 'Số giờ bồi dưỡng',
+  VOLUNTEER_HOURS: 'Số giờ hoạt động tình nguyện',
+};
+
+function getFieldLabel(key: string, typeDefinitions?: AchievementType[]): string {
+  const upper = key.trim().toUpperCase();
+  if (typeDefinitions) {
+    for (const t of typeDefinitions) {
+      const field = t.attributesSchema?.find((f) => f.key.toUpperCase() === upper);
+      if (field?.label) {
+        return field.label;
+      }
+      if (t.schemas) {
+        for (const s of t.schemas) {
+          const sf = s.fields?.find((f) => f.key.toUpperCase() === upper);
+          if (sf?.label) {
+            return sf.label;
+          }
+        }
+      }
+    }
+  }
+  if (standardFieldLabels[upper]) {
+    return standardFieldLabels[upper];
+  }
+  return key
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatLevel(lvl?: string): string {
+  if (!lvl) {
+    return '—';
+  }
+  return lvl
+    .replace(/B1\s*\(\s*Bậc\s*0\s*\)/gi, 'B1 (Bậc 3)')
+    .replace(/B2\s*\(\s*Bậc\s*0\s*\)/gi, 'B2 (Bậc 4)')
+    .replace(/C1\s*\(\s*Bậc\s*0\s*\)/gi, 'C1 (Bậc 5)')
+    .replace(/C2\s*\(\s*Bậc\s*0\s*\)/gi, 'C2 (Bậc 6)')
+    .replace(/A2\s*\(\s*Bậc\s*0\s*\)/gi, 'A2 (Bậc 2)')
+    .replace(/A1\s*\(\s*Bậc\s*0\s*\)/gi, 'A1 (Bậc 1)');
+}
 
 function formatDateTime(isoString?: string | null): string {
   if (!isoString) {
@@ -72,15 +179,51 @@ export function AdmissionCycleDetailView() {
   const hasReadPermission = canRead('PROGRAM');
   const hasUpdatePermission = canUpdate('PROGRAM');
 
+  const canApprove =
+    user?.roleCodes.includes('MAJOR_HEAD') ||
+    user?.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
+
+  // Queries
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));
-  const applicationsQuery = useQuery(cycleApplicationsQueryOptions(cycleId, hasReadPermission));
+  const cycleApplicationsQuery = useQuery(
+    cycleApplicationsQueryOptions(cycleId, hasReadPermission),
+  );
+  const reviewerAppsQuery = useQuery({
+    enabled: hasReadPermission && Boolean(cycleId),
+    queryFn: () => getReviewerApplications(cycleId),
+    queryKey: ['reviewer', 'applications', cycleId],
+  });
   const programsQuery = useQuery(programsQueryOptions());
+  const { data: achievementTypes = [] } = useQuery({
+    queryFn: getAchievementTypes,
+    queryKey: ['achievement-types'],
+  });
 
   const cycle = cycleQuery.data;
-  const applications = applicationsQuery.data ?? [];
   const program = programsQuery.data?.find((p) => p.id === cycle?.programId);
 
+  // Combine application data: reviewer applications provide rich details (student name, code, score, breakdown), fallback to cycle applications
+  const applications = useMemo(() => {
+    const reviewerList = reviewerAppsQuery.data ?? [];
+    if (reviewerList.length > 0) {
+      return reviewerList;
+    }
+    const cycleList = cycleApplicationsQuery.data ?? [];
+    return cycleList.map((app) => ({
+      cycleId,
+      id: app.id,
+      paperReceivedAt: app.paperReceivedAt,
+      status: app.status,
+      studentCode: '—',
+      studentId: app.studentId,
+      studentName: `Thí sinh (${app.studentId.slice(0, 8)}...)`,
+      submissionMethod: app.submissionMethod,
+      submittedAt: app.submittedAt,
+    }));
+  }, [reviewerAppsQuery.data, cycleApplicationsQuery.data, cycleId]);
+
   const isMajorHead = user?.roleCodes?.includes('MAJOR_HEAD') ?? false;
+  const canFinalizeAndPublish = isMajorHead && hasUpdatePermission;
   const canDeleteCycle =
     isSystemAdmin ||
     (isMajorHead &&
@@ -88,6 +231,426 @@ export function AdmissionCycleDetailView() {
         !user?.majorCodes?.length ||
         user.majorCodes.includes(program.majorCode)));
 
+  const unresolvedAppsCount = useMemo(() => {
+    return applications.filter((app) => app.status !== 'APPROVED' && app.status !== 'REJECTED')
+      .length;
+  }, [applications]);
+
+  // Filters and search
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [methodFilter, setMethodFilter] = useState('ALL');
+
+  const filteredApps = useMemo(() => {
+    return applications.filter((app: any) => {
+      const matchesSearch =
+        !searchQuery.trim() ||
+        app.studentName?.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
+        app.studentCode?.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
+        app.studentId?.toLowerCase().includes(searchQuery.toLowerCase().trim());
+
+      const matchesStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'SUBMITTED' &&
+          (app.status === 'SUBMITTED' || app.status === 'PENDING')) ||
+        app.status === statusFilter;
+
+      const matchesMethod =
+        methodFilter === 'ALL' || app.submissionMethod === methodFilter;
+
+      return matchesSearch && matchesStatus && matchesMethod;
+    });
+  }, [applications, searchQuery, statusFilter, methodFilter]);
+
+  // Statistics
+  const stats = useMemo(() => {
+    const total = applications.length;
+    const pending = applications.filter(
+      (a: any) =>
+        a.status === 'SUBMITTED' ||
+        a.status === 'PENDING' ||
+        a.status === 'UNDER_REVIEW',
+    ).length;
+    const approved = applications.filter((a: any) => a.status === 'APPROVED').length;
+    const supplement = applications.filter(
+      (a: any) => a.status === 'NEEDS_SUPPLEMENT',
+    ).length;
+    const rejected = applications.filter((a: any) => a.status === 'REJECTED').length;
+    return { approved, pending, rejected, supplement, total };
+  }, [applications]);
+
+  // Evaluation & Scoring Workspace State
+  const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+  const [previewFile, setPreviewFile] = useState<{
+    fileId: string;
+    originalName: string;
+    url: string;
+  } | null>(null);
+
+  const {
+    data: detail = null,
+    isPending: isPendingDetail,
+    isError: isErrorDetail,
+    error: detailError,
+    refetch: refetchDetail,
+  } = useQuery({
+    enabled: Boolean(selectedAppId),
+    queryFn: () => getReviewerApplicationDetails(selectedAppId!),
+    queryKey: ['reviewer', 'application-detail', selectedAppId],
+  });
+
+  const isCycleLocked =
+    detail?.cycleStatus === 'RESULT_READY' ||
+    detail?.cycleStatus === 'PUBLISHED' ||
+    (detail?.cycleStatus ? detail.cycleStatus !== 'UNDER_REVIEW' : false);
+  const isReadOnly = isCycleLocked || !canApprove;
+
+  const [localComments, setLocalComments] = useState<Record<string, string>>({});
+  const [localReviewStatuses, setLocalReviewStatuses] = useState<Record<string, string>>({});
+  const [appStatus, setAppStatus] = useState<string>('');
+  const [autoScoring, setAutoScoring] = useState<Record<string, boolean>>({});
+  const [manualScores, setManualScores] = useState<Record<string, number>>({});
+  const [collapsedCards, setCollapsedCards] = useState<Record<string, boolean>>({});
+
+  const toggleCardCollapse = (code: string) => {
+    setCollapsedCards((prev) => ({
+      ...prev,
+      [code]: !prev[code],
+    }));
+  };
+
+  // Sync state when detail loads
+  useEffect(() => {
+    if (detail) {
+      if (
+        detail.status === 'APPROVED' ||
+        detail.status === 'REJECTED' ||
+        detail.status === 'NEEDS_SUPPLEMENT'
+      ) {
+        setAppStatus(detail.status);
+      } else {
+        setAppStatus('');
+      }
+
+      const comments: Record<string, string> = {};
+      const statuses: Record<string, string> = {};
+      detail.achievements?.forEach((ach: any) => {
+        comments[ach.sourceAchievementId] = ach.reviewerComment ?? '';
+        statuses[ach.sourceAchievementId] = ach.reviewStatus ?? 'PENDING';
+      });
+      setLocalComments(comments);
+      setLocalReviewStatuses(statuses);
+
+      const autoMap: Record<string, boolean> = {};
+      const scoreMap: Record<string, number> = {};
+
+      detail.criteria?.forEach((crit: any) => {
+        const existing = detail.scoreBreakdown?.find(
+          (b: any) => b.criterionCode === crit.code,
+        );
+        if (existing) {
+          autoMap[crit.code] = existing.isAutoScored !== false;
+          scoreMap[crit.code] = Number(existing.score);
+        } else {
+          autoMap[crit.code] = true;
+          scoreMap[crit.code] = 0;
+        }
+      });
+
+      const initialCollapsed: Record<string, boolean> = {};
+      detail.criteria?.forEach((crit: any) => {
+        const hasAch = detail.achievements?.some(
+          (a: any) => a.criterionCode === crit.code,
+        );
+        if (!hasAch) {
+          initialCollapsed[crit.code] = true;
+        }
+      });
+      setCollapsedCards(initialCollapsed);
+      setAutoScoring(autoMap);
+      setManualScores(scoreMap);
+    }
+  }, [detail]);
+
+  // Scoring calculation
+  const scoringDetails = useMemo(() => {
+    if (!detail?.criteria) {
+      return { items: [], totalScore: 0 };
+    }
+
+    let totalScoreSum = 0;
+
+    const items = detail.criteria.map((crit: any) => {
+      const matchedAch = detail.achievements?.find(
+        (a: any) => a.criterionCode === crit.code,
+      );
+      const isAuto = autoScoring[crit.code] !== false;
+
+      let computedAutoScore = 0;
+      if (matchedAch) {
+        const snap = matchedAch.snapshot || {};
+        const isApproved = matchedAch.reviewStatus === 'APPROVED';
+
+        // GPA
+        if (
+          crit.gpaConfig ||
+          crit.code === 'GPA' ||
+          crit.criterionTypeCode === 'GPA'
+        ) {
+          const rawGpa =
+            snap.GPA ??
+            snap.SCORE_AVG_4 ??
+            snap.numericValue ??
+            snap.attributes?.GPA ??
+            snap.attributes?.SCORE_AVG_4;
+          const gpaVal = Number(rawGpa);
+
+          if (!isNaN(gpaVal) && gpaVal > 0) {
+            const cfg = crit.gpaConfig;
+            if (cfg) {
+              const minGpa = Number(cfg.minimumGpa ?? 3.2);
+              const maxGpa = Number(cfg.maximumGpa ?? 4.0);
+              const base = Number(cfg.baseScore ?? 50);
+              const inc = Number(cfg.gpaIncrement ?? 0.01);
+              const pts = Number(cfg.pointsPerIncrement ?? 1);
+
+              if (gpaVal < minGpa) {
+                computedAutoScore = 0;
+              } else {
+                const effectiveGpa = Math.min(gpaVal, maxGpa);
+                const stepCount = Math.floor((effectiveGpa - minGpa + 0.00001) / inc);
+                computedAutoScore = Math.min(
+                  crit.maxScore,
+                  Number((base + stepCount * pts).toFixed(2)),
+                );
+              }
+            } else {
+              computedAutoScore = Math.min(
+                crit.maxScore,
+                Number(((gpaVal / 4.0) * crit.maxScore).toFixed(2)),
+              );
+            }
+          } else {
+            computedAutoScore = isApproved ? crit.maxScore : 0;
+          }
+        }
+        // Credit Regulation
+        else if (
+          crit.creditConfig ||
+          crit.code === 'CREDIT_REGULATION' ||
+          crit.criterionTypeCode === 'CREDIT_REGULATION'
+        ) {
+          const rawCredits =
+            snap.ACCUMULATED_CREDITS ??
+            snap.attributes?.ACCUMULATED_CREDITS ??
+            snap.attributes?.credits ??
+            snap.numericValue;
+          const creditsVal = Number(rawCredits);
+          const cfg = crit.creditConfig;
+
+          if (cfg) {
+            const minPassed = Number(cfg.minimumPassedCredits ?? 38);
+            const baseBonus = Number(cfg.baseBonusScore ?? 10);
+            const threshold = cfg.bonusCreditThreshold
+              ? Number(cfg.bonusCreditThreshold)
+              : null;
+            const addBonus = cfg.additionalBonusScore
+              ? Number(cfg.additionalBonusScore)
+              : 0;
+
+            if (!isNaN(creditsVal) && creditsVal >= minPassed) {
+              let score = baseBonus;
+              if (threshold && creditsVal >= threshold) {
+                score += addBonus;
+              }
+              computedAutoScore = Math.min(crit.maxScore, score);
+            } else if (isApproved || snap.ACCUMULATED_CREDITS || snap.SCORE_AVG_4) {
+              computedAutoScore = crit.maxScore;
+            } else {
+              computedAutoScore = 0;
+            }
+          } else {
+            computedAutoScore = crit.maxScore;
+          }
+        }
+        // Language Certificate
+        else if (
+          crit.code === 'FOREIGN_LANGUAGE_CERTIFICATE' ||
+          crit.code === 'LANGUAGE_CERTIFICATE' ||
+          crit.criterionTypeCode === 'LANGUAGE_CERTIFICATE'
+        ) {
+          const rawLvl = String(snap.level || snap.grade || '').toUpperCase();
+          const rawNum = Number(snap.numericValue);
+          const rawTitle = String(snap.title || '').toUpperCase();
+
+          const isHighLevel =
+            rawLvl.includes('B2') ||
+            rawLvl.includes('C1') ||
+            rawLvl.includes('C2') ||
+            rawLvl.includes('BẬC 4') ||
+            rawLvl.includes('BẬC 5') ||
+            rawLvl.includes('BẬC 6') ||
+            (!isNaN(rawNum) &&
+              rawNum >= 5.5 &&
+              (rawTitle.includes('IELTS') || rawNum <= 9.0));
+
+          const isStandardB1 =
+            rawLvl.includes('B1') ||
+            rawLvl.includes('BẬC 3') ||
+            rawLvl.includes('BẬC 0') ||
+            (!isNaN(rawNum) &&
+              rawNum >= 4.0 &&
+              rawNum <= 5.0 &&
+              rawTitle.includes('IELTS')) ||
+            (!isNaN(rawNum) &&
+              rawNum >= 450 &&
+              (rawTitle.includes('TOEIC') || rawTitle.includes('VSTEP')));
+
+          if (isHighLevel) {
+            computedAutoScore = crit.maxScore;
+          } else if (isStandardB1 || isApproved || snap.title) {
+            const baseRule = crit.rules?.find(
+              (r: any) =>
+                r.metricCode === 'LANGUAGE_CERTIFICATE_LEVEL' ||
+                r.metricCode === 'LANGUAGE_CERTIFICATE_SCORE',
+            );
+            computedAutoScore = baseRule ? Number(baseRule.convertedScore) : 10;
+          } else {
+            computedAutoScore = 0;
+          }
+        }
+        // Professional Training
+        else if (
+          crit.professionalTrainingConfig ||
+          crit.code === 'PROFESSIONAL_TRAINING'
+        ) {
+          computedAutoScore =
+            crit.professionalTrainingConfig?.baseBonusScore ?? crit.maxScore;
+        }
+        // General Criteria with rules
+        else if (crit.rules && crit.rules.length > 0) {
+          const rawNum = Number(snap.numericValue);
+          const rawText = String(
+            snap.textValue || snap.level || snap.title || '',
+          ).toUpperCase();
+          let matchedScore: number | null = null;
+          for (const r of crit.rules) {
+            const ruleScore = Number(r.convertedScore);
+            if (r.categoryValue && rawText.includes(r.categoryValue.toUpperCase())) {
+              matchedScore = Math.max(matchedScore ?? 0, ruleScore);
+            }
+            if (!isNaN(rawNum) && r.minValue !== null && r.maxValue !== null) {
+              const passesMin =
+                r.minInclusive !== false ? rawNum >= r.minValue : rawNum > r.minValue;
+              const passesMax =
+                r.maxInclusive !== false ? rawNum <= r.maxValue : rawNum < r.maxValue;
+              if (passesMin && passesMax) {
+                matchedScore = Math.max(matchedScore ?? 0, ruleScore);
+              }
+            }
+          }
+          computedAutoScore =
+            matchedScore !== null ? Math.min(crit.maxScore, matchedScore) : crit.maxScore;
+        }
+        // Fallback
+        else {
+          const numVal = Number(snap.numericValue);
+          if (!isNaN(numVal) && numVal > 0 && numVal <= crit.maxScore) {
+            computedAutoScore = numVal;
+          } else {
+            computedAutoScore = crit.maxScore;
+          }
+        }
+      }
+
+      const activeScore = isAuto
+        ? Math.round(computedAutoScore * 100) / 100
+        : Math.round((manualScores[crit.code] ?? 0) * 100) / 100;
+
+      totalScoreSum += activeScore;
+
+      return {
+        activeScore,
+        autoScore: Math.round(computedAutoScore * 100) / 100,
+        criterion: crit,
+        isAuto,
+        matchedAch,
+      };
+    });
+
+    const finalTotal = Math.round(totalScoreSum * 100) / 100;
+    return { items, totalScore: finalTotal };
+  }, [detail, autoScoring, manualScores]);
+
+  // Mutations
+  const reviewAchievementMutation = useMutation({
+    mutationFn: ({
+      achId,
+      appId,
+      comment,
+      status,
+    }: {
+      achId: string;
+      appId: string;
+      comment?: string;
+      status: string;
+    }) => reviewApplicationAchievement(appId, achId, status, comment),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'application-detail', selectedAppId],
+      });
+      notification.success('Đã cập nhật trạng thái thẩm định minh chứng.');
+    },
+  });
+
+  const updateAppStatusMutation = useMutation({
+    mutationFn: ({
+      appId,
+      status,
+    }: {
+      appId: string;
+      status: ApplicationReviewDecision;
+    }) => updateReviewerApplicationStatus(appId, status),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'application-detail', selectedAppId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'applications', cycleId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: admissionCycleQueryKeys.applications(cycleId),
+      });
+      notification.success('Đã lưu quyết định phê duyệt hồ sơ thành công!');
+      setSelectedAppId(null);
+    },
+    onError: (err) => {
+      notification.error(admissionCycleErrorMessage(err));
+    },
+  });
+
+  const handleSaveEvaluation = () => {
+    if (!detail || isReadOnly) {
+      return;
+    }
+    if (
+      appStatus !== 'APPROVED' &&
+      appStatus !== 'REJECTED' &&
+      appStatus !== 'NEEDS_SUPPLEMENT'
+    ) {
+      notification.error(
+        'Vui lòng chọn quyết định phê duyệt (Duyệt đạt, Không đạt hoặc Yêu cầu bổ sung).',
+      );
+      return;
+    }
+
+    updateAppStatusMutation.mutate({
+      appId: detail.id,
+      status: appStatus as ApplicationReviewDecision,
+    });
+  };
+
+  // Dialog & Modal states
   const [isPaperDialogOpen, setIsPaperDialogOpen] = useState(false);
   const [confirmApp, setConfirmApp] = useState<CycleApplicationSummary | null>(null);
   const [confirmScanFile, setConfirmScanFile] = useState<File | null>(null);
@@ -95,43 +658,67 @@ export function AdmissionCycleDetailView() {
   const [isUploadingScan, setIsUploadingScan] = useState(false);
   const [confirmNote, setConfirmNote] = useState('');
 
-  // Status confirmation modal state
   const [statusTarget, setStatusTarget] = useState<AdmissionCycleStatus | null>(null);
+  const [capacityError, setCapacityError] = useState<{
+    availableSeats?: number;
+    code: string;
+    message: string;
+    requiredSeats?: number;
+  } | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteAdminReason, setDeleteAdminReason] = useState('');
 
-  // Edit / Extension dialog state
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editApplicationEndAt, setEditApplicationEndAt] = useState('');
   const [editQuota, setEditQuota] = useState('');
   const [editDescription, setEditDescription] = useState('');
 
   const statusMutation = useMutation({
-    mutationFn: (status: AdmissionCycleStatus) => updateAdmissionCycleStatus(cycleId, status),
+    mutationFn: (status: AdmissionCycleStatus) =>
+      updateAdmissionCycleStatus(cycleId, status),
+    onError: (error: any) => {
+      const code = error?.response?.data?.code;
+      if (
+        code === 'PROGRAM_CLASS_NOT_CONFIGURED' ||
+        code === 'PROGRAM_CLASS_CAPACITY_EXCEEDED'
+      ) {
+        setCapacityError({
+          availableSeats: error.response?.data?.availableSeats,
+          code,
+          message: admissionCycleErrorMessage(error),
+          requiredSeats: error.response?.data?.requiredSeats,
+        });
+      } else {
+        notification.error(admissionCycleErrorMessage(error));
+        setStatusTarget(null);
+        setCapacityError(null);
+      }
+    },
     onSuccess: (updated) => {
       queryClient.setQueryData(admissionCycleQueryKeys.detail(cycleId), updated);
-      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
+      void queryClient.invalidateQueries({
+        queryKey: admissionCycleQueryKeys.all,
+      });
       notification.success('Đã cập nhật trạng thái đợt xét tuyển.');
       setStatusTarget(null);
-    },
-    onError: (error) => {
-      notification.error(admissionCycleErrorMessage(error));
-      setStatusTarget(null);
+      setCapacityError(null);
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (reason?: string) => deleteAdmissionCycle(cycleId, reason),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
-      notification.success('Đã xóa đợt xét tuyển thành công.');
-      setIsDeleteModalOpen(false);
-      setDeleteAdminReason('');
-      router.push('/dashboard/cycles');
-    },
     onError: (error) => {
       notification.error(admissionCycleErrorMessage(error));
       setIsDeleteModalOpen(false);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: admissionCycleQueryKeys.all,
+      });
+      notification.success('Đã xóa đợt xét tuyển thành công.');
+      setIsDeleteModalOpen(false);
+      setDeleteAdminReason('');
+      router.push('/dashboard/admission-cycles');
     },
   });
 
@@ -145,7 +732,13 @@ export function AdmissionCycleDetailView() {
         paperFormAttachmentId: confirmAttachmentId ?? undefined,
       });
     },
+    onError: (error) => {
+      notification.error(admissionCycleErrorMessage(error));
+    },
     onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'applications', cycleId],
+      });
       void queryClient.invalidateQueries({
         queryKey: admissionCycleQueryKeys.applications(cycleId),
       });
@@ -155,22 +748,24 @@ export function AdmissionCycleDetailView() {
       setConfirmAttachmentId(null);
       setConfirmNote('');
     },
-    onError: (error) => {
-      notification.error(admissionCycleErrorMessage(error));
-    },
   });
 
   const editMutation = useMutation({
-    mutationFn: (input: { applicationEndAt?: string; description?: string; quota?: number }) =>
-      updateAdmissionCycle(cycleId, input),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(admissionCycleQueryKeys.detail(cycleId), updated);
-      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
-      notification.success('Đã cập nhật thông tin đợt xét tuyển.');
-      setIsEditDialogOpen(false);
-    },
+    mutationFn: (input: {
+      applicationEndAt?: string;
+      description?: string;
+      quota?: number;
+    }) => updateAdmissionCycle(cycleId, input),
     onError: (error) => {
       notification.error(admissionCycleErrorMessage(error));
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData(admissionCycleQueryKeys.detail(cycleId), updated);
+      void queryClient.invalidateQueries({
+        queryKey: admissionCycleQueryKeys.all,
+      });
+      notification.success('Đã cập nhật thông tin đợt xét tuyển.');
+      setIsEditDialogOpen(false);
     },
   });
 
@@ -181,7 +776,7 @@ export function AdmissionCycleDetailView() {
   if (cycleQuery.isLoading) {
     return (
       <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8">
           <CardGridSkeleton count={2} label="Đang tải thông tin đợt xét tuyển" />
         </div>
       </main>
@@ -191,10 +786,12 @@ export function AdmissionCycleDetailView() {
   if (!cycle) {
     return (
       <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <AlertCircle className="mx-auto size-8 text-rose-500" />
-            <h2 className="mt-3 text-lg font-bold text-slate-900">Không tìm thấy đợt xét tuyển</h2>
+            <h2 className="mt-3 text-lg font-bold text-slate-900">
+              Không tìm thấy đợt xét tuyển
+            </h2>
             <p className="mt-1 text-xs text-slate-500">
               Đợt xét tuyển không tồn tại hoặc bạn không có quyền truy cập.
             </p>
@@ -213,9 +810,18 @@ export function AdmissionCycleDetailView() {
 
   const isExpired = Date.now() > new Date(cycle.applicationEndAt).getTime();
   const canReopen = cycle.status === 'CLOSED' && !isExpired;
+  const hasAnyAction =
+    (hasUpdatePermission &&
+      ['DRAFT', 'SCHEDULED', 'OPEN', 'CLOSED'].includes(cycle.status)) ||
+    (canFinalizeAndPublish &&
+      ['UNDER_REVIEW', 'RESULT_READY'].includes(cycle.status)) ||
+    (canDeleteCycle &&
+      ['DRAFT', 'CLOSED', 'CANCELLED'].includes(cycle.status));
 
   function openEditDialog() {
-    setEditApplicationEndAt(cycle?.applicationEndAt ? cycle.applicationEndAt.slice(0, 16) : '');
+    setEditApplicationEndAt(
+      cycle?.applicationEndAt ? cycle.applicationEndAt.slice(0, 16) : '',
+    );
     setEditQuota(cycle?.quota ? String(cycle.quota) : '');
     setEditDescription(cycle?.description ?? '');
     setIsEditDialogOpen(true);
@@ -240,10 +846,10 @@ export function AdmissionCycleDetailView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-20 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto max-w-[1680px] space-y-5 px-4 sm:px-6 lg:px-8">
         {/* Navigation Breadcrumb */}
-        <div>
+        <div className="flex items-center justify-between">
           <Link
             href="/dashboard/admission-cycles"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#002b6b] hover:underline"
@@ -252,352 +858,1338 @@ export function AdmissionCycleDetailView() {
           </Link>
         </div>
 
-        {/* Top Header Card */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-7">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2.5 py-0.5 font-mono text-xs font-bold text-[#002b6b]">
-                  {program?.code ?? 'PROGRAM'}
-                </span>
-                <span className="rounded-md border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                  Năm học {cycle.academicYear}
-                </span>
-                <span className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-800">
-                  Đợt số {cycle.roundNumber} {cycle.roundNumber > 1 ? '(Bổ sung)' : ''}
-                </span>
-                <AdmissionCycleStatusBadge status={cycle.status} />
-              </div>
+        {/* 2-COLUMN UNIFIED LAYOUT: MAIN CONTENT (Applications & Review) + SIDEBAR (Cycle Info) */}
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
+          {/* MAIN CONTENT AREA: FOCUS ON APPLICATIONS & REVIEW WORKSPACE */}
+          <section className="space-y-5 min-w-0">
+            {/* Applications Table Card */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+              {/* Header with Title & Action Button */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 sm:text-lg">
+                    <Users className="size-5 text-[#002b6b]" />
+                    Danh sách hồ sơ ứng tuyển ({filteredApps.length})
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Thẩm định minh chứng, chấm điểm và phê duyệt hồ sơ ứng tuyển trong đợt này
+                  </p>
+                </div>
 
-              <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900 sm:text-3xl">
-                {cycle.name}
-              </h1>
-
-              {cycle.description && (
-                <p className="max-w-3xl text-sm leading-relaxed text-slate-600">
-                  {cycle.description}
-                </p>
-              )}
-            </div>
-
-            {/* Action Buttons based on Status */}
-            {(hasUpdatePermission || canDeleteCycle) && (
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
-                {hasUpdatePermission && cycle.status === 'DRAFT' && (
-                  <>
-                    <Button
-                      type="button"
-                      onClick={() => setStatusTarget('OPEN')}
-                      className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
-                    >
-                      <Play className="mr-1.5 size-4" /> Mở nhận hồ sơ
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setStatusTarget('SCHEDULED')}
-                    >
-                      <Calendar className="mr-1.5 size-4" /> Lên lịch mở
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setStatusTarget('CANCELLED')}
-                      className="border-rose-200 text-rose-700 hover:bg-rose-50"
-                    >
-                      <XCircle className="mr-1.5 size-4" /> Hủy đợt
-                    </Button>
-                  </>
-                )}
-
-                {hasUpdatePermission && cycle.status === 'SCHEDULED' && (
-                  <>
-                    <Button
-                      type="button"
-                      onClick={() => setStatusTarget('OPEN')}
-                      className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
-                    >
-                      <Play className="mr-1.5 size-4" /> Mở nhận hồ sơ ngay
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setStatusTarget('CANCELLED')}
-                      className="border-rose-200 text-rose-700 hover:bg-rose-50"
-                    >
-                      <XCircle className="mr-1.5 size-4" /> Hủy đợt
-                    </Button>
-                  </>
-                )}
-
-                {hasUpdatePermission && cycle.status === 'OPEN' && (
-                  <>
-                    <Button type="button" variant="outline" onClick={openEditDialog}>
-                      <Edit className="mr-1.5 size-4" /> Gia hạn / Chỉnh sửa
-                    </Button>
-                    <Button
-                      type="button"
-                      onClick={() => setStatusTarget('CLOSED')}
-                      className="bg-slate-800 text-white hover:bg-slate-900"
-                    >
-                      <CheckCircle2 className="mr-1.5 size-4" /> Đóng nhận hồ sơ
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setStatusTarget('CANCELLED')}
-                      className="border-rose-200 text-rose-700 hover:bg-rose-50"
-                    >
-                      <XCircle className="mr-1.5 size-4" /> Hủy đợt
-                    </Button>
-                  </>
-                )}
-
-                {hasUpdatePermission && cycle.status === 'CLOSED' && canReopen && (
-                  <Button type="button" variant="outline" onClick={() => setStatusTarget('OPEN')}>
-                    <RotateCcw className="mr-1.5 size-4" /> Mở lại nhận hồ sơ
-                  </Button>
-                )}
-
-                {hasUpdatePermission && cycle.status === 'CLOSED' && (
+                {cycle.allowPaperSubmission && hasUpdatePermission && (
                   <Button
                     type="button"
-                    onClick={() => setStatusTarget('UNDER_REVIEW')}
-                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                    onClick={() => setIsPaperDialogOpen(true)}
+                    className="h-9 bg-[#002b6b] px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
                   >
-                    <FileCheck className="mr-1.5 size-4" /> Bắt đầu xét duyệt
-                  </Button>
-                )}
-
-                {hasUpdatePermission && cycle.status === 'UNDER_REVIEW' && (
-                  <Button
-                    type="button"
-                    onClick={() => setStatusTarget('RESULT_READY')}
-                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
-                  >
-                    <CheckCircle2 className="mr-1.5 size-4" /> Chốt kết quả
-                  </Button>
-                )}
-
-                {hasUpdatePermission && cycle.status === 'RESULT_READY' && (
-                  <Button
-                    type="button"
-                    onClick={() => setStatusTarget('PUBLISHED')}
-                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
-                  >
-                    <CheckCircle2 className="mr-1.5 size-4" /> Công bố kết quả
-                  </Button>
-                )}
-
-                {canDeleteCycle && ['DRAFT', 'CLOSED', 'CANCELLED'].includes(cycle.status) && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setDeleteAdminReason('');
-                      setIsDeleteModalOpen(true);
-                    }}
-                    className="border-rose-200 text-rose-700 hover:bg-rose-50"
-                  >
-                    <Trash2 className="mr-1.5 size-4" /> Xóa đợt
+                    <UserPlus className="mr-1.5 size-4" /> Tiếp nhận hồ sơ giấy (Nhập hộ)
                   </Button>
                 )}
               </div>
-            )}
-          </div>
-        </div>
 
-        {/* Info Grid: Timeline & Parameters */}
-        <div className="grid gap-6 md:grid-cols-2">
-          {/* Timeline Card */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-            <h2 className="flex items-center gap-2 text-sm font-bold tracking-wider text-[#002b6b] uppercase">
-              <Clock className="size-4" /> Tiến độ thời gian
-            </h2>
-            <div className="mt-4 space-y-3.5">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 text-xs">
-                <span className="text-slate-500">Bắt đầu nhận hồ sơ:</span>
-                <span className="font-semibold text-slate-900">
-                  {formatDateTime(cycle.applicationStartAt)}
-                </span>
+              {/* Toolbar: Search and Filters */}
+              <div className="mt-4 grid gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 sm:grid-cols-12">
+                {/* Search */}
+                <div className="sm:col-span-6 relative">
+                  <Search className="absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Tìm theo MSSV, họ tên sinh viên..."
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:outline-none"
+                  />
+                </div>
+
+                {/* Status filter */}
+                <div className="sm:col-span-3">
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-[#002b6b] focus:outline-none"
+                  >
+                    <option value="ALL">Tất cả trạng thái</option>
+                    <option value="SUBMITTED">Đang chờ duyệt</option>
+                    <option value="UNDER_REVIEW">Đang thẩm định</option>
+                    <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
+                    <option value="APPROVED">Đã duyệt đạt</option>
+                    <option value="REJECTED">Không đạt</option>
+                    <option value="SCORED">Đã chấm điểm</option>
+                  </select>
+                </div>
+
+                {/* Submission method filter */}
+                <div className="sm:col-span-3">
+                  <select
+                    value={methodFilter}
+                    onChange={(e) => setMethodFilter(e.target.value)}
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-[#002b6b] focus:outline-none"
+                  >
+                    <option value="ALL">Tất cả hình thức</option>
+                    <option value="ONLINE">Trực tuyến</option>
+                    <option value="PAPER">Hồ sơ giấy</option>
+                  </select>
+                </div>
               </div>
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 text-xs">
-                <span className="text-slate-500">Kết thúc nhận hồ sơ:</span>
-                <span className="font-semibold text-slate-900">
-                  {formatDateTime(cycle.applicationEndAt)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 text-xs">
-                <span className="text-slate-500">Bắt đầu xét duyệt / chấm điểm:</span>
-                <span className="font-semibold text-slate-900">
-                  {formatDateTime(cycle.reviewStartAt)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-500">Kết thúc xét duyệt:</span>
-                <span className="font-semibold text-slate-900">
-                  {formatDateTime(cycle.reviewEndAt)}
-                </span>
+
+              {/* Applications Table */}
+              <div className="mt-4">
+                {reviewerAppsQuery.isLoading || cycleApplicationsQuery.isLoading ? (
+                  <TableSkeleton label="Đang tải danh sách hồ sơ" rows={4} />
+                ) : filteredApps.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
+                    <FileText className="mx-auto size-8 text-slate-400" />
+                    <p className="mt-2 text-sm font-semibold text-slate-700">
+                      {applications.length === 0
+                        ? 'Chưa có hồ sơ nào trong đợt này'
+                        : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại'}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Khi sinh viên nộp hồ sơ trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách
+                      sẽ hiển thị tại đây.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
+                    <table className="w-full min-w-[760px] text-left text-xs">
+                      <thead className="border-b border-slate-200 bg-slate-50/80 font-bold tracking-wider text-slate-600 uppercase">
+                        <tr>
+                          <th className="px-3.5 py-3 whitespace-nowrap text-center w-12">STT</th>
+                          <th className="px-3.5 py-3 whitespace-nowrap min-w-[170px]">Sinh viên</th>
+                          <th className="px-3.5 py-3 whitespace-nowrap text-center min-w-[120px]">Hình thức nộp</th>
+                          <th className="px-3.5 py-3 whitespace-nowrap min-w-[140px]">Thời điểm nộp</th>
+                          <th className="px-3.5 py-3 whitespace-nowrap text-center min-w-[110px]">Điểm tổng kết</th>
+                          <th className="px-3.5 py-3 whitespace-nowrap text-center min-w-[130px]">Trạng thái hồ sơ</th>
+                          <th className="px-3.5 py-3 whitespace-nowrap text-right min-w-[130px]">Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredApps.map((app: any, idx: number) => {
+                          const isPaper = app.submissionMethod === 'PAPER';
+                          const isPaperReceived = Boolean(app.paperReceivedAt);
+
+                          return (
+                            <tr
+                              key={app.id}
+                              className="transition-colors hover:bg-slate-50/80 cursor-pointer"
+                              onClick={() => setSelectedAppId(app.id)}
+                            >
+                              <td className="px-3.5 py-3 font-semibold text-slate-500 text-center whitespace-nowrap">
+                                {idx + 1}
+                              </td>
+                              <td className="px-3.5 py-3">
+                                <div className="font-bold text-slate-900 whitespace-nowrap">
+                                  {app.studentName || 'Sinh viên'}
+                                </div>
+                                <div className="font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                                  {app.studentCode && app.studentCode !== '—'
+                                    ? `MSSV: ${app.studentCode}`
+                                    : app.studentId}
+                                </div>
+                              </td>
+                              <td className="px-3.5 py-3 text-center whitespace-nowrap">
+                                {isPaper ? (
+                                  <div className="inline-flex flex-col items-center gap-0.5">
+                                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 whitespace-nowrap">
+                                      Hồ sơ giấy
+                                    </span>
+                                    {isPaperReceived ? (
+                                      <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 whitespace-nowrap">
+                                        <CheckCircle2 className="size-3" /> Đã nhận
+                                      </span>
+                                    ) : (
+                                      <span className="text-[10px] font-bold text-amber-700 whitespace-nowrap">
+                                        Chờ nộp bản giấy
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="inline-block rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-800 whitespace-nowrap">
+                                    Trực tuyến
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-3.5 py-3 text-slate-600 whitespace-nowrap">
+                                {formatDateTime(app.submittedAt)}
+                              </td>
+                              <td className="px-3.5 py-3 text-center whitespace-nowrap">
+                                {app.totalScore !== undefined && app.totalScore !== null ? (
+                                  <span className="inline-block rounded-md border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-bold text-[#002b6b] whitespace-nowrap">
+                                    {Number(app.totalScore).toFixed(2)}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400 italic">—</span>
+                                )}
+                              </td>
+                              <td className="px-3.5 py-3 text-center whitespace-nowrap">
+                                <span
+                                  className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+                                    statusClassNames[app.status] || 'bg-slate-100 text-slate-700'
+                                  }`}
+                                >
+                                  {statusDisplayNames[app.status] || app.status}
+                                </span>
+                              </td>
+                              <td
+                                className="px-3.5 py-3 text-right whitespace-nowrap space-x-1.5"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {isPaper && !isPaperReceived && hasUpdatePermission && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => setConfirmApp(app)}
+                                    className="h-7 border-amber-300 bg-amber-50 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 whitespace-nowrap"
+                                  >
+                                    <CheckCircle2 className="mr-1 size-3" /> Nhận giấy
+                                  </Button>
+                                )}
+
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => setSelectedAppId(app.id)}
+                                  className="h-7 bg-[#002b6b] text-[11px] font-semibold text-white hover:bg-[#1a428a] whitespace-nowrap"
+                                >
+                                  <Eye className="mr-1 size-3" />
+                                  {isReadOnly ? 'Xem hồ sơ' : 'Thẩm định'}
+                                </Button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* Configuration Card */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-            <h2 className="flex items-center gap-2 text-sm font-bold tracking-wider text-[#002b6b] uppercase">
-              <GraduationCap className="size-4" /> Chỉ tiêu & Điều kiện
-            </h2>
-            <div className="mt-4 space-y-3.5">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 text-xs">
-                <span className="text-slate-500">Chỉ tiêu xét tuyển:</span>
-                <span className="font-semibold text-slate-900">
-                  {cycle.quota ? `${cycle.quota} sinh viên` : 'Không giới hạn'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 text-xs">
-                <span className="text-slate-500">Điểm sàn tối thiểu:</span>
-                <span className="font-semibold text-slate-900">
-                  {cycle.minimumRequiredScore
-                    ? `${cycle.minimumRequiredScore} điểm`
-                    : 'Không áp dụng'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 text-xs">
-                <span className="text-slate-500">Đối tượng sinh viên (Thông tin):</span>
-                <span className="font-semibold text-slate-900">
-                  Sinh viên năm thứ {cycle.eligibleUniversityYear ?? 1}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-500">Cho phép nộp hồ sơ giấy:</span>
-                <span className="font-semibold text-slate-900">
-                  {cycle.allowPaperSubmission ? (
-                    <span className="font-bold text-emerald-700">✓ Có tiếp nhận tại Khoa</span>
-                  ) : (
-                    <span className="text-slate-500">✕ Chỉ nộp trực tuyến</span>
-                  )}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
+          {/* SIDE PANEL: ADMISSION CYCLE INFORMATION & STATUS CONTROLS */}
+          <aside className="space-y-5 lg:sticky lg:top-24">
+            {/* Cycle Header & Actions Card */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+              <div className="space-y-3.5">
+                {/* Top bar: Program code & Status badge */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b]">
+                    {program?.code ?? 'PROGRAM'}
+                  </span>
+                  <AdmissionCycleStatusBadge status={cycle.status} />
+                </div>
 
-        {/* Applications Section */}
-        <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                <Users className="size-5 text-[#002b6b]" />
-                Danh sách hồ sơ ứng tuyển ({applications.length})
-              </h2>
-              <p className="text-xs text-slate-500">
-                Các hồ sơ sinh viên nộp trực tuyến hoặc nộp bản giấy tại Khoa trong đợt này
-              </p>
-            </div>
+                {/* Title & Metadata tags */}
+                <div>
+                  <h1 className="font-[family-name:var(--font-hanken)] text-lg font-bold text-slate-900 leading-snug">
+                    {cycle.name}
+                  </h1>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                      Năm {cycle.academicYear}
+                    </span>
+                    <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-800">
+                      Đợt {cycle.roundNumber}
+                    </span>
+                  </div>
+                </div>
 
-            {cycle.allowPaperSubmission && hasUpdatePermission && (
-              <Button
-                type="button"
-                onClick={() => setIsPaperDialogOpen(true)}
-                className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
-              >
-                <UserPlus className="mr-1.5 size-4" /> Tiếp nhận hồ sơ giấy (Nhập hộ)
-              </Button>
-            )}
-          </div>
+                {cycle.description && (
+                  <p className="text-xs leading-relaxed text-slate-600">
+                    {cycle.description}
+                  </p>
+                )}
 
-          {/* Applications Table */}
-          {applicationsQuery.isLoading ? (
-            <div className="py-8 text-center text-xs text-slate-500">
-              Đang tải danh sách hồ sơ...
-            </div>
-          ) : applications.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
-              <FileText className="mx-auto size-8 text-slate-400" />
-              <p className="mt-2 text-sm font-semibold text-slate-700">
-                Chưa có hồ sơ nào trong đợt này
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Khi sinh viên nộp đơn trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách sẽ hiển
-                thị tại đây.
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-50 font-bold tracking-wider text-slate-600 uppercase">
-                  <tr>
-                    <th className="px-4 py-3">STT</th>
-                    <th className="px-4 py-3">Mã SV / Thí sinh</th>
-                    <th className="px-4 py-3">Hình thức nộp</th>
-                    <th className="px-4 py-3">Thời điểm nộp</th>
-                    <th className="px-4 py-3">Trạng thái bản giấy</th>
-                    <th className="px-4 py-3">Trạng thái hồ sơ</th>
-                    <th className="px-4 py-3 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {applications.map((app, idx) => (
-                    <tr key={app.id} className="transition-colors hover:bg-slate-50/80">
-                      <td className="px-4 py-3 font-semibold text-slate-500">{idx + 1}</td>
-                      <td className="px-4 py-3 font-mono font-bold text-slate-900">
-                        {app.studentId}
-                      </td>
-                      <td className="px-4 py-3">
-                        {app.submissionMethod === 'PAPER' ? (
-                          <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
-                            Hồ sơ giấy
-                          </span>
-                        ) : (
-                          <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
-                            Trực tuyến
-                          </span>
+                {/* Status Action Buttons */}
+                {hasAnyAction && (
+                  <div className="space-y-2 pt-3 border-t border-slate-100">
+                    {hasUpdatePermission && cycle.status === 'DRAFT' && (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setStatusTarget('OPEN')}
+                          className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
+                        >
+                          <Play className="mr-1.5 size-3.5" /> Mở nhận hồ sơ
+                        </Button>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setStatusTarget('SCHEDULED')}
+                            className="w-full text-xs h-8.5 font-medium justify-center"
+                          >
+                            <Calendar className="mr-1.5 size-3.5" /> Lên lịch
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setStatusTarget('CANCELLED')}
+                            className="w-full border-rose-200 text-rose-700 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                          >
+                            <XCircle className="mr-1.5 size-3.5" /> Hủy đợt
+                          </Button>
+                        </div>
+                        {canDeleteCycle && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setDeleteAdminReason('');
+                              setIsDeleteModalOpen(true);
+                            }}
+                            className="w-full text-rose-700 border-rose-200 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                          >
+                            <Trash2 className="mr-1.5 size-3.5" /> Xóa đợt
+                          </Button>
                         )}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {formatDateTime(app.submittedAt)}
-                      </td>
-                      <td className="px-4 py-3">
-                        {app.submissionMethod === 'PAPER' ? (
-                          app.paperReceivedAt ? (
-                            <span className="flex items-center gap-1 font-bold text-emerald-700">
-                              <CheckCircle2 className="size-3.5" /> Đã nhận (
-                              {formatDateTime(app.paperReceivedAt)})
-                            </span>
-                          ) : (
-                            <span className="font-bold text-amber-700">Chờ nộp bản giấy</span>
-                          )
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <ApplicationStatusBadge status={app.status} />
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {app.submissionMethod === 'PAPER' &&
-                          !app.paperReceivedAt &&
-                          hasUpdatePermission && (
+                      </>
+                    )}
+
+                    {hasUpdatePermission && cycle.status === 'SCHEDULED' && (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setStatusTarget('OPEN')}
+                          className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
+                        >
+                          <Play className="mr-1.5 size-3.5" /> Mở nhận ngay
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setStatusTarget('CANCELLED')}
+                          className="w-full border-rose-200 text-rose-700 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                        >
+                          <XCircle className="mr-1.5 size-3.5" /> Hủy đợt
+                        </Button>
+                      </>
+                    )}
+
+                    {hasUpdatePermission && cycle.status === 'OPEN' && (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setStatusTarget('CLOSED')}
+                          className="w-full bg-slate-900 text-white hover:bg-slate-800 text-xs h-8.5 font-semibold justify-center shadow-xs"
+                        >
+                          <CheckCircle2 className="mr-1.5 size-3.5" /> Đóng nhận hồ sơ
+                        </Button>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={openEditDialog}
+                            className="w-full text-xs h-8.5 font-medium justify-center"
+                          >
+                            <Edit className="mr-1.5 size-3.5" /> Gia hạn
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setStatusTarget('CANCELLED')}
+                            className="w-full border-rose-200 text-rose-700 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                          >
+                            <XCircle className="mr-1.5 size-3.5" /> Hủy đợt
+                          </Button>
+                        </div>
+                      </>
+                    )}
+
+                    {hasUpdatePermission && cycle.status === 'CLOSED' && (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setStatusTarget('UNDER_REVIEW')}
+                          className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
+                        >
+                          <FileCheck className="mr-1.5 size-3.5" /> Bắt đầu xét duyệt
+                        </Button>
+                        <div className={`grid ${canReopen && canDeleteCycle ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+                          {canReopen && (
                             <Button
                               type="button"
-                              size="sm"
                               variant="outline"
-                              onClick={() => setConfirmApp(app)}
-                              className="h-8 border-amber-300 bg-amber-50 text-xs text-amber-900 hover:bg-amber-100"
+                              size="sm"
+                              onClick={() => setStatusTarget('OPEN')}
+                              className="w-full text-xs h-8.5 font-medium justify-center"
                             >
-                              <CheckCircle2 className="mr-1 size-3.5" /> Xác nhận nhận giấy
+                              <RotateCcw className="mr-1.5 size-3.5" /> Mở lại nhận hồ sơ
                             </Button>
                           )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                          {canDeleteCycle && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setDeleteAdminReason('');
+                                setIsDeleteModalOpen(true);
+                              }}
+                              className="w-full text-rose-700 border-rose-200 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                            >
+                              <Trash2 className="mr-1.5 size-3.5" /> Xóa đợt
+                            </Button>
+                          )}
+                        </div>
+                      </>
+                    )}
 
-        {/* Paper application recording dialog */}
+                    {canFinalizeAndPublish && cycle.status === 'UNDER_REVIEW' && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          setCapacityError(null);
+                          setStatusTarget('RESULT_READY');
+                        }}
+                        className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
+                      >
+                        <CheckCircle2 className="mr-1.5 size-3.5" /> Chốt kết quả
+                      </Button>
+                    )}
+
+                    {canFinalizeAndPublish && cycle.status === 'RESULT_READY' && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          setCapacityError(null);
+                          setStatusTarget('PUBLISHED');
+                        }}
+                        className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
+                      >
+                        <CheckCircle2 className="mr-1.5 size-3.5" /> Công bố kết quả
+                      </Button>
+                    )}
+
+                    {canDeleteCycle && cycle.status === 'CANCELLED' && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setDeleteAdminReason('');
+                          setIsDeleteModalOpen(true);
+                        }}
+                        className="w-full text-rose-700 border-rose-200 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                      >
+                        <Trash2 className="mr-1.5 size-3.5" /> Xóa đợt
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Quick Stats Summary Card */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+              <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                Thống kê hồ sơ đợt này
+              </span>
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                  <span className="block text-[10px] font-bold text-slate-500 uppercase">
+                    Tổng số
+                  </span>
+                  <span className="mt-0.5 block font-mono text-xl font-bold text-[#002b6b]">
+                    {stats.total}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3">
+                  <span className="block text-[10px] font-bold text-blue-700 uppercase">
+                    Chờ duyệt
+                  </span>
+                  <span className="mt-0.5 block font-mono text-xl font-bold text-blue-700">
+                    {stats.pending}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+                  <span className="block text-[10px] font-bold text-emerald-700 uppercase">
+                    Đã duyệt đạt
+                  </span>
+                  <span className="mt-0.5 block font-mono text-xl font-bold text-emerald-700">
+                    {stats.approved}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+                  <span className="block text-[10px] font-bold text-amber-700 uppercase">
+                    Cần bổ sung
+                  </span>
+                  <span className="mt-0.5 block font-mono text-xl font-bold text-amber-700">
+                    {stats.supplement}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Timeline Card */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+              <h2 className="flex items-center gap-2 text-xs font-bold tracking-wider text-[#002b6b] uppercase">
+                <Clock className="size-4" /> Tiến độ thời gian
+              </h2>
+              <div className="mt-3.5 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2 text-xs">
+                  <span className="text-slate-500">Bắt đầu nhận hồ sơ:</span>
+                  <span className="font-semibold text-slate-900">
+                    {formatDateTime(cycle.applicationStartAt)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2 text-xs">
+                  <span className="text-slate-500">Kết thúc nhận hồ sơ:</span>
+                  <span className="font-semibold text-slate-900">
+                    {formatDateTime(cycle.applicationEndAt)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2 text-xs">
+                  <span className="text-slate-500">Bắt đầu xét duyệt:</span>
+                  <span className="font-semibold text-slate-900">
+                    {formatDateTime(cycle.reviewStartAt)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-500">Kết thúc xét duyệt:</span>
+                  <span className="font-semibold text-slate-900">
+                    {formatDateTime(cycle.reviewEndAt)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Parameters & Criteria Card */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+              <h2 className="flex items-center gap-2 text-xs font-bold tracking-wider text-[#002b6b] uppercase">
+                <GraduationCap className="size-4" /> Chỉ tiêu & Điều kiện
+              </h2>
+              <div className="mt-3.5 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2 text-xs">
+                  <span className="text-slate-500">Chỉ tiêu xét tuyển:</span>
+                  <span className="font-semibold text-slate-900">
+                    {cycle.quota ? `${cycle.quota} sinh viên` : 'Không giới hạn'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2 text-xs">
+                  <span className="text-slate-500">Điểm sàn tối thiểu:</span>
+                  <span className="font-semibold text-slate-900">
+                    {cycle.minimumRequiredScore
+                      ? `${cycle.minimumRequiredScore} điểm`
+                      : 'Không áp dụng'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2 text-xs">
+                  <span className="text-slate-500">Đối tượng sinh viên:</span>
+                  <span className="font-semibold text-slate-900">
+                    Sinh viên năm {cycle.eligibleUniversityYear ?? 1}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-500">Nộp hồ sơ giấy:</span>
+                  <span className="font-semibold text-slate-900">
+                    {cycle.allowPaperSubmission ? (
+                      <span className="font-bold text-emerald-700">✓ Có tiếp nhận tại Khoa</span>
+                    ) : (
+                      <span className="text-slate-500">✕ Chỉ nộp trực tuyến</span>
+                    )}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </aside>
+                </div>
+
+        {/* ========================================================================= */}
+        {/* FULL EVALUATION & SCORING WORKSPACE (MODAL / OVERLAY) */}
+        {/* ========================================================================= */}
+        {selectedAppId && (
+          <div className="animate-in fade-in fixed inset-0 z-50 flex flex-col bg-[#f8fafc] text-slate-900 duration-150 select-none">
+            {/* Top Workspace Header */}
+            <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-xs">
+              <div className="flex min-w-0 items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => setSelectedAppId(null)}
+                  className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
+                >
+                  <ArrowLeft className="size-4" /> Quay lại danh sách
+                </button>
+                <div className="h-6 w-px bg-slate-200" />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    {detail && (
+                      <span
+                        className={`rounded px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
+                          isReadOnly
+                            ? 'bg-slate-100 text-slate-700'
+                            : 'bg-[#edf3ff] text-[#002b6b]'
+                        }`}
+                      >
+                        {isReadOnly ? 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)' : 'THẨM ĐỊNH'}
+                      </span>
+                    )}
+                    <span className="truncate text-xs font-bold text-slate-800">
+                      {detail
+                        ? `${detail.studentName} · MSSV: ${detail.studentCode}`
+                        : isPendingDetail
+                          ? 'Đang tải hồ sơ...'
+                          : 'Lỗi tải hồ sơ'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Top Header Right Actions */}
+              <div className="flex items-center gap-3">
+                {detail && (
+                  <>
+                    <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5">
+                      <span className="text-xs font-medium text-slate-600">Điểm tổng kết:</span>
+                      <span className="font-mono text-sm font-bold text-[#002b6b]">
+                        {scoringDetails.totalScore.toFixed(2)}
+                      </span>
+                    </div>
+
+                    {!isReadOnly ? (
+                      <Button
+                        onClick={handleSaveEvaluation}
+                        disabled={updateAppStatusMutation.isPending}
+                        className="h-10 bg-[#002b6b] px-5 text-xs font-semibold text-white shadow-sm hover:bg-[#1a428a]"
+                      >
+                        <CheckCircle2 className="mr-1.5 size-4" />
+                        {updateAppStatusMutation.isPending
+                          ? 'Đang lưu...'
+                          : 'Lưu quyết định phê duyệt'}
+                      </Button>
+                    ) : (
+                      <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600">
+                        <Lock className="size-3.5" />
+                        {detail?.cycleStatus === 'RESULT_READY' ||
+                        detail?.cycleStatus === 'PUBLISHED'
+                          ? 'Đợt xét tuyển đã khóa'
+                          : 'Chỉ xem'}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedAppId(null)}
+                  className="ml-2 grid size-9 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                  title="Đóng giao diện"
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
+            </header>
+
+            {/* Workspace Body */}
+            {isPendingDetail ? (
+              <div className="flex flex-1 items-center justify-center">
+                <div className="flex flex-col items-center gap-3">
+                  <Clock className="size-10 animate-spin text-[#002b6b]" />
+                  <span className="text-sm font-semibold text-slate-600">
+                    Đang tải chi tiết hồ sơ và minh chứng sinh viên...
+                  </span>
+                </div>
+              </div>
+            ) : isErrorDetail || !detail ? (
+              <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+                <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-rose-200 bg-white p-8 shadow-xs">
+                  <div className="grid size-12 place-items-center rounded-full bg-rose-50 text-rose-600">
+                    <AlertCircle className="size-6" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-base font-bold text-slate-900">Không thể tải thông tin hồ sơ</h3>
+                    <p role="alert" className="text-sm text-slate-600">
+                      {getApiErrorMessage(detailError, {
+                        fallback: 'Không thể tải chi tiết hồ sơ xét tuyển.',
+                      })}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void refetchDetail()}
+                      className="h-9 text-xs cursor-pointer"
+                    >
+                      Thử lại
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setSelectedAppId(null)}
+                      className="h-9 text-xs cursor-pointer"
+                    >
+                      Đóng
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="grid flex-1 grid-cols-1 overflow-hidden xl:grid-cols-[minmax(0,1fr)_380px]">
+                {/* LEFT COLUMN: Criteria and Achievements Review */}
+                <div className="scrollbar-thin space-y-6 overflow-y-auto p-6">
+                  {/* Student & Cycle Quick Info Header */}
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <h2 className="text-lg font-bold text-slate-900">
+                            {detail?.studentName}
+                          </h2>
+                          <span className="font-mono text-xs font-semibold text-slate-500">
+                            ({detail?.studentCode})
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600">
+                          {detail?.programName} · Đợt xét tuyển:{' '}
+                          <span className="font-semibold text-slate-800">
+                            {detail?.cycleName}
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-bold ${
+                            statusClassNames[detail?.status] || 'bg-slate-100'
+                          }`}
+                        >
+                          {statusDisplayNames[detail?.status] || detail?.status}
+                        </span>
+                        {detail?.submissionMethod === 'PAPER' && (
+                          <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
+                            Hồ sơ giấy{' '}
+                            {detail.paperReceivedAt ? '(Đã nhận)' : '(Chờ nộp)'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Criteria Cards Section */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                        Danh sách tiêu chí & Minh chứng ({detail?.criteria?.length || 0})
+                      </h3>
+                      <span className="text-xs text-slate-500">
+                        Thẩm định minh chứng đính kèm và kiểm tra điểm số theo từng tiêu chí
+                      </span>
+                    </div>
+
+                    {detail?.criteria?.map((crit: any) => {
+                      const item = scoringDetails.items.find(
+                        (i: any) => i.criterion.code === crit.code,
+                      );
+                      const matchedAch = item?.matchedAch;
+                      const isCollapsed = collapsedCards[crit.code] ?? false;
+                      const currentStatus =
+                        (matchedAch &&
+                          localReviewStatuses[matchedAch.sourceAchievementId]) ||
+                        matchedAch?.reviewStatus ||
+                        'PENDING';
+                      const isSupplementRequested = currentStatus === 'NEEDS_SUPPLEMENT';
+                      const snap = matchedAch?.snapshot || {};
+
+                      return (
+                        <div
+                          key={crit.id || crit.code}
+                          className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden"
+                        >
+                          {/* Criterion Card Header */}
+                          <div
+                            onClick={() => toggleCardCollapse(crit.code)}
+                            className="flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50/80 transition-colors"
+                          >
+                            <div className="flex items-center gap-3">
+                              <span className="rounded-lg bg-[#e9efff] p-2 text-[#002b6b]">
+                                <FileCheck2 className="size-4" />
+                              </span>
+                              <div>
+                                <h4 className="text-sm font-bold text-slate-900">
+                                  {crit.name}
+                                </h4>
+                                <span className="text-[11px] font-semibold text-slate-500">
+                                  Mã: {crit.code} · Điểm tối đa: {crit.maxScore}đ
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-4">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-slate-500">Điểm:</span>
+                                <span className="font-mono text-sm font-bold text-[#002b6b]">
+                                  {item?.activeScore.toFixed(2)}đ
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                className="text-slate-400 hover:text-slate-600"
+                              >
+                                {isCollapsed ? (
+                                  <ChevronDown className="size-4" />
+                                ) : (
+                                  <ChevronUp className="size-4" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Criterion Body */}
+                          {!isCollapsed && (
+                            <div className="border-t border-slate-100 p-5 space-y-4">
+                              {/* Scoring Controls for this Criterion */}
+                              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs">
+                                <div className="flex items-center gap-2">
+                                  <Sparkles className="size-4 text-[#002b6b]" />
+                                  <span className="font-semibold text-slate-700">
+                                    Chế độ chấm điểm:
+                                  </span>
+                                  <label className="inline-flex items-center gap-1.5 cursor-pointer ml-2">
+                                    <input
+                                      type="radio"
+                                      name={`scoring-mode-${crit.code}`}
+                                      checked={autoScoring[crit.code] !== false}
+                                      onChange={() =>
+                                        setAutoScoring((prev) => ({
+                                          ...prev,
+                                          [crit.code]: true,
+                                        }))
+                                      }
+                                      disabled={isReadOnly}
+                                      className="text-[#002b6b]"
+                                    />
+                                    <span className="font-medium text-slate-800">
+                                      Tự động tính ({item?.autoScore.toFixed(2)}đ)
+                                    </span>
+                                  </label>
+                                  <label className="inline-flex items-center gap-1.5 cursor-pointer ml-3">
+                                    <input
+                                      type="radio"
+                                      name={`scoring-mode-${crit.code}`}
+                                      checked={autoScoring[crit.code] === false}
+                                      onChange={() =>
+                                        setAutoScoring((prev) => ({
+                                          ...prev,
+                                          [crit.code]: false,
+                                        }))
+                                      }
+                                      disabled={isReadOnly}
+                                      className="text-[#002b6b]"
+                                    />
+                                    <span className="font-medium text-slate-800">
+                                      Tùy chỉnh điểm
+                                    </span>
+                                  </label>
+                                </div>
+
+                                {autoScoring[crit.code] === false && (
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-slate-600">Nhập điểm:</span>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={crit.maxScore}
+                                      step={0.1}
+                                      value={manualScores[crit.code] ?? 0}
+                                      onChange={(e) =>
+                                        setManualScores((prev) => ({
+                                          ...prev,
+                                          [crit.code]: Number(e.target.value),
+                                        }))
+                                      }
+                                      disabled={isReadOnly}
+                                      className="h-8 w-20 rounded-md border border-slate-300 bg-white px-2 text-xs font-bold text-[#002b6b] focus:border-[#002b6b] focus:outline-none"
+                                    />
+                                    <span className="text-slate-500">/ {crit.maxScore}đ</span>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Student Submission Data for this Criterion */}
+                              {!matchedAch ? (
+                                <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400">
+                                  Sinh viên không nộp minh chứng cho tiêu chí này.
+                                </div>
+                              ) : (
+                                <div className="space-y-4">
+                                  {/* Snapshot Attributes */}
+                                  <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                                    <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                                      Thông tin minh chứng sinh viên khai báo
+                                    </span>
+                                    <div className="grid gap-3 sm:grid-cols-2 text-xs">
+                                      {snap.title && (
+                                        <div className="sm:col-span-2">
+                                          <span className="block text-[11px] font-medium text-slate-500">
+                                            Tiêu đề / Tên thành tích:
+                                          </span>
+                                          <span className="mt-0.5 block font-bold text-slate-900">
+                                            {snap.title}
+                                          </span>
+                                        </div>
+                                      )}
+                                      {snap.level && (
+                                        <div>
+                                          <span className="block text-[11px] font-medium text-slate-500">
+                                            Cấp độ / Xếp loại:
+                                          </span>
+                                          <span className="mt-0.5 block font-semibold text-slate-800">
+                                            {formatLevel(snap.level)}
+                                          </span>
+                                        </div>
+                                      )}
+                                      {snap.numericValue !== undefined &&
+                                        snap.numericValue !== null && (
+                                          <div>
+                                            <span className="block text-[11px] font-medium text-slate-500">
+                                              Giá trị số:
+                                            </span>
+                                            <span className="mt-0.5 block font-mono font-bold text-[#002b6b]">
+                                              {snap.numericValue}
+                                            </span>
+                                          </div>
+                                        )}
+                                      {snap.attributes &&
+                                        Object.entries(snap.attributes).map(
+                                          ([k, v]) => (
+                                            <div key={k}>
+                                              <span className="block text-[11px] font-medium text-slate-500">
+                                                {getFieldLabel(k, achievementTypes)}:
+                                              </span>
+                                              <span className="mt-0.5 block font-semibold text-slate-800">
+                                                {String(v)}
+                                              </span>
+                                            </div>
+                                          ),
+                                        )}
+                                    </div>
+                                  </div>
+
+                                  {/* Attached Files with Preview & Download */}
+                                  <div className="space-y-2">
+                                    <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                                      Tệp tài liệu minh chứng đính kèm
+                                    </span>
+                                    {!snap.files || snap.files.length === 0 ? (
+                                      <p className="text-xs text-slate-400 italic">
+                                        Không có tệp minh chứng đính kèm.
+                                      </p>
+                                    ) : (
+                                      <div className="grid gap-2 sm:grid-cols-2">
+                                        {snap.files.map((file: any) => {
+                                          const fileUrl = `/api/achievements/files/${file.fileId}`;
+                                          return (
+                                            <div
+                                              key={file.fileId}
+                                              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs hover:bg-slate-100 transition-colors"
+                                            >
+                                              <div className="flex min-w-0 items-center gap-2">
+                                                <FileText className="size-4 shrink-0 text-[#002b6b]" />
+                                                <span
+                                                  className="truncate font-medium text-slate-800"
+                                                  title={file.originalName}
+                                                >
+                                                  {file.originalName}
+                                                </span>
+                                              </div>
+                                              <div className="flex shrink-0 items-center gap-1">
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    setPreviewFile({
+                                                      fileId: file.fileId,
+                                                      originalName: file.originalName,
+                                                      url: fileUrl,
+                                                    })
+                                                  }
+                                                  className="grid size-7 place-items-center rounded-lg border border-slate-200 bg-white text-[#002b6b] hover:bg-[#edf3ff] transition-colors cursor-pointer"
+                                                  title="Xem trực tiếp tệp"
+                                                >
+                                                  <Eye className="size-3.5" />
+                                                </button>
+                                                <a
+                                                  href={fileUrl}
+                                                  download={file.originalName}
+                                                  className="grid size-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                                                  title="Tải về"
+                                                >
+                                                  <Download className="size-3.5" />
+                                                </a>
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* Appraisal Section */}
+                                  <div className="space-y-3 border-t border-slate-100 pt-3">
+                                    <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                                      Thẩm định minh chứng
+                                    </span>
+                                    {!isReadOnly ? (
+                                      <div className="flex flex-col gap-2">
+                                        <div className="flex items-center gap-3">
+                                          <select
+                                            value={currentStatus}
+                                            onChange={(e) => {
+                                              const newStatus = e.target.value;
+                                              setLocalReviewStatuses((prev) => ({
+                                                ...prev,
+                                                [matchedAch.sourceAchievementId]: newStatus,
+                                              }));
+                                              if (newStatus !== 'NEEDS_SUPPLEMENT') {
+                                                reviewAchievementMutation.mutate({
+                                                  achId: matchedAch.sourceAchievementId,
+                                                  appId: detail.id,
+                                                  comment:
+                                                    localComments[
+                                                      matchedAch.sourceAchievementId
+                                                    ],
+                                                  status: newStatus,
+                                                });
+                                              }
+                                            }}
+                                            className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold focus:border-[#002b6b] focus:outline-none"
+                                          >
+                                            <option value="PENDING">Chờ duyệt</option>
+                                            <option value="APPROVED">Duyệt đạt</option>
+                                            <option value="NEEDS_SUPPLEMENT">
+                                              Yêu cầu bổ sung
+                                            </option>
+                                            <option value="REJECTED">Không đạt</option>
+                                          </select>
+                                          <span className="text-xs text-slate-500">
+                                            {currentStatus === 'APPROVED' &&
+                                              'Minh chứng đã được xác nhận hợp lệ.'}
+                                          </span>
+                                        </div>
+
+                                        {isSupplementRequested && (
+                                          <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
+                                            <input
+                                              type="text"
+                                              placeholder="Ghi chú lý do / yêu cầu bổ sung cho sinh viên..."
+                                              value={
+                                                localComments[
+                                                  matchedAch.sourceAchievementId
+                                                ] ?? ''
+                                              }
+                                              onChange={(e) =>
+                                                setLocalComments((prev) => ({
+                                                  ...prev,
+                                                  [matchedAch.sourceAchievementId]:
+                                                    e.target.value,
+                                                }))
+                                              }
+                                              className="h-9 flex-1 rounded-lg border border-amber-300 bg-amber-50/40 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                                            />
+                                            <Button
+                                              type="button"
+                                              size="sm"
+                                              onClick={() =>
+                                                reviewAchievementMutation.mutate({
+                                                  achId: matchedAch.sourceAchievementId,
+                                                  appId: detail.id,
+                                                  comment:
+                                                    localComments[
+                                                      matchedAch.sourceAchievementId
+                                                    ],
+                                                  status: 'NEEDS_SUPPLEMENT',
+                                                })
+                                              }
+                                              disabled={
+                                                reviewAchievementMutation.isPending
+                                              }
+                                              className="h-9 bg-amber-600 px-3 text-xs font-semibold text-white hover:bg-amber-700"
+                                            >
+                                              Lưu ghi chú
+                                            </Button>
+                                          </div>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <div className="flex items-center gap-2 text-xs font-semibold">
+                                        <span className="text-slate-500">Kết quả:</span>
+                                        <span
+                                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                                            statusClassNames[matchedAch.reviewStatus] ||
+                                            'bg-slate-100'
+                                          }`}
+                                        >
+                                          {statusDisplayNames[matchedAch.reviewStatus] ||
+                                            matchedAch.reviewStatus}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* RIGHT COLUMN: Score Summary & Decision Panel */}
+                <div className="scrollbar-thin space-y-6 overflow-y-auto border-t border-slate-200 bg-slate-50/50 p-6 xl:border-t-0 xl:border-l">
+                  {/* Total Score Summary Card */}
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                    <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                      Tổng hợp điểm xét tuyển
+                    </span>
+
+                    <div className="mt-4 flex items-baseline justify-between">
+                      <span className="text-xs font-semibold text-slate-600">
+                        Điểm tổng kết:
+                      </span>
+                      <span className="font-mono text-3xl font-bold text-[#002b6b]">
+                        {scoringDetails.totalScore.toFixed(2)}
+                      </span>
+                    </div>
+
+                    {cycle.minimumRequiredScore && (
+                      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
+                        <div className="flex items-center justify-between font-semibold">
+                          <span className="text-slate-500">Điểm sàn yêu cầu:</span>
+                          <span className="text-slate-800">
+                            {cycle.minimumRequiredScore} điểm
+                          </span>
+                        </div>
+                        <div className="mt-1.5 flex items-center gap-1.5 font-bold">
+                          {scoringDetails.totalScore >=
+                          Number(cycle.minimumRequiredScore) ? (
+                            <span className="flex items-center gap-1 text-emerald-700">
+                              <CheckCircle2 className="size-3.5" /> Đạt điểm sàn yêu cầu
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-1 text-rose-700">
+                              <XCircle className="size-3.5" /> Dưới điểm sàn yêu cầu
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Breakdown table */}
+                    <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">
+                      <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                        Chi tiết theo tiêu chí
+                      </span>
+                      <div className="space-y-1.5 text-xs">
+                        {scoringDetails.items.map((item: any) => (
+                          <div
+                            key={item.criterion.code}
+                            className="flex items-center justify-between"
+                          >
+                            <span
+                              className="truncate text-slate-600 max-w-[200px]"
+                              title={item.criterion.name}
+                            >
+                              {item.criterion.name}
+                            </span>
+                            <span className="font-mono font-bold text-slate-900">
+                              {item.activeScore.toFixed(2)}đ
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Decision Panel */}
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                    <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                      Quyết định phê duyệt hồ sơ
+                    </span>
+
+                    {!isReadOnly ? (
+                      <div className="space-y-3">
+                        <label className="flex items-center gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="app-decision"
+                            value="APPROVED"
+                            checked={appStatus === 'APPROVED'}
+                            onChange={(e) => setAppStatus(e.target.value)}
+                            className="text-emerald-600 focus:ring-emerald-500"
+                          />
+                          <div>
+                            <span className="block text-xs font-bold text-emerald-800">
+                              Phê duyệt ĐẠT (APPROVED)
+                            </span>
+                            <span className="text-[11px] text-slate-500">
+                              Hồ sơ hợp lệ và đủ điều kiện xét tuyển KSTN.
+                            </span>
+                          </div>
+                        </label>
+
+                        <label className="flex items-center gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="app-decision"
+                            value="NEEDS_SUPPLEMENT"
+                            checked={appStatus === 'NEEDS_SUPPLEMENT'}
+                            onChange={(e) => setAppStatus(e.target.value)}
+                            className="text-amber-600 focus:ring-amber-500"
+                          />
+                          <div>
+                            <span className="block text-xs font-bold text-amber-800">
+                              Yêu cầu BỔ SUNG (NEEDS_SUPPLEMENT)
+                            </span>
+                            <span className="text-[11px] text-slate-500">
+                              Yêu cầu sinh viên tải lại hoặc bổ sung minh chứng.
+                            </span>
+                          </div>
+                        </label>
+
+                        <label className="flex items-center gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="app-decision"
+                            value="REJECTED"
+                            checked={appStatus === 'REJECTED'}
+                            onChange={(e) => setAppStatus(e.target.value)}
+                            className="text-rose-600 focus:ring-rose-500"
+                          />
+                          <div>
+                            <span className="block text-xs font-bold text-rose-800">
+                              KHÔNG ĐẠT (REJECTED)
+                            </span>
+                            <span className="text-[11px] text-slate-500">
+                              Hồ sơ không đáp ứng điều kiện hoặc tiêu chuẩn KSTN.
+                            </span>
+                          </div>
+                        </label>
+
+                        <Button
+                          type="button"
+                          onClick={handleSaveEvaluation}
+                          disabled={updateAppStatusMutation.isPending}
+                          className="w-full h-10 bg-[#002b6b] text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
+                        >
+                          <CheckCircle2 className="mr-1.5 size-4" />
+                          {updateAppStatusMutation.isPending
+                            ? 'Đang lưu...'
+                            : 'Lưu quyết định phê duyệt'}
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
+                        <div className="flex items-center gap-2 font-semibold text-slate-700">
+                          <Lock className="size-4 text-slate-500" />
+                          <span>Trạng thái phê duyệt hiện tại:</span>
+                        </div>
+                        <div className="mt-2">
+                          <span
+                            className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${
+                              statusClassNames[detail?.status] || 'bg-slate-100'
+                            }`}
+                          >
+                            {statusDisplayNames[detail?.status] || detail?.status}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* FILE PREVIEW LIGHTBOX MODAL */}
+        {/* ========================================================================= */}
+        {previewFile && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="animate-in fade-in fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+            onClick={() => setPreviewFile(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="animate-in zoom-in-95 flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl overflow-hidden"
+            >
+              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <FileText className="size-4 shrink-0 text-[#002b6b]" />
+                  <span className="truncate text-xs font-bold text-slate-800">
+                    {previewFile.originalName}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={previewFile.url}
+                    download={previewFile.originalName}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    <Download className="size-3.5" /> Tải về
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewFile(null)}
+                    className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-1 items-center justify-center overflow-auto bg-slate-100 p-4 min-h-[400px]">
+                {previewFile.originalName.toLowerCase().endsWith('.pdf') ? (
+                  <iframe
+                    src={previewFile.url}
+                    title={previewFile.originalName}
+                    className="h-[600px] w-full rounded-xl border border-slate-200 bg-white"
+                  />
+                ) : /\.(jpe?g|png|webp|gif|svg)$/i.test(previewFile.originalName) ? (
+                  <img
+                    src={previewFile.url}
+                    alt={previewFile.originalName}
+                    className="max-h-[70vh] rounded-xl object-contain shadow-xs"
+                  />
+                ) : (
+                  <div className="p-8 text-center">
+                    <FileText className="mx-auto size-12 text-slate-400" />
+                    <p className="mt-2 text-sm font-semibold text-slate-700">
+                      Định dạng tệp này không hỗ trợ xem trước trực tiếp.
+                    </p>
+                    <a
+                      href={previewFile.url}
+                      download={previewFile.originalName}
+                      className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#002b6b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a428a]"
+                    >
+                      <Download className="size-4" /> Tải về để xem
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* PAPER APPLICATION CREATION DIALOG (NHẬP HỘ HỒ SƠ GIẤY) */}
+        {/* ========================================================================= */}
         <PaperApplicationDialog
           cycleId={cycleId}
           cycleName={cycle.name}
@@ -605,7 +2197,9 @@ export function AdmissionCycleDetailView() {
           onClose={() => setIsPaperDialogOpen(false)}
         />
 
-        {/* Paper Receipt Confirmation Modal */}
+        {/* ========================================================================= */}
+        {/* PAPER RECEIPT CONFIRMATION MODAL */}
+        {/* ========================================================================= */}
         {confirmApp && (
           <div
             role="dialog"
@@ -622,8 +2216,10 @@ export function AdmissionCycleDetailView() {
               </h3>
               <p className="text-xs leading-relaxed text-slate-600">
                 Xác nhận thí sinh{' '}
-                <strong className="font-mono text-slate-900">{confirmApp.studentId}</strong> đã nộp
-                bản cứng đơn xin xét tuyển tại Văn phòng Khoa.
+                <strong className="font-mono text-slate-900">
+                  {confirmApp.studentId}
+                </strong>{' '}
+                đã nộp bản cứng đơn xin xét tuyển tại Văn phòng Khoa.
               </p>
 
               <div>
@@ -633,7 +2229,9 @@ export function AdmissionCycleDetailView() {
                 <div className="mt-1.5 flex items-center gap-2">
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50">
                     <UploadCloud className="size-3.5 text-[#002b6b]" />
-                    <span>{confirmScanFile ? confirmScanFile.name : 'Chọn tệp scan'}</span>
+                    <span>
+                      {confirmScanFile ? confirmScanFile.name : 'Chọn tệp scan'}
+                    </span>
                     <input
                       type="file"
                       accept=".pdf,.png,.jpg,.jpeg"
@@ -645,7 +2243,9 @@ export function AdmissionCycleDetailView() {
                     <LoaderCircle className="size-4 animate-spin text-[#002b6b]" />
                   )}
                   {confirmAttachmentId && (
-                    <span className="text-xs font-semibold text-emerald-700">✓ Đã tải</span>
+                    <span className="text-xs font-semibold text-emerald-700">
+                      ✓ Đã tải
+                    </span>
                   )}
                 </div>
               </div>
@@ -678,24 +2278,33 @@ export function AdmissionCycleDetailView() {
                   disabled={confirmPaperMutation.isPending || isUploadingScan}
                   className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
                 >
-                  {confirmPaperMutation.isPending ? 'Đang lưu...' : 'Xác nhận tiếp nhận'}
+                  {confirmPaperMutation.isPending
+                    ? 'Đang lưu...'
+                    : 'Xác nhận tiếp nhận'}
                 </Button>
               </div>
             </div>
           </div>
         )}
 
-        {/* Status transition confirmation modal */}
+        {/* ========================================================================= */}
+        {/* STATUS TRANSITION CONFIRMATION MODAL */}
+        {/* ========================================================================= */}
         <ConfirmationModal
           isOpen={Boolean(statusTarget)}
-          onClose={() => setStatusTarget(null)}
+          onClose={() => {
+            setStatusTarget(null);
+            setCapacityError(null);
+          }}
           onConfirm={() => {
             if (statusTarget) {
               statusMutation.mutate(statusTarget);
             }
           }}
           isLoading={statusMutation.isPending}
-          variant={statusTarget === 'CANCELLED' ? 'danger' : 'warning'}
+          variant={
+            statusTarget === 'CANCELLED' || capacityError ? 'danger' : 'warning'
+          }
           title={
             statusTarget === 'OPEN'
               ? 'Mở nhận hồ sơ xét tuyển?'
@@ -717,19 +2326,52 @@ export function AdmissionCycleDetailView() {
               : statusTarget === 'CLOSED'
                 ? 'Khi đóng đợt, sinh viên sẽ không thể nộp thêm hồ sơ hoặc chỉnh sửa hồ sơ nữa.'
                 : statusTarget === 'UNDER_REVIEW'
-                  ? 'Hồ sơ đã duyệt có thể được chốt kết quả trúng tuyển.'
+                  ? 'Bắt đầu xét duyệt hồ sơ và thẩm định điểm minh chứng.'
                   : statusTarget === 'RESULT_READY'
-                    ? 'Sau khi chốt, bạn có thể công bố kết quả chính thức.'
+                    ? 'Sau khi chốt, kết quả duyệt sẽ được khóa cố định. Bạn có thể công bố kết quả chính thức.'
                     : statusTarget === 'PUBLISHED'
-                      ? 'Sinh viên trúng tuyển sẽ được ghi nhận vào lớp KSTN còn chỗ.'
+                      ? 'Sinh viên trúng tuyển sẽ được ghi nhận và tự động xếp vào các lớp KSTN còn chỗ.'
                       : statusTarget === 'CANCELLED'
                         ? 'Đợt xét tuyển sẽ bị hủy bỏ và không thể mở lại.'
                         : 'Đợt xét tuyển sẽ chuyển sang trạng thái đã lên lịch.'
           }
           confirmText="Xác nhận thay đổi"
-        />
+        >
+          {capacityError && (
+            <div className="mt-3 space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
+              <div className="flex items-start gap-2 font-semibold">
+                <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600" />
+                <span>{capacityError.message}</span>
+              </div>
+              {cycle?.programId && (
+                <div className="pt-1">
+                  <Link
+                    href={`/dashboard/programs/${cycle.programId}`}
+                    className="inline-flex items-center gap-1.5 font-bold text-[#002b6b] hover:underline"
+                  >
+                    <span>Đi đến trang Chương trình để cấu hình lớp / sĩ số</span> &rarr;
+                  </Link>
+                </div>
+              )}
+            </div>
+          )}
 
-        {/* Delete cycle confirmation modal */}
+          {!capacityError &&
+            statusTarget === 'RESULT_READY' &&
+            unresolvedAppsCount > 0 && (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                <p>
+                  Hiện có <strong>{unresolvedAppsCount}</strong> hồ sơ chưa có quyết định
+                  Đạt hoặc Không đạt. Khi chốt kết quả, các hồ sơ này sẽ tự động chuyển thành{' '}
+                  <strong>Không đạt</strong>.
+                </p>
+              </div>
+            )}
+        </ConfirmationModal>
+
+        {/* ========================================================================= */}
+        {/* DELETE CYCLE CONFIRMATION MODAL */}
+        {/* ========================================================================= */}
         <ConfirmationModal
           isOpen={isDeleteModalOpen}
           onClose={() => {
@@ -741,7 +2383,9 @@ export function AdmissionCycleDetailView() {
               notification.error('Vui lòng nhập lý do xóa.');
               return;
             }
-            deleteMutation.mutate(isSystemAdmin ? deleteAdminReason.trim() : undefined);
+            deleteMutation.mutate(
+              isSystemAdmin ? deleteAdminReason.trim() : undefined,
+            );
           }}
           isLoading={deleteMutation.isPending}
           variant="danger"
@@ -777,14 +2421,16 @@ export function AdmissionCycleDetailView() {
                   value={deleteAdminReason}
                   onChange={(e) => setDeleteAdminReason(e.target.value)}
                   placeholder="Nhập lý do xóa đợt xét tuyển..."
-                  className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#002b6b] focus:outline-none focus:ring-1 focus:ring-[#002b6b]"
                 />
               </div>
             )}
           </div>
         </ConfirmationModal>
 
-        {/* Edit / Extension Modal */}
+        {/* ========================================================================= */}
+        {/* EDIT / EXTENSION MODAL */}
+        {/* ========================================================================= */}
         {isEditDialogOpen && (
           <div
             role="dialog"
@@ -817,7 +2463,9 @@ export function AdmissionCycleDetailView() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Chỉ tiêu (SV)</label>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Chỉ tiêu (SV)
+                </label>
                 <input
                   type="number"
                   min={1}

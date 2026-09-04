@@ -97,6 +97,7 @@ const staffNavigationGroups: NavigationGroup[] = [
     icon: FolderKanban,
     items: [
       { href: '/dashboard/applications', icon: FolderKanban, label: 'Hồ sơ xét tuyển' },
+      { href: '/dashboard/admission-cycles', icon: FolderKanban, label: 'Duyệt hồ sơ theo đợt' },
       {
         href: '/dashboard/reviewer-assignments',
         icon: UserCheck,

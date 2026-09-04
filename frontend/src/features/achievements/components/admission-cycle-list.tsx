@@ -2,7 +2,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { CalendarX2, Clock, Eye, FileText, GraduationCap } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
@@ -22,10 +23,19 @@ export function AdmissionCycleList({
   achievements,
   onApplicationChanged,
 }: AdmissionCycleListProps) {
+  const searchParams = useSearchParams();
+  const cycleIdParam = searchParams.get('cycleId');
+
   const cyclesQuery = useQuery(admissionCyclesQueryOptions());
   const applicationsQuery = useQuery(myApplicationsQueryOptions());
 
-  const [selectedCycleId, setSelectedCycleId] = useState<string | null>(null);
+  const [selectedCycleId, setSelectedCycleId] = useState<string | null>(cycleIdParam);
+
+  useEffect(() => {
+    if (cycleIdParam) {
+      setSelectedCycleId(cycleIdParam);
+    }
+  }, [cycleIdParam]);
 
   const cycles = cyclesQuery.data ?? [];
   const applications = applicationsQuery.data ?? [];
@@ -96,7 +106,8 @@ export function AdmissionCycleList({
         {cycles.map((cycle) => {
           const app = appByCycleId.get(cycle.id);
           const isExpired = now > new Date(cycle.applicationEndAt).getTime();
-          const isSubmitted = Boolean(app && app.status !== 'DRAFT');
+          const isNeedsSupplement = app?.status === 'NEEDS_SUPPLEMENT';
+          const isSubmitted = Boolean(app && app.status !== 'DRAFT' && !isNeedsSupplement);
           const hasDraft = Boolean(app && app.status === 'DRAFT');
           const mandatoryCount = cycle.criteria.filter((c) => c.isMandatory).length;
           const isSupplementary = cycle.roundNumber > 1;
@@ -137,31 +148,37 @@ export function AdmissionCycleList({
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                           isExpired
                             ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                            : isSubmitted
-                              ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                              : hasDraft
-                                ? 'border border-amber-200 bg-amber-50 text-amber-700'
-                                : 'border border-blue-200 bg-blue-50 text-blue-700'
+                            : isNeedsSupplement
+                              ? 'border border-orange-300 bg-orange-50 text-orange-700'
+                              : isSubmitted
+                                ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                                : hasDraft
+                                  ? 'border border-amber-200 bg-amber-50 text-amber-700'
+                                  : 'border border-blue-200 bg-blue-50 text-blue-700'
                         }`}
                       >
                         <span
                           className={`size-1.5 rounded-full ${
                             isExpired
                               ? 'bg-rose-500'
-                              : isSubmitted
-                                ? 'bg-emerald-500'
-                                : hasDraft
-                                  ? 'bg-amber-500'
-                                  : 'animate-pulse bg-blue-500'
+                              : isNeedsSupplement
+                                ? 'animate-pulse bg-orange-500'
+                                : isSubmitted
+                                  ? 'bg-emerald-500'
+                                  : hasDraft
+                                    ? 'bg-amber-500'
+                                    : 'animate-pulse bg-blue-500'
                           }`}
                         />
                         {isExpired
                           ? 'Đã hết hạn'
-                          : isSubmitted
-                            ? 'Đã nộp hồ sơ'
-                            : hasDraft
-                              ? 'Đang soạn nháp'
-                              : 'Đang nhận hồ sơ'}
+                          : isNeedsSupplement
+                            ? 'Cần bổ sung hồ sơ'
+                            : isSubmitted
+                              ? 'Đã nộp hồ sơ'
+                              : hasDraft
+                                ? 'Đang soạn nháp'
+                                : 'Đang nhận hồ sơ'}
                       </span>
                     </div>
 
@@ -210,11 +227,13 @@ export function AdmissionCycleList({
                     className="h-10 cursor-pointer border border-[#002b6b]/40 bg-white font-semibold text-[#002b6b] shadow-2xs transition-all group-hover:border-[#002b6b] group-hover:bg-[#002b6b] group-hover:text-white hover:border-[#002b6b] hover:bg-[#002b6b] hover:text-white"
                   >
                     <Eye className="mr-1.5 size-4" />
-                    {isSubmitted
-                      ? 'Xem hồ sơ đã nộp'
-                      : hasDraft
-                        ? 'Tiếp tục soạn hồ sơ'
-                        : 'Xem thông tin & Nộp hồ sơ'}
+                    {isNeedsSupplement
+                      ? 'Bổ sung hồ sơ ngay'
+                      : isSubmitted
+                        ? 'Xem hồ sơ đã nộp'
+                        : hasDraft
+                          ? 'Tiếp tục soạn hồ sơ'
+                          : 'Xem thông tin & Nộp hồ sơ'}
                   </Button>
                 </div>
               </div>

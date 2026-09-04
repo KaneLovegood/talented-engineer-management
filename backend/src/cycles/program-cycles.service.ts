@@ -338,14 +338,19 @@ export class ProgramCyclesService {
     if (status === 'OPEN') {
       await this.assertProgramHasAssignedStaff(cycle.programId);
     }
+    if (
+      (status === 'RESULT_READY' || status === 'PUBLISHED') &&
+      !user.roleCodes.includes('MAJOR_HEAD')
+    ) {
+      throw new ForbiddenException('Only the Major Head can finalize or publish cycle results.');
+    }
 
     const session = await this.connection.startSession();
     let updated: EvaluationCycleDocument | null = null;
     try {
       await session.withTransaction(async () => {
-        if (status === 'PUBLISHED') {
-          await this.publishCycleOutcomes(cycle, user, session);
-        }
+        if (status === 'RESULT_READY') await this.finalizeCycleOutcomes(cycle, session);
+        if (status === 'PUBLISHED') await this.publishCycleOutcomes(cycle, user, session);
         updated = await this.cycleModel.findByIdAndUpdate(
           cycleId,
           {
@@ -721,6 +726,28 @@ export class ProgramCyclesService {
       throw new ConflictException(
         'Chương trình chưa được phân công Chủ nhiệm ngành hoặc phụ trách KSTN.',
       );
+    }
+  }
+
+  private async finalizeCycleOutcomes(cycle: EvaluationCycleDocument, session: ClientSession) {
+    await this.applicationModel.updateMany(
+      {
+        evaluationCycleId: cycle._id,
+        status: { $in: ['SUBMITTED', 'RESUBMITTED', 'NEEDS_SUPPLEMENT'] },
+      },
+      { $set: { result: 'NOT_ADMITTED', status: 'REJECTED' } },
+      { session },
+    );
+    if (cycle.type === 'ADMISSION') {
+      const requiredSeats = await this.applicationModel
+        .countDocuments({
+          evaluationCycleId: cycle._id,
+          result: 'ADMITTED',
+          status: 'APPROVED',
+        })
+        .session(session)
+        .exec();
+      await this.enrollmentsService.assertAdmissionCapacity(cycle.programId, requiredSeats, session);
     }
   }
 

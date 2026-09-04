@@ -419,7 +419,8 @@ export function StudentApplicationStepper({
   }, [prefill, screen.initialized, applicationForm.fullName, applicationForm.studentCode]);
 
   const expired = cycle ? Date.now() > new Date(cycle.applicationEndAt).getTime() : false;
-  const submitted = Boolean(application && application.status !== 'DRAFT');
+  const isSupplementMode = application?.status === 'NEEDS_SUPPLEMENT';
+  const submitted = Boolean(application && application.status !== 'DRAFT' && !isSupplementMode);
   const readOnly = expired || submitted;
 
   const mandatoryStudentCriteria = useMemo(() => {
@@ -903,6 +904,19 @@ export function StudentApplicationStepper({
                 </div>
               )}
 
+              {isSupplementMode && !expired && (
+                <div
+                  role="alert"
+                  className="flex gap-2 rounded-lg border border-orange-300 bg-orange-50 p-3.5 text-sm text-orange-900"
+                >
+                  <AlertCircle aria-hidden="true" className="size-5 shrink-0 text-orange-600" />
+                  <div>
+                    <span className="font-semibold">Hồ sơ được yêu cầu bổ sung thông tin hoặc minh chứng:</span>{' '}
+                    Vui lòng cập nhật các trường thông tin hoặc bổ sung minh chứng cần thiết, sau đó bấm <strong>Nộp lại hồ sơ bổ sung</strong> ở bước 3.
+                  </div>
+                </div>
+              )}
+
               {message && (
                 <div
                   role={message.error ? 'alert' : 'status'}
@@ -1280,7 +1294,7 @@ export function StudentApplicationStepper({
                       ) : (
                         <Send className="mr-1.5 size-4" />
                       )}
-                      Nộp hồ sơ xét tuyển
+                      {isSupplementMode ? 'Nộp lại hồ sơ bổ sung' : 'Nộp hồ sơ xét tuyển'}
                     </Button>
                   ) : null}
                 </div>

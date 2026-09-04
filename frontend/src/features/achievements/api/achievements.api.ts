@@ -291,12 +291,14 @@ export async function reviewApplicationAchievement(
   ).data;
 }
 
+export type ApplicationReviewDecision = 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT' | 'PENDING';
+
 export async function updateReviewerApplicationStatus(
   id: string,
-  status: string,
+  status: ApplicationReviewDecision,
   result?: string,
   score?: number,
-  scoreBreakdown?: any[],
+  scoreBreakdown?: Array<Record<string, unknown>>,
 ): Promise<any> {
   return (
     await apiClient.put<any>(`/reviewer/applications/${id}/status`, {

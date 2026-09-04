@@ -4,12 +4,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
+  BookOpenCheck,
   Building2,
   CalendarDays,
+  CheckCircle2,
+  Clock,
   Edit,
   ExternalLink,
   GraduationCap,
   Info,
+  LoaderCircle,
   Plus,
   Trash2,
   UserCheck,
@@ -20,14 +24,17 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import React, { useMemo, useState } from 'react';
 
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { admissionCycleErrorMessage } from '@/features/admission-cycles/api/admission-cycles.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   createProgramClass,
   deleteProgramClass,
   updateProgramClass,
+  updateProgramClassCapacity,
 } from '@/features/programs/api/programs.api';
 import {
   programClassesQueryOptions,
@@ -37,6 +44,7 @@ import {
 import type {
   CreateProgramClassInput,
   ProgramClass,
+  ProgramSummary,
   UpdateProgramClassInput,
 } from '@/features/programs/types/programs.types';
 import { coordinatorsQueryOptions } from '@/features/users/hooks/users.queries';
@@ -72,12 +80,8 @@ export function ProgramDetailView() {
 
   // Capabilities
   const canManageClasses = useMemo(() => {
-    if (!user || !program) {
-      return false;
-    }
-    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
-      return true;
-    }
+    if (!user || !program) return false;
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) return true;
     if (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes?.includes(program.majorCode)) {
       return true;
     }
@@ -90,10 +94,52 @@ export function ProgramDetailView() {
     return false;
   }, [user, program]);
 
+  const canUpdateCapacity = useMemo(() => {
+    if (!user || !program) return false;
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) return true;
+    if (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes?.includes(program.majorCode)) {
+      return true;
+    }
+    return false;
+  }, [user, program]);
+
+  const [isCapacityModalOpen, setIsCapacityModalOpen] = useState(false);
+  const [capacityInput, setCapacityInput] = useState('');
+
+  const updateCapacityMutation = useMutation({
+    mutationFn: (studentsPerClass: number) =>
+      updateProgramClassCapacity(programId, studentsPerClass),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      notification.success('Đã cập nhật sĩ số tối đa mỗi lớp thành công.');
+      setIsCapacityModalOpen(false);
+    },
+    onError: (error) => {
+      notification.error(admissionCycleErrorMessage(error));
+    },
+  });
+
+  const capacityStats = useMemo(() => {
+    const studentsPerClass = program?.studentsPerClass ?? null;
+    const totalEnrolled = classes.reduce((sum, c) => sum + (c.memberCount || 0), 0);
+    const totalCapacity = studentsPerClass !== null ? classes.length * studentsPerClass : null;
+    const availableSeats =
+      totalCapacity !== null ? Math.max(0, totalCapacity - totalEnrolled) : null;
+    return {
+      availableSeats,
+      studentsPerClass,
+      totalCapacity,
+      totalEnrolled,
+    };
+  }, [program, classes]);
+
   const createClassMutation = useMutation({
     mutationFn: (input: CreateProgramClassInput) => createProgramClass(programId, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
       notification.success('Đã tạo lớp KSTN mới thành công.');
       setIsCreateClassOpen(false);
       setClassCode('');
@@ -126,6 +172,7 @@ export function ProgramDetailView() {
       deleteProgramClass(programId, input.classId, input.reason),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
       notification.success('Đã xóa lớp.');
       setClassToDelete(null);
     },
@@ -211,8 +258,8 @@ export function ProgramDetailView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Breadcrumb Navigation */}
         <div>
           <Link
@@ -226,7 +273,7 @@ export function ProgramDetailView() {
         {/* Program Header Card */}
         <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-7">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0 flex-1 space-y-3">
+            <div className="space-y-3 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2.5 py-0.5 font-mono text-xs font-bold text-[#002b6b]">
                   {program.code}
@@ -287,7 +334,7 @@ export function ProgramDetailView() {
               </div>
 
               {program.description && (
-                <p className="mt-2 max-w-3xl text-xs leading-relaxed text-slate-600">
+                <p className="mt-2 text-xs leading-relaxed text-slate-600 max-w-3xl">
                   {program.description}
                 </p>
               )}
@@ -297,24 +344,22 @@ export function ProgramDetailView() {
 
         {/* Student Notice if no class assigned */}
         {isStudent && classes.length === 0 && (
-          <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-5 text-xs text-amber-900">
-            <Info className="mt-0.5 size-5 shrink-0 text-amber-700" />
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 text-xs text-amber-900 flex items-start gap-3">
+            <Info className="size-5 shrink-0 mt-0.5 text-amber-700" />
             <div>
-              <p className="text-sm font-bold">Thông báo xếp lớp:</p>
+              <p className="font-bold text-sm">Thông báo xếp lớp:</p>
               <p className="mt-1">
-                Bạn đã trúng tuyển vào chương trình Kỹ sư tài năng nhưng hiện tại chưa được xếp vào
-                lớp học chính thức. Vui lòng theo dõi thông báo từ Khoa hoặc liên hệ Cán bộ phụ
-                trách để được phân lớp.
+                Bạn đã trúng tuyển vào chương trình Kỹ sư tài năng nhưng hiện tại chưa được xếp vào lớp học chính thức. Vui lòng theo dõi thông báo từ Khoa hoặc liên hệ Cán bộ phụ trách để được phân lớp.
               </p>
             </div>
           </div>
         )}
 
         {/* Classes Section */}
-        <div className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs space-y-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <Users className="size-5 text-[#002b6b]" />
                 Danh sách các lớp KSTN ({classes.length})
               </h2>
@@ -323,20 +368,86 @@ export function ProgramDetailView() {
               </p>
             </div>
 
-            {canManageClasses && (
-              <Button
-                type="button"
-                onClick={() => {
-                  setClassCode('');
-                  setClassName('');
-                  setAdminReason('');
-                  setIsCreateClassOpen(true);
-                }}
-                className="h-10 shrink-0 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {canUpdateCapacity && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setCapacityInput(
+                      program?.studentsPerClass ? String(program.studentsPerClass) : '',
+                    );
+                    setIsCapacityModalOpen(true);
+                  }}
+                  className="h-10 border-slate-300 text-slate-700 hover:bg-slate-50"
+                >
+                  <Edit className="mr-1.5 size-4" /> Cấu hình sĩ số tối đa
+                </Button>
+              )}
+
+              {canManageClasses && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setClassCode('');
+                    setClassName('');
+                    setAdminReason('');
+                    setIsCreateClassOpen(true);
+                  }}
+                  className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
+                >
+                  <Plus className="mr-1.5 size-4" /> Tạo lớp mới
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Capacity Summary Stats Strip */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+              <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                Sĩ số tối đa / lớp
+              </span>
+              <span className="mt-0.5 block text-base font-bold text-slate-900">
+                {capacityStats.studentsPerClass !== null
+                  ? `${capacityStats.studentsPerClass} SV/lớp`
+                  : 'Chưa cấu hình'}
+              </span>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+              <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                Tổng sức chứa ({classes.length} lớp)
+              </span>
+              <span className="mt-0.5 block text-base font-bold text-slate-900">
+                {capacityStats.totalCapacity !== null
+                  ? `${capacityStats.totalCapacity} chỗ`
+                  : 'Chưa xác định'}
+              </span>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+              <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                Đã xếp lớp
+              </span>
+              <span className="mt-0.5 block text-base font-bold text-[#002b6b]">
+                {capacityStats.totalEnrolled} sinh viên
+              </span>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+              <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                Chỗ còn trống
+              </span>
+              <span
+                className={`mt-0.5 block text-base font-bold ${
+                  capacityStats.availableSeats !== null && capacityStats.availableSeats > 0
+                    ? 'text-emerald-700'
+                    : 'text-slate-500'
+                }`}
               >
-                <Plus className="mr-1.5 size-4" /> Tạo lớp mới
-              </Button>
-            )}
+                {capacityStats.availableSeats !== null
+                  ? `${capacityStats.availableSeats} chỗ`
+                  : 'Chưa xác định'}
+              </span>
+            </div>
           </div>
 
           {/* Classes Grid */}
@@ -345,9 +456,7 @@ export function ProgramDetailView() {
           ) : classes.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
               <Users className="mx-auto size-8 text-slate-400" />
-              <p className="mt-2 text-sm font-semibold text-slate-700">
-                Chưa có lớp nào trong chương trình
-              </p>
+              <p className="mt-2 text-sm font-semibold text-slate-700">Chưa có lớp nào trong chương trình</p>
               <p className="mt-1 text-xs text-slate-500">
                 {canManageClasses
                   ? 'Nhấn "Tạo lớp mới" để khởi tạo các lớp học dành cho sinh viên trúng tuyển.'
@@ -383,32 +492,31 @@ export function ProgramDetailView() {
                         {cls.code}
                       </span>
                       {isStudent && (
-                        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                        <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                           Lớp của bạn
                         </span>
                       )}
                     </div>
 
                     <div>
-                      <h3 className="line-clamp-2 text-base font-bold text-slate-900">
-                        {cls.name}
-                      </h3>
+                      <h3 className="text-base font-bold text-slate-900 line-clamp-2">{cls.name}</h3>
                       <p className="mt-1 text-xs text-slate-500">
                         Chương trình: <strong className="text-slate-800">{program.name}</strong>
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+                    <div className="rounded-xl bg-slate-50 p-3 text-xs flex items-center justify-between text-slate-600">
                       <span className="flex items-center gap-1.5 text-slate-500">
                         <Users className="size-4 text-[#002b6b]" /> Sĩ số hiện tại:
                       </span>
-                      <span className="text-sm font-bold text-slate-900">
-                        {cls.memberCount} sinh viên
+                      <span className="font-bold text-sm text-slate-900">
+                        {cls.memberCount}
+                        {program.studentsPerClass ? ` / ${program.studentsPerClass}` : ''} sinh viên
                       </span>
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                     {canManageClasses ? (
                       <div className="flex items-center gap-1">
                         <Button
@@ -427,7 +535,7 @@ export function ProgramDetailView() {
                             variant="ghost"
                             size="sm"
                             onClick={() => setClassToDelete(cls)}
-                            className="h-8 px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                            className="h-8 px-2 text-rose-600 hover:text-rose-700 hover:bg-rose-50"
                             title="Xóa lớp (khi không còn sinh viên)"
                           >
                             <Trash2 className="size-3.5" />
@@ -442,7 +550,7 @@ export function ProgramDetailView() {
                       <Button
                         type="button"
                         variant="outline"
-                        className="border-[#002b6b]/30 text-xs font-semibold text-[#002b6b] transition-colors hover:bg-[#002b6b] hover:text-white"
+                        className="text-xs font-semibold text-[#002b6b] border-[#002b6b]/30 hover:bg-[#002b6b] hover:text-white transition-colors"
                       >
                         <ExternalLink className="mr-1.5 size-3.5" /> Danh sách sinh viên
                       </Button>
@@ -459,12 +567,12 @@ export function ProgramDetailView() {
           <div
             role="dialog"
             aria-modal="true"
-            className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs animate-in fade-in"
             onClick={() => setIsCreateClassOpen(false)}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="animate-in zoom-in-95 w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+              className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 animate-in zoom-in-95"
             >
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <h3 className="text-base font-bold text-slate-900">Tạo lớp KSTN mới</h3>
@@ -490,9 +598,7 @@ export function ProgramDetailView() {
                     placeholder="VD: KSTN-K19-SE01"
                     className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm focus:border-[#002b6b] focus:outline-none"
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Mã lớp là duy nhất trong chương trình.
-                  </p>
+                  <p className="mt-1 text-[11px] text-slate-500">Mã lớp là duy nhất trong chương trình.</p>
                 </div>
 
                 <div>
@@ -552,12 +658,12 @@ export function ProgramDetailView() {
           <div
             role="dialog"
             aria-modal="true"
-            className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs animate-in fade-in"
             onClick={() => setClassToEdit(null)}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="animate-in zoom-in-95 w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+              className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 animate-in zoom-in-95"
             >
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <h3 className="text-base font-bold text-slate-900">Sửa thông tin lớp KSTN</h3>
@@ -657,7 +763,43 @@ export function ProgramDetailView() {
           }
           confirmText="Xác nhận xóa lớp"
         />
+
+        {/* Update Capacity Modal */}
+        <ConfirmationModal
+          isOpen={isCapacityModalOpen}
+          onClose={() => setIsCapacityModalOpen(false)}
+          onConfirm={() => {
+            const num = parseInt(capacityInput, 10);
+            if (isNaN(num) || num <= 0) {
+              notification.error('Vui lòng nhập sĩ số tối đa hợp lệ (> 0).');
+              return;
+            }
+            updateCapacityMutation.mutate(num);
+          }}
+          isLoading={updateCapacityMutation.isPending}
+          title="Cấu hình sĩ số tối đa mỗi lớp"
+          description="Quy định số lượng sinh viên tối đa được phân bổ vào mỗi lớp KSTN thuộc chương trình này."
+          confirmText="Lưu cấu hình"
+        >
+          <div className="space-y-3 pt-3">
+            <label className="block text-xs font-semibold text-slate-700">
+              Sĩ số tối đa mỗi lớp:
+              <input
+                type="number"
+                min="1"
+                value={capacityInput}
+                onChange={(e) => setCapacityInput(e.target.value)}
+                placeholder="VD: 30"
+                className="mt-1.5 h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold outline-none focus:border-[#002b6b]"
+              />
+            </label>
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              * Lưu ý: Sĩ số tối đa không thể nhỏ hơn số sinh viên hiện có trong bất kỳ lớp nào của chương trình.
+            </p>
+          </div>
+        </ConfirmationModal>
       </div>
     </main>
   );
 }
+
