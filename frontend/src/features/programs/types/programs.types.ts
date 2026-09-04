@@ -78,6 +78,7 @@ export interface ProgramSummary {
   name: string;
   scoringRuleSetCount: number;
   status: ProgramStatus;
+  studentsPerClass?: number | null;
   totalKstnYears: number | null;
 }
 

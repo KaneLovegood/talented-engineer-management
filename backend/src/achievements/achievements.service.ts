@@ -22,6 +22,7 @@ import { type ClientSession, Connection, Model, Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
+import type { ApplicationReviewDecision } from './dto/update-application-decision.dto';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { ApplicationFormDto } from '../cycles/dto/application-form.dto';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
@@ -624,10 +625,13 @@ export class AchievementsService implements OnModuleInit {
 
   async getMyApplication(user: AuthUser, cycleId: string): Promise<StudentApplicationResponse> {
     this.assertStudent(user);
-    const cycle = await this.loadCycleForStudent(user, cycleId);
+    const cycle = await this.loadCycleForStudent(user, cycleId, { allowSupplement: true });
     const application = await this.applicationModel
       .findOne({ evaluationCycleId: cycle._id, studentId: user.id })
       .exec();
+    if (cycle.status === 'UNDER_REVIEW' && application?.status !== 'NEEDS_SUPPLEMENT') {
+      throw new ForbiddenException('Đợt xét tuyển không mở để chỉnh sửa hồ sơ.');
+    }
     if (!application) {
       return {
         id: null,
@@ -651,6 +655,7 @@ export class AchievementsService implements OnModuleInit {
   ): Promise<StudentApplicationResponse> {
     this.assertStudent(user);
     const cycle = await this.loadCycleForStudent(user, cycleId, {
+      allowSupplement: true,
       checkUniqueActiveProgramApplication: true,
     });
     const { profile, selections } = await this.validateSelections(user.id, cycle, dto);
@@ -661,7 +666,10 @@ export class AchievementsService implements OnModuleInit {
         studentId: user.id,
       })
       .exec();
-    if (existing && existing.status !== 'DRAFT') {
+    if (
+      (cycle.status === 'UNDER_REVIEW' && existing?.status !== 'NEEDS_SUPPLEMENT') ||
+      (existing && existing.status !== 'DRAFT' && existing.status !== 'NEEDS_SUPPLEMENT')
+    ) {
       throw new ConflictException('Hồ sơ đã nộp không thể chỉnh sửa.');
     }
     const submissionMethod = dto.submissionMethod ?? existing?.submissionMethod ?? 'ONLINE';
@@ -710,6 +718,7 @@ export class AchievementsService implements OnModuleInit {
   async submitApplication(user: AuthUser, cycleId: string): Promise<StudentApplicationResponse> {
     this.assertStudent(user);
     const cycle = await this.loadCycleForStudent(user, cycleId, {
+      allowSupplement: true,
       checkUniqueActiveProgramApplication: true,
     });
     const profile = await this.getCycleCriteria(cycle);
@@ -721,10 +730,10 @@ export class AchievementsService implements OnModuleInit {
       .findOne({
         evaluationCycleId: cycle._id,
         studentId: user.id,
-        status: 'DRAFT',
+        status: { $in: ['DRAFT', 'NEEDS_SUPPLEMENT'] },
       })
       .exec();
-    if (!application) {
+    if (!application || (cycle.status === 'UNDER_REVIEW' && application.status !== 'NEEDS_SUPPLEMENT')) {
       throw new BadRequestException('Vui lòng lưu hồ sơ nháp trước khi nộp.');
     }
     const formErrors = validateSync(
@@ -790,13 +799,13 @@ export class AchievementsService implements OnModuleInit {
           }
         }
         const result = await this.applicationModel.findOneAndUpdate(
-          { _id: application._id, status: 'DRAFT' },
+          { _id: application._id, status: application.status },
           {
             $set: {
               paperReceivedAt:
                 application.submissionMethod === 'PAPER' ? null : application.paperReceivedAt,
               scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
-              status: 'SUBMITTED',
+              status: application.status === 'NEEDS_SUPPLEMENT' ? 'RESUBMITTED' : 'SUBMITTED',
               studentProfileSnapshot: application.applicationForm,
               submittedAt: new Date(),
             },
@@ -1753,13 +1762,13 @@ export class AchievementsService implements OnModuleInit {
   async loadCycleForStudent(
     user: AuthUser,
     cycleId: string,
-    options?: { checkUniqueActiveProgramApplication?: boolean },
+    options?: { allowSupplement?: boolean; checkUniqueActiveProgramApplication?: boolean },
   ): Promise<EvaluationCycleDocument> {
     const cycle = await this.evaluationCycleModel.findById(cycleId).exec();
     if (!cycle) {
       throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
     }
-    this.assertCycleAcceptsApplications(cycle);
+    this.assertCycleAcceptsApplications(cycle, options?.allowSupplement);
     const program = await this.programModel.findById(cycle.programId).lean().exec();
     if (
       !program ||
@@ -1810,12 +1819,12 @@ export class AchievementsService implements OnModuleInit {
     return criteria;
   }
 
-  private assertCycleAcceptsApplications(cycle: EvaluationCycleDocument): void {
+  private assertCycleAcceptsApplications(cycle: EvaluationCycleDocument, allowSupplement = false): void {
     const now = Date.now();
     if (
-      cycle.status !== 'OPEN' ||
-      now < cycle.applicationStartAt.getTime() ||
-      now > cycle.applicationEndAt.getTime()
+      (cycle.status !== 'OPEN' && !(allowSupplement && cycle.status === 'UNDER_REVIEW')) ||
+      (cycle.status === 'OPEN' &&
+        (now < cycle.applicationStartAt.getTime() || now > cycle.applicationEndAt.getTime()))
     ) {
       throw new ForbiddenException('Đợt xét tuyển đã kết thúc thời gian đăng ký');
     }
@@ -2478,6 +2487,7 @@ export class AchievementsService implements OnModuleInit {
         studentCode: student?.institutionalCode ?? 'N/A',
         cycleId: app.evaluationCycleId,
         cycleName: cycle?.name ?? 'Đợt xét tuyển KSTN',
+        cycleStatus: cycle?.status ?? null,
         academicYear: cycle?.academicYear ?? null,
         programId: program?._id ?? cycle?.programId ?? null,
         programName: program?.name ?? 'Chương trình KSTN',
@@ -2567,6 +2577,7 @@ export class AchievementsService implements OnModuleInit {
       studentCode: student?.institutionalCode ?? 'N/A',
       evaluationCycleId: app.evaluationCycleId,
       cycleName: cycle?.name ?? 'Đợt xét tuyển KSTN',
+      cycleStatus: cycle?.status ?? null,
       status: app.status,
       totalScore: Number(app.totalScore.toString()),
       scoreBreakdown: app.scoreBreakdown ?? [],
@@ -2630,6 +2641,9 @@ export class AchievementsService implements OnModuleInit {
       if (!cycle || !user.programIds?.includes(cycle.programId)) {
         throw new ForbiddenException('Bạn không có quyền đánh giá hồ sơ này.');
       }
+      if (cycle.status === 'RESULT_READY' || cycle.status === 'PUBLISHED') {
+        throw new ConflictException({ code: 'CYCLE_RESULTS_LOCKED' });
+      }
     }
 
     const ach = await this.applicationAchievementModel
@@ -2668,7 +2682,12 @@ export class AchievementsService implements OnModuleInit {
   async updateApplicationStatus(
     user: AuthUser,
     id: string,
-    dto: { status: string; result?: string; score?: number; scoreBreakdown?: any[] },
+    dto: {
+      status: ApplicationReviewDecision;
+      result?: string;
+      score?: number;
+      scoreBreakdown?: Array<Record<string, unknown>>;
+    },
   ): Promise<any> {
     const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
     const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
@@ -2683,15 +2702,15 @@ export class AchievementsService implements OnModuleInit {
       throw new NotFoundException('Không tìm thấy hồ sơ.');
     }
 
-    if (!isSystemAdmin) {
-      const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
-      if (!cycle || !user.programIds?.includes(cycle.programId)) {
-        throw new ForbiddenException('Bạn không có quyền cập nhật hồ sơ này.');
-      }
+    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+    if (!cycle || (!isSystemAdmin && !user.programIds?.includes(cycle.programId))) {
+      throw new ForbiddenException('Bạn không có quyền cập nhật hồ sơ này.');
+    }
+    if (cycle.status === 'RESULT_READY' || cycle.status === 'PUBLISHED') {
+      throw new ConflictException({ code: 'CYCLE_RESULTS_LOCKED' });
     }
 
     if (dto.status === 'APPROVED') {
-      const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
       if (cycle?.scoringRuleSetVersionId) {
         const mandatoryCriteria = await this.criterionModel
           .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId, isMandatory: true })
@@ -2731,10 +2750,16 @@ export class AchievementsService implements OnModuleInit {
       }
     }
 
-    app.status = dto.status as any;
-    if (dto.result !== undefined) {
-      app.result = dto.result;
-    }
+    app.status = dto.status;
+    app.result =
+      dto.result ??
+      (dto.status === 'APPROVED'
+        ? 'ADMITTED'
+        : dto.status === 'REJECTED'
+          ? 'NOT_ADMITTED'
+          : dto.status === 'NEEDS_SUPPLEMENT'
+            ? 'NEEDS_SUPPLEMENT'
+            : 'PENDING');
     if (dto.score !== undefined) {
       app.totalScore = Types.Decimal128.fromString(String(dto.score));
     }

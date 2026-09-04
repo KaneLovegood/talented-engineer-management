@@ -6,6 +6,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateProgramDto } from './dto/create-program.dto';
 import { UpdateProgramStatusDto } from './dto/update-program-status.dto';
+import { UpdateClassCapacityDto } from './dto/update-class-capacity.dto';
 import { ProgramsService } from './programs.service';
 
 @ApiTags('Programs & Cohorts')
@@ -50,5 +51,15 @@ export class ProgramsController {
     @Body('adminReason') adminReason?: string,
   ) {
     return this.programsService.deleteProgram(id, user, adminReason);
+  }
+
+  @Patch(':id/class-capacity')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
+  updateClassCapacity(
+    @Param('id') id: string,
+    @Body() dto: UpdateClassCapacityDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.programsService.updateClassCapacity(id, dto.studentsPerClass, user);
   }
 }

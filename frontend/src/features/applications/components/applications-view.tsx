@@ -27,6 +27,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
+  type ApplicationReviewDecision,
   getAchievementTypes,
   getAdmissionCycles,
   getMyApplications,
@@ -217,7 +218,11 @@ function ApplicationsContent() {
   // Check if this application is already evaluated / completed
   const isEvaluated = detail?.status === 'APPROVED' || detail?.status === 'REJECTED';
   const [isAdjusting, setIsAdjusting] = useState(false);
-  const isReadOnly = (isEvaluated && !isAdjusting) || !canApprove;
+  const isCycleLocked =
+    detail?.cycleStatus === 'RESULT_READY' ||
+    detail?.cycleStatus === 'PUBLISHED' ||
+    (detail?.cycleStatus ? detail.cycleStatus !== 'UNDER_REVIEW' : false);
+  const isReadOnly = isCycleLocked || (isEvaluated && !isAdjusting) || !canApprove;
 
   useEffect(() => {
     setIsAdjusting(false);
@@ -389,7 +394,14 @@ function ApplicationsContent() {
       status: string;
       score?: number;
       scoreBreakdown?: any[];
-    }) => updateReviewerApplicationStatus(appId, status, undefined, score, scoreBreakdown),
+    }) =>
+      updateReviewerApplicationStatus(
+        appId,
+        status as ApplicationReviewDecision,
+        undefined,
+        score,
+        scoreBreakdown,
+      ),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ['reviewer', 'application-detail', selectedAppId],
