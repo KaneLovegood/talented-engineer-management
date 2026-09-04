@@ -77,7 +77,7 @@ export function validateEnvironment(environment: Environment): Record<string, un
     JWT_REFRESH_TTL_SECONDS: positiveInteger(environment.JWT_REFRESH_TTL_SECONDS, 7 * 24 * 60 * 60),
     REDIS_URL: environment.REDIS_URL?.trim() || undefined,
     SMTP_URL: environment.SMTP_URL?.trim() || undefined,
-    SMTP_FROM: environment.SMTP_FROM?.trim() || 'KSTN IUH <no-reply@student.iuh.edu.vn>',
+    SMTP_FROM: environment.SMTP_FROM?.trim() || 'KSTN IUH <kstn.fit@iuh.edu.vn>',
     ACHIEVEMENT_UPLOAD_DIR: environment.ACHIEVEMENT_UPLOAD_DIR?.trim() || undefined,
     STORAGE_PROVIDER: environment.STORAGE_PROVIDER?.trim() || 'local',
     MINIO_ENDPOINT: environment.MINIO_ENDPOINT?.trim() || 'http://127.0.0.1:9000',
