@@ -67,6 +67,7 @@ export function validateEnvironment(environment: Environment): Record<string, un
     NODE_ENV: nodeEnvironment,
     PORT: positiveInteger(environment.PORT, 3000),
     FRONTEND_URL: environment.FRONTEND_URL?.trim() || 'http://localhost:4000',
+    COOKIE_SECURE: environment.COOKIE_SECURE?.trim(),
     TRUST_PROXY: trustProxy(environment.TRUST_PROXY, nodeEnvironment),
     JWT_ACCESS_SECRET: jwtSecret(environment, 'JWT_ACCESS_SECRET'),
     JWT_REFRESH_SECRET: jwtSecret(environment, 'JWT_REFRESH_SECRET'),

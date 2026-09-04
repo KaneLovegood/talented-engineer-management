@@ -47,6 +47,7 @@ import type {
   AdmissionCycleStatus,
   CycleApplicationSummary,
 } from '@/features/admission-cycles/types/admission-cycle.types';
+import { ApplicationStatusBadge } from '@/features/applications/components/application-status-badge';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 import { notification } from '@/lib/notification';
@@ -281,7 +282,7 @@ export function AdmissionCycleDetailView() {
 
             {/* Action Buttons based on Status */}
             {(hasUpdatePermission || canDeleteCycle) && (
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {hasUpdatePermission && cycle.status === 'DRAFT' && (
                   <>
                     <Button
@@ -353,11 +354,7 @@ export function AdmissionCycleDetailView() {
                 )}
 
                 {hasUpdatePermission && cycle.status === 'CLOSED' && canReopen && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setStatusTarget('OPEN')}
-                  >
+                  <Button type="button" variant="outline" onClick={() => setStatusTarget('OPEN')}>
                     <RotateCcw className="mr-1.5 size-4" /> Mở lại nhận hồ sơ
                   </Button>
                 )}
@@ -400,7 +397,7 @@ export function AdmissionCycleDetailView() {
                       setDeleteAdminReason('');
                       setIsDeleteModalOpen(true);
                     }}
-                    className="text-rose-700 border-rose-200 hover:bg-rose-50"
+                    className="border-rose-200 text-rose-700 hover:bg-rose-50"
                   >
                     <Trash2 className="mr-1.5 size-4" /> Xóa đợt
                   </Button>
@@ -575,9 +572,7 @@ export function AdmissionCycleDetailView() {
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 font-bold text-slate-700">
-                          {app.status}
-                        </span>
+                        <ApplicationStatusBadge status={app.status} />
                       </td>
                       <td className="px-4 py-3 text-right">
                         {app.submissionMethod === 'PAPER' &&
@@ -713,23 +708,23 @@ export function AdmissionCycleDetailView() {
                     : statusTarget === 'PUBLISHED'
                       ? 'Công bố kết quả xét tuyển?'
                       : statusTarget === 'SCHEDULED'
-                  ? 'Lên lịch mở đợt xét tuyển?'
-                  : 'Hủy đợt xét tuyển này?'
+                        ? 'Lên lịch mở đợt xét tuyển?'
+                        : 'Hủy đợt xét tuyển này?'
           }
           description={
             statusTarget === 'OPEN'
               ? 'Khi mở đợt, sinh viên đủ điều kiện sẽ có thể đăng ký và nộp hồ sơ xét tuyển.'
               : statusTarget === 'CLOSED'
                 ? 'Khi đóng đợt, sinh viên sẽ không thể nộp thêm hồ sơ hoặc chỉnh sửa hồ sơ nữa.'
-              : statusTarget === 'UNDER_REVIEW'
-                ? 'Hồ sơ đã duyệt có thể được chốt kết quả trúng tuyển.'
-                : statusTarget === 'RESULT_READY'
-                  ? 'Sau khi chốt, bạn có thể công bố kết quả chính thức.'
-                  : statusTarget === 'PUBLISHED'
-                    ? 'Sinh viên trúng tuyển sẽ được ghi nhận vào lớp KSTN còn chỗ.'
-                    : statusTarget === 'CANCELLED'
-                  ? 'Đợt xét tuyển sẽ bị hủy bỏ và không thể mở lại.'
-                  : 'Đợt xét tuyển sẽ chuyển sang trạng thái đã lên lịch.'
+                : statusTarget === 'UNDER_REVIEW'
+                  ? 'Hồ sơ đã duyệt có thể được chốt kết quả trúng tuyển.'
+                  : statusTarget === 'RESULT_READY'
+                    ? 'Sau khi chốt, bạn có thể công bố kết quả chính thức.'
+                    : statusTarget === 'PUBLISHED'
+                      ? 'Sinh viên trúng tuyển sẽ được ghi nhận vào lớp KSTN còn chỗ.'
+                      : statusTarget === 'CANCELLED'
+                        ? 'Đợt xét tuyển sẽ bị hủy bỏ và không thể mở lại.'
+                        : 'Đợt xét tuyển sẽ chuyển sang trạng thái đã lên lịch.'
           }
           confirmText="Xác nhận thay đổi"
         />
@@ -762,7 +757,8 @@ export function AdmissionCycleDetailView() {
                   : 'Đợt xét tuyển này hiện chưa có hồ sơ nào.'}
               </p>
               <p className="mt-1 leading-relaxed text-amber-800">
-                Thành tích gốc và minh chứng của sinh viên vẫn được bảo lưu an toàn trong hệ thống, nhưng sinh viên sẽ phải nộp lại hồ sơ mới nếu tham gia xét tuyển đợt khác.
+                Thành tích gốc và minh chứng của sinh viên vẫn được bảo lưu an toàn trong hệ thống,
+                nhưng sinh viên sẽ phải nộp lại hồ sơ mới nếu tham gia xét tuyển đợt khác.
               </p>
             </div>
 
@@ -772,7 +768,8 @@ export function AdmissionCycleDetailView() {
                   htmlFor="delete-cycle-admin-reason"
                   className="block text-xs font-semibold text-slate-700"
                 >
-                  Lý do xóa (bắt buộc đối với Quản trị hệ thống) <span className="text-rose-600">*</span>
+                  Lý do xóa (bắt buộc đối với Quản trị hệ thống){' '}
+                  <span className="text-rose-600">*</span>
                 </label>
                 <textarea
                   id="delete-cycle-admin-reason"
@@ -780,7 +777,7 @@ export function AdmissionCycleDetailView() {
                   value={deleteAdminReason}
                   onChange={(e) => setDeleteAdminReason(e.target.value)}
                   placeholder="Nhập lý do xóa đợt xét tuyển..."
-                  className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#002b6b] focus:outline-none focus:ring-1 focus:ring-[#002b6b]"
+                  className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
                 />
               </div>
             )}

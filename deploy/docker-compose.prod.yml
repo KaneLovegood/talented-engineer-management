@@ -6,16 +6,13 @@ services:
     image: mongo:8
     container_name: kstn-mongodb
     restart: always
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-root}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASS}
     volumes:
       - kstn_mongo_data:/data/db
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    command: [ "mongod", "--replSet", "rs0", "--bind_ip_all" ]
     networks:
       - kstn-network
-    # ports:
-    #   - "127.0.0.1:27017:27017" # Mở nếu cần inspect từ máy chủ
+    ports:
+      - "100.117.244.101:27017:27017"
 
   # ==========================================
   # 2. CACHING: REDIS
@@ -24,12 +21,13 @@ services:
     image: redis:7-alpine
     container_name: kstn-redis
     restart: always
-    command: ["redis-server", "--appendonly", "yes"]
+    command: [ "redis-server", "--appendonly", "yes" ]
     volumes:
       - kstn_redis_data:/data
     networks:
       - kstn-network
-
+    ports:
+      - "100.117.244.101:6379:6379"
   # ==========================================
   # 3. BACKEND: NESTJS API
   # ==========================================
@@ -38,7 +36,7 @@ services:
     container_name: kstn-backend
     restart: always
     depends_on:
-      # - mongodb # Bật lại nếu dùng MongoDB local container thay vì Atlas
+      - mongodb
       - redis
     environment:
       - NODE_ENV=production

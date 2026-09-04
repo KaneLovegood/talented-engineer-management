@@ -283,9 +283,6 @@ export function StandardAchievementWorkspace({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-                Mã loại: {selectedType.code}
-              </span>
               <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
                 Biểu mẫu thuộc tính động
               </span>
@@ -471,9 +468,6 @@ export function StandardAchievementWorkspace({
                             Bắt buộc
                           </span>
                         )}
-                        <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
-                          key: {field.key}
-                        </span>
                         <span className="rounded-sm bg-[#edf3ff] px-2 py-0.5 text-[10px] font-semibold text-[#002b6b]">
                           {field.type}
                         </span>
