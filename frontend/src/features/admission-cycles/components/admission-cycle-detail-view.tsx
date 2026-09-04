@@ -810,6 +810,13 @@ export function AdmissionCycleDetailView() {
 
   const isExpired = Date.now() > new Date(cycle.applicationEndAt).getTime();
   const canReopen = cycle.status === 'CLOSED' && !isExpired;
+  const hasAnyAction =
+    (hasUpdatePermission &&
+      ['DRAFT', 'SCHEDULED', 'OPEN', 'CLOSED'].includes(cycle.status)) ||
+    (canFinalizeAndPublish &&
+      ['UNDER_REVIEW', 'RESULT_READY'].includes(cycle.status)) ||
+    (canDeleteCycle &&
+      ['DRAFT', 'CLOSED', 'CANCELLED'].includes(cycle.status));
 
   function openEditDialog() {
     setEditApplicationEndAt(
@@ -1064,23 +1071,29 @@ export function AdmissionCycleDetailView() {
           <aside className="space-y-5 lg:sticky lg:top-24">
             {/* Cycle Header & Actions Card */}
             <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2.5 py-0.5 font-mono text-xs font-bold text-[#002b6b]">
+              <div className="space-y-3.5">
+                {/* Top bar: Program code & Status badge */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b]">
                     {program?.code ?? 'PROGRAM'}
-                  </span>
-                  <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                    Năm {cycle.academicYear}
-                  </span>
-                  <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-800">
-                    Đợt {cycle.roundNumber}
                   </span>
                   <AdmissionCycleStatusBadge status={cycle.status} />
                 </div>
 
-                <h1 className="font-[family-name:var(--font-hanken)] text-xl font-bold text-slate-900 sm:text-2xl">
-                  {cycle.name}
-                </h1>
+                {/* Title & Metadata tags */}
+                <div>
+                  <h1 className="font-[family-name:var(--font-hanken)] text-lg font-bold text-slate-900 leading-snug">
+                    {cycle.name}
+                  </h1>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                      Năm {cycle.academicYear}
+                    </span>
+                    <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-800">
+                      Đợt {cycle.roundNumber}
+                    </span>
+                  </div>
+                </div>
 
                 {cycle.description && (
                   <p className="text-xs leading-relaxed text-slate-600">
@@ -1089,36 +1102,52 @@ export function AdmissionCycleDetailView() {
                 )}
 
                 {/* Status Action Buttons */}
-                {(hasUpdatePermission || canDeleteCycle) && (
-                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                {hasAnyAction && (
+                  <div className="space-y-2 pt-3 border-t border-slate-100">
                     {hasUpdatePermission && cycle.status === 'DRAFT' && (
                       <>
                         <Button
                           type="button"
                           size="sm"
                           onClick={() => setStatusTarget('OPEN')}
-                          className="bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8"
+                          className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
                         >
-                          <Play className="mr-1 size-3.5" /> Mở nhận hồ sơ
+                          <Play className="mr-1.5 size-3.5" /> Mở nhận hồ sơ
                         </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setStatusTarget('SCHEDULED')}
-                          className="text-xs h-8"
-                        >
-                          <Calendar className="mr-1 size-3.5" /> Lên lịch
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setStatusTarget('CANCELLED')}
-                          className="border-rose-200 text-rose-700 hover:bg-rose-50 text-xs h-8"
-                        >
-                          <XCircle className="mr-1 size-3.5" /> Hủy đợt
-                        </Button>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setStatusTarget('SCHEDULED')}
+                            className="w-full text-xs h-8.5 font-medium justify-center"
+                          >
+                            <Calendar className="mr-1.5 size-3.5" /> Lên lịch
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setStatusTarget('CANCELLED')}
+                            className="w-full border-rose-200 text-rose-700 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                          >
+                            <XCircle className="mr-1.5 size-3.5" /> Hủy đợt
+                          </Button>
+                        </div>
+                        {canDeleteCycle && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setDeleteAdminReason('');
+                              setIsDeleteModalOpen(true);
+                            }}
+                            className="w-full text-rose-700 border-rose-200 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                          >
+                            <Trash2 className="mr-1.5 size-3.5" /> Xóa đợt
+                          </Button>
+                        )}
                       </>
                     )}
 
@@ -1128,18 +1157,18 @@ export function AdmissionCycleDetailView() {
                           type="button"
                           size="sm"
                           onClick={() => setStatusTarget('OPEN')}
-                          className="bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8"
+                          className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
                         >
-                          <Play className="mr-1 size-3.5" /> Mở nhận ngay
+                          <Play className="mr-1.5 size-3.5" /> Mở nhận ngay
                         </Button>
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
                           onClick={() => setStatusTarget('CANCELLED')}
-                          className="border-rose-200 text-rose-700 hover:bg-rose-50 text-xs h-8"
+                          className="w-full border-rose-200 text-rose-700 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
                         >
-                          <XCircle className="mr-1 size-3.5" /> Hủy đợt
+                          <XCircle className="mr-1.5 size-3.5" /> Hủy đợt
                         </Button>
                       </>
                     )}
@@ -1148,54 +1177,73 @@ export function AdmissionCycleDetailView() {
                       <>
                         <Button
                           type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={openEditDialog}
-                          className="text-xs h-8"
-                        >
-                          <Edit className="mr-1 size-3.5" /> Gia hạn
-                        </Button>
-                        <Button
-                          type="button"
                           size="sm"
                           onClick={() => setStatusTarget('CLOSED')}
-                          className="bg-slate-800 text-white hover:bg-slate-900 text-xs h-8"
+                          className="w-full bg-slate-900 text-white hover:bg-slate-800 text-xs h-8.5 font-semibold justify-center shadow-xs"
                         >
-                          <CheckCircle2 className="mr-1 size-3.5" /> Đóng nhận hồ sơ
+                          <CheckCircle2 className="mr-1.5 size-3.5" /> Đóng nhận hồ sơ
                         </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setStatusTarget('CANCELLED')}
-                          className="border-rose-200 text-rose-700 hover:bg-rose-50 text-xs h-8"
-                        >
-                          <XCircle className="mr-1 size-3.5" /> Hủy đợt
-                        </Button>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={openEditDialog}
+                            className="w-full text-xs h-8.5 font-medium justify-center"
+                          >
+                            <Edit className="mr-1.5 size-3.5" /> Gia hạn
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setStatusTarget('CANCELLED')}
+                            className="w-full border-rose-200 text-rose-700 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                          >
+                            <XCircle className="mr-1.5 size-3.5" /> Hủy đợt
+                          </Button>
+                        </div>
                       </>
                     )}
 
-                    {hasUpdatePermission && cycle.status === 'CLOSED' && canReopen && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setStatusTarget('OPEN')}
-                        className="text-xs h-8"
-                      >
-                        <RotateCcw className="mr-1 size-3.5" /> Mở lại nhận hồ sơ
-                      </Button>
-                    )}
-
                     {hasUpdatePermission && cycle.status === 'CLOSED' && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => setStatusTarget('UNDER_REVIEW')}
-                        className="bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8"
-                      >
-                        <FileCheck className="mr-1 size-3.5" /> Bắt đầu xét duyệt
-                      </Button>
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setStatusTarget('UNDER_REVIEW')}
+                          className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
+                        >
+                          <FileCheck className="mr-1.5 size-3.5" /> Bắt đầu xét duyệt
+                        </Button>
+                        <div className={`grid ${canReopen && canDeleteCycle ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+                          {canReopen && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setStatusTarget('OPEN')}
+                              className="w-full text-xs h-8.5 font-medium justify-center"
+                            >
+                              <RotateCcw className="mr-1.5 size-3.5" /> Mở lại nhận hồ sơ
+                            </Button>
+                          )}
+                          {canDeleteCycle && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setDeleteAdminReason('');
+                                setIsDeleteModalOpen(true);
+                              }}
+                              className="w-full text-rose-700 border-rose-200 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                            >
+                              <Trash2 className="mr-1.5 size-3.5" /> Xóa đợt
+                            </Button>
+                          )}
+                        </div>
+                      </>
                     )}
 
                     {canFinalizeAndPublish && cycle.status === 'UNDER_REVIEW' && (
@@ -1206,9 +1254,9 @@ export function AdmissionCycleDetailView() {
                           setCapacityError(null);
                           setStatusTarget('RESULT_READY');
                         }}
-                        className="bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8"
+                        className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
                       >
-                        <CheckCircle2 className="mr-1 size-3.5" /> Chốt kết quả
+                        <CheckCircle2 className="mr-1.5 size-3.5" /> Chốt kết quả
                       </Button>
                     )}
 
@@ -1220,27 +1268,26 @@ export function AdmissionCycleDetailView() {
                           setCapacityError(null);
                           setStatusTarget('PUBLISHED');
                         }}
-                        className="bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8"
+                        className="w-full bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs h-8.5 font-semibold justify-center shadow-xs"
                       >
-                        <CheckCircle2 className="mr-1 size-3.5" /> Công bố kết quả
+                        <CheckCircle2 className="mr-1.5 size-3.5" /> Công bố kết quả
                       </Button>
                     )}
 
-                    {canDeleteCycle &&
-                      ['DRAFT', 'CLOSED', 'CANCELLED'].includes(cycle.status) && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setDeleteAdminReason('');
-                            setIsDeleteModalOpen(true);
-                          }}
-                          className="text-rose-700 border-rose-200 hover:bg-rose-50 text-xs h-8"
-                        >
-                          <Trash2 className="mr-1 size-3.5" /> Xóa đợt
-                        </Button>
-                      )}
+                    {canDeleteCycle && cycle.status === 'CANCELLED' && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setDeleteAdminReason('');
+                          setIsDeleteModalOpen(true);
+                        }}
+                        className="w-full text-rose-700 border-rose-200 hover:bg-rose-50 text-xs h-8.5 font-medium justify-center"
+                      >
+                        <Trash2 className="mr-1.5 size-3.5" /> Xóa đợt
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>
