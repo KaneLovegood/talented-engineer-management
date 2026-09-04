@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertCircle,
   ArrowLeft,
   Award,
   Calculator,
@@ -42,6 +43,7 @@ import {
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getPrograms } from '@/features/programs/api/programs.api';
+import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
 const statusDisplayNames: Record<string, string> = {
@@ -137,7 +139,6 @@ function ApplicationsContent() {
   const queryClient = useQueryClient();
   const { user } = useRbac();
   const canApprove =
-    user?.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
     user?.roleCodes.includes('MAJOR_HEAD') ||
     user?.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
 
@@ -216,7 +217,13 @@ function ApplicationsContent() {
   }, [apps, searchQuery]);
 
   // Load detail of selected application
-  const { data: detail = null, isPending: isPendingDetail } = useQuery({
+  const {
+    data: detail = null,
+    isPending: isPendingDetail,
+    isError: isErrorDetail,
+    error: detailError,
+    refetch: refetchDetail,
+  } = useQuery({
     queryKey: ['reviewer', 'application-detail', selectedAppId],
     queryFn: () => getReviewerApplicationDetails(selectedAppId!),
     enabled: Boolean(selectedAppId),
@@ -743,7 +750,7 @@ function ApplicationsContent() {
                                     : 'border-[#002b6b]/30 text-[#002b6b] hover:bg-[#002b6b] hover:text-white'
                                 }`}
                               >
-                                {appEvaluated ? (
+                                {appEvaluated || !canApprove ? (
                                   <>
                                     <Eye className="mr-1.5 size-3.5" /> Xem hồ sơ
                                   </>
@@ -782,15 +789,21 @@ function ApplicationsContent() {
               <div className="h-6 w-px bg-slate-200" />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span
-                    className={`rounded px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                      isReadOnly ? 'bg-slate-100 text-slate-700' : 'bg-[#edf3ff] text-[#002b6b]'
-                    }`}
-                  >
-                    {isReadOnly ? 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)' : 'DUYỆT HỒ SƠ'}
-                  </span>
+                  {detail && (
+                    <span
+                      className={`rounded px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
+                        isReadOnly ? 'bg-slate-100 text-slate-700' : 'bg-[#edf3ff] text-[#002b6b]'
+                      }`}
+                    >
+                      {isReadOnly ? 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)' : 'DUYỆT HỒ SƠ'}
+                    </span>
+                  )}
                   <span className="truncate text-xs font-bold text-slate-800">
-                    {detail?.studentName} · MSSV: {detail?.studentCode}
+                    {detail
+                      ? `${detail.studentName} · MSSV: ${detail.studentCode}`
+                      : isPendingDetail
+                        ? 'Đang tải hồ sơ...'
+                        : 'Lỗi tải hồ sơ'}
                   </span>
                 </div>
               </div>
@@ -798,29 +811,33 @@ function ApplicationsContent() {
 
             {/* Header Right Action Area */}
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5">
-                <span className="text-xs font-medium text-slate-600">Điểm tổng kết:</span>
-                <span className="font-mono text-sm font-bold text-[#002b6b]">
-                  {scoringDetails.totalScore.toFixed(2)}
-                </span>
-              </div>
+              {detail && (
+                <>
+                  <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5">
+                    <span className="text-xs font-medium text-slate-600">Điểm tổng kết:</span>
+                    <span className="font-mono text-sm font-bold text-[#002b6b]">
+                      {scoringDetails.totalScore.toFixed(2)}
+                    </span>
+                  </div>
 
-              {!isReadOnly ? (
-                <Button
-                  onClick={handleSaveEvaluation}
-                  disabled={updateAppStatusMutation.isPending}
-                  className="h-10 bg-[#002b6b] px-5 text-xs font-semibold text-white shadow-sm hover:bg-[#1a428a]"
-                >
-                  <CheckCircle2 className="mr-1.5 size-4" />
-                  {updateAppStatusMutation.isPending ? 'Đang lưu...' : 'Lưu quyết định phê duyệt'}
-                </Button>
-              ) : (
-                <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600">
-                  <Lock className="size-3.5" />
-                  {detail?.cycleStatus === 'RESULT_READY' || detail?.cycleStatus === 'PUBLISHED'
-                    ? 'Đợt xét tuyển đã khóa'
-                    : 'Chỉ xem'}
-                </div>
+                  {!isReadOnly ? (
+                    <Button
+                      onClick={handleSaveEvaluation}
+                      disabled={updateAppStatusMutation.isPending}
+                      className="h-10 bg-[#002b6b] px-5 text-xs font-semibold text-white shadow-sm hover:bg-[#1a428a]"
+                    >
+                      <CheckCircle2 className="mr-1.5 size-4" />
+                      {updateAppStatusMutation.isPending ? 'Đang lưu...' : 'Lưu quyết định phê duyệt'}
+                    </Button>
+                  ) : (
+                    <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600">
+                      <Lock className="size-3.5" />
+                      {detail?.cycleStatus === 'RESULT_READY' || detail?.cycleStatus === 'PUBLISHED'
+                        ? 'Đợt xét tuyển đã khóa'
+                        : 'Chỉ xem'}
+                    </div>
+                  )}
+                </>
               )}
 
               <button
@@ -842,6 +859,40 @@ function ApplicationsContent() {
                 <span className="text-sm font-semibold text-slate-600">
                   Đang tải hồ sơ và minh chứng sinh viên...
                 </span>
+              </div>
+            </div>
+          ) : isErrorDetail || !detail ? (
+            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+              <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-rose-200 bg-white p-8 shadow-xs">
+                <div className="grid size-12 place-items-center rounded-full bg-rose-50 text-rose-600">
+                  <AlertCircle className="size-6" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-base font-bold text-slate-900">Không thể tải thông tin hồ sơ</h3>
+                  <p role="alert" className="text-sm text-slate-600">
+                    {getApiErrorMessage(detailError, {
+                      fallback: 'Không thể tải chi tiết hồ sơ xét tuyển.',
+                    })}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void refetchDetail()}
+                    className="h-9 text-xs cursor-pointer"
+                  >
+                    Thử lại
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setSelectedAppId(null)}
+                    className="h-9 text-xs cursor-pointer"
+                  >
+                    Đóng
+                  </Button>
+                </div>
               </div>
             </div>
           ) : (

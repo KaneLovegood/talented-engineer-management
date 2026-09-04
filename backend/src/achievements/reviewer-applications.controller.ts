@@ -16,6 +16,7 @@ export class ReviewerApplicationsController {
   constructor(private readonly achievementsService: AchievementsService) {}
 
   @Get()
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
   @RequirePermission('APPLICATION_READ')
   list(
     @CurrentUser() user: AuthUser,
@@ -31,6 +32,7 @@ export class ReviewerApplicationsController {
   }
 
   @Get(':id')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
   @RequirePermission('APPLICATION_READ')
   getById(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<any> {
     return this.achievementsService.getApplicationDetails(user, id);

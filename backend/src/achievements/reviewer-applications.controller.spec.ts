@@ -1,4 +1,5 @@
 import type { AuthUser } from '../auth/auth.types';
+import { REQUIRED_ROLES_KEY } from '../auth/decorators/roles.decorator';
 import type { AchievementsService } from './achievements.service';
 import { ReviewerApplicationsController } from './reviewer-applications.controller';
 
@@ -71,5 +72,16 @@ describe('ReviewerApplicationsController', () => {
     expect(service.updateApplicationStatus).toHaveBeenCalledWith(user, 'app-1', {
       status: 'APPROVED',
     });
+  });
+
+  it('allows System Administrators to read but not review applications', () => {
+    const rolesFor = (handler: Function) =>
+      Reflect.getMetadata(REQUIRED_ROLES_KEY, handler) ??
+      Reflect.getMetadata(REQUIRED_ROLES_KEY, ReviewerApplicationsController);
+
+    expect(rolesFor(controller.list)).toContain('SYSTEM_ADMINISTRATOR');
+    expect(rolesFor(controller.getById)).toContain('SYSTEM_ADMINISTRATOR');
+    expect(rolesFor(controller.reviewAchievement)).not.toContain('SYSTEM_ADMINISTRATOR');
+    expect(rolesFor(controller.updateStatus)).not.toContain('SYSTEM_ADMINISTRATOR');
   });
 });
