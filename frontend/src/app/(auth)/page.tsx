@@ -1,6 +1,13 @@
+import type { Metadata } from 'next';
 import Image from 'next/image';
 
 import { LoginForm } from '@/features/auth/components/login-form';
+
+export const metadata: Metadata = {
+  title: 'Đăng nhập',
+  description:
+    'Đăng nhập vào Hệ thống Quản lý Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH).',
+};
 
 export default function LoginPage() {
   return (

@@ -1,6 +1,13 @@
+import type { Metadata } from 'next';
 import Image from 'next/image';
 
 import { StudentRegistrationForm } from '@/features/auth/components/student-registration-form';
+
+export const metadata: Metadata = {
+  title: 'Đăng ký tài khoản sinh viên',
+  description:
+    'Đăng ký tài khoản sinh viên tham gia ứng tuyển Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH).',
+};
 
 export default function StudentRegistrationPage() {
   return (
