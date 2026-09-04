@@ -413,6 +413,7 @@ export async function login(input: LoginInput): Promise<AuthUser> {
 export interface StudentMajor {
   code: string;
   facultyCode: string;
+  facultyName?: string;
   id: string;
   name: string;
 }
