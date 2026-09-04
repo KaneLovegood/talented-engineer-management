@@ -1,15 +1,15 @@
-import { createReadStream } from 'node:fs';
-
 import { Controller, Delete, Get, Param, ParseUUIDPipe, Res, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 
-import type { AuthUser } from '../auth/auth.types';
+import { type AuthUser, ROLE_CODES } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { AchievementsService } from './achievements.service';
 
 @ApiTags('Achievement Evidence')
 @ApiBearerAuth('bearer-auth')
+@Roles(...ROLE_CODES)
 @Controller('achievement-evidence')
 export class AchievementEvidenceController {
   constructor(private readonly achievementsService: AchievementsService) {}
@@ -26,7 +26,7 @@ export class AchievementEvidenceController {
       'Content-Disposition',
       `attachment; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
     );
-    return new StreamableFile(createReadStream(file.path));
+    return new StreamableFile(file.stream);
   }
 
   @Delete(':fileId')

@@ -8,6 +8,7 @@ export class StudentRegisterDto {
 
   @IsString()
   @Matches(/^\d+$/, { message: 'Student code must contain digits only.' })
+  @MinLength(2, { message: 'Student code must have at least 2 digits.' })
   @MaxLength(32)
   studentCode!: string;
 

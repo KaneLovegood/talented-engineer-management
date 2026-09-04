@@ -101,7 +101,7 @@ export class StudentRegistrationService {
 
     const token = randomBytes(32).toString('base64url');
     const registration: PendingStudentRegistration = {
-      cohort: this.calculateCohort(),
+      cohort: this.calculateCohort(studentCode),
       email,
       fullName,
       majorCode: major.code,
@@ -200,6 +200,9 @@ export class StudentRegistrationService {
 
   private async issueOtp(token: string, registration: PendingStudentRegistration): Promise<void> {
     const otp = randomInt(0, 1_000_000).toString().padStart(6, '0');
+    if (process.env.NODE_ENV !== 'production') {
+      this.logger.log(`[DEV MODE] Generated OTP for ${registration.email}: ${otp}`);
+    }
     const smtpUrl = this.configService.get<string>('SMTP_URL') || this.smtpUrl;
     const smtpFrom = this.configService.get<string>('SMTP_FROM') || this.smtpFrom;
 
@@ -232,8 +235,14 @@ export class StudentRegistrationService {
     return registration;
   }
 
-  private calculateCohort(now = new Date()): string {
-    return `K${BASE_COHORT + (now.getFullYear() - BASE_ENTRY_YEAR)}`;
+  private calculateCohort(studentCode: string): string {
+    const trimmed = studentCode.trim();
+    const entryYearPrefix = Number.parseInt(trimmed.slice(0, 2), 10);
+    if (trimmed.length < 2 || Number.isNaN(entryYearPrefix)) {
+      throw new BadRequestException('Mã số sinh viên không hợp lệ để xác định khóa.');
+    }
+    const entryYear = 2000 + entryYearPrefix;
+    return `K${BASE_COHORT + (entryYear - BASE_ENTRY_YEAR)}`;
   }
 
   private escapeHtml(value: string): string {
