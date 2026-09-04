@@ -70,19 +70,20 @@ export const metadata: Metadata = {
     type: 'website',
     images: [
       {
-        url: '/login/logo.webp',
-        width: 600,
-        height: 152,
+        url: `${siteUrl}/logo.svg`,
+        width: 301,
+        height: 76,
+        type: 'image/svg+xml',
         alt: 'Logo Hệ Thống Quản Lý Kỹ Sư Tài Năng IUH',
       },
     ],
   },
   twitter: {
-    card: 'summary_large_image',
+    card: 'summary',
     title: 'KSTN IUH - Hệ Thống Quản Lý Chương Trình Kỹ Sư Tài Năng',
     description:
       'Cổng thông tin và xét duyệt hồ sơ Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH).',
-    images: ['/login/logo.webp'],
+    images: [`${siteUrl}/logo.svg`],
   },
   robots: {
     index: true,

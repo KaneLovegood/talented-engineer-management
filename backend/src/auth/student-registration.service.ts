@@ -16,6 +16,7 @@ import { compare, hash } from 'bcrypt';
 import type { Connection, Model } from 'mongoose';
 import nodemailer from 'nodemailer';
 
+import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import type { ResendStudentRegistrationOtpDto } from './dto/resend-student-registration-otp.dto';
 import type { StudentRegisterDto } from './dto/student-register.dto';
@@ -44,22 +45,27 @@ export class StudentRegistrationService {
     @InjectModel(AuthUserEntity.name) private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(StudentEntity.name) private readonly studentModel: Model<StudentDocument>,
     @InjectModel(MajorEntity.name) private readonly majorModel: Model<MajorDocument>,
+    @InjectModel(FacultyEntity.name) private readonly facultyModel: Model<FacultyDocument>,
   ) {
     this.smtpUrl = this.configService.get<string>('SMTP_URL');
     this.smtpFrom = this.configService.getOrThrow<string>('SMTP_FROM');
   }
 
   async listMajors(): Promise<
-    Array<{ id: string; code: string; facultyCode: string; name: string }>
+    Array<{ id: string; code: string; facultyCode: string; facultyName: string; name: string }>
   > {
-    const majors = await this.majorModel
-      .find({ isActive: true })
-      .sort({ facultyCode: 1, name: 1 })
-      .exec();
+    const [faculties, majors] = await Promise.all([
+      this.facultyModel.find({ isActive: true }).exec(),
+      this.majorModel.find({ isActive: true }).sort({ facultyCode: 1, name: 1 }).exec(),
+    ]);
+    const facultyMap = new Map(faculties.map((f) => [f.code, f.name]));
     return majors.map((major) => ({
       id: major._id.toString(),
       code: major.code,
       facultyCode: major.facultyCode,
+      facultyName:
+        facultyMap.get(major.facultyCode) ||
+        (major.facultyCode === 'FIT' ? 'Khoa Công nghệ Thông tin' : major.facultyCode),
       name: major.name,
     }));
   }
