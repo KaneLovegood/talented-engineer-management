@@ -1,4 +1,3 @@
-import { createReadStream } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname } from 'node:path';
 
@@ -77,6 +76,6 @@ export class AttachmentsController {
       'Content-Disposition',
       `inline; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
     );
-    return new StreamableFile(createReadStream(file.path));
+    return new StreamableFile(file.stream);
   }
 }

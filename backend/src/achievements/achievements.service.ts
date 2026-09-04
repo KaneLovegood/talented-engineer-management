@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { copyFile, mkdir, open, rename, unlink } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { Transform } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+
+import { MinioStorageService } from '../storage/minio-storage.service';
 
 import {
   BadRequestException,
@@ -293,7 +295,7 @@ export interface UploadedFile {
 }
 
 export interface EvidenceDownload {
-  path: string;
+  stream: Readable;
   mimeType: string;
   originalName: string;
 }
@@ -301,6 +303,7 @@ export interface EvidenceDownload {
 @Injectable()
 export class AchievementsService implements OnModuleInit {
   private readonly uploadDirectory: string;
+  private readonly isMinio: boolean;
 
   constructor(
     @InjectConnection() private readonly connection: Connection,
@@ -332,6 +335,7 @@ export class AchievementsService implements OnModuleInit {
     private readonly scoringRuleModel: Model<ScoringRuleDocument>,
     private readonly attributesValidator: AchievementAttributesValidatorService,
     private readonly editPolicy: AchievementEditPolicyService,
+    private readonly minioStorageService: MinioStorageService,
     configService: ConfigService,
     @InjectModel(AuthUserEntity.name)
     private readonly authUserModel: Model<AuthUserDocument>,
@@ -343,6 +347,32 @@ export class AchievementsService implements OnModuleInit {
     this.uploadDirectory =
       configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ??
       join(process.cwd(), 'uploads', 'achievements');
+    this.isMinio =
+      (configService.get<string>('STORAGE_PROVIDER') ?? 'local').toLowerCase() === 'minio';
+  }
+
+  private async resolveFileStream(file: {
+    storageKey: string;
+    storageProvider?: string;
+  }): Promise<Readable> {
+    if (file.storageProvider === 'minio') {
+      return this.minioStorageService.getFileStream(file.storageKey);
+    }
+
+    const fullPath = join(this.uploadDirectory, file.storageKey);
+    if (existsSync(fullPath)) {
+      return createReadStream(fullPath);
+    }
+
+    if (this.minioStorageService.isEnabled()) {
+      try {
+        return await this.minioStorageService.getFileStream(file.storageKey);
+      } catch {
+        // Fallback failed
+      }
+    }
+
+    throw new NotFoundException('Tệp minh chứng không tồn tại trên hệ thống lưu trữ.');
   }
 
   async onModuleInit(): Promise<void> {
@@ -408,7 +438,16 @@ export class AchievementsService implements OnModuleInit {
         const extension = this.extensionForMime(mimeType);
         const storageKey = `${uuidv7()}${extension}`;
         const destination = join(this.uploadDirectory, storageKey);
-        await this.moveFile(uploadedFile.path, destination);
+
+        let storageProvider: 'local' | 'minio' = 'local';
+        if (this.isMinio && this.minioStorageService.isEnabled()) {
+          await this.minioStorageService.uploadFile(storageKey, uploadedFile.path, mimeType);
+          await this.safeUnlink(uploadedFile.path);
+          storageProvider = 'minio';
+        } else {
+          await this.moveFile(uploadedFile.path, destination);
+        }
+
         try {
           file = (
             await this.fileModel.create({
@@ -418,12 +457,16 @@ export class AchievementsService implements OnModuleInit {
               originalName: basename(uploadedFile.originalname),
               sizeBytes: uploadedFile.size,
               storageKey,
-              storageProvider: 'local',
+              storageProvider,
               uploadedByUserId: user.id,
             })
           ).toObject();
         } catch (error) {
-          await this.safeUnlink(destination);
+          if (storageProvider === 'minio') {
+            await this.minioStorageService.deleteFile(storageKey);
+          } else {
+            await this.safeUnlink(destination);
+          }
           if ((error as { code?: number }).code !== 11000) {
             throw error;
           }
@@ -471,8 +514,9 @@ export class AchievementsService implements OnModuleInit {
         message: 'Không tìm thấy tệp minh chứng đã tải lên.',
       });
     }
+    const stream = await this.resolveFileStream(file);
     return {
-      path: join(this.uploadDirectory, file.storageKey),
+      stream,
       mimeType: file.mimeType,
       originalName: file.originalName,
     };
@@ -1231,13 +1275,22 @@ export class AchievementsService implements OnModuleInit {
         const extension = this.extensionForMime(mimeType);
         const storageKey = `${uuidv7()}${extension}`;
         const destination = join(this.uploadDirectory, storageKey);
-        await this.moveFile(uploadedFile.path, destination);
+
+        let storageProvider: 'local' | 'minio' = 'local';
+        if (this.isMinio && this.minioStorageService.isEnabled()) {
+          await this.minioStorageService.uploadFile(storageKey, uploadedFile.path, mimeType);
+          await this.safeUnlink(uploadedFile.path);
+          storageProvider = 'minio';
+        } else {
+          await this.moveFile(uploadedFile.path, destination);
+        }
+
         try {
           file = (
             await this.fileModel.create({
               _id: uuidv7(),
               originalName: basename(uploadedFile.originalname),
-              storageProvider: 'local',
+              storageProvider,
               storageKey,
               mimeType,
               sizeBytes: uploadedFile.size,
@@ -1246,7 +1299,11 @@ export class AchievementsService implements OnModuleInit {
             })
           ).toObject();
         } catch (error) {
-          await this.safeUnlink(destination);
+          if (storageProvider === 'minio') {
+            await this.minioStorageService.deleteFile(storageKey);
+          } else {
+            await this.safeUnlink(destination);
+          }
           if ((error as { code?: number }).code !== 11000) {
             throw error;
           }
@@ -1389,8 +1446,9 @@ export class AchievementsService implements OnModuleInit {
     if (!file) {
       throw new NotFoundException('Tệp minh chứng không còn khả dụng.');
     }
+    const stream = await this.resolveFileStream(file);
     return {
-      path: join(this.uploadDirectory, file.storageKey),
+      stream,
       mimeType: file.mimeType,
       originalName: file.originalName,
     };
@@ -2140,7 +2198,11 @@ export class AchievementsService implements OnModuleInit {
     }
     file.deletedAt = new Date();
     await file.save();
-    await this.safeUnlink(join(this.uploadDirectory, file.storageKey));
+    if (file.storageProvider === 'minio') {
+      await this.minioStorageService.deleteFile(file.storageKey);
+    } else {
+      await this.safeUnlink(join(this.uploadDirectory, file.storageKey));
+    }
   }
 
   private assertAdminOrMajorHead(user: AuthUser): void {
