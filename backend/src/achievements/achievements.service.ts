@@ -427,11 +427,21 @@ export class AchievementsService implements OnModuleInit {
       const checksum = await this.calculateChecksum(uploadedFile.path);
       let file = await this.fileModel
         .findOne({ checksum, deletedAt: null, uploadedByUserId: user.id })
+        .select('+storageKey')
         .lean()
         .exec();
       let duplicate = Boolean(file);
 
       if (file) {
+        if (
+          this.isMinio &&
+          this.minioStorageService.isEnabled() &&
+          file.storageProvider !== 'minio' &&
+          file.storageKey
+        ) {
+          await this.minioStorageService.uploadFile(file.storageKey, uploadedFile.path, mimeType);
+          await this.fileModel.updateOne({ _id: file._id }, { $set: { storageProvider: 'minio' } });
+        }
         await this.safeUnlink(uploadedFile.path);
       } else {
         const extension = this.extensionForMime(mimeType);
