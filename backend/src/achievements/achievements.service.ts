@@ -22,7 +22,6 @@ import { type ClientSession, Connection, Model, Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
-import type { ApplicationReviewDecision } from './dto/update-application-decision.dto';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { ApplicationFormDto } from '../cycles/dto/application-form.dto';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
@@ -61,6 +60,7 @@ import { CreateAchievementTypeDto } from './dto/create-achievement-type.dto';
 import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
 import { UpdateAchievementDto } from './dto/update-achievement.dto';
 import { UpdateAchievementTypeDto } from './dto/update-achievement-type.dto';
+import type { ApplicationReviewDecision } from './dto/update-application-decision.dto';
 import {
   type AchievementFileDocument,
   AchievementFileEntity,
@@ -733,7 +733,10 @@ export class AchievementsService implements OnModuleInit {
         status: { $in: ['DRAFT', 'NEEDS_SUPPLEMENT'] },
       })
       .exec();
-    if (!application || (cycle.status === 'UNDER_REVIEW' && application.status !== 'NEEDS_SUPPLEMENT')) {
+    if (
+      !application ||
+      (cycle.status === 'UNDER_REVIEW' && application.status !== 'NEEDS_SUPPLEMENT')
+    ) {
       throw new BadRequestException('Vui lòng lưu hồ sơ nháp trước khi nộp.');
     }
     const formErrors = validateSync(
@@ -1819,7 +1822,10 @@ export class AchievementsService implements OnModuleInit {
     return criteria;
   }
 
-  private assertCycleAcceptsApplications(cycle: EvaluationCycleDocument, allowSupplement = false): void {
+  private assertCycleAcceptsApplications(
+    cycle: EvaluationCycleDocument,
+    allowSupplement = false,
+  ): void {
     const now = Date.now();
     if (
       (cycle.status !== 'OPEN' && !(allowSupplement && cycle.status === 'UNDER_REVIEW')) ||

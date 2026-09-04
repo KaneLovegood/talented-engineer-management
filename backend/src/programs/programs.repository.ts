@@ -102,7 +102,9 @@ export class ProgramsRepository {
 
   async findLargestClassSize(programId: string): Promise<number> {
     const classes = await this.programClassModel.find({ programId }).select('_id').lean().exec();
-    if (!classes.length) return 0;
+    if (!classes.length) {
+      return 0;
+    }
     const counts = await this.programEnrollmentModel.aggregate<{ memberCount: number }>([
       { $match: { classId: { $in: classes.map((item) => item._id) }, status: 'ACTIVE' } },
       { $group: { _id: '$classId', memberCount: { $sum: 1 } } },
@@ -127,14 +129,16 @@ export class ProgramsRepository {
           { returnDocument: 'after', session },
         );
         await this.auditModel.create(
-          [{
-            action: 'UPDATE_CLASS_CAPACITY',
-            actorRole: user.roleCodes[0] ?? 'MAJOR_HEAD',
-            actorUserId: user.id,
-            afterState: { studentsPerClass },
-            entityId: id,
-            entityType: 'PROGRAM',
-          }],
+          [
+            {
+              action: 'UPDATE_CLASS_CAPACITY',
+              actorRole: user.roleCodes[0] ?? 'MAJOR_HEAD',
+              actorUserId: user.id,
+              afterState: { studentsPerClass },
+              entityId: id,
+              entityType: 'PROGRAM',
+            },
+          ],
           { session },
         );
       });

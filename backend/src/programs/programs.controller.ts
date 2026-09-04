@@ -5,8 +5,8 @@ import { type AuthUser, ROLE_CODES } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateProgramDto } from './dto/create-program.dto';
-import { UpdateProgramStatusDto } from './dto/update-program-status.dto';
 import { UpdateClassCapacityDto } from './dto/update-class-capacity.dto';
+import { UpdateProgramStatusDto } from './dto/update-program-status.dto';
 import { ProgramsService } from './programs.service';
 
 @ApiTags('Programs & Cohorts')

@@ -231,14 +231,23 @@ export class ProgramsService {
 
   async updateClassCapacity(id: string, studentsPerClass: number, user: AuthUser) {
     const program = await this.programsRepository.findProgramById(id);
-    if (!program) throw new NotFoundException('Program not found.');
-    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
-    const isCoordinator = user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id);
-    if (!isMajorHead && !isCoordinator) throw new ForbiddenException('You cannot update this Program capacity.');
+    if (!program) {
+      throw new NotFoundException('Program not found.');
+    }
+    const isMajorHead =
+      user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
+    const isCoordinator =
+      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id);
+    if (!isMajorHead && !isCoordinator) {
+      throw new ForbiddenException('You cannot update this Program capacity.');
+    }
 
     const largestClassSize = await this.programsRepository.findLargestClassSize(id);
     if (studentsPerClass < largestClassSize) {
-      throw new ConflictException({ code: 'PROGRAM_CLASS_CAPACITY_BELOW_ENROLLMENT', largestClassSize });
+      throw new ConflictException({
+        code: 'PROGRAM_CLASS_CAPACITY_BELOW_ENROLLMENT',
+        largestClassSize,
+      });
     }
     const updated = await this.programsRepository.updateClassCapacity(id, studentsPerClass, user);
     return { id: updated!._id.toString(), studentsPerClass: updated!.studentsPerClass };
