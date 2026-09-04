@@ -10,12 +10,10 @@ import {
   Edit,
   FileCheck,
   FileText,
-  FileUp,
   GraduationCap,
   LoaderCircle,
   Play,
   RotateCcw,
-  Shield,
   Trash2,
   UploadCloud,
   UserPlus,
@@ -54,7 +52,9 @@ import { programsQueryOptions } from '@/features/programs/hooks/programs.queries
 import { notification } from '@/lib/notification';
 
 function formatDateTime(isoString?: string | null): string {
-  if (!isoString) return '—';
+  if (!isoString) {
+    return '—';
+  }
   return new Intl.DateTimeFormat('vi-VN', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -136,7 +136,9 @@ export function AdmissionCycleDetailView() {
 
   const confirmPaperMutation = useMutation({
     mutationFn: async () => {
-      if (!confirmApp) return;
+      if (!confirmApp) {
+        return;
+      }
       return confirmPaperApplication(cycleId, confirmApp.id, {
         note: confirmNote.trim() || undefined,
         paperFormAttachmentId: confirmAttachmentId ?? undefined,
@@ -220,7 +222,9 @@ export function AdmissionCycleDetailView() {
 
   async function handleConfirmScanUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file) {
+      return;
+    }
     setConfirmScanFile(file);
     setIsUploadingScan(true);
     try {
@@ -235,8 +239,8 @@ export function AdmissionCycleDetailView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 space-y-6">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
         {/* Navigation Breadcrumb */}
         <div>
           <Link
@@ -250,7 +254,7 @@ export function AdmissionCycleDetailView() {
         {/* Top Header Card */}
         <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-7">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="space-y-2 min-w-0 flex-1">
+            <div className="min-w-0 flex-1 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2.5 py-0.5 font-mono text-xs font-bold text-[#002b6b]">
                   {program?.code ?? 'PROGRAM'}
@@ -258,7 +262,7 @@ export function AdmissionCycleDetailView() {
                 <span className="rounded-md border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
                   Năm học {cycle.academicYear}
                 </span>
-                <span className="rounded-md bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-bold text-blue-800">
+                <span className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-800">
                   Đợt số {cycle.roundNumber} {cycle.roundNumber > 1 ? '(Bổ sung)' : ''}
                 </span>
                 <AdmissionCycleStatusBadge status={cycle.status} />
@@ -269,7 +273,7 @@ export function AdmissionCycleDetailView() {
               </h1>
 
               {cycle.description && (
-                <p className="text-sm leading-relaxed text-slate-600 max-w-3xl">
+                <p className="max-w-3xl text-sm leading-relaxed text-slate-600">
                   {cycle.description}
                 </p>
               )}
@@ -298,7 +302,7 @@ export function AdmissionCycleDetailView() {
                       type="button"
                       variant="outline"
                       onClick={() => setStatusTarget('CANCELLED')}
-                      className="text-rose-700 border-rose-200 hover:bg-rose-50"
+                      className="border-rose-200 text-rose-700 hover:bg-rose-50"
                     >
                       <XCircle className="mr-1.5 size-4" /> Hủy đợt
                     </Button>
@@ -318,7 +322,7 @@ export function AdmissionCycleDetailView() {
                       type="button"
                       variant="outline"
                       onClick={() => setStatusTarget('CANCELLED')}
-                      className="text-rose-700 border-rose-200 hover:bg-rose-50"
+                      className="border-rose-200 text-rose-700 hover:bg-rose-50"
                     >
                       <XCircle className="mr-1.5 size-4" /> Hủy đợt
                     </Button>
@@ -327,11 +331,7 @@ export function AdmissionCycleDetailView() {
 
                 {hasUpdatePermission && cycle.status === 'OPEN' && (
                   <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={openEditDialog}
-                    >
+                    <Button type="button" variant="outline" onClick={openEditDialog}>
                       <Edit className="mr-1.5 size-4" /> Gia hạn / Chỉnh sửa
                     </Button>
                     <Button
@@ -345,7 +345,7 @@ export function AdmissionCycleDetailView() {
                       type="button"
                       variant="outline"
                       onClick={() => setStatusTarget('CANCELLED')}
-                      className="text-rose-700 border-rose-200 hover:bg-rose-50"
+                      className="border-rose-200 text-rose-700 hover:bg-rose-50"
                     >
                       <XCircle className="mr-1.5 size-4" /> Hủy đợt
                     </Button>
@@ -414,32 +414,40 @@ export function AdmissionCycleDetailView() {
         <div className="grid gap-6 md:grid-cols-2">
           {/* Timeline Card */}
           <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-[#002b6b] flex items-center gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-bold tracking-wider text-[#002b6b] uppercase">
               <Clock className="size-4" /> Tiến độ thời gian
             </h2>
             <div className="mt-4 space-y-3.5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 text-xs">
                 <span className="text-slate-500">Bắt đầu nhận hồ sơ:</span>
-                <span className="font-semibold text-slate-900">{formatDateTime(cycle.applicationStartAt)}</span>
+                <span className="font-semibold text-slate-900">
+                  {formatDateTime(cycle.applicationStartAt)}
+                </span>
               </div>
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 text-xs">
                 <span className="text-slate-500">Kết thúc nhận hồ sơ:</span>
-                <span className="font-semibold text-slate-900">{formatDateTime(cycle.applicationEndAt)}</span>
+                <span className="font-semibold text-slate-900">
+                  {formatDateTime(cycle.applicationEndAt)}
+                </span>
               </div>
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 text-xs">
                 <span className="text-slate-500">Bắt đầu xét duyệt / chấm điểm:</span>
-                <span className="font-semibold text-slate-900">{formatDateTime(cycle.reviewStartAt)}</span>
+                <span className="font-semibold text-slate-900">
+                  {formatDateTime(cycle.reviewStartAt)}
+                </span>
               </div>
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-500">Kết thúc xét duyệt:</span>
-                <span className="font-semibold text-slate-900">{formatDateTime(cycle.reviewEndAt)}</span>
+                <span className="font-semibold text-slate-900">
+                  {formatDateTime(cycle.reviewEndAt)}
+                </span>
               </div>
             </div>
           </div>
 
           {/* Configuration Card */}
           <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-[#002b6b] flex items-center gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-bold tracking-wider text-[#002b6b] uppercase">
               <GraduationCap className="size-4" /> Chỉ tiêu & Điều kiện
             </h2>
             <div className="mt-4 space-y-3.5">
@@ -452,7 +460,9 @@ export function AdmissionCycleDetailView() {
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 text-xs">
                 <span className="text-slate-500">Điểm sàn tối thiểu:</span>
                 <span className="font-semibold text-slate-900">
-                  {cycle.minimumRequiredScore ? `${cycle.minimumRequiredScore} điểm` : 'Không áp dụng'}
+                  {cycle.minimumRequiredScore
+                    ? `${cycle.minimumRequiredScore} điểm`
+                    : 'Không áp dụng'}
                 </span>
               </div>
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 text-xs">
@@ -465,7 +475,7 @@ export function AdmissionCycleDetailView() {
                 <span className="text-slate-500">Cho phép nộp hồ sơ giấy:</span>
                 <span className="font-semibold text-slate-900">
                   {cycle.allowPaperSubmission ? (
-                    <span className="text-emerald-700 font-bold">✓ Có tiếp nhận tại Khoa</span>
+                    <span className="font-bold text-emerald-700">✓ Có tiếp nhận tại Khoa</span>
                   ) : (
                     <span className="text-slate-500">✕ Chỉ nộp trực tuyến</span>
                   )}
@@ -476,10 +486,10 @@ export function AdmissionCycleDetailView() {
         </div>
 
         {/* Applications Section */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs space-y-4">
+        <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
                 <Users className="size-5 text-[#002b6b]" />
                 Danh sách hồ sơ ứng tuyển ({applications.length})
               </h2>
@@ -501,19 +511,24 @@ export function AdmissionCycleDetailView() {
 
           {/* Applications Table */}
           {applicationsQuery.isLoading ? (
-            <div className="py-8 text-center text-xs text-slate-500">Đang tải danh sách hồ sơ...</div>
+            <div className="py-8 text-center text-xs text-slate-500">
+              Đang tải danh sách hồ sơ...
+            </div>
           ) : applications.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
               <FileText className="mx-auto size-8 text-slate-400" />
-              <p className="mt-2 text-sm font-semibold text-slate-700">Chưa có hồ sơ nào trong đợt này</p>
+              <p className="mt-2 text-sm font-semibold text-slate-700">
+                Chưa có hồ sơ nào trong đợt này
+              </p>
               <p className="mt-1 text-xs text-slate-500">
-                Khi sinh viên nộp đơn trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách sẽ hiển thị tại đây.
+                Khi sinh viên nộp đơn trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách sẽ hiển
+                thị tại đây.
               </p>
             </div>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-50 font-bold uppercase tracking-wider text-slate-600">
+                <thead className="border-b border-slate-200 bg-slate-50 font-bold tracking-wider text-slate-600 uppercase">
                   <tr>
                     <th className="px-4 py-3">STT</th>
                     <th className="px-4 py-3">Mã SV / Thí sinh</th>
@@ -526,51 +541,58 @@ export function AdmissionCycleDetailView() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {applications.map((app, idx) => (
-                    <tr key={app.id} className="hover:bg-slate-50/80 transition-colors">
+                    <tr key={app.id} className="transition-colors hover:bg-slate-50/80">
                       <td className="px-4 py-3 font-semibold text-slate-500">{idx + 1}</td>
-                      <td className="px-4 py-3 font-mono font-bold text-slate-900">{app.studentId}</td>
+                      <td className="px-4 py-3 font-mono font-bold text-slate-900">
+                        {app.studentId}
+                      </td>
                       <td className="px-4 py-3">
                         {app.submissionMethod === 'PAPER' ? (
-                          <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                          <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
                             Hồ sơ giấy
                           </span>
                         ) : (
-                          <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
+                          <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
                             Trực tuyến
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">{formatDateTime(app.submittedAt)}</td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {formatDateTime(app.submittedAt)}
+                      </td>
                       <td className="px-4 py-3">
                         {app.submissionMethod === 'PAPER' ? (
                           app.paperReceivedAt ? (
-                            <span className="text-emerald-700 font-bold flex items-center gap-1">
-                              <CheckCircle2 className="size-3.5" /> Đã nhận ({formatDateTime(app.paperReceivedAt)})
+                            <span className="flex items-center gap-1 font-bold text-emerald-700">
+                              <CheckCircle2 className="size-3.5" /> Đã nhận (
+                              {formatDateTime(app.paperReceivedAt)})
                             </span>
                           ) : (
-                            <span className="text-amber-700 font-bold">Chờ nộp bản giấy</span>
+                            <span className="font-bold text-amber-700">Chờ nộp bản giấy</span>
                           )
                         ) : (
                           <span className="text-slate-400">—</span>
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 font-bold text-slate-700">
+                        <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 font-bold text-slate-700">
                           {app.status}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {app.submissionMethod === 'PAPER' && !app.paperReceivedAt && hasUpdatePermission && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setConfirmApp(app)}
-                            className="h-8 text-xs border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
-                          >
-                            <CheckCircle2 className="mr-1 size-3.5" /> Xác nhận nhận giấy
-                          </Button>
-                        )}
+                        {app.submissionMethod === 'PAPER' &&
+                          !app.paperReceivedAt &&
+                          hasUpdatePermission && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setConfirmApp(app)}
+                              className="h-8 border-amber-300 bg-amber-50 text-xs text-amber-900 hover:bg-amber-100"
+                            >
+                              <CheckCircle2 className="mr-1 size-3.5" /> Xác nhận nhận giấy
+                            </Button>
+                          )}
                       </td>
                     </tr>
                   ))}
@@ -593,18 +615,20 @@ export function AdmissionCycleDetailView() {
           <div
             role="dialog"
             aria-modal="true"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#191c1e]/50 p-4 backdrop-blur-xs animate-in fade-in"
+            className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-[#191c1e]/50 p-4 backdrop-blur-xs"
             onClick={() => setConfirmApp(null)}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 animate-in zoom-in-95"
+              className="animate-in zoom-in-95 w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
             >
               <h3 className="text-base font-bold text-slate-900">
                 Xác nhận đã nhận Đơn xin xét tuyển bản giấy
               </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Xác nhận thí sinh <strong className="font-mono text-slate-900">{confirmApp.studentId}</strong> đã nộp bản cứng đơn xin xét tuyển tại Văn phòng Khoa.
+              <p className="text-xs leading-relaxed text-slate-600">
+                Xác nhận thí sinh{' '}
+                <strong className="font-mono text-slate-900">{confirmApp.studentId}</strong> đã nộp
+                bản cứng đơn xin xét tuyển tại Văn phòng Khoa.
               </p>
 
               <div>
@@ -622,7 +646,9 @@ export function AdmissionCycleDetailView() {
                       className="hidden"
                     />
                   </label>
-                  {isUploadingScan && <LoaderCircle className="size-4 animate-spin text-[#002b6b]" />}
+                  {isUploadingScan && (
+                    <LoaderCircle className="size-4 animate-spin text-[#002b6b]" />
+                  )}
                   {confirmAttachmentId && (
                     <span className="text-xs font-semibold text-emerald-700">✓ Đã tải</span>
                   )}
@@ -630,7 +656,9 @@ export function AdmissionCycleDetailView() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Ghi chú tiếp nhận</label>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Ghi chú tiếp nhận
+                </label>
                 <input
                   type="text"
                   value={confirmNote}
@@ -667,7 +695,9 @@ export function AdmissionCycleDetailView() {
           isOpen={Boolean(statusTarget)}
           onClose={() => setStatusTarget(null)}
           onConfirm={() => {
-            if (statusTarget) statusMutation.mutate(statusTarget);
+            if (statusTarget) {
+              statusMutation.mutate(statusTarget);
+            }
           }}
           isLoading={statusMutation.isPending}
           variant={statusTarget === 'CANCELLED' ? 'danger' : 'warning'}
@@ -762,18 +792,19 @@ export function AdmissionCycleDetailView() {
           <div
             role="dialog"
             aria-modal="true"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#191c1e]/50 p-4 backdrop-blur-xs animate-in fade-in"
+            className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-[#191c1e]/50 p-4 backdrop-blur-xs"
             onClick={() => setIsEditDialogOpen(false)}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4 animate-in zoom-in-95"
+              className="animate-in zoom-in-95 w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
             >
               <h3 className="text-base font-bold text-slate-900">
                 Gia hạn thời gian / Chỉnh sửa đợt xét tuyển
               </h3>
               <p className="text-xs text-slate-600">
-                Đối với đợt đang mở, bạn có thể gia hạn thời gian nhận hồ sơ (muộn hơn hiện tại), cập nhật chỉ tiêu tuyển hoặc mô tả.
+                Đối với đợt đang mở, bạn có thể gia hạn thời gian nhận hồ sơ (muộn hơn hiện tại),
+                cập nhật chỉ tiêu tuyển hoặc mô tả.
               </p>
 
               <div>
@@ -801,7 +832,9 @@ export function AdmissionCycleDetailView() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Mô tả / Ghi chú</label>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Mô tả / Ghi chú
+                </label>
                 <textarea
                   value={editDescription}
                   onChange={(e) => setEditDescription(e.target.value)}
@@ -843,4 +876,3 @@ export function AdmissionCycleDetailView() {
     </main>
   );
 }
-

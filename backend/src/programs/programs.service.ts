@@ -73,7 +73,9 @@ export class ProgramsService {
 
   async listPrograms(user: AuthUser) {
     const programs = await this.programsRepository.findPrograms(this.buildScopeFilter(user));
-    if (!programs.length) return [];
+    if (!programs.length) {
+      return [];
+    }
 
     const [majors, faculties, versions] = await Promise.all([
       this.programsRepository.findActiveMajors(),
@@ -191,9 +193,7 @@ export class ProgramsService {
       if (this.isDuplicateKeyError(error)) {
         const keyPattern = (error as { keyPattern?: Record<string, unknown> }).keyPattern;
         if (keyPattern?.majorCode === 1 && keyPattern.entryCohortCode === 1) {
-          throw new ConflictException(
-            'Chương trình của ngành và khóa tuyển sinh này đã tồn tại.',
-          );
+          throw new ConflictException('Chương trình của ngành và khóa tuyển sinh này đã tồn tại.');
         }
         throw new ConflictException('Mã chương trình đã tồn tại.');
       }
@@ -211,8 +211,7 @@ export class ProgramsService {
     const isMajorHead =
       user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
     const isCoordinator =
-      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
-      user.programIds.includes(program._id);
+      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id);
 
     if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
       throw new ForbiddenException('Bạn không có quyền thay đổi trạng thái chương trình này.');
@@ -256,7 +255,9 @@ export class ProgramsService {
 
   buildScopeFilter(user: AuthUser): ProgramScopeFilter {
     const roles = user.roleCodes;
-    if (roles.some((role) => GLOBAL_READ_ROLES.has(role))) return {};
+    if (roles.some((role) => GLOBAL_READ_ROLES.has(role))) {
+      return {};
+    }
     if (
       roles.some(
         (role) => role === 'FACULTY_ADMINISTRATOR' || role === 'FACULTY_LEADERSHIP_REPRESENTATIVE',

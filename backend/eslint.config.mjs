@@ -117,7 +117,7 @@ export default tseslint.config(
 
       '@typescript-eslint/prefer-nullish-coalescing': 'warn',
 
-      '@typescript-eslint/prefer-optional-chain': 'error',
+      '@typescript-eslint/prefer-optional-chain': 'warn',
 
       '@typescript-eslint/array-type': [
         'error',

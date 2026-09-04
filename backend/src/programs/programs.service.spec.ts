@@ -125,9 +125,7 @@ describe('ProgramsService createProgram', () => {
     expect(repository.createProgram).toHaveBeenCalledWith(
       expect.objectContaining({ entryCohortCode: 'K18', entryYear: 2022 }),
     );
-    expect(result).toEqual(
-      expect.objectContaining({ entryCohortCode: 'K18', entryYear: 2022 }),
-    );
+    expect(result).toEqual(expect.objectContaining({ entryCohortCode: 'K18', entryYear: 2022 }));
   });
 
   it('returns conflict when the Major and Entry Cohort Code pair already exists', async () => {

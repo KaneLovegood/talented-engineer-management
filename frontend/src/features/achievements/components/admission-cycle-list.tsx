@@ -1,17 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import {
-  BookOpen,
-  CalendarX2,
-  CheckCircle2,
-  Clock,
-  Eye,
-  FileCheck,
-  FileText,
-  GraduationCap,
-  Sparkles,
-} from 'lucide-react';
+import { CalendarX2, Clock, Eye, FileText, GraduationCap } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -21,10 +11,7 @@ import {
   admissionCyclesQueryOptions,
   myApplicationsQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
-import type {
-  ActiveCycle,
-  StudentAchievement,
-} from '@/features/achievements/types/achievement.types';
+import type { StudentAchievement } from '@/features/achievements/types/achievement.types';
 
 interface AdmissionCycleListProps {
   achievements: StudentAchievement[];
@@ -82,7 +69,8 @@ export function AdmissionCycleList({
           Hiện tại không có đợt xét tuyển nào
         </h3>
         <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
-          Khi Khoa hoặc Nhà trường mở đợt xét tuyển mới cho ngành học của bạn, thông tin đợt xét tuyển và các tiêu chí đánh giá sẽ hiển thị tại đây để bạn đăng ký.
+          Khi Khoa hoặc Nhà trường mở đợt xét tuyển mới cho ngành học của bạn, thông tin đợt xét
+          tuyển và các tiêu chí đánh giá sẽ hiển thị tại đây để bạn đăng ký.
         </p>
       </section>
     );
@@ -93,12 +81,13 @@ export function AdmissionCycleList({
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <GraduationCap className="size-5 text-[#002b6b]" />
             Đợt xét tuyển Kỹ sư tài năng ({cycles.length})
           </h2>
           <p className="text-xs text-slate-500">
-            Các đợt xét tuyển đang mở dành cho ngành học của bạn. Hãy chọn đợt để xem tiêu chí và nộp hồ sơ.
+            Các đợt xét tuyển đang mở dành cho ngành học của bạn. Hãy chọn đợt để xem tiêu chí và
+            nộp hồ sơ.
           </p>
         </div>
       </div>
@@ -137,7 +126,9 @@ export function AdmissionCycleList({
                       </span>
                       <span
                         className={`rounded-md px-2.5 py-0.5 text-[11px] font-bold ${
-                          isSupplementary ? 'bg-amber-100 text-amber-900' : 'bg-blue-100 text-blue-900'
+                          isSupplementary
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-blue-100 text-blue-900'
                         }`}
                       >
                         Đợt {cycle.roundNumber} {isSupplementary ? '(Bổ sung)' : ''}
@@ -161,7 +152,7 @@ export function AdmissionCycleList({
                                 ? 'bg-emerald-500'
                                 : hasDraft
                                   ? 'bg-amber-500'
-                                  : 'bg-blue-500 animate-pulse'
+                                  : 'animate-pulse bg-blue-500'
                           }`}
                         />
                         {isExpired
@@ -174,9 +165,7 @@ export function AdmissionCycleList({
                       </span>
                     </div>
 
-                    <h3 className="mt-2 text-lg font-bold text-slate-900">
-                      {cycle.name}
-                    </h3>
+                    <h3 className="mt-2 text-lg font-bold text-slate-900">{cycle.name}</h3>
 
                     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600">
                       <div className="flex items-center gap-1.5">
@@ -201,7 +190,7 @@ export function AdmissionCycleList({
                       {cycle.allowPaperSubmission && (
                         <>
                           <span className="text-slate-300">•</span>
-                          <span className="text-emerald-700 font-semibold">
+                          <span className="font-semibold text-emerald-700">
                             ✓ Cho phép nộp đơn giấy tại Khoa
                           </span>
                         </>
@@ -218,7 +207,7 @@ export function AdmissionCycleList({
                       setSelectedCycleId(cycle.id);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="h-10 cursor-pointer border border-[#002b6b]/40 bg-white font-semibold text-[#002b6b] shadow-2xs transition-all hover:border-[#002b6b] hover:bg-[#002b6b] hover:text-white group-hover:border-[#002b6b] group-hover:bg-[#002b6b] group-hover:text-white"
+                    className="h-10 cursor-pointer border border-[#002b6b]/40 bg-white font-semibold text-[#002b6b] shadow-2xs transition-all group-hover:border-[#002b6b] group-hover:bg-[#002b6b] group-hover:text-white hover:border-[#002b6b] hover:bg-[#002b6b] hover:text-white"
                   >
                     <Eye className="mr-1.5 size-4" />
                     {isSubmitted
@@ -236,4 +225,3 @@ export function AdmissionCycleList({
     </div>
   );
 }
-

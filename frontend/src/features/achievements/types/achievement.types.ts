@@ -23,10 +23,7 @@ export interface AchievementAttributeField {
 }
 
 export type AchievementConfigurationType =
-  | 'STANDARD'
-  | 'LANGUAGE_CERTIFICATE'
-  | 'PORTFOLIO'
-  | 'COMPETITION';
+  'STANDARD' | 'LANGUAGE_CERTIFICATE' | 'PORTFOLIO' | 'COMPETITION';
 
 export interface AchievementType {
   id: string;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AiAchievementBatchItem, AchievementInput } from '../types/achievement.types';
+import type { AchievementInput, AiAchievementBatchItem } from '../types/achievement.types';
 import {
   candidateToAchievementInput,
   mergeAiReviewDrafts,

@@ -22,4 +22,3 @@ export class CreateSystemTemplateDto {
   @MaxLength(200)
   authorRole?: string;
 }
-

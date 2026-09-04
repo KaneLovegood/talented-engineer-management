@@ -1,22 +1,15 @@
 'use client';
 
-import {
-  Award,
-  Calculator,
-  Edit2,
-  Globe,
-  Layers,
-  Scale,
-  Trash2,
-} from 'lucide-react';
+import { Award, Calculator, Edit2, Globe, Layers, Scale, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import type { AchievementType } from '@/features/achievements/types/achievement.types';
+
+import { LanguageConversionCalculatorModal } from './components/language-conversion-calculator-modal';
 import { LanguageCatalogTab } from './tabs/language-catalog-tab';
 import { LanguageFormTab } from './tabs/language-form-tab';
 import { LanguageNormalizationTab } from './tabs/language-normalization-tab';
-import { LanguageConversionCalculatorModal } from './components/language-conversion-calculator-modal';
 
 interface LanguageCertificateWorkspaceProps {
   selectedType: AchievementType;
@@ -46,14 +39,15 @@ export function LanguageCertificateWorkspace({
     <div className="space-y-6">
       {/* Top Workspace Header */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between border-b pb-4 mb-5 gap-3">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b pb-4">
           <div>
-            <h3 className="font-bold text-2xl text-slate-900 mt-1 flex items-center gap-2.5">
+            <h3 className="mt-1 flex items-center gap-2.5 text-2xl font-bold text-slate-900">
               <Globe className="size-6 text-[#002b6b]" />
               {selectedType.name}
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Không gian quản trị tích hợp: Định nghĩa danh mục chứng chỉ con, giới hạn và ma trận quy đổi Bậc chuẩn hóa.
+            <p className="mt-0.5 text-xs text-slate-500">
+              Không gian quản trị tích hợp: Định nghĩa danh mục chứng chỉ con, giới hạn và ma trận
+              quy đổi Bậc chuẩn hóa.
             </p>
           </div>
 
@@ -61,9 +55,9 @@ export function LanguageCertificateWorkspace({
             <Button
               variant="outline"
               onClick={() => setShowCalculator(true)}
-              className="h-9 text-xs border-[#002b6b]/30 bg-[#edf3ff] text-[#002b6b] hover:bg-[#d9e6ff] font-bold shadow-2xs"
+              className="h-9 border-[#002b6b]/30 bg-[#edf3ff] text-xs font-bold text-[#002b6b] shadow-2xs hover:bg-[#d9e6ff]"
             >
-              <Calculator className="size-3.5 mr-1.5" /> Máy tính quy đổi điểm
+              <Calculator className="mr-1.5 size-3.5" /> Máy tính quy đổi điểm
             </Button>
 
             {canManage && (
@@ -71,17 +65,17 @@ export function LanguageCertificateWorkspace({
                 <Button
                   variant="outline"
                   onClick={onOpenEditTypeDialog}
-                  className="h-9 text-xs border-slate-300 text-slate-700 hover:bg-slate-100"
+                  className="h-9 border-slate-300 text-xs text-slate-700 hover:bg-slate-100"
                 >
-                  <Edit2 className="size-3.5 mr-1.5" /> Chỉnh sửa thông tin
+                  <Edit2 className="mr-1.5 size-3.5" /> Chỉnh sửa thông tin
                 </Button>
 
                 <Button
                   variant="outline"
                   onClick={onOpenDeleteTypeDialog}
-                  className="h-9 text-xs border-rose-200 text-rose-600 hover:bg-rose-50 hover:border-rose-300"
+                  className="h-9 border-rose-200 text-xs text-rose-600 hover:border-rose-300 hover:bg-rose-50"
                 >
-                  <Trash2 className="size-3.5 mr-1.5" /> Xóa loại
+                  <Trash2 className="mr-1.5 size-3.5" /> Xóa loại
                 </Button>
               </>
             )}

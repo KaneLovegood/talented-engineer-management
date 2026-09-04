@@ -5,8 +5,8 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  FileText,
   Eye,
+  FileText,
   LoaderCircle,
   LockKeyhole,
   Pencil,
@@ -28,16 +28,16 @@ import {
   confirmAllAiAchievements,
   createAiAchievementBatch,
   getAchievementAttachmentBlob,
-  getAiAchievementBatches,
   getAiAchievementBatch,
+  getAiAchievementBatches,
   retryAiExtractionJob,
 } from '@/features/achievements/api/achievements.api';
 import {
+  type AchievementInputErrors,
   candidateToAchievementInput,
   mergeAiReviewDrafts,
   shouldPollAiBatch,
   validateAchievementInput,
-  type AchievementInputErrors,
 } from '@/features/achievements/lib/ai-intake-state';
 import type {
   AchievementInput,
@@ -117,19 +117,25 @@ export function AiAchievementIntakePanel({
   useEffect(() => {
     try {
       const persistedBatchId = window.localStorage.getItem(AI_BATCH_STORAGE_KEY);
-      if (persistedBatchId) setBatchId(persistedBatchId);
+      if (persistedBatchId) {
+        setBatchId(persistedBatchId);
+      }
     } catch {
       // Storage can be disabled by the browser; the server-side recent list remains available.
     }
   }, []);
 
   useEffect(() => {
-    if (!batch) return;
+    if (!batch) {
+      return;
+    }
     setDrafts((current) => mergeAiReviewDrafts(current, batch.items));
     setEditingFields((current) => {
       const next = { ...current };
       for (const item of batch.items) {
-        if (ACTIVE_EXTRACTION_JOB_STATUSES.has(item.status)) continue;
+        if (ACTIVE_EXTRACTION_JOB_STATUSES.has(item.status)) {
+          continue;
+        }
         if (next[item.id] === undefined) {
           const input = candidateToAchievementInput(item.candidate);
           const type = achievementTypes.find(
@@ -290,7 +296,9 @@ export function AiAchievementIntakePanel({
 
   function confirm(item: AiAchievementBatchItem) {
     const input = drafts[item.id];
-    if (!input) return;
+    if (!input) {
+      return;
+    }
     const type = achievementTypes.find((candidate) => candidate.id === input.achievementTypeId);
     const validation = validateAchievementInput(input, type);
     setErrors((current) => ({ ...current, [item.id]: validation }));
@@ -308,14 +316,20 @@ export function AiAchievementIntakePanel({
   }
 
   function confirmAll() {
-    if (!batch) return;
+    if (!batch) {
+      return;
+    }
     const nextErrors: Record<string, AchievementInputErrors> = {};
     const items = readyItems.flatMap((item) => {
       const input = drafts[item.id];
-      if (!input) return [];
+      if (!input) {
+        return [];
+      }
       const type = achievementTypes.find((candidate) => candidate.id === input.achievementTypeId);
       const validation = validateAchievementInput(input, type);
-      if (Object.keys(validation).length) nextErrors[item.id] = validation;
+      if (Object.keys(validation).length) {
+        nextErrors[item.id] = validation;
+      }
       return [{ achievement: input, jobId: item.id }];
     });
     setErrors((current) => ({ ...current, ...nextErrors }));
@@ -623,7 +637,9 @@ function ReviewItem({
 
   useEffect(
     () => () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
     },
     [previewUrl],
   );

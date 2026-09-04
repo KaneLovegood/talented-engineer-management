@@ -71,11 +71,15 @@ export function PaperApplicationDialog({
     },
   });
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    return null;
+  }
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file) {
+      return;
+    }
     setScanFile(file);
     setIsUploadingFile(true);
     setErrorMessage(null);
@@ -98,7 +102,15 @@ export function PaperApplicationDialog({
       setErrorMessage('Vui lòng nhập Mã số sinh viên (MSSV).');
       return;
     }
-    if (!fullName.trim() || !dateOfBirth || !placeOfBirth.trim() || !className.trim() || !majorName.trim() || !facultyName.trim() || !phone.trim()) {
+    if (
+      !fullName.trim() ||
+      !dateOfBirth ||
+      !placeOfBirth.trim() ||
+      !className.trim() ||
+      !majorName.trim() ||
+      !facultyName.trim() ||
+      !phone.trim()
+    ) {
       setErrorMessage('Vui lòng điền đầy đủ các thông tin cá nhân bắt buộc trong đơn.');
       return;
     }
@@ -142,15 +154,15 @@ export function PaperApplicationDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="paper-dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#191c1e]/50 p-4 backdrop-blur-xs animate-in fade-in"
+      className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-[#191c1e]/50 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <section
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl animate-in zoom-in-95"
+        className="animate-in zoom-in-95 flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#e0e3e6] px-6 py-4 bg-slate-50/70">
+        <div className="flex items-center justify-between border-b border-[#e0e3e6] bg-slate-50/70 px-6 py-4">
           <div className="flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-xl bg-[#e9efff] text-[#002b6b]">
               <UserPlus className="size-5" />
@@ -160,14 +172,15 @@ export function PaperApplicationDialog({
                 Tiếp nhận hồ sơ giấy (Nhập hộ)
               </h2>
               <p className="text-xs text-[#434651]">
-                Dành cho Cán bộ tiếp nhận hồ sơ trực tiếp tại Văn phòng Khoa: <span className="font-semibold text-slate-800">{cycleName}</span>
+                Dành cho Cán bộ tiếp nhận hồ sơ trực tiếp tại Văn phòng Khoa:{' '}
+                <span className="font-semibold text-slate-800">{cycleName}</span>
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition-colors"
+            className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-700"
             aria-label="Đóng"
           >
             <X className="size-5" />
@@ -175,13 +188,13 @@ export function PaperApplicationDialog({
         </div>
 
         {/* Body Form */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="flex-1 space-y-5 overflow-y-auto p-6">
           {errorMessage && (
             <div
               role="alert"
               className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800"
             >
-              <AlertCircle className="size-4 shrink-0 mt-0.5" />
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
               <span>{errorMessage}</span>
             </div>
           )}
@@ -202,19 +215,22 @@ export function PaperApplicationDialog({
               className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 font-mono text-sm font-semibold focus:border-[#002b6b] focus:outline-none"
             />
             <p className="mt-1 text-[11px] text-slate-600">
-              Hệ thống sẽ kiểm tra tài khoản sinh viên và điều kiện dự tuyển của sinh viên này đối với đợt xét tuyển.
+              Hệ thống sẽ kiểm tra tài khoản sinh viên và điều kiện dự tuyển của sinh viên này đối
+              với đợt xét tuyển.
             </p>
           </div>
 
           {/* PHỤ LỤC 1 Section */}
-          <div className="rounded-xl border border-slate-200 p-4 space-y-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 border-b pb-2">
+          <div className="space-y-4 rounded-xl border border-slate-200 p-4">
+            <h3 className="border-b pb-2 text-xs font-bold tracking-wider text-slate-700 uppercase">
               Thông tin Đơn xin xét tuyển (PHỤ LỤC 1)
             </h3>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-medium text-slate-700">Họ và tên <span className="text-rose-600">*</span></label>
+                <label className="block text-xs font-medium text-slate-700">
+                  Họ và tên <span className="text-rose-600">*</span>
+                </label>
                 <input
                   type="text"
                   required
@@ -226,7 +242,9 @@ export function PaperApplicationDialog({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Ngày sinh <span className="text-rose-600">*</span></label>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Ngày sinh <span className="text-rose-600">*</span>
+                </label>
                 <DateInput
                   value={dateOfBirth}
                   onChange={(val) => setDateOfBirth(val)}
@@ -235,7 +253,9 @@ export function PaperApplicationDialog({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">Nơi sinh <span className="text-rose-600">*</span></label>
+                <label className="block text-xs font-medium text-slate-700">
+                  Nơi sinh <span className="text-rose-600">*</span>
+                </label>
                 <input
                   type="text"
                   required
@@ -247,7 +267,9 @@ export function PaperApplicationDialog({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">Lớp <span className="text-rose-600">*</span></label>
+                <label className="block text-xs font-medium text-slate-700">
+                  Lớp <span className="text-rose-600">*</span>
+                </label>
                 <input
                   type="text"
                   required
@@ -259,7 +281,9 @@ export function PaperApplicationDialog({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">Khóa học <span className="text-rose-600">*</span></label>
+                <label className="block text-xs font-medium text-slate-700">
+                  Khóa học <span className="text-rose-600">*</span>
+                </label>
                 <input
                   type="text"
                   required
@@ -271,7 +295,9 @@ export function PaperApplicationDialog({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">Số điện thoại <span className="text-rose-600">*</span></label>
+                <label className="block text-xs font-medium text-slate-700">
+                  Số điện thoại <span className="text-rose-600">*</span>
+                </label>
                 <input
                   type="tel"
                   required
@@ -283,7 +309,9 @@ export function PaperApplicationDialog({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">Ngành <span className="text-rose-600">*</span></label>
+                <label className="block text-xs font-medium text-slate-700">
+                  Ngành <span className="text-rose-600">*</span>
+                </label>
                 <input
                   type="text"
                   required
@@ -306,7 +334,9 @@ export function PaperApplicationDialog({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700">Khoa / Viện <span className="text-rose-600">*</span></label>
+                <label className="block text-xs font-medium text-slate-700">
+                  Khoa / Viện <span className="text-rose-600">*</span>
+                </label>
                 <input
                   type="text"
                   required
@@ -320,7 +350,9 @@ export function PaperApplicationDialog({
 
             <div className="space-y-3 pt-2">
               <div>
-                <label className="block text-xs font-medium text-slate-700">Kết quả học tập <span className="text-rose-600">*</span></label>
+                <label className="block text-xs font-medium text-slate-700">
+                  Kết quả học tập <span className="text-rose-600">*</span>
+                </label>
                 <input
                   type="text"
                   required
@@ -332,7 +364,9 @@ export function PaperApplicationDialog({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">Kết quả rèn luyện <span className="text-rose-600">*</span></label>
+                <label className="block text-xs font-medium text-slate-700">
+                  Kết quả rèn luyện <span className="text-rose-600">*</span>
+                </label>
                 <input
                   type="text"
                   required
@@ -344,7 +378,9 @@ export function PaperApplicationDialog({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">Chứng chỉ ngoại ngữ</label>
+                <label className="block text-xs font-medium text-slate-700">
+                  Chứng chỉ ngoại ngữ
+                </label>
                 <input
                   type="text"
                   value={languageCertificate}
@@ -355,7 +391,9 @@ export function PaperApplicationDialog({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">Thành tích học thuật, nghiên cứu khoa học</label>
+                <label className="block text-xs font-medium text-slate-700">
+                  Thành tích học thuật, nghiên cứu khoa học
+                </label>
                 <textarea
                   value={academicAchievements}
                   onChange={(e) => setAcademicAchievements(e.target.value)}
@@ -373,7 +411,7 @@ export function PaperApplicationDialog({
                   onChange={(e) => setCommitmentAccepted(e.target.checked)}
                   className="size-4 rounded text-[#002b6b]"
                 />
-                <label htmlFor="commitment" className="text-xs text-slate-700 cursor-pointer">
+                <label htmlFor="commitment" className="cursor-pointer text-xs text-slate-700">
                   Sinh viên đã ký cam kết tính trung thực của các thông tin trong đơn
                 </label>
               </div>
@@ -381,8 +419,8 @@ export function PaperApplicationDialog({
           </div>
 
           {/* Paper scan upload & Note */}
-          <div className="rounded-xl border border-slate-200 p-4 space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+          <div className="space-y-3 rounded-xl border border-slate-200 p-4">
+            <h3 className="text-xs font-bold tracking-wider text-slate-700 uppercase">
               Tệp scan Đơn xin xét tuyển đã ký
             </h3>
 
@@ -446,4 +484,3 @@ export function PaperApplicationDialog({
     </div>
   );
 }
-

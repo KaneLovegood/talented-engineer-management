@@ -2,10 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model } from 'mongoose';
 
-import {
-  ApplicationDocument,
-  ApplicationEntity,
-} from '../achievements/schemas/application.schema';
+import { ApplicationDocument, ApplicationEntity } from '../achievements/schemas/application.schema';
 import {
   ApplicationAchievementDocument,
   ApplicationAchievementEntity,
@@ -17,15 +14,6 @@ import {
 import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
-import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
-import { MajorDocument, MajorEntity } from './schemas/major.schema';
-import { ProgramVersionDocument, ProgramVersionEntity } from './schemas/program-version.schema';
-import { ProgramDocument, ProgramEntity, type ProgramStatus } from './schemas/program.schema';
-
-import {
-  ScoringRuleSetVersionDocument,
-  ScoringRuleSetVersionEntity,
-} from '../scoring/schemas/scoring-set-version.schema';
 import {
   ScoringRuleSetDocument,
   ScoringRuleSetEntity,
@@ -35,6 +23,14 @@ import {
   ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
 } from '../enrollments/schemas/program-enrollment.schema';
+import {
+  ScoringRuleSetVersionDocument,
+  ScoringRuleSetVersionEntity,
+} from '../scoring/schemas/scoring-set-version.schema';
+import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
+import { MajorDocument, MajorEntity } from './schemas/major.schema';
+import { ProgramDocument, ProgramEntity, type ProgramStatus } from './schemas/program.schema';
+import { ProgramVersionDocument, ProgramVersionEntity } from './schemas/program-version.schema';
 
 export interface CreateProgramPersistenceInput {
   actorRole: string;
@@ -213,8 +209,8 @@ export class ProgramsRepository {
     code: string,
     scope?: { facultyCodes: string[]; majorCodes: string[] },
   ): Promise<MajorDocument | null> {
-    const hasMajorScope = Boolean(scope && scope.majorCodes && scope.majorCodes.length > 0);
-    const hasFacultyScope = Boolean(scope && scope.facultyCodes && scope.facultyCodes.length > 0);
+    const hasMajorScope = Boolean(scope?.majorCodes && scope.majorCodes.length > 0);
+    const hasFacultyScope = Boolean(scope?.facultyCodes && scope.facultyCodes.length > 0);
 
     return this.majorModel
       .findOne({

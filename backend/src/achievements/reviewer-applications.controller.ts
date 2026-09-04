@@ -22,7 +22,11 @@ export class ReviewerApplicationsController {
     @Query('status') status?: string,
     @Query('programId') programId?: string,
   ): Promise<any[]> {
-    return this.achievementsService.listApplicationsForReviewer(user, { cycleId, status, programId });
+    return this.achievementsService.listApplicationsForReviewer(user, {
+      cycleId,
+      status,
+      programId,
+    });
   }
 
   @Get(':id')
@@ -37,7 +41,8 @@ export class ReviewerApplicationsController {
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Param('achievementId') achievementId: string,
-    @Body() dto: { status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT'; comment?: string },
+    @Body()
+    dto: { status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT'; comment?: string },
   ): Promise<any> {
     return this.achievementsService.updateAchievementReviewStatus(user, id, achievementId, dto);
   }

@@ -43,12 +43,7 @@ export const AdministratorExpanded: Story = {
 export const MajorHeadRole: Story = {
   args: {
     roleCodes: ['MAJOR_HEAD'],
-    permissions: [
-      'PROGRAM_READ',
-      'CRITERIA_READ',
-      'COORDINATOR_READ',
-      'APPLICATION_READ',
-    ],
+    permissions: ['PROGRAM_READ', 'CRITERIA_READ', 'COORDINATOR_READ', 'APPLICATION_READ'],
     isLoggingOut: false,
   },
 };

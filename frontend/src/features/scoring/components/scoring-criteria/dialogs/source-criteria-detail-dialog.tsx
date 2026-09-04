@@ -5,10 +5,11 @@ import { BookOpenCheck, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { ScoringCriterionCard } from '../criterion/scoring-criterion-card';
-import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
 import { criterionCatalogQueryOptions } from '@/features/scoring/hooks/scoring.queries';
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
+
+import { ScoringCriterionCard } from '../criterion/scoring-criterion-card';
+import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
 
 export function SourceCriteriaDetailDialog({
   title,
@@ -149,7 +150,7 @@ export function SourceCriteriaDetailDialog({
                     </div>
 
                     <div className="p-4">
-            <ScoringCriterionCard
+                      <ScoringCriterionCard
                         criterion={criterion}
                         categoryLabel={
                           criterion.categoryCode

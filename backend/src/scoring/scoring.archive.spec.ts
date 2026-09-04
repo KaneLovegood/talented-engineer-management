@@ -84,7 +84,9 @@ function createFixture({
       (filter: { _id: string }, update: { $set: { archivedAt: Date; status: string } }) =>
         query(() => {
           const version = versions.find((item) => item._id === filter._id);
-          if (!version) return null;
+          if (!version) {
+            return null;
+          }
           Object.assign(version, update.$set);
           return version;
         }),

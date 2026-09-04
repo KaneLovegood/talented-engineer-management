@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { type AuthUser, ROLE_CODES } from '../auth/auth.types';
@@ -83,7 +93,10 @@ export class ProgramCyclesController {
     'FACULTY_ADMINISTRATOR',
     'ACADEMIC_AFFAIRS_REPRESENTATIVE',
   )
-  applications(@CurrentUser() user: AuthUser, @Param('id', new ParseUUIDPipe({ version: '7' })) id: string) {
+  applications(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+  ) {
     return this.cyclesService.listApplications(user, id);
   }
 

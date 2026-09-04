@@ -8,7 +8,6 @@ import {
   ChevronUp,
   ClipboardList,
   FolderKanban,
-  Globe,
   GraduationCap,
   House,
   LayoutGrid,
@@ -20,9 +19,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
-  Shield,
   ShieldCheck,
-  Sparkles,
   UserCheck,
   Users,
   X,
@@ -185,32 +182,33 @@ export function DashboardSidebar({
       {/* Desktop Sidebar - MongoDB Atlas Style with IUH Brand & Hover Expand */}
       <aside
         onMouseEnter={() => {
-          if (isCollapsed) setIsHovered(true);
+          if (isCollapsed) {
+            setIsHovered(true);
+          }
         }}
         onMouseLeave={() => {
-          if (isCollapsed) setIsHovered(false);
+          if (isCollapsed) {
+            setIsHovered(false);
+          }
         }}
-        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-[#e0e3e6] bg-white transition-[width,box-shadow] duration-200 lg:flex lg:flex-col lg:justify-between select-none ${isExpanded ? 'w-64' : 'w-16'
-          } ${isCollapsed && isHovered ? 'shadow-[0_8px_30px_rgba(0,0,0,0.16)] z-50' : ''}`}
+        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-[#e0e3e6] bg-white transition-[width,box-shadow] duration-200 select-none lg:flex lg:flex-col lg:justify-between ${
+          isExpanded ? 'w-64' : 'w-16'
+        } ${isCollapsed && isHovered ? 'z-50 shadow-[0_8px_30px_rgba(0,0,0,0.16)]' : ''}`}
       >
         {/* Top Branding Section */}
         <div className="flex h-16 shrink-0 items-center border-b border-[#e0e3e6]/80 px-3.5">
           {!isExpanded ? (
             <Link
               href="/dashboard"
-              className="flex w-full items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 rounded-lg py-1"
+              className="flex w-full items-center justify-center rounded-lg py-1 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
               title="IUH - KSTN Management"
             >
-              <img
-                src="/favicon.ico"
-                alt="Logo IUH"
-                className="size-7 object-contain"
-              />
+              <img src="/favicon.ico" alt="Logo IUH" className="size-7 object-contain" />
             </Link>
           ) : (
             <Link
               href="/dashboard"
-              className="flex items-center gap-2 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 rounded-lg"
+              className="flex items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
             >
               <img
                 src="/login/logo.webp"
@@ -224,42 +222,44 @@ export function DashboardSidebar({
         {/* Scrollable Navigation Area */}
         <nav
           aria-label="Điều hướng chính"
-          className="flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-3.5 scrollbar-thin"
+          className="flex-1 scrollbar-thin space-y-3.5 overflow-x-hidden overflow-y-auto p-3"
         >
           {/* Top Featured Card (Project Overview in Atlas style) */}
           {canAccessOverview && (
             <div className="w-full">
               {!isExpanded ? (
-                <div className="relative group flex justify-center">
+                <div className="group relative flex justify-center">
                   <Link
                     href="/dashboard"
                     title="Tổng quan hệ thống"
                     aria-current={isOverviewActive ? 'page' : undefined}
-                    className={`grid size-10 place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 cursor-pointer ${isOverviewActive
-                        ? 'bg-[#edf3ff] border-[#b6ceff] text-[#002b6b] font-semibold shadow-xs'
+                    className={`grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
+                      isOverviewActive
+                        ? 'border-[#b6ceff] bg-[#edf3ff] font-semibold text-[#002b6b] shadow-xs'
                         : 'border-transparent text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                      }`}
+                    }`}
                   >
                     <House className="size-[18px]" />
                   </Link>
 
                   {/* Tooltip on rail hover with seamless bridge */}
-                  <div className="absolute left-full top-1/2 -translate-y-1/2 pl-2 hidden group-hover:flex z-50 pointer-events-none">
-                    <div className="whitespace-nowrap rounded-md bg-[#191c1e] px-2.5 py-1 text-xs text-white shadow-md">
+                  <div className="pointer-events-none absolute top-1/2 left-full z-50 hidden -translate-y-1/2 pl-2 group-hover:flex">
+                    <div className="rounded-md bg-[#191c1e] px-2.5 py-1 text-xs whitespace-nowrap text-white shadow-md">
                       Tổng quan hệ thống
                     </div>
                   </div>
                 </div>
               ) : (
                 <div
-                  className={`flex items-center justify-between rounded-lg border transition-colors ${isOverviewActive
-                      ? 'bg-[#edf3ff] border-[#b6ceff] text-[#002b6b]'
+                  className={`flex items-center justify-between rounded-lg border transition-colors ${
+                    isOverviewActive
+                      ? 'border-[#b6ceff] bg-[#edf3ff] text-[#002b6b]'
                       : 'border-transparent text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                    }`}
+                  }`}
                 >
                   <Link
                     href="/dashboard"
-                    className="flex min-w-0 flex-1 items-center gap-2.5 outline-none font-semibold text-[13px] px-3 py-2 cursor-pointer"
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2 text-[13px] font-semibold outline-none"
                   >
                     <House className="size-[18px] shrink-0 text-[#002b6b]" />
                     <span className="truncate">Tổng quan hệ thống</span>
@@ -267,7 +267,7 @@ export function DashboardSidebar({
                   <Link
                     href="/dashboard/settings"
                     title="Cài đặt"
-                    className="mr-2 grid size-6 place-items-center rounded text-[#5c6b73] hover:text-[#002b6b] hover:bg-[#d9e2ff]/50 transition-colors cursor-pointer"
+                    className="mr-2 grid size-6 cursor-pointer place-items-center rounded text-[#5c6b73] transition-colors hover:bg-[#d9e2ff]/50 hover:text-[#002b6b]"
                   >
                     <Settings className="size-3.5" />
                   </Link>
@@ -286,14 +286,15 @@ export function DashboardSidebar({
               <div key={group.id} className="w-full">
                 {!isExpanded ? (
                   /* Collapsed Rail Item */
-                  <div className="relative group flex justify-center py-1">
+                  <div className="group relative flex justify-center py-1">
                     <Link
                       href={group.items[0]?.href || '/dashboard'}
                       title={group.label}
-                      className={`grid size-10 place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 cursor-pointer ${hasActiveChild
-                          ? 'bg-[#edf3ff] border-[#b6ceff] text-[#002b6b] font-semibold'
+                      className={`grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
+                        hasActiveChild
+                          ? 'border-[#b6ceff] bg-[#edf3ff] font-semibold text-[#002b6b]'
                           : 'border-transparent text-[#5c6b73] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                        }`}
+                      }`}
                     >
                       <GroupIcon className="size-[18px]" />
                     </Link>
@@ -305,9 +306,9 @@ export function DashboardSidebar({
                     <button
                       type="button"
                       onClick={() => toggleGroup(group.id)}
-                      className="flex w-full items-center justify-between rounded px-1.5 py-1.5 text-left text-[11px] font-bold uppercase tracking-wider text-[#002b6b] hover:bg-[#f2f4f7] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 cursor-pointer"
+                      className="flex w-full cursor-pointer items-center justify-between rounded px-1.5 py-1.5 text-left text-[11px] font-bold tracking-wider text-[#002b6b] uppercase transition-colors outline-none hover:bg-[#f2f4f7] focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex min-w-0 items-center gap-2">
                         <GroupIcon className="size-4 shrink-0 text-[#002b6b]" />
                         <span className="truncate">{group.label}</span>
                       </div>
@@ -320,7 +321,7 @@ export function DashboardSidebar({
 
                     {/* Sub-items (indented, Atlas soft pill on active) */}
                     {isOpen && (
-                      <div className="flex flex-col gap-0.5 pl-6 pr-0.5 pt-0.5">
+                      <div className="flex flex-col gap-0.5 pt-0.5 pr-0.5 pl-6">
                         {group.items.map((item) => {
                           const isActive = isActivePath(pathname, item.href);
 
@@ -329,10 +330,11 @@ export function DashboardSidebar({
                               key={item.href}
                               href={item.href}
                               aria-current={isActive ? 'page' : undefined}
-                              className={`flex w-full items-center rounded-md px-3 py-1.5 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 cursor-pointer ${isActive
-                                  ? 'bg-[#e2e8f0]/90 text-[#002b6b] font-semibold shadow-2xs'
+                              className={`flex w-full cursor-pointer items-center rounded-md px-3 py-1.5 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
+                                isActive
+                                  ? 'bg-[#e2e8f0]/90 font-semibold text-[#002b6b] shadow-2xs'
                                   : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                                }`}
+                              }`}
                             >
                               <span className="truncate">{item.label}</span>
                             </Link>
@@ -349,15 +351,16 @@ export function DashboardSidebar({
 
         {/* Bottom Sidebar Footer with MongoDB Atlas Collapse Toggle */}
         <div
-          className={`flex h-12 shrink-0 items-center border-t border-[#e0e3e6]/80 px-3 ${!isExpanded ? 'justify-center' : 'justify-end'
-            }`}
+          className={`flex h-12 shrink-0 items-center border-t border-[#e0e3e6]/80 px-3 ${
+            !isExpanded ? 'justify-center' : 'justify-end'
+          }`}
         >
           <button
             type="button"
             onClick={toggleSidebar}
             aria-label={isCollapsed ? 'Mở rộng & Ghim menu' : 'Thu gọn menu'}
             title={isCollapsed ? 'Mở rộng & Ghim menu' : 'Thu gọn menu'}
-            className="grid size-8 place-items-center rounded-md text-[#5c6b73] hover:bg-[#f2f4f7] hover:text-[#002b6b] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b] cursor-pointer"
+            className="grid size-8 cursor-pointer place-items-center rounded-md text-[#5c6b73] transition-colors outline-none hover:bg-[#f2f4f7] hover:text-[#002b6b] focus-visible:ring-2 focus-visible:ring-[#002b6b]"
           >
             {isCollapsed ? (
               <PanelLeftOpen className="size-4" />
@@ -370,15 +373,17 @@ export function DashboardSidebar({
 
       {/* Mobile Drawer Backdrop & Slide-In Sheet */}
       <div
-        className={`fixed inset-0 z-50 lg:hidden transition-all duration-300 ${isMobileOpen ? 'visible pointer-events-auto' : 'invisible pointer-events-none'
-          }`}
+        className={`fixed inset-0 z-50 transition-all duration-300 lg:hidden ${
+          isMobileOpen ? 'pointer-events-auto visible' : 'pointer-events-none invisible'
+        }`}
         aria-hidden={!isMobileOpen}
       >
         {/* Backdrop */}
         <div
           onClick={closeMobileSidebar}
-          className={`absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-300 ${isMobileOpen ? 'opacity-100' : 'opacity-0'
-            }`}
+          className={`absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-300 ${
+            isMobileOpen ? 'opacity-100' : 'opacity-0'
+          }`}
         />
 
         {/* Drawer Panel */}
@@ -386,8 +391,9 @@ export function DashboardSidebar({
           role="dialog"
           aria-modal="true"
           aria-label="Menu điều hướng hệ thống"
-          className={`absolute top-0 bottom-0 left-0 flex w-[280px] max-w-[85vw] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'
-            }`}
+          className={`absolute top-0 bottom-0 left-0 flex w-[280px] max-w-[85vw] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
+            isMobileOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
         >
           {/* Drawer Header */}
           <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#e0e3e6] px-4">
@@ -406,22 +412,23 @@ export function DashboardSidebar({
               type="button"
               onClick={closeMobileSidebar}
               aria-label="Đóng menu"
-              className="grid size-8 place-items-center rounded-lg text-[#5c6b73] hover:bg-[#f2f4f7] hover:text-[#002b6b] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]"
+              className="grid size-8 place-items-center rounded-lg text-[#5c6b73] transition-colors outline-none hover:bg-[#f2f4f7] hover:text-[#002b6b] focus-visible:ring-2 focus-visible:ring-[#002b6b]"
             >
               <X className="size-5" />
             </button>
           </div>
 
           {/* Drawer Navigation List */}
-          <div className="flex-1 overflow-y-auto p-3 space-y-3.5 scrollbar-thin">
+          <div className="flex-1 scrollbar-thin space-y-3.5 overflow-y-auto p-3">
             {canAccessOverview && (
               <Link
                 href="/dashboard"
                 onClick={closeMobileSidebar}
-                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${isOverviewActive
-                    ? 'bg-[#edf3ff] border border-[#b6ceff] text-[#002b6b]'
+                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                  isOverviewActive
+                    ? 'border border-[#b6ceff] bg-[#edf3ff] text-[#002b6b]'
                     : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                  }`}
+                }`}
               >
                 <House className="size-[18px] shrink-0 text-[#002b6b]" />
                 <span>Tổng quan hệ thống</span>
@@ -437,9 +444,9 @@ export function DashboardSidebar({
                   <button
                     type="button"
                     onClick={() => toggleGroup(group.id)}
-                    className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[11px] font-bold uppercase tracking-wider text-[#002b6b] hover:bg-[#f2f4f7] transition-colors outline-none cursor-pointer"
+                    className="flex w-full cursor-pointer items-center justify-between rounded px-2 py-1.5 text-left text-[11px] font-bold tracking-wider text-[#002b6b] uppercase transition-colors outline-none hover:bg-[#f2f4f7]"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex min-w-0 items-center gap-2">
                       <GroupIcon className="size-4 shrink-0 text-[#002b6b]" />
                       <span className="truncate">{group.label}</span>
                     </div>
@@ -451,7 +458,7 @@ export function DashboardSidebar({
                   </button>
 
                   {isOpen && (
-                    <div className="flex flex-col gap-0.5 pl-6 pr-0.5 pt-0.5">
+                    <div className="flex flex-col gap-0.5 pt-0.5 pr-0.5 pl-6">
                       {group.items.map((item) => {
                         const isActive = isActivePath(pathname, item.href);
 
@@ -460,10 +467,11 @@ export function DashboardSidebar({
                             key={item.href}
                             href={item.href}
                             onClick={closeMobileSidebar}
-                            className={`flex w-full items-center rounded-md px-3 py-2 text-[13px] font-medium transition-all ${isActive
-                                ? 'bg-[#e2e8f0]/90 text-[#002b6b] font-semibold'
+                            className={`flex w-full items-center rounded-md px-3 py-2 text-[13px] font-medium transition-all ${
+                              isActive
+                                ? 'bg-[#e2e8f0]/90 font-semibold text-[#002b6b]'
                                 : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                              }`}
+                            }`}
                           >
                             <span className="truncate">{item.label}</span>
                           </Link>
@@ -486,7 +494,7 @@ export function DashboardSidebar({
                   closeMobileSidebar();
                   void onLogout();
                 }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-[#ba1a1a] hover:bg-[#ffdad6]/50 transition-colors disabled:opacity-50"
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-[#ba1a1a] transition-colors hover:bg-[#ffdad6]/50 disabled:opacity-50"
               >
                 <LogOut className="size-4" />
                 <span>Đăng xuất</span>
@@ -499,7 +507,7 @@ export function DashboardSidebar({
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Điều hướng nhanh"
-        className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-[#e0e3e6] bg-white px-2 lg:hidden shadow-lg"
+        className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-[#e0e3e6] bg-white px-2 shadow-lg lg:hidden"
       >
         {allPermittedItems.slice(0, 4).map((item) => {
           const isActive = isActivePath(pathname, item.href);
@@ -511,13 +519,12 @@ export function DashboardSidebar({
               href={item.href}
               title={item.label}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-1 transition-all ${isActive
-                  ? 'text-[#002b6b] font-bold'
-                  : 'text-[#5c6b73] hover:text-[#002b6b]'
-                }`}
+              className={`flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-1 transition-all ${
+                isActive ? 'font-bold text-[#002b6b]' : 'text-[#5c6b73] hover:text-[#002b6b]'
+              }`}
             >
               <Icon className={`size-5 ${isActive ? 'text-[#002b6b]' : 'text-[#5c6b73]'}`} />
-              <span className="text-[10px] max-w-[64px] truncate">{item.label}</span>
+              <span className="max-w-[64px] truncate text-[10px]">{item.label}</span>
             </Link>
           );
         })}
@@ -526,7 +533,7 @@ export function DashboardSidebar({
           type="button"
           onClick={openMobileSidebar}
           aria-label="Tất cả chức năng"
-          className="flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-1 text-[#5c6b73] hover:text-[#002b6b] transition-colors"
+          className="flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-1 text-[#5c6b73] transition-colors hover:text-[#002b6b]"
         >
           <Menu className="size-5" />
           <span className="text-[10px]">Tất cả</span>

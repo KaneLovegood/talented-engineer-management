@@ -6,19 +6,16 @@ import {
   ArrowLeft,
   CheckCircle2,
   Copy,
-  FilePlus,
   LoaderCircle,
-  LockKeyhole,
   Pencil,
   Plus,
   Send,
-  Shield,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { AccessDeniedView } from '@/components/layout/access-denied';
+import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { DetailSkeleton, Skeleton, TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
@@ -48,19 +45,18 @@ import type {
 } from '@/features/scoring/types/scoring.types';
 import { notification, notifyApiError } from '@/lib/notification';
 
-import { CopyCriteriaDialog } from '../dialogs/copy-criteria-dialog';
-import { EditRuleSetDialog } from '../dialogs/edit-rule-set-dialog';
-import { CriteriaSummaryStickyBar } from '../summary/criteria-summary-sticky-bar';
-import { RuleSetSetup } from '../setup/rule-set-setup';
-import { SystemTemplateSetup } from '../setup/system-template-setup';
 import { ScoringCriterionCard } from '../criterion/scoring-criterion-card';
 import { ScoringCriterionFormDialog } from '../criterion/scoring-criterion-form-dialog';
 import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
+import { CopyCriteriaDialog } from '../dialogs/copy-criteria-dialog';
+import { EditRuleSetDialog } from '../dialogs/edit-rule-set-dialog';
+import { RuleSetSetup } from '../setup/rule-set-setup';
+import { SystemTemplateSetup } from '../setup/system-template-setup';
+import { CriteriaSummaryStickyBar } from '../summary/criteria-summary-sticky-bar';
 import {
+  Page,
   ScoringCriteriaCreateView,
   ScoringCriteriaManagerList,
-  ScoringCriteriaReadOnlyView,
-  Page,
 } from './scoring-criteria-subviews';
 
 const fieldClass =
@@ -158,18 +154,11 @@ function EvaluationCriteriaManageView({
   const canDeleteCriteria = canDelete('CRITERIA');
   const canApproveCriteria = canApprove('CRITERIA');
 
-  const ruleSetsQuery = useQuery(
-    ruleSetsQueryOptions({ limit: 50 }, !isSystemTemplate),
-  );
+  const ruleSetsQuery = useQuery(ruleSetsQueryOptions({ limit: 50 }, !isSystemTemplate));
   const ruleSetQuery = useQuery(
-    ruleSetQueryOptions(
-      initialRuleSetId ?? '',
-      !isSystemTemplate && Boolean(initialRuleSetId),
-    ),
+    ruleSetQueryOptions(initialRuleSetId ?? '', !isSystemTemplate && Boolean(initialRuleSetId)),
   );
-  const systemTemplatesQuery = useQuery(
-    systemTemplatesManagementQueryOptions(isSystemTemplate),
-  );
+  const systemTemplatesQuery = useQuery(systemTemplatesManagementQueryOptions(isSystemTemplate));
   const listedRuleSets = ruleSetsQuery.data?.items ?? [];
   const ruleSets = isSystemTemplate
     ? (systemTemplatesQuery.data ?? [])
@@ -179,7 +168,9 @@ function EvaluationCriteriaManageView({
   const uniqueRuleSets = useMemo(() => {
     const seen = new Set<string>();
     return ruleSets.filter((item) => {
-      if (seen.has(item.id)) return false;
+      if (seen.has(item.id)) {
+        return false;
+      }
       seen.add(item.id);
       return true;
     });
@@ -268,10 +259,9 @@ function EvaluationCriteriaManageView({
     deleteVersionMutation.isPending ||
     cloneMutation.isPending ||
     publishMutation.isPending;
-  const isLoading =
-    isSystemTemplate
-      ? systemTemplatesQuery.isPending
-      : ruleSetsQuery.isPending || ruleSetQuery.isPending;
+  const isLoading = isSystemTemplate
+    ? systemTemplatesQuery.isPending
+    : ruleSetsQuery.isPending || ruleSetQuery.isPending;
   const queryError =
     (isSystemTemplate ? systemTemplatesQuery.error : (ruleSetsQuery.error ?? ruleSetQuery.error)) ??
     versionsQuery.error ??
@@ -299,7 +289,7 @@ function EvaluationCriteriaManageView({
         queryKey: scoringQueryKeys.versions(selectedRuleSetId),
       });
     } catch (error) {
-      throw new Error(scoringErrorMessage(error));
+      throw new Error(scoringErrorMessage(error), { cause: error });
     }
   }
 
@@ -493,12 +483,13 @@ function EvaluationCriteriaManageView({
                   </span>
                 ) : null}
                 <span
-                  className={`rounded-md px-2.5 py-1 font-semibold ${selectedRuleSet.publicationScope === 'SCHOOL_WIDE'
+                  className={`rounded-md px-2.5 py-1 font-semibold ${
+                    selectedRuleSet.publicationScope === 'SCHOOL_WIDE'
                       ? 'bg-[#d9e2ff] text-[#001944]'
                       : selectedRuleSet.publicationScope === 'SECTOR'
                         ? 'bg-[#fff3e0] text-[#735a00]'
                         : 'bg-[#e8edf5] text-[#395ca5]'
-                    }`}
+                  }`}
                 >
                   Phạm vi:{' '}
                   {selectedRuleSet.publicationScope === 'SCHOOL_WIDE'
@@ -563,10 +554,10 @@ function EvaluationCriteriaManageView({
                   </select>
                 )}
                 {versions.length > 1 &&
-                  selectedVersion &&
-                  selectedVersion.status !== 'PUBLISHED' &&
-                  (selectedVersion.status !== 'ARCHIVED' || isPermanentVersionDelete) &&
-                  canDeleteCriteria ? (
+                selectedVersion &&
+                selectedVersion.status !== 'PUBLISHED' &&
+                (selectedVersion.status !== 'ARCHIVED' || isPermanentVersionDelete) &&
+                canDeleteCriteria ? (
                   <div className="mt-3 flex justify-end">
                     <Button
                       type="button"
@@ -715,10 +706,7 @@ function EvaluationCriteriaManageView({
           ruleSet={selectedRuleSet}
           onClose={() => setEditingRuleSet(false)}
           onUpdated={async (updated) => {
-            queryClient.setQueryData<ScoringRuleSet>(
-              scoringQueryKeys.ruleSet(updated.id),
-              updated,
-            );
+            queryClient.setQueryData<ScoringRuleSet>(scoringQueryKeys.ruleSet(updated.id), updated);
             await queryClient.invalidateQueries({
               queryKey: scoringQueryKeys.ruleSetsRoot(),
             });

@@ -1,11 +1,7 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
-import {
-  Calculator,
-  RotateCcw,
-  X,
-} from 'lucide-react';
+import { Calculator, RotateCcw, X } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -71,31 +67,45 @@ export function LanguageConversionCalculatorModal({
 
   // Sync initial props
   useEffect(() => {
-    if (initialSchemeCode) setSchemeCode(initialSchemeCode);
-    if (initialFramework) setFramework(initialFramework);
+    if (initialSchemeCode) {
+      setSchemeCode(initialSchemeCode);
+    }
+    if (initialFramework) {
+      setFramework(initialFramework);
+    }
   }, [initialSchemeCode, initialFramework]);
 
   // Quick preset presets based on selected scheme
   const quickPresets = useMemo(() => {
-    if (!schemeCode) return [];
-    if (schemeCode.includes('IELTS')) return ['5.5', '6.0', '6.5', '7.0', '7.5', '8.0'];
-    if (schemeCode.includes('TOEIC')) return ['550', '650', '750', '850', '900', '950'];
-    if (schemeCode.includes('TOEFL')) return ['60', '72', '80', '95', '100', '110'];
+    if (!schemeCode) {
+      return [];
+    }
+    if (schemeCode.includes('IELTS')) {
+      return ['5.5', '6.0', '6.5', '7.0', '7.5', '8.0'];
+    }
+    if (schemeCode.includes('TOEIC')) {
+      return ['550', '650', '750', '850', '900', '950'];
+    }
+    if (schemeCode.includes('TOEFL')) {
+      return ['60', '72', '80', '95', '100', '110'];
+    }
     if (currentScheme?.allowedLevels && currentScheme.allowedLevels.length > 0) {
       return currentScheme.allowedLevels;
     }
     return [];
   }, [schemeCode, currentScheme]);
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    return null;
+  }
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200"
+      className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs duration-200"
     >
-      <div className="relative flex w-full max-w-md flex-col rounded-3xl bg-white shadow-2xl overflow-hidden border border-slate-200">
+      <div className="relative flex w-full max-w-md flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
         {/* Calculator Header */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-[#f7f9fc] px-5 py-3.5">
           <div className="flex items-center gap-2">
@@ -103,24 +113,26 @@ export function LanguageConversionCalculatorModal({
               <Calculator className="size-4" />
             </div>
             <div>
-              <h3 className="font-bold text-sm text-slate-900 leading-tight">
+              <h3 className="text-sm leading-tight font-bold text-slate-900">
                 Máy tính quy đổi điểm ngoại ngữ
               </h3>
-              <p className="text-[10px] text-slate-500">Mô phỏng quy đổi sang Bậc chuẩn hóa tương đương</p>
+              <p className="text-[10px] text-slate-500">
+                Mô phỏng quy đổi sang Bậc chuẩn hóa tương đương
+              </p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition"
+            className="grid size-7 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
           >
             <X className="size-4" />
           </button>
         </div>
 
         {/* Calculator Body */}
-        <div className="p-5 space-y-4">
+        <div className="space-y-4 p-5">
           {/* Digital Display Result Screen */}
           <div
             className={`rounded-2xl p-4 transition-all duration-300 ${
@@ -129,7 +141,7 @@ export function LanguageConversionCalculatorModal({
                 : 'bg-gradient-to-br from-slate-800 to-slate-900 text-white'
             }`}
           >
-            <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider uppercase text-slate-300">
+            <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-slate-300 uppercase">
               <span>BẬC QUY ĐỔI ({result?.normalized?.framework || framework})</span>
             </div>
 
@@ -146,7 +158,7 @@ export function LanguageConversionCalculatorModal({
               </div>
 
               <div className="text-right">
-                <span className="text-[10px] text-slate-300 block">Đầu vào</span>
+                <span className="block text-[10px] text-slate-300">Đầu vào</span>
                 <span className="font-mono text-sm font-bold text-amber-300">
                   {rawValue || '--'}
                 </span>
@@ -154,11 +166,11 @@ export function LanguageConversionCalculatorModal({
             </div>
 
             {result?.normalized?.description ? (
-              <p className="mt-2 text-[11px] text-slate-200 border-t border-white/10 pt-1.5 leading-relaxed">
+              <p className="mt-2 border-t border-white/10 pt-1.5 text-[11px] leading-relaxed text-slate-200">
                 {result.normalized.description}
               </p>
             ) : !rawValue.trim() ? (
-              <p className="mt-2 text-[11px] text-slate-400 border-t border-white/10 pt-1.5">
+              <p className="mt-2 border-t border-white/10 pt-1.5 text-[11px] text-slate-400">
                 Vui lòng nhập điểm hoặc chọn giá trị mẫu bên dưới để quy đổi.
               </p>
             ) : null}
@@ -182,7 +194,7 @@ export function LanguageConversionCalculatorModal({
           <div className="space-y-3">
             {/* Scheme Selector */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              <label className="mb-1 block text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                 Chứng chỉ & Thang đo
               </label>
               <select
@@ -190,7 +202,7 @@ export function LanguageConversionCalculatorModal({
                 onChange={(e) => {
                   setSchemeCode(e.target.value);
                 }}
-                className="h-9.5 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-800 outline-none transition focus:border-[#002b6b] focus:bg-white"
+                className="h-9.5 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-800 transition outline-none focus:border-[#002b6b] focus:bg-white"
               >
                 {dbSchemes.length === 0 ? (
                   <option value="">-- Đang tải danh sách thang đo... --</option>
@@ -207,13 +219,13 @@ export function LanguageConversionCalculatorModal({
             {/* Target Framework Selector */}
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                <label className="mb-1 block text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                   Khung quy đổi
                 </label>
                 <select
                   value={framework}
                   onChange={(e) => setFramework(e.target.value)}
-                  className="h-9.5 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-[#002b6b] outline-none transition focus:border-[#002b6b] focus:bg-white"
+                  className="h-9.5 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-[#002b6b] transition outline-none focus:border-[#002b6b] focus:bg-white"
                 >
                   <option value="CEFR">CEFR (A1 - C2)</option>
                   <option value="VN6">VN6 (Bậc 1 - 6)</option>
@@ -222,7 +234,7 @@ export function LanguageConversionCalculatorModal({
 
               {/* Value Input */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                <label className="mb-1 block text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                   Giá trị / Cấp bậc
                 </label>
                 <input
@@ -230,7 +242,7 @@ export function LanguageConversionCalculatorModal({
                   value={rawValue}
                   onChange={(e) => setRawValue(e.target.value)}
                   placeholder="e.g. 6.5, 785, N2..."
-                  className="h-9.5 w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs font-bold text-slate-900 outline-none transition focus:border-[#002b6b] focus:ring-2 focus:ring-[#002b6b]/10"
+                  className="h-9.5 w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-xs font-bold text-slate-900 transition outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#002b6b]/10"
                 />
               </div>
             </div>
@@ -238,7 +250,7 @@ export function LanguageConversionCalculatorModal({
             {/* Quick Presets Chips */}
             {quickPresets.length > 0 && (
               <div>
-                <span className="text-[10px] font-semibold text-slate-400 block mb-1">
+                <span className="mb-1 block text-[10px] font-semibold text-slate-400">
                   Chọn nhanh giá trị mẫu:
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -278,7 +290,7 @@ export function LanguageConversionCalculatorModal({
           <Button
             size="sm"
             onClick={onClose}
-            className="h-8.5 px-4 text-xs font-bold bg-[#002b6b] hover:bg-[#1a428a] text-white"
+            className="h-8.5 bg-[#002b6b] px-4 text-xs font-bold text-white hover:bg-[#1a428a]"
           >
             Đóng máy tính
           </Button>

@@ -1,11 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 
-import {
-  getUser,
-  getUserCreationOptions,
-  listCoordinators,
-  listUsers,
-} from '../api/users.api';
+import { getUser, getUserCreationOptions, listCoordinators, listUsers } from '../api/users.api';
 import type { ListUsersQuery } from '../types/users.types';
 
 export const usersQueryKeys = {

@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
+
 import { ROLE_CODES, type RoleCode } from '../auth.types';
 import { SCOPE_TYPES, type ScopeType } from '../rbac.types';
 
@@ -22,7 +23,13 @@ export class UserRoleAssignmentEntity {
   @Prop({ trim: true })
   assignedBy?: string;
 
-  @Prop({ enum: ['ACTIVE', 'DISABLED'], default: 'ACTIVE', required: true, index: true, type: String })
+  @Prop({
+    enum: ['ACTIVE', 'DISABLED'],
+    default: 'ACTIVE',
+    required: true,
+    index: true,
+    type: String,
+  })
   status!: 'ACTIVE' | 'DISABLED';
 
   @Prop({ default: () => new Date(), required: true })

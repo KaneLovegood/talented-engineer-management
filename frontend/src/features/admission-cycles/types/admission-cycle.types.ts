@@ -127,4 +127,3 @@ export interface ConfirmPaperApplicationInput {
   note?: string;
   paperFormAttachmentId?: string;
 }
-

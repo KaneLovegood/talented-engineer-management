@@ -60,7 +60,9 @@ const STEPS = [
 function getEffectiveTemplateKind(
   version: ScoringRuleSetVersionOption,
 ): 'ADMISSION' | 'PROMOTION' | 'COMPLETION' {
-  if (version.templateKind) return version.templateKind;
+  if (version.templateKind) {
+    return version.templateKind;
+  }
   const nameLower = version.name.toLowerCase();
   if (
     nameLower.includes('học tiếp') ||
@@ -105,14 +107,22 @@ function generateDefaultClassCode(
 
 function getVersionKindLabel(version: ScoringRuleSetVersionOption) {
   const kind = getEffectiveTemplateKind(version);
-  if (kind === 'ADMISSION') return 'Xét tuyển';
-  if (kind === 'PROMOTION') return 'Xét học tiếp';
+  if (kind === 'ADMISSION') {
+    return 'Xét tuyển';
+  }
+  if (kind === 'PROMOTION') {
+    return 'Xét học tiếp';
+  }
   return 'Hoàn thành';
 }
 
 function getStepCircleClass(currentStep: number, stepId: number) {
-  if (currentStep > stepId) return 'bg-[#002b6b] text-white shadow-xs';
-  if (currentStep === stepId) return 'bg-[#002b6b] text-white shadow-md ring-4 ring-[#d9e2ff]';
+  if (currentStep > stepId) {
+    return 'bg-[#002b6b] text-white shadow-xs';
+  }
+  if (currentStep === stepId) {
+    return 'bg-[#002b6b] text-white shadow-md ring-4 ring-[#d9e2ff]';
+  }
   return 'border-2 border-[#c4c6d2] bg-white text-[#747782]';
 }
 
@@ -168,15 +178,31 @@ function StepActions({
 }) {
   return (
     <div className="mt-6 border-t border-[#e0e3e6]/80 pt-5">
-      {error && <p role="alert" className="mb-3 text-sm text-[#ba1a1a] text-right">{error}</p>}
+      {error && (
+        <p role="alert" className="mb-3 text-right text-sm text-[#ba1a1a]">
+          {error}
+        </p>
+      )}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         {onBack ? (
-          <Button type="button" variant="outline" onClick={onBack} disabled={isPending} className="h-10">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onBack}
+            disabled={isPending}
+            className="h-10"
+          >
             <ArrowLeft className="mr-2 size-4" />
             Quay lại
           </Button>
         ) : (
-          <Button type="button" variant="outline" nativeButton={false} render={<Link href="/dashboard/programs" />} className="h-10">
+          <Button
+            type="button"
+            variant="outline"
+            nativeButton={false}
+            render={<Link href="/dashboard/programs" />}
+            className="h-10"
+          >
             Hủy
           </Button>
         )}
@@ -187,7 +213,7 @@ function StepActions({
             e.preventDefault();
             onNext();
           }}
-          className="h-10 bg-[#002b6b] px-5 font-semibold text-white hover:bg-[#1a428a] cursor-pointer"
+          className="h-10 cursor-pointer bg-[#002b6b] px-5 font-semibold text-white hover:bg-[#1a428a]"
         >
           {isPending && <LoaderCircle className="mr-2 size-4 animate-spin" />}
           {nextLabel}
@@ -225,7 +251,9 @@ function CoordinatorModal({
     }
   }, [isOpen, selectedIds]);
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    return null;
+  }
 
   const term = searchTerm.toLowerCase().trim();
   const filtered = coordinators.filter(
@@ -265,15 +293,15 @@ function CoordinatorModal({
         className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-[#c4c6d2] bg-white shadow-[0_12px_40px_rgba(0,0,0,0.18)]"
       >
         <div className="flex items-center justify-between border-b border-[#e0e3e6] px-4 py-3.5 sm:px-6 sm:py-4">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
-            <div className="flex size-9 sm:size-10 shrink-0 items-center justify-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
+          <div className="flex min-w-0 items-center gap-2.5 pr-2 sm:gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#d9e2ff] text-[#002b6b] sm:size-10">
               <Users className="size-4.5 sm:size-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-bold text-[#191c1e] truncate">
+              <h3 className="truncate text-sm font-bold text-[#191c1e] sm:text-base">
                 Chọn người phụ trách chương trình
               </h3>
-              <p className="text-xs text-[#747782] truncate">
+              <p className="truncate text-xs text-[#747782]">
                 Các cán bộ / giảng viên thuộc ngành {majorName || 'đã chọn'}.
               </p>
             </div>
@@ -305,7 +333,7 @@ function CoordinatorModal({
                 type="button"
                 variant="outline"
                 onClick={handleSelectAll}
-                className="h-9 w-full sm:w-auto shrink-0 text-xs font-semibold"
+                className="h-9 w-full shrink-0 text-xs font-semibold sm:w-auto"
               >
                 {filtered.every((c) => tempSelected.includes(c.id))
                   ? 'Bỏ chọn tất cả'
@@ -324,13 +352,13 @@ function CoordinatorModal({
                   <div
                     key={coordinator.id}
                     onClick={() => toggleSelect(coordinator.id)}
-                    className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 sm:p-3.5 transition-all ${
+                    className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition-all sm:p-3.5 ${
                       isSelected
                         ? 'border-[#002b6b] bg-[#f4f7ff] shadow-xs'
                         : 'border-[#e0e3e6] bg-white hover:border-[#c4c6d2] hover:bg-[#fbfcfe]'
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <input
                         type="checkbox"
                         checked={isSelected}
@@ -340,7 +368,7 @@ function CoordinatorModal({
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                          <span className="text-sm font-bold text-[#191c1e] truncate">
+                          <span className="truncate text-sm font-bold text-[#191c1e]">
                             {coordinator.name}
                           </span>
                           {coordinator.institutionalCode && (
@@ -349,7 +377,9 @@ function CoordinatorModal({
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-xs text-[#747782] truncate">{coordinator.email}</p>
+                        <p className="mt-0.5 truncate text-xs text-[#747782]">
+                          {coordinator.email}
+                        </p>
                       </div>
                     </div>
                     {Boolean(coordinator.assignedPrograms?.length) && (
@@ -364,7 +394,7 @@ function CoordinatorModal({
               })}
             </div>
           ) : (
-            <div className="rounded-xl border border-dashed border-[#c4c6d2] p-6 sm:p-8 text-center">
+            <div className="rounded-xl border border-dashed border-[#c4c6d2] p-6 text-center sm:p-8">
               <Users className="mx-auto size-8 text-[#747782]" />
               <p className="mt-2 text-sm font-semibold text-[#191c1e]">
                 Không tìm thấy cán bộ phụ trách nào
@@ -378,12 +408,18 @@ function CoordinatorModal({
           )}
         </div>
 
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-[#e0e3e6] px-4 py-3.5 sm:px-6 sm:py-4">
-          <p className="text-xs font-semibold text-[#434651] text-center sm:text-left">
-            Đã chọn: <span className="font-bold text-[#002b6b]">{tempSelected.length}</span> người phụ trách
+        <div className="flex flex-col-reverse gap-3 border-t border-[#e0e3e6] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
+          <p className="text-center text-xs font-semibold text-[#434651] sm:text-left">
+            Đã chọn: <span className="font-bold text-[#002b6b]">{tempSelected.length}</span> người
+            phụ trách
           </p>
-          <div className="flex gap-2 w-full sm:w-auto">
-            <Button type="button" variant="outline" onClick={onClose} className="h-9 flex-1 sm:flex-none px-3 text-xs">
+          <div className="flex w-full gap-2 sm:w-auto">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="h-9 flex-1 px-3 text-xs sm:flex-none"
+            >
               Hủy
             </Button>
             <Button
@@ -392,7 +428,7 @@ function CoordinatorModal({
                 onSave(tempSelected);
                 onClose();
               }}
-              className="h-9 flex-1 sm:flex-none bg-[#002b6b] px-4 text-xs font-semibold text-white hover:bg-[#1a428a]"
+              className="h-9 flex-1 bg-[#002b6b] px-4 text-xs font-semibold text-white hover:bg-[#1a428a] sm:flex-none"
             >
               Xác nhận ({tempSelected.length})
             </Button>
@@ -480,8 +516,12 @@ export function ProgramCreateView() {
   );
 
   const effectiveFacultyCode = useMemo(() => {
-    if (facultyCode) return facultyCode;
-    if (!options?.faculties?.length) return '';
+    if (facultyCode) {
+      return facultyCode;
+    }
+    if (!options?.faculties?.length) {
+      return '';
+    }
 
     if (isSystemAdministrator) {
       const fit = options.faculties.find(
@@ -506,8 +546,12 @@ export function ProgramCreateView() {
   );
 
   const availableMajors = useMemo<MajorOption[]>(() => {
-    if (!options?.majors) return [];
-    if (!effectiveFacultyCode) return options.majors;
+    if (!options?.majors) {
+      return [];
+    }
+    if (!effectiveFacultyCode) {
+      return options.majors;
+    }
     return options.majors.filter((major) => major.facultyCode === effectiveFacultyCode);
   }, [options?.majors, effectiveFacultyCode]);
 
@@ -572,7 +616,9 @@ export function ProgramCreateView() {
   };
 
   const availableCoordinators = useMemo(() => {
-    if (!coordinatorsQuery.data) return [];
+    if (!coordinatorsQuery.data) {
+      return [];
+    }
     return coordinatorsQuery.data.filter((coord) => {
       if (majorCode && coord.majorCodes?.length) {
         return coord.majorCodes.includes(majorCode);
@@ -602,14 +648,20 @@ export function ProgramCreateView() {
 
   const scoringRuleSetVersions = options?.scoringRuleSetVersions;
   const applicableVersions = useMemo(() => {
-    if (!scoringRuleSetVersions) return [];
-    if (!effectiveFacultyCode) return scoringRuleSetVersions;
+    if (!scoringRuleSetVersions) {
+      return [];
+    }
+    if (!effectiveFacultyCode) {
+      return scoringRuleSetVersions;
+    }
 
     const facultyNameLower = selectedFaculty?.name.toLowerCase();
     const facultyCodeLower = effectiveFacultyCode.toLowerCase();
 
     return scoringRuleSetVersions.filter((version) => {
-      if (version.isSystemTemplate || version.publicationScope === 'SCHOOL_WIDE') return true;
+      if (version.isSystemTemplate || version.publicationScope === 'SCHOOL_WIDE') {
+        return true;
+      }
 
       if (version.managingDepartment) {
         const deptLower = version.managingDepartment.toLowerCase();
@@ -652,9 +704,7 @@ export function ProgramCreateView() {
   const numStudents = numClasses * avgStudentsPerClass;
 
   const toggleVersion = (id: string) =>
-    setVersionIds((curr) =>
-      curr.includes(id) ? curr.filter((v) => v !== id) : [...curr, id],
-    );
+    setVersionIds((curr) => (curr.includes(id) ? curr.filter((v) => v !== id) : [...curr, id]));
 
   const resetToAutoCode = () => {
     setIsCodeCustomized(false);
@@ -663,7 +713,9 @@ export function ProgramCreateView() {
         ? `${effectiveFacultyCode}_${majorCode}_K${entryCohortNumber}`
         : '',
     );
-    if (fieldErrors.code) setFieldErrors((prev) => ({ ...prev, code: false }));
+    if (fieldErrors.code) {
+      setFieldErrors((prev) => ({ ...prev, code: false }));
+    }
   };
 
   function validateStep1(): boolean {
@@ -702,14 +754,14 @@ export function ProgramCreateView() {
 
     setFieldErrors(errs);
     setError(msg);
-    if (focusEl) setTimeout(() => focusEl?.focus(), 0);
+    if (focusEl) {
+      setTimeout(() => focusEl?.focus(), 0);
+    }
     return !msg;
   }
 
   function validateStep2(): boolean {
-    const hasAdmission = versionIds.some((id) =>
-      admissionVersions.some((v) => v.id === id),
-    );
+    const hasAdmission = versionIds.some((id) => admissionVersions.some((v) => v.id === id));
     if (!hasAdmission) {
       setError('Vui lòng chọn ít nhất một bộ tiêu chí xét tuyển (bắt buộc).');
       return false;
@@ -753,7 +805,9 @@ export function ProgramCreateView() {
   }
 
   function handleGoToStep(step: 1 | 2 | 3 | 4) {
-    if (step === currentStep) return;
+    if (step === currentStep) {
+      return;
+    }
     if (step > currentStep) {
       if (currentStep === 1 && !validateStep1()) return;
       if (currentStep === 2 && !validateStep2()) return;
@@ -813,7 +867,7 @@ export function ProgramCreateView() {
 
   if (optionsQuery.isPending) {
     return (
-      <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-12 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+      <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
           <FormSkeleton />
         </div>
@@ -823,7 +877,7 @@ export function ProgramCreateView() {
 
   if (!options) {
     return (
-      <main className="min-h-dvh bg-[#f7f9fc] pb-12 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+      <main className="min-h-dvh bg-[#f7f9fc] pb-12 transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
           <p className="p-6 text-sm text-[#ba1a1a]">{getApiErrorMessage(optionsQuery.error)}</p>
         </div>
@@ -862,14 +916,15 @@ export function ProgramCreateView() {
       badge: 'Có thể bổ sung sau',
       badgeClass: 'bg-[#747782]/10 text-[#434651]',
       versions: completionVersions,
-      emptyMessage: 'Chưa có bộ tiêu chí hoàn thành chương trình (có thể gắn sau khi tạo chương trình).',
+      emptyMessage:
+        'Chưa có bộ tiêu chí hoàn thành chương trình (có thể gắn sau khi tạo chương trình).',
       emptySubtext: null,
       showCreateButton: false,
     },
   ];
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-12 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -890,14 +945,14 @@ export function ProgramCreateView() {
         {/* Stepper Bar */}
         <nav
           aria-label="Các bước tạo chương trình"
-          className="mt-6 rounded-xl border border-[#c4c6d2]/60 bg-white p-3 sm:p-4 md:p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] overflow-x-auto no-scrollbar"
+          className="no-scrollbar mt-6 overflow-x-auto rounded-xl border border-[#c4c6d2]/60 bg-white p-3 shadow-[0_2px_8px_rgba(0,0,0,0.04)] sm:p-4 md:p-5"
         >
-          <ol className="flex min-w-max sm:min-w-0 items-center justify-between sm:justify-center gap-1 sm:gap-3 md:gap-6">
+          <ol className="flex min-w-max items-center justify-between gap-1 sm:min-w-0 sm:justify-center sm:gap-3 md:gap-6">
             {STEPS.map(({ id, title }, idx) => (
               <li key={id} className="flex shrink-0 items-center">
                 {idx > 0 && (
                   <ArrowRight
-                    className={`mr-2 sm:mr-4 size-3 sm:size-4 ${
+                    className={`mr-2 size-3 sm:mr-4 sm:size-4 ${
                       currentStep > id - 1 ? 'text-[#002b6b]' : 'text-[#c4c6d2]'
                     }`}
                   />
@@ -960,7 +1015,9 @@ export function ProgramCreateView() {
                         value={name}
                         onChange={(e) => {
                           setName(e.target.value);
-                          if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: false }));
+                          if (fieldErrors.name) {
+                            setFieldErrors((prev) => ({ ...prev, name: false }));
+                          }
                         }}
                         placeholder="Ví dụ: Chương trình KSTN Kỹ thuật Phần mềm K18"
                       />
@@ -1011,7 +1068,10 @@ export function ProgramCreateView() {
                         }}
                         disabled={!effectiveFacultyCode || availableMajors.length === 0}
                       >
-                        <option value="" disabled={!effectiveFacultyCode || availableMajors.length === 0}>
+                        <option
+                          value=""
+                          disabled={!effectiveFacultyCode || availableMajors.length === 0}
+                        >
                           {majorSelectPlaceholder}
                         </option>
                         {availableMajors.map((major) => (
@@ -1053,7 +1113,9 @@ export function ProgramCreateView() {
                           onChange={(e) => {
                             setCode(e.target.value.toUpperCase().replace(/\s+/g, '_'));
                             setIsCodeCustomized(true);
-                            if (fieldErrors.code) setFieldErrors((prev) => ({ ...prev, code: false }));
+                            if (fieldErrors.code) {
+                              setFieldErrors((prev) => ({ ...prev, code: false }));
+                            }
                           }}
                           placeholder="Tự sinh sau khi chọn khoa và ngành"
                           className={isCodeCustomized ? 'pr-8' : ''}
@@ -1099,13 +1161,18 @@ export function ProgramCreateView() {
 
                   <div className="mt-6 space-y-6">
                     {criteriaCategories.map((cat, idx) => (
-                      <div key={cat.title} className={idx > 0 ? 'border-t border-[#e0e3e6] pt-5' : ''}>
+                      <div
+                        key={cat.title}
+                        className={idx > 0 ? 'border-t border-[#e0e3e6] pt-5' : ''}
+                      >
                         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                           <div className="flex items-center gap-2">
                             <span className="text-[12px] font-semibold tracking-[0.04em] text-[#191c1e] uppercase">
                               {cat.title}
                             </span>
-                            <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${cat.badgeClass}`}>
+                            <span
+                              className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${cat.badgeClass}`}
+                            >
                               {cat.badge}
                             </span>
                           </div>
@@ -1212,10 +1279,12 @@ export function ProgramCreateView() {
                         <Users className="size-4 shrink-0 text-[#395ca5]" />
                         <div>
                           <p className="font-semibold">
-                            Tổng quy mô tuyển sinh: <span className="text-sm font-bold">{numStudents}</span> sinh viên
+                            Tổng quy mô tuyển sinh:{' '}
+                            <span className="text-sm font-bold">{numStudents}</span> sinh viên
                           </p>
                           <p className="mt-0.5 text-[#434651]">
-                            Dự kiến chia đều cho {numClasses} lớp học (~{avgStudentsPerClass} sinh viên / lớp).
+                            Dự kiến chia đều cho {numClasses} lớp học (~{avgStudentsPerClass} sinh
+                            viên / lớp).
                           </p>
                         </div>
                       </div>
@@ -1315,14 +1384,15 @@ export function ProgramCreateView() {
                               key={c.id}
                               className="flex items-center justify-between rounded-lg border border-[#e0e3e6] bg-white p-2.5 text-xs"
                             >
-                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              <div className="flex min-w-0 flex-1 items-center gap-2.5">
                                 <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#002b6b] text-[11px] font-bold text-white">
                                   {c.name.charAt(0)}
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <p className="truncate font-semibold text-[#191c1e]">{c.name}</p>
                                   <p className="truncate text-[10px] text-[#747782]">
-                                    {c.institutionalCode ? `${c.institutionalCode} · ` : ''}{c.email}
+                                    {c.institutionalCode ? `${c.institutionalCode} · ` : ''}
+                                    {c.email}
                                   </p>
                                 </div>
                               </div>
@@ -1348,7 +1418,8 @@ export function ProgramCreateView() {
                             Chưa phân công người phụ trách
                           </p>
                           <p className="mt-0.5 text-xs text-[#747782]">
-                            Bạn có thể chọn một hoặc nhiều cán bộ cùng ngành để phụ trách hoặc phân công sau.
+                            Bạn có thể chọn một hoặc nhiều cán bộ cùng ngành để phụ trách hoặc phân
+                            công sau.
                           </p>
                           <Button
                             type="button"
@@ -1396,14 +1467,16 @@ export function ProgramCreateView() {
                   {name.trim() || 'Chưa nhập tên chương trình...'}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                  {[`Mã: ${code.trim() || '—'}`, `Khóa K${entryCohortNumber || '—'}`].map((text) => (
-                    <span
-                      key={text}
-                      className="inline-flex items-center rounded-md bg-white px-2.5 py-1 font-medium text-[#434651] shadow-xs ring-1 ring-[#c4c6d2]/60"
-                    >
-                      {text}
-                    </span>
-                  ))}
+                  {[`Mã: ${code.trim() || '—'}`, `Khóa K${entryCohortNumber || '—'}`].map(
+                    (text) => (
+                      <span
+                        key={text}
+                        className="inline-flex items-center rounded-md bg-white px-2.5 py-1 font-medium text-[#434651] shadow-xs ring-1 ring-[#c4c6d2]/60"
+                      >
+                        {text}
+                      </span>
+                    ),
+                  )}
                 </div>
               </div>
 
@@ -1422,7 +1495,9 @@ export function ProgramCreateView() {
                   <GraduationCap className="mt-0.5 size-4 shrink-0 text-[#395ca5]" />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium text-[#747782]">Ngành đào tạo</p>
-                    <p className={`font-semibold ${selectedMajorName ? 'text-[#191c1e]' : 'text-[#747782] italic'}`}>
+                    <p
+                      className={`font-semibold ${selectedMajorName ? 'text-[#191c1e]' : 'text-[#747782] italic'}`}
+                    >
                       {selectedMajorName || 'Chưa chọn ngành áp dụng'}
                     </p>
                   </div>
@@ -1531,7 +1606,7 @@ export function ProgramCreateView() {
                     type="button"
                     variant="ghost"
                     onClick={() => setCurrentStep(1)}
-                    className="h-6 gap-1 px-2 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5 cursor-pointer"
+                    className="h-6 cursor-pointer gap-1 px-2 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
                   >
                     <Edit3 className="size-3" />
                     Chỉnh sửa
@@ -1557,7 +1632,9 @@ export function ProgramCreateView() {
                   </div>
                   <div>
                     <p className="font-medium text-[#747782]">Khóa áp dụng:</p>
-                    <p className="mt-0.5 text-sm font-bold text-[#191c1e]">K{entryCohortNumber || '—'}</p>
+                    <p className="mt-0.5 text-sm font-bold text-[#191c1e]">
+                      K{entryCohortNumber || '—'}
+                    </p>
                   </div>
                   <div>
                     <p className="font-medium text-[#747782]">Mã chương trình:</p>
@@ -1576,7 +1653,7 @@ export function ProgramCreateView() {
               {/* Section 2 & 3 Side by Side */}
               <div className="grid items-start gap-5 lg:grid-cols-2">
                 {/* Section 2: Criteria */}
-                <div className="flex flex-col justify-between space-y-4 rounded-lg border border-[#e0e3e6] bg-[#fbfcfe] p-4 text-xs min-h-full">
+                <div className="flex min-h-full flex-col justify-between space-y-4 rounded-lg border border-[#e0e3e6] bg-[#fbfcfe] p-4 text-xs">
                   <div>
                     <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-2.5">
                       <div className="flex items-center gap-2">
@@ -1589,7 +1666,7 @@ export function ProgramCreateView() {
                         type="button"
                         variant="ghost"
                         onClick={() => setCurrentStep(2)}
-                        className="h-6 gap-1 px-2 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5 cursor-pointer"
+                        className="h-6 cursor-pointer gap-1 px-2 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
                       >
                         <Edit3 className="size-3" />
                         Chỉnh sửa
@@ -1600,16 +1677,17 @@ export function ProgramCreateView() {
 
                   <div className="rounded-md border border-[#d2e1ff] bg-[#edf3ff] p-3 text-xs text-[#002b6b]">
                     <div className="flex items-start gap-2">
-                      <CheckCircle2 className="size-4 shrink-0 text-[#006e33] mt-0.5" />
+                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#006e33]" />
                       <p className="leading-relaxed">
-                        Chương trình sau khi tạo sẽ tự động gắn kết các tiêu chuẩn đánh giá từ các bộ tiêu chí đã chọn.
+                        Chương trình sau khi tạo sẽ tự động gắn kết các tiêu chuẩn đánh giá từ các
+                        bộ tiêu chí đã chọn.
                       </p>
                     </div>
                   </div>
                 </div>
 
                 {/* Section 3: Quota & Coordinators */}
-                <div className="flex flex-col justify-between rounded-lg border border-[#e0e3e6] bg-[#fbfcfe] p-4 text-xs min-h-full">
+                <div className="flex min-h-full flex-col justify-between rounded-lg border border-[#e0e3e6] bg-[#fbfcfe] p-4 text-xs">
                   <div>
                     <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-2.5">
                       <div className="flex items-center gap-2">
@@ -1622,7 +1700,7 @@ export function ProgramCreateView() {
                         type="button"
                         variant="ghost"
                         onClick={() => setCurrentStep(3)}
-                        className="h-6 gap-1 px-2 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5 cursor-pointer"
+                        className="h-6 cursor-pointer gap-1 px-2 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
                       >
                         <Edit3 className="size-3" />
                         Chỉnh sửa
@@ -1680,7 +1758,7 @@ export function ProgramCreateView() {
                               key={c.id}
                               className="flex items-center gap-2 rounded-md border border-[#e0e3e6] bg-white p-2 text-xs"
                             >
-                              <div className="flex size-6 items-center justify-center rounded-full bg-[#002b6b] text-[10px] font-bold text-white shrink-0">
+                              <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#002b6b] text-[10px] font-bold text-white">
                                 {c.name.charAt(0)}
                               </div>
                               <div className="min-w-0 flex-1">

@@ -1,6 +1,6 @@
 import type { AuthUser } from '../auth/auth.types';
-import { ReviewerApplicationsController } from './reviewer-applications.controller';
 import type { AchievementsService } from './achievements.service';
+import { ReviewerApplicationsController } from './reviewer-applications.controller';
 
 jest.mock('./achievements.service', () => ({ AchievementsService: class AchievementsService {} }));
 

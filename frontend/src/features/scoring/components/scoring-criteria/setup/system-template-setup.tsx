@@ -66,7 +66,7 @@ export function SystemTemplateSetup({
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
         <form
           onSubmit={submit}
@@ -97,7 +97,10 @@ export function SystemTemplateSetup({
             <FormField label="TÊN MẪU" required className="sm:col-span-2">
               <Input required value={name} onChange={(event) => setName(event.target.value)} />
             </FormField>
-            <FormField label="TÁC GIẢ (HỌ VÀ TÊN)" helper="Họ và tên người biên soạn hoặc phụ trách mẫu.">
+            <FormField
+              label="TÁC GIẢ (HỌ VÀ TÊN)"
+              helper="Họ và tên người biên soạn hoặc phụ trách mẫu."
+            >
               <Input
                 value={authorName}
                 onChange={(event) => setAuthorName(event.target.value)}

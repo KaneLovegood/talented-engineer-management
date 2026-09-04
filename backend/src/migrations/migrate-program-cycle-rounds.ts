@@ -8,7 +8,9 @@ const roundIndexName = 'program_cycles_round_unique';
 
 async function migrate(): Promise<void> {
   const mongoUri = process.env.MONGODB_URI;
-  if (!mongoUri) throw new Error('MONGODB_URI is required for the Program Cycle round migration.');
+  if (!mongoUri) {
+    throw new Error('MONGODB_URI is required for the Program Cycle round migration.');
+  }
   const client = new MongoClient(mongoUri);
   try {
     await client.connect();
@@ -27,15 +29,21 @@ async function migrate(): Promise<void> {
       ])
       .toArray();
     if (duplicateRounds.length) {
-      throw new Error(`Program Cycle rounds need manual migration: ${JSON.stringify(duplicateRounds)}`);
+      throw new Error(
+        `Program Cycle rounds need manual migration: ${JSON.stringify(duplicateRounds)}`,
+      );
     }
     const existing = await cycles.find({}).toArray();
     const programIds = [...new Set(existing.map((cycle) => cycle.programId))];
     const programRows = await programs
       .find({ _id: { $in: programIds } }, { projection: { _id: 1, createdByUserId: 1 } })
       .toArray();
-    const creatorByProgramId = new Map(programRows.map((program) => [program._id, program.createdByUserId]));
-    const missingCreators = existing.filter((cycle) => !cycle.createdByUserId && !creatorByProgramId.get(cycle.programId));
+    const creatorByProgramId = new Map(
+      programRows.map((program) => [program._id, program.createdByUserId]),
+    );
+    const missingCreators = existing.filter(
+      (cycle) => !cycle.createdByUserId && !creatorByProgramId.get(cycle.programId),
+    );
     if (missingCreators.length) {
       throw new Error('Cannot derive createdByUserId for one or more Program Cycles.');
     }
@@ -52,7 +60,9 @@ async function migrate(): Promise<void> {
           },
         },
       }));
-    if (updates.length) await cycles.bulkWrite(updates);
+    if (updates.length) {
+      await cycles.bulkWrite(updates);
+    }
     const indexes = await cycles.indexes();
     if (indexes.some((index) => index.name === legacyIndexName)) {
       await cycles.dropIndex(legacyIndexName);

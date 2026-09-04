@@ -1,5 +1,13 @@
-import { IsArray, IsOptional, IsString, IsEnum, IsBoolean, IsNumber, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsBoolean,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
 
 export class AttributeFieldValidationDto {
   @IsOptional()

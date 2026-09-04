@@ -107,7 +107,9 @@ function createService(options?: {
     {} as never,
     programModel as never,
     { exists: jest.fn().mockReturnValue(query({ _id: 'linked-version' })) } as never,
-    { findById: jest.fn().mockReturnValue(query({ status: options?.versionStatus ?? 'PUBLISHED' })) } as never,
+    {
+      findById: jest.fn().mockReturnValue(query({ status: options?.versionStatus ?? 'PUBLISHED' })),
+    } as never,
     { countDocuments: jest.fn().mockResolvedValue(1) } as never,
     {} as never,
     auditModel as never,

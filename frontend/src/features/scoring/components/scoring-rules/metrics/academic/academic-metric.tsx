@@ -1,9 +1,4 @@
 export {
-  calculateGpaConfig,
-  emptyGpaConfig,
-  GpaConfiguration as GpaEditor,
-} from './academic-gpa';
-export {
   ConductScoreConfiguration as ConductScoreEditor,
   validateConductScoreConfig,
 } from './academic-conduct-score';
@@ -12,6 +7,7 @@ export {
   emptyCreditConfig,
   validateCreditConfig,
 } from './academic-credit-regulation';
+export { calculateGpaConfig, emptyGpaConfig, GpaConfiguration as GpaEditor } from './academic-gpa';
 export {
   emptyProfessionalTrainingConfig,
   ProfessionalDevelopmentConfiguration as ProfessionalTrainingEditor,

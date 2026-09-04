@@ -9,7 +9,6 @@ import {
   CalendarRange,
   CheckCircle2,
   Clock,
-  ExternalLink,
   Eye,
   FileCheck2,
   FileText,
@@ -18,19 +17,18 @@ import {
   Medal,
   Megaphone,
   Sparkles,
-  User,
   UsersRound,
 } from 'lucide-react';
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
-import { DashboardSession } from '@/features/auth/components/dashboard-session';
-import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   getAdmissionCycles,
   getMyApplications,
 } from '@/features/achievements/api/achievements.api';
 import { myAchievementsQueryOptions } from '@/features/achievements/hooks/achievements.queries';
+import { DashboardSession } from '@/features/auth/components/dashboard-session';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 
 interface Metric {
   icon: LucideIcon;
@@ -82,9 +80,13 @@ const facultyProgress = [
 ];
 
 function formatDate(dateStr?: string | null) {
-  if (!dateStr) return '--';
+  if (!dateStr) {
+    return '--';
+  }
   const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return '--';
+  if (isNaN(d.getTime())) {
+    return '--';
+  }
   return d.toLocaleDateString('vi-VN', {
     day: '2-digit',
     month: '2-digit',
@@ -203,21 +205,24 @@ function StudentDashboardContent() {
   const submittedApps = applications.filter((a) => a.status !== 'DRAFT');
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
-      <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8 space-y-8">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto max-w-[1440px] space-y-8 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Student Welcome Banner */}
-        <section className="relative overflow-hidden rounded-3xl bg-linear-to-r from-[#002b6b] via-[#0b428d] to-[#175aa6] p-6 sm:p-8 text-white shadow-[0_8px_30px_rgba(0,43,107,0.15)]">
+        <section className="relative overflow-hidden rounded-3xl bg-linear-to-r from-[#002b6b] via-[#0b428d] to-[#175aa6] p-6 text-white shadow-[0_8px_30px_rgba(0,43,107,0.15)] sm:p-8">
           <div className="relative z-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur-md">
                 <Sparkles className="size-3.5 text-amber-300" />
                 <span>Cổng thông tin Sinh viên Kỹ sư Tài năng</span>
               </div>
-              <h1 className="font-[family-name:var(--font-hanken)] text-2xl sm:text-3xl font-bold tracking-tight">
+              <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight sm:text-3xl">
                 Xin chào, {user?.name || 'Sinh viên'}!
               </h1>
-              <p className="text-sm text-blue-100 max-w-xl">
-                MSSV: <span className="font-mono font-bold text-white">{user?.institutionalCode || 'N/A'}</span>
+              <p className="max-w-xl text-sm text-blue-100">
+                MSSV:{' '}
+                <span className="font-mono font-bold text-white">
+                  {user?.institutionalCode || 'N/A'}
+                </span>
                 {user?.facultyCodes?.length ? ` • Khoa: ${user.facultyCodes.join(', ')}` : ''}
                 {user?.majorCodes?.length ? ` • Ngành: ${user.majorCodes.join(', ')}` : ''}
               </p>
@@ -225,29 +230,29 @@ function StudentDashboardContent() {
 
             {/* Quick Summary Chips */}
             <div className="flex flex-wrap gap-3">
-              <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-md border border-white/15 min-w-[120px]">
-                <span className="text-[11px] uppercase tracking-wider text-blue-200 block font-semibold">
+              <div className="min-w-[120px] rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-md">
+                <span className="block text-[11px] font-semibold tracking-wider text-blue-200 uppercase">
                   Đợt xét tuyển
                 </span>
-                <span className="text-2xl font-bold font-[family-name:var(--font-hanken)]">
+                <span className="font-[family-name:var(--font-hanken)] text-2xl font-bold">
                   {cycles.length}
                 </span>
               </div>
 
-              <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-md border border-white/15 min-w-[120px]">
-                <span className="text-[11px] uppercase tracking-wider text-blue-200 block font-semibold">
+              <div className="min-w-[120px] rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-md">
+                <span className="block text-[11px] font-semibold tracking-wider text-blue-200 uppercase">
                   Hồ sơ đã nộp
                 </span>
-                <span className="text-2xl font-bold font-[family-name:var(--font-hanken)]">
+                <span className="font-[family-name:var(--font-hanken)] text-2xl font-bold">
                   {submittedApps.length}
                 </span>
               </div>
 
-              <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-md border border-white/15 min-w-[120px]">
-                <span className="text-[11px] uppercase tracking-wider text-blue-200 block font-semibold">
+              <div className="min-w-[120px] rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-md">
+                <span className="block text-[11px] font-semibold tracking-wider text-blue-200 uppercase">
                   Minh chứng
                 </span>
-                <span className="text-2xl font-bold font-[family-name:var(--font-hanken)]">
+                <span className="font-[family-name:var(--font-hanken)] text-2xl font-bold">
                   {achievements.length}
                 </span>
               </div>
@@ -261,17 +266,21 @@ function StudentDashboardContent() {
             <div>
               <h2
                 id="cycles-section-title"
-                className="font-[family-name:var(--font-hanken)] text-xl font-bold text-[#002b6b] flex items-center gap-2"
+                className="flex items-center gap-2 font-[family-name:var(--font-hanken)] text-xl font-bold text-[#002b6b]"
               >
                 <CalendarRange className="size-5 text-[#002b6b]" />
                 Đợt xét tuyển KSTN khả dụng
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="mt-0.5 text-xs text-slate-500">
                 Các đợt tuyển chọn phù hợp với Khoa / Ngành / Khóa đào tạo của bạn.
               </p>
             </div>
             <Link href="/dashboard/cycles">
-              <Button variant="outline" size="sm" className="text-xs font-semibold text-[#002b6b] border-[#002b6b]/30 hover:bg-[#002b6b] hover:text-white">
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-[#002b6b]/30 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b] hover:text-white"
+              >
                 Xem tất cả đợt <ArrowRight className="ml-1 size-3.5" />
               </Button>
             </Link>
@@ -279,11 +288,11 @@ function StudentDashboardContent() {
 
           {cycles.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-              <CalendarDays className="mx-auto size-10 text-slate-400 mb-2" />
+              <CalendarDays className="mx-auto mb-2 size-10 text-slate-400" />
               <p className="text-sm font-semibold text-slate-700">
                 Hiện tại chưa có đợt xét tuyển nào đang mở nhận hồ sơ cho ngành của bạn.
               </p>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="mt-1 text-xs text-slate-400">
                 Vui lòng theo dõi thông báo từ Khoa hoặc quay lại sau.
               </p>
             </div>
@@ -295,11 +304,11 @@ function StudentDashboardContent() {
                 return (
                   <article
                     key={cycle.id}
-                    className="flex flex-col justify-between rounded-2xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] hover:shadow-md transition-shadow"
+                    className="flex flex-col justify-between rounded-2xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] transition-shadow hover:shadow-md"
                   >
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex rounded-full bg-[#edf3ff] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#002b6b] border border-[#c6d7fe]">
+                        <span className="inline-flex rounded-full border border-[#c6d7fe] bg-[#edf3ff] px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[#002b6b] uppercase">
                           {cycle.type === 'ADMISSION'
                             ? 'Tuyển sinh mới'
                             : cycle.type === 'PROMOTION'
@@ -307,31 +316,32 @@ function StudentDashboardContent() {
                               : 'Xét tuyển KSTN'}
                         </span>
                         {hasApplied ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                             <CheckCircle2 className="size-3" /> Đã nộp hồ sơ
                           </span>
                         ) : (
-                          <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 border border-amber-200">
+                          <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
                             Đang mở nhận hồ sơ
                           </span>
                         )}
                       </div>
 
                       <div>
-                        <h3 className="font-bold text-slate-900 text-base leading-snug">
+                        <h3 className="text-base leading-snug font-bold text-slate-900">
                           {cycle.name}
                         </h3>
-                        <p className="text-xs text-[#002b6b] font-medium mt-1">
+                        <p className="mt-1 text-xs font-medium text-[#002b6b]">
                           {cycle.programName || 'Chương trình Kỹ sư Tài năng'}
                           {cycle.facultyName ? ` • ${cycle.facultyName}` : ''}
                         </p>
                       </div>
 
-                      <div className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs border border-slate-100">
+                      <div className="space-y-1.5 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
                         <div className="flex items-center justify-between text-slate-600">
                           <span>Thời gian nhận:</span>
                           <span className="font-semibold text-slate-800">
-                            {formatDate(cycle.applicationStartAt)} - {formatDate(cycle.applicationEndAt)}
+                            {formatDate(cycle.applicationStartAt)} -{' '}
+                            {formatDate(cycle.applicationEndAt)}
                           </span>
                         </div>
                         <div className="flex items-center justify-between text-slate-600">
@@ -343,9 +353,9 @@ function StudentDashboardContent() {
                       </div>
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-slate-100">
+                    <div className="mt-4 border-t border-slate-100 pt-3">
                       <Link href="/dashboard/cycles" className="block w-full">
-                        <Button className="w-full bg-[#002b6b] hover:bg-[#1a428a] text-white text-xs font-semibold h-9 shadow-xs">
+                        <Button className="h-9 w-full bg-[#002b6b] text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]">
                           <Eye className="mr-1.5 size-3.5" />
                           {hasApplied ? 'Xem chi tiết & Hồ sơ' : 'Xem chi tiết & Đăng ký'}
                         </Button>
@@ -364,12 +374,12 @@ function StudentDashboardContent() {
             <div>
               <h2
                 id="applications-section-title"
-                className="font-[family-name:var(--font-hanken)] text-xl font-bold text-[#002b6b] flex items-center gap-2"
+                className="flex items-center gap-2 font-[family-name:var(--font-hanken)] text-xl font-bold text-[#002b6b]"
               >
                 <FileCheck2 className="size-5 text-[#002b6b]" />
                 Hồ sơ xét tuyển của bạn
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="mt-0.5 text-xs text-slate-500">
                 Theo dõi tiến độ thẩm định minh chứng và kết quả xét duyệt từ hội đồng.
               </p>
             </div>
@@ -383,16 +393,19 @@ function StudentDashboardContent() {
           <div className="overflow-hidden rounded-2xl border border-[#c4c6d2]/40 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
             {applications.length === 0 ? (
               <div className="p-8 text-center">
-                <FileText className="mx-auto size-10 text-slate-400 mb-2" />
+                <FileText className="mx-auto mb-2 size-10 text-slate-400" />
                 <p className="text-sm font-semibold text-slate-700">
                   Bạn chưa nộp hoặc tạo bản nháp hồ sơ xét tuyển nào.
                 </p>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="mt-1 text-xs text-slate-400">
                   Chọn một đợt xét tuyển khả dụng ở trên để bắt đầu nộp hồ sơ.
                 </p>
                 <div className="mt-4">
                   <Link href="/dashboard/cycles">
-                    <Button size="sm" className="bg-[#002b6b] text-white hover:bg-[#1a428a] text-xs font-semibold">
+                    <Button
+                      size="sm"
+                      className="bg-[#002b6b] text-xs font-semibold text-white hover:bg-[#1a428a]"
+                    >
                       Đăng ký xét tuyển ngay
                     </Button>
                   </Link>
@@ -401,14 +414,14 @@ function StudentDashboardContent() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[750px] border-collapse text-left">
-                  <thead className="bg-[#f7f9fc] text-[11px] font-bold tracking-[0.05em] text-[#434651] uppercase border-b border-slate-200">
+                  <thead className="border-b border-slate-200 bg-[#f7f9fc] text-[11px] font-bold tracking-[0.05em] text-[#434651] uppercase">
                     <tr>
-                      <th className="px-4 py-3.5 text-center w-12">STT</th>
-                      <th className="px-4 py-3.5 min-w-[220px]">Đợt xét tuyển & Chương trình</th>
-                      <th className="px-4 py-3.5 w-40">Hình thức & Ngày nộp</th>
-                      <th className="px-4 py-3.5 text-center w-28">Điểm đánh giá</th>
-                      <th className="px-4 py-3.5 text-center w-36">Trạng thái hồ sơ</th>
-                      <th className="px-4 py-3.5 text-center w-36">Hành động</th>
+                      <th className="w-12 px-4 py-3.5 text-center">STT</th>
+                      <th className="min-w-[220px] px-4 py-3.5">Đợt xét tuyển & Chương trình</th>
+                      <th className="w-40 px-4 py-3.5">Hình thức & Ngày nộp</th>
+                      <th className="w-28 px-4 py-3.5 text-center">Điểm đánh giá</th>
+                      <th className="w-36 px-4 py-3.5 text-center">Trạng thái hồ sơ</th>
+                      <th className="w-36 px-4 py-3.5 text-center">Hành động</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#c4c6d2]/20 text-xs">
@@ -421,8 +434,11 @@ function StudentDashboardContent() {
                       const programDisplayName =
                         app.programName && app.programName !== 'Chương trình KSTN'
                           ? app.programName
-                          : matchingCycle?.programName || app.programName || 'Chương trình Kỹ sư Tài năng';
-                      const facultyDisplayName = app.facultyName || matchingCycle?.facultyName || '';
+                          : matchingCycle?.programName ||
+                            app.programName ||
+                            'Chương trình Kỹ sư Tài năng';
+                      const facultyDisplayName =
+                        app.facultyName || matchingCycle?.facultyName || '';
 
                       const st = studentStatusDisplay[app.status] || {
                         label: app.status,
@@ -435,35 +451,45 @@ function StudentDashboardContent() {
                         !isNaN(Number(app.totalScore));
 
                       return (
-                        <tr key={app.id || app.cycleId || idx} className="hover:bg-slate-50 transition-colors">
+                        <tr
+                          key={app.id || app.cycleId || idx}
+                          className="transition-colors hover:bg-slate-50"
+                        >
                           <td className="px-4 py-3.5 text-center text-slate-500">{idx + 1}</td>
                           <td className="px-4 py-3.5">
-                            <div className="font-bold text-slate-900 text-sm">
+                            <div className="text-sm font-bold text-slate-900">
                               {cycleDisplayName}
                             </div>
-                            <span className="text-[11px] text-[#002b6b] font-medium block mt-0.5">
-                              {programDisplayName} {facultyDisplayName ? `• ${facultyDisplayName}` : ''}
+                            <span className="mt-0.5 block text-[11px] font-medium text-[#002b6b]">
+                              {programDisplayName}{' '}
+                              {facultyDisplayName ? `• ${facultyDisplayName}` : ''}
                             </span>
                           </td>
                           <td className="px-4 py-3.5">
-                            <span className="font-medium text-slate-700 block">
-                              {app.submissionMethod === 'PAPER' ? 'Nộp hồ sơ giấy' : 'Nộp trực tuyến'}
+                            <span className="block font-medium text-slate-700">
+                              {app.submissionMethod === 'PAPER'
+                                ? 'Nộp hồ sơ giấy'
+                                : 'Nộp trực tuyến'}
                             </span>
                             <span className="text-[11px] text-slate-500">
-                              {app.submittedAt ? formatDate(app.submittedAt) : 'Bản nháp (chưa nộp)'}
+                              {app.submittedAt
+                                ? formatDate(app.submittedAt)
+                                : 'Bản nháp (chưa nộp)'}
                             </span>
                           </td>
                           <td className="px-4 py-3.5 text-center">
                             {hasScore ? (
-                              <span className="inline-block rounded-lg bg-[#edf3ff] px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b] border border-[#c6d7fe]">
+                              <span className="inline-block rounded-lg border border-[#c6d7fe] bg-[#edf3ff] px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b]">
                                 {Number(app.totalScore).toFixed(2)}
                               </span>
                             ) : (
-                              <span className="text-slate-400 font-mono">--</span>
+                              <span className="font-mono text-slate-400">--</span>
                             )}
                           </td>
                           <td className="px-4 py-3.5 text-center">
-                            <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${st.className}`}>
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${st.className}`}
+                            >
                               {st.label}
                             </span>
                           </td>
@@ -472,7 +498,7 @@ function StudentDashboardContent() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-8 text-xs font-semibold px-3 border-[#002b6b]/30 text-[#002b6b] hover:bg-[#002b6b] hover:text-white shadow-2xs"
+                                className="h-8 border-[#002b6b]/30 px-3 text-xs font-semibold text-[#002b6b] shadow-2xs hover:bg-[#002b6b] hover:text-white"
                               >
                                 <Eye className="mr-1.5 size-3.5" /> Xem hồ sơ
                               </Button>
@@ -490,17 +516,17 @@ function StudentDashboardContent() {
 
         {/* SECTION 3: Quick Navigation Shortcuts */}
         <section aria-label="Lối tắt sinh viên" className="grid gap-4 sm:grid-cols-3">
-          <Link href="/dashboard/achievements" className="block group">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-[#002b6b] hover:shadow-md transition-all">
+          <Link href="/dashboard/achievements" className="group block">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:border-[#002b6b] hover:shadow-md">
               <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-xl bg-blue-50 text-[#002b6b] group-hover:bg-[#002b6b] group-hover:text-white transition-colors">
+                <span className="grid size-10 place-items-center rounded-xl bg-blue-50 text-[#002b6b] transition-colors group-hover:bg-[#002b6b] group-hover:text-white">
                   <Medal className="size-5" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#002b6b] transition-colors">
+                  <h3 className="text-sm font-bold text-slate-900 transition-colors group-hover:text-[#002b6b]">
                     Minh chứng & Thành tích
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="mt-0.5 text-xs text-slate-500">
                     Quản lý chứng chỉ, giải thưởng, bài báo
                   </p>
                 </div>
@@ -508,35 +534,33 @@ function StudentDashboardContent() {
             </div>
           </Link>
 
-          <Link href="/dashboard/cycles" className="block group">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-[#002b6b] hover:shadow-md transition-all">
+          <Link href="/dashboard/cycles" className="group block">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:border-[#002b6b] hover:shadow-md">
               <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700 group-hover:bg-emerald-700 group-hover:text-white transition-colors">
+                <span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-700 group-hover:text-white">
                   <CalendarRange className="size-5" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">
+                  <h3 className="text-sm font-bold text-slate-900 transition-colors group-hover:text-emerald-700">
                     Đợt xét tuyển KSTN
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Xem thể lệ, tiêu chí và nộp hồ sơ
-                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">Xem thể lệ, tiêu chí và nộp hồ sơ</p>
                 </div>
               </div>
             </div>
           </Link>
 
-          <Link href="/dashboard/final-results" className="block group">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-[#002b6b] hover:shadow-md transition-all">
+          <Link href="/dashboard/final-results" className="group block">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:border-[#002b6b] hover:shadow-md">
               <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-700 group-hover:bg-amber-700 group-hover:text-white transition-colors">
+                <span className="grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-700 transition-colors group-hover:bg-amber-700 group-hover:text-white">
                   <Award className="size-5" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-amber-700 transition-colors">
+                  <h3 className="text-sm font-bold text-slate-900 transition-colors group-hover:text-amber-700">
                     Kết quả & Bảng xếp hạng
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="mt-0.5 text-xs text-slate-500">
                     Tra cứu kết quả trúng tuyển chính thức
                   </p>
                 </div>
@@ -551,13 +575,13 @@ function StudentDashboardContent() {
 
 function StaffDashboardContent() {
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <section aria-labelledby="dashboard-title" className="space-y-8">
           <div>
             <h1
               id="dashboard-title"
-              className="font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10 text-[#002b6b]"
+              className="font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] text-[#002b6b] sm:text-[32px] sm:leading-10"
             >
               Tổng quan hệ thống
             </h1>

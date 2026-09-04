@@ -32,7 +32,7 @@ export const programQueryKeys = {
 
 export const criteriaProfileQueryOptions = (profileId: string) =>
   queryOptions({
-    enabled: false && Boolean(profileId),
+    enabled: false,
     queryFn: () => getCriteriaProfile(profileId),
     queryKey: ['programs', 'removed-criteria-profile', profileId] as const,
   });

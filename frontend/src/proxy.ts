@@ -1,6 +1,5 @@
 import { jwtDecode } from 'jwt-decode';
-import type { NextRequest } from 'next/server';
-import { NextResponse } from 'next/server';
+import { type NextRequest, NextResponse } from 'next/server';
 
 import { canAccessDashboardPath } from '@/features/auth/authorization';
 import { isRoleCode, type RoleCode } from '@/features/auth/types/auth.types';

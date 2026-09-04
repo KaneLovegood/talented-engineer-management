@@ -12,7 +12,10 @@ import {
   emptyCreditConfig,
   validateCreditConfig,
 } from '@/features/scoring/components/scoring-rules/metrics/academic/academic-credit-regulation';
-import { calculateGpaConfig, emptyGpaConfig } from '@/features/scoring/components/scoring-rules/metrics/academic/academic-gpa';
+import {
+  calculateGpaConfig,
+  emptyGpaConfig,
+} from '@/features/scoring/components/scoring-rules/metrics/academic/academic-gpa';
 import {
   emptyProfessionalTrainingConfig,
   validateProfessionalTrainingConfig,
@@ -24,6 +27,11 @@ import {
   validateScientificPublicationConfig,
   withScientificPublicationConfig,
 } from '@/features/scoring/components/scoring-rules/metrics/achievement/scientific-publication-metric';
+import {
+  emptyRule,
+  RulePreview,
+  RuleRow,
+} from '@/features/scoring/components/scoring-rules/metrics/standard/standard-rule-metric';
 import { ScoringRuleEditor } from '@/features/scoring/components/scoring-rules/scoring-rule-dispatcher';
 import {
   Field,
@@ -31,11 +39,6 @@ import {
   NumberInput,
   WeightField,
 } from '@/features/scoring/components/scoring-rules/shared/scoring-rule-fields';
-import {
-  emptyRule,
-  RulePreview,
-  RuleRow,
-} from '@/features/scoring/components/scoring-rules/metrics/standard/standard-rule-metric';
 import { criterionCatalogQueryOptions } from '@/features/scoring/hooks/scoring.queries';
 import type {
   CriterionInput,

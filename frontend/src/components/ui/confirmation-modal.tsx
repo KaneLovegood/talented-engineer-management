@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  AlertCircle,
   AlertOctagon,
   AlertTriangle,
   Archive,
@@ -9,20 +8,13 @@ import {
   Info,
   LoaderCircle,
   Pencil,
-  Trash2,
 } from 'lucide-react';
 import React, { useEffect } from 'react';
 
 import { Button } from './button';
 
 export type ConfirmationModalVariant =
-  | 'info'
-  | 'edit'
-  | 'danger'
-  | 'destructive'
-  | 'warning'
-  | 'success'
-  | 'archive';
+  'info' | 'edit' | 'danger' | 'destructive' | 'warning' | 'success' | 'archive';
 
 export interface ConfirmationModalProps {
   isOpen: boolean;
@@ -128,7 +120,9 @@ export function ConfirmationModal({
   maxWidth = 'md',
 }: ConfirmationModalProps) {
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !isLoading) {
         onClose();
@@ -138,7 +132,9 @@ export function ConfirmationModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, isLoading, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    return null;
+  }
 
   const config = variantConfig[variant] ?? variantConfig.info;
   const renderedIcon = icon ?? config.defaultIcon;
@@ -148,11 +144,11 @@ export function ConfirmationModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 grid place-items-center bg-[#191c1e]/45 p-4 backdrop-blur-xs animate-in fade-in duration-150"
+      className="animate-in fade-in fixed inset-0 z-50 grid place-items-center bg-[#191c1e]/45 p-4 backdrop-blur-xs duration-150"
       onClick={closeOnBackdropClick ? onClose : undefined}
     >
       <section
-        className={`relative w-full ${maxWidthClasses[maxWidth]} rounded-[26px] bg-white p-6 sm:p-7 shadow-2xl border ${config.borderClass} animate-in zoom-in-95 duration-150`}
+        className={`relative w-full ${maxWidthClasses[maxWidth]} rounded-[26px] border bg-white p-6 shadow-2xl sm:p-7 ${config.borderClass} animate-in zoom-in-95 duration-150`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Header ở trên: Icon bo góc + Tiêu đề */}
@@ -162,31 +158,27 @@ export function ConfirmationModal({
           >
             {renderedIcon}
           </span>
-          <h2 className="text-lg font-bold text-[#191c1e] sm:text-[19px]">
-            {title}
-          </h2>
+          <h2 className="text-lg font-bold text-[#191c1e] sm:text-[19px]">{title}</h2>
         </div>
 
         {/* 2. Giữa là text để đọc (nội dung trải dài rõ ràng) */}
         <div className="mt-4 space-y-3">
           {description ? (
-            <div className="text-[14px] leading-relaxed text-[#434651]">
-              {description}
-            </div>
+            <div className="text-[14px] leading-relaxed text-[#434651]">{description}</div>
           ) : null}
 
           {children ? <div>{children}</div> : null}
         </div>
 
         {/* 3. Cuối cùng là nút bấm */}
-        <div className="mt-6 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
+        <div className="mt-6 flex flex-col-reverse items-stretch justify-end gap-2.5 sm:flex-row sm:items-center sm:gap-3">
           {showCancel ? (
             <Button
               type="button"
               variant="outline"
               disabled={isLoading}
               onClick={onClose}
-              className="h-11 w-full sm:w-auto rounded-2xl border-slate-200 px-5 text-sm font-bold text-[#434651] hover:bg-slate-50 hover:text-slate-900 shadow-3xs transition-colors"
+              className="shadow-3xs h-11 w-full rounded-2xl border-slate-200 px-5 text-sm font-bold text-[#434651] transition-colors hover:bg-slate-50 hover:text-slate-900 sm:w-auto"
             >
               {cancelText}
             </Button>
@@ -196,11 +188,11 @@ export function ConfirmationModal({
               type="button"
               disabled={isLoading}
               onClick={() => void onConfirm()}
-              className={`h-11 w-full sm:w-auto rounded-2xl px-6 text-sm font-bold shadow-3xs transition-all ${config.confirmButtonClass}`}
+              className={`shadow-3xs h-11 w-full rounded-2xl px-6 text-sm font-bold transition-all sm:w-auto ${config.confirmButtonClass}`}
             >
               {isLoading ? (
                 <>
-                  <LoaderCircle aria-hidden="true" className="size-4 animate-spin mr-2" />
+                  <LoaderCircle aria-hidden="true" className="mr-2 size-4 animate-spin" />
                   Đang xử lý...
                 </>
               ) : (

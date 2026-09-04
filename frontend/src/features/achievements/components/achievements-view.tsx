@@ -1,10 +1,11 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, FilePenLine, PlusCircle, RefreshCw, Shield, Sparkles } from 'lucide-react';
+import { PlusCircle, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { DateInput } from '@/components/ui/date-input';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
@@ -14,11 +15,8 @@ import {
   uploadAchievementAttachment,
 } from '@/features/achievements/api/achievements.api';
 import { AchievementErrorBoundary } from '@/features/achievements/components/achievement-error-boundary';
-import { AccessDeniedView } from '@/components/layout/access-denied';
 import { AchievementForm } from '@/features/achievements/components/achievement-form';
 import { AchievementsList } from '@/features/achievements/components/achievements-list';
-import { AdmissionCycleList } from '@/features/achievements/components/admission-cycle-list';
-import { AiAchievementIntakePanel } from '@/features/achievements/components/ai-achievement-intake-panel';
 import {
   achievementQueryKeys,
   achievementTypesQueryOptions,
@@ -99,8 +97,8 @@ export function AchievementsView() {
   const loadErrorValue = achievementTypesQuery.error ?? achievementsQuery.error;
   const loadError = loadErrorValue
     ? getApiErrorMessage(loadErrorValue, {
-      fallback: 'Không thể tải danh sách thành tích.',
-    })
+        fallback: 'Không thể tải danh sách thành tích.',
+      })
     : null;
   const busyId = deleteMutation.isPending ? (deleteMutation.variables ?? null) : null;
   const filteredAchievements = useMemo(
@@ -120,7 +118,6 @@ export function AchievementsView() {
   async function save(input: AchievementInput, id?: string) {
     if (id) {
       await updateMutation.mutateAsync({ id, input });
-      return;
     }
   }
 
@@ -138,7 +135,9 @@ export function AchievementsView() {
       notification.success('Đã tải minh chứng lên.');
     }
     const failed = results.find((result) => result.status === 'rejected');
-    if (failed?.status === 'rejected') throw failed.reason;
+    if (failed?.status === 'rejected') {
+      throw failed.reason;
+    }
   }
 
   async function replaceEvidence(
@@ -167,7 +166,7 @@ export function AchievementsView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         {/* Page Title & Declare Button */}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -176,14 +175,15 @@ export function AchievementsView() {
               Thành tích đã khai báo
             </h1>
             <p className="mt-1 max-w-2xl text-sm text-[#434651]">
-              Xem, chỉnh sửa, xóa và theo dõi trạng thái phê duyệt của các thành tích học thuật bạn đã gửi lên.
+              Xem, chỉnh sửa, xóa và theo dõi trạng thái phê duyệt của các thành tích học thuật bạn
+              đã gửi lên.
             </p>
           </div>
           {canCreateAchievement ? (
             <Link href="/dashboard/achievements/declare">
               <Button
                 type="button"
-                className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a] font-semibold flex items-center gap-1.5"
+                className="flex h-10 items-center gap-1.5 bg-[#002b6b] px-4 font-semibold text-white hover:bg-[#1a428a]"
               >
                 <PlusCircle className="size-4" /> Khai báo thành tích mới
               </Button>
@@ -260,7 +260,7 @@ export function AchievementsView() {
               </select>
             </label>
             <div>
-              <span className="text-xs font-semibold text-[#434651] block mb-1.5">TỪ NGÀY</span>
+              <span className="mb-1.5 block text-xs font-semibold text-[#434651]">TỪ NGÀY</span>
               <DateInput
                 value={issuedFrom}
                 onChange={(val) => setIssuedFrom(val)}
@@ -268,7 +268,7 @@ export function AchievementsView() {
               />
             </div>
             <div>
-              <span className="text-xs font-semibold text-[#434651] block mb-1.5">ĐẾN NGÀY</span>
+              <span className="mb-1.5 block text-xs font-semibold text-[#434651]">ĐẾN NGÀY</span>
               <DateInput
                 value={issuedTo}
                 onChange={(val) => setIssuedTo(val)}

@@ -8,6 +8,15 @@ export class ListCyclesQueryDto {
   programId?: string;
 
   @IsOptional()
-  @IsEnum(['DRAFT', 'SCHEDULED', 'OPEN', 'CLOSED', 'UNDER_REVIEW', 'RESULT_READY', 'PUBLISHED', 'CANCELLED'])
+  @IsEnum([
+    'DRAFT',
+    'SCHEDULED',
+    'OPEN',
+    'CLOSED',
+    'UNDER_REVIEW',
+    'RESULT_READY',
+    'PUBLISHED',
+    'CANCELLED',
+  ])
   status?: CycleStatus;
 }

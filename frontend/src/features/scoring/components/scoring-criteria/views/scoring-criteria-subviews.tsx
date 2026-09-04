@@ -155,7 +155,7 @@ function toSystemTemplateCriterion(
 
 export function Page({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">{children}</div>
     </main>
   );
@@ -647,10 +647,11 @@ export function ScoringCriteriaManagerList({
               setShowSamples((current) => !current);
               setSelectedSample(null);
             }}
-            className={`h-10 shrink-0 ${showSamples
+            className={`h-10 shrink-0 ${
+              showSamples
                 ? 'border-[#002b6b] bg-[#e9efff] text-[#002b6b]'
                 : 'border-[#aeb8ca] bg-white text-[#191c1e] hover:bg-[#f7f9fc]'
-              }`}
+            }`}
           >
             {showSamples ? (
               <EyeOff aria-hidden="true" className="mr-2" />
@@ -682,10 +683,11 @@ export function ScoringCriteriaManagerList({
             setActiveTab('ACTIVE');
             setPage(1);
           }}
-          className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition cursor-pointer ${activeTab === 'ACTIVE'
+          className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
+            activeTab === 'ACTIVE'
               ? 'border-[#002b6b] text-[#002b6b]'
               : 'border-transparent text-[#747782] hover:text-[#191c1e]'
-            }`}
+          }`}
         >
           Đang sử dụng
         </button>
@@ -697,10 +699,11 @@ export function ScoringCriteriaManagerList({
             setActiveTab('ARCHIVED');
             setPage(1);
           }}
-          className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition cursor-pointer ${activeTab === 'ARCHIVED'
+          className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
+            activeTab === 'ARCHIVED'
               ? 'border-[#002b6b] text-[#002b6b]'
               : 'border-transparent text-[#747782] hover:text-[#191c1e]'
-            }`}
+          }`}
         >
           <Archive aria-hidden="true" className="size-4" />
           Lưu trữ
@@ -798,33 +801,33 @@ export function ScoringCriteriaManagerList({
                     deactivateMutation.isPending || activateMutation.isPending;
                   const isArchived = activeTab === 'ARCHIVED';
                   const hasMoreActions =
-                    !isArchived &&
-                    ruleSet.isManageable !== false &&
-                    canDeactivate;
+                    !isArchived && ruleSet.isManageable !== false && canDeactivate;
 
                   return (
                     <article
                       key={`${ruleSet.id}-${latestVersion?.id ?? 'default'}`}
                       onClick={() => onManage(ruleSet.id, latestVersion?.id)}
-                      className={`group relative flex cursor-pointer flex-col gap-5 rounded-2xl border p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${isArchived
-                          ? 'border-slate-200/90 border-l-4 border-l-slate-400 bg-slate-50/40'
+                      className={`group relative flex cursor-pointer flex-col gap-5 rounded-2xl border p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${
+                        isArchived
+                          ? 'border-l-4 border-slate-200/90 border-l-slate-400 bg-slate-50/40'
                           : status === 'PUBLISHED'
-                            ? 'border-slate-200/90 border-l-4 border-l-emerald-500 bg-white hover:border-l-emerald-600'
+                            ? 'border-l-4 border-slate-200/90 border-l-emerald-500 bg-white hover:border-l-emerald-600'
                             : status === 'DRAFT'
-                              ? 'border-slate-200/90 border-l-4 border-l-amber-500 bg-white hover:border-l-amber-600'
-                              : 'border-slate-200/90 border-l-4 border-l-rose-500 bg-white hover:border-l-rose-600'
-                        }`}
+                              ? 'border-l-4 border-slate-200/90 border-l-amber-500 bg-white hover:border-l-amber-600'
+                              : 'border-l-4 border-slate-200/90 border-l-rose-500 bg-white hover:border-l-rose-600'
+                      }`}
                     >
                       <div className="flex min-w-0 flex-1 items-start gap-4">
                         <span
-                          className={`grid size-12 shrink-0 place-items-center rounded-2xl border shadow-2xs ${isArchived
+                          className={`grid size-12 shrink-0 place-items-center rounded-2xl border shadow-2xs ${
+                            isArchived
                               ? 'border-slate-200 bg-slate-100 text-slate-500'
                               : status === 'PUBLISHED'
                                 ? 'border-emerald-200/60 bg-emerald-50/80 text-emerald-700'
                                 : status === 'DRAFT'
                                   ? 'border-amber-200/60 bg-amber-50/80 text-amber-700'
                                   : 'border-rose-200/60 bg-rose-50/80 text-rose-700'
-                            }`}
+                          }`}
                         >
                           <BookOpenCheck aria-hidden="true" className="size-6" />
                         </span>
@@ -832,24 +835,26 @@ export function ScoringCriteriaManagerList({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
-                              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${isArchived
+                              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
+                                isArchived
                                   ? 'border border-slate-200 bg-slate-100 text-slate-600'
                                   : status === 'PUBLISHED'
                                     ? 'border border-emerald-200/80 bg-emerald-50 text-emerald-700'
                                     : status === 'DRAFT'
                                       ? 'border border-amber-200/80 bg-amber-50 text-amber-700'
                                       : 'border border-rose-200/80 bg-rose-50 text-rose-700'
-                                }`}
+                              }`}
                             >
                               <span
-                                className={`size-1.5 rounded-full ${isArchived
+                                className={`size-1.5 rounded-full ${
+                                  isArchived
                                     ? 'bg-slate-400'
                                     : status === 'PUBLISHED'
                                       ? 'bg-emerald-500'
                                       : status === 'DRAFT'
                                         ? 'bg-amber-500'
                                         : 'bg-rose-500'
-                                  }`}
+                                }`}
                                 aria-hidden="true"
                               />
                               {isArchived ? 'Đã lưu trữ' : ruleSetStatusLabel(status)}
@@ -859,12 +864,13 @@ export function ScoringCriteriaManagerList({
                               {ruleSet.programId} · Phiên bản {latestVersion?.versionNumber ?? 1}
                             </span>
                             <span
-                              className={`rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${ruleSet.publicationScope === 'SCHOOL_WIDE'
+                              className={`rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
+                                ruleSet.publicationScope === 'SCHOOL_WIDE'
                                   ? 'bg-[#d9e2ff] text-[#001944]'
                                   : ruleSet.publicationScope === 'SECTOR'
                                     ? 'bg-[#fff3e0] text-[#735a00]'
                                     : 'bg-[#e8edf5] text-[#395ca5]'
-                                }`}
+                              }`}
                             >
                               {ruleSet.publicationScope === 'SCHOOL_WIDE'
                                 ? 'Toàn trường'
@@ -872,7 +878,8 @@ export function ScoringCriteriaManagerList({
                             </span>
                             {ruleSet.accessScope ? (
                               <span
-                                className={`rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${ruleSet.accessScope === 'OWN'
+                                className={`rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
+                                  ruleSet.accessScope === 'OWN'
                                     ? 'border border-emerald-200/50 bg-emerald-50 text-emerald-800'
                                     : ruleSet.accessScope === 'DELEGATED'
                                       ? 'border border-purple-200/50 bg-purple-50 text-purple-800'
@@ -883,7 +890,7 @@ export function ScoringCriteriaManagerList({
                                           : ruleSet.accessScope === 'SYSTEM'
                                             ? 'border border-rose-200/50 bg-rose-50 text-rose-800'
                                             : 'bg-slate-100 text-slate-700'
-                                  }`}
+                                }`}
                               >
                                 {ruleSet.accessScope === 'OWN'
                                   ? 'Của bạn'
@@ -900,7 +907,7 @@ export function ScoringCriteriaManagerList({
                             ) : null}
                           </div>
 
-                          <h3 className="mt-1.5 text-lg font-bold leading-snug text-slate-900 transition-colors group-hover:text-[#002b6b]">
+                          <h3 className="mt-1.5 text-lg leading-snug font-bold text-slate-900 transition-colors group-hover:text-[#002b6b]">
                             {ruleSet.name}
                           </h3>
 
@@ -918,10 +925,7 @@ export function ScoringCriteriaManagerList({
                                     {ruleSet.authorName}
                                   </strong>
                                   {ruleSet.authorRole ? (
-                                    <span className="text-slate-500">
-                                      {' '}
-                                      ({ruleSet.authorRole})
-                                    </span>
+                                    <span className="text-slate-500"> ({ruleSet.authorRole})</span>
                                   ) : null}
                                 </span>
                               </>
@@ -941,7 +945,7 @@ export function ScoringCriteriaManagerList({
                             {ruleSet.description ? (
                               ruleSet.description
                             ) : (
-                              <span className="italic text-slate-400">
+                              <span className="text-slate-400 italic">
                                 Chưa có mô tả cho bộ tiêu chí này.
                               </span>
                             )}
@@ -951,7 +955,7 @@ export function ScoringCriteriaManagerList({
 
                       <div
                         onClick={(e) => e.stopPropagation()}
-                        className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pl-6 lg:pt-0"
+                        className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pt-0 lg:pl-6"
                       >
                         <Button
                           type="button"
@@ -1061,15 +1065,14 @@ export function ScoringCriteriaManagerList({
                               ) : null}
                               {isMajorHeadOrAdmin && ruleSet.isManageable !== false ? (
                                 <DropdownMenuItem onClick={() => setDelegatingRuleSet(ruleSet)}>
-                                  <UserCheck
-                                    className="size-4 text-[#002b6b]"
-                                    aria-hidden="true"
-                                  />
+                                  <UserCheck className="size-4 text-[#002b6b]" aria-hidden="true" />
                                   Phân quyền Người phụ trách
                                 </DropdownMenuItem>
                               ) : null}
                               {ruleSet.isManageable !== false && canManage ? (
-                                <DropdownMenuItem onClick={() => onReuse(ruleSet.id, latestVersion?.id)}>
+                                <DropdownMenuItem
+                                  onClick={() => onReuse(ruleSet.id, latestVersion?.id)}
+                                >
                                   <Copy className="size-4 text-[#395ca5]" aria-hidden="true" />
                                   Bổ sung từ tiêu chí cũ
                                 </DropdownMenuItem>
@@ -1205,10 +1208,10 @@ export function ScoringCriteriaManagerList({
               onBack={() => setSelectedSample(null)}
             />
           ) : (
-            canManageSystemTemplates
-              ? systemTemplatesManagementQuery.isPending
-              : systemTemplatesQuery.isPending
-          ) ? (
+              canManageSystemTemplates
+                ? systemTemplatesManagementQuery.isPending
+                : systemTemplatesQuery.isPending
+            ) ? (
             <CardGridSkeleton className="mt-4" count={1} label="Đang tải bộ tiêu chí mẫu" />
           ) : systemTemplates.length ? (
             <div className="space-y-4">
@@ -1223,27 +1226,30 @@ export function ScoringCriteriaManagerList({
                         ? onManageSystemTemplate(template.id)
                         : setSelectedSample(template)
                     }
-                    className={`group relative flex cursor-pointer flex-col gap-5 rounded-2xl border p-5 shadow-2xs transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${isPublished
-                        ? 'border-slate-200/90 border-l-4 border-l-emerald-500 bg-[#f8fafc]/60 hover:border-l-emerald-600'
-                        : 'border-slate-200/90 border-l-4 border-l-slate-400 bg-slate-50/40'
-                      }`}
+                    className={`group relative flex cursor-pointer flex-col gap-5 rounded-2xl border p-5 shadow-2xs transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${
+                      isPublished
+                        ? 'border-l-4 border-slate-200/90 border-l-emerald-500 bg-[#f8fafc]/60 hover:border-l-emerald-600'
+                        : 'border-l-4 border-slate-200/90 border-l-slate-400 bg-slate-50/40'
+                    }`}
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-4">
                       <span
-                        className={`grid size-12 shrink-0 place-items-center rounded-2xl border shadow-2xs ${isPublished
+                        className={`grid size-12 shrink-0 place-items-center rounded-2xl border shadow-2xs ${
+                          isPublished
                             ? 'border-emerald-200/60 bg-emerald-50/80 text-emerald-700'
                             : 'border-slate-200 bg-slate-100 text-slate-500'
-                          }`}
+                        }`}
                       >
                         <BookOpenCheck aria-hidden="true" className="size-6" />
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${isPublished
+                            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
+                              isPublished
                                 ? 'border border-emerald-200/80 bg-emerald-50 text-emerald-700'
                                 : 'border border-slate-200 bg-slate-100 text-slate-600'
-                              }`}
+                            }`}
                           >
                             <span
                               className={`size-1.5 rounded-full ${isPublished ? 'bg-emerald-500' : 'bg-slate-400'}`}
@@ -1260,7 +1266,7 @@ export function ScoringCriteriaManagerList({
                           </span>
                         </div>
 
-                        <h3 className="mt-1.5 text-lg font-bold leading-snug text-slate-900 transition-colors group-hover:text-[#002b6b]">
+                        <h3 className="mt-1.5 text-lg leading-snug font-bold text-slate-900 transition-colors group-hover:text-[#002b6b]">
                           {template.name}
                         </h3>
 
@@ -1284,7 +1290,7 @@ export function ScoringCriteriaManagerList({
 
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className="flex shrink-0 flex-wrap items-center gap-3 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-200/80 lg:pl-6 lg:pt-0"
+                      className="flex shrink-0 flex-wrap items-center gap-3 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-200/80 lg:pt-0 lg:pl-6"
                     >
                       {canCreate ? (
                         <Button
@@ -1335,7 +1341,10 @@ export function ScoringCriteriaManagerList({
                                 </>
                               ) : (
                                 <>
-                                  <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />
+                                  <CheckCircle2
+                                    className="size-4 text-emerald-600"
+                                    aria-hidden="true"
+                                  />
                                   Kích hoạt mẫu
                                 </>
                               )}
@@ -1414,7 +1423,9 @@ export function ScoringCriteriaManagerList({
         cancelText="Quay lại"
         confirmText={deleteBlocked?.ruleSet.archivedAt ? 'Đóng' : 'Lưu trữ bộ tiêu chí'}
         onConfirm={() => {
-          if (!deleteBlocked) return;
+          if (!deleteBlocked) {
+            return;
+          }
           if (deleteBlocked.ruleSet.archivedAt) {
             setDeleteBlocked(null);
             return;
@@ -1452,8 +1463,8 @@ export function ScoringCriteriaManagerList({
               ) : null}
               {deleteBlocked.blockers.externalRuleSourceReferenceCount > 0 ? (
                 <li>
-                  {deleteBlocked.blockers.externalRuleSourceReferenceCount} tiêu chí của bộ khác đang
-                  kế thừa quy tắc
+                  {deleteBlocked.blockers.externalRuleSourceReferenceCount} tiêu chí của bộ khác
+                  đang kế thừa quy tắc
                 </li>
               ) : null}
             </ul>
@@ -1466,9 +1477,7 @@ export function ScoringCriteriaManagerList({
         onClose={() => setArchiveConfirm(null)}
         variant="archive"
         title={
-          archiveConfirm?.version
-            ? 'Xác nhận lưu trữ phiên bản'
-            : 'Xác nhận lưu trữ bộ tiêu chí'
+          archiveConfirm?.version ? 'Xác nhận lưu trữ phiên bản' : 'Xác nhận lưu trữ bộ tiêu chí'
         }
         description={
           archiveConfirm?.version
@@ -1527,7 +1536,7 @@ export function ScoringCriteriaReadOnlyView({
   const error = profilesQuery.error ? getApiErrorMessage(profilesQuery.error) : null;
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] lg:pb-8 lg:pl-[var(--sidebar-width)] transition-[padding-left] duration-200">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 pt-24 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-3xl">
@@ -1586,10 +1595,7 @@ export function ScoringCriteriaReadOnlyView({
         {isLoading ? (
           <CardGridSkeleton className="mt-6" label="Đang tải bộ tiêu chí" />
         ) : profiles.length ? (
-          <section
-            aria-label="Danh sách bộ tiêu chí"
-            className="mt-6 space-y-4"
-          >
+          <section aria-label="Danh sách bộ tiêu chí" className="mt-6 space-y-4">
             {profiles.map((profile) => {
               const isValid = profile.validationStatus === 'VALID';
 
@@ -1613,7 +1619,7 @@ export function ScoringCriteriaReadOnlyView({
                         </span>
                       </div>
 
-                      <h2 className="mt-1.5 font-[family-name:var(--font-hanken)] text-lg font-bold leading-snug text-[#191c1e] transition-colors group-hover:text-[#002b6b]">
+                      <h2 className="mt-1.5 font-[family-name:var(--font-hanken)] text-lg leading-snug font-bold text-[#191c1e] transition-colors group-hover:text-[#002b6b]">
                         {profile.title}
                       </h2>
 
@@ -1632,7 +1638,7 @@ export function ScoringCriteriaReadOnlyView({
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:pl-6 lg:pt-0">
+                  <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
                     <Button
                       type="button"
                       variant="outline"
@@ -1644,8 +1650,9 @@ export function ScoringCriteriaReadOnlyView({
                     </Button>
 
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border border-current/15 px-3 py-1.5 text-xs font-semibold ${isValid ? 'bg-[#e4f4e8] text-[#0b6b3e]' : 'bg-[#fff3e0] text-[#735a00]'
-                        }`}
+                      className={`inline-flex items-center gap-1.5 rounded-full border border-current/15 px-3 py-1.5 text-xs font-semibold ${
+                        isValid ? 'bg-[#e4f4e8] text-[#0b6b3e]' : 'bg-[#fff3e0] text-[#735a00]'
+                      }`}
                     >
                       {isValid ? (
                         <CircleCheck aria-hidden="true" className="size-3.5" />

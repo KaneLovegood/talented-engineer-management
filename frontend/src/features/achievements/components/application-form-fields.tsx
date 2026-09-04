@@ -56,32 +56,37 @@ export function ApplicationFormFields({
       {/* Intro banner */}
       <div className="rounded-xl border border-blue-200/80 bg-blue-50/60 p-4 text-xs leading-relaxed text-blue-900">
         <div className="flex items-start gap-2.5">
-          <Info className="size-4 shrink-0 mt-0.5 text-[#002b6b]" />
+          <Info className="mt-0.5 size-4 shrink-0 text-[#002b6b]" />
           <div>
-            <p className="font-bold text-[#002b6b]">Đơn xin xét tuyển chương trình Kỹ sư tài năng (PHỤ LỤC 1)</p>
+            <p className="font-bold text-[#002b6b]">
+              Đơn xin xét tuyển chương trình Kỹ sư tài năng (PHỤ LỤC 1)
+            </p>
             <p className="mt-1 text-slate-600">
-              Vui lòng điền đầy đủ tất cả các trường thông tin bắt buộc <span className="text-rose-600 font-bold">(*)</span> và xác nhận cam kết trước khi chuyển sang bước tiếp theo.
+              Vui lòng điền đầy đủ tất cả các trường thông tin bắt buộc{' '}
+              <span className="font-bold text-rose-600">(*)</span> và xác nhận cam kết trước khi
+              chuyển sang bước tiếp theo.
             </p>
           </div>
         </div>
       </div>
 
       {showValidationErrors && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3.5 text-xs text-rose-800 animate-in fade-in">
-          ⚠️ <strong>Chưa đủ thông tin:</strong> Vui lòng điền đầy đủ tất cả các trường có dấu sao (*) màu đỏ và tích xác nhận cam kết tính trung thực.
+        <div className="animate-in fade-in rounded-xl border border-rose-200 bg-rose-50/80 p-3.5 text-xs text-rose-800">
+          ⚠️ <strong>Chưa đủ thông tin:</strong> Vui lòng điền đầy đủ tất cả các trường có dấu sao
+          (*) màu đỏ và tích xác nhận cam kết tính trung thực.
         </div>
       )}
 
       {/* Section 1: Thông tin sinh viên */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[#002b6b] border-b pb-2 flex items-center gap-2">
+      <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
+        <h3 className="flex items-center gap-2 border-b pb-2 text-xs font-bold tracking-wider text-[#002b6b] uppercase">
           <User className="size-4" /> Thông tin sinh viên
         </h3>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Tôi tên là <span className="text-rose-600 font-bold">*</span>
+              Tôi tên là <span className="font-bold text-rose-600">*</span>
             </label>
             <input
               type="text"
@@ -93,13 +98,15 @@ export function ApplicationFormFields({
               className={inputClass(formData.fullName)}
             />
             {isMissing(formData.fullName) && (
-              <span className="mt-1 block text-[11px] font-medium text-rose-600">Vui lòng nhập họ và tên</span>
+              <span className="mt-1 block text-[11px] font-medium text-rose-600">
+                Vui lòng nhập họ và tên
+              </span>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Ngày sinh <span className="text-rose-600 font-bold">*</span>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Ngày sinh <span className="font-bold text-rose-600">*</span>
             </label>
             <DateInput
               disabled={readOnly}
@@ -108,14 +115,14 @@ export function ApplicationFormFields({
               error={isMissing(formData.dateOfBirth)}
             />
             {isMissing(formData.dateOfBirth) && (
-              <span className="mt-1 block text-[11px] font-medium text-rose-600">Vui lòng chọn ngày sinh</span>
+              <span className="mt-1 block text-[11px] font-medium text-rose-600">
+                Vui lòng chọn ngày sinh
+              </span>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Nơi sinh
-            </label>
+            <label className="block text-xs font-semibold text-slate-700">Nơi sinh</label>
             <input
               type="text"
               disabled={readOnly}
@@ -128,7 +135,7 @@ export function ApplicationFormFields({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Mã số sinh viên (MSSV) <span className="text-rose-600 font-bold">*</span>
+              Mã số sinh viên (MSSV) <span className="font-bold text-rose-600">*</span>
             </label>
             <input
               type="text"
@@ -140,13 +147,15 @@ export function ApplicationFormFields({
               className={inputClass(formData.studentCode, 'font-mono font-semibold')}
             />
             {isMissing(formData.studentCode) && (
-              <span className="mt-1 block text-[11px] font-medium text-rose-600">Vui lòng nhập MSSV</span>
+              <span className="mt-1 block text-[11px] font-medium text-rose-600">
+                Vui lòng nhập MSSV
+              </span>
             )}
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Lớp <span className="text-rose-600 font-bold">*</span>
+              Lớp <span className="font-bold text-rose-600">*</span>
             </label>
             <input
               type="text"
@@ -158,13 +167,15 @@ export function ApplicationFormFields({
               className={inputClass(formData.className)}
             />
             {isMissing(formData.className) && (
-              <span className="mt-1 block text-[11px] font-medium text-rose-600">Vui lòng nhập lớp</span>
+              <span className="mt-1 block text-[11px] font-medium text-rose-600">
+                Vui lòng nhập lớp
+              </span>
             )}
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Khóa học <span className="text-rose-600 font-bold">*</span>
+              Khóa học <span className="font-bold text-rose-600">*</span>
             </label>
             <input
               type="text"
@@ -176,13 +187,15 @@ export function ApplicationFormFields({
               className={inputClass(formData.cohortCode)}
             />
             {isMissing(formData.cohortCode) && (
-              <span className="mt-1 block text-[11px] font-medium text-rose-600">Vui lòng nhập khóa học</span>
+              <span className="mt-1 block text-[11px] font-medium text-rose-600">
+                Vui lòng nhập khóa học
+              </span>
             )}
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Ngành <span className="text-rose-600 font-bold">*</span>
+              Ngành <span className="font-bold text-rose-600">*</span>
             </label>
             <input
               type="text"
@@ -194,14 +207,14 @@ export function ApplicationFormFields({
               className={inputClass(formData.majorName)}
             />
             {isMissing(formData.majorName) && (
-              <span className="mt-1 block text-[11px] font-medium text-rose-600">Vui lòng nhập ngành học</span>
+              <span className="mt-1 block text-[11px] font-medium text-rose-600">
+                Vui lòng nhập ngành học
+              </span>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Chuyên ngành
-            </label>
+            <label className="block text-xs font-semibold text-slate-700">Chuyên ngành</label>
             <input
               type="text"
               disabled={readOnly}
@@ -228,7 +241,7 @@ export function ApplicationFormFields({
 
           <div className="sm:col-span-2 lg:col-span-3">
             <label className="block text-xs font-semibold text-slate-700">
-              Khoa / Viện quản trị đào tạo <span className="text-rose-600 font-bold">*</span>
+              Khoa / Viện quản trị đào tạo <span className="font-bold text-rose-600">*</span>
             </label>
             <input
               type="text"
@@ -240,7 +253,9 @@ export function ApplicationFormFields({
               className={inputClass(formData.facultyName)}
             />
             {isMissing(formData.facultyName) && (
-              <span className="mt-1 block text-[11px] font-medium text-rose-600">Vui lòng nhập Khoa / Viện</span>
+              <span className="mt-1 block text-[11px] font-medium text-rose-600">
+                Vui lòng nhập Khoa / Viện
+              </span>
             )}
           </div>
         </div>
@@ -254,18 +269,22 @@ export function ApplicationFormFields({
             : 'border-slate-200 bg-slate-50/70'
         }`}
       >
-        <label className="flex items-start gap-3 cursor-pointer">
+        <label className="flex cursor-pointer items-start gap-3">
           <input
             type="checkbox"
             required
             disabled={readOnly}
             checked={Boolean(formData.commitmentAccepted)}
             onChange={(e) => onChange('commitmentAccepted', e.target.checked)}
-            className="size-4 mt-0.5 rounded text-[#002b6b] focus:ring-[#002b6b]"
+            className="mt-0.5 size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
           />
           <span className="text-xs leading-relaxed text-slate-700">
-            <strong className="text-slate-900 font-bold">Cam kết tính trung thực <span className="text-rose-600">*</span>: </strong>
-            Tôi xin cam đoan những lời khai trên là hoàn toàn đúng sự thật. Nếu có bất kỳ sự gian lận hay sai lệch nào về thành tích và kết quả học tập, tôi xin hoàn toàn chịu trách nhiệm trước Hội đồng xét tuyển và Nhà trường.
+            <strong className="font-bold text-slate-900">
+              Cam kết tính trung thực <span className="text-rose-600">*</span>:{' '}
+            </strong>
+            Tôi xin cam đoan những lời khai trên là hoàn toàn đúng sự thật. Nếu có bất kỳ sự gian
+            lận hay sai lệch nào về thành tích và kết quả học tập, tôi xin hoàn toàn chịu trách
+            nhiệm trước Hội đồng xét tuyển và Nhà trường.
           </span>
         </label>
         {showValidationErrors && !formData.commitmentAccepted && (
@@ -277,4 +296,3 @@ export function ApplicationFormFields({
     </div>
   );
 }
-

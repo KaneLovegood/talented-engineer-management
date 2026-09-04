@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
+import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthorizationEngineService } from './authorization-engine.service';
@@ -12,20 +14,15 @@ import { UsersRepository } from './repositories/users.repository';
 import { AuthSessionEntity, AuthSessionSchema } from './schemas/auth-session.schema';
 import { AuthUserEntity, AuthUserSchema } from './schemas/auth-user.schema';
 import { DelegationEntity, DelegationSchema } from './schemas/delegation.schema';
+import { RolePermissionEntity, RolePermissionSchema } from './schemas/role-permission.schema';
 import { StudentEntity, StudentSchema } from './schemas/student.schema';
-import { StudentRegistrationController } from './student-registration.controller';
-import { StudentRegistrationService } from './student-registration.service';
-import { StudentRegistrationStore } from './student-registration.store';
-import {
-  RolePermissionEntity,
-  RolePermissionSchema,
-} from './schemas/role-permission.schema';
 import {
   UserRoleAssignmentEntity,
   UserRoleAssignmentSchema,
 } from './schemas/user-role-assignment.schema';
-import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
-import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
+import { StudentRegistrationController } from './student-registration.controller';
+import { StudentRegistrationService } from './student-registration.service';
+import { StudentRegistrationStore } from './student-registration.store';
 
 @Module({
   imports: [

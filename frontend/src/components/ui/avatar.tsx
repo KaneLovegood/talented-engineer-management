@@ -11,9 +11,13 @@ export interface UserAvatarProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 export function getUserInitials(name: string): string {
-  if (!name) return 'U';
+  if (!name) {
+    return 'U';
+  }
   const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
@@ -71,11 +75,7 @@ export function UserAvatar({
         className={`flex items-center justify-center rounded-full border border-[#002b6b]/15 bg-gradient-to-br from-[#002b6b]/10 to-[#1a428a]/20 font-bold text-[#002b6b] shadow-2xs ${sizeClasses[size]}`}
       >
         {imageUrl ? (
-          <img
-            src={imageUrl}
-            alt={name}
-            className="size-full rounded-full object-cover"
-          />
+          <img src={imageUrl} alt={name} className="size-full rounded-full object-cover" />
         ) : (
           <span>{getUserInitials(name)}</span>
         )}

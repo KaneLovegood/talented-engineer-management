@@ -26,7 +26,7 @@ export const Default: Story = {
 
 export const SystemRoleBadge: Story = {
   render: () => (
-    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 border border-blue-200">
+    <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-800">
       <ShieldCheck className="size-3" />
       Vai trò hệ thống
     </span>
@@ -35,7 +35,7 @@ export const SystemRoleBadge: Story = {
 
 export const CustomRoleBadge: Story = {
   render: () => (
-    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-800 border border-purple-200">
+    <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-100 px-2.5 py-0.5 text-xs font-semibold text-purple-800">
       <User className="size-3" />
       Vai trò tùy chỉnh
     </span>
@@ -44,7 +44,7 @@ export const CustomRoleBadge: Story = {
 
 export const ActiveStatusBadge: Story = {
   render: () => (
-    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
       <CheckCircle2 className="size-3" />
       Đang hoạt động
     </span>
@@ -53,7 +53,7 @@ export const ActiveStatusBadge: Story = {
 
 export const InactiveStatusBadge: Story = {
   render: () => (
-    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+    <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
       <AlertCircle className="size-3" />
       Vô hiệu hóa
     </span>

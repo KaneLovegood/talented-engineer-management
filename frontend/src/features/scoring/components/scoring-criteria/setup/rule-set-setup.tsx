@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
-import { fieldClass, Input } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import { InputAddon, InputGroup, InputGroupInput } from '@/components/ui/input-group';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Select } from '@/components/ui/select';
@@ -109,7 +109,9 @@ export function RuleSetSetup({
   );
 
   const selectedFaculty = useMemo(() => {
-    if (!managingDepartment) return null;
+    if (!managingDepartment) {
+      return null;
+    }
     return organizationUnits.find(
       (f) => f.code === managingDepartment || f.name === managingDepartment,
     );
@@ -118,7 +120,9 @@ export function RuleSetSetup({
   const effectiveFacultyCode = selectedFaculty?.code ?? managingDepartment;
 
   const availableMajors = useMemo(() => {
-    if (!effectiveFacultyCode) return [];
+    if (!effectiveFacultyCode) {
+      return [];
+    }
     return allMajors.filter((m) => m.facultyCode === effectiveFacultyCode);
   }, [allMajors, effectiveFacultyCode]);
 
@@ -275,7 +279,10 @@ export function RuleSetSetup({
           </InputGroup>
         </FormField>
 
-        <FormField label="TÁC GIẢ (HỌ VÀ TÊN)" helper="Họ và tên người biên soạn hoặc phụ trách bộ tiêu chí.">
+        <FormField
+          label="TÁC GIẢ (HỌ VÀ TÊN)"
+          helper="Họ và tên người biên soạn hoặc phụ trách bộ tiêu chí."
+        >
           <Input
             value={authorName}
             onChange={(event) => setAuthorName(event.target.value)}
@@ -327,7 +334,9 @@ export function RuleSetSetup({
               const code = event.target.value;
               setMajorCode(code);
               const found = availableMajors.find((m) => m.code === code);
-              if (found) setMajorName(found.name);
+              if (found) {
+                setMajorName(found.name);
+              }
             }}
             disabled={
               organizationOptionsQuery.isPending ||
@@ -600,7 +609,9 @@ export function RuleSetSetup({
                     {selectedCriterionIds.length} đã chọn
                   </span>
                   {criteriaPagination?.total ? (
-                    <span className="text-xs text-[#747782]">/ {criteriaPagination.total} tiêu chí</span>
+                    <span className="text-xs text-[#747782]">
+                      / {criteriaPagination.total} tiêu chí
+                    </span>
                   ) : null}
                 </div>
 
@@ -622,7 +633,9 @@ export function RuleSetSetup({
                   <div className="grid size-10 place-items-center rounded-full bg-[#f2f4f7] text-[#747782]">
                     <FileText className="size-5" />
                   </div>
-                  <p className="mt-2 text-xs font-semibold text-[#191c1e]">Chưa chọn bộ tiêu chí nguồn</p>
+                  <p className="mt-2 text-xs font-semibold text-[#191c1e]">
+                    Chưa chọn bộ tiêu chí nguồn
+                  </p>
                   <p className="mt-0.5 text-[11px] text-[#747782]">
                     Vui lòng chọn một bộ tiêu chí nguồn ở trên để xem danh sách tiêu chí.
                   </p>
@@ -630,10 +643,7 @@ export function RuleSetSetup({
               ) : criteriaQuery.isPending && !criteriaQuery.data ? (
                 <DetailSkeleton className="bg-white" label="Đang tải tiêu chí nguồn" />
               ) : criteriaQuery.error ? (
-                <p
-                  role="alert"
-                  className="rounded-lg bg-[#ffdad6] p-3 text-sm text-[#93000a]"
-                >
+                <p role="alert" className="rounded-lg bg-[#ffdad6] p-3 text-sm text-[#93000a]">
                   {scoringErrorMessage(criteriaQuery.error)}
                 </p>
               ) : criteria.length ? (
@@ -679,9 +689,7 @@ export function RuleSetSetup({
                           type="button"
                           variant="outline"
                           size="sm"
-                          disabled={
-                            !criteriaPagination.hasPreviousPage || criteriaQuery.isFetching
-                          }
+                          disabled={!criteriaPagination.hasPreviousPage || criteriaQuery.isFetching}
                           onClick={() => setCriteriaPage((p) => Math.max(1, p - 1))}
                           className="h-8 px-3 text-xs"
                         >
