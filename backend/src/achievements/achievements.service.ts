@@ -2567,7 +2567,12 @@ export class AchievementsService implements OnModuleInit {
   async updateApplicationStatus(
     user: AuthUser,
     id: string,
-    dto: { status: ApplicationReviewDecision; result?: string; score?: number; scoreBreakdown?: any[] },
+    dto: {
+      status: ApplicationReviewDecision;
+      result?: string;
+      score?: number;
+      scoreBreakdown?: Array<Record<string, unknown>>;
+    },
   ): Promise<any> {
     const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
     const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
@@ -2630,10 +2635,16 @@ export class AchievementsService implements OnModuleInit {
       }
     }
 
-    app.status = dto.status as any;
-    if (dto.result !== undefined) {
-      app.result = dto.result;
-    }
+    app.status = dto.status;
+    app.result =
+      dto.result ??
+      (dto.status === 'APPROVED'
+        ? 'ADMITTED'
+        : dto.status === 'REJECTED'
+          ? 'NOT_ADMITTED'
+          : dto.status === 'NEEDS_SUPPLEMENT'
+            ? 'NEEDS_SUPPLEMENT'
+            : 'PENDING');
     if (dto.score !== undefined) {
       app.totalScore = Types.Decimal128.fromString(String(dto.score));
     }

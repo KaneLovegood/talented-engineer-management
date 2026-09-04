@@ -27,6 +27,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
+  type ApplicationReviewDecision,
   getAchievementTypes,
   getAdmissionCycles,
   getMyApplications,
@@ -393,7 +394,14 @@ function ApplicationsContent() {
       status: string;
       score?: number;
       scoreBreakdown?: any[];
-    }) => updateReviewerApplicationStatus(appId, status, undefined, score, scoreBreakdown),
+    }) =>
+      updateReviewerApplicationStatus(
+        appId,
+        status as ApplicationReviewDecision,
+        undefined,
+        score,
+        scoreBreakdown,
+      ),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ['reviewer', 'application-detail', selectedAppId],
