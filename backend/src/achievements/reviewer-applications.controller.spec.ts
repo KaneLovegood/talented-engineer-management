@@ -75,7 +75,7 @@ describe('ReviewerApplicationsController', () => {
   });
 
   it('allows System Administrators to read but not review applications', () => {
-    const rolesFor = (handler: Function) =>
+    const rolesFor = (handler: (...args: unknown[]) => unknown) =>
       Reflect.getMetadata(REQUIRED_ROLES_KEY, handler) ??
       Reflect.getMetadata(REQUIRED_ROLES_KEY, ReviewerApplicationsController);
 

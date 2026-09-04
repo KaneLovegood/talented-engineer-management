@@ -349,8 +349,12 @@ export class ProgramCyclesService {
     let updated: EvaluationCycleDocument | null = null;
     try {
       await session.withTransaction(async () => {
-        if (status === 'RESULT_READY') await this.finalizeCycleOutcomes(cycle, session);
-        if (status === 'PUBLISHED') await this.publishCycleOutcomes(cycle, user, session);
+        if (status === 'RESULT_READY') {
+          await this.finalizeCycleOutcomes(cycle, session);
+        }
+        if (status === 'PUBLISHED') {
+          await this.publishCycleOutcomes(cycle, user, session);
+        }
         updated = await this.cycleModel.findByIdAndUpdate(
           cycleId,
           {
@@ -747,7 +751,11 @@ export class ProgramCyclesService {
         })
         .session(session)
         .exec();
-      await this.enrollmentsService.assertAdmissionCapacity(cycle.programId, requiredSeats, session);
+      await this.enrollmentsService.assertAdmissionCapacity(
+        cycle.programId,
+        requiredSeats,
+        session,
+      );
     }
   }
 
