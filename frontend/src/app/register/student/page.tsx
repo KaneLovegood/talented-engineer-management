@@ -4,9 +4,12 @@ import Image from 'next/image';
 import { StudentRegistrationForm } from '@/features/auth/components/student-registration-form';
 
 export const metadata: Metadata = {
-  title: 'Đăng ký tài khoản sinh viên',
+  title: 'Đăng ký tài khoản sinh viên - Tuyển sinh KSTN',
   description:
     'Đăng ký tài khoản sinh viên tham gia ứng tuyển Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH).',
+  alternates: {
+    canonical: '/register/student',
+  },
 };
 
 export default function StudentRegistrationPage() {

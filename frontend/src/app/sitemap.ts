@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
 
-const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://kstn.iuh.edu.vn';
+const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://kstn.fit.iuh.edu.vn';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const currentDate = new Date();
