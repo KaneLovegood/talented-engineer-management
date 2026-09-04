@@ -37,9 +37,20 @@ type FormValues = z.infer<typeof schema>;
 const inputClass =
   'h-9.5 w-full rounded border border-[#c4c6d2] px-3 text-sm outline-none focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7]';
 
+const FACULTY_NAMES: Record<string, string> = {
+  FIT: 'Khoa Công nghệ Thông tin',
+  FEE: 'Khoa Công nghệ Điện',
+  FET: 'Khoa Công nghệ Điện tử',
+  FME: 'Khoa Công nghệ Cơ khí',
+  FCE: 'Khoa Công nghệ Hóa học',
+  FFT: 'Khoa Công nghệ Thực phẩm',
+  FBA: 'Khoa Quản trị Kinh doanh',
+};
+
 export function StudentRegistrationForm() {
   const router = useRouter();
   const [majors, setMajors] = useState<StudentMajor[]>([]);
+  const [selectedFacultyCode, setSelectedFacultyCode] = useState<string>('');
   const [loadingMajors, setLoadingMajors] = useState(true);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -48,6 +59,7 @@ export function StudentRegistrationForm() {
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
+    setValue,
     watch,
   } = useForm<FormValues>({
     defaultValues: {
@@ -72,6 +84,31 @@ export function StudentRegistrationForm() {
       })
       .finally(() => setLoadingMajors(false));
   }, []);
+
+  const faculties = useMemo(() => {
+    const map = new Map<string, { code: string; name: string }>();
+    majors.forEach((m) => {
+      if (!map.has(m.facultyCode)) {
+        const name = m.facultyName || FACULTY_NAMES[m.facultyCode] || m.facultyCode;
+        map.set(m.facultyCode, { code: m.facultyCode, name });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }, [majors]);
+
+  // When majors load, if only 1 faculty exists, auto-select it for convenience
+  useEffect(() => {
+    if (faculties.length === 1 && !selectedFacultyCode) {
+      setSelectedFacultyCode(faculties[0]!.code);
+    }
+  }, [faculties, selectedFacultyCode]);
+
+  const availableMajors = useMemo(() => {
+    if (!selectedFacultyCode) {
+      return [];
+    }
+    return majors.filter((m) => m.facultyCode === selectedFacultyCode);
+  }, [majors, selectedFacultyCode]);
 
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);
@@ -124,21 +161,54 @@ export function StudentRegistrationForm() {
         </FormField>
       </div>
 
-      <FormField label="Khoa / ngành" required error={errors.majorId?.message} htmlFor="majorId">
-        <Select
-          id="majorId"
-          disabled={isSubmitting || loadingMajors}
-          error={errors.majorId?.message}
-          {...register('majorId')}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <FormField
+          label="Khoa"
+          required
+          error={!selectedFacultyCode && errors.majorId ? 'Vui lòng chọn khoa.' : undefined}
+          htmlFor="facultyCode"
         >
-          <option value="">{loadingMajors ? 'Đang tải...' : 'Chọn khoa / ngành'}</option>
-          {majors.map((major) => (
-            <option key={major.id} value={major.id}>
-              {major.name} ({major.code})
+          <Select
+            id="facultyCode"
+            disabled={isSubmitting || loadingMajors}
+            value={selectedFacultyCode}
+            onChange={(e) => {
+              const code = e.target.value;
+              setSelectedFacultyCode(code);
+              setValue('majorId', '', { shouldValidate: true });
+            }}
+          >
+            <option value="">{loadingMajors ? 'Đang tải...' : 'Chọn khoa'}</option>
+            {faculties.map((faculty) => (
+              <option key={faculty.code} value={faculty.code}>
+                {faculty.name} ({faculty.code})
+              </option>
+            ))}
+          </Select>
+        </FormField>
+
+        <FormField label="Ngành đào tạo" required error={errors.majorId?.message} htmlFor="majorId">
+          <Select
+            id="majorId"
+            disabled={isSubmitting || loadingMajors || !selectedFacultyCode}
+            error={errors.majorId?.message}
+            {...register('majorId')}
+          >
+            <option value="">
+              {!selectedFacultyCode
+                ? 'Chọn khoa trước'
+                : availableMajors.length === 0
+                  ? 'Khoa chưa có ngành mở tuyển'
+                  : 'Chọn ngành đào tạo'}
             </option>
-          ))}
-        </Select>
-      </FormField>
+            {availableMajors.map((major) => (
+              <option key={major.id} value={major.id}>
+                {major.name} ({major.code})
+              </option>
+            ))}
+          </Select>
+        </FormField>
+      </div>
 
       <FormField
         label="Email sinh viên"

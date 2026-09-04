@@ -309,8 +309,8 @@ jobs:
             fi
 
             # 10. Recreate container với downtime tối thiểu
-            echo "Recreating backend and frontend containers..."
-            docker compose -f docker-compose.prod.yml up -d backend frontend
+            echo "Recreating backend, frontend, and minio containers..."
+            docker compose -f docker-compose.prod.yml up -d minio backend frontend
 
             # 11. HEALTH CHECK PROBE LOOP
             echo "Waiting for services to warm up..."

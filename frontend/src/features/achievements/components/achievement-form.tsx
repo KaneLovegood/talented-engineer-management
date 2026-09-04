@@ -1,9 +1,9 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Award, FileCheck2, FileUp, Globe, LoaderCircle, Send, Sparkles, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Resolver, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -195,35 +195,39 @@ export function AchievementForm({
   const [languageRawValue, setLanguageRawValue] = useState<string>('');
   const [previewResult, setPreviewResult] = useState<PreviewNormalizationResponse | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [isNormalizing, setIsNormalizing] = useState(false);
 
-  const dynamicResolver: Resolver<AchievementFormValues> = async (values, context, options) => {
-    try {
-      const safeValues: AchievementFormValues = {
-        achievementTypeId: values?.achievementTypeId || selectedInitialType || '',
-        attributes:
-          values?.attributes && typeof values.attributes === 'object' ? values.attributes : {},
-      };
+  const dynamicResolver: Resolver<AchievementFormValues> = useCallback(
+    async (values, context, options) => {
+      try {
+        const safeValues: AchievementFormValues = {
+          achievementTypeId: values?.achievementTypeId || selectedInitialType || '',
+          attributes:
+            values?.attributes && typeof values.attributes === 'object' ? values.attributes : {},
+        };
 
-      const type = achievementTypes.find((item) => item.id === safeValues.achievementTypeId);
-      let fields = type?.attributesSchema ?? [];
-      const version = achievement?.attributesSchemaVersion ?? type?.currentSchemaVersion;
-      if (version && type?.schemas) {
-        const matched = type.schemas.find((s) => s.version === version);
-        if (matched) {
-          fields = matched.fields;
+        const type = achievementTypes.find((item) => item.id === safeValues.achievementTypeId);
+        let fields = type?.attributesSchema ?? [];
+        const version = achievement?.attributesSchemaVersion ?? type?.currentSchemaVersion;
+        if (version && type?.schemas) {
+          const matched = type.schemas.find((s) => s.version === version);
+          if (matched) {
+            fields = matched.fields;
+          }
         }
+        const schema = buildFormSchema(fields);
+        const resolver = zodResolver(schema as never) as Resolver<AchievementFormValues>;
+        return await resolver(safeValues, context, options);
+      } catch (err) {
+        console.error('dynamicResolver error:', err);
+        return {
+          values: values || { achievementTypeId: '', attributes: {} },
+          errors: {},
+        };
       }
-      const schema = buildFormSchema(fields);
-      const resolver = zodResolver(schema as never) as Resolver<AchievementFormValues>;
-      return await resolver(safeValues, context, options);
-    } catch (err) {
-      console.error('dynamicResolver error:', err);
-      return {
-        values: values || { achievementTypeId: '', attributes: {} },
-        errors: {},
-      };
-    }
-  };
+    },
+    [achievement?.attributesSchemaVersion, achievementTypes, selectedInitialType],
+  );
 
   const {
     formState: { errors, isSubmitting, isValid },
@@ -258,23 +262,31 @@ export function AchievementForm({
     activeType?.configurationType === 'LANGUAGE_CERTIFICATE' ||
     activeType?.code === 'LANGUAGE_CERTIFICATE';
 
-  // Language queries
+  // Language queries - Cached for smooth, instant transitions
   const { data: languages = [] } = useQuery({
     queryKey: ['languages'],
     queryFn: getLanguages,
     enabled: isLanguageCertificate,
+    staleTime: 1000 * 60 * 60, // 1 hour cache
+    gcTime: 1000 * 60 * 60 * 24, // 24 hours
   });
 
   const { data: certificates = [] } = useQuery({
     queryKey: ['language-certificates', selectedLanguageCode],
     queryFn: () => getLanguageCertificates({ languageCode: selectedLanguageCode }),
     enabled: isLanguageCertificate && Boolean(selectedLanguageCode),
+    staleTime: 1000 * 60 * 60,
+    gcTime: 1000 * 60 * 60 * 24,
+    placeholderData: keepPreviousData,
   });
 
   const { data: schemes = [] } = useQuery({
     queryKey: ['language-schemes', selectedCertificateCode],
     queryFn: () => getLanguageCertificateSchemes({ certificateCode: selectedCertificateCode }),
     enabled: isLanguageCertificate && Boolean(selectedCertificateCode),
+    staleTime: 1000 * 60 * 60,
+    gcTime: 1000 * 60 * 60 * 24,
+    placeholderData: keepPreviousData,
   });
 
   // Auto sync active certificate when certificates list changes
@@ -340,9 +352,25 @@ export function AchievementForm({
     if (!isLanguageCertificate || !activeScheme || !languageRawValue) {
       setPreviewResult(null);
       setPreviewError(null);
+      setIsNormalizing(false);
       return;
     }
 
+    // If user is typing a number, don't spam requests or flash errors on partial incomplete numbers
+    const numVal = Number(languageRawValue);
+    if (
+      activeScheme.valueType !== 'LEVEL' &&
+      !isNaN(numVal) &&
+      activeScheme.minScore !== null &&
+      activeScheme.minScore !== undefined &&
+      numVal < activeScheme.minScore &&
+      languageRawValue.length < String(activeScheme.minScore).length
+    ) {
+      setPreviewError(null);
+      return;
+    }
+
+    setIsNormalizing(true);
     const timer = setTimeout(async () => {
       try {
         const res = await previewNormalization({
@@ -353,32 +381,38 @@ export function AchievementForm({
         setPreviewResult(res);
         setPreviewError(null);
 
-        // Bind attributes
-        setValue(
-          'attributes.language',
-          languages.find((l) => l.code === selectedLanguageCode)?.name || selectedLanguageCode,
-        );
-        setValue('attributes.languageCode', selectedLanguageCode);
-        setValue(
-          'attributes.certificate',
+        // Batch bind attributes without triggering validation loops
+        const langName =
+          languages.find((l) => l.code === selectedLanguageCode)?.name || selectedLanguageCode;
+        const certName =
           certificates.find((c) => c.code === selectedCertificateCode)?.name ||
-            selectedCertificateCode,
-        );
-        setValue('attributes.languageCertificateCode', selectedCertificateCode);
-        setValue('attributes.scheme', activeScheme.name);
-        setValue('attributes.schemeCode', activeScheme.code);
-        setValue('attributes.score', languageRawValue);
+          selectedCertificateCode;
+
+        setValue('attributes.language', langName, { shouldDirty: true });
+        setValue('attributes.languageCode', selectedLanguageCode, { shouldDirty: true });
+        setValue('attributes.certificate', certName, { shouldDirty: true });
+        setValue('attributes.languageCertificateCode', selectedCertificateCode, {
+          shouldDirty: true,
+        });
+        setValue('attributes.scheme', activeScheme.name, { shouldDirty: true });
+        setValue('attributes.schemeCode', activeScheme.code, { shouldDirty: true });
+        setValue('attributes.score', languageRawValue, { shouldDirty: true });
         if (res.normalized) {
-          setValue('attributes.normalizedLevel', res.normalized.targetLevel);
-          setValue('attributes.rank', res.normalized.rank);
+          setValue('attributes.normalizedLevel', res.normalized.targetLevel, { shouldDirty: true });
+          setValue('attributes.rank', res.normalized.rank, { shouldDirty: true });
         }
       } catch (err: any) {
         setPreviewResult(null);
         setPreviewError(err?.response?.data?.message || 'Giá trị nhập chưa hợp lệ.');
+      } finally {
+        setIsNormalizing(false);
       }
-    }, 300);
+    }, 350);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      setIsNormalizing(false);
+    };
   }, [
     isLanguageCertificate,
     activeScheme,
@@ -390,20 +424,33 @@ export function AchievementForm({
     setValue,
   ]);
 
+  const initializedEntityKeyRef = useRef<string | null>(null);
+  const currentEntityKey = achievement?.id ?? (directSubmission ? 'direct-new' : 'new');
+
   useEffect(() => {
-    reset({
-      achievementTypeId: selectedInitialType,
-      attributes: achievement?.attributes ?? initialInput?.attributes ?? {},
-    });
-    setUploadedAttachment(initialAttachment);
-    setSelectedFile(null);
-    setUploadProgress(0);
-    if (!achievement) {
-      setLanguageRawValue('');
-      setPreviewResult(null);
-      setPreviewError(null);
+    if (initializedEntityKeyRef.current !== currentEntityKey) {
+      initializedEntityKeyRef.current = currentEntityKey;
+      reset({
+        achievementTypeId: selectedInitialType,
+        attributes: achievement?.attributes ?? initialInput?.attributes ?? {},
+      });
+      setUploadedAttachment(initialAttachment);
+      setSelectedFile(null);
+      setUploadProgress(0);
+      if (!achievement) {
+        setLanguageRawValue('');
+        setPreviewResult(null);
+        setPreviewError(null);
+      }
     }
-  }, [achievement, initialInput, reset, selectedInitialType]);
+  }, [
+    achievement,
+    currentEntityKey,
+    initialAttachment,
+    initialInput?.attributes,
+    reset,
+    selectedInitialType,
+  ]);
 
   async function uploadSelectedFile(file: File) {
     if (!onUploadAttachment) {
@@ -614,6 +661,9 @@ export function AchievementForm({
                   value={selectedLanguageCode}
                   onChange={(e) => {
                     setSelectedLanguageCode(e.target.value);
+                    setLanguageRawValue('');
+                    setPreviewResult(null);
+                    setPreviewError(null);
                   }}
                   className={inputClassName}
                 >
@@ -631,6 +681,9 @@ export function AchievementForm({
                   value={selectedCertificateCode}
                   onChange={(e) => {
                     setSelectedCertificateCode(e.target.value);
+                    setLanguageRawValue('');
+                    setPreviewResult(null);
+                    setPreviewError(null);
                   }}
                   className={inputClassName}
                 >
@@ -649,6 +702,9 @@ export function AchievementForm({
                     value={selectedSchemeCode}
                     onChange={(e) => {
                       setSelectedSchemeCode(e.target.value);
+                      setLanguageRawValue('');
+                      setPreviewResult(null);
+                      setPreviewError(null);
                     }}
                     className={inputClassName}
                   >
@@ -665,7 +721,14 @@ export function AchievementForm({
             {/* Dynamic Value Input depending on scheme.valueType */}
             {activeScheme && (
               <div>
-                <span className={labelClassName}>3. ĐIỂM SỐ HOẶC CẤP BẬC ĐẠT ĐƯỢC *</span>
+                <div className="flex items-center justify-between">
+                  <span className={labelClassName}>3. ĐIỂM SỐ HOẶC CẤP BẬC ĐẠT ĐƯỢC *</span>
+                  {isNormalizing && (
+                    <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#002b6b]">
+                      <LoaderCircle className="size-3.5 animate-spin" /> Đang đối sánh...
+                    </span>
+                  )}
+                </div>
 
                 {activeScheme.valueType === 'LEVEL' && activeScheme.allowedLevels?.length ? (
                   <select

@@ -370,6 +370,20 @@ export function AchievementSelector({
     return achievementTypes[0]?.id || '';
   }, [criterion.code, achievementTypes]);
 
+  const initialManualInput = useMemo(
+    () =>
+      defaultTypeId
+        ? {
+            achievementTypeId: defaultTypeId,
+            title: '',
+            issuer: '',
+            issuedDate: new Date().toISOString().slice(0, 10),
+            attributes: {},
+          }
+        : undefined,
+    [defaultTypeId],
+  );
+
   const matchingAchievements = useMemo(() => {
     return achievements.filter(
       (ach) => isAchievementMatchingCriterion(criterion.code, ach) || selectedIds.includes(ach.id),
@@ -727,17 +741,7 @@ export function AchievementSelector({
                   achievement={null}
                   achievementTypes={achievementTypes}
                   directSubmission={true}
-                  initialInput={
-                    defaultTypeId
-                      ? {
-                          achievementTypeId: defaultTypeId,
-                          title: '',
-                          issuer: '',
-                          issuedDate: new Date().toISOString().slice(0, 10),
-                          attributes: {},
-                        }
-                      : undefined
-                  }
+                  initialInput={initialManualInput}
                   onCancel={() => setIsDeclaring(false)}
                   onSave={async (input) => {
                     try {

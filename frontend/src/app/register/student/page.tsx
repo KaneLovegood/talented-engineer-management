@@ -25,7 +25,7 @@ export default function StudentRegistrationPage() {
       <div aria-hidden="true" className="absolute inset-0 bg-[#002b6b]/35" />
       <section
         aria-labelledby="register-title"
-        className="relative z-10 w-full max-w-[560px] rounded-2xl border border-white/80 bg-white/95 px-6 py-6 shadow-2xl backdrop-blur-md sm:px-8 sm:py-6"
+        className="relative z-10 w-full max-w-[660px] rounded-2xl border border-white/80 bg-white/95 px-6 py-6 shadow-2xl backdrop-blur-md sm:px-8 sm:py-7"
       >
         <header className="text-center">
           <h1
