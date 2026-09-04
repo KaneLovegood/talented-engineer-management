@@ -24,7 +24,7 @@ export class AchievementEvidenceController {
     response.setHeader('Content-Type', file.mimeType);
     response.setHeader(
       'Content-Disposition',
-      `attachment; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
+      `inline; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
     );
     return new StreamableFile(file.stream);
   }

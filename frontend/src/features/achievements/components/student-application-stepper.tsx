@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -10,7 +11,6 @@ import {
   ChevronUp,
   Clock,
   Eye,
-  FileCheck,
   FileText,
   ListChecks,
   LoaderCircle,
@@ -19,7 +19,9 @@ import {
   Send,
   Sparkles,
   Trash2,
+  User,
 } from 'lucide-react';
+import Link from 'next/link';
 import React, { useEffect, useMemo, useReducer, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -46,6 +48,7 @@ import type {
   StudentAchievement,
   StudentApplication,
 } from '@/features/achievements/types/achievement.types';
+import { myProfileQueryOptions } from '@/features/programs/hooks/programs.queries';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
@@ -337,7 +340,13 @@ export function StudentApplicationStepper({
   const applicationQuery = useQuery(myApplicationQueryOptions(cycleId));
   const prefillQuery = useQuery(applicationFormPrefillQueryOptions(cycleId));
   const myAchievementsQuery = useQuery(myAchievementsQueryOptions(true));
+  const profileQuery = useQuery(myProfileQueryOptions(true));
   const effectiveAchievements = myAchievementsQuery.data ?? achievements;
+  const studentProfile = profileQuery.data ?? null;
+
+  const hasPhone = Boolean(studentProfile?.phone?.trim());
+  const hasDob = Boolean(studentProfile?.dateOfBirth?.trim());
+  const isProfileComplete = hasPhone && hasDob;
 
   const [screen, dispatch] = useReducer(applicationScreenReducer, initialScreenState);
   const [activeTab, setActiveTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>('CRITERIA_INFO');
@@ -395,9 +404,7 @@ export function StudentApplicationStepper({
   useEffect(() => {
     if (application && !screen.initialized) {
       dispatch({ application, type: 'initialize' });
-      if (application.status && application.status !== 'DRAFT') {
-        setActiveTab('APPLY_STEPPER');
-      }
+      // Keep activeTab as 'CRITERIA_INFO' by default per requirement
     }
   }, [application, screen.initialized]);
 
@@ -642,80 +649,101 @@ export function StudentApplicationStepper({
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
         {/* Page Header */}
         <div className="border-b border-slate-200 bg-slate-50/70 p-6 sm:p-7">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
-              Đợt {cycle.roundNumber} {cycle.roundNumber > 1 ? '(Bổ sung)' : ''}
-            </span>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                expired
-                  ? 'bg-rose-50 text-rose-700'
-                  : submitted
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'bg-blue-50 text-blue-700'
-              }`}
-            >
-              <span
-                className={`size-1.5 rounded-full ${
-                  expired ? 'bg-rose-500' : submitted ? 'bg-emerald-500' : 'bg-blue-500'
-                }`}
-              />
-              {expired ? 'Đã hết hạn' : submitted ? 'Đã nộp hồ sơ' : 'Đang nhận hồ sơ'}
-            </span>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-md bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
+                  Đợt {cycle.roundNumber} {cycle.roundNumber > 1 ? '(Bổ sung)' : ''}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                    expired
+                      ? 'bg-rose-50 text-rose-700'
+                      : submitted
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-blue-50 text-blue-700'
+                  }`}
+                >
+                  <span
+                    className={`size-1.5 rounded-full ${
+                      expired ? 'bg-rose-500' : submitted ? 'bg-emerald-500' : 'bg-blue-500'
+                    }`}
+                  />
+                  {expired ? 'Đã hết hạn' : submitted ? 'Đã nộp hồ sơ' : 'Đang nhận hồ sơ'}
+                </span>
+              </div>
+
+              <h2
+                id="cycle-page-title"
+                className="mt-3 font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900"
+              >
+                {cycle.name}
+              </h2>
+
+              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
+                <Clock className="size-3.5 text-slate-400" />
+                <span>
+                  Thời gian nhận hồ sơ:{' '}
+                  <strong className="text-slate-700">
+                    {new Intl.DateTimeFormat('vi-VN', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    }).format(new Date(cycle.applicationStartAt))}{' '}
+                    —{' '}
+                    {new Intl.DateTimeFormat('vi-VN', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    }).format(new Date(cycle.applicationEndAt))}
+                  </strong>
+                </span>
+              </p>
+            </div>
+
+            {/* Top-Right Action Area */}
+            <div className="flex shrink-0 items-center gap-3">
+              {profileQuery.isLoading ? (
+                <div className="flex items-center gap-2 text-xs text-slate-400">
+                  <LoaderCircle className="size-4 animate-spin" /> Đang kiểm tra thông tin...
+                </div>
+              ) : !isProfileComplete ? (
+                <div className="flex flex-col items-start gap-1.5 sm:items-end">
+                  <div className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
+                    <AlertTriangle className="size-3.5 shrink-0 text-amber-600" />
+                    <span>Chưa đủ thông tin cá nhân</span>
+                  </div>
+                  <Link href="/dashboard/profile">
+                    <Button
+                      size="sm"
+                      className="cursor-pointer bg-amber-600 font-semibold text-white shadow-xs hover:bg-amber-700"
+                    >
+                      <User className="mr-1.5 size-4" /> Cập nhật thông tin ngay
+                    </Button>
+                  </Link>
+                </div>
+              ) : activeTab === 'CRITERIA_INFO' ? (
+                <Button
+                  onClick={() => setActiveTab('APPLY_STEPPER')}
+                  className="cursor-pointer bg-[#002b6b] font-semibold text-white shadow-xs hover:bg-[#1a428a]"
+                >
+                  <Send className="mr-2 size-4" />
+                  {submitted
+                    ? 'Xem hồ sơ đã nộp'
+                    : application
+                      ? 'Tiếp tục nộp hồ sơ'
+                      : 'Nộp hồ sơ xét tuyển'}
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  onClick={() => setActiveTab('CRITERIA_INFO')}
+                  className="cursor-pointer border-slate-300 font-semibold text-slate-700 shadow-xs hover:bg-slate-100"
+                >
+                  <BookOpen className="mr-2 size-4 text-[#002b6b]" />
+                  Xem danh sách tiêu chí
+                </Button>
+              )}
+            </div>
           </div>
-
-          <h2
-            id="cycle-page-title"
-            className="mt-3 font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900"
-          >
-            {cycle.name}
-          </h2>
-
-          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
-            <Clock className="size-3.5 text-slate-400" />
-            <span>
-              Thời gian nhận hồ sơ:{' '}
-              <strong className="text-slate-700">
-                {new Intl.DateTimeFormat('vi-VN', {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                }).format(new Date(cycle.applicationStartAt))}{' '}
-                —{' '}
-                {new Intl.DateTimeFormat('vi-VN', {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                }).format(new Date(cycle.applicationEndAt))}
-              </strong>
-            </span>
-          </p>
-        </div>
-
-        {/* Tab Navigation */}
-        <div className="flex border-b border-slate-200 bg-white px-6 pt-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('CRITERIA_INFO')}
-            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
-              activeTab === 'CRITERIA_INFO'
-                ? 'border-[#002b6b] text-[#002b6b]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <BookOpen className="size-4" />
-            Thông tin & Tiêu chí ({cycle.criteria.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('APPLY_STEPPER')}
-            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
-              activeTab === 'APPLY_STEPPER'
-                ? 'border-[#002b6b] text-[#002b6b]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <FileCheck className="size-4" />
-            {submitted ? 'Hồ sơ xét tuyển của bạn' : 'Đăng ký nộp hồ sơ'}
-          </button>
         </div>
 
         {/* Page Body */}
@@ -759,9 +787,6 @@ export function StudentApplicationStepper({
                             <h4 className="text-sm font-semibold text-slate-900">
                               {criterion.name}
                             </h4>
-                          </div>
-
-                          <div className="flex items-center gap-2">
                             {criterion.isMandatory ? (
                               <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
                                 Bắt buộc
@@ -771,7 +796,9 @@ export function StudentApplicationStepper({
                                 Tùy chọn
                               </span>
                             )}
+                          </div>
 
+                          <div className="flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() =>
@@ -854,20 +881,25 @@ export function StudentApplicationStepper({
                   })}
                 </div>
               </div>
-
-              <div className="flex justify-end pt-2">
-                <Button
-                  type="button"
-                  onClick={() => setActiveTab('APPLY_STEPPER')}
-                  className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
-                >
-                  {submitted ? 'Xem hồ sơ đã nộp' : 'Tiến hành đăng ký nộp hồ sơ'}
-                </Button>
-              </div>
             </div>
           ) : (
             /* Application Stepper Form (3 Steps) */
             <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setActiveTab('CRITERIA_INFO')}
+                  className="-ml-2 cursor-pointer text-xs font-semibold text-[#002b6b] hover:bg-[#e9efff]"
+                >
+                  <ArrowLeft className="mr-1.5 size-3.5" />
+                  Quay lại xem thông tin & tiêu chí ({cycle.criteria.length})
+                </Button>
+                <span className="text-xs font-medium text-slate-500">
+                  {submitted ? 'Hồ sơ đã nộp' : `Bước ${step} / 3: ${STEP_LABELS[step - 1]}`}
+                </span>
+              </div>
               {/* Stepper Progress Bar */}
               <ol className="grid grid-cols-3 gap-2" aria-label="Các bước nộp hồ sơ">
                 {STEP_LABELS.map((label, index) => {
