@@ -26,7 +26,11 @@ const schema = z
     fullName: z.string().trim().min(2, 'Vui lòng nhập họ và tên.').max(120),
     majorId: z.string().min(1, 'Vui lòng chọn khoa/ngành.'),
     password: z.string().min(8, 'Mật khẩu cần có ít nhất 8 ký tự.').max(128),
-    studentCode: z.string().regex(/^\d+$/, 'MSSV chỉ gồm chữ số.').max(32),
+    studentCode: z
+      .string()
+      .regex(/^\d+$/, 'MSSV chỉ gồm chữ số.')
+      .min(2, 'MSSV phải có ít nhất 2 chữ số.')
+      .max(32),
   })
   .refine((values) => values.password === values.confirmPassword, {
     message: 'Mật khẩu nhập lại không khớp.',
