@@ -20,10 +20,83 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://kstn.iuh.edu.vn';
+
 export const metadata: Metadata = {
-  title: 'IUH - Kỹ sư tài năng',
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: 'KSTN IUH - Hệ Thống Quản Lý Chương Trình Kỹ Sư Tài Năng',
+    template: '%s | KSTN IUH',
+  },
   description:
-    'Hệ thống Quản lý Chương trình Kỹ sư Tài năng là một ứng dụng web hỗ trợ nhà trường quản lý các chương trình đào tạo nâng cao, tiếp nhận và xét duyệt hồ sơ đăng ký của sinh viên theo bộ tiêu chí đánh giá, giúp tối ưu hóa quy trình tuyển chọn, quản lý và theo dõi chương trình.',
+    'Hệ thống Quản lý Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH). Hỗ trợ quản lý đào tạo, xét duyệt hồ sơ trực tuyến theo bộ tiêu chí năng lực và tối ưu hóa quy trình tuyển chọn.',
+  applicationName: 'KSTN IUH',
+  authors: [{ name: 'Trường Đại học Công nghiệp TP.HCM - IUH', url: 'https://iuh.edu.vn' }],
+  generator: 'Next.js',
+  keywords: [
+    'KSTN',
+    'KSTN IUH',
+    'Kỹ sư tài năng',
+    'Kỹ sư tài năng IUH',
+    'Đại học Công nghiệp TP.HCM',
+    'IUH',
+    'Xét tuyển kỹ sư tài năng',
+    'Chương trình đào tạo nâng cao',
+    'Công nghệ thông tin IUH',
+    'Đăng ký KSTN',
+    'IUH Kỹ sư tài năng',
+    'Hệ thống KSTN IUH',
+    'Hệ Thống Quản Lý Chương Trình Kỹ Sư Tài Năng',
+    'Hệ Thống KSTN IUH',
+  ],
+  creator: 'Trường Đại học Công nghiệp TP.HCM (IUH)',
+  publisher: 'KSTN IUH',
+  category: 'Education',
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
+  openGraph: {
+    title: 'KSTN IUH - Hệ Thống Quản Lý Chương Trình Kỹ Sư Tài Năng',
+    description:
+      'Cổng thông tin và xét duyệt hồ sơ Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH).',
+    url: siteUrl,
+    siteName: 'Hệ Thống KSTN IUH',
+    locale: 'vi_VN',
+    type: 'website',
+    images: [
+      {
+        url: '/login/logo.webp',
+        width: 600,
+        height: 152,
+        alt: 'Logo Hệ Thống Quản Lý Kỹ Sư Tài Năng IUH',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'KSTN IUH - Hệ Thống Quản Lý Chương Trình Kỹ Sư Tài Năng',
+    description:
+      'Cổng thông tin và xét duyệt hồ sơ Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH).',
+    images: ['/login/logo.webp'],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-video-preview': -1,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
+  icons: {
+    icon: '/favicon.ico',
+    shortcut: '/favicon.ico',
+    apple: '/favicon.ico',
+  },
 };
 
 export default function RootLayout({
