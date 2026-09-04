@@ -14,8 +14,8 @@ export class FileEntity {
   @Prop({ required: true, trim: true, type: String })
   originalName!: string;
 
-  @Prop({ default: 'local', enum: ['local'], required: true, type: String })
-  storageProvider!: 'local';
+  @Prop({ default: 'local', enum: ['local', 'minio'], required: true, type: String })
+  storageProvider!: 'local' | 'minio';
 
   @Prop({ required: true, select: false, unique: true, type: String })
   storageKey!: string;
