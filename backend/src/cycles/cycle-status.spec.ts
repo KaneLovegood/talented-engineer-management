@@ -12,7 +12,8 @@ describe('canTransition', () => {
     ['CLOSED', 'OPEN', true],
     ['CLOSED', 'UNDER_REVIEW', true],
     ['UNDER_REVIEW', 'OPEN', false],
-    ['RESULT_READY', 'PUBLISHED', false],
+    ['UNDER_REVIEW', 'RESULT_READY', true],
+    ['RESULT_READY', 'PUBLISHED', true],
     ['PUBLISHED', 'OPEN', false],
     ['CANCELLED', 'OPEN', false],
   ] as const)('allows %s to %s: %s', (from, to, expected) => {

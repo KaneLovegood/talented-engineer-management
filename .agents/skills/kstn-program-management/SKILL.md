@@ -1,79 +1,121 @@
 ---
 name: kstn-program-management
-description: Implement, review, test, or design features for the KSTN Talented Engineer Program Management System. Use when working on student registration and verification, achievements and evidence, KSTN program/course management, evaluation cycles, criteria publication scopes, configurable scoring, ranking and quotas, enrollment progression, auditability, or related backend/frontend/database/API changes.
+description: Implement, review, test, or design features for the KSTN Talented Engineer Program Management System. Use when working on student registration and verification, achievements and evidence, AI intake, KSTN programs and cohorts, multi-round program cycles, criteria publication scopes, scoring sets and versions, student applications (online and paper), review and itemized scoring, ranking and quotas, enrollment progression, 3-layer authorization (RBAC/ABAC), auditability, or related backend/frontend/database/API changes.
 ---
 
 # KSTN Program Management
 
-Use the repository's normative specification index at `docs/for_agents/KSTN_Agent_Spec_EN.md` as the source of truth. Before making domain changes, read the index, Part 1 (`kstn-spec/01-foundations-and-roles.md`), and every linked part relevant to the affected bounded context. Consult confirmed business inputs in `docs/for_humans/`; a newer confirmed human requirement or an explicit user instruction supersedes an older conflicting statement in the agent specification.
+Use the repository's normative specifications and architecture records as sources of truth:
+- Context Dictionary: `docs/CONTEXT.md`
+- Naming Standardization: `docs/adr/0002-standardize-criteria-and-program-cycles-naming.md`
+- Authorization & Scoping Guide: `docs/for_agents/04-permission.md`
+- Criteria Scopes: `docs/for_agents/be-scoring-criteria-scope-guide.md`
+- Admission Cycles & Application Plan: `docs/PLAN.md`
+- Normative Agent Spec: `docs/for_agents/KSTN_Agent_Spec_EN.md`
 
-## Execution workflow
+Consult confirmed business inputs in `docs/` and `docs/for_humans/`; a newer confirmed requirement or explicit user instruction supersedes older conflicting statements.
 
-1. Identify the affected bounded context: auth, achievements, evaluation cycles, applications, reviews, scoring, ranking, enrollments, notifications, or audit.
-2. Trace the complete state transition and authorization boundary before editing code.
-3. Map the change to the specification's business rules and acceptance criteria. Preserve existing behavior unless the requested change explicitly supersedes it.
-4. Keep unresolved questions unresolved. Surface them in the implementation notes or tests; never invent tie-breakers, promotion-failure behavior, score boundaries, reuse rules, or approval levels.
-5. Implement validation in the API/service layer and reinforce important invariants with database constraints.
-6. Use transactions for application submission and result publication.
-7. Add or update tests for the changed flow, including negative paths and authorization checks.
-8. Verify that published cycles, application snapshots, score breakdowns, decisions, and progression history remain immutable.
+## 1. Domain Vocabulary (ADR-0002 & Pure Naming Standard)
 
-## Current authority model
+Always use the standardized domain names across entities, collections, DTOs, API endpoints, and UI:
 
-Apply this model when it conflicts with older role tables or governance documents:
+- **`ProgramCohort` / `EntryCohortCode`**: Immutable `K` cohort code (e.g. `K18` for 2022 entry cohort).
+- **`Program` (`programs`)**: KSTN program bound to one Major and one Entry Cohort Code (e.g. `SE/K18`).
+- **`ProgramCycle` (`program_cycles`)**: Operational execution window for admission, promotion, or completion (replaces legacy `evaluation_cycles`). Supports multiple rounds (`roundNumber: 1, 2...`) per program/year.
+- **`ScoringSet` (`scoring_sets`)**: Root rubric package definition owned by a major or institution-wide (replaces `scoring_rule_sets`/`criteria_sets`).
+- **`ScoringSetVersion` (`scoring_set_versions`)**: Draft or immutable published version snapshot of a scoring set.
+- **`ScoringCriterion` (`scoring_criteria`)**: Single evaluation dimension within a scoring set version.
+- **`ScoringRule` (`scoring_rules`)**: Concrete score conversion/mapping rule for a criterion.
+- **`Achievement` (`student_achievements`)**: Reusable, student-owned submitted record.
+- **`EvidenceFile` (`files` / `achievement_files`)**: Immutable file uploaded by a student to substantiate an achievement.
+- **`AchievementIntakeBatch` & `ExtractionJob`**: Temporary AI intake processing state via RabbitMQ/polling (ADR-0001).
+- **`ProgramEnrollment` (`program_enrollments`)**: Official student enrollment created exclusively upon cycle result publication.
 
-- **Faculty Administrator** may assign, replace, or revoke Major Heads and KSTN Program Coordinators only within the assigned faculty. The role is read-only for programs/courses and criteria; it must not create, edit, publish, archive, attach, or delete either resource.
-- **Major Head** may CRUD programs/courses and criteria for the assigned major, and may assign, replace, or revoke KSTN Program Coordinators within that major. The Major Head controls criteria publication scope and is the only business role that may publish a criteria version.
-- **KSTN Program Coordinator** may CRUD only the programs/courses and criteria explicitly assigned to that coordinator. The role may not assign staff or publish criteria, cycle results, or other final business outcomes.
-- **System Administrator** retains technical administration but must not bypass business authorization or publication rules; privileged mutations require a reason and audit record.
-- **School Leadership, Academic Affairs, Faculty Leadership, and Students** remain read-only within their authorized data scope. Do not grant mutation access through UI-only checks.
+> [!IMPORTANT]
+> **No `StudentProfile` Entity:** Student information for applications is dynamically prefilled from `users`, `programs`, and `student_achievements` into `applicationForm` (Phụ lục 1) and frozen into `studentProfileSnapshot` at submission time. Do not introduce a standalone `StudentProfile` table.
 
-Enforce this authority model at controller/guard and service layers. Derive faculty, major, program/course, and assignment scope from authenticated server-side records; never trust client-provided scope, role, publication level, or assignment identifiers. Audit every role assignment, revocation, criteria mutation, program/course mutation, and criteria publication.
+---
 
-## Criteria publication scopes
+## 2. 3-Layer Authorization & Access Control
 
-The Major Head selects the publication scope for a criteria set or immutable published criteria version:
+Strictly enforce the 3-layer security model across all NestJS endpoints:
 
-- `SECTOR`: visible and reusable only by the target major/sector.
-- `DEPARTMENT`: visible and reusable by every major/sector in the managing faculty/department.
-- `SCHOOL_WIDE`: visible and reusable across the institution.
+### Layer 1: Authentication
+Global `JwtAuthGuard` validates the JWT token and populates `AuthUser` in context.
 
-Persist the normalized managing faculty/department and target major identifiers with the criteria set. Resolve them from server-side organizational records and validate that a non-system actor owns the relevant faculty, major, or assigned program/course. A `SECTOR` publication requires a target major; a `DEPARTMENT` publication requires a managing faculty/department. School-wide visibility never grants edit, assignment, or publication authority.
+### Layer 2: Role-Based Access Control (RBAC)
+- **Mandatory `@Roles(...)`**: Every endpoint in `@Controller()` must specify permitted roles (or `@Public()` for public endpoints).
+- **System Administrator Mutation Ban**: `SYSTEM_ADMINISTRATOR` has read/monitoring access (`GET`), but is **strictly forbidden** from write operations (`POST`, `PUT`, `PATCH`, `DELETE`) on business domain resources (scoring sets, criteria, cycles, applications, reviews, achievements).
+- **Role Authority Matrix**:
+  - **Major Head (`MAJOR_HEAD`)**: Full CRUD for assigned major programs, cycles, and scoring sets; controls publication scope; only role authorized to publish scoring versions and final cycle outcomes.
+  - **KSTN Program Coordinator (`KSTN_PROGRAM_COORDINATOR`)**: Operational management within explicitly assigned major/programs and cycles; cannot publish criteria versions or cycle results.
+  - **Faculty Administrator (`FACULTY_ADMINISTRATOR`)**: Manages staff role assignments (Major Heads, Coordinators) within assigned faculty; read-only for programs and criteria; can record paper applications.
+  - **Faculty Leadership / Academic Affairs / School Leadership**: Read-only aggregate monitoring within their respective organizational scopes.
+  - **Student (`STUDENT`)**: Submits achievements and applies to open cycles within eligible major/program.
 
-Only the Major Head may publish a criteria version and choose or change its publication scope before publication. Published versions, their scope, source owner, and source timestamp are immutable. Reuse only published versions unless the requester is authorized to manage the source draft.
+### Layer 3: Data Scoping & Ownership (ABAC)
+- **DB-Level Filtering**: Inject scope filters directly into database queries (`facultyCodes`, `majorCodes`, `programCodes`, or `user.id` for students). Never fetch all records and filter in-memory.
+- **Mandatory `404 Not Found`**: Return `404 Not Found` (instead of `403 Forbidden`) when accessing an existing record outside the caller's authorized scope to prevent resource and ID enumeration.
 
-## Non-negotiable domain rules
+---
 
-- Keep `universityYear` and `kstnYear` as separate fields with separate semantics.
-- Model admission, promotion, and completion through one configurable evaluation-cycle abstraction.
-- Never hard-code scoring thresholds, quotas, or program duration.
-- Pin every cycle to an immutable scoring-rule-set version.
-- Snapshot student, achievement, evidence metadata, and scoring inputs at application submission.
-- Score only approved application achievement snapshots and persist itemized score results.
-- Enforce one application per student per cycle.
-- Make publication the point at which admission or promotion becomes effective.
-- Require a reason and audit record for manual score or result overrides.
-- Do not trust client-provided roles, scores, ranks, or decisions.
-- Apply role-and-scope authorization to every privileged operation.
-- Keep criteria authoring, criteria publication, and criteria reuse as separate permissions.
-- Preserve historical records; do not overwrite or delete published outcomes during normal operations.
+## 3. Criteria & Scoring Publication Scopes
 
-## Domain-specific implementation guidance
+When creating and publishing scoring sets (`ScoringSetEntity`), define:
+- `publicationScope`:
+  - `SECTOR`: Restricted to target major/sector (`majorCode` / `majorName`).
+  - `DEPARTMENT`: Visible and inheritable by all majors within the managing faculty/department (`managingDepartment`).
+  - `SCHOOL_WIDE`: Visible and reusable across the entire institution.
+- Published versions (`status: 'PUBLISHED'`), their scope, source owner, and timestamp are **immutable**.
+- Program cycles must link only to a **PUBLISHED** version that is linked in the program's `program_versions.scoringRuleSetVersionIds`.
 
-Registration must normalize email to lowercase, verify the configured IUH EDU domain and student-ID prefix, create accounts as `PENDING_VERIFICATION`, and use single-use hashed expiring verification tokens. Authentication accepts either student ID or normalized EDU email without account enumeration.
+---
 
-Achievements are reusable student-owned records. Submitted applications use immutable snapshots, so later edits to a base achievement cannot alter historical applications. Evidence belongs in a generic file entity plus relation tables, not a serialized array field.
+## 4. Program Cycles & Application Lifecycle
 
-Reviews operate on application snapshots. Rejection requires a reason; supplementation requires instructions. Resubmission must create a revision or new snapshot version and remain auditable.
+### Multi-Round Program Cycles
+- A program can run multiple cycles/rounds in the same academic year (e.g. `roundNumber = 1` for regular admission, `roundNumber = 2` for supplementary intake).
+- Unique index: `{ programId, academicYear, type, roundNumber }`.
+- `roundNumber` is auto-calculated server-side (`max(roundNumber) + 1`) inside a database transaction.
+- State Machine: `DRAFT` -> `SCHEDULED` -> `OPEN` -> `CLOSED` -> `UNDER_REVIEW` -> `RESULT_READY` -> `PUBLISHED` (or `CANCELLED`).
+  - Mutating cycle fields is allowed only when `DRAFT` / `SCHEDULED`. Once `OPEN`, only `applicationEndAt` extension, `quota`, and `description` can be adjusted.
+  - Deletion is blocked (`409 CYCLE_DELETE_BLOCKED`) if applications exist.
 
-Scoring rules must validate overlaps, gaps, boundary inclusivity, duplicates, invalid scores, and formula dependencies before publication. Persist the matched rule, recognized value, and awarded points for every score item. If a rule set leaves a value such as GPA `3.5` uncovered, reject or mark the configuration invalid rather than choosing a silent default.
+### Student Applications & Phụ lục 1
+- **Application Form**: Binds Phụ lục 1 fields (`fullName`, `studentCode`, `className`, `cohortCode`, `majorName`, `facultyName`, `phone`, `academicResult`, `conductResult`, `languageCertificate`, `academicAchievements`, `commitmentAccepted`).
+- **Submission Methods**:
+  - `ONLINE`: Student selects achievements + evidence files and submits online.
+  - `PAPER`: For paper-based submissions at the faculty desk (`allowPaperSubmission: true`). Upfront digital evidence is optional; faculty records or confirms receipt via `paperReceivedAt`, `paperFormFileId`, and `recordedByUserId`.
+- **Invariants**:
+  - One active application per student per program (cannot apply to multiple rounds of the same program unless a previous application was rejected/cancelled).
+  - Application submission freezes `studentProfileSnapshot` and creates immutable `ApplicationAchievement` snapshots.
+  - Transitions to `SUBMITTED` also transition selected achievements to `PENDING` within a single database transaction.
 
-Ranking must be deterministic only according to confirmed business rules. Quota recommendations are recommendations until the Major Head approves and publishes the final result. Manual deviations require the original recommendation, final decision, actor, timestamp, reason, and audit event.
+---
 
-Admission publication creates exactly one active enrollment at KSTN year 1. Promotion publication advances the active enrollment and appends progression history; it must not overwrite prior progression events. All publication side effects belong in one transaction.
+## 5. Scoring, Ranking & Enrollment Progression
 
-For program/course and criteria operations, return 403 for any Faculty Administrator mutation attempt, coordinator action outside an explicit assignment, or Major Head action outside the assigned major. Do not reveal out-of-scope records through list, detail, reuse, version, or attachment endpoints.
+1. **Scoring Invariants**:
+   - Score only approved achievement snapshots.
+   - Validate scoring rules against overlapping ranges, gaps, boundary inclusivity, and unsupported formulas prior to version publication.
+   - Store itemized score breakdown (`matchedRule`, `recognizedValue`, `awardedPoints`) and total score.
+2. **Ranking & Quotas**:
+   - Quota cut-offs are recommendations until approved and published by the Major Head.
+   - Manual score/rank overrides require actor ID, timestamp, reason, and audit log entries.
+3. **Enrollment Progression**:
+   - Admission cycle publication creates one active `ProgramEnrollment` record at `kstnYear: 1`.
+   - Promotion cycle publication advances `kstnYear` and appends progression history without overwriting prior records.
+   - Distinct semantics: `universityYear` (academic year in university) vs `kstnYear` (year in KSTN program).
+   - All publication side-effects must execute in a single database transaction.
 
-## Handling ambiguity
+---
 
-When a task depends on an open business question, state the dependency explicitly and implement an extensible/configurable boundary if possible. Do not finalize behavior for automatic tie-breaking, waitlists, promotion failure, achievement reuse, category caps, appeals, withdrawal/re-entry, GPA synchronization, or multi-level approval without confirmation.
+## 6. Execution & Verification Checklist
+
+When implementing or modifying features:
+1. **Identify Context & Scope**: Determine affected bounded context (Auth, Achievements, Programs, Cycles, Scoring, Applications, Enrollments, Audit).
+2. **Verify Authorization**: Attach `@Roles(...)` with admin write restrictions; enforce DB-level scoping and 404 responses for out-of-scope queries.
+3. **Use Transactions**: Wrap multi-entity mutations (application submission, cycle creation, result publication, enrollment generation) in `session.withTransaction`.
+4. **Audit Privilege Operations**: Create `AuditLogEntity` entries for cycle status changes, manual overrides, paper application records, and publications.
+5. **Preserve Immutability**: Never overwrite historical progression, frozen snapshots, or published version rubrics.
+6. **Empirical Verification**: Run unit/integration tests and type checks (`pnpm test`, `pnpm exec tsc --noEmit`) to verify zero regressions.

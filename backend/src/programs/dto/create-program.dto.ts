@@ -1,4 +1,4 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -12,6 +12,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 
 import { ENTRY_COHORT_CODE_PATTERN } from '../program-cohort';
@@ -21,7 +22,23 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 const uppercase = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toUpperCase() : value;
 
+export class CreateProgramClassDto {
+  @Transform(uppercase)
+  @IsString()
+  @Length(2, 50)
+  @Matches(/^[A-Z0-9]+(?:[_-][A-Z0-9]+)*$/)
+  code!: string;
+}
+
 export class CreateProgramDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(26)
+  @ArrayUnique((programClass: CreateProgramClassDto) => programClass.code)
+  @ValidateNested({ each: true })
+  @Type(() => CreateProgramClassDto)
+  classes!: CreateProgramClassDto[];
+
   @Transform(uppercase)
   @IsString()
   @Length(3, 30)
@@ -52,6 +69,10 @@ export class CreateProgramDto {
     message: 'Khóa tuyển sinh phải có định dạng K và một số nguyên dương, ví dụ K18.',
   })
   entryCohortCode!: string;
+
+  @IsInt()
+  @Min(1)
+  studentsPerClass!: number;
 
   @IsInt()
   @Min(1)

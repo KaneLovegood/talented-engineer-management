@@ -15,8 +15,10 @@ import { validateEnvironment } from './config/environment';
 import { RATE_LIMIT_POLICY } from './config/rate-limit-policy';
 import { CyclesModule } from './cycles/cycles.module';
 import { DatabaseModule } from './database/database.module';
+import { EnrollmentsModule } from './enrollments/enrollments.module';
 import { ExtractionModule } from './extraction/extraction.module';
 import { ProgramsModule } from './programs/programs.module';
+import { ProgramClassesModule } from './program-classes/program-classes.module';
 import { RolesModule } from './roles/roles.module';
 import { ScoringModule } from './scoring/scoring.module';
 import { UsersModule } from './users/users.module';
@@ -46,8 +48,10 @@ import { UsersModule } from './users/users.module';
     RolesModule,
     ScoringModule,
     AchievementsModule,
+    EnrollmentsModule,
     CyclesModule,
     ProgramsModule,
+    ProgramClassesModule,
     ExtractionModule,
   ],
   controllers: [AppController],

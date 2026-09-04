@@ -1341,6 +1341,23 @@ function ApplicationsContent() {
                             <option value="PENDING">Đang chờ duyệt</option>
                           </select>
                         </label>
+
+                        <div className="rounded-xl border border-blue-200 bg-[#edf3ff] p-3 text-[11px] text-[#002b6b] leading-relaxed">
+                          <p className="font-semibold mb-1 flex items-center gap-1.5">
+                            <Sparkles className="size-3.5" /> Quy trình xếp lớp KSTN
+                          </p>
+                          <p>
+                            Duyệt đạt tại đây ghi nhận kết quả thẩm định sơ bộ cho thí sinh. Sinh viên sẽ chính thức được ghi danh và tự động xếp vào lớp KSTN khi Chủ nhiệm ngành thực hiện <strong>&ldquo;Công bố kết quả&rdquo;</strong> tại trang Đợt xét tuyển.
+                          </p>
+                          {detail?.evaluationCycleId && (
+                            <Link
+                              href={`/dashboard/admission-cycles/${detail.evaluationCycleId}`}
+                              className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#002b6b] hover:underline"
+                            >
+                              Đi đến Đợt xét tuyển &rarr;
+                            </Link>
+                          )}
+                        </div>
                       </div>
                     ) : (
                       <div className="space-y-2">
@@ -1354,10 +1371,22 @@ function ApplicationsContent() {
                             {statusDisplayNames[detail?.status] || detail?.status}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 italic">
-                          Hồ sơ này đã hoàn tất thẩm định và phê duyệt. Bạn đang ở chế độ xem thông
-                          tin.
-                        </p>
+                        <div className="rounded-xl border border-blue-200 bg-[#edf3ff] p-3 text-[11px] text-[#002b6b] leading-relaxed">
+                          <p className="font-semibold mb-1 flex items-center gap-1.5">
+                            <Sparkles className="size-3.5" /> Ghi chú phân bổ lớp
+                          </p>
+                          <p>
+                            Hồ sơ đã được duyệt đạt. Sinh viên sẽ chính thức được ghi danh vào lớp KSTN khi đợt xét tuyển được <strong>&ldquo;Công bố kết quả&rdquo;</strong>.
+                          </p>
+                          {detail?.evaluationCycleId && (
+                            <Link
+                              href={`/dashboard/admission-cycles/${detail.evaluationCycleId}`}
+                              className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#002b6b] hover:underline"
+                            >
+                              Đi đến Đợt xét tuyển &rarr;
+                            </Link>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>

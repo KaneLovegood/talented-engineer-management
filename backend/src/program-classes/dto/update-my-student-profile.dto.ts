@@ -1,0 +1,18 @@
+import { IsArray, IsDateString, IsIn, IsOptional, Matches } from 'class-validator';
+
+import { STUDENT_PROFILE_PUBLISHABLE_FIELDS } from '../../users/schemas/student-profile.schema';
+
+export class UpdateMyStudentProfileDto {
+  @IsOptional()
+  @Matches(/^[0-9+() -]{8,20}$/)
+  phone?: string;
+
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsIn(STUDENT_PROFILE_PUBLISHABLE_FIELDS, { each: true })
+  publishedFields?: string[];
+}

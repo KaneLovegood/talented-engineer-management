@@ -4,7 +4,9 @@ export interface FacultyOption {
   code: string;
   name: string;
 }
+
 export interface MajorOption {
+  classCodePrefix?: string;
   code: string;
   facultyCode: string;
   name: string;
@@ -22,6 +24,7 @@ export interface CriteriaProfileOption {
   validationStatus: 'VALID' | 'BLOCKED';
   versionCode: string;
 }
+
 export interface CriteriaProfileItem {
   code: string;
   condition: string;
@@ -33,6 +36,7 @@ export interface CriteriaProfileItem {
   ruleType: string;
   status: 'CONFIRMED' | 'OPEN';
 }
+
 export interface CriteriaProfileDetail extends CriteriaProfileOption {
   items: CriteriaProfileItem[];
   policies: string[];
@@ -79,12 +83,14 @@ export interface ProgramSummary {
 
 export interface CreateProgramInput {
   adminReason?: string;
+  classes: Array<{ code: string }>;
   code: string;
   description: string;
   entryCohortCode: string;
   majorCode: string;
   name: string;
   scoringRuleSetVersionIds: string[];
+  studentsPerClass: number;
   totalKstnYears: number;
 }
 
@@ -102,4 +108,91 @@ export interface CreatedProgram {
     versionCode: string;
   };
   warnings: string[];
+}
+
+// ----------------------------------------------------
+// Program Classes & Enrollment Management Types
+// ----------------------------------------------------
+
+export interface ProgramClass {
+  _id?: string;
+  code: string;
+  createdAt?: string;
+  id: string;
+  memberCount: number;
+  name: string;
+  programId: string;
+  updatedAt?: string;
+}
+
+export interface CreateProgramClassInput {
+  adminReason?: string;
+  code: string;
+  name: string;
+}
+
+export interface UpdateProgramClassInput {
+  adminReason?: string;
+  code?: string;
+  name?: string;
+}
+
+export interface ClassStudent {
+  avatarUrl?: string | null;
+  classId: string | null;
+  dateOfBirth?: string | null;
+  enrollmentId: string;
+  id: string;
+  institutionalEmail?: string;
+  name: string;
+  phone?: string | null;
+  studentCode: string;
+}
+
+export interface ListClassStudentsResponse {
+  items: ClassStudent[];
+  pagination: {
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+    limit: number;
+    page: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface ListClassStudentsParams {
+  limit?: number;
+  page?: number;
+  q?: string;
+}
+
+export interface MoveEnrollmentInput {
+  adminReason?: string;
+  classId: string | null;
+  expectedClassId: string | null;
+}
+
+export interface UpdateClassStudentInput {
+  adminReason?: string;
+  dateOfBirth?: string;
+  name?: string;
+  phone?: string;
+}
+
+export interface StudentProfile {
+  avatarUrl?: string | null;
+  dateOfBirth?: string | null;
+  id: string;
+  institutionalEmail?: string;
+  name: string;
+  phone?: string | null;
+  publishedFields?: string[];
+  studentCode: string;
+}
+
+export interface UpdateMyProfileInput {
+  dateOfBirth?: string;
+  phone?: string;
+  publishedFields?: string[];
 }
