@@ -86,9 +86,11 @@ function createService(options?: {
     findOne: jest.fn().mockReturnValue(query({ roundNumber: 1 })),
   };
   const programModel = {
-    findById: jest.fn().mockReturnValue(
-      query({ _id: programId, currentVersionId: versionId, majorCode: 'SE', status: 'ACTIVE' }),
-    ),
+    findById: jest
+      .fn()
+      .mockReturnValue(
+        query({ _id: programId, currentVersionId: versionId, majorCode: 'SE', status: 'ACTIVE' }),
+      ),
   };
   const applicationModel = {
     countDocuments: jest.fn().mockReturnValue(query(1)),
@@ -122,7 +124,13 @@ function createService(options?: {
     { countDocuments: jest.fn().mockReturnValue(query(options?.progressionCount ?? 0)) } as never,
   );
   return Object.assign(service, {
-    testModels: { applicationAchievementModel, applicationModel, achievementsService, cycle, cycleModel },
+    testModels: {
+      applicationAchievementModel,
+      applicationModel,
+      achievementsService,
+      cycle,
+      cycleModel,
+    },
   });
 }
 
@@ -334,10 +342,8 @@ describe('ProgramCyclesService', () => {
       enrollmentsService,
     }).updateStatus(manager, cycleId, 'PUBLISHED');
 
-    expect(enrollmentsService.applyPublishedOutcome.mock.calls.map(([input]) => input.studentId)).toEqual([
-      'student-early',
-      'student-late',
-      'student-unranked',
-    ]);
+    expect(
+      enrollmentsService.applyPublishedOutcome.mock.calls.map(([input]) => input.studentId),
+    ).toEqual(['student-early', 'student-late', 'student-unranked']);
   });
 });

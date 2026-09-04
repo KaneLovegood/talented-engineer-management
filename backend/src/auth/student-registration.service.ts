@@ -6,6 +6,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -15,6 +16,7 @@ import { compare, hash } from 'bcrypt';
 import type { Connection, Model } from 'mongoose';
 import nodemailer from 'nodemailer';
 
+import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import type { ResendStudentRegistrationOtpDto } from './dto/resend-student-registration-otp.dto';
 import type { StudentRegisterDto } from './dto/student-register.dto';
@@ -32,6 +34,7 @@ const OTP_ATTEMPT_LIMIT = 5;
 
 @Injectable()
 export class StudentRegistrationService {
+  private readonly logger = new Logger(StudentRegistrationService.name);
   private readonly smtpUrl: string | undefined;
   private readonly smtpFrom: string;
 
@@ -42,22 +45,27 @@ export class StudentRegistrationService {
     @InjectModel(AuthUserEntity.name) private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(StudentEntity.name) private readonly studentModel: Model<StudentDocument>,
     @InjectModel(MajorEntity.name) private readonly majorModel: Model<MajorDocument>,
+    @InjectModel(FacultyEntity.name) private readonly facultyModel: Model<FacultyDocument>,
   ) {
     this.smtpUrl = this.configService.get<string>('SMTP_URL');
     this.smtpFrom = this.configService.getOrThrow<string>('SMTP_FROM');
   }
 
   async listMajors(): Promise<
-    Array<{ id: string; code: string; facultyCode: string; name: string }>
+    Array<{ id: string; code: string; facultyCode: string; facultyName: string; name: string }>
   > {
-    const majors = await this.majorModel
-      .find({ isActive: true })
-      .sort({ facultyCode: 1, name: 1 })
-      .exec();
+    const [faculties, majors] = await Promise.all([
+      this.facultyModel.find({ isActive: true }).exec(),
+      this.majorModel.find({ isActive: true }).sort({ facultyCode: 1, name: 1 }).exec(),
+    ]);
+    const facultyMap = new Map(faculties.map((f) => [f.code, f.name]));
     return majors.map((major) => ({
       id: major._id.toString(),
       code: major.code,
       facultyCode: major.facultyCode,
+      facultyName:
+        facultyMap.get(major.facultyCode) ||
+        (major.facultyCode === 'FIT' ? 'Khoa Công nghệ Thông tin' : major.facultyCode),
       name: major.name,
     }));
   }
@@ -192,12 +200,17 @@ export class StudentRegistrationService {
 
   private async issueOtp(token: string, registration: PendingStudentRegistration): Promise<void> {
     const otp = randomInt(0, 1_000_000).toString().padStart(6, '0');
-    if (!this.smtpUrl) {
-      throw new ServiceUnavailableException('Email service is not configured.');
+    const smtpUrl = this.configService.get<string>('SMTP_URL') || this.smtpUrl;
+    const smtpFrom = this.configService.get<string>('SMTP_FROM') || this.smtpFrom;
+
+    if (!smtpUrl) {
+      this.logger.error('SMTP_URL is not configured.');
+      throw new ServiceUnavailableException('Dịch vụ gửi email chưa được cấu hình.');
     }
+
     try {
-      await nodemailer.createTransport(this.smtpUrl).sendMail({
-        from: this.smtpFrom,
+      await nodemailer.createTransport(smtpUrl).sendMail({
+        from: smtpFrom,
         html: `<p>Xin chào ${this.escapeHtml(registration.fullName)},</p><p>Mã OTP xác thực đăng ký tài khoản của bạn là:</p><p style="font-size:24px;font-weight:700;letter-spacing:4px">${otp}</p><p>Mã có hiệu lực trong 5 phút. Nếu bạn không thực hiện đăng ký, vui lòng bỏ qua email này.</p>`,
         subject: 'Mã OTP xác thực đăng ký tài khoản KSTN',
         text: `Xin chào ${registration.fullName},\n\nMã OTP xác thực đăng ký tài khoản của bạn là: ${otp}\n\nMã có hiệu lực trong 5 phút.`,
@@ -205,7 +218,8 @@ export class StudentRegistrationService {
       });
       // Replacing the stored hash after mail delivery makes every prior OTP invalid.
       await this.store.saveOtp(token, await hash(otp, 12));
-    } catch {
+    } catch (error) {
+      this.logger.error('Failed to send OTP email', error instanceof Error ? error.stack : error);
       throw new ServiceUnavailableException('Unable to send OTP email. Please try again later.');
     }
   }

@@ -30,7 +30,9 @@ function getClassCodePrefix(majorName: string): string {
     .join('')
     .toUpperCase();
 
-  if (!abbreviation) throw new BadRequestException('Tên ngành không thể dùng để tạo mã lớp.');
+  if (!abbreviation) {
+    throw new BadRequestException('Tên ngành không thể dùng để tạo mã lớp.');
+  }
   return `DH${abbreviation}`;
 }
 

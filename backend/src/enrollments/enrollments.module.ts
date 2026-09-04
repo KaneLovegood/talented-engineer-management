@@ -2,14 +2,20 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
 import {
+  ProgramClassEntity,
+  ProgramClassSchema,
+} from '../program-classes/schemas/program-class.schema';
+import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
+import { EnrollmentsRepository } from './enrollments.repository';
+import { EnrollmentsService } from './enrollments.service';
+import {
   EnrollmentProgressionHistoryEntity,
   EnrollmentProgressionHistorySchema,
 } from './schemas/enrollment-progression-history.schema';
-import { ProgramEnrollmentEntity, ProgramEnrollmentSchema } from './schemas/program-enrollment.schema';
-import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
-import { ProgramClassEntity, ProgramClassSchema } from '../program-classes/schemas/program-class.schema';
-import { EnrollmentsRepository } from './enrollments.repository';
-import { EnrollmentsService } from './enrollments.service';
+import {
+  ProgramEnrollmentEntity,
+  ProgramEnrollmentSchema,
+} from './schemas/program-enrollment.schema';
 
 @Module({
   imports: [

@@ -1,6 +1,5 @@
 import axios from 'axios';
 
-import { formatCycleDeleteBlockedMessage } from '@/lib/api-error';
 import type {
   AdmissionCycle,
   AdmissionCycleStatus,
@@ -13,6 +12,7 @@ import type {
   UpdateAdmissionCycleInput,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { apiClient } from '@/features/auth/api/auth.api';
+import { formatCycleDeleteBlockedMessage } from '@/lib/api-error';
 
 export async function getCycleCreationOptions(
   academicYear?: string,
@@ -119,7 +119,10 @@ export function admissionCycleErrorMessage(error: unknown): string {
     return 'Phiên bản bộ tiêu chí chưa được liên kết với chương trình học.';
   }
   if (body?.code === 'CYCLE_DELETE_BLOCKED') {
-    return formatCycleDeleteBlockedMessage(body, typeof body.message === 'string' ? body.message : undefined);
+    return formatCycleDeleteBlockedMessage(
+      body,
+      typeof body.message === 'string' ? body.message : undefined,
+    );
   }
   if (body?.code === 'PAPER_SUBMISSION_NOT_ALLOWED') {
     return 'Đợt xét tuyển này không cho phép nộp hồ sơ giấy.';

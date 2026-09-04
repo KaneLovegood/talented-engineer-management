@@ -1,5 +1,5 @@
-import { EnrollmentsService } from './enrollments.service';
 import { EnrollmentsRepository } from './enrollments.repository';
+import { EnrollmentsService } from './enrollments.service';
 
 class ClassCapacityRepository {
   readonly enrollments: Array<Record<string, unknown>> = [];
@@ -16,7 +16,9 @@ class ClassCapacityRepository {
         enrollment.programId === input.programId &&
         enrollment.status === 'ACTIVE',
     );
-    if (existing) return { created: false, enrollment: existing };
+    if (existing) {
+      return { created: false, enrollment: existing };
+    }
 
     const enrollment = {
       admittedAt: input.effectiveAt,
@@ -59,7 +61,9 @@ class InMemoryEnrollmentsRepository {
         enrollment.programId === input.programId &&
         enrollment.status === 'ACTIVE',
     );
-    if (existing) return { created: false, enrollment: existing };
+    if (existing) {
+      return { created: false, enrollment: existing };
+    }
 
     const enrollment = {
       admittedAt: input.effectiveAt,
@@ -230,7 +234,9 @@ describe('EnrollmentsService', () => {
 
     await service.applyPublishedOutcome({ ...base, studentId: 'student-1' });
 
-    await expect(service.applyPublishedOutcome({ ...base, studentId: 'student-2' })).rejects.toMatchObject({
+    await expect(
+      service.applyPublishedOutcome({ ...base, studentId: 'student-2' }),
+    ).rejects.toMatchObject({
       response: {
         availableSeats: 0,
         code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED',

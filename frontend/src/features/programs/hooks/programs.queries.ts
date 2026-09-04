@@ -15,11 +15,7 @@ import type { ListClassStudentsParams } from '@/features/programs/types/programs
 export const programQueryKeys = {
   all: ['programs'] as const,
   classes: (programId: string) => ['programs', programId, 'classes'] as const,
-  classStudents: (
-    programId: string,
-    classId: string,
-    params?: ListClassStudentsParams,
-  ) =>
+  classStudents: (programId: string, classId: string, params?: ListClassStudentsParams) =>
     params !== undefined
       ? (['programs', programId, 'classes', classId, 'students', params] as const)
       : (['programs', programId, 'classes', classId, 'students'] as const),

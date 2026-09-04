@@ -2567,12 +2567,13 @@ export class AchievementsService implements OnModuleInit {
   async updateApplicationStatus(
     user: AuthUser,
     id: string,
-    dto: { status: ApplicationReviewDecision },
+    dto: { status: ApplicationReviewDecision; result?: string; score?: number; scoreBreakdown?: any[] },
   ): Promise<any> {
+    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
     const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
     const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
 
-    if (!isMajorHead && !isCoordinator) {
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
       throw new ForbiddenException('Bạn không có quyền cập nhật trạng thái hồ sơ.');
     }
 
@@ -2582,20 +2583,63 @@ export class AchievementsService implements OnModuleInit {
     }
 
     const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
-    if (!cycle || !user.programIds?.includes(cycle.programId)) {
+    if (!cycle || (!isSystemAdmin && !user.programIds?.includes(cycle.programId))) {
       throw new ForbiddenException('Bạn không có quyền cập nhật hồ sơ này.');
     }
     if (cycle.status === 'RESULT_READY' || cycle.status === 'PUBLISHED') {
       throw new ConflictException({ code: 'CYCLE_RESULTS_LOCKED' });
     }
 
-    app.status = dto.status;
-    app.result =
-      dto.status === 'APPROVED'
-        ? 'ADMITTED'
-        : dto.status === 'REJECTED'
-          ? 'NOT_ADMITTED'
-          : 'NEEDS_SUPPLEMENT';
+    if (dto.status === 'APPROVED') {
+      if (cycle?.scoringRuleSetVersionId) {
+        const mandatoryCriteria = await this.criterionModel
+          .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId, isMandatory: true })
+          .lean()
+          .exec();
+
+        if (mandatoryCriteria.length > 0) {
+          const achievements = await this.applicationAchievementModel
+            .find({ applicationId: id })
+            .lean()
+            .exec();
+
+          for (const crit of mandatoryCriteria) {
+            const matched = achievements.find((a) => a.criterionCode === crit.code);
+            if (!matched) {
+              throw new BadRequestException(
+                `Không thể duyệt đạt hồ sơ: Tiêu chí bắt buộc "${crit.name}" chưa nộp minh chứng.`,
+              );
+            }
+            if (matched.reviewStatus === 'REJECTED') {
+              throw new BadRequestException(
+                `Không thể duyệt đạt hồ sơ do tiêu chí bắt buộc "${crit.name}" không đạt.`,
+              );
+            }
+            if (matched.reviewStatus === 'NEEDS_SUPPLEMENT') {
+              throw new BadRequestException(
+                `Không thể duyệt đạt hồ sơ do tiêu chí bắt buộc "${crit.name}" cần bổ sung minh chứng.`,
+              );
+            }
+            if (matched.reviewStatus !== 'APPROVED') {
+              throw new BadRequestException(
+                `Không thể duyệt đạt hồ sơ: Tiêu chí bắt buộc "${crit.name}" chưa được thẩm định đạt.`,
+              );
+            }
+          }
+        }
+      }
+    }
+
+    app.status = dto.status as any;
+    if (dto.result !== undefined) {
+      app.result = dto.result;
+    }
+    if (dto.score !== undefined) {
+      app.totalScore = Types.Decimal128.fromString(String(dto.score));
+    }
+    if (dto.scoreBreakdown !== undefined) {
+      app.scoreBreakdown = dto.scoreBreakdown;
+    }
     await app.save();
 
     return this.getApplicationDetails(user, id);

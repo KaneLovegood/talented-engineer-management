@@ -311,11 +311,22 @@ export class AuthService {
 
   private baseCookieOptions(): CookieOptions {
     const isProduction = this.configService.getOrThrow<string>('NODE_ENV') === 'production';
+    const frontendUrl =
+      typeof this.configService.get === 'function'
+        ? (this.configService.get<string>('FRONTEND_URL') ?? '')
+        : '';
+    const cookieSecure =
+      typeof this.configService.get === 'function'
+        ? this.configService.get<string>('COOKIE_SECURE')
+        : undefined;
+
+    const isHttps = typeof frontendUrl === 'string' && frontendUrl.startsWith('https://');
+    const secure = cookieSecure !== undefined ? cookieSecure === 'true' : isHttps;
 
     return {
       httpOnly: true,
-      sameSite: isProduction ? 'none' : 'lax',
-      secure: isProduction,
+      sameSite: secure ? 'none' : 'lax',
+      secure,
     };
   }
 

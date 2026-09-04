@@ -209,10 +209,16 @@ describe('ProgramsService deletion', () => {
       findProgramById: jest.fn().mockResolvedValue({ _id: 'program-1', majorCode: 'SE' }),
     };
     const Service = ProgramsService as unknown as new (...args: unknown[]) => ProgramsService;
-    const service = new Service(repository, { removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined) });
+    const service = new Service(repository, {
+      removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined),
+    });
 
     await expect(
-      service.deleteProgram('program-1', { ...majorHead, majorCodes: [], roleCodes: ['SYSTEM_ADMINISTRATOR'] }),
+      service.deleteProgram('program-1', {
+        ...majorHead,
+        majorCodes: [],
+        roleCodes: ['SYSTEM_ADMINISTRATOR'],
+      }),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

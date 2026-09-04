@@ -61,10 +61,10 @@ describe('ProgramsRepository deletion', () => {
       enrollmentModel as never,
     );
 
-    await repository.deleteProgram(
-      programId,
-      { id: 'major-head-1', roleCodes: ['MAJOR_HEAD'] } as never,
-    );
+    await repository.deleteProgram(programId, {
+      id: 'major-head-1',
+      roleCodes: ['MAJOR_HEAD'],
+    } as never);
 
     expect(authUserModel.updateMany).toHaveBeenCalledWith(
       { programIds: programId },
@@ -85,8 +85,16 @@ describe('ProgramsRepository deletion', () => {
     expect(programModel.findByIdAndDelete).toHaveBeenCalledWith(programId, { session });
     expect(auditModel.create).toHaveBeenCalledWith(
       expect.arrayContaining([
-        expect.objectContaining({ action: 'DELETE', entityId: cycleId, entityType: 'PROGRAM_CYCLE' }),
-        expect.objectContaining({ action: 'DELETE_PROGRAM', entityId: programId, entityType: 'PROGRAM' }),
+        expect.objectContaining({
+          action: 'DELETE',
+          entityId: cycleId,
+          entityType: 'PROGRAM_CYCLE',
+        }),
+        expect.objectContaining({
+          action: 'DELETE_PROGRAM',
+          entityId: programId,
+          entityType: 'PROGRAM',
+        }),
       ]),
       { ordered: true, session },
     );
@@ -104,7 +112,9 @@ describe('ProgramsRepository deletion', () => {
       deleteMany: jest.fn().mockResolvedValue(undefined),
       find: jest.fn().mockReturnValue(query([{ _id: 'cycle-1', status: 'OPEN' }])),
     };
-    const Repository = ProgramsRepository as unknown as new (...args: unknown[]) => ProgramsRepository;
+    const Repository = ProgramsRepository as unknown as new (
+      ...args: unknown[]
+    ) => ProgramsRepository;
     const repository = new Repository(
       { startSession: jest.fn().mockResolvedValue(session) },
       {},
@@ -116,14 +126,20 @@ describe('ProgramsRepository deletion', () => {
       {},
       {},
       cycleModel,
-      { deleteMany: jest.fn().mockResolvedValue(undefined), find: jest.fn().mockReturnValue(query([])) },
+      {
+        deleteMany: jest.fn().mockResolvedValue(undefined),
+        find: jest.fn().mockReturnValue(query([])),
+      },
       { deleteMany: jest.fn().mockResolvedValue(undefined) },
       { deleteMany: jest.fn().mockResolvedValue(undefined) },
       { countDocuments: jest.fn().mockReturnValue(query(0)) },
     );
 
     await expect(
-      repository.deleteProgram(programId, { id: 'major-head-1', roleCodes: ['MAJOR_HEAD'] } as never),
+      repository.deleteProgram(programId, {
+        id: 'major-head-1',
+        roleCodes: ['MAJOR_HEAD'],
+      } as never),
     ).rejects.toMatchObject({
       response: { blockingCycleStatuses: ['OPEN'], code: 'PROGRAM_DELETE_BLOCKED' },
     });
@@ -137,7 +153,9 @@ describe('ProgramsRepository deletion', () => {
       withTransaction: jest.fn(async (work: () => Promise<void>) => work()),
     };
     const programModel = { findByIdAndDelete: jest.fn().mockResolvedValue(undefined) };
-    const Repository = ProgramsRepository as unknown as new (...args: unknown[]) => ProgramsRepository;
+    const Repository = ProgramsRepository as unknown as new (
+      ...args: unknown[]
+    ) => ProgramsRepository;
     const repository = new Repository(
       { startSession: jest.fn().mockResolvedValue(session) },
       {},
@@ -148,15 +166,24 @@ describe('ProgramsRepository deletion', () => {
       { deleteMany: jest.fn().mockResolvedValue(undefined) },
       {},
       {},
-      { deleteMany: jest.fn().mockResolvedValue(undefined), find: jest.fn().mockReturnValue(query([])) },
-      { deleteMany: jest.fn().mockResolvedValue(undefined), find: jest.fn().mockReturnValue(query([])) },
+      {
+        deleteMany: jest.fn().mockResolvedValue(undefined),
+        find: jest.fn().mockReturnValue(query([])),
+      },
+      {
+        deleteMany: jest.fn().mockResolvedValue(undefined),
+        find: jest.fn().mockReturnValue(query([])),
+      },
       { deleteMany: jest.fn().mockResolvedValue(undefined) },
       { deleteMany: jest.fn().mockResolvedValue(undefined) },
       { countDocuments: jest.fn().mockReturnValue(query(1)) },
     );
 
     await expect(
-      repository.deleteProgram(programId, { id: 'major-head-1', roleCodes: ['MAJOR_HEAD'] } as never),
+      repository.deleteProgram(programId, {
+        id: 'major-head-1',
+        roleCodes: ['MAJOR_HEAD'],
+      } as never),
     ).rejects.toMatchObject({
       response: { blockingCycleStatuses: [], code: 'PROGRAM_DELETE_BLOCKED', enrollmentCount: 1 },
     });
@@ -176,7 +203,9 @@ describe('ProgramsRepository createProgram', () => {
     const classModel = { create: jest.fn().mockResolvedValue([]) };
     const programModel = { create: jest.fn().mockResolvedValue([program]) };
     const programVersionModel = { create: jest.fn().mockResolvedValue([version]) };
-    const Repository = ProgramsRepository as unknown as new (...args: unknown[]) => ProgramsRepository;
+    const Repository = ProgramsRepository as unknown as new (
+      ...args: unknown[]
+    ) => ProgramsRepository;
     const repository = new Repository(
       { startSession: jest.fn().mockResolvedValue(session) },
       {},

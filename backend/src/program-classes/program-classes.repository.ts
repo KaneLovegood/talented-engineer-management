@@ -3,19 +3,18 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
-import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
+import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
+import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import {
-  ProgramEnrollmentEntity,
   type ProgramEnrollmentDocument,
+  ProgramEnrollmentEntity,
 } from '../enrollments/schemas/program-enrollment.schema';
-import { ProgramEntity, type ProgramDocument } from '../programs/schemas/program.schema';
+import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 import {
-  StudentProfileEntity,
   type StudentProfileDocument,
+  StudentProfileEntity,
 } from '../users/schemas/student-profile.schema';
-
-import { ProgramClassEntity, type ProgramClassDocument } from './schemas/program-class.schema';
+import { type ProgramClassDocument, ProgramClassEntity } from './schemas/program-class.schema';
 
 @Injectable()
 export class ProgramClassesRepository {
@@ -65,7 +64,9 @@ export class ProgramClassesRepository {
   }
 
   updateClass(classId: string, input: { code?: string; name?: string }) {
-    return this.classModel.findByIdAndUpdate(classId, { $set: input }, { returnDocument: 'after' }).exec();
+    return this.classModel
+      .findByIdAndUpdate(classId, { $set: input }, { returnDocument: 'after' })
+      .exec();
   }
 
   deleteClass(classId: string) {
@@ -148,7 +149,9 @@ export class ProgramClassesRepository {
     const filter: Record<string, unknown> = { classId, status: 'ACTIVE' };
     if (search) {
       const matchingUsers = await this.userModel
-        .find({ $or: [{ institutionalCode: new RegExp(search, 'i') }, { name: new RegExp(search, 'i') }] })
+        .find({
+          $or: [{ institutionalCode: new RegExp(search, 'i') }, { name: new RegExp(search, 'i') }],
+        })
         .select('_id')
         .lean()
         .exec();

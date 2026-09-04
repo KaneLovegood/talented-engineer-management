@@ -165,12 +165,8 @@ export async function moveEnrollmentClass(
   enrollmentId: string,
   input: MoveEnrollmentInput,
 ): Promise<unknown> {
-  return (
-    await apiClient.patch(
-      `/programs/${programId}/enrollments/${enrollmentId}/class`,
-      input,
-    )
-  ).data;
+  return (await apiClient.patch(`/programs/${programId}/enrollments/${enrollmentId}/class`, input))
+    .data;
 }
 
 export async function updateProgramClassCapacity(
@@ -192,8 +188,6 @@ export async function getMyStudentProfile(): Promise<StudentProfile> {
   return (await apiClient.get<StudentProfile>('/student-profiles/me')).data;
 }
 
-export async function updateMyStudentProfile(
-  input: UpdateMyProfileInput,
-): Promise<StudentProfile> {
+export async function updateMyStudentProfile(input: UpdateMyProfileInput): Promise<StudentProfile> {
   return (await apiClient.patch<StudentProfile>('/student-profiles/me', input)).data;
 }

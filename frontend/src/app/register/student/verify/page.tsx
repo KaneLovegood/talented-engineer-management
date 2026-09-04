@@ -1,6 +1,15 @@
+import type { Metadata } from 'next';
 import Image from 'next/image';
 
 import { StudentRegistrationVerifyForm } from '@/features/auth/components/student-registration-verify-form';
+
+export const metadata: Metadata = {
+  title: 'Xác thực tài khoản',
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default function VerifyStudentRegistrationPage() {
   return (

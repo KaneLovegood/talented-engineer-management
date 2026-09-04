@@ -93,8 +93,10 @@ export function formatCycleDeleteBlockedMessage(
   payload?: Record<string, unknown>,
   fallbackMessage?: string,
 ): string {
-  const enrollmentCount = typeof payload?.enrollmentCount === 'number' ? payload.enrollmentCount : 0;
-  const progressionCount = typeof payload?.progressionCount === 'number' ? payload.progressionCount : 0;
+  const enrollmentCount =
+    typeof payload?.enrollmentCount === 'number' ? payload.enrollmentCount : 0;
+  const progressionCount =
+    typeof payload?.progressionCount === 'number' ? payload.progressionCount : 0;
   const status = typeof payload?.status === 'string' ? payload.status : undefined;
 
   const historyReasons: string[] = [];
@@ -114,23 +116,24 @@ export function formatCycleDeleteBlockedMessage(
     return `Không thể xóa đợt xét tuyển ở trạng thái "${statusLabel}". Chỉ có thể xóa đợt ở trạng thái bản nháp, đã đóng hoặc đã hủy.`;
   }
 
-  return fallbackMessage || 'Không thể xóa đợt xét tuyển do trạng thái hoặc dữ liệu lịch sử đang chặn.';
+  return (
+    fallbackMessage || 'Không thể xóa đợt xét tuyển do trạng thái hoặc dữ liệu lịch sử đang chặn.'
+  );
 }
 
 export function formatProgramDeleteBlockedMessage(
   payload?: Record<string, unknown>,
   fallbackMessage?: string,
 ): string {
-  const enrollmentCount = typeof payload?.enrollmentCount === 'number' ? payload.enrollmentCount : 0;
+  const enrollmentCount =
+    typeof payload?.enrollmentCount === 'number' ? payload.enrollmentCount : 0;
   const blockingCycleStatuses = Array.isArray(payload?.blockingCycleStatuses)
     ? (payload.blockingCycleStatuses as string[])
     : [];
 
   const reasons: string[] = [];
   if (blockingCycleStatuses.length > 0) {
-    const statusNames = blockingCycleStatuses
-      .map((s) => CYCLE_STATUS_LABELS[s] ?? s)
-      .join(', ');
+    const statusNames = blockingCycleStatuses.map((s) => CYCLE_STATUS_LABELS[s] ?? s).join(', ');
     reasons.push(`đợt xét tuyển ở trạng thái (${statusNames})`);
   }
   if (enrollmentCount > 0) {
@@ -141,7 +144,10 @@ export function formatProgramDeleteBlockedMessage(
     return `Không thể xóa chương trình vì còn ${reasons.join(' và ')}.`;
   }
 
-  return fallbackMessage || 'Không thể xóa chương trình vì còn dữ liệu lịch sử hoặc đợt xét tuyển đang chặn.';
+  return (
+    fallbackMessage ||
+    'Không thể xóa chương trình vì còn dữ liệu lịch sử hoặc đợt xét tuyển đang chặn.'
+  );
 }
 
 export function normalizeApiError(error: unknown): ApiError {
@@ -162,7 +168,8 @@ export function normalizeApiError(error: unknown): ApiError {
   return {
     code,
     fieldErrors: parseFieldErrors(payload?.fieldErrors),
-    payload: payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : undefined,
+    payload:
+      payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : undefined,
     retryAfterSeconds: parseRetryAfter(error.response.headers['retry-after']),
     status: error.response.status,
     message: payload && typeof payload.message === 'string' ? payload.message : undefined,

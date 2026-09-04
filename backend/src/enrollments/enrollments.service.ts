@@ -43,8 +43,14 @@ export class EnrollmentsService {
 
   async applyPublishedOutcome(input: PublishedOutcome, session?: ClientSession): Promise<unknown> {
     if (input.type === 'ADMISSION') {
-      const existing = await this.repository.findActiveEnrollment(input.studentId, input.programId, session);
-      if (existing) return existing;
+      const existing = await this.repository.findActiveEnrollment(
+        input.studentId,
+        input.programId,
+        session,
+      );
+      if (existing) {
+        return existing;
+      }
 
       const assignment = await this.assertAdmissionCapacity(input.programId, 1, session);
 
@@ -64,9 +70,17 @@ export class EnrollmentsService {
       return this.repository.createAdmission({ ...input, classId: programClass.classId }, session);
     }
 
-    const enrollment = await this.repository.findActiveEnrollment(input.studentId, input.programId, session);
-    if (!enrollment) throw new Error('Active enrollment not found.');
-    if (await this.repository.findProgression(enrollment._id, input.cycleId, input.result, session)) {
+    const enrollment = await this.repository.findActiveEnrollment(
+      input.studentId,
+      input.programId,
+      session,
+    );
+    if (!enrollment) {
+      throw new Error('Active enrollment not found.');
+    }
+    if (
+      await this.repository.findProgression(enrollment._id, input.cycleId, input.result, session)
+    ) {
       return enrollment;
     }
 
@@ -77,15 +91,18 @@ export class EnrollmentsService {
     } else {
       await this.repository.completeEnrollment(enrollment, session);
     }
-    await this.repository.createProgression({
-      cycleId: input.cycleId,
-      decidedByUserId: input.decidedByUserId,
-      effectiveAt: input.effectiveAt,
-      enrollment,
-      fromKstnYear,
-      result: input.result,
-      toKstnYear,
-    }, session);
+    await this.repository.createProgression(
+      {
+        cycleId: input.cycleId,
+        decidedByUserId: input.decidedByUserId,
+        effectiveAt: input.effectiveAt,
+        enrollment,
+        fromKstnYear,
+        result: input.result,
+        toKstnYear,
+      },
+      session,
+    );
     return enrollment;
   }
 

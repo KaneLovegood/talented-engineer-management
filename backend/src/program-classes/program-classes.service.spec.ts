@@ -1,7 +1,6 @@
 import { Test } from '@nestjs/testing';
 
 import type { AuthUser } from '../auth/auth.types';
-
 import { ProgramClassesRepository } from './program-classes.repository';
 import { ProgramClassesService } from './program-classes.service';
 
@@ -50,7 +49,9 @@ class InMemoryProgramClassesRepository {
     classId: string | null,
   ) {
     const enrollment = await this.findEnrollment(enrollmentId);
-    if (!enrollment || enrollment.classId !== expectedClassId) return null;
+    if (!enrollment || enrollment.classId !== expectedClassId) {
+      return null;
+    }
     enrollment.classId = classId;
     return enrollment;
   }
@@ -83,10 +84,7 @@ const student: AuthUser = {
 describe('ProgramClassesService', () => {
   it('resolves its registered repository through Nest DI', async () => {
     const module = await Test.createTestingModule({
-      providers: [
-        ProgramClassesService,
-        { provide: ProgramClassesRepository, useValue: {} },
-      ],
+      providers: [ProgramClassesService, { provide: ProgramClassesRepository, useValue: {} }],
     }).compile();
 
     expect(module.get(ProgramClassesService)).toBeInstanceOf(ProgramClassesService);

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import { AuthController } from './auth.controller';
@@ -36,6 +37,7 @@ import { StudentRegistrationStore } from './student-registration.store';
       { name: UserRoleAssignmentEntity.name, schema: UserRoleAssignmentSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
       { name: MajorEntity.name, schema: MajorSchema },
+      { name: FacultyEntity.name, schema: FacultySchema },
     ]),
   ],
   controllers: [AuthController, StudentRegistrationController],

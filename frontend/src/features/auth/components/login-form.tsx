@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LoaderCircle } from 'lucide-react';
+import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -67,6 +67,7 @@ function safeRedirectPath(user: AuthUser): string {
 export function LoginForm() {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const {
     formState: { errors, isSubmitting },
     handleSubmit,
@@ -127,17 +128,28 @@ export function LoginForm() {
           >
             Mật khẩu
           </label>
-          <input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            placeholder="Nhập mật khẩu"
-            aria-describedby={errors.password ? 'password-error' : undefined}
-            aria-invalid={Boolean(errors.password)}
-            disabled={isSubmitting}
-            className="h-10 w-full rounded border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] outline-none placeholder:text-[#434651]/70 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7] aria-invalid:border-[#ba1a1a] aria-invalid:ring-[#ba1a1a]/20"
-            {...register('password')}
-          />
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              placeholder="Nhập mật khẩu"
+              aria-describedby={errors.password ? 'password-error' : undefined}
+              aria-invalid={Boolean(errors.password)}
+              disabled={isSubmitting}
+              className="h-10 w-full rounded border border-[#c4c6d2] bg-white px-3 pr-10 text-sm text-[#191c1e] outline-none placeholder:text-[#434651]/70 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7] aria-invalid:border-[#ba1a1a] aria-invalid:ring-[#ba1a1a]/20"
+              {...register('password')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              disabled={isSubmitting}
+              className="absolute top-1/2 right-3 -translate-y-1/2 text-[#747782] transition hover:text-[#191c1e] disabled:cursor-not-allowed disabled:text-[#c4c6d2]"
+              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+            >
+              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </div>
           {errors.password ? (
             <p id="password-error" className="mt-1.5 text-[13px] leading-[18px] text-[#ba1a1a]">
               {errors.password.message}
@@ -171,15 +183,12 @@ export function LoginForm() {
       </Button>
 
       <p className="text-center text-[13px] leading-[18px] text-[#434651]">
-        Tài khoản hiện được cung cấp từ hệ thống dữ liệu thử nghiệm.
-      </p>
-      <p className="text-center text-[13px] leading-[18px] text-[#434651]">
-        Chưa có tài khoản?{' '}
+        Sinh viên chưa có tài khoản?{' '}
         <Link
           href="/register/student"
           className="font-semibold text-[#1a428a] underline-offset-2 hover:underline"
         >
-          Đăng ký sinh viên
+          Đăng ký tại đây
         </Link>
       </p>
       <div className="rounded-md bg-[#f2f6ff] p-3" aria-label="Tài khoản demo">
