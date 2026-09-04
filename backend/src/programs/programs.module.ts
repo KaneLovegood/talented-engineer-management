@@ -2,17 +2,25 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
 import { AchievementsModule } from '../achievements/achievements.module';
+import { ApplicationEntity, ApplicationSchema } from '../achievements/schemas/application.schema';
 import {
   ApplicationAchievementEntity,
   ApplicationAchievementSchema,
 } from '../achievements/schemas/application-achievement.schema';
-import { ApplicationEntity, ApplicationSchema } from '../achievements/schemas/application.schema';
 import {
   EvaluationCycleEntity,
   EvaluationCycleSchema,
 } from '../achievements/schemas/program-cycle.schema';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
+import {
+  ProgramEnrollmentEntity,
+  ProgramEnrollmentSchema,
+} from '../enrollments/schemas/program-enrollment.schema';
+import {
+  ProgramClassEntity,
+  ProgramClassSchema,
+} from '../program-classes/schemas/program-class.schema';
 import { ScoringRuleSetEntity, ScoringRuleSetSchema } from '../scoring/schemas/scoring-set.schema';
 import {
   ScoringRuleSetVersionEntity,
@@ -24,8 +32,6 @@ import { ProgramsService } from './programs.service';
 import { FacultyEntity, FacultySchema } from './schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from './schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from './schemas/program.schema';
-import { ProgramClassEntity, ProgramClassSchema } from '../program-classes/schemas/program-class.schema';
-import { ProgramEnrollmentEntity, ProgramEnrollmentSchema } from '../enrollments/schemas/program-enrollment.schema';
 import { ProgramVersionEntity, ProgramVersionSchema } from './schemas/program-version.schema';
 
 @Module({

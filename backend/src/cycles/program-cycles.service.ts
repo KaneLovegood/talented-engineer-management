@@ -32,16 +32,16 @@ import {
   StudentAchievementEntity,
 } from '../achievements/schemas/student-achievement.schema';
 import type { AuthUser, RoleCode } from '../auth/auth.types';
-import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
-import { AuditLogEntity, type AuditLogDocument } from '../database/schemas/audit-log.schema';
+import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
+import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import { EnrollmentsService } from '../enrollments/enrollments.service';
 import {
-  EnrollmentProgressionHistoryEntity,
   type EnrollmentProgressionHistoryDocument,
+  EnrollmentProgressionHistoryEntity,
 } from '../enrollments/schemas/enrollment-progression-history.schema';
 import {
-  ProgramEnrollmentEntity,
   type ProgramEnrollmentDocument,
+  ProgramEnrollmentEntity,
 } from '../enrollments/schemas/program-enrollment.schema';
 import { ProgramsService } from '../programs/programs.service';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
@@ -343,7 +343,9 @@ export class ProgramCyclesService {
     let updated: EvaluationCycleDocument | null = null;
     try {
       await session.withTransaction(async () => {
-        if (status === 'PUBLISHED') await this.publishCycleOutcomes(cycle, user, session);
+        if (status === 'PUBLISHED') {
+          await this.publishCycleOutcomes(cycle, user, session);
+        }
         updated = await this.cycleModel.findByIdAndUpdate(
           cycleId,
           {
@@ -384,7 +386,9 @@ export class ProgramCyclesService {
     try {
       await session.withTransaction(async () => {
         const currentCycle = await this.cycleModel.findById(cycleId).session(session).exec();
-        if (!currentCycle) throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+        if (!currentCycle) {
+          throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+        }
         if (!['DRAFT', 'CLOSED', 'CANCELLED'].includes(currentCycle.status)) {
           throw new ConflictException({
             code: 'CYCLE_DELETE_BLOCKED',
@@ -396,7 +400,10 @@ export class ProgramCyclesService {
         }
         const [enrollmentCount, progressionCount] = await Promise.all([
           this.enrollmentModel.countDocuments({ entryCycleId: cycleId }).session(session).exec(),
-          this.progressionHistoryModel.countDocuments({ evaluationCycleId: cycleId }).session(session).exec(),
+          this.progressionHistoryModel
+            .countDocuments({ evaluationCycleId: cycleId })
+            .session(session)
+            .exec(),
         ]);
         if (enrollmentCount || progressionCount) {
           throw new ConflictException({
@@ -722,10 +729,18 @@ export class ProgramCyclesService {
     user: AuthUser,
     session: ClientSession,
   ) {
-    const program = await this.programModel.findById(cycle.programId).lean().session(session).exec();
-    if (!program) throw new NotFoundException('Không tìm thấy chương trình của đợt xét tuyển.');
+    const program = await this.programModel
+      .findById(cycle.programId)
+      .lean()
+      .session(session)
+      .exec();
+    if (!program) {
+      throw new NotFoundException('Không tìm thấy chương trình của đợt xét tuyển.');
+    }
     if (cycle.type === 'ADMISSION' && !program.currentVersionId) {
-      throw new ConflictException('Chương trình chưa có phiên bản áp dụng để ghi nhận sinh viên trúng tuyển.');
+      throw new ConflictException(
+        'Chương trình chưa có phiên bản áp dụng để ghi nhận sinh viên trúng tuyển.',
+      );
     }
     if (cycle.type === 'PROMOTION' && !cycle.targetKstnYear) {
       throw new ConflictException('Đợt xét chuyển năm chưa có năm KSTN đích.');
@@ -743,11 +758,17 @@ export class ProgramCyclesService {
         ? applications.sort((left, right) => {
             const leftHasRank = typeof left.rank === 'number' && left.rank > 0;
             const rightHasRank = typeof right.rank === 'number' && right.rank > 0;
-            if (leftHasRank !== rightHasRank) return leftHasRank ? -1 : 1;
-            if (leftHasRank && left.rank !== right.rank) return left.rank! - right.rank!;
+            if (leftHasRank !== rightHasRank) {
+              return leftHasRank ? -1 : 1;
+            }
+            if (leftHasRank && left.rank !== right.rank) {
+              return left.rank! - right.rank!;
+            }
             const leftSubmittedAt = left.submittedAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
             const rightSubmittedAt = right.submittedAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
-            if (leftSubmittedAt !== rightSubmittedAt) return leftSubmittedAt - rightSubmittedAt;
+            if (leftSubmittedAt !== rightSubmittedAt) {
+              return leftSubmittedAt - rightSubmittedAt;
+            }
             return left._id.localeCompare(right._id);
           })
         : applications;

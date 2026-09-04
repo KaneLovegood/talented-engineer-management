@@ -11,18 +11,21 @@ import {
   EvaluationCycleDocument,
   EvaluationCycleEntity,
 } from '../achievements/schemas/program-cycle.schema';
-import { AuthUserEntity, type AuthUserDocument } from '../auth/schemas/auth-user.schema';
 import type { AuthUser } from '../auth/auth.types';
+import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
-import {
-  ScoringRuleSetDocument,
-  ScoringRuleSetEntity,
-} from '../scoring/schemas/scoring-set.schema';
-import { ProgramClassDocument, ProgramClassEntity } from '../program-classes/schemas/program-class.schema';
 import {
   ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
 } from '../enrollments/schemas/program-enrollment.schema';
+import {
+  ProgramClassDocument,
+  ProgramClassEntity,
+} from '../program-classes/schemas/program-class.schema';
+import {
+  ScoringRuleSetDocument,
+  ScoringRuleSetEntity,
+} from '../scoring/schemas/scoring-set.schema';
 import {
   ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
@@ -142,7 +145,10 @@ export class ProgramsRepository {
           { applicationId: { $in: applicationIds } },
           { session },
         );
-        await this.applicationModel.deleteMany({ evaluationCycleId: { $in: cycleIds } }, { session });
+        await this.applicationModel.deleteMany(
+          { evaluationCycleId: { $in: cycleIds } },
+          { session },
+        );
         await this.evaluationCycleModel.deleteMany({ _id: { $in: cycleIds } }, { session });
         await this.programClassModel.deleteMany({ programId }, { session });
         await this.authUserModel.updateMany(
@@ -172,7 +178,10 @@ export class ProgramsRepository {
               beforeState: { programId },
               entityId: programId,
               entityType: 'PROGRAM',
-              metadata: { deletedApplicationCount: applications.length, deletedCycleCount: cycleIds.length },
+              metadata: {
+                deletedApplicationCount: applications.length,
+                deletedCycleCount: cycleIds.length,
+              },
               reason: adminReason?.trim() || null,
             },
           ],
