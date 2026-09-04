@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -33,6 +34,15 @@ import {
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
+import { EnrollmentsService } from '../enrollments/enrollments.service';
+import {
+  type EnrollmentProgressionHistoryDocument,
+  EnrollmentProgressionHistoryEntity,
+} from '../enrollments/schemas/enrollment-progression-history.schema';
+import {
+  type ProgramEnrollmentDocument,
+  ProgramEnrollmentEntity,
+} from '../enrollments/schemas/program-enrollment.schema';
 import { ProgramsService } from '../programs/programs.service';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 import {
@@ -92,6 +102,11 @@ export class ProgramCyclesService {
     private readonly auditModel: Model<AuditLogDocument>,
     private readonly programsService: ProgramsService,
     private readonly achievementsService: AchievementsService,
+    private readonly enrollmentsService: EnrollmentsService,
+    @InjectModel(ProgramEnrollmentEntity.name)
+    private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
+    @InjectModel(EnrollmentProgressionHistoryEntity.name)
+    private readonly progressionHistoryModel: Model<EnrollmentProgressionHistoryDocument>,
   ) {}
 
   async getCreationOptions(user: AuthUser, academicYear?: string) {
@@ -328,9 +343,18 @@ export class ProgramCyclesService {
     let updated: EvaluationCycleDocument | null = null;
     try {
       await session.withTransaction(async () => {
+        if (status === 'PUBLISHED') {
+          await this.publishCycleOutcomes(cycle, user, session);
+        }
         updated = await this.cycleModel.findByIdAndUpdate(
           cycleId,
-          { $set: { closedAt: status === 'CLOSED' ? new Date() : null, status } },
+          {
+            $set: {
+              closedAt: status === 'CLOSED' ? new Date() : null,
+              publishedAt: status === 'PUBLISHED' ? new Date() : null,
+              status,
+            },
+          },
           { returnDocument: 'after', session },
         );
         await this.createAudit(
@@ -349,24 +373,77 @@ export class ProgramCyclesService {
     return this.mapCycle(updated!);
   }
 
-  async deleteCycle(user: AuthUser, cycleId: string) {
+  async deleteCycle(user: AuthUser, cycleId: string, adminReason?: string) {
     const cycle = await this.requireManagedCycle(user, cycleId);
-    if (cycle.status !== 'DRAFT') {
-      throw new ConflictException('Chỉ có thể xóa đợt ở trạng thái nháp.');
+    if (!user.roleCodes.some((role) => role === 'MAJOR_HEAD' || role === 'SYSTEM_ADMINISTRATOR')) {
+      throw new ForbiddenException('Bạn không có quyền xóa đợt xét tuyển này.');
     }
-    const blockers = await this.applicationModel.countDocuments({ evaluationCycleId: cycleId });
-    if (blockers) {
-      throw new ConflictException({ code: 'CYCLE_DELETE_BLOCKED', blockers });
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR') && !adminReason?.trim()) {
+      throw new ForbiddenException('Quản trị viên hệ thống phải nhập lý do thực hiện.');
     }
     const session = await this.connection.startSession();
+    let paperFormFileIds: string[] = [];
     try {
       await session.withTransaction(async () => {
+        const currentCycle = await this.cycleModel.findById(cycleId).session(session).exec();
+        if (!currentCycle) {
+          throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+        }
+        if (!['DRAFT', 'CLOSED', 'CANCELLED'].includes(currentCycle.status)) {
+          throw new ConflictException({
+            code: 'CYCLE_DELETE_BLOCKED',
+            enrollmentCount: 0,
+            message: 'Chỉ có thể xóa đợt ở trạng thái nháp, đã đóng hoặc đã hủy.',
+            progressionCount: 0,
+            status: currentCycle.status,
+          });
+        }
+        const [enrollmentCount, progressionCount] = await Promise.all([
+          this.enrollmentModel.countDocuments({ entryCycleId: cycleId }).session(session).exec(),
+          this.progressionHistoryModel
+            .countDocuments({ evaluationCycleId: cycleId })
+            .session(session)
+            .exec(),
+        ]);
+        if (enrollmentCount || progressionCount) {
+          throw new ConflictException({
+            code: 'CYCLE_DELETE_BLOCKED',
+            enrollmentCount,
+            message: 'Không thể xóa đợt xét tuyển đã tạo dữ liệu lịch sử.',
+            progressionCount,
+            status: currentCycle.status,
+          });
+        }
+        const applications = await this.applicationModel
+          .find({ evaluationCycleId: cycleId })
+          .select({ _id: 1, paperFormFileId: 1 })
+          .session(session)
+          .lean()
+          .exec();
+        const applicationIds = applications.map((application) => application._id);
+        paperFormFileIds = applications.flatMap((application) =>
+          application.paperFormFileId ? [application.paperFormFileId] : [],
+        );
+        await this.applicationAchievementModel.deleteMany(
+          { applicationId: { $in: applicationIds } },
+          { session },
+        );
+        await this.applicationModel.deleteMany({ evaluationCycleId: cycleId }, { session });
         await this.cycleModel.findByIdAndDelete(cycleId, { session });
-        await this.createAudit(user, 'DELETE', cycleId, this.mapCycle(cycle), null, null, session);
+        await this.createAudit(
+          user,
+          'DELETE',
+          cycleId,
+          this.mapCycle(currentCycle),
+          null,
+          adminReason?.trim() || null,
+          session,
+        );
       });
     } finally {
       await session.endSession();
     }
+    await this.achievementsService.removeUnreferencedFiles(paperFormFileIds);
     return null;
   }
 
@@ -645,6 +722,107 @@ export class ProgramCyclesService {
         'Chương trình chưa được phân công Chủ nhiệm ngành hoặc phụ trách KSTN.',
       );
     }
+  }
+
+  private async publishCycleOutcomes(
+    cycle: EvaluationCycleDocument,
+    user: AuthUser,
+    session: ClientSession,
+  ) {
+    const program = await this.programModel
+      .findById(cycle.programId)
+      .lean()
+      .session(session)
+      .exec();
+    if (!program) {
+      throw new NotFoundException('Không tìm thấy chương trình của đợt xét tuyển.');
+    }
+    if (cycle.type === 'ADMISSION' && !program.currentVersionId) {
+      throw new ConflictException(
+        'Chương trình chưa có phiên bản áp dụng để ghi nhận sinh viên trúng tuyển.',
+      );
+    }
+    if (cycle.type === 'PROMOTION' && !cycle.targetKstnYear) {
+      throw new ConflictException('Đợt xét chuyển năm chưa có năm KSTN đích.');
+    }
+
+    const applications = await this.applicationModel
+      .find({ evaluationCycleId: cycle._id })
+      .select('_id rank result studentId submittedAt')
+      .session(session)
+      .lean()
+      .exec();
+    const publishedAt = new Date();
+    const orderedApplications =
+      cycle.type === 'ADMISSION'
+        ? applications.sort((left, right) => {
+            const leftHasRank = typeof left.rank === 'number' && left.rank > 0;
+            const rightHasRank = typeof right.rank === 'number' && right.rank > 0;
+            if (leftHasRank !== rightHasRank) {
+              return leftHasRank ? -1 : 1;
+            }
+            if (leftHasRank && left.rank !== right.rank) {
+              return left.rank! - right.rank!;
+            }
+            const leftSubmittedAt = left.submittedAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
+            const rightSubmittedAt = right.submittedAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
+            if (leftSubmittedAt !== rightSubmittedAt) {
+              return leftSubmittedAt - rightSubmittedAt;
+            }
+            return left._id.localeCompare(right._id);
+          })
+        : applications;
+    for (const application of orderedApplications) {
+      if (cycle.type === 'ADMISSION' && application.result === 'ADMITTED') {
+        await this.enrollmentsService.applyPublishedOutcome(
+          {
+            cycleId: cycle._id,
+            decidedByUserId: user.id,
+            effectiveAt: publishedAt,
+            programId: cycle.programId,
+            programVersionId: program.currentVersionId!,
+            result: 'ADMITTED',
+            studentId: application.studentId,
+            type: 'ADMISSION',
+          },
+          session,
+        );
+      }
+      if (cycle.type === 'PROMOTION' && application.result === 'PROMOTED') {
+        await this.enrollmentsService.applyPublishedOutcome(
+          {
+            cycleId: cycle._id,
+            decidedByUserId: user.id,
+            effectiveAt: publishedAt,
+            programId: cycle.programId,
+            result: 'PROMOTED',
+            studentId: application.studentId,
+            targetKstnYear: cycle.targetKstnYear!,
+            type: 'PROMOTION',
+          },
+          session,
+        );
+      }
+      if (cycle.type === 'COMPLETION' && application.result === 'COMPLETED') {
+        await this.enrollmentsService.applyPublishedOutcome(
+          {
+            cycleId: cycle._id,
+            decidedByUserId: user.id,
+            effectiveAt: publishedAt,
+            programId: cycle.programId,
+            result: 'COMPLETED',
+            studentId: application.studentId,
+            type: 'COMPLETION',
+          },
+          session,
+        );
+      }
+    }
+    await this.applicationModel.updateMany(
+      { evaluationCycleId: cycle._id },
+      { $set: { publishedAt, status: 'PUBLISHED' } },
+      { session },
+    );
   }
 
   private async assertPaperSelections(

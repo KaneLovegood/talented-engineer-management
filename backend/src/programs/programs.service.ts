@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { AchievementsService } from '../achievements/achievements.service';
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import type { CreateProgramDto } from './dto/create-program.dto';
 import { parseEntryCohortCode } from './program-cohort';
@@ -18,9 +19,29 @@ const GLOBAL_READ_ROLES = new Set<RoleCode>([
   'ACADEMIC_AFFAIRS_REPRESENTATIVE',
 ]);
 
+function getClassCodePrefix(majorName: string): string {
+  const abbreviation = majorName
+    .replace(/[Đđ]/g, (letter) => (letter === 'Đ' ? 'D' : 'd'))
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase();
+
+  if (!abbreviation) {
+    throw new BadRequestException('Tên ngành không thể dùng để tạo mã lớp.');
+  }
+  return `DH${abbreviation}`;
+}
+
 @Injectable()
 export class ProgramsService {
-  constructor(private readonly programsRepository: ProgramsRepository) {}
+  constructor(
+    private readonly programsRepository: ProgramsRepository,
+    private readonly achievementsService: AchievementsService,
+  ) {}
 
   async getCreationOptions(user: AuthUser) {
     const isSystemAdministrator = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
@@ -43,6 +64,7 @@ export class ProgramsService {
       existingCodes: existingPrograms.map((program) => program.code),
       faculties: faculties.map((faculty) => ({ code: faculty.code, name: faculty.name })),
       majors: majors.map((major) => ({
+        classCodePrefix: getClassCodePrefix(major.name),
         code: major.code,
         facultyCode: major.facultyCode,
         name: major.name,
@@ -135,6 +157,7 @@ export class ProgramsService {
       throw new BadRequestException('Khóa tuyển sinh không hợp lệ.');
     }
     const { entryCohortCode, entryYear } = cohortIdentity;
+    const initialClasses = dto.classes.map(({ code }) => ({ code, name: `Lớp ${code}` }));
 
     try {
       const { program, version } = await this.programsRepository.createProgram({
@@ -146,9 +169,11 @@ export class ProgramsService {
         entryCohortCode,
         entryYear,
         facultyCode: major.facultyCode,
+        initialClasses,
         majorCode: major.code,
         name: dto.name,
         scoringRuleSetVersionIds: versionIds,
+        studentsPerClass: dto.studentsPerClass,
         totalKstnYears: dto.totalKstnYears,
       });
       return {
@@ -203,7 +228,7 @@ export class ProgramsService {
     };
   }
 
-  async deleteProgram(id: string, user: AuthUser) {
+  async deleteProgram(id: string, user: AuthUser, adminReason?: string) {
     const program = await this.programsRepository.findProgramById(id);
     if (!program) {
       throw new NotFoundException('Chương trình không tồn tại.');
@@ -217,18 +242,16 @@ export class ProgramsService {
       throw new ForbiddenException('Bạn không có quyền xóa chương trình này.');
     }
 
-    const [hasApps, hasCycles] = await Promise.all([
-      this.programsRepository.hasApplications(program._id),
-      this.programsRepository.hasCycles(program._id),
-    ]);
-    if (hasCycles) {
-      throw new BadRequestException('Không thể xóa chương trình đã có đợt xét tuyển.');
-    }
-    if (hasApps) {
-      throw new BadRequestException('Không thể xóa chương trình đã có hồ sơ sinh viên ứng tuyển.');
+    if (isSystemAdmin && !adminReason?.trim()) {
+      throw new ForbiddenException('Quản trị viên hệ thống phải nhập lý do thực hiện.');
     }
 
-    await this.programsRepository.deleteProgram(program._id);
+    const paperFormFileIds = await this.programsRepository.deleteProgram(
+      program._id,
+      user,
+      adminReason,
+    );
+    await this.achievementsService.removeUnreferencedFiles(paperFormFileIds);
     return { message: 'Đã xóa chương trình thành công.' };
   }
 

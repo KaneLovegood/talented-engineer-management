@@ -70,7 +70,7 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/cycles',
-    roles: ['STUDENT'],
+    roles: ['STUDENT', ...STAFF_ROLES],
   },
   {
     path: '/dashboard/applications',

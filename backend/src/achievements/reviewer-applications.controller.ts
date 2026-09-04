@@ -54,6 +54,10 @@ export class ReviewerApplicationsController {
     @Param('id') id: string,
     @Body() dto: { status: string; result?: string; score?: number; scoreBreakdown?: any[] },
   ): Promise<any> {
-    return this.achievementsService.updateApplicationStatus(user, id, dto);
+    return this.achievementsService.updateApplicationStatus(
+      user,
+      id,
+      dto.status === 'APPROVED' && dto.result === undefined ? { ...dto, result: 'ADMITTED' } : dto,
+    );
   }
 }

@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import type { CreateProgramDto } from './dto/create-program.dto';
@@ -29,6 +29,60 @@ const majorHead: AuthUser = {
 };
 
 describe('ProgramsService createProgram', () => {
+  it('persists the class codes supplied by the user', async () => {
+    const repository = {
+      createProgram: jest.fn().mockResolvedValue({
+        program: {
+          _id: '01991f90-5f6b-7000-8000-000000000001',
+          code: 'KSTN_KTPM_K18',
+          entryCohortCode: 'K18',
+          entryYear: 2022,
+          name: 'KSTN Kỹ thuật phần mềm K18',
+          status: 'DRAFT',
+        },
+        version: {
+          _id: '01991f90-5f6b-7000-8000-000000000002',
+          scoringRuleSetVersionIds: ['rule-version-1'],
+          totalKstnYears: 3,
+          versionCode: '1.0',
+        },
+      }),
+      findActiveMajorInScope: jest.fn().mockResolvedValue({
+        code: 'KTPM',
+        facultyCode: 'FIT',
+        name: 'Kỹ thuật phần mềm',
+      }),
+      findPublishedScoringRuleSetVersionsByOwner: jest
+        .fn()
+        .mockResolvedValue([{ id: 'rule-version-1' }]),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+
+    await service.createProgram(
+      {
+        classes: [{ code: 'KTPM18NHOM1' }, { code: 'KTPM18NHOM2' }],
+        code: 'KSTN_KTPM_K18',
+        entryCohortCode: 'K18',
+        majorCode: 'KTPM',
+        name: 'KSTN Kỹ thuật phần mềm K18',
+        scoringRuleSetVersionIds: ['rule-version-1'],
+        studentsPerClass: 20,
+        totalKstnYears: 3,
+      } as unknown as CreateProgramDto,
+      majorHead,
+    );
+
+    expect(repository.createProgram).toHaveBeenCalledWith(
+      expect.objectContaining({
+        initialClasses: [
+          { code: 'KTPM18NHOM1', name: 'Lớp KTPM18NHOM1' },
+          { code: 'KTPM18NHOM2', name: 'Lớp KTPM18NHOM2' },
+        ],
+        studentsPerClass: 20,
+      }),
+    );
+  });
+
   it('persists a normalized Entry Cohort Code and its derived entry year', async () => {
     const repository = {
       createProgram: jest.fn().mockResolvedValue({
@@ -47,18 +101,22 @@ describe('ProgramsService createProgram', () => {
           versionCode: '1.0',
         },
       }),
-      findActiveMajorInScope: jest.fn().mockResolvedValue({ code: 'SE', facultyCode: 'FIT' }),
+      findActiveMajorInScope: jest
+        .fn()
+        .mockResolvedValue({ code: 'SE', facultyCode: 'FIT', name: 'Software Engineering' }),
       findPublishedScoringRuleSetVersionsByOwner: jest
         .fn()
         .mockResolvedValue([{ id: 'rule-version-1' }]),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository);
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
     const input = {
+      classes: [{ code: 'SE18A' }],
       code: 'SE_K18',
       entryCohortCode: 'k18',
       majorCode: 'SE',
       name: 'KSTN Software Engineering K18',
       scoringRuleSetVersionIds: ['rule-version-1'],
+      studentsPerClass: 20,
       totalKstnYears: 4,
     } as unknown as CreateProgramDto;
 
@@ -76,18 +134,22 @@ describe('ProgramsService createProgram', () => {
         code: 11000,
         keyPattern: { entryCohortCode: 1, majorCode: 1 },
       }),
-      findActiveMajorInScope: jest.fn().mockResolvedValue({ code: 'SE', facultyCode: 'FIT' }),
+      findActiveMajorInScope: jest
+        .fn()
+        .mockResolvedValue({ code: 'SE', facultyCode: 'FIT', name: 'Software Engineering' }),
       findPublishedScoringRuleSetVersionsByOwner: jest
         .fn()
         .mockResolvedValue([{ id: 'rule-version-1' }]),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository);
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
     const input = {
+      classes: [{ code: 'SE18A' }],
       code: 'SE_K18',
       entryCohortCode: 'K18',
       majorCode: 'SE',
       name: 'KSTN Software Engineering K18',
       scoringRuleSetVersionIds: ['rule-version-1'],
+      studentsPerClass: 20,
       totalKstnYears: 4,
     } as CreateProgramDto;
 
@@ -110,7 +172,7 @@ describe('ProgramsService coordinator scope', () => {
     const repository = {
       findPrograms: jest.fn().mockResolvedValue([]),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository);
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
 
     await service.listPrograms({
       ...majorHead,
@@ -120,5 +182,37 @@ describe('ProgramsService coordinator scope', () => {
     });
 
     expect(repository.findPrograms).toHaveBeenCalledWith({ _id: { $in: [programId] } });
+  });
+});
+
+describe('ProgramsService deletion', () => {
+  it('delegates a Program with closed cycles to the transactional deletion flow', async () => {
+    const programId = '01991f90-5f6b-7000-8000-000000000001';
+    const repository = {
+      deleteProgram: jest.fn().mockResolvedValue(['paper-file-1']),
+      findProgramById: jest.fn().mockResolvedValue({ _id: programId, majorCode: 'SE' }),
+    };
+    const achievementsService = { removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined) };
+    const Service = ProgramsService as unknown as new (...args: unknown[]) => ProgramsService;
+    const service = new Service(repository, achievementsService);
+
+    await expect(service.deleteProgram(programId, majorHead)).resolves.toEqual({
+      message: 'Đã xóa chương trình thành công.',
+    });
+    expect(repository.deleteProgram).toHaveBeenCalledWith(programId, majorHead, undefined);
+    expect(achievementsService.removeUnreferencedFiles).toHaveBeenCalledWith(['paper-file-1']);
+  });
+
+  it('requires a reason when a system administrator deletes a Program', async () => {
+    const repository = {
+      deleteProgram: jest.fn().mockResolvedValue([]),
+      findProgramById: jest.fn().mockResolvedValue({ _id: 'program-1', majorCode: 'SE' }),
+    };
+    const Service = ProgramsService as unknown as new (...args: unknown[]) => ProgramsService;
+    const service = new Service(repository, { removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined) });
+
+    await expect(
+      service.deleteProgram('program-1', { ...majorHead, majorCodes: [], roleCodes: ['SYSTEM_ADMINISTRATOR'] }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

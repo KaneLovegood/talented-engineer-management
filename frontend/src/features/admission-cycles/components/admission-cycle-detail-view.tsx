@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Edit,
+  FileCheck,
   FileText,
   GraduationCap,
   LoaderCircle,
@@ -67,10 +68,9 @@ export function AdmissionCycleDetailView() {
   const queryClient = useQueryClient();
   const cycleId = (params?.cycleId as string) || '';
 
-  const { canRead, canUpdate, canDelete, user } = useRbac();
+  const { canRead, canUpdate, user, isSystemAdmin } = useRbac();
   const hasReadPermission = canRead('PROGRAM');
   const hasUpdatePermission = canUpdate('PROGRAM');
-  const hasDeletePermission = canDelete('PROGRAM');
 
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));
   const applicationsQuery = useQuery(cycleApplicationsQueryOptions(cycleId, hasReadPermission));
@@ -79,6 +79,14 @@ export function AdmissionCycleDetailView() {
   const cycle = cycleQuery.data;
   const applications = applicationsQuery.data ?? [];
   const program = programsQuery.data?.find((p) => p.id === cycle?.programId);
+
+  const isMajorHead = user?.roleCodes?.includes('MAJOR_HEAD') ?? false;
+  const canDeleteCycle =
+    isSystemAdmin ||
+    (isMajorHead &&
+      (!program?.majorCode ||
+        !user?.majorCodes?.length ||
+        user.majorCodes.includes(program.majorCode)));
 
   const [isPaperDialogOpen, setIsPaperDialogOpen] = useState(false);
   const [confirmApp, setConfirmApp] = useState<CycleApplicationSummary | null>(null);
@@ -90,6 +98,7 @@ export function AdmissionCycleDetailView() {
   // Status confirmation modal state
   const [statusTarget, setStatusTarget] = useState<AdmissionCycleStatus | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deleteAdminReason, setDeleteAdminReason] = useState('');
 
   // Edit / Extension dialog state
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -112,11 +121,13 @@ export function AdmissionCycleDetailView() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: () => deleteAdmissionCycle(cycleId),
+    mutationFn: (reason?: string) => deleteAdmissionCycle(cycleId, reason),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
-      notification.success('Đã xóa đợt xét tuyển nháp.');
-      router.push('/dashboard/admission-cycles');
+      notification.success('Đã xóa đợt xét tuyển thành công.');
+      setIsDeleteModalOpen(false);
+      setDeleteAdminReason('');
+      router.push('/dashboard/cycles');
     },
     onError: (error) => {
       notification.error(admissionCycleErrorMessage(error));
@@ -270,9 +281,9 @@ export function AdmissionCycleDetailView() {
             </div>
 
             {/* Action Buttons based on Status */}
-            {hasUpdatePermission && (
+            {(hasUpdatePermission || canDeleteCycle) && (
               <div className="flex shrink-0 flex-wrap items-center gap-2">
-                {cycle.status === 'DRAFT' && (
+                {hasUpdatePermission && cycle.status === 'DRAFT' && (
                   <>
                     <Button
                       type="button"
@@ -296,20 +307,10 @@ export function AdmissionCycleDetailView() {
                     >
                       <XCircle className="mr-1.5 size-4" /> Hủy đợt
                     </Button>
-                    {hasDeletePermission && applications.length === 0 && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setIsDeleteModalOpen(true)}
-                        className="border-rose-200 text-rose-700 hover:bg-rose-50"
-                      >
-                        <Trash2 className="mr-1.5 size-4" /> Xóa đợt
-                      </Button>
-                    )}
                   </>
                 )}
 
-                {cycle.status === 'SCHEDULED' && (
+                {hasUpdatePermission && cycle.status === 'SCHEDULED' && (
                   <>
                     <Button
                       type="button"
@@ -329,7 +330,7 @@ export function AdmissionCycleDetailView() {
                   </>
                 )}
 
-                {cycle.status === 'OPEN' && (
+                {hasUpdatePermission && cycle.status === 'OPEN' && (
                   <>
                     <Button type="button" variant="outline" onClick={openEditDialog}>
                       <Edit className="mr-1.5 size-4" /> Gia hạn / Chỉnh sửa
@@ -352,9 +353,53 @@ export function AdmissionCycleDetailView() {
                   </>
                 )}
 
-                {cycle.status === 'CLOSED' && canReopen && (
+                {hasUpdatePermission && cycle.status === 'CLOSED' && canReopen && (
                   <Button type="button" variant="outline" onClick={() => setStatusTarget('OPEN')}>
                     <RotateCcw className="mr-1.5 size-4" /> Mở lại nhận hồ sơ
+                  </Button>
+                )}
+
+                {hasUpdatePermission && cycle.status === 'CLOSED' && (
+                  <Button
+                    type="button"
+                    onClick={() => setStatusTarget('UNDER_REVIEW')}
+                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                  >
+                    <FileCheck className="mr-1.5 size-4" /> Bắt đầu xét duyệt
+                  </Button>
+                )}
+
+                {hasUpdatePermission && cycle.status === 'UNDER_REVIEW' && (
+                  <Button
+                    type="button"
+                    onClick={() => setStatusTarget('RESULT_READY')}
+                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                  >
+                    <CheckCircle2 className="mr-1.5 size-4" /> Chốt kết quả
+                  </Button>
+                )}
+
+                {hasUpdatePermission && cycle.status === 'RESULT_READY' && (
+                  <Button
+                    type="button"
+                    onClick={() => setStatusTarget('PUBLISHED')}
+                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                  >
+                    <CheckCircle2 className="mr-1.5 size-4" /> Công bố kết quả
+                  </Button>
+                )}
+
+                {canDeleteCycle && ['DRAFT', 'CLOSED', 'CANCELLED'].includes(cycle.status) && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setDeleteAdminReason('');
+                      setIsDeleteModalOpen(true);
+                    }}
+                    className="border-rose-200 text-rose-700 hover:bg-rose-50"
+                  >
+                    <Trash2 className="mr-1.5 size-4" /> Xóa đợt
                   </Button>
                 )}
               </div>
@@ -656,18 +701,30 @@ export function AdmissionCycleDetailView() {
               ? 'Mở nhận hồ sơ xét tuyển?'
               : statusTarget === 'CLOSED'
                 ? 'Đóng nhận hồ sơ xét tuyển?'
-                : statusTarget === 'SCHEDULED'
-                  ? 'Lên lịch mở đợt xét tuyển?'
-                  : 'Hủy đợt xét tuyển này?'
+                : statusTarget === 'UNDER_REVIEW'
+                  ? 'Bắt đầu xét duyệt hồ sơ?'
+                  : statusTarget === 'RESULT_READY'
+                    ? 'Chốt kết quả xét tuyển?'
+                    : statusTarget === 'PUBLISHED'
+                      ? 'Công bố kết quả xét tuyển?'
+                      : statusTarget === 'SCHEDULED'
+                        ? 'Lên lịch mở đợt xét tuyển?'
+                        : 'Hủy đợt xét tuyển này?'
           }
           description={
             statusTarget === 'OPEN'
               ? 'Khi mở đợt, sinh viên đủ điều kiện sẽ có thể đăng ký và nộp hồ sơ xét tuyển.'
               : statusTarget === 'CLOSED'
                 ? 'Khi đóng đợt, sinh viên sẽ không thể nộp thêm hồ sơ hoặc chỉnh sửa hồ sơ nữa.'
-                : statusTarget === 'CANCELLED'
-                  ? 'Đợt xét tuyển sẽ bị hủy bỏ và không thể mở lại.'
-                  : 'Đợt xét tuyển sẽ chuyển sang trạng thái đã lên lịch.'
+                : statusTarget === 'UNDER_REVIEW'
+                  ? 'Hồ sơ đã duyệt có thể được chốt kết quả trúng tuyển.'
+                  : statusTarget === 'RESULT_READY'
+                    ? 'Sau khi chốt, bạn có thể công bố kết quả chính thức.'
+                    : statusTarget === 'PUBLISHED'
+                      ? 'Sinh viên trúng tuyển sẽ được ghi nhận vào lớp KSTN còn chỗ.'
+                      : statusTarget === 'CANCELLED'
+                        ? 'Đợt xét tuyển sẽ bị hủy bỏ và không thể mở lại.'
+                        : 'Đợt xét tuyển sẽ chuyển sang trạng thái đã lên lịch.'
           }
           confirmText="Xác nhận thay đổi"
         />
@@ -675,14 +732,57 @@ export function AdmissionCycleDetailView() {
         {/* Delete cycle confirmation modal */}
         <ConfirmationModal
           isOpen={isDeleteModalOpen}
-          onClose={() => setIsDeleteModalOpen(false)}
-          onConfirm={() => deleteMutation.mutate()}
+          onClose={() => {
+            setIsDeleteModalOpen(false);
+            setDeleteAdminReason('');
+          }}
+          onConfirm={() => {
+            if (isSystemAdmin && !deleteAdminReason.trim()) {
+              notification.error('Vui lòng nhập lý do xóa.');
+              return;
+            }
+            deleteMutation.mutate(isSystemAdmin ? deleteAdminReason.trim() : undefined);
+          }}
           isLoading={deleteMutation.isPending}
           variant="danger"
-          title="Xóa đợt xét tuyển nháp?"
-          description="Thao tác này sẽ xóa vĩnh viễn đợt xét tuyển nháp này khỏi hệ thống. Chỉ có thể xóa khi chưa có hồ sơ nào."
+          title="Xóa đợt xét tuyển?"
+          description={`Bạn có chắc chắn muốn xóa đợt xét tuyển "${cycle.name}"? Thao tác này không thể hoàn tác.`}
           confirmText="Xác nhận xóa"
-        />
+        >
+          <div className="space-y-3 pt-2">
+            <div className="rounded-xl border border-amber-200/80 bg-amber-50/80 p-3.5 text-xs text-amber-900">
+              <p className="font-semibold">
+                {applications.length > 0
+                  ? `Đợt xét tuyển này hiện có ${applications.length} hồ sơ sẽ bị xóa cùng với đợt.`
+                  : 'Đợt xét tuyển này hiện chưa có hồ sơ nào.'}
+              </p>
+              <p className="mt-1 leading-relaxed text-amber-800">
+                Thành tích gốc và minh chứng của sinh viên vẫn được bảo lưu an toàn trong hệ thống,
+                nhưng sinh viên sẽ phải nộp lại hồ sơ mới nếu tham gia xét tuyển đợt khác.
+              </p>
+            </div>
+
+            {isSystemAdmin && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="delete-cycle-admin-reason"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Lý do xóa (bắt buộc đối với Quản trị hệ thống){' '}
+                  <span className="text-rose-600">*</span>
+                </label>
+                <textarea
+                  id="delete-cycle-admin-reason"
+                  rows={3}
+                  value={deleteAdminReason}
+                  onChange={(e) => setDeleteAdminReason(e.target.value)}
+                  placeholder="Nhập lý do xóa đợt xét tuyển..."
+                  className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+                />
+              </div>
+            )}
+          </div>
+        </ConfirmationModal>
 
         {/* Edit / Extension Modal */}
         {isEditDialogOpen && (

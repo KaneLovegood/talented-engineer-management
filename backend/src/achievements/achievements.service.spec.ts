@@ -4,11 +4,22 @@ import type { AuthUser } from '../auth/auth.types';
 import { AchievementsService } from './achievements.service';
 
 jest.mock('uuid', () => ({ v7: () => 'test-uuid-v7' }));
+jest.mock('@nestjs/mongoose', () => ({
+  InjectConnection: () => () => undefined,
+  InjectModel: () => () => undefined,
+  Prop: () => () => undefined,
+  Schema: () => (target: unknown) => target,
+  SchemaFactory: {
+    createForClass: () => ({ index: jest.fn() }),
+  },
+}));
 
 describe('AchievementsService Logic', () => {
   let service: AchievementsService;
   let authUserModel: any;
+  let achievementFileModel: any;
   let evaluationCycleModel: any;
+  let fileModel: any;
   let applicationModel: any;
   let programModel: any;
 
@@ -20,9 +31,16 @@ describe('AchievementsService Logic', () => {
       findById: jest.fn(),
     };
     applicationModel = {
+      countDocuments: jest.fn(),
       findOne: jest.fn(),
     };
+    achievementFileModel = {
+      countDocuments: jest.fn(),
+    };
     programModel = {
+      findById: jest.fn(),
+    };
+    fileModel = {
       findById: jest.fn(),
     };
 
@@ -37,8 +55,8 @@ describe('AchievementsService Logic', () => {
       connection as never,
       {} as never,
       {} as never,
-      {} as never,
-      {} as never,
+      fileModel as never,
+      achievementFileModel as never,
       {} as never,
       applicationModel as never,
       {} as never,
@@ -100,6 +118,16 @@ describe('AchievementsService Logic', () => {
       await expect(service.loadCycleForStudent(user, 'cycle-1')).rejects.toThrow(
         ForbiddenException,
       );
+    });
+  });
+
+  describe('removeUnreferencedFiles', () => {
+    it('keeps a paper file still linked by an application', async () => {
+      achievementFileModel.countDocuments.mockResolvedValue(0);
+      applicationModel.countDocuments.mockResolvedValue(1);
+      await service.removeUnreferencedFiles(['file-1']);
+
+      expect(fileModel.findById).not.toHaveBeenCalled();
     });
   });
 });

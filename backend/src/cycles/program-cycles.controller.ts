@@ -75,12 +75,13 @@ export class ProgramCyclesController {
   }
 
   @Delete(':id')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   remove(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Body('adminReason') adminReason?: string,
   ) {
-    return this.cyclesService.deleteCycle(user, id);
+    return this.cyclesService.deleteCycle(user, id, adminReason);
   }
 
   @Get(':id/applications')

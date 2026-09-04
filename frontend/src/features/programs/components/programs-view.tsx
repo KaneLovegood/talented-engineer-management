@@ -16,9 +16,9 @@ import {
   Search,
   Trash2,
   UserCheck,
-  X,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useMemo, useState } from 'react';
 
@@ -33,6 +33,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { deleteProgram, updateProgramStatus } from '@/features/programs/api/programs.api';
 import {
@@ -42,7 +43,6 @@ import {
 } from '@/features/programs/hooks/programs.queries';
 import type { ProgramStatus, ProgramSummary } from '@/features/programs/types/programs.types';
 import { coordinatorsQueryOptions } from '@/features/users/hooks/users.queries';
-import type { CoordinatorDelegation } from '@/features/users/types/users.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
@@ -86,164 +86,8 @@ function getProgramStatusTheme(status: ProgramStatus) {
   };
 }
 
-interface ProgramDetailModalProps {
-  coordinators: CoordinatorDelegation[];
-  isOpen: boolean;
-  onClose: () => void;
-  program: ProgramSummary | null;
-}
-
-function ProgramDetailModal({ program, coordinators, isOpen, onClose }: ProgramDetailModalProps) {
-  if (!isOpen || !program) {
-    return null;
-  }
-
-  const assignedCoordinators = coordinators.filter((c) => c.programIds?.includes(program.id));
-  const theme = getProgramStatusTheme(program.status);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6">
-      <div
-        className="fixed inset-0 bg-black/45 backdrop-blur-xs transition-opacity"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-[#c4c6d2] bg-white shadow-[0_12px_40px_rgba(0,0,0,0.18)]"
-      >
-        <div className="flex items-center justify-between border-b border-[#e0e3e6] px-5 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#d9e2ff] text-[#002b6b]">
-              <GraduationCap className="size-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-[#191c1e] sm:text-lg">
-                Chi tiết chương trình
-              </h2>
-              <p className="text-xs text-[#747782]">Mã: {program.code}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng"
-            className="inline-flex size-8 items-center justify-center rounded-lg text-[#747782] hover:bg-[#f2f4f7] hover:text-[#191c1e]"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
-          {/* Main program info */}
-          <div className="rounded-xl border border-[#e0e3e6] bg-[#f8fafd] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-bold text-[#002b6b]">{program.name}</h3>
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${theme.badgeClass}`}
-              >
-                <span className={`size-1.5 rounded-full ${theme.dotColor}`} aria-hidden="true" />
-                {theme.label}
-              </span>
-            </div>
-
-            <div className="mt-3 flex flex-wrap gap-2 text-xs">
-              <span className="rounded-md border border-[#c4c6d2]/70 bg-white px-2.5 py-1 font-mono font-semibold text-[#002b6b]">
-                Mã: {program.code}
-              </span>
-              <span className="rounded-md border border-[#c4c6d2]/70 bg-white px-2.5 py-1 font-semibold text-[#434651]">
-                Khóa {program.entryCohortCode}
-              </span>
-              <span className="rounded-md border border-[#c4c6d2]/70 bg-white px-2.5 py-1 font-semibold text-[#434651]">
-                {program.scoringRuleSetCount} bộ tiêu chí
-              </span>
-            </div>
-          </div>
-
-          {/* Details Grid */}
-          <div className="grid gap-3.5 text-xs sm:grid-cols-2">
-            <div className="rounded-xl border border-[#e0e3e6] bg-white p-3.5">
-              <div className="flex items-center gap-2 text-[#747782]">
-                <Building2 className="size-4 text-[#395ca5]" />
-                <span className="font-medium">Khoa / Viện quản lý</span>
-              </div>
-              <p className="mt-1 text-sm font-semibold text-[#191c1e]">{program.facultyName}</p>
-              <p className="mt-0.5 text-[11px] text-[#747782]">Mã khoa: {program.facultyCode}</p>
-            </div>
-
-            <div className="rounded-xl border border-[#e0e3e6] bg-white p-3.5">
-              <div className="flex items-center gap-2 text-[#747782]">
-                <GraduationCap className="size-4 text-[#395ca5]" />
-                <span className="font-medium">Ngành đào tạo</span>
-              </div>
-              <p className="mt-1 text-sm font-semibold text-[#191c1e]">{program.majorName}</p>
-              <p className="mt-0.5 text-[11px] text-[#747782]">Mã ngành: {program.majorCode}</p>
-            </div>
-          </div>
-
-          {/* Coordinators */}
-          <div className="rounded-xl border border-[#e0e3e6] bg-white p-4">
-            <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-2.5">
-              <div className="flex items-center gap-2">
-                <UserCheck className="size-4 text-[#002b6b]" />
-                <h4 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase">
-                  Cán bộ phụ trách ({assignedCoordinators.length})
-                </h4>
-              </div>
-            </div>
-            {assignedCoordinators.length > 0 ? (
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {assignedCoordinators.map((c) => (
-                  <div
-                    key={c.id}
-                    className="flex items-center gap-2.5 rounded-lg border border-[#e0e3e6] bg-[#f8fafd] p-2.5 text-xs"
-                  >
-                    <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#002b6b] text-xs font-bold text-white">
-                      {c.name.charAt(0)}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-[#191c1e]">{c.name}</p>
-                      <p className="truncate text-[11px] text-[#747782]">{c.email}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-3 text-xs text-[#747782] italic">
-                Chưa có cán bộ nào được phân công phụ trách chương trình này.
-              </p>
-            )}
-          </div>
-
-          {/* Description */}
-          {program.description ? (
-            <div className="rounded-xl border border-[#e0e3e6] bg-white p-4">
-              <h4 className="border-b border-[#e0e3e6] pb-2 text-xs font-bold tracking-wider text-[#434651] uppercase">
-                Mô tả chương trình
-              </h4>
-              <p className="mt-2.5 text-xs leading-relaxed whitespace-pre-line text-[#434651]">
-                {program.description}
-              </p>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="flex justify-end border-t border-[#e0e3e6] px-5 py-3.5">
-          <Button
-            type="button"
-            onClick={onClose}
-            className="h-9 bg-[#002b6b] px-4 text-xs text-white hover:bg-[#1a428a]"
-          >
-            Đóng
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function ProgramsView() {
+  const router = useRouter();
   const { user, isSystemAdmin, canCreate, canRead } = useRbac();
   const queryClient = useQueryClient();
   const isSystemAdministrator = isSystemAdmin;
@@ -252,7 +96,7 @@ export function ProgramsView() {
   const hasReadPermission = canRead('PROGRAM');
 
   const [programToDelete, setProgramToDelete] = useState<ProgramSummary | null>(null);
-  const [selectedProgramDetail, setSelectedProgramDetail] = useState<ProgramSummary | null>(null);
+  const [deleteAdminReason, setDeleteAdminReason] = useState('');
 
   const [{ faculty, q: query, status }, setFilters] = useQueryStates({
     faculty: parseAsString.withDefault('ALL'),
@@ -286,11 +130,14 @@ export function ProgramsView() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => deleteProgram(id),
+    mutationFn: ({ id, adminReason }: { id: string; adminReason?: string }) =>
+      deleteProgram(id, adminReason),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
       notification.success('Đã xóa chương trình thành công.');
       setProgramToDelete(null);
+      setDeleteAdminReason('');
     },
     onError: (err) => {
       notification.error(getApiErrorMessage(err));
@@ -514,7 +361,7 @@ export function ProgramsView() {
               return (
                 <article
                   key={program.id}
-                  onClick={() => setSelectedProgramDetail(program)}
+                  onClick={() => router.push(`/dashboard/programs/${program.id}`)}
                   className={`group relative flex cursor-pointer flex-col gap-4 rounded-2xl border p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${theme.cardClass}`}
                 >
                   <div className="flex min-w-0 flex-1 items-start gap-4">
@@ -599,16 +446,14 @@ export function ProgramsView() {
                     onClick={(e) => e.stopPropagation()}
                     className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pt-0 lg:pl-6"
                   >
-                    <Button
-                      type="button"
-                      variant="outline"
+                    <Link
+                      href={`/dashboard/programs/${program.id}`}
                       aria-label={`Xem chi tiết chương trình ${program.name}`}
                       title="Xem chi tiết chương trình"
-                      onClick={() => setSelectedProgramDetail(program)}
                       className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200/80 bg-slate-50/80 text-slate-700 transition hover:border-[#002b6b]/40 hover:bg-[#e9efff]/50 hover:text-[#002b6b]"
                     >
                       <Eye aria-hidden="true" className="size-4" />
-                    </Button>
+                    </Link>
 
                     {hasManagePermission ? (
                       <DropdownMenu>
@@ -662,7 +507,10 @@ export function ProgramsView() {
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 destructive
-                                onClick={() => setProgramToDelete(program)}
+                                onClick={() => {
+                                  setDeleteAdminReason('');
+                                  setProgramToDelete(program);
+                                }}
                               >
                                 <Trash2 className="mr-2 size-4" />
                                 Xóa chương trình
@@ -712,35 +560,71 @@ export function ProgramsView() {
         ) : null}
       </div>
 
-      {/* Program Detail Modal */}
-      <ProgramDetailModal
-        isOpen={Boolean(selectedProgramDetail)}
-        onClose={() => setSelectedProgramDetail(null)}
-        program={selectedProgramDetail}
-        coordinators={coordinatorsQuery.data ?? []}
-      />
-
       {/* Confirmation Modal for Program Deletion */}
       <ConfirmationModal
         isOpen={Boolean(programToDelete)}
-        onClose={() => setProgramToDelete(null)}
+        onClose={() => {
+          setProgramToDelete(null);
+          setDeleteAdminReason('');
+        }}
         onConfirm={async () => {
-          if (programToDelete) {
-            await deleteMutation.mutateAsync(programToDelete.id);
+          if (!programToDelete) {
+            return;
           }
+          if (isSystemAdministrator && !deleteAdminReason.trim()) {
+            notification.error('Vui lòng nhập lý do xóa.');
+            return;
+          }
+          await deleteMutation.mutateAsync({
+            id: programToDelete.id,
+            adminReason: isSystemAdministrator ? deleteAdminReason.trim() : undefined,
+          });
         }}
         variant="destructive"
         title="Xóa chương trình học"
         description={
           programToDelete
-            ? `Bạn có chắc chắn muốn xóa chương trình "${programToDelete.name}" (${programToDelete.code})? Hành động này sẽ xóa toàn bộ phiên bản chương trình liên quan và không thể hoàn tác.`
+            ? `Bạn có chắc chắn muốn xóa chương trình "${programToDelete.name}" (${programToDelete.code})? Hành động này không thể hoàn tác.`
             : ''
         }
-        note="Lưu ý: Chỉ có thể xóa chương trình khi chưa có bất kỳ hồ sơ ứng tuyển nào của sinh viên."
         confirmText="Xác nhận xóa"
         cancelText="Hủy"
         isLoading={deleteMutation.isPending}
-      />
+      >
+        <div className="space-y-3 pt-2">
+          <div className="rounded-xl border border-amber-200/80 bg-amber-50/80 p-3.5 text-xs text-amber-900">
+            <p className="font-semibold">
+              Hệ thống sẽ tự động xóa tất cả các đợt xét tuyển và hồ sơ chưa công bố kết quả thuộc
+              chương trình này.
+            </p>
+            <p className="mt-1 leading-relaxed text-amber-800">
+              Dữ liệu thành tích gốc và minh chứng của sinh viên vẫn được bảo lưu an toàn. Chỉ có
+              thể xóa chương trình khi không còn đợt xét tuyển nào đang mở hoặc đã công bố kết quả,
+              và chưa có sinh viên nào trúng tuyển/nhập học.
+            </p>
+          </div>
+
+          {isSystemAdministrator && (
+            <div className="space-y-1.5">
+              <label
+                htmlFor="delete-program-admin-reason"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Lý do xóa (bắt buộc đối với Quản trị hệ thống){' '}
+                <span className="text-rose-600">*</span>
+              </label>
+              <textarea
+                id="delete-program-admin-reason"
+                rows={3}
+                value={deleteAdminReason}
+                onChange={(e) => setDeleteAdminReason(e.target.value)}
+                placeholder="Nhập lý do xóa chương trình học..."
+                className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+              />
+            </div>
+          )}
+        </div>
+      </ConfirmationModal>
     </main>
   );
 }

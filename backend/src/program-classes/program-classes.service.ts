@@ -1,0 +1,460 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+import type { AuthUser } from '../auth/auth.types';
+import { ProgramClassesRepository } from './program-classes.repository';
+
+interface ProgramRecord {
+  _id: string;
+  facultyCode: string;
+  majorCode: string;
+}
+
+export interface ProgramClassRecord {
+  _id: string;
+  code?: string;
+  name?: string;
+  programId: string;
+}
+
+export interface EnrollmentRecord {
+  _id: string;
+  classId: string | null;
+  programId: string;
+  status: string;
+  studentId?: string;
+}
+
+interface StudentRecord {
+  _id: string;
+  institutionalCode: string;
+  institutionalEmail: string;
+  name: string;
+}
+
+interface ProfileRecord {
+  dateOfBirth?: Date;
+  phone?: string;
+  publishedFields?: string[];
+}
+
+interface ProgramClassesRepositoryPort {
+  countEnrollmentsInClass(classId: string): Promise<number>;
+  createAudit(input: {
+    action: string;
+    actorRole: string;
+    actorUserId: string;
+    afterState?: unknown | null;
+    beforeState?: unknown | null;
+    entityId: string;
+    entityType: string;
+    reason?: string | null;
+  }): Promise<unknown>;
+  createClass(programId: string, code: string, name: string): Promise<ProgramClassRecord>;
+  deleteClass(classId: string): Promise<ProgramClassRecord | null>;
+  findActiveEnrollmentForStudent(
+    programId: string,
+    studentId: string,
+  ): Promise<EnrollmentRecord | null>;
+  findClass(classId: string): Promise<ProgramClassRecord | undefined>;
+  findEnrollment(enrollmentId: string): Promise<EnrollmentRecord | undefined>;
+  findProfile(studentId: string): Promise<ProfileRecord | null>;
+  findProgram(programId: string): Promise<ProgramRecord | undefined>;
+  findStudent(studentId: string): Promise<StudentRecord | null>;
+  listClassEnrollments(
+    classId: string,
+    page: number,
+    limit: number,
+    search?: string,
+  ): Promise<{
+    items: Array<{
+      enrollment: EnrollmentRecord;
+      profile: ProfileRecord | null;
+      user: StudentRecord;
+    }>;
+    total: number;
+  }>;
+  listClasses(programId: string): Promise<Array<ProgramClassRecord & { memberCount: number }>>;
+  moveEnrollment(
+    enrollmentId: string,
+    expectedClassId: string | null,
+    classId: string | null,
+  ): Promise<EnrollmentRecord | null>;
+  updateClass(
+    classId: string,
+    input: { code?: string; name?: string },
+  ): Promise<ProgramClassRecord | null>;
+  updateStudent(
+    studentId: string,
+    input: { dateOfBirth?: Date; name?: string; phone?: string; publishedFields?: string[] },
+  ): Promise<unknown>;
+}
+
+@Injectable()
+export class ProgramClassesService {
+  constructor(
+    @Inject(ProgramClassesRepository)
+    private readonly repository: ProgramClassesRepositoryPort,
+  ) {}
+
+  async listClasses(user: AuthUser, programId: string) {
+    const program = await this.getProgram(programId);
+    if (user.roleCodes.includes('STUDENT')) {
+      const enrollment = await this.repository.findActiveEnrollmentForStudent(programId, user.id);
+      if (!enrollment?.classId) {
+        return [];
+      }
+      const classes = await this.repository.listClasses(programId);
+      return classes.filter((item) => item._id === enrollment.classId);
+    }
+    this.assertCanRead(user, program);
+    return this.repository.listClasses(programId);
+  }
+
+  async createClass(
+    user: AuthUser,
+    programId: string,
+    input: { adminReason?: string; code: string; name: string },
+  ) {
+    const program = await this.getProgram(programId);
+    this.assertCanManage(user, program);
+    this.assertAdminReason(user, input.adminReason);
+    const created = await this.repository.createClass(
+      programId,
+      input.code.trim().toUpperCase(),
+      input.name.trim(),
+    );
+    await this.audit(
+      user,
+      'CREATE_PROGRAM_CLASS',
+      'ProgramClass',
+      created._id,
+      null,
+      created,
+      input.adminReason,
+    );
+    return created;
+  }
+
+  async updateClass(
+    user: AuthUser,
+    programId: string,
+    classId: string,
+    input: { adminReason?: string; code?: string; name?: string },
+  ) {
+    const program = await this.getProgram(programId);
+    this.assertCanManage(user, program);
+    this.assertAdminReason(user, input.adminReason);
+    const programClass = await this.getClass(programId, classId);
+    const updated = await this.repository.updateClass(classId, {
+      code: input.code?.trim().toUpperCase(),
+      name: input.name?.trim(),
+    });
+    if (!updated) {
+      throw new NotFoundException('Không tìm thấy lớp.');
+    }
+    await this.audit(
+      user,
+      'UPDATE_PROGRAM_CLASS',
+      'ProgramClass',
+      classId,
+      programClass,
+      updated,
+      input.adminReason,
+    );
+    return updated;
+  }
+
+  async deleteClass(user: AuthUser, programId: string, classId: string, adminReason?: string) {
+    const program = await this.getProgram(programId);
+    this.assertCanManage(user, program);
+    this.assertAdminReason(user, adminReason);
+    const programClass = await this.getClass(programId, classId);
+    if (await this.repository.countEnrollmentsInClass(classId)) {
+      throw new ConflictException('Chỉ có thể xóa lớp khi không còn sinh viên đang hoạt động.');
+    }
+    await this.repository.deleteClass(classId);
+    await this.audit(
+      user,
+      'DELETE_PROGRAM_CLASS',
+      'ProgramClass',
+      classId,
+      programClass,
+      null,
+      adminReason,
+    );
+    return { id: classId };
+  }
+
+  async listClassStudents(
+    user: AuthUser,
+    programId: string,
+    classId: string,
+    query: { limit?: number; page?: number; q?: string },
+  ) {
+    const program = await this.getProgram(programId);
+    const programClass = await this.getClass(programId, classId);
+    await this.assertCanReadClass(user, program, programClass);
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const result = await this.repository.listClassEnrollments(
+      classId,
+      page,
+      limit,
+      query.q?.trim(),
+    );
+    const totalPages = Math.ceil(result.total / limit);
+    return {
+      items: result.items.map((item) => this.presentStudent(user, item)),
+      pagination: {
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+        limit,
+        page,
+        total: result.total,
+        totalPages,
+      },
+    };
+  }
+
+  async moveEnrollment(
+    user: AuthUser,
+    programId: string,
+    enrollmentId: string,
+    input: { adminReason?: string; classId: string | null; expectedClassId: string | null },
+  ) {
+    const program = await this.getProgram(programId);
+    this.assertCanManage(user, program);
+    this.assertAdminReason(user, input.adminReason);
+
+    const enrollment = await this.repository.findEnrollment(enrollmentId);
+    if (!enrollment || enrollment.programId !== programId || enrollment.status !== 'ACTIVE') {
+      throw new NotFoundException('Không tìm thấy sinh viên trúng tuyển đang hoạt động.');
+    }
+    if (input.classId) {
+      await this.getClass(programId, input.classId);
+    }
+
+    const updated = await this.repository.moveEnrollment(
+      enrollmentId,
+      input.expectedClassId,
+      input.classId,
+    );
+    if (!updated) {
+      throw new ConflictException('Lớp của sinh viên đã thay đổi, vui lòng tải lại.');
+    }
+    await this.audit(
+      user,
+      'MOVE_PROGRAM_ENROLLMENT_CLASS',
+      'ProgramEnrollment',
+      enrollmentId,
+      enrollment,
+      updated,
+      input.adminReason,
+    );
+    return updated;
+  }
+
+  async updateClassStudent(
+    user: AuthUser,
+    programId: string,
+    classId: string,
+    studentId: string,
+    input: { adminReason?: string; dateOfBirth?: string; name?: string; phone?: string },
+  ) {
+    const program = await this.getProgram(programId);
+    this.assertCanManage(user, program);
+    this.assertAdminReason(user, input.adminReason);
+    await this.assertStudentInClass(programId, classId, studentId);
+    const before = await this.repository.findProfile(studentId);
+    await this.repository.updateStudent(studentId, {
+      dateOfBirth: input.dateOfBirth ? new Date(input.dateOfBirth) : undefined,
+      name: input.name?.trim(),
+      phone: input.phone?.trim(),
+    });
+    const after = await this.repository.findProfile(studentId);
+    await this.audit(
+      user,
+      'UPDATE_CLASS_STUDENT',
+      'StudentProfile',
+      studentId,
+      before,
+      after,
+      input.adminReason,
+    );
+    return this.getClassStudent(user, programId, classId, studentId);
+  }
+
+  async getClassStudent(user: AuthUser, programId: string, classId: string, studentId: string) {
+    const program = await this.getProgram(programId);
+    const programClass = await this.getClass(programId, classId);
+    await this.assertCanReadClass(user, program, programClass);
+    const enrollment = await this.assertStudentInClass(programId, classId, studentId);
+    const [student, profile] = await Promise.all([
+      this.repository.findStudent(studentId),
+      this.repository.findProfile(studentId),
+    ]);
+    if (!student) {
+      throw new NotFoundException('Không tìm thấy sinh viên.');
+    }
+    return this.presentStudent(user, { enrollment, profile, user: student });
+  }
+
+  async getMyProfile(user: AuthUser) {
+    this.assertStudent(user);
+    const [student, profile] = await Promise.all([
+      this.repository.findStudent(user.id),
+      this.repository.findProfile(user.id),
+    ]);
+    if (!student) {
+      throw new NotFoundException('Không tìm thấy sinh viên.');
+    }
+    return this.presentStudent(user, {
+      enrollment: { _id: '', classId: null, programId: '', status: 'ACTIVE', studentId: user.id },
+      profile,
+      user: student,
+    });
+  }
+
+  async updateMyProfile(
+    user: AuthUser,
+    input: { dateOfBirth?: string; phone?: string; publishedFields?: string[] },
+  ) {
+    this.assertStudent(user);
+    await this.repository.updateStudent(user.id, {
+      dateOfBirth: input.dateOfBirth ? new Date(input.dateOfBirth) : undefined,
+      phone: input.phone?.trim(),
+      publishedFields: input.publishedFields,
+    });
+    return this.getMyProfile(user);
+  }
+
+  private async assertStudentInClass(programId: string, classId: string, studentId: string) {
+    const enrollment = await this.repository.findActiveEnrollmentForStudent(programId, studentId);
+    if (!enrollment || enrollment.classId !== classId) {
+      throw new NotFoundException('Sinh viên không thuộc lớp này.');
+    }
+    return enrollment;
+  }
+
+  private async assertCanReadClass(
+    user: AuthUser,
+    program: ProgramRecord,
+    programClass: ProgramClassRecord,
+  ) {
+    if (user.roleCodes.includes('STUDENT')) {
+      const enrollment = await this.repository.findActiveEnrollmentForStudent(program._id, user.id);
+      if (enrollment?.classId !== programClass._id) {
+        throw new ForbiddenException('Bạn chỉ có thể xem lớp của mình.');
+      }
+      return;
+    }
+    this.assertCanRead(user, program);
+  }
+
+  private assertCanRead(user: AuthUser, program: ProgramRecord) {
+    const allowed =
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
+      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+      ((user.roleCodes.includes('FACULTY_ADMINISTRATOR') ||
+        user.roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE')) &&
+        user.facultyCodes.includes(program.facultyCode)) ||
+      (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode)) ||
+      (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
+        user.programIds.includes(program._id));
+    if (!allowed) {
+      throw new ForbiddenException('Bạn không có quyền xem lớp của chương trình này.');
+    }
+  }
+
+  private assertCanManage(user: AuthUser, program: ProgramRecord) {
+    const allowed =
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode)) ||
+      (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
+        user.programIds.includes(program._id));
+    if (!allowed) {
+      throw new ForbiddenException('Bạn không có quyền quản lý lớp của chương trình này.');
+    }
+  }
+
+  private assertStudent(user: AuthUser) {
+    if (!user.roleCodes.includes('STUDENT')) {
+      throw new ForbiddenException('Chỉ sinh viên có thể quản lý thông tin cá nhân.');
+    }
+  }
+
+  private assertAdminReason(user: AuthUser, reason?: string) {
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR') && !reason?.trim()) {
+      throw new ForbiddenException('Quản trị viên hệ thống phải nhập lý do thực hiện.');
+    }
+  }
+
+  private async getProgram(programId: string) {
+    const program = await this.repository.findProgram(programId);
+    if (!program) {
+      throw new NotFoundException('Không tìm thấy chương trình.');
+    }
+    return program;
+  }
+
+  private async getClass(programId: string, classId: string) {
+    const programClass = await this.repository.findClass(classId);
+    if (!programClass || programClass.programId !== programId) {
+      throw new NotFoundException('Không tìm thấy lớp thuộc chương trình.');
+    }
+    return programClass;
+  }
+
+  private presentStudent(
+    viewer: AuthUser,
+    item: { enrollment: EnrollmentRecord; profile: ProfileRecord | null; user: StudentRecord },
+  ) {
+    const profile = item.profile;
+    const self = viewer.id === item.user._id;
+    const staff = !viewer.roleCodes.includes('STUDENT');
+    const published = new Set(profile?.publishedFields ?? []);
+    return {
+      classId: item.enrollment.classId,
+      avatarUrl: null,
+      enrollmentId: item.enrollment._id,
+      id: item.user._id,
+      name: item.user.name,
+      studentCode: item.user.institutionalCode,
+      ...(staff || self || published.has('institutionalEmail')
+        ? { institutionalEmail: item.user.institutionalEmail }
+        : {}),
+      ...(staff || self || published.has('phone') ? { phone: profile?.phone ?? null } : {}),
+      ...(staff || self || published.has('dateOfBirth')
+        ? { dateOfBirth: profile?.dateOfBirth?.toISOString().slice(0, 10) ?? null }
+        : {}),
+    };
+  }
+
+  private async audit(
+    user: AuthUser,
+    action: string,
+    entityType: string,
+    entityId: string,
+    beforeState: unknown | null,
+    afterState: unknown | null,
+    reason?: string,
+  ) {
+    await this.repository.createAudit({
+      action,
+      actorRole: user.roleCodes[0] ?? 'SYSTEM_ADMINISTRATOR',
+      actorUserId: user.id,
+      afterState,
+      beforeState,
+      entityId,
+      entityType,
+      reason: reason?.trim() || null,
+    });
+  }
+}

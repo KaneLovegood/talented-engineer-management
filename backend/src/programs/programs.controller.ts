@@ -44,7 +44,11 @@ export class ProgramsController {
 
   @Delete(':id')
   @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
-  deleteProgram(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.programsService.deleteProgram(id, user);
+  deleteProgram(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @Body('adminReason') adminReason?: string,
+  ) {
+    return this.programsService.deleteProgram(id, user, adminReason);
   }
 }

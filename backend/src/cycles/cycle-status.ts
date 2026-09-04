@@ -13,8 +13,8 @@ const TRANSITIONS: Readonly<Record<CycleStatus, readonly CycleStatus[]>> = {
   SCHEDULED: ['OPEN', 'CANCELLED'],
   OPEN: ['CLOSED', 'CANCELLED'],
   CLOSED: ['OPEN', 'UNDER_REVIEW'],
-  UNDER_REVIEW: [],
-  RESULT_READY: [],
+  UNDER_REVIEW: ['RESULT_READY'],
+  RESULT_READY: ['PUBLISHED'],
   PUBLISHED: [],
   CANCELLED: [],
 };
