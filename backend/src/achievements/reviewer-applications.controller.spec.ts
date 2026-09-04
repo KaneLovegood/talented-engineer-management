@@ -74,14 +74,14 @@ describe('ReviewerApplicationsController', () => {
     });
   });
 
-  it('allows System Administrators to read but not review applications', () => {
+  it('allows System Administrators to read and review applications', () => {
     const rolesFor = (handler: (...args: unknown[]) => unknown) =>
       Reflect.getMetadata(REQUIRED_ROLES_KEY, handler) ??
       Reflect.getMetadata(REQUIRED_ROLES_KEY, ReviewerApplicationsController);
 
     expect(rolesFor(controller.list)).toContain('SYSTEM_ADMINISTRATOR');
     expect(rolesFor(controller.getById)).toContain('SYSTEM_ADMINISTRATOR');
-    expect(rolesFor(controller.reviewAchievement)).not.toContain('SYSTEM_ADMINISTRATOR');
-    expect(rolesFor(controller.updateStatus)).not.toContain('SYSTEM_ADMINISTRATOR');
+    expect(rolesFor(controller.reviewAchievement)).toContain('SYSTEM_ADMINISTRATOR');
+    expect(rolesFor(controller.updateStatus)).toContain('SYSTEM_ADMINISTRATOR');
   });
 });

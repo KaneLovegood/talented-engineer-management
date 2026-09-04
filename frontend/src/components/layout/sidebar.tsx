@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Award,
   CalendarDays,
   CalendarRange,
   ChevronDown,
@@ -61,7 +60,6 @@ const studentNavigationGroups: NavigationGroup[] = [
       { href: '/dashboard/cycles', icon: CalendarRange, label: 'Đợt xét tuyển KSTN' },
       { href: '/dashboard/applications', icon: FolderKanban, label: 'Hồ sơ xét tuyển' },
       { href: '/dashboard/achievements', icon: Medal, label: 'Thành tích sinh viên' },
-      { href: '/dashboard/final-results', icon: Award, label: 'Kết quả & Xếp hạng' },
     ],
   },
 ];
@@ -89,21 +87,6 @@ const staffNavigationGroups: NavigationGroup[] = [
         label: 'Loại thành tích',
       },
       { href: '/dashboard/coordinators', icon: UserCheck, label: 'Người phụ trách' },
-    ],
-  },
-  {
-    id: 'applications',
-    label: 'HỒ SƠ & ĐÁNH GIÁ',
-    icon: FolderKanban,
-    items: [
-      { href: '/dashboard/applications', icon: FolderKanban, label: 'Hồ sơ xét tuyển' },
-      { href: '/dashboard/admission-cycles', icon: FolderKanban, label: 'Duyệt hồ sơ theo đợt' },
-      {
-        href: '/dashboard/reviewer-assignments',
-        icon: UserCheck,
-        label: 'Phân công hội đồng',
-      },
-      { href: '/dashboard/final-results', icon: Award, label: 'Kết quả & Xếp hạng' },
     ],
   },
   {

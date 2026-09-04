@@ -1,5 +1,5 @@
-import { FinalResultsView } from '@/features/final-results/components/final-results-view';
+import { notFound } from 'next/navigation';
 
 export default function FinalResultsPage() {
-  return <FinalResultsView />;
+  notFound();
 }

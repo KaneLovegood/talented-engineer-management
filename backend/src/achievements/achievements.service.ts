@@ -90,6 +90,14 @@ import {
 import { AchievementAttributesValidatorService } from './services/achievement-attributes-validator.service';
 import { AchievementEditPolicyService } from './services/achievement-edit-policy.service';
 
+function decodeFilename(name: string): string {
+  try {
+    return Buffer.from(name, 'latin1').toString('utf8');
+  } catch {
+    return name;
+  }
+}
+
 const DEFAULT_ACHIEVEMENT_TYPES: Array<{
   code: string;
   name: string;
@@ -464,7 +472,7 @@ export class AchievementsService implements OnModuleInit {
             {
               $set: {
                 deletedAt: null,
-                originalName: basename(uploadedFile.originalname),
+                originalName: basename(decodeFilename(uploadedFile.originalname)),
                 storageProvider,
                 storageKey,
                 mimeType,
@@ -480,7 +488,7 @@ export class AchievementsService implements OnModuleInit {
                 _id: uuidv7(),
                 checksum,
                 mimeType,
-                originalName: basename(uploadedFile.originalname),
+                originalName: basename(decodeFilename(uploadedFile.originalname)),
                 sizeBytes: uploadedFile.size,
                 storageKey,
                 storageProvider,
@@ -1339,7 +1347,7 @@ export class AchievementsService implements OnModuleInit {
             {
               $set: {
                 deletedAt: null,
-                originalName: basename(uploadedFile.originalname),
+                originalName: basename(decodeFilename(uploadedFile.originalname)),
                 storageProvider,
                 storageKey,
                 mimeType,
@@ -1353,7 +1361,7 @@ export class AchievementsService implements OnModuleInit {
             file = (
               await this.fileModel.create({
                 _id: uuidv7(),
-                originalName: basename(uploadedFile.originalname),
+                originalName: basename(decodeFilename(uploadedFile.originalname)),
                 storageProvider,
                 storageKey,
                 mimeType,
@@ -1468,39 +1476,91 @@ export class AchievementsService implements OnModuleInit {
 
   async getEvidenceDownload(user: AuthUser, fileId: string): Promise<EvidenceDownload> {
     const link = await this.achievementFileModel.findOne({ fileId, deletedAt: null }).lean().exec();
-    if (!link) {
-      throw new NotFoundException('Không tìm thấy tệp minh chứng.');
-    }
-    const achievement = await this.studentAchievementModel
-      .findById(link.achievementId)
-      .lean()
-      .exec();
-    if (!achievement) {
-      throw new NotFoundException('Không tìm thấy thành tích của tệp minh chứng.');
-    }
-    let authorized =
-      achievement.studentId === user.id || user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    if (
-      !authorized &&
-      user.roleCodes.some((role) => role === 'MAJOR_HEAD' || role === 'KSTN_PROGRAM_COORDINATOR')
-    ) {
-      const links = await this.applicationAchievementModel
-        .find({ sourceAchievementId: achievement._id })
-        .select({ applicationId: 1 })
+    let authorized = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+
+    if (link) {
+      const achievement = await this.studentAchievementModel
+        .findById(link.achievementId)
         .lean()
         .exec();
-      const applications = await this.applicationModel
-        .find({ _id: { $in: links.map((item) => item.applicationId) } })
-        .select({ evaluationCycleId: 1 })
+      if (!achievement) {
+        throw new NotFoundException('Không tìm thấy thành tích của tệp minh chứng.');
+      }
+      if (achievement.studentId === user.id) {
+        authorized = true;
+      }
+      if (
+        !authorized &&
+        user.roleCodes.some(
+          (role) =>
+            role === 'MAJOR_HEAD' ||
+            role === 'KSTN_PROGRAM_COORDINATOR' ||
+            role === 'FACULTY_ADMINISTRATOR',
+        )
+      ) {
+        const links = await this.applicationAchievementModel
+          .find({ $or: [{ sourceAchievementId: achievement._id }, { 'files.fileId': fileId }] })
+          .select({ applicationId: 1 })
+          .lean()
+          .exec();
+        const applications = await this.applicationModel
+          .find({ _id: { $in: links.map((item) => item.applicationId) } })
+          .select({ evaluationCycleId: 1 })
+          .lean()
+          .exec();
+        const cycles = await this.evaluationCycleModel
+          .find({ _id: { $in: applications.map((item) => item.evaluationCycleId) } })
+          .select({ programId: 1 })
+          .lean()
+          .exec();
+        const userPrograms = user.programIds || [];
+        const userMajors = user.majorCodes || [];
+        const userFaculties = user.facultyCodes || [];
+        if (cycles.some((cycle) => userPrograms.includes(cycle.programId))) {
+          authorized = true;
+        } else if (this.programModel?.find) {
+          const programs = await this.programModel
+            .find({ _id: { $in: cycles.map((c) => c.programId) } })
+            .select({ majorCode: 1, facultyCode: 1 })
+            .lean()
+            .exec();
+          authorized = programs.some(
+            (p) => userMajors.includes(p.majorCode) || userFaculties.includes(p.facultyCode),
+          );
+        }
+      }
+    } else {
+      const candidateFile = await this.fileModel
+        .findOne({ _id: fileId, deletedAt: null })
         .lean()
         .exec();
-      const cycles = await this.evaluationCycleModel
-        .find({ _id: { $in: applications.map((item) => item.evaluationCycleId) } })
-        .select({ programId: 1 })
-        .lean()
-        .exec();
-      authorized = cycles.some((cycle) => user.programIds.includes(cycle.programId));
+      if (!candidateFile) {
+        throw new NotFoundException('Không tìm thấy tệp minh chứng.');
+      }
+      if (candidateFile.uploadedByUserId === user.id) {
+        authorized = true;
+      } else {
+        const paperApp = await this.applicationModel
+          .findOne({ paperFormFileId: fileId, deletedAt: null })
+          .lean()
+          .exec();
+        if (paperApp) {
+          if (paperApp.studentId === user.id) {
+            authorized = true;
+          } else if (
+            user.roleCodes.some(
+              (role) =>
+                role === 'MAJOR_HEAD' ||
+                role === 'KSTN_PROGRAM_COORDINATOR' ||
+                role === 'FACULTY_ADMINISTRATOR',
+            )
+          ) {
+            authorized = true;
+          }
+        }
+      }
     }
+
     if (!authorized) {
       throw new ForbiddenException('Bạn không có quyền tải tệp minh chứng này.');
     }
@@ -1669,7 +1729,7 @@ export class AchievementsService implements OnModuleInit {
         aiJobId: achievement.aiJobId ?? null,
         reviewerComment: achievement.reviewerComment ?? null,
         evidence: linksByAchievement.get(achievement._id) ?? [],
-        locked: lockedIds.has(achievement._id),
+        locked: false,
         createdAt: new Date(achievement.createdAt).toISOString(),
         updatedAt: new Date(achievement.updatedAt).toISOString(),
       };

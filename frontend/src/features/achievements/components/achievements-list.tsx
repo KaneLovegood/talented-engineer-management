@@ -8,7 +8,6 @@ import {
   FileCheck2,
   FileText,
   LoaderCircle,
-  LockKeyhole,
   Pencil,
   Trash2,
   Upload,
@@ -152,13 +151,11 @@ function AchievementCard({
   });
   const editable =
     canUpdateAchievement &&
-    !achievement.locked &&
     (achievement.status === 'DRAFT' ||
       achievement.status === 'NEEDS_SUPPLEMENT' ||
       achievement.status === 'PENDING');
   const deletable =
     canDeleteAchievement &&
-    !achievement.locked &&
     (achievement.status === 'DRAFT' ||
       achievement.status === 'NEEDS_SUPPLEMENT' ||
       achievement.status === 'PENDING');
@@ -241,12 +238,6 @@ function AchievementCard({
           {achievement.reviewerComment && (
             <p className="mt-3 rounded-lg bg-[#fff3e0] p-3 text-[13px] text-[#8a4b00]">
               <strong>Phản hồi:</strong> {achievement.reviewerComment}
-            </p>
-          )}
-          {achievement.locked && (
-            <p className="mt-3 flex items-center gap-2 rounded-lg bg-[#fff3e0] p-3 text-[13px] text-[#735a00]">
-              <LockKeyhole aria-hidden="true" className="size-4" />
-              Thành tích đang được dùng trong hồ sơ nên không thể sửa hoặc xóa.
             </p>
           )}
         </div>
@@ -392,17 +383,6 @@ function AchievementCard({
           <p className="mt-2 text-[13px] font-medium text-[#ba1a1a]">
             Thiếu minh chứng. Hỗ trợ PDF, PNG, JPEG; tối đa 10 MB mỗi tệp.
           </p>
-        )}
-        {editable && (
-          <div
-            {...dropzone.getRootProps()}
-            className="mt-3 cursor-pointer rounded-lg border border-dashed border-[#8c9199] p-4 text-center text-sm text-[#434651]"
-          >
-            <input {...dropzone.getInputProps()} />
-            {markedForRemoval.length
-              ? `${markedForRemoval.length} tệp cũ đang chờ thay thế. Chọn tệp mới; tệp cũ chỉ bị xóa khi tất cả tải lên thành công.`
-              : 'Kéo thả PDF, PNG hoặc JPEG vào đây, hoặc bấm để chọn (tối đa 5 tệp).'}
-          </div>
         )}
         {Object.values(uploads)
           .filter((upload) => upload.achievementId === achievement.id)
