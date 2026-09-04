@@ -21,6 +21,7 @@ import { ProgramClassesModule } from './program-classes/program-classes.module';
 import { ProgramsModule } from './programs/programs.module';
 import { RolesModule } from './roles/roles.module';
 import { ScoringModule } from './scoring/scoring.module';
+import { StorageModule } from './storage/storage.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -53,6 +54,7 @@ import { UsersModule } from './users/users.module';
     ProgramsModule,
     ProgramClassesModule,
     ExtractionModule,
+    StorageModule,
   ],
   controllers: [AppController],
   providers: [

@@ -200,6 +200,9 @@ export class StudentRegistrationService {
 
   private async issueOtp(token: string, registration: PendingStudentRegistration): Promise<void> {
     const otp = randomInt(0, 1_000_000).toString().padStart(6, '0');
+    if (process.env.NODE_ENV !== 'production') {
+      this.logger.log(`[DEV MODE] Generated OTP for ${registration.email}: ${otp}`);
+    }
     const smtpUrl = this.configService.get<string>('SMTP_URL') || this.smtpUrl;
     const smtpFrom = this.configService.get<string>('SMTP_FROM') || this.smtpFrom;
 

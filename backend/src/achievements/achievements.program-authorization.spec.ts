@@ -49,6 +49,10 @@ function createService(cycleProgramId: string) {
       }),
     ),
   };
+  const minioStorageService = {
+    isEnabled: jest.fn().mockReturnValue(true),
+    getFileStream: jest.fn().mockReturnValue({ pipe: jest.fn() }),
+  };
   return new AchievementsService(
     {} as never,
     {} as never,
@@ -66,6 +70,7 @@ function createService(cycleProgramId: string) {
     {} as never,
     {} as never,
     {} as never,
+    minioStorageService as never,
     { get: jest.fn().mockReturnValue('C:\\tmp') } as never,
     {} as never,
     {} as never,

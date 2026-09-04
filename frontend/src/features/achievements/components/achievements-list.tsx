@@ -3,9 +3,11 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   Download,
+  ExternalLink,
   Eye,
   FileCheck2,
   FileText,
+  LoaderCircle,
   LockKeyhole,
   Pencil,
   Trash2,
@@ -27,6 +29,7 @@ import type {
   AchievementStatus,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
+import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification, notifyApiError } from '@/lib/notification';
 
@@ -105,6 +108,43 @@ function AchievementCard({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [markedForRemoval, setMarkedForRemoval] = useState<AchievementEvidence[]>([]);
   const [showDetails, setShowDetails] = useState(false);
+  const [previewFile, setPreviewFile] = useState<{
+    originalName: string;
+    url: string;
+    sizeBytes: number;
+  } | null>(null);
+  const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
+
+  const handlePreview = async (evidence: AchievementEvidence) => {
+    try {
+      setLoadingPreviewId(evidence.fileId);
+      const response = await apiClient.get<Blob>(
+        `/achievement-evidence/${evidence.fileId}/download`,
+        { responseType: 'blob' },
+      );
+      const url = URL.createObjectURL(response.data);
+      setPreviewFile({
+        originalName: evidence.originalName,
+        url,
+        sizeBytes: evidence.sizeBytes,
+      });
+    } catch (error) {
+      notifyApiError(error, {
+        fallback: 'Không thể tải bản xem trước minh chứng. Vui lòng thử lại.',
+        id: 'preview-achievement-evidence-error',
+      });
+    } finally {
+      setLoadingPreviewId(null);
+    }
+  };
+
+  const closePreview = () => {
+    if (previewFile?.url) {
+      URL.revokeObjectURL(previewFile.url);
+    }
+    setPreviewFile(null);
+  };
+
   const detailQuery = useQuery({
     enabled: showDetails,
     queryKey: ['achievements', 'detail', achievement.id],
@@ -280,14 +320,37 @@ function AchievementCard({
                 className="flex min-w-0 items-center gap-3 rounded-lg bg-[#f2f4f7] px-3 py-2 text-sm"
               >
                 <FileText aria-hidden="true" className="size-4 shrink-0 text-[#395ca5]" />
-                <span className="min-w-0 flex-1 truncate">{evidence.originalName}</span>
+                <button
+                  type="button"
+                  onClick={() => void handlePreview(evidence)}
+                  className="min-w-0 flex-1 truncate text-left font-medium text-[#191c1e] transition hover:text-[#002b6b] hover:underline"
+                  title={`Xem ${evidence.originalName}`}
+                >
+                  {evidence.originalName}
+                </button>
                 <span className="shrink-0 text-xs text-[#747782]">
                   {(evidence.sizeBytes / 1024 / 1024).toFixed(2)} MB
                 </span>
 
                 <button
                   type="button"
+                  aria-label={`Xem trước ${evidence.originalName}`}
+                  title={`Xem trước ${evidence.originalName}`}
+                  disabled={loadingPreviewId === evidence.fileId}
+                  onClick={() => void handlePreview(evidence)}
+                  className="rounded p-1 text-[#395ca5] transition hover:bg-[#e0e3e6] hover:text-[#002b6b] disabled:opacity-50"
+                >
+                  {loadingPreviewId === evidence.fileId ? (
+                    <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+                  ) : (
+                    <Eye aria-hidden="true" className="size-4" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
                   aria-label={`Tải xuống ${evidence.originalName}`}
+                  title={`Tải xuống ${evidence.originalName}`}
                   onClick={() => {
                     void downloadAchievementEvidence(evidence.fileId, evidence.originalName).catch(
                       (error) =>
@@ -297,7 +360,7 @@ function AchievementCard({
                         }),
                     );
                   }}
-                  className="text-[#395ca5]"
+                  className="rounded p-1 text-[#395ca5] transition hover:bg-[#e0e3e6] hover:text-[#002b6b]"
                 >
                   <Download aria-hidden="true" className="size-4" />
                 </button>
@@ -305,6 +368,7 @@ function AchievementCard({
                   <button
                     type="button"
                     aria-label={`Đánh dấu xóa ${evidence.originalName}`}
+                    title={`Đánh dấu xóa ${evidence.originalName}`}
                     onClick={() =>
                       setMarkedForRemoval((current) =>
                         current.some((item) => item.fileId === evidence.fileId)
@@ -312,11 +376,11 @@ function AchievementCard({
                           : [...current, evidence],
                       )
                     }
-                    className={
+                    className={`rounded p-1 transition hover:bg-[#ffdad6] ${
                       markedForRemoval.some((item) => item.fileId === evidence.fileId)
                         ? 'text-[#ba1a1a]'
-                        : 'text-[#747782]'
-                    }
+                        : 'text-[#747782] hover:text-[#ba1a1a]'
+                    }`}
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
                   </button>
@@ -384,6 +448,93 @@ function AchievementCard({
               setConfirmingDelete(false);
             }}
           />
+        </div>
+      )}
+
+      {previewFile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={closePreview}
+        >
+          <div
+            className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-[#e0e3e6] bg-[#f8f9fa] px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2.5 pr-4">
+                <FileText className="size-5 shrink-0 text-[#002b6b]" />
+                <span
+                  className="truncate text-sm font-semibold text-[#191c1e]"
+                  title={previewFile.originalName}
+                >
+                  {previewFile.originalName}
+                </span>
+                <span className="shrink-0 text-xs text-[#747782]">
+                  ({(previewFile.sizeBytes / 1024 / 1024).toFixed(2)} MB)
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <a
+                  href={previewFile.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded p-1.5 text-[#434651] transition hover:bg-[#e0e3e6]"
+                  title="Mở trong tab mới"
+                >
+                  <ExternalLink className="size-4" />
+                </a>
+                <a
+                  href={previewFile.url}
+                  download={previewFile.originalName}
+                  className="rounded p-1.5 text-[#434651] transition hover:bg-[#e0e3e6]"
+                  title="Tải xuống tệp"
+                >
+                  <Download className="size-4" />
+                </a>
+                <button
+                  type="button"
+                  onClick={closePreview}
+                  className="rounded p-1.5 text-[#434651] transition hover:bg-[#ffdad6] hover:text-[#ba1a1a]"
+                  title="Đóng"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Preview Body */}
+            <div className="flex max-h-[75vh] min-h-[350px] flex-1 items-center justify-center overflow-auto bg-slate-100 p-4">
+              {/\.(png|jpe?g|webp|svg|gif)$/i.test(previewFile.originalName) ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={previewFile.url}
+                  alt={previewFile.originalName}
+                  className="max-h-[70vh] w-auto max-w-full rounded-lg object-contain shadow-sm"
+                />
+              ) : /\.pdf$/i.test(previewFile.originalName) ? (
+                <iframe
+                  src={previewFile.url}
+                  title={previewFile.originalName}
+                  className="h-[70vh] w-full rounded-lg border border-slate-200 bg-white shadow-sm"
+                />
+              ) : (
+                <div className="p-8 text-center">
+                  <FileText className="mx-auto mb-3 size-16 text-slate-400" />
+                  <p className="text-sm font-semibold text-slate-700">
+                    Định dạng tệp này không hỗ trợ xem trước trực tiếp.
+                  </p>
+                  <a
+                    href={previewFile.url}
+                    download={previewFile.originalName}
+                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#002b6b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a428a]"
+                  >
+                    <Download className="size-4" /> Tải về máy để xem
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </article>
