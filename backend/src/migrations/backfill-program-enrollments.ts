@@ -80,16 +80,14 @@ async function migrate(): Promise<void> {
     }
     await database.collection('program_enrollments').createIndex({ programId: 1, status: 1 });
     await database.collection('program_enrollments').createIndex({ classId: 1, status: 1 });
-    await database
-      .collection('program_enrollments')
-      .createIndex(
-        { studentId: 1, programId: 1 },
-        {
-          name: 'program_enrollments_active_student_program_unique',
-          partialFilterExpression: { status: 'ACTIVE' },
-          unique: true,
-        },
-      );
+    await database.collection('program_enrollments').createIndex(
+      { studentId: 1, programId: 1 },
+      {
+        name: 'program_enrollments_active_student_program_unique',
+        partialFilterExpression: { status: 'ACTIVE' },
+        unique: true,
+      },
+    );
     await database
       .collection('program_classes')
       .createIndex(

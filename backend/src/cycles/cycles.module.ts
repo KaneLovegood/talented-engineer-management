@@ -27,7 +27,10 @@ import {
   EnrollmentProgressionHistoryEntity,
   EnrollmentProgressionHistorySchema,
 } from '../enrollments/schemas/enrollment-progression-history.schema';
-import { ProgramEnrollmentEntity, ProgramEnrollmentSchema } from '../enrollments/schemas/program-enrollment.schema';
+import {
+  ProgramEnrollmentEntity,
+  ProgramEnrollmentSchema,
+} from '../enrollments/schemas/program-enrollment.schema';
 import { ProgramsModule } from '../programs/programs.module';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
 import {

@@ -2,7 +2,11 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-@Schema({ collection: 'enrollment_progression_history', timestamps: { createdAt: true, updatedAt: false }, versionKey: false })
+@Schema({
+  collection: 'enrollment_progression_history',
+  timestamps: { createdAt: true, updatedAt: false },
+  versionKey: false,
+})
 export class EnrollmentProgressionHistoryEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
@@ -31,7 +35,8 @@ export class EnrollmentProgressionHistoryEntity {
   createdAt!: Date;
 }
 
-export type EnrollmentProgressionHistoryDocument = HydratedDocument<EnrollmentProgressionHistoryEntity>;
+export type EnrollmentProgressionHistoryDocument =
+  HydratedDocument<EnrollmentProgressionHistoryEntity>;
 export const EnrollmentProgressionHistorySchema = SchemaFactory.createForClass(
   EnrollmentProgressionHistoryEntity,
 );
