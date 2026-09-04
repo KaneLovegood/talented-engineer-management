@@ -17,10 +17,9 @@ import {
   Trash2,
   UserCheck,
   Users,
-  X,
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useMemo, useState } from 'react';
 
@@ -35,9 +34,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { deleteProgram, updateProgramStatus } from '@/features/programs/api/programs.api';
-import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import {
   programCreationOptionsQueryOptions,
   programQueryKeys,
@@ -45,7 +44,6 @@ import {
 } from '@/features/programs/hooks/programs.queries';
 import type { ProgramStatus, ProgramSummary } from '@/features/programs/types/programs.types';
 import { coordinatorsQueryOptions } from '@/features/users/hooks/users.queries';
-import type { CoordinatorDelegation } from '@/features/users/types/users.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
@@ -82,8 +80,7 @@ function getProgramStatusTheme(status: ProgramStatus) {
 
   return {
     badgeClass: 'border border-rose-200/80 bg-rose-50 text-rose-700',
-    cardClass:
-      'border-slate-200/90 border-l-4 border-l-rose-500 bg-white hover:border-l-rose-600',
+    cardClass: 'border-slate-200/90 border-l-4 border-l-rose-500 bg-white hover:border-l-rose-600',
     dotColor: 'bg-rose-500',
     iconBoxClass: 'border-rose-200/60 bg-rose-50/80 text-rose-700',
     label: statusLabels.INACTIVE,
@@ -360,9 +357,7 @@ export function ProgramsView() {
               const theme = getProgramStatusTheme(program.status);
 
               const assignedCoordinators =
-                coordinatorsQuery.data?.filter((c) =>
-                  c.programIds?.includes(program.id),
-                ) ?? [];
+                coordinatorsQuery.data?.filter((c) => c.programIds?.includes(program.id)) ?? [];
 
               return (
                 <article
@@ -385,7 +380,10 @@ export function ProgramsView() {
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${theme.badgeClass}`}
                         >
-                          <span className={`size-1.5 rounded-full ${theme.dotColor}`} aria-hidden="true" />
+                          <span
+                            className={`size-1.5 rounded-full ${theme.dotColor}`}
+                            aria-hidden="true"
+                          />
                           {theme.label}
                         </span>
 
@@ -579,7 +577,9 @@ export function ProgramsView() {
           setDeleteAdminReason('');
         }}
         onConfirm={async () => {
-          if (!programToDelete) return;
+          if (!programToDelete) {
+            return;
+          }
           if (isSystemAdministrator && !deleteAdminReason.trim()) {
             notification.error('Vui lòng nhập lý do xóa.');
             return;
@@ -603,10 +603,13 @@ export function ProgramsView() {
         <div className="space-y-3 pt-2">
           <div className="rounded-xl border border-amber-200/80 bg-amber-50/80 p-3.5 text-xs text-amber-900">
             <p className="font-semibold">
-              Hệ thống sẽ tự động xóa tất cả các đợt xét tuyển và hồ sơ chưa công bố kết quả thuộc chương trình này.
+              Hệ thống sẽ tự động xóa tất cả các đợt xét tuyển và hồ sơ chưa công bố kết quả thuộc
+              chương trình này.
             </p>
             <p className="mt-1 leading-relaxed text-amber-800">
-              Dữ liệu thành tích gốc và minh chứng của sinh viên vẫn được bảo lưu an toàn. Chỉ có thể xóa chương trình khi không còn đợt xét tuyển nào đang mở hoặc đã công bố kết quả, và chưa có sinh viên nào trúng tuyển/nhập học.
+              Dữ liệu thành tích gốc và minh chứng của sinh viên vẫn được bảo lưu an toàn. Chỉ có
+              thể xóa chương trình khi không còn đợt xét tuyển nào đang mở hoặc đã công bố kết quả,
+              và chưa có sinh viên nào trúng tuyển/nhập học.
             </p>
           </div>
 
@@ -616,7 +619,8 @@ export function ProgramsView() {
                 htmlFor="delete-program-admin-reason"
                 className="block text-xs font-semibold text-slate-700"
               >
-                Lý do xóa (bắt buộc đối với Quản trị hệ thống) <span className="text-rose-600">*</span>
+                Lý do xóa (bắt buộc đối với Quản trị hệ thống){' '}
+                <span className="text-rose-600">*</span>
               </label>
               <textarea
                 id="delete-program-admin-reason"
@@ -624,7 +628,7 @@ export function ProgramsView() {
                 value={deleteAdminReason}
                 onChange={(e) => setDeleteAdminReason(e.target.value)}
                 placeholder="Nhập lý do xóa chương trình học..."
-                className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#002b6b] focus:outline-none focus:ring-1 focus:ring-[#002b6b]"
+                className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
               />
             </div>
           )}
