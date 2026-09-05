@@ -58,6 +58,11 @@ export async function submitApplication(cycleId: string): Promise<StudentApplica
   return (await apiClient.post<StudentApplication>(`/student/applications/${cycleId}/submit`)).data;
 }
 
+export async function reapplyApplication(cycleId: string): Promise<StudentApplication> {
+  return (await apiClient.post<StudentApplication>(`/student/applications/${cycleId}/reapply`))
+    .data;
+}
+
 export async function withdrawApplication(cycleId: string): Promise<null> {
   return (await apiClient.delete<null>(`/student/applications/${cycleId}`)).data;
 }

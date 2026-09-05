@@ -203,7 +203,7 @@ export function ApplicationFormFields({
               disabled={readOnly}
               value={formData.majorName ?? ''}
               onChange={(e) => onChange('majorName', e.target.value)}
-              placeholder="Kỹ thuật phần mềm"
+              placeholder="Công nghệ thông tin"
               className={inputClass(formData.majorName)}
             />
             {isMissing(formData.majorName) && (
@@ -220,7 +220,7 @@ export function ApplicationFormFields({
               disabled={readOnly}
               value={formData.specialization ?? ''}
               onChange={(e) => onChange('specialization', e.target.value)}
-              placeholder="Phát triển phần mềm"
+              placeholder="Kỹ thuật phần mềm"
               className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-[#002b6b] focus:outline-none disabled:bg-slate-50"
             />
           </div>

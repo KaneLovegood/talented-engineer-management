@@ -66,6 +66,14 @@ export class StudentApplicationsController {
     return this.achievementsService.submitApplication(user, cycleId);
   }
 
+  @Post('applications/:cycleId/reapply')
+  reapply(
+    @CurrentUser() user: AuthUser,
+    @Param('cycleId', new ParseUUIDPipe({ version: '7' })) cycleId: string,
+  ): Promise<StudentApplicationResponse> {
+    return this.achievementsService.reapplyApplication(user, cycleId);
+  }
+
   @Delete('applications/:cycleId')
   withdraw(
     @CurrentUser() user: AuthUser,

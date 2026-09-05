@@ -18,6 +18,7 @@ import {
   FileText,
   LoaderCircle,
   Lock,
+  PenTool,
   Play,
   RotateCcw,
   Search,
@@ -30,7 +31,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
@@ -55,6 +56,7 @@ import {
   updateAdmissionCycleStatus,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import { AdmissionCycleStatusBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
+import { ApplicationFormCanvas } from '@/features/admission-cycles/components/application-form-canvas';
 import { PaperApplicationDialog } from '@/features/admission-cycles/components/paper-application-dialog';
 import {
   admissionCycleQueryKeys,
@@ -237,6 +239,19 @@ export function AdmissionCycleDetailView() {
     return applications.filter((app) => app.status !== 'APPROVED' && app.status !== 'REJECTED')
       .length;
   }, [applications]);
+
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  // Tab selection: Danh sách hồ sơ vs Canvas Mẫu đơn
+  const [activeCycleTab, setActiveCycleTab] = useState<'APPLICATIONS' | 'FORM_CANVAS'>(() => {
+    return tabParam === 'template' || tabParam === 'canvas' ? 'FORM_CANVAS' : 'APPLICATIONS';
+  });
+
+  useEffect(() => {
+    if (tabParam === 'template' || tabParam === 'canvas') {
+      setActiveCycleTab('FORM_CANVAS');
+    }
+  }, [tabParam]);
 
   // Filters and search
   const [searchQuery, setSearchQuery] = useState('');
@@ -1227,221 +1242,263 @@ export function AdmissionCycleDetailView() {
           </div>
         </div>
 
-        {/* APPLICATIONS TABLE SECTION: FULL WIDTH */}
-        <section className="w-full">
-          {/* Applications Table Card */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
-            {/* Header with Title & Action Button */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 sm:text-lg">
-                  <Users className="size-5 text-[#002b6b]" />
-                  Danh sách hồ sơ ứng tuyển ({filteredApps.length})
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Thẩm định minh chứng, chấm điểm và phê duyệt hồ sơ ứng tuyển trong đợt này
-                </p>
-              </div>
+        {/* TAB NAVIGATION: APPLICATIONS vs FORM CANVAS */}
+        <div className="flex items-center gap-2 border-b border-slate-200">
+          <button
+            type="button"
+            onClick={() => setActiveCycleTab('APPLICATIONS')}
+            className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-xs font-bold transition-all ${
+              activeCycleTab === 'APPLICATIONS'
+                ? 'border-[#002b6b] text-[#002b6b]'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Users className="size-4" />
+            <span>Danh sách hồ sơ ứng tuyển</span>
+            <span
+              className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                activeCycleTab === 'APPLICATIONS'
+                  ? 'bg-[#002b6b]/10 text-[#002b6b]'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {applications.length}
+            </span>
+          </button>
 
-              {cycle.allowPaperSubmission && hasUpdatePermission && (
-                <Button
-                  type="button"
-                  onClick={() => setIsPaperDialogOpen(true)}
-                  className="h-9 bg-[#002b6b] px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
-                >
-                  <UserPlus className="mr-1.5 size-4" /> Tiếp nhận hồ sơ giấy (Nhập hộ)
-                </Button>
-              )}
-            </div>
+          <button
+            type="button"
+            onClick={() => setActiveCycleTab('FORM_CANVAS')}
+            className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-xs font-bold transition-all ${
+              activeCycleTab === 'FORM_CANVAS'
+                ? 'border-[#002b6b] text-[#002b6b]'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <PenTool className="size-4" />
+            <span>Mẫu đơn xét tuyển (Canvas)</span>
+          </button>
+        </div>
 
-            {/* Toolbar: Search and Filters */}
-            <div className="mt-4 grid gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 sm:grid-cols-12">
-              {/* Search */}
-              <div className="relative sm:col-span-6">
-                <Search className="absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm theo MSSV, họ tên sinh viên..."
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:outline-none"
-                />
-              </div>
-
-              {/* Status filter */}
-              <div className="sm:col-span-3">
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-[#002b6b] focus:outline-none"
-                >
-                  <option value="ALL">Tất cả trạng thái</option>
-                  <option value="SUBMITTED">Đang chờ duyệt</option>
-                  <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
-                  <option value="APPROVED">Đã duyệt đạt</option>
-                  <option value="REJECTED">Không đạt</option>
-                </select>
-              </div>
-
-              {/* Submission method filter */}
-              <div className="sm:col-span-3">
-                <select
-                  value={methodFilter}
-                  onChange={(e) => setMethodFilter(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-[#002b6b] focus:outline-none"
-                >
-                  <option value="ALL">Tất cả hình thức</option>
-                  <option value="ONLINE">Trực tuyến</option>
-                  <option value="PAPER">Hồ sơ giấy</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Applications Table */}
-            <div className="mt-4">
-              {reviewerAppsQuery.isLoading || cycleApplicationsQuery.isLoading ? (
-                <TableSkeleton label="Đang tải danh sách hồ sơ" rows={4} />
-              ) : filteredApps.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
-                  <FileText className="mx-auto size-8 text-slate-400" />
-                  <p className="mt-2 text-sm font-semibold text-slate-700">
-                    {applications.length === 0
-                      ? 'Chưa có hồ sơ nào trong đợt này'
-                      : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại'}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Khi sinh viên nộp hồ sơ trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách sẽ
-                    hiển thị tại đây.
+        {activeCycleTab === 'APPLICATIONS' ? (
+          /* APPLICATIONS TABLE SECTION: FULL WIDTH */
+          <section className="w-full">
+            {/* Applications Table Card */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+              {/* Header with Title & Action Button */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 sm:text-lg">
+                    <Users className="size-5 text-[#002b6b]" />
+                    Danh sách hồ sơ ứng tuyển ({filteredApps.length})
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Thẩm định minh chứng, chấm điểm và phê duyệt hồ sơ ứng tuyển trong đợt này
                   </p>
                 </div>
-              ) : (
-                <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
-                  <table className="w-full min-w-[760px] text-left text-xs">
-                    <thead className="border-b border-slate-200 bg-slate-50/80 font-bold tracking-wider text-slate-600 uppercase">
-                      <tr>
-                        <th className="w-12 px-3.5 py-3 text-center whitespace-nowrap">STT</th>
-                        <th className="min-w-[170px] px-3.5 py-3 whitespace-nowrap">Sinh viên</th>
-                        <th className="min-w-[120px] px-3.5 py-3 text-center whitespace-nowrap">
-                          Hình thức nộp
-                        </th>
-                        <th className="min-w-[140px] px-3.5 py-3 whitespace-nowrap">
-                          Thời điểm nộp
-                        </th>
-                        <th className="min-w-[110px] px-3.5 py-3 text-center whitespace-nowrap">
-                          Điểm tổng kết
-                        </th>
-                        <th className="min-w-[130px] px-3.5 py-3 text-center whitespace-nowrap">
-                          Trạng thái hồ sơ
-                        </th>
-                        <th className="min-w-[130px] px-3.5 py-3 text-right whitespace-nowrap">
-                          Thao tác
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredApps.map((app: any, idx: number) => {
-                        const isPaper = app.submissionMethod === 'PAPER';
-                        const isPaperReceived = Boolean(app.paperReceivedAt);
 
-                        return (
-                          <tr
-                            key={app.id}
-                            className="cursor-pointer transition-colors hover:bg-slate-50/80"
-                            onClick={() => setSelectedAppId(app.id)}
-                          >
-                            <td className="px-3.5 py-3 text-center font-semibold whitespace-nowrap text-slate-500">
-                              {idx + 1}
-                            </td>
-                            <td className="px-3.5 py-3">
-                              <div className="font-bold whitespace-nowrap text-slate-900">
-                                {app.studentName || 'Sinh viên'}
-                              </div>
-                              <div className="font-mono text-[11px] whitespace-nowrap text-slate-500">
-                                {app.studentCode && app.studentCode !== '—'
-                                  ? `MSSV: ${app.studentCode}`
-                                  : app.studentId}
-                              </div>
-                            </td>
-                            <td className="px-3.5 py-3 text-center whitespace-nowrap">
-                              {isPaper ? (
-                                <div className="inline-flex flex-col items-center gap-0.5">
-                                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-amber-800">
-                                    Hồ sơ giấy
-                                  </span>
-                                  <span className="text-[10px] font-medium text-slate-500">
-                                    {isPaperReceived ? '(Đã nhận)' : '(Chờ nộp)'}
-                                  </span>
+                {cycle.allowPaperSubmission && hasUpdatePermission && (
+                  <Button
+                    type="button"
+                    onClick={() => setIsPaperDialogOpen(true)}
+                    className="h-9 bg-[#002b6b] px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
+                  >
+                    <UserPlus className="mr-1.5 size-4" /> Tiếp nhận hồ sơ giấy (Nhập hộ)
+                  </Button>
+                )}
+              </div>
+
+              {/* Toolbar: Search and Filters */}
+              <div className="mt-4 grid gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 sm:grid-cols-12">
+                {/* Search */}
+                <div className="relative sm:col-span-6">
+                  <Search className="absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Tìm theo MSSV, họ tên sinh viên..."
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:outline-none"
+                  />
+                </div>
+
+                {/* Status filter */}
+                <div className="sm:col-span-3">
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-[#002b6b] focus:outline-none"
+                  >
+                    <option value="ALL">Tất cả trạng thái</option>
+                    <option value="SUBMITTED">Đang chờ duyệt</option>
+                    <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
+                    <option value="APPROVED">Đã duyệt đạt</option>
+                    <option value="REJECTED">Không đạt</option>
+                  </select>
+                </div>
+
+                {/* Submission method filter */}
+                <div className="sm:col-span-3">
+                  <select
+                    value={methodFilter}
+                    onChange={(e) => setMethodFilter(e.target.value)}
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-[#002b6b] focus:outline-none"
+                  >
+                    <option value="ALL">Tất cả hình thức</option>
+                    <option value="ONLINE">Trực tuyến</option>
+                    <option value="PAPER">Hồ sơ giấy</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Applications Table */}
+              <div className="mt-4">
+                {reviewerAppsQuery.isLoading || cycleApplicationsQuery.isLoading ? (
+                  <TableSkeleton label="Đang tải danh sách hồ sơ" rows={4} />
+                ) : filteredApps.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
+                    <FileText className="mx-auto size-8 text-slate-400" />
+                    <p className="mt-2 text-sm font-semibold text-slate-700">
+                      {applications.length === 0
+                        ? 'Chưa có hồ sơ nào trong đợt này'
+                        : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại'}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Khi sinh viên nộp hồ sơ trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách sẽ
+                      hiển thị tại đây.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
+                    <table className="w-full min-w-[760px] text-left text-xs">
+                      <thead className="border-b border-slate-200 bg-slate-50/80 font-bold tracking-wider text-slate-600 uppercase">
+                        <tr>
+                          <th className="w-12 px-3.5 py-3 text-center whitespace-nowrap">STT</th>
+                          <th className="min-w-[170px] px-3.5 py-3 whitespace-nowrap">Sinh viên</th>
+                          <th className="min-w-[120px] px-3.5 py-3 text-center whitespace-nowrap">
+                            Hình thức nộp
+                          </th>
+                          <th className="min-w-[140px] px-3.5 py-3 whitespace-nowrap">
+                            Thời điểm nộp
+                          </th>
+                          <th className="min-w-[110px] px-3.5 py-3 text-center whitespace-nowrap">
+                            Điểm tổng kết
+                          </th>
+                          <th className="min-w-[130px] px-3.5 py-3 text-center whitespace-nowrap">
+                            Trạng thái hồ sơ
+                          </th>
+                          <th className="min-w-[130px] px-3.5 py-3 text-right whitespace-nowrap">
+                            Thao tác
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredApps.map((app: any, idx: number) => {
+                          const isPaper = app.submissionMethod === 'PAPER';
+                          const isPaperReceived = Boolean(app.paperReceivedAt);
+
+                          return (
+                            <tr
+                              key={app.id}
+                              className="cursor-pointer transition-colors hover:bg-slate-50/80"
+                              onClick={() => setSelectedAppId(app.id)}
+                            >
+                              <td className="px-3.5 py-3 text-center font-semibold whitespace-nowrap text-slate-500">
+                                {idx + 1}
+                              </td>
+                              <td className="px-3.5 py-3">
+                                <div className="font-bold whitespace-nowrap text-slate-900">
+                                  {app.studentName || 'Sinh viên'}
                                 </div>
-                              ) : (
-                                <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-blue-800">
-                                  Trực tuyến
+                                <div className="font-mono text-[11px] whitespace-nowrap text-slate-500">
+                                  {app.studentCode && app.studentCode !== '—'
+                                    ? `MSSV: ${app.studentCode}`
+                                    : app.studentId}
+                                </div>
+                              </td>
+                              <td className="px-3.5 py-3 text-center whitespace-nowrap">
+                                {isPaper ? (
+                                  <div className="inline-flex flex-col items-center gap-0.5">
+                                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-amber-800">
+                                      Hồ sơ giấy
+                                    </span>
+                                    <span className="text-[10px] font-medium text-slate-500">
+                                      {isPaperReceived ? '(Đã nhận)' : '(Chờ nộp)'}
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-blue-800">
+                                    Trực tuyến
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-3.5 py-3 whitespace-nowrap text-slate-600">
+                                {formatDateTime(app.submittedAt)}
+                              </td>
+                              <td className="px-3.5 py-3 text-center whitespace-nowrap">
+                                {app.score !== undefined && app.score !== null ? (
+                                  <span className="rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b]">
+                                    {Number(app.score).toFixed(2)}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                              </td>
+                              <td className="px-3.5 py-3 text-center whitespace-nowrap">
+                                <span
+                                  className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+                                    statusClassNames[app.status] || 'bg-slate-100 text-slate-600'
+                                  }`}
+                                >
+                                  {statusDisplayNames[app.status] || app.status}
                                 </span>
-                              )}
-                            </td>
-                            <td className="px-3.5 py-3 whitespace-nowrap text-slate-600">
-                              {formatDateTime(app.submittedAt)}
-                            </td>
-                            <td className="px-3.5 py-3 text-center whitespace-nowrap">
-                              {app.score !== undefined && app.score !== null ? (
-                                <span className="rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b]">
-                                  {Number(app.score).toFixed(2)}
-                                </span>
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )}
-                            </td>
-                            <td className="px-3.5 py-3 text-center whitespace-nowrap">
-                              <span
-                                className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
-                                  statusClassNames[app.status] || 'bg-slate-100 text-slate-600'
-                                }`}
-                              >
-                                {statusDisplayNames[app.status] || app.status}
-                              </span>
-                            </td>
-                            <td className="px-3.5 py-3 text-right whitespace-nowrap">
-                              <div
-                                className="flex items-center justify-end gap-1.5"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                {isPaper && !isPaperReceived && hasUpdatePermission && (
+                              </td>
+                              <td className="px-3.5 py-3 text-right whitespace-nowrap">
+                                <div
+                                  className="flex items-center justify-end gap-1.5"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {isPaper && !isPaperReceived && hasUpdatePermission && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => {
+                                        setConfirmApp(app);
+                                        setConfirmScanFile(null);
+                                        setConfirmAttachmentId(null);
+                                        setConfirmNote('');
+                                        setIsPaperDialogOpen(true);
+                                      }}
+                                      className="h-7.5 border-amber-300 bg-amber-50 px-2.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
+                                    >
+                                      <FileCheck className="mr-1 size-3" /> Xác nhận nhận đơn
+                                    </Button>
+                                  )}
+
                                   <Button
                                     type="button"
                                     size="sm"
-                                    variant="outline"
-                                    onClick={() => {
-                                      setConfirmApp(app);
-                                      setConfirmScanFile(null);
-                                      setConfirmAttachmentId(null);
-                                      setConfirmNote('');
-                                      setIsPaperDialogOpen(true);
-                                    }}
-                                    className="h-7.5 border-amber-300 bg-amber-50 px-2.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
+                                    onClick={() => setSelectedAppId(app.id)}
+                                    className="h-7.5 bg-[#002b6b] px-2.5 text-[11px] font-semibold text-white shadow-xs hover:bg-[#1a428a]"
                                   >
-                                    <FileCheck className="mr-1 size-3" /> Xác nhận nhận đơn
+                                    <Eye className="mr-1 size-3" /> Thẩm định & Điểm
                                   </Button>
-                                )}
-
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  onClick={() => setSelectedAppId(app.id)}
-                                  className="h-7.5 bg-[#002b6b] px-2.5 text-[11px] font-semibold text-white shadow-xs hover:bg-[#1a428a]"
-                                >
-                                  <Eye className="mr-1 size-3" /> Thẩm định & Điểm
-                                </Button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        ) : (
+          <ApplicationFormCanvas cycle={cycle} />
+        )}
 
         {/* ========================================================================= */}
         {/* FULL EVALUATION & SCORING WORKSPACE (MODAL / OVERLAY) */}

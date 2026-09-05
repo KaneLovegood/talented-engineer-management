@@ -58,6 +58,7 @@ import {
   ScoringRuleSetVersionEntity,
 } from '../scoring/schemas/scoring-set-version.schema';
 import { canTransition, type CycleStatus, cycleTransitionErrorMessage } from './cycle-status';
+import { DEFAULT_KSTN_TEMPLATE_CONFIG } from './default-application-template';
 import type { CreateCycleDto } from './dto/create-cycle.dto';
 import type { ListCyclesQueryDto } from './dto/list-cycles-query.dto';
 import type {
@@ -244,6 +245,7 @@ export class ProgramCyclesService {
               roundNumber: (latest?.roundNumber ?? 0) + 1,
               scoringRuleSetVersionId: dto.scoringRuleSetVersionId,
               sourceKstnYear: dto.sourceKstnYear ?? null,
+              applicationFormTemplate: DEFAULT_KSTN_TEMPLATE_CONFIG,
               status: 'DRAFT',
               targetKstnYear: dto.targetKstnYear ?? null,
               type,
@@ -1012,6 +1014,12 @@ export class ProgramCyclesService {
       academicYear: cycle.academicYear,
       allowPaperSubmission: cycle.allowPaperSubmission,
       applicationEndAt: new Date(cycle.applicationEndAt).toISOString(),
+      applicationFormTemplate:
+        cycle.applicationFormTemplate &&
+        Array.isArray(cycle.applicationFormTemplate.blocks) &&
+        cycle.applicationFormTemplate.blocks.length > 0
+          ? cycle.applicationFormTemplate
+          : DEFAULT_KSTN_TEMPLATE_CONFIG,
       applicationStartAt: new Date(cycle.applicationStartAt).toISOString(),
       closedAt: cycle.closedAt ? new Date(cycle.closedAt).toISOString() : null,
       description: cycle.description ?? null,
@@ -1027,5 +1035,19 @@ export class ProgramCyclesService {
       status: cycle.status,
       type: cycle.type,
     };
+  }
+
+  async updateFormTemplate(user: AuthUser, cycleId: string, template: Record<string, unknown>) {
+    const cycle = await this.requireManagedCycle(user, cycleId);
+    if (cycle.status === 'PUBLISHED' || cycle.status === 'CANCELLED') {
+      throw new ConflictException('Không thể chỉnh sửa mẫu đơn cho đợt đã kết thúc hoặc đã hủy.');
+    }
+
+    const updated = await this.cycleModel.findByIdAndUpdate(
+      cycleId,
+      { $set: { applicationFormTemplate: template } },
+      { returnDocument: 'after' },
+    );
+    return this.mapCycle(updated!);
   }
 }
