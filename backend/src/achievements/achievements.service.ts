@@ -25,6 +25,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '../cycles/default-application-template';
 import { ApplicationFormDto } from '../cycles/dto/application-form.dto';
+import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
@@ -352,6 +353,8 @@ export class AchievementsService implements OnModuleInit {
     private readonly facultyModel: Model<FacultyDocument>,
     @InjectModel(MajorEntity.name)
     private readonly majorModel: Model<MajorDocument>,
+    @InjectModel(AuditLogEntity.name)
+    private readonly auditModel: Model<AuditLogDocument>,
   ) {
     this.uploadDirectory =
       configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ??
@@ -2538,6 +2541,9 @@ export class AchievementsService implements OnModuleInit {
     if (query.cycleId) {
       filter.evaluationCycleId = query.cycleId;
     }
+    if (query.status === 'DRAFT') {
+      return [];
+    }
     if (query.status) {
       if (query.status === 'PENDING' || query.status === 'SUBMITTED') {
         filter.status = { $in: ['SUBMITTED', 'PENDING'] };
@@ -2660,9 +2666,13 @@ export class AchievementsService implements OnModuleInit {
       throw new NotFoundException('Không tìm thấy hồ sơ.');
     }
 
+    if (app.status === 'DRAFT') {
+      throw new NotFoundException('Hồ sơ không tồn tại.');
+    }
+
     if (!isSystemAdmin) {
-      const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
-      if (!cycle || !user.programIds?.includes(cycle.programId)) {
+      const scopedCycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+      if (!scopedCycle || !user.programIds?.includes(scopedCycle.programId)) {
         throw new ForbiddenException('Bạn không có quyền truy cập hồ sơ này.');
       }
     }
@@ -2777,15 +2787,11 @@ export class AchievementsService implements OnModuleInit {
       throw new NotFoundException('Không tìm thấy hồ sơ.');
     }
 
-    if (!isSystemAdmin) {
-      const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
-      if (!cycle || !user.programIds?.includes(cycle.programId)) {
-        throw new ForbiddenException('Bạn không có quyền đánh giá hồ sơ này.');
-      }
-      if (cycle.status === 'RESULT_READY' || cycle.status === 'PUBLISHED') {
-        throw new ConflictException({ code: 'CYCLE_RESULTS_LOCKED' });
-      }
+    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+    if (!cycle || (!isSystemAdmin && !user.programIds?.includes(cycle.programId))) {
+      throw new ForbiddenException('Bạn không có quyền đánh giá hồ sơ này.');
     }
+    this.assertReviewCanProceed(app, cycle);
 
     const ach = await this.applicationAchievementModel
       .findOne({
@@ -2797,6 +2803,8 @@ export class AchievementsService implements OnModuleInit {
       throw new NotFoundException('Không tìm thấy thành tích trong hồ sơ.');
     }
 
+    const previousComment = ach.reviewerComment;
+    const previousStatus = ach.reviewStatus;
     ach.reviewStatus = dto.status;
     ach.reviewerComment = dto.comment || null;
     await ach.save();
@@ -2812,6 +2820,15 @@ export class AchievementsService implements OnModuleInit {
       studentAch.reviewerComment = dto.comment || null;
       await studentAch.save();
     }
+
+    await this.createSystemAdminReviewAudit(user, {
+      action: 'APPLICATION_ACHIEVEMENT_REVIEWED',
+      afterState: { reviewerComment: ach.reviewerComment, reviewStatus: ach.reviewStatus },
+      beforeState: { reviewerComment: previousComment, reviewStatus: previousStatus },
+      entityId: ach._id,
+      entityType: 'APPLICATION_ACHIEVEMENT',
+      metadata: { achievementId, applicationId: id },
+    });
 
     return {
       achievementId,
@@ -2847,9 +2864,7 @@ export class AchievementsService implements OnModuleInit {
     if (!cycle || (!isSystemAdmin && !user.programIds?.includes(cycle.programId))) {
       throw new ForbiddenException('Bạn không có quyền cập nhật hồ sơ này.');
     }
-    if (cycle.status === 'RESULT_READY' || cycle.status === 'PUBLISHED') {
-      throw new ConflictException({ code: 'CYCLE_RESULTS_LOCKED' });
-    }
+    this.assertReviewCanProceed(app, cycle);
 
     if (dto.status === 'APPROVED') {
       if (cycle?.scoringRuleSetVersionId) {
@@ -2891,6 +2906,8 @@ export class AchievementsService implements OnModuleInit {
       }
     }
 
+    const previousResult = app.result;
+    const previousStatus = app.status;
     app.status = dto.status;
     app.result =
       dto.result ??
@@ -2909,6 +2926,49 @@ export class AchievementsService implements OnModuleInit {
     }
     await app.save();
 
+    await this.createSystemAdminReviewAudit(user, {
+      action: 'APPLICATION_DECISION_UPDATED',
+      afterState: { result: app.result, status: app.status },
+      beforeState: { result: previousResult, status: previousStatus },
+      entityId: id,
+      entityType: 'APPLICATION',
+    });
+
     return this.getApplicationDetails(user, id);
+  }
+
+  private assertReviewCanProceed(
+    application: ApplicationDocument,
+    cycle: EvaluationCycleDocument,
+  ): void {
+    if (cycle.status !== 'UNDER_REVIEW') {
+      throw new ConflictException({ code: 'CYCLE_REVIEW_NOT_ACTIVE' });
+    }
+    if (application.status === 'DRAFT' || application.status === 'CANCELLED') {
+      throw new ConflictException({ code: 'APPLICATION_NOT_SUBMITTED' });
+    }
+  }
+
+  private async createSystemAdminReviewAudit(
+    user: AuthUser,
+    input: {
+      action: string;
+      afterState: Record<string, unknown>;
+      beforeState: Record<string, unknown>;
+      entityId: string;
+      entityType: string;
+      metadata?: Record<string, unknown>;
+    },
+  ): Promise<void> {
+    if (!user.roleCodes?.includes('SYSTEM_ADMINISTRATOR')) {
+      return;
+    }
+    await this.auditModel.create({
+      _id: uuidv7(),
+      ...input,
+      actorRole: 'SYSTEM_ADMINISTRATOR',
+      actorUserId: user.id,
+      reason: null,
+    });
   }
 }

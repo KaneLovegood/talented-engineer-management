@@ -325,15 +325,16 @@ The System Administrator (the technical manager of the entire software platform)
 - Manage system technical configuration and infrastructure.
 - Monitor system logs and audit logs.
 - Resolve account, data, or access incidents across all scopes.
+- Approve or reject submitted applications, and review their achievements, while the relevant cycle is `UNDER_REVIEW`.
 - Perform data backup and recovery.
 - Manage technical infrastructure (servers, databases, storage).
 
 The System Administrator may **not**:
 
-- Approve or reject student applications through the normal business workflow.
+- Approve or reject draft applications, or applications outside an active `UNDER_REVIEW` cycle.
 - Override published business decisions made by a Major Head, except through a formally authorized escalation path that is fully audited.
 
-> **Implementation note:** System Administrators have elevated technical privilege but must not bypass business-layer authorization checks. All privileged data mutations performed by a System Administrator must produce an audit log entry with the actor, reason, and timestamp.
+> **Implementation note:** System Administrators have elevated technical privilege but must not bypass business-layer authorization checks. Their application-review mutations must produce an audit log entry with the actor, before/after state, and timestamp.
 
 ---
 

@@ -32,10 +32,9 @@ listRuleSets(@CurrentUser() user: AuthUser) { ... }
 
 ### Special Write Restrictions for `SYSTEM_ADMINISTRATOR`
 
-By business logic design: **System Administrators are not business managers and must not modify business data.**
-- `SYSTEM_ADMINISTRATOR` **MAY** be included in `@Roles()` for `GET` (Read) endpoints to facilitate system-wide monitoring.
-- `SYSTEM_ADMINISTRATOR` **MUST NOT** be included in `@Roles()` for write endpoints (`POST`, `PUT`, `PATCH`, `DELETE`) of business modules (such as criteria creation, scoring version publishing, application approval, and achievement modifications). 
-- If a generated PR/code block allows Admin write operations on these modules, flag it as a violation and request the removal of `SYSTEM_ADMINISTRATOR` from the decorator.
+`SYSTEM_ADMINISTRATOR` may approve or reject submitted applications and review their achievements only while the cycle is `UNDER_REVIEW`.
+- These actions are global in scope and create an audit record with actor, before/after state, and timestamp; no reason is required.
+- `SYSTEM_ADMINISTRATOR` **MUST NOT** be included in write endpoints for other business resources (such as criteria creation or scoring-version publishing).
 
 ---
 
