@@ -386,10 +386,13 @@ export function AchievementSelector({
   );
 
   const matchingAchievements = useMemo(() => {
+    if (disabled) {
+      return achievements.filter((ach) => selectedIds.includes(ach.id));
+    }
     return achievements.filter(
       (ach) => isAchievementMatchingCriterion(criterion.code, ach) || selectedIds.includes(ach.id),
     );
-  }, [achievements, criterion.code, selectedIds]);
+  }, [achievements, criterion.code, selectedIds, disabled]);
 
   const selectedAchievements = useMemo(() => {
     return achievements.filter((ach) => selectedIds.includes(ach.id));
@@ -480,6 +483,12 @@ export function AchievementSelector({
                   </span>
                 ) : criterion.condition ? (
                   <span>ĐK: {criterion.condition}</span>
+                ) : disabled ? (
+                  <span className="text-slate-400">
+                    {criterion.isMandatory
+                      ? 'Chưa đính kèm minh chứng'
+                      : 'Không có minh chứng đính kèm'}
+                  </span>
                 ) : (
                   <span>Nhấn để xem chi tiết và chọn minh chứng</span>
                 )}
@@ -511,7 +520,12 @@ export function AchievementSelector({
             </span>
           ) : isSelected ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#002b6b] px-3 py-1 text-xs font-semibold text-white shadow-xs">
-              <Check className="size-3.5" /> Đã chọn ({selectedIds.length})
+              <Check className="size-3.5" />{' '}
+              {disabled ? `Đã đính kèm (${selectedIds.length})` : `Đã chọn (${selectedIds.length})`}
+            </span>
+          ) : disabled ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
+              {criterion.isMandatory ? 'Thiếu minh chứng' : 'Không có minh chứng'}
             </span>
           ) : criterion.isMandatory ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
@@ -550,44 +564,56 @@ export function AchievementSelector({
               </div>
               <div>
                 <p className="text-sm font-semibold text-slate-800">
-                  Chưa có thành tích phù hợp cho tiêu chí &quot;{criterion.name}&quot;
+                  {disabled
+                    ? `Không có minh chứng nào được gắn cho tiêu chí "${criterion.name}"`
+                    : `Chưa có thành tích phù hợp cho tiêu chí "${criterion.name}"`}
                 </p>
                 <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-                  {criterion.isMandatory
-                    ? 'Đây là tiêu chí bắt buộc. Hãy khai báo thông tin và tải tệp minh chứng trong Kho thành tích để hoàn thiện hồ sơ.'
-                    : 'Tiêu chí này là tự chọn. Bạn có thể bỏ qua nếu không có minh chứng hoặc khai báo thêm để được cộng điểm.'}
+                  {disabled
+                    ? criterion.isMandatory
+                      ? 'Hồ sơ đã nộp không có minh chứng được đính kèm cho tiêu chí bắt buộc này.'
+                      : 'Tiêu chí này là tự chọn và không có minh chứng nào được đính kèm trong hồ sơ đã nộp.'
+                    : criterion.isMandatory
+                      ? 'Đây là tiêu chí bắt buộc. Hãy khai báo thông tin và tải tệp minh chứng trong Kho thành tích để hoàn thiện hồ sơ.'
+                      : 'Tiêu chí này là tự chọn. Bạn có thể bỏ qua nếu không có minh chứng hoặc khai báo thêm để được cộng điểm.'}
                 </p>
               </div>
-              <div className="flex justify-center pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDeclareMode('MANUAL');
-                    setIsDeclaring(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#002b6b] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#1a428a]"
-                >
-                  <Plus className="size-3.5" /> Khai báo thành tích ngay
-                </button>
-              </div>
+              {!disabled && (
+                <div className="flex justify-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeclareMode('MANUAL');
+                      setIsDeclaring(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#002b6b] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#1a428a]"
+                  >
+                    <Plus className="size-3.5" /> Khai báo thành tích ngay
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             /* List of Matching Achievements */
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-500">
-                  Chọn minh chứng của bạn để đối chiếu cho tiêu chí này:
+                  {disabled
+                    ? `Minh chứng đã đính kèm trong hồ sơ (${matchingAchievements.length}):`
+                    : 'Chọn minh chứng của bạn để đối chiếu cho tiêu chí này:'}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDeclareMode('MANUAL');
-                    setIsDeclaring(true);
-                  }}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#002b6b] hover:text-[#1a428a] hover:underline"
-                >
-                  <Plus className="size-3.5" /> Khai báo thêm thành tích
-                </button>
+                {!disabled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeclareMode('MANUAL');
+                      setIsDeclaring(true);
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#002b6b] hover:text-[#1a428a] hover:underline"
+                  >
+                    <Plus className="size-3.5" /> Khai báo thêm thành tích
+                  </button>
+                )}
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -597,10 +623,12 @@ export function AchievementSelector({
                     <div
                       key={achievement.id}
                       onClick={() => toggleSelect(achievement.id)}
-                      className={`group relative flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-all ${
-                        selected
-                          ? 'border-[#002b6b] bg-[#f0f4ff]/80 shadow-xs ring-1 ring-[#002b6b]'
-                          : 'border-slate-200 bg-white hover:border-[#002b6b]/40 hover:bg-slate-50/70'
+                      className={`group relative flex items-start gap-3 rounded-xl border p-4 transition-all ${
+                        disabled
+                          ? 'cursor-default border-[#002b6b]/30 bg-[#f8faff]'
+                          : selected
+                            ? 'cursor-pointer border-[#002b6b] bg-[#f0f4ff]/80 shadow-xs ring-1 ring-[#002b6b]'
+                            : 'cursor-pointer border-slate-200 bg-white hover:border-[#002b6b]/40 hover:bg-slate-50/70'
                       }`}
                     >
                       <input
@@ -609,7 +637,9 @@ export function AchievementSelector({
                         checked={selected}
                         onChange={() => toggleSelect(achievement.id)}
                         onClick={(e) => e.stopPropagation()}
-                        className="mt-1 size-4 cursor-pointer rounded accent-[#002b6b]"
+                        className={`mt-1 size-4 rounded accent-[#002b6b] ${
+                          disabled ? 'cursor-default' : 'cursor-pointer'
+                        }`}
                       />
 
                       <div className="min-w-0 flex-1 space-y-1.5">
@@ -768,6 +798,7 @@ export function AchievementSelector({
                         fallback: 'Không thể tạo thành tích. Vui lòng thử lại.',
                         id: 'create-achievement-selector-error',
                       });
+                      throw error;
                     }
                   }}
                   onUploadAttachment={(file, onProgress) =>

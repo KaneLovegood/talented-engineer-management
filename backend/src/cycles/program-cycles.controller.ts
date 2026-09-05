@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -129,5 +130,15 @@ export class ProgramCyclesController {
     @Body() dto: ConfirmPaperApplicationDto,
   ) {
     return this.cyclesService.confirmPaper(user, id, applicationId, dto);
+  }
+
+  @Put(':id/form-template')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  updateFormTemplate(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.cyclesService.updateFormTemplate(user, id, body);
   }
 }

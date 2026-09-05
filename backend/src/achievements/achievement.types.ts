@@ -122,6 +122,7 @@ export interface ActiveCycleResponse {
     title: string;
   };
   criteria: ActiveCycleCriterionResponse[];
+  applicationFormTemplate?: Record<string, unknown> | null;
 }
 
 export interface StudentApplicationResponse {

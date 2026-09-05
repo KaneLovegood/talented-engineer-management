@@ -23,6 +23,7 @@ import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
+import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '../cycles/default-application-template';
 import { ApplicationFormDto } from '../cycles/dto/application-form.dto';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
@@ -676,7 +677,10 @@ export class AchievementsService implements OnModuleInit {
       .exec();
     if (
       (cycle.status === 'UNDER_REVIEW' && existing?.status !== 'NEEDS_SUPPLEMENT') ||
-      (existing && existing.status !== 'DRAFT' && existing.status !== 'NEEDS_SUPPLEMENT')
+      (existing &&
+        existing.status !== 'DRAFT' &&
+        existing.status !== 'NEEDS_SUPPLEMENT' &&
+        existing.status !== 'REJECTED')
     ) {
       throw new ConflictException('Hồ sơ đã nộp không thể chỉnh sửa.');
     }
@@ -709,6 +713,8 @@ export class AchievementsService implements OnModuleInit {
           {
             $set: {
               applicationForm: dto.applicationForm ?? existing?.applicationForm ?? null,
+              status: 'DRAFT',
+              result: 'PENDING',
               submissionMethod,
               updatedAt: new Date(),
             },
@@ -738,7 +744,7 @@ export class AchievementsService implements OnModuleInit {
       .findOne({
         evaluationCycleId: cycle._id,
         studentId: user.id,
-        status: { $in: ['DRAFT', 'NEEDS_SUPPLEMENT'] },
+        status: { $in: ['DRAFT', 'NEEDS_SUPPLEMENT', 'REJECTED'] },
       })
       .exec();
     if (
@@ -817,6 +823,7 @@ export class AchievementsService implements OnModuleInit {
                 application.submissionMethod === 'PAPER' ? null : application.paperReceivedAt,
               scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
               status: application.status === 'NEEDS_SUPPLEMENT' ? 'RESUBMITTED' : 'SUBMITTED',
+              result: 'PENDING',
               studentProfileSnapshot: application.applicationForm,
               submittedAt: new Date(),
             },
@@ -882,6 +889,57 @@ export class AchievementsService implements OnModuleInit {
     return null;
   }
 
+  async reapplyApplication(user: AuthUser, cycleId: string): Promise<StudentApplicationResponse> {
+    this.assertStudent(user);
+    const cycle = await this.loadCycleForStudent(user, cycleId, {
+      allowSupplement: true,
+      checkUniqueActiveProgramApplication: true,
+    });
+    const application = await this.applicationModel.findOne({
+      evaluationCycleId: cycle._id,
+      studentId: user.id,
+      status: 'REJECTED',
+    });
+    if (!application) {
+      throw new BadRequestException('Chỉ có thể đăng ký xét tuyển lại cho hồ sơ không đạt.');
+    }
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.applicationModel.updateOne(
+          { _id: application._id },
+          {
+            $set: {
+              status: 'DRAFT',
+              result: 'PENDING',
+              totalScore: 0,
+              rank: null,
+              scoreBreakdown: [],
+              submittedAt: null,
+              paperReceivedAt: null,
+              updatedAt: new Date(),
+            },
+          },
+          { session },
+        );
+        await this.applicationAchievementModel.updateMany(
+          { applicationId: application._id },
+          {
+            $set: {
+              reviewStatus: 'PENDING',
+              reviewerComment: null,
+            },
+          },
+          { session },
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+    const updated = await this.applicationModel.findById(application._id).lean().exec();
+    return this.mapApplication(updated!);
+  }
+
   async create(user: AuthUser, dto: CreateAchievementDto): Promise<StudentAchievementResponse> {
     this.assertStudent(user);
     const type = await this.requireType(dto.achievementTypeId);
@@ -920,15 +978,17 @@ export class AchievementsService implements OnModuleInit {
         ? attrs.score
         : typeof attrs.numericValue === 'number'
           ? attrs.numericValue
-          : typeof attrs.gpa === 'number'
-            ? attrs.gpa
-            : typeof attrs.gradePointAverage === 'number'
-              ? attrs.gradePointAverage
-              : typeof attrs.conductScore === 'number'
-                ? attrs.conductScore
-                : typeof attrs.semesterAverage === 'number'
-                  ? attrs.semesterAverage
-                  : null);
+          : typeof attrs.SCORE_AVG_4 === 'number'
+            ? attrs.SCORE_AVG_4
+            : typeof attrs.gpa === 'number'
+              ? attrs.gpa
+              : typeof attrs.gradePointAverage === 'number'
+                ? attrs.gradePointAverage
+                : typeof attrs.conductScore === 'number'
+                  ? attrs.conductScore
+                  : typeof attrs.semesterAverage === 'number'
+                    ? attrs.semesterAverage
+                    : null);
     const resolvedText =
       dto.textValue?.trim() ||
       (attrs.textValue as string)?.trim() ||
@@ -1060,15 +1120,17 @@ export class AchievementsService implements OnModuleInit {
         ? attrs.score
         : typeof attrs.numericValue === 'number'
           ? attrs.numericValue
-          : typeof attrs.gpa === 'number'
-            ? attrs.gpa
-            : typeof attrs.gradePointAverage === 'number'
-              ? attrs.gradePointAverage
-              : typeof attrs.conductScore === 'number'
-                ? attrs.conductScore
-                : typeof attrs.semesterAverage === 'number'
-                  ? attrs.semesterAverage
-                  : null);
+          : typeof attrs.SCORE_AVG_4 === 'number'
+            ? attrs.SCORE_AVG_4
+            : typeof attrs.gpa === 'number'
+              ? attrs.gpa
+              : typeof attrs.gradePointAverage === 'number'
+                ? attrs.gradePointAverage
+                : typeof attrs.conductScore === 'number'
+                  ? attrs.conductScore
+                  : typeof attrs.semesterAverage === 'number'
+                    ? attrs.semesterAverage
+                    : null);
     const resolvedText =
       dto.textValue?.trim() ||
       (attrs.textValue as string)?.trim() ||
@@ -1771,6 +1833,13 @@ export class AchievementsService implements OnModuleInit {
       source: value === null || value === undefined || value === '' ? null : source,
     });
 
+    let studentMajorName = major?.name ?? program.majorCode;
+    let studentSpecialization: string | null = null;
+    if (studentMajorName === 'Kỹ thuật phần mềm') {
+      studentMajorName = 'Công nghệ thông tin';
+      studentSpecialization = 'Kỹ thuật phần mềm';
+    }
+
     return {
       academicAchievements: field(academicAchievements || null, 'ACHIEVEMENT'),
       academicResult: field(
@@ -1798,10 +1867,10 @@ export class AchievementsService implements OnModuleInit {
           : null,
         'ACHIEVEMENT',
       ),
-      majorName: field(major?.name ?? program.majorCode, 'PROGRAM'),
+      majorName: field(studentMajorName, 'PROGRAM'),
       phone: field(null, null),
       placeOfBirth: field(null, null),
-      specialization: field(null, null),
+      specialization: field(studentSpecialization, studentSpecialization ? 'PROGRAM' : null),
       studentCode: field(user.institutionalCode, 'USER'),
     };
   }
@@ -2192,6 +2261,12 @@ export class AchievementsService implements OnModuleInit {
           pointsDescription: String(item.maxScore),
         };
       }),
+      applicationFormTemplate:
+        cycle.applicationFormTemplate &&
+        Array.isArray(cycle.applicationFormTemplate.blocks) &&
+        cycle.applicationFormTemplate.blocks.length > 0
+          ? cycle.applicationFormTemplate
+          : DEFAULT_KSTN_TEMPLATE_CONFIG,
     };
   }
 

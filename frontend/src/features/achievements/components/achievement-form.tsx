@@ -452,48 +452,56 @@ export function AchievementForm({
     selectedInitialType,
   ]);
 
-  async function uploadSelectedFile(file: File) {
-    if (!onUploadAttachment) {
-      setFileError('Không thể tải tệp ở thời điểm này.');
-      return;
-    }
+  function handleSelectFile(file: File) {
     if (file.size > 10 * 1024 * 1024) {
       setSelectedFile(null);
       setFileError('Tệp minh chứng không được vượt quá 10 MB.');
       return;
     }
     setSelectedFile(file);
+    setUploadedAttachment(null);
     setFileError(null);
-    setUploadProgress(0);
-    setIsUploading(true);
-    try {
-      const attachment = await onUploadAttachment(file, setUploadProgress);
-      setUploadedAttachment(attachment);
-      setUploadProgress(100);
-      if (attachment.duplicate) {
-        notification.warning(
-          'Tệp này trùng với minh chứng bạn đã tải trước đó; hệ thống đã dùng lại tệp cũ.',
-          { id: 'duplicate-direct-achievement-attachment' },
-        );
-      }
-    } catch (error) {
-      setUploadedAttachment(null);
-      notifyApiError(error, {
-        fallback: 'Không thể tải tệp minh chứng. Vui lòng thử lại.',
-        id: 'upload-direct-achievement-attachment',
-      });
-    } finally {
-      setIsUploading(false);
-    }
   }
 
   async function submit(values: AchievementFormValues) {
-    if (directSubmission && !uploadedAttachment) {
+    if (directSubmission && !selectedFile && !uploadedAttachment) {
       setFileError('Vui lòng chọn tệp minh chứng.');
       return;
     }
 
+    // Nếu người dùng chọn tệp mới, chỉ tải lên MinIO khi nhấn Nộp xét duyệt
+    let attachment = uploadedAttachment;
+    if (directSubmission && selectedFile && !attachment) {
+      if (!onUploadAttachment) {
+        setFileError('Không thể tải tệp ở thời điểm này.');
+        return;
+      }
+      setIsUploading(true);
+      setUploadProgress(0);
+      try {
+        attachment = await onUploadAttachment(selectedFile, setUploadProgress);
+        setUploadedAttachment(attachment);
+        setUploadProgress(100);
+        if (attachment.duplicate) {
+          notification.warning(
+            'Tệp này trùng với minh chứng bạn đã tải trước đó; hệ thống đã dùng lại tệp cũ.',
+            { id: 'duplicate-direct-achievement-attachment' },
+          );
+        }
+      } catch (error) {
+        setIsUploading(false);
+        notifyApiError(error, {
+          fallback: 'Không thể tải tệp minh chứng lên máy chủ. Vui lòng thử lại.',
+          id: 'upload-direct-achievement-attachment',
+        });
+        return;
+      } finally {
+        setIsUploading(false);
+      }
+    }
+
     const attrs = values.attributes || {};
+    const typeCode = activeType?.code?.toUpperCase() || '';
 
     let title = achievement?.title || initialInput?.title || activeType?.name || 'Thành tích';
     let issuer = achievement?.issuer || initialInput?.issuer || 'Chưa cập nhật';
@@ -503,7 +511,22 @@ export function AchievementForm({
     if (isLanguageCertificate) {
       const certObj = certificates.find((c) => c.code === selectedCertificateCode);
       const langObj = languages.find((l) => l.code === selectedLanguageCode);
-      title = `${certObj?.name || selectedCertificateCode} (${langObj?.name || selectedLanguageCode}) - ${languageRawValue}`;
+
+      let cleanCertName = certObj?.name || selectedCertificateCode;
+      if (cleanCertName.toUpperCase().includes('IELTS')) {
+        cleanCertName = 'IELTS';
+      } else if (cleanCertName.toUpperCase().includes('TOEIC')) {
+        cleanCertName = 'TOEIC';
+      } else if (cleanCertName.toUpperCase().includes('TOEFL')) {
+        cleanCertName = 'TOEFL';
+      } else if (cleanCertName.toUpperCase().includes('VSTEP')) {
+        cleanCertName = 'VSTEP';
+      }
+
+      const langName =
+        langObj?.name || (selectedLanguageCode === 'EN' ? 'Tiếng Anh' : selectedLanguageCode);
+      // Format chuẩn: (Tiếng Anh) IELTS - ngôn ngữ ở trước, không gắn hậu tố điểm số vào title
+      title = `(${langName}) ${cleanCertName}`;
       issuer = certObj?.issuer || 'Đơn vị tổ chức thi quốc tế';
       if (!isNaN(Number(languageRawValue))) {
         numericValue = Number(languageRawValue);
@@ -517,43 +540,86 @@ export function AchievementForm({
             : (cefrRanks[String(targetLvl).toUpperCase()] ?? 3);
         level = `CEFR: ${targetLvl} (Bậc ${rank})`;
       }
+    } else if (typeCode === 'COMPETITION_AWARD') {
+      title =
+        String(attrs.competitionName || '').trim() || activeType?.name || 'Giải thưởng cuộc thi';
+      issuer = String(attrs.competitionScope || '').trim() || 'Ban tổ chức cuộc thi';
+      level = String(attrs.awardRank || '').trim() || undefined;
+    } else if (typeCode === 'SCIENTIFIC_PUBLICATION') {
+      title = String(attrs.publicationName || '').trim() || activeType?.name || 'Bài báo khoa học';
+      issuer = String(attrs.publicationScope || '').trim() || 'Hội đồng khoa học';
+      level = String(attrs.authorRole || '').trim() || undefined;
+    } else if (typeCode === 'ACADEMIC_TRANSCRIPT') {
+      title = activeType?.name || 'Bảng điểm học tập';
+      issuer = 'Trường Đại học Công nghiệp TP.HCM';
+      const rawGpa = attrs.SCORE_AVG_4 ?? attrs.gradePointAverage ?? attrs.score;
+      if (rawGpa !== undefined && rawGpa !== null && !isNaN(Number(rawGpa))) {
+        numericValue = Number(rawGpa);
+      }
+      level =
+        String(attrs.SEMESTER_ACADEMIC_PERFORMANCE || attrs.academicClassification || '').trim() ||
+        undefined;
+    } else if (typeCode === 'CONDUCT_SCORE') {
+      title = activeType?.name || 'Điểm rèn luyện';
+      issuer = 'Trường Đại học Công nghiệp TP.HCM';
+      const rawConduct = attrs.conductScore;
+      if (rawConduct !== undefined && rawConduct !== null && !isNaN(Number(rawConduct))) {
+        numericValue = Number(rawConduct);
+      }
+      level = String(attrs.conductClassification || '').trim() || undefined;
+    } else if (typeCode === 'PROFESSIONAL_TRAINING') {
+      title = String(attrs.trainingName || '').trim() || activeType?.name || 'Bồi dưỡng chuyên môn';
+      issuer = String(attrs.organizer || '').trim() || 'Đơn vị đào tạo';
+      const rawHours = attrs.durationHours;
+      if (rawHours !== undefined && rawHours !== null && !isNaN(Number(rawHours))) {
+        numericValue = Number(rawHours);
+      }
+      level = String(attrs.trainingType || '').trim() || undefined;
+    } else if (typeCode === 'EXTRACURRICULAR_ACTIVITY') {
+      title = String(attrs.activityName || '').trim() || activeType?.name || 'Hoạt động ngoại khóa';
+      issuer = String(attrs.organization || '').trim() || 'Đơn vị tổ chức';
+      level = String(attrs.role || '').trim() || undefined;
     } else {
-      const titleKey = Object.keys(attrs).find((k) =>
-        /title|name|topic|paper|publication|ten|tenbaibao|tengiaithuong|tenchungchi/i.test(k),
+      // Fallback chung an toàn cho các loại mở rộng tùy biến trong tương lai
+      const titleKey = Object.keys(attrs).find(
+        (k) => /title|name|topic|ten/i.test(k) && !/scope|org/i.test(k),
       );
       if (titleKey && attrs[titleKey]) {
         title = String(attrs[titleKey]).trim();
       }
-
       const issuerKey = Object.keys(attrs).find((k) =>
-        /issuer|organization|organizer|scope|donvi|noicap|phapvi/i.test(k),
+        /issuer|organization|organizer|donvi|noicap/i.test(k),
       );
       if (issuerKey && attrs[issuerKey]) {
         issuer = String(attrs[issuerKey]).trim();
       }
-
-      const numKey = Object.keys(attrs).find(
-        (k) =>
-          /score|gpa|point|average|value|count|diem|soluong|sotiet/i.test(k) &&
-          attrs[k] !== undefined &&
-          attrs[k] !== null &&
-          attrs[k] !== '',
-      );
+      const numKey = Object.keys(attrs).find((k) => /score|point|value|diem/i.test(k));
       if (numKey && !isNaN(Number(attrs[numKey]))) {
         numericValue = Number(attrs[numKey]);
       }
-
-      const levelKey = Object.keys(attrs).find((k) =>
-        /level|rank|scope|capdo|phamvi|hang/i.test(k),
-      );
+      const levelKey = Object.keys(attrs).find((k) => /level|rank|capdo|hang/i.test(k));
       if (levelKey && attrs[levelKey]) {
         level = String(attrs[levelKey]).trim();
       }
     }
 
-    const dateKey = Object.keys(attrs).find((k) => /date|time|year|ngay|nam/i.test(k));
+    // Tìm trường ngày hợp lệ từ attributes (tránh match nhầm tên như competitionName hay publicationName)
+    const dateField = activeSchema.find((f) => f.type === 'date');
+    let rawDateVal = dateField && attrs[dateField.key] ? String(attrs[dateField.key]).trim() : '';
+    if (!rawDateVal) {
+      const dateKey = Object.keys(attrs).find(
+        (k) =>
+          !/name/i.test(k) &&
+          /(^date|date$|_date|issued_?date|expiry_?date|ngay|^nam$|_nam)/i.test(k),
+      );
+      if (dateKey && attrs[dateKey]) {
+        rawDateVal = String(attrs[dateKey]).trim();
+      }
+    }
+
+    const isValidDate = Boolean(rawDateVal && !isNaN(Date.parse(rawDateVal)));
     const issuedDate =
-      (dateKey ? String(attrs[dateKey] || '').trim() : '') ||
+      (isValidDate ? rawDateVal.slice(0, 10) : '') ||
       achievement?.issuedDate?.slice(0, 10) ||
       initialInput?.issuedDate ||
       new Date().toISOString().slice(0, 10);
@@ -580,7 +646,7 @@ export function AchievementForm({
           attributes: cleanAttributes,
         },
         achievement?.id,
-        directSubmission ? { attachmentId: uploadedAttachment?.id } : undefined,
+        directSubmission ? { attachmentId: attachment?.id } : undefined,
       );
     } catch (error) {
       notifyApiError(error, {
@@ -841,21 +907,49 @@ export function AchievementForm({
               </p>
             </div>
 
-            {uploadedAttachment ? (
-              <div className="flex min-h-11 items-center gap-3 rounded-xl border border-slate-300 bg-slate-50 px-4 text-sm">
-                <FileCheck2 aria-hidden="true" className="size-4.5 shrink-0 text-[#0b6b3e]" />
-                <span className="min-w-0 flex-1 truncate font-medium text-slate-800">
-                  {uploadedAttachment.originalName}
+            {uploadedAttachment || selectedFile ? (
+              <div className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2 text-sm">
+                <FileCheck2 aria-hidden="true" className="size-5 shrink-0 text-[#0b6b3e]" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-slate-800">
+                    {selectedFile?.name ?? uploadedAttachment?.originalName}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {selectedFile
+                      ? `${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB`
+                      : uploadedAttachment
+                        ? `${(uploadedAttachment.sizeBytes / (1024 * 1024)).toFixed(2)} MB`
+                        : ''}
+                  </p>
+                </div>
+                <span
+                  className={`rounded px-2.5 py-1 text-xs font-semibold ${
+                    uploadedAttachment
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-blue-50 text-blue-700'
+                  }`}
+                >
+                  {uploadedAttachment ? 'Đã tải lên' : 'Đã chọn (chờ nộp)'}
                 </span>
-                <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                  Đã tải lên
-                </span>
+                <button
+                  type="button"
+                  title="Bỏ chọn tệp này"
+                  disabled={isUploading}
+                  onClick={() => {
+                    setSelectedFile(null);
+                    setUploadedAttachment(null);
+                    setFileError(null);
+                  }}
+                  className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700 disabled:opacity-50"
+                >
+                  <X className="size-4" />
+                </button>
               </div>
             ) : (
               <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 px-4 py-4 text-sm text-[#434651] transition focus-within:ring-3 focus-within:ring-[#395ca5]/20 hover:border-[#002b6b] hover:bg-slate-50">
                 <FileUp aria-hidden="true" className="size-6 text-[#395ca5]" />
                 <span className="min-w-0 truncate font-semibold text-slate-700">
-                  {selectedFile?.name ?? 'Chọn PDF, PNG hoặc JPEG (tối đa 10 MB)'}
+                  Chọn PDF, PNG hoặc JPEG (tối đa 10 MB)
                 </span>
                 <span className="text-xs text-slate-400">
                   Nhấn để duyệt tệp từ thiết bị của bạn
@@ -867,7 +961,7 @@ export function AchievementForm({
                   onChange={(event) => {
                     const file = event.target.files?.[0] ?? null;
                     if (file) {
-                      void uploadSelectedFile(file);
+                      handleSelectFile(file);
                     }
                   }}
                 />

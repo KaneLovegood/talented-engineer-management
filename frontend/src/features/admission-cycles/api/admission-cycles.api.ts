@@ -11,6 +11,7 @@ import type {
   RecordPaperApplicationInput,
   UpdateAdmissionCycleInput,
 } from '@/features/admission-cycles/types/admission-cycle.types';
+import type { ApplicationFormTemplateConfig } from '@/features/admission-cycles/types/application-form-template.types';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { formatCycleDeleteBlockedMessage } from '@/lib/api-error';
 
@@ -59,6 +60,14 @@ export async function updateAdmissionCycleStatus(
   status: AdmissionCycleStatus,
 ): Promise<AdmissionCycle> {
   return (await apiClient.patch<AdmissionCycle>(`/program-cycles/${id}/status`, { status })).data;
+}
+
+export async function updateCycleFormTemplate(
+  cycleId: string,
+  template: ApplicationFormTemplateConfig,
+): Promise<AdmissionCycle> {
+  return (await apiClient.put<AdmissionCycle>(`/program-cycles/${cycleId}/form-template`, template))
+    .data;
 }
 
 export async function deleteAdmissionCycle(id: string, adminReason?: string): Promise<null> {

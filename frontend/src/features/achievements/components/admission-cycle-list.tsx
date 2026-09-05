@@ -30,6 +30,9 @@ export function AdmissionCycleList({
   const applicationsQuery = useQuery(myApplicationsQueryOptions());
 
   const [selectedCycleId, setSelectedCycleId] = useState<string | null>(cycleIdParam);
+  const [initialStepperTab, setInitialStepperTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>(
+    'CRITERIA_INFO',
+  );
 
   useEffect(() => {
     if (cycleIdParam) {
@@ -56,6 +59,7 @@ export function AdmissionCycleList({
       <StudentApplicationStepper
         cycleId={selectedCycleId}
         achievements={achievements}
+        initialTab={initialStepperTab}
         onApplicationChanged={onApplicationChanged}
         onClose={() => {
           setSelectedCycleId(null);
@@ -107,8 +111,9 @@ export function AdmissionCycleList({
           const app = appByCycleId.get(cycle.id);
           const isExpired = now > new Date(cycle.applicationEndAt).getTime();
           const isNeedsSupplement = app?.status === 'NEEDS_SUPPLEMENT';
-          const isSubmitted = Boolean(app && app.status !== 'DRAFT' && !isNeedsSupplement);
+          const isRejected = app?.status === 'REJECTED' || app?.result === 'NOT_ADMITTED';
           const hasDraft = Boolean(app && app.status === 'DRAFT');
+          const isSubmitted = Boolean(app && !hasDraft && !isNeedsSupplement && !isRejected);
           const mandatoryCount = cycle.criteria.filter((c) => c.isMandatory).length;
           const isSupplementary = cycle.roundNumber > 1;
 
@@ -117,6 +122,11 @@ export function AdmissionCycleList({
               key={cycle.id}
               onClick={() => {
                 setSelectedCycleId(cycle.id);
+                setInitialStepperTab(
+                  isRejected || isSubmitted || isNeedsSupplement
+                    ? 'APPLY_STEPPER'
+                    : 'CRITERIA_INFO',
+                );
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               className="group relative cursor-pointer overflow-hidden rounded-2xl border border-[#395ca5]/20 bg-gradient-to-br from-white via-white to-[#f0f4fd] p-5 shadow-[0_2px_12px_rgba(0,43,107,0.04)] transition-all duration-200 hover:border-[#002b6b]/40 hover:shadow-md sm:p-6"
@@ -150,11 +160,13 @@ export function AdmissionCycleList({
                             ? 'border border-rose-200 bg-rose-50 text-rose-700'
                             : isNeedsSupplement
                               ? 'border border-orange-300 bg-orange-50 text-orange-700'
-                              : isSubmitted
-                                ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                                : hasDraft
-                                  ? 'border border-amber-200 bg-amber-50 text-amber-700'
-                                  : 'border border-blue-200 bg-blue-50 text-blue-700'
+                              : isRejected
+                                ? 'border border-rose-200 bg-rose-50 text-rose-700'
+                                : isSubmitted
+                                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                                  : hasDraft
+                                    ? 'border border-amber-200 bg-amber-50 text-amber-700'
+                                    : 'border border-blue-200 bg-blue-50 text-blue-700'
                         }`}
                       >
                         <span
@@ -163,22 +175,26 @@ export function AdmissionCycleList({
                               ? 'bg-rose-500'
                               : isNeedsSupplement
                                 ? 'animate-pulse bg-orange-500'
-                                : isSubmitted
-                                  ? 'bg-emerald-500'
-                                  : hasDraft
-                                    ? 'bg-amber-500'
-                                    : 'animate-pulse bg-blue-500'
+                                : isRejected
+                                  ? 'bg-rose-500'
+                                  : isSubmitted
+                                    ? 'bg-emerald-500'
+                                    : hasDraft
+                                      ? 'bg-amber-500'
+                                      : 'animate-pulse bg-blue-500'
                           }`}
                         />
                         {isExpired
                           ? 'Đã hết hạn'
                           : isNeedsSupplement
                             ? 'Cần bổ sung hồ sơ'
-                            : isSubmitted
-                              ? 'Đã nộp hồ sơ'
-                              : hasDraft
-                                ? 'Đang soạn nháp'
-                                : 'Đang nhận hồ sơ'}
+                            : isRejected
+                              ? 'Hồ sơ không đạt'
+                              : isSubmitted
+                                ? 'Đã nộp hồ sơ'
+                                : hasDraft
+                                  ? 'Đang soạn nháp'
+                                  : 'Đang nhận hồ sơ'}
                       </span>
                     </div>
 
@@ -222,6 +238,11 @@ export function AdmissionCycleList({
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedCycleId(cycle.id);
+                      setInitialStepperTab(
+                        isRejected || isSubmitted || isNeedsSupplement
+                          ? 'APPLY_STEPPER'
+                          : 'CRITERIA_INFO',
+                      );
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className="h-10 cursor-pointer border border-[#002b6b]/40 bg-white font-semibold text-[#002b6b] shadow-2xs transition-all group-hover:border-[#002b6b] group-hover:bg-[#002b6b] group-hover:text-white hover:border-[#002b6b] hover:bg-[#002b6b] hover:text-white"
@@ -229,11 +250,13 @@ export function AdmissionCycleList({
                     <Eye className="mr-1.5 size-4" />
                     {isNeedsSupplement
                       ? 'Bổ sung hồ sơ ngay'
-                      : isSubmitted
-                        ? 'Xem hồ sơ đã nộp'
-                        : hasDraft
-                          ? 'Tiếp tục soạn hồ sơ'
-                          : 'Xem thông tin & Nộp hồ sơ'}
+                      : isRejected
+                        ? 'Xem kết quả hồ sơ'
+                        : isSubmitted
+                          ? 'Xem hồ sơ đã nộp'
+                          : hasDraft
+                            ? 'Tiếp tục soạn hồ sơ'
+                            : 'Xem thông tin & Nộp hồ sơ'}
                   </Button>
                 </div>
               </div>

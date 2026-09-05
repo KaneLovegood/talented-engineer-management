@@ -14,7 +14,7 @@ import {
   FileText,
   ListChecks,
   LoaderCircle,
-  Printer,
+  RotateCcw,
   Save,
   Send,
   Sparkles,
@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
 import {
+  reapplyApplication,
   saveApplicationDraft,
   submitApplication,
   withdrawApplication,
@@ -37,6 +38,7 @@ import {
   type ApplicationFormData,
   ApplicationFormFields,
 } from '@/features/achievements/components/application-form-fields';
+import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import {
   achievementQueryKeys,
   admissionCycleQueryOptions,
@@ -327,11 +329,13 @@ function getCriterionConstraints(criterion: {
 export function StudentApplicationStepper({
   cycleId,
   achievements,
+  initialTab = 'CRITERIA_INFO',
   onApplicationChanged,
   onClose,
 }: {
   achievements: StudentAchievement[];
   cycleId: string;
+  initialTab?: 'CRITERIA_INFO' | 'APPLY_STEPPER';
   onApplicationChanged: () => Promise<void>;
   onClose?: () => void;
 }) {
@@ -346,13 +350,21 @@ export function StudentApplicationStepper({
 
   const hasPhone = Boolean(studentProfile?.phone?.trim());
   const hasDob = Boolean(studentProfile?.dateOfBirth?.trim());
-  const isProfileComplete = hasPhone && hasDob;
+  // Tạm thời ẩn kiểm tra thông tin cá nhân theo yêu cầu
+  const SHOW_PROFILE_CHECK = false;
+  const isProfileComplete = SHOW_PROFILE_CHECK ? hasPhone && hasDob : true;
 
   const [screen, dispatch] = useReducer(applicationScreenReducer, initialScreenState);
-  const [activeTab, setActiveTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>('CRITERIA_INFO');
+  const [activeTab, setActiveTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>(initialTab);
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [expandedCriteria, setExpandedCriteria] = useState<Record<string, boolean>>({});
   const [showFormErrors, setShowFormErrors] = useState(false);
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
 
   const cycle = cycleQuery.data ?? null;
   const application = applicationQuery.data ?? null;
@@ -383,6 +395,22 @@ export function StudentApplicationStepper({
     onSuccess: (submittedApp) => {
       queryClient.setQueryData(achievementQueryKeys.application(cycleId), submittedApp);
       void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
+    },
+  });
+
+  const reapplyMutation = useMutation({
+    mutationFn: () => reapplyApplication(cycleId),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(achievementQueryKeys.application(cycleId), updated);
+      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.applications() });
+      void onApplicationChanged();
+      notification.success('Hồ sơ đã được mở lại để bạn cập nhật và đăng ký xét tuyển.');
+      setActiveTab('APPLY_STEPPER');
+      dispatch({ application: updated, type: 'initialize' });
+      dispatch({ step: 1, type: 'step' });
+    },
+    onError: (err) => {
+      notification.error(getApiErrorMessage(err, { fallback: 'Không thể xét tuyển lại.' }));
     },
   });
 
@@ -421,14 +449,29 @@ export function StudentApplicationStepper({
           (prefilled as any)[k] = prefill[k].value;
         }
       });
+
+      // Nếu ngành đang gán từ đợt tuyển là "Kỹ thuật phần mềm" hoặc sinh viên học lớp DHKTPM,
+      // theo cơ cấu đào tạo thì Ngành của sinh viên là "Công nghệ thông tin", Chuyên ngành là "Kỹ thuật phần mềm"
+      if (
+        (prefilled.majorName === 'Kỹ thuật phần mềm' || prefilled.className?.includes('KTPM')) &&
+        !prefilled.specialization
+      ) {
+        prefilled.majorName = 'Công nghệ thông tin';
+        prefilled.specialization = 'Kỹ thuật phần mềm';
+      }
+
       dispatch({ form: prefilled, type: 'form_prefill' });
     }
   }, [prefill, screen.initialized, applicationForm.fullName, applicationForm.studentCode]);
 
   const expired = cycle ? Date.now() > new Date(cycle.applicationEndAt).getTime() : false;
   const isSupplementMode = application?.status === 'NEEDS_SUPPLEMENT';
-  const submitted = Boolean(application && application.status !== 'DRAFT' && !isSupplementMode);
-  const readOnly = expired || submitted;
+  const isRejected = application?.status === 'REJECTED' || application?.result === 'NOT_ADMITTED';
+  const isDraft = application?.status === 'DRAFT';
+  const isUnderReview = application?.status === 'UNDER_REVIEW';
+  const isResubmitted = application?.status === 'RESUBMITTED';
+  const submitted = Boolean(application && !isDraft && !isSupplementMode && !isRejected);
+  const readOnly = expired || submitted || isRejected;
 
   const mandatoryStudentCriteria = useMemo(() => {
     if (!cycle) {
@@ -658,18 +701,56 @@ export function StudentApplicationStepper({
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                     expired
-                      ? 'bg-rose-50 text-rose-700'
-                      : submitted
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-blue-50 text-blue-700'
+                      ? 'border border-rose-200 bg-rose-50 text-rose-700'
+                      : isSupplementMode
+                        ? 'border border-orange-300 bg-orange-50 text-orange-700'
+                        : isRejected
+                          ? 'border border-rose-200 bg-rose-50 text-rose-700'
+                          : isResubmitted
+                            ? 'border border-blue-200 bg-blue-50 text-blue-700'
+                            : isUnderReview
+                              ? 'border border-indigo-200 bg-indigo-50 text-indigo-700'
+                              : submitted
+                                ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                                : isDraft
+                                  ? 'border border-amber-200 bg-amber-50 text-amber-700'
+                                  : 'border border-blue-200 bg-blue-50 text-blue-700'
                   }`}
                 >
                   <span
                     className={`size-1.5 rounded-full ${
-                      expired ? 'bg-rose-500' : submitted ? 'bg-emerald-500' : 'bg-blue-500'
+                      expired
+                        ? 'bg-rose-500'
+                        : isSupplementMode
+                          ? 'animate-pulse bg-orange-500'
+                          : isRejected
+                            ? 'bg-rose-500'
+                            : isResubmitted
+                              ? 'bg-blue-500'
+                              : isUnderReview
+                                ? 'animate-pulse bg-indigo-500'
+                                : submitted
+                                  ? 'bg-emerald-500'
+                                  : isDraft
+                                    ? 'bg-amber-500'
+                                    : 'bg-blue-500'
                     }`}
                   />
-                  {expired ? 'Đã hết hạn' : submitted ? 'Đã nộp hồ sơ' : 'Đang nhận hồ sơ'}
+                  {expired
+                    ? 'Đã hết hạn'
+                    : isSupplementMode
+                      ? 'Cần bổ sung hồ sơ'
+                      : isRejected
+                        ? 'Hồ sơ không đạt'
+                        : isResubmitted
+                          ? 'Đã nộp lại bổ sung'
+                          : isUnderReview
+                            ? 'Đang xét duyệt'
+                            : submitted
+                              ? 'Đã nộp hồ sơ'
+                              : isDraft
+                                ? 'Đang soạn nháp'
+                                : 'Đang nhận hồ sơ'}
                 </span>
               </div>
 
@@ -701,11 +782,11 @@ export function StudentApplicationStepper({
 
             {/* Top-Right Action Area */}
             <div className="flex shrink-0 items-center gap-3">
-              {profileQuery.isLoading ? (
+              {SHOW_PROFILE_CHECK && profileQuery.isLoading ? (
                 <div className="flex items-center gap-2 text-xs text-slate-400">
                   <LoaderCircle className="size-4 animate-spin" /> Đang kiểm tra thông tin...
                 </div>
-              ) : !isProfileComplete ? (
+              ) : SHOW_PROFILE_CHECK && !isProfileComplete ? (
                 <div className="flex flex-col items-start gap-1.5 sm:items-end">
                   <div className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
                     <AlertTriangle className="size-3.5 shrink-0 text-amber-600" />
@@ -721,17 +802,60 @@ export function StudentApplicationStepper({
                   </Link>
                 </div>
               ) : activeTab === 'CRITERIA_INFO' ? (
-                <Button
-                  onClick={() => setActiveTab('APPLY_STEPPER')}
-                  className="cursor-pointer bg-[#002b6b] font-semibold text-white shadow-xs hover:bg-[#1a428a]"
-                >
-                  <Send className="mr-2 size-4" />
-                  {submitted
-                    ? 'Xem hồ sơ đã nộp'
-                    : application
-                      ? 'Tiếp tục nộp hồ sơ'
-                      : 'Nộp hồ sơ xét tuyển'}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {isRejected ? (
+                    <>
+                      <Button
+                        variant="outline"
+                        onClick={() => setActiveTab('APPLY_STEPPER')}
+                        className="cursor-pointer border-slate-300 font-semibold text-slate-700 shadow-xs hover:bg-slate-100"
+                      >
+                        <Eye className="mr-1.5 size-4 text-[#002b6b]" /> Xem kết quả hồ sơ
+                      </Button>
+                      {!expired && (
+                        <Button
+                          disabled={reapplyMutation.isPending}
+                          onClick={() => reapplyMutation.mutate()}
+                          className="cursor-pointer bg-rose-700 font-semibold text-white shadow-xs hover:bg-rose-800"
+                        >
+                          {reapplyMutation.isPending ? (
+                            <LoaderCircle className="mr-1.5 size-4 animate-spin" />
+                          ) : (
+                            <RotateCcw className="mr-1.5 size-4" />
+                          )}
+                          Xét tuyển lại
+                        </Button>
+                      )}
+                    </>
+                  ) : (
+                    <Button
+                      onClick={() => setActiveTab('APPLY_STEPPER')}
+                      className={`cursor-pointer font-semibold text-white shadow-xs ${
+                        isSupplementMode
+                          ? 'bg-orange-600 hover:bg-orange-700'
+                          : 'bg-[#002b6b] hover:bg-[#1a428a]'
+                      }`}
+                    >
+                      {isSupplementMode ? (
+                        <>
+                          <FileText className="mr-2 size-4" /> Bổ sung hồ sơ
+                        </>
+                      ) : submitted ? (
+                        <>
+                          <Send className="mr-2 size-4" /> Xem hồ sơ đã nộp
+                        </>
+                      ) : application ? (
+                        <>
+                          <Send className="mr-2 size-4" /> Tiếp tục nộp hồ sơ
+                        </>
+                      ) : (
+                        <>
+                          <Send className="mr-2 size-4" /> Nộp hồ sơ xét tuyển
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
               ) : (
                 <Button
                   variant="outline"
@@ -896,34 +1020,7 @@ export function StudentApplicationStepper({
                   <ArrowLeft className="mr-1.5 size-3.5" />
                   Quay lại xem thông tin & tiêu chí ({cycle.criteria.length})
                 </Button>
-                <span className="text-xs font-medium text-slate-500">
-                  {submitted ? 'Hồ sơ đã nộp' : `Bước ${step} / 3: ${STEP_LABELS[step - 1]}`}
-                </span>
               </div>
-              {/* Stepper Progress Bar */}
-              <ol className="grid grid-cols-3 gap-2" aria-label="Các bước nộp hồ sơ">
-                {STEP_LABELS.map((label, index) => {
-                  const number = index + 1;
-                  const isActive = step === number;
-                  const isDone = step > number || submitted;
-
-                  return (
-                    <li
-                      key={label}
-                      className={`rounded-lg border p-2.5 text-center text-xs font-semibold transition-all ${
-                        isActive
-                          ? 'border-[#395ca5] bg-[#d9e2ff] text-[#002b6b]'
-                          : isDone
-                            ? 'border-emerald-200 bg-emerald-50/70 text-emerald-800'
-                            : 'border-[#e0e3e6] bg-white text-[#747782]'
-                      }`}
-                    >
-                      <span className="block text-sm font-bold">{number}</span>
-                      <span className="block truncate">{label}</span>
-                    </li>
-                  );
-                })}
-              </ol>
 
               {expired && (
                 <div
@@ -948,7 +1045,65 @@ export function StudentApplicationStepper({
                     </span>{' '}
                     Vui lòng cập nhật các trường thông tin hoặc bổ sung minh chứng cần thiết, sau đó
                     bấm <strong>Nộp lại hồ sơ bổ sung</strong> ở bước 3.
+                    {application?.reviewerComment && (
+                      <div className="mt-2 rounded-lg border border-orange-200 bg-white/80 p-2.5 text-xs text-orange-950">
+                        <strong>Nhận xét từ Hội đồng:</strong> {application.reviewerComment}
+                      </div>
+                    )}
                   </div>
+                </div>
+              )}
+
+              {isRejected && (
+                <div
+                  role="alert"
+                  className="flex gap-2 rounded-lg border border-rose-300 bg-rose-50 p-3.5 text-sm text-rose-900"
+                >
+                  <AlertCircle aria-hidden="true" className="size-5 shrink-0 text-rose-600" />
+                  <div className="flex-1">
+                    <span className="font-semibold">Hồ sơ xét tuyển không đạt yêu cầu:</span> Hồ sơ
+                    của bạn không đạt điều kiện xét tuyển ở đợt này. Bạn có thể xét tuyển lại trong
+                    thời gian nhận hồ sơ hoặc theo dõi các đợt xét tuyển tiếp theo.
+                    {application?.reviewerComment && (
+                      <div className="mt-2 rounded-lg border border-rose-200 bg-white/80 p-2.5 text-xs text-rose-950">
+                        <strong>Nhận xét từ Hội đồng:</strong> {application.reviewerComment}
+                      </div>
+                    )}
+                    {!expired && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={reapplyMutation.isPending}
+                          onClick={() => reapplyMutation.mutate()}
+                          className="cursor-pointer bg-rose-700 font-semibold text-white shadow-xs hover:bg-rose-800"
+                        >
+                          {reapplyMutation.isPending ? (
+                            <LoaderCircle className="mr-1.5 size-4 animate-spin" />
+                          ) : (
+                            <RotateCcw className="mr-1.5 size-4" />
+                          )}
+                          Xét tuyển lại đợt này
+                        </Button>
+                        <span className="text-xs text-rose-700">
+                          (Nhấn để làm mới hồ sơ và nộp lại)
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {submitted && !isRejected && !isSupplementMode && !expired && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-xs text-blue-900"
+                >
+                  <CheckCircle2 className="size-4 shrink-0 text-[#002b6b]" />
+                  <span>
+                    Bạn đang xem lại hồ sơ đã nộp thành công (chế độ chỉ xem). Hồ sơ đã được ghi
+                    nhận và không thể chỉnh sửa trừ khi có yêu cầu bổ sung từ Hội đồng xét tuyển.
+                  </span>
                 </div>
               )}
 
@@ -977,7 +1132,6 @@ export function StudentApplicationStepper({
               )}
 
               {/* BƯỚC 2: Chọn thành tích */}
-              {/* BƯỚC 2: Chọn thành tích */}
               {step === 2 && (
                 <div className="space-y-4">
                   {/* Step 2 Overview Banner */}
@@ -985,11 +1139,14 @@ export function StudentApplicationStepper({
                     <div className="space-y-1">
                       <h4 className="flex items-center gap-2 text-sm font-bold text-[#002b6b]">
                         <Sparkles className="size-4 text-[#002b6b]" />
-                        Đối chiếu minh chứng theo từng tiêu chí
+                        {readOnly
+                          ? 'Minh chứng đính kèm theo từng tiêu chí'
+                          : 'Đối chiếu minh chứng theo từng tiêu chí'}
                       </h4>
                       <p className="max-w-xl leading-relaxed text-slate-600">
-                        Mỗi tiêu chí bên dưới đã được lọc chính xác theo loại thành tích tương ứng.
-                        Nhấn vào tiêu chí để mở rộng xem chi tiết và tích chọn minh chứng phù hợp.
+                        {readOnly
+                          ? 'Dưới đây là các minh chứng đã được đính kèm trong hồ sơ xét tuyển đã nộp. Nhấn vào tiêu chí để xem chi tiết.'
+                          : 'Mỗi tiêu chí bên dưới đã được lọc chính xác theo loại thành tích tương ứng. Nhấn vào tiêu chí để mở rộng xem chi tiết và tích chọn minh chứng phù hợp.'}
                       </p>
                     </div>
 
@@ -1077,164 +1234,15 @@ export function StudentApplicationStepper({
               {/* BƯỚC 3: Kiểm tra và nộp */}
               {step === 3 && (
                 <div className="space-y-6">
-                  {/* Summary Stats */}
-                  <div className="shadow-3xs space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-                    <h3 className="text-sm font-bold tracking-wider text-[#002b6b] text-slate-900 uppercase">
-                      Thống kê hồ sơ đăng ký
-                    </h3>
-                    <dl className="grid gap-4 text-sm sm:grid-cols-3">
-                      <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5">
-                        <dt className="text-xs text-[#747782]">Tiêu chí đã chọn thành tích</dt>
-                        <dd className="mt-1 text-xl font-bold text-slate-900">
-                          {payloadSelections.length}
-                        </dd>
-                      </div>
-                      <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5">
-                        <dt className="text-xs text-[#747782]">Tổng thành tích đính kèm</dt>
-                        <dd className="mt-1 text-xl font-bold text-slate-900">
-                          {payloadSelections.reduce(
-                            (sum, item) => sum + item.achievementIds.length,
-                            0,
-                          )}
-                        </dd>
-                      </div>
-                      <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5">
-                        <dt className="text-xs text-[#747782]">Tiêu chí bắt buộc còn thiếu</dt>
-                        <dd
-                          className={`mt-1 text-xl font-bold ${
-                            missingMandatory.length ? 'text-[#ba1a1a]' : 'text-[#0b6b3e]'
-                          }`}
-                        >
-                          {missingMandatory.length}
-                        </dd>
-                      </div>
-                    </dl>
-                  </div>
-
-                  {/* Summary of Student Form */}
-                  <div className="shadow-3xs space-y-3 rounded-xl border border-slate-200 bg-white p-5 text-xs">
-                    <h3 className="border-b pb-2 font-bold tracking-wider text-[#002b6b] text-slate-900 uppercase">
-                      Tóm tắt thông tin sinh viên (PHỤ LỤC 1)
-                    </h3>
-                    <div className="grid gap-2 text-slate-700 sm:grid-cols-2">
-                      <div>
-                        <strong>Họ và tên:</strong> {applicationForm.fullName || '—'}
-                      </div>
-                      <div>
-                        <strong>MSSV:</strong> {applicationForm.studentCode || '—'}
-                      </div>
-                      <div>
-                        <strong>Ngày sinh:</strong> {applicationForm.dateOfBirth || '—'}
-                      </div>
-                      <div>
-                        <strong>Nơi sinh:</strong> {applicationForm.placeOfBirth || '—'}
-                      </div>
-                      <div>
-                        <strong>Lớp:</strong> {applicationForm.className || '—'}
-                      </div>
-                      <div>
-                        <strong>Khóa học:</strong> {applicationForm.cohortCode || '—'}
-                      </div>
-                      <div>
-                        <strong>Ngành:</strong> {applicationForm.majorName || '—'}
-                      </div>
-                      <div>
-                        <strong>Khoa/Viện:</strong> {applicationForm.facultyName || '—'}
-                      </div>
-                      <div>
-                        <strong>Điện thoại:</strong> {applicationForm.phone || '—'}
-                      </div>
-                      {applicationForm.specialization && (
-                        <div>
-                          <strong>Chuyên ngành:</strong> {applicationForm.specialization}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Submission Method Selection */}
-                  {!readOnly && (
-                    <div className="shadow-3xs space-y-3 rounded-xl border border-[#395ca5]/30 bg-white p-5">
-                      <h3 className="text-xs font-bold tracking-wider text-[#002b6b] text-slate-900 uppercase">
-                        Lựa chọn hình thức nộp hồ sơ
-                      </h3>
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <label
-                          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-all ${
-                            submissionMethod === 'ONLINE'
-                              ? 'border-[#002b6b] bg-[#e9efff]/50 ring-1 ring-[#002b6b]'
-                              : 'border-slate-200 bg-white hover:bg-slate-50'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="submissionMethod"
-                            value="ONLINE"
-                            checked={submissionMethod === 'ONLINE'}
-                            onChange={() =>
-                              dispatch({ method: 'ONLINE', type: 'submission_method' })
-                            }
-                            className="mt-0.5 size-4 text-[#002b6b]"
-                          />
-                          <div>
-                            <span className="block text-xs font-bold text-slate-900">
-                              Nộp trực tuyến (Online)
-                            </span>
-                            <span className="mt-0.5 block text-[11px] text-slate-600">
-                              Hồ sơ và các tệp minh chứng được gửi trực tiếp qua cổng thông tin để
-                              Hội đồng xét duyệt.
-                            </span>
-                          </div>
-                        </label>
-
-                        {cycle.allowPaperSubmission ? (
-                          <label
-                            className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-all ${
-                              submissionMethod === 'PAPER'
-                                ? 'border-[#002b6b] bg-[#e9efff]/50 ring-1 ring-[#002b6b]'
-                                : 'border-slate-200 bg-white hover:bg-slate-50'
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="submissionMethod"
-                              value="PAPER"
-                              checked={submissionMethod === 'PAPER'}
-                              onChange={() =>
-                                dispatch({ method: 'PAPER', type: 'submission_method' })
-                              }
-                              className="mt-0.5 size-4 text-[#002b6b]"
-                            />
-                            <div>
-                              <span className="block text-xs font-bold text-slate-900">
-                                Nộp đơn giấy tại Văn phòng Khoa
-                              </span>
-                              <span className="mt-0.5 block text-[11px] text-slate-600">
-                                Điền đơn trên hệ thống, sau đó in đơn đã điền và nộp bản cứng kèm
-                                minh chứng tại Khoa.
-                              </span>
-                            </div>
-                          </label>
-                        ) : null}
-                      </div>
-
-                      {submissionMethod === 'PAPER' && (
-                        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
-                          <Printer className="mt-0.5 size-4 shrink-0 text-amber-700" />
-                          <div>
-                            <p className="font-bold">Lưu ý khi nộp hồ sơ giấy:</p>
-                            <p className="mt-0.5">
-                              Sau khi nhấn &quot;Nộp hồ sơ&quot;, hồ sơ sẽ chuyển sang trạng thái{' '}
-                              <strong>Chờ nhận bản giấy</strong>. Bạn cần mang bản in Đơn xin xét
-                              tuyển đã ký và các giấy tờ minh chứng đến nộp tại Văn phòng Khoa để
-                              cán bộ tiếp nhận và xác nhận.
-                            </p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  {/* Official KSTN Application Letter Preview (Phụ lục 1) */}
+                  <KstnApplicationLetterPreview
+                    cycle={cycle}
+                    applicationForm={applicationForm}
+                    selections={selections}
+                    achievements={effectiveAchievements}
+                    submittedAt={application?.submittedAt}
+                    readOnly={readOnly}
+                  />
 
                   {/* If submitted */}
                   {submitted && (
@@ -1267,73 +1275,76 @@ export function StudentApplicationStepper({
               )}
 
               {/* Stepper Footer Controls */}
-              <footer className="flex flex-col gap-3 border-t border-[#e0e3e6] pt-4 sm:flex-row sm:items-center">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={step === 1}
-                  onClick={() => dispatch({ step: step - 1, type: 'step' })}
-                  className="border-slate-300"
-                >
-                  <ArrowLeft className="mr-1.5 size-4" /> Quay lại
-                </Button>
-
-                {!readOnly && (
-                  <>
+              {(!readOnly || step < 3) && (
+                <footer className="flex flex-col gap-3 border-t border-[#e0e3e6] pt-4 sm:flex-row sm:items-center">
+                  {!readOnly && step > 1 && (
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={busy}
-                      onClick={() => void handleSaveDraft()}
+                      onClick={() => dispatch({ step: step - 1, type: 'step' })}
+                      className="border-slate-300"
                     >
-                      {saveDraftMutation.isPending ? (
-                        <LoaderCircle className="mr-1.5 size-4 animate-spin" />
-                      ) : (
-                        <Save className="mr-1.5 size-4" />
-                      )}
-                      Lưu nháp
+                      <ArrowLeft className="mr-1.5 size-4" /> Quay lại
                     </Button>
+                  )}
 
-                    {application && application.status === 'DRAFT' && (
+                  {!readOnly && (
+                    <>
                       <Button
                         type="button"
                         variant="outline"
                         disabled={busy}
-                        onClick={() => setIsWithdrawModalOpen(true)}
-                        className="border-rose-200 text-rose-700 hover:bg-rose-50"
+                        onClick={() => void handleSaveDraft()}
                       >
-                        <Trash2 className="mr-1.5 size-4" /> Rút hồ sơ
+                        {saveDraftMutation.isPending ? (
+                          <LoaderCircle className="mr-1.5 size-4 animate-spin" />
+                        ) : (
+                          <Save className="mr-1.5 size-4" />
+                        )}
+                        Lưu nháp
                       </Button>
-                    )}
-                  </>
-                )}
 
-                <div className="flex items-center gap-2 sm:ml-auto">
-                  {step < 3 ? (
-                    <Button
-                      type="button"
-                      onClick={handleNext}
-                      className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
-                    >
-                      Tiếp tục <ArrowRight className="ml-1.5 size-4" />
-                    </Button>
-                  ) : !readOnly ? (
-                    <Button
-                      type="button"
-                      disabled={busy || missingMandatory.length > 0}
-                      onClick={() => void handleSubmit()}
-                      className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
-                    >
-                      {submitMutation.isPending ? (
-                        <LoaderCircle className="mr-1.5 size-4 animate-spin" />
-                      ) : (
-                        <Send className="mr-1.5 size-4" />
+                      {application && application.status === 'DRAFT' && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => setIsWithdrawModalOpen(true)}
+                          className="border-rose-200 text-rose-700 hover:bg-rose-50"
+                        >
+                          <Trash2 className="mr-1.5 size-4" /> Rút hồ sơ
+                        </Button>
                       )}
-                      {isSupplementMode ? 'Nộp lại hồ sơ bổ sung' : 'Nộp hồ sơ xét tuyển'}
-                    </Button>
-                  ) : null}
-                </div>
-              </footer>
+                    </>
+                  )}
+
+                  <div className="flex items-center gap-2 sm:ml-auto">
+                    {step < 3 ? (
+                      <Button
+                        type="button"
+                        onClick={handleNext}
+                        className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                      >
+                        Tiếp tục <ArrowRight className="ml-1.5 size-4" />
+                      </Button>
+                    ) : !readOnly ? (
+                      <Button
+                        type="button"
+                        disabled={busy || missingMandatory.length > 0}
+                        onClick={() => void handleSubmit()}
+                        className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                      >
+                        {submitMutation.isPending ? (
+                          <LoaderCircle className="mr-1.5 size-4 animate-spin" />
+                        ) : (
+                          <Send className="mr-1.5 size-4" />
+                        )}
+                        {isSupplementMode ? 'Nộp lại hồ sơ bổ sung' : 'Nộp hồ sơ xét tuyển'}
+                      </Button>
+                    ) : null}
+                  </div>
+                </footer>
+              )}
             </div>
           )}
         </div>
