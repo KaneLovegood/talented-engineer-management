@@ -9,6 +9,7 @@ export type RbacResource =
   | 'CRITERIA'
   | 'ACHIEVEMENT'
   | 'APPLICATION'
+  | 'CYCLE'
   | 'COORDINATOR'
   | 'USER'
   | 'ROLE'

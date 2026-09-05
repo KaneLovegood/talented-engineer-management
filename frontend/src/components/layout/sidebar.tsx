@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  CalendarDays,
   CalendarRange,
   ChevronDown,
   ChevronUp,
@@ -73,7 +72,7 @@ const staffNavigationGroups: NavigationGroup[] = [
       { href: '/dashboard/programs', icon: LayoutGrid, label: 'Chương trình' },
       {
         href: '/dashboard/admission-cycles',
-        icon: CalendarDays,
+        icon: CalendarRange,
         label: 'Đợt xét tuyển',
       },
       {

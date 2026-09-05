@@ -55,7 +55,7 @@ export function AchievementTypesManagement() {
   const queryClient = useQueryClient();
   const { user, canRead } = useRbac();
 
-  const hasReadPermission = canRead('ACHIEVEMENT');
+  const hasReadPermission = canRead('CRITERIA') || canRead('ACHIEVEMENT');
   const canManage =
     user?.roleCodes.includes('SYSTEM_ADMINISTRATOR') || user?.roleCodes.includes('MAJOR_HEAD');
 

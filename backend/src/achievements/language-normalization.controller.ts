@@ -18,12 +18,15 @@ export class LanguageNormalizationController {
   constructor(private readonly normalizationService: LanguageNormalizationService) {}
 
   @Get('languages')
-  @RequirePermission('ACHIEVEMENT_READ')
+  @RequirePermission('CRITERIA_READ')
   @Roles(
     'STUDENT',
     'MAJOR_HEAD',
     'SYSTEM_ADMINISTRATOR',
     'FACULTY_ADMINISTRATOR',
+    'FACULTY_LEADERSHIP_REPRESENTATIVE',
+    'SCHOOL_LEADERSHIP',
+    'ACADEMIC_AFFAIRS_REPRESENTATIVE',
     'KSTN_PROGRAM_COORDINATOR',
   )
   listLanguages() {
@@ -31,12 +34,15 @@ export class LanguageNormalizationController {
   }
 
   @Get('certificates')
-  @RequirePermission('ACHIEVEMENT_READ')
+  @RequirePermission('CRITERIA_READ')
   @Roles(
     'STUDENT',
     'MAJOR_HEAD',
     'SYSTEM_ADMINISTRATOR',
     'FACULTY_ADMINISTRATOR',
+    'FACULTY_LEADERSHIP_REPRESENTATIVE',
+    'SCHOOL_LEADERSHIP',
+    'ACADEMIC_AFFAIRS_REPRESENTATIVE',
     'KSTN_PROGRAM_COORDINATOR',
   )
   listCertificates(
@@ -47,12 +53,15 @@ export class LanguageNormalizationController {
   }
 
   @Get('schemes')
-  @RequirePermission('ACHIEVEMENT_READ')
+  @RequirePermission('CRITERIA_READ')
   @Roles(
     'STUDENT',
     'MAJOR_HEAD',
     'SYSTEM_ADMINISTRATOR',
     'FACULTY_ADMINISTRATOR',
+    'FACULTY_LEADERSHIP_REPRESENTATIVE',
+    'SCHOOL_LEADERSHIP',
+    'ACADEMIC_AFFAIRS_REPRESENTATIVE',
     'KSTN_PROGRAM_COORDINATOR',
   )
   listSchemes(
@@ -63,12 +72,15 @@ export class LanguageNormalizationController {
   }
 
   @Get('rules')
-  @RequirePermission('ACHIEVEMENT_READ')
+  @RequirePermission('CRITERIA_READ')
   @Roles(
     'STUDENT',
     'MAJOR_HEAD',
     'SYSTEM_ADMINISTRATOR',
     'FACULTY_ADMINISTRATOR',
+    'FACULTY_LEADERSHIP_REPRESENTATIVE',
+    'SCHOOL_LEADERSHIP',
+    'ACADEMIC_AFFAIRS_REPRESENTATIVE',
     'KSTN_PROGRAM_COORDINATOR',
   )
   listRules(
@@ -80,12 +92,15 @@ export class LanguageNormalizationController {
   }
 
   @Post('preview')
-  @RequirePermission('ACHIEVEMENT_READ')
+  @RequirePermission('CRITERIA_READ')
   @Roles(
     'STUDENT',
     'MAJOR_HEAD',
     'SYSTEM_ADMINISTRATOR',
     'FACULTY_ADMINISTRATOR',
+    'FACULTY_LEADERSHIP_REPRESENTATIVE',
+    'SCHOOL_LEADERSHIP',
+    'ACADEMIC_AFFAIRS_REPRESENTATIVE',
     'KSTN_PROGRAM_COORDINATOR',
   )
   preview(
@@ -101,12 +116,15 @@ export class LanguageNormalizationController {
   }
 
   @Post('normalize')
-  @RequirePermission('ACHIEVEMENT_READ')
+  @RequirePermission('CRITERIA_READ')
   @Roles(
     'STUDENT',
     'MAJOR_HEAD',
     'SYSTEM_ADMINISTRATOR',
     'FACULTY_ADMINISTRATOR',
+    'FACULTY_LEADERSHIP_REPRESENTATIVE',
+    'SCHOOL_LEADERSHIP',
+    'ACADEMIC_AFFAIRS_REPRESENTATIVE',
     'KSTN_PROGRAM_COORDINATOR',
   )
   normalize(
@@ -118,8 +136,8 @@ export class LanguageNormalizationController {
   // --- MUTATIONS ---
 
   @Post('languages')
-  @RequirePermission('ACHIEVEMENT_CREATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_CREATE')
+  @Roles('MAJOR_HEAD')
   createLanguage(
     @CurrentUser() user: AuthUser,
     @Body() body: { code: string; name: string; description?: string },
@@ -128,23 +146,23 @@ export class LanguageNormalizationController {
   }
 
   @Put('languages/:id')
-  @RequirePermission('ACHIEVEMENT_UPDATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_UPDATE')
+  @Roles('MAJOR_HEAD')
   updateLanguage(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() body: any) {
     return this.normalizationService.updateLanguage(user, id, body);
   }
 
   @Delete('languages/:id')
-  @RequirePermission('ACHIEVEMENT_DELETE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_DELETE')
+  @Roles('MAJOR_HEAD')
   async deleteLanguage(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     await this.normalizationService.deleteLanguage(user, id);
     return { success: true };
   }
 
   @Post('certificates')
-  @RequirePermission('ACHIEVEMENT_CREATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_CREATE')
+  @Roles('MAJOR_HEAD')
   createCertificate(
     @CurrentUser() user: AuthUser,
     @Body()
@@ -161,45 +179,45 @@ export class LanguageNormalizationController {
   }
 
   @Put('certificates/:id')
-  @RequirePermission('ACHIEVEMENT_UPDATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_UPDATE')
+  @Roles('MAJOR_HEAD')
   updateCertificate(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() body: any) {
     return this.normalizationService.updateCertificate(user, id, body);
   }
 
   @Delete('certificates/:id')
-  @RequirePermission('ACHIEVEMENT_DELETE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_DELETE')
+  @Roles('MAJOR_HEAD')
   async deleteCertificate(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     await this.normalizationService.deleteCertificate(user, id);
     return { success: true };
   }
 
   @Post('schemes')
-  @RequirePermission('ACHIEVEMENT_CREATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_CREATE')
+  @Roles('MAJOR_HEAD')
   createScheme(@CurrentUser() user: AuthUser, @Body() body: any) {
     return this.normalizationService.createScheme(user, body);
   }
 
   @Put('schemes/:id')
-  @RequirePermission('ACHIEVEMENT_UPDATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_UPDATE')
+  @Roles('MAJOR_HEAD')
   updateScheme(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() body: any) {
     return this.normalizationService.updateScheme(user, id, body);
   }
 
   @Delete('schemes/:id')
-  @RequirePermission('ACHIEVEMENT_DELETE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_DELETE')
+  @Roles('MAJOR_HEAD')
   async deleteScheme(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     await this.normalizationService.deleteScheme(user, id);
     return { success: true };
   }
 
   @Post('rules')
-  @RequirePermission('ACHIEVEMENT_UPDATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_UPDATE')
+  @Roles('MAJOR_HEAD')
   saveRuleSet(@CurrentUser() user: AuthUser, @Body() body: any) {
     return this.normalizationService.saveRuleSet(user, body);
   }

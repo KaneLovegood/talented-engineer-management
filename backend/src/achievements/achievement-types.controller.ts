@@ -17,12 +17,15 @@ export class AchievementTypesController {
   constructor(private readonly achievementsService: AchievementsService) {}
 
   @Get()
-  @RequirePermission('ACHIEVEMENT_READ')
+  @RequirePermission('CRITERIA_READ')
   @Roles(
     'STUDENT',
     'MAJOR_HEAD',
     'SYSTEM_ADMINISTRATOR',
     'FACULTY_ADMINISTRATOR',
+    'FACULTY_LEADERSHIP_REPRESENTATIVE',
+    'SCHOOL_LEADERSHIP',
+    'ACADEMIC_AFFAIRS_REPRESENTATIVE',
     'KSTN_PROGRAM_COORDINATOR',
   )
   list(@CurrentUser() user: AuthUser): Promise<AchievementTypeResponse[]> {
@@ -30,12 +33,15 @@ export class AchievementTypesController {
   }
 
   @Get(':id')
-  @RequirePermission('ACHIEVEMENT_READ')
+  @RequirePermission('CRITERIA_READ')
   @Roles(
     'STUDENT',
     'MAJOR_HEAD',
     'SYSTEM_ADMINISTRATOR',
     'FACULTY_ADMINISTRATOR',
+    'FACULTY_LEADERSHIP_REPRESENTATIVE',
+    'SCHOOL_LEADERSHIP',
+    'ACADEMIC_AFFAIRS_REPRESENTATIVE',
     'KSTN_PROGRAM_COORDINATOR',
   )
   getById(
@@ -46,8 +52,8 @@ export class AchievementTypesController {
   }
 
   @Post()
-  @RequirePermission('ACHIEVEMENT_CREATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_CREATE')
+  @Roles('MAJOR_HEAD')
   create(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateAchievementTypeDto,
@@ -56,8 +62,8 @@ export class AchievementTypesController {
   }
 
   @Put(':id')
-  @RequirePermission('ACHIEVEMENT_UPDATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_UPDATE')
+  @Roles('MAJOR_HEAD')
   update(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
@@ -67,8 +73,8 @@ export class AchievementTypesController {
   }
 
   @Delete(':id')
-  @RequirePermission('ACHIEVEMENT_DELETE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_DELETE')
+  @Roles('MAJOR_HEAD')
   delete(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
@@ -77,8 +83,8 @@ export class AchievementTypesController {
   }
 
   @Post(':id/publish')
-  @RequirePermission('ACHIEVEMENT_UPDATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_UPDATE')
+  @Roles('MAJOR_HEAD')
   publish(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,

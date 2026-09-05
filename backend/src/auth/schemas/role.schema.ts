@@ -18,6 +18,14 @@ export class RoleEntity {
   @Prop({ default: 'ACTIVE', enum: ['ACTIVE', 'INACTIVE'], required: true, type: String })
   status!: 'ACTIVE' | 'INACTIVE';
 
+  @Prop({
+    default: 'ALL',
+    enum: ['ALL', 'FACULTY', 'MAJOR', 'PROGRAM', 'OWN'],
+    required: true,
+    type: String,
+  })
+  scope!: 'ALL' | 'FACULTY' | 'MAJOR' | 'PROGRAM' | 'OWN';
+
   createdAt!: Date;
   updatedAt!: Date;
 }

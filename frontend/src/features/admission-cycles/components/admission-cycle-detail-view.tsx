@@ -178,14 +178,23 @@ export function AdmissionCycleDetailView() {
   const queryClient = useQueryClient();
   const cycleId = (params?.cycleId as string) || '';
 
-  const { canRead, canUpdate, canApprove: canApproveRbac, user, isSystemAdmin } = useRbac();
-  const hasReadPermission = canRead('PROGRAM');
-  const hasUpdatePermission = canUpdate('PROGRAM');
+  const {
+    canRead,
+    canUpdate,
+    canDelete,
+    canApprove: canApproveRbac,
+    user,
+    isSystemAdmin,
+  } = useRbac();
+  const hasReadPermission = canRead('CYCLE') || canRead('PROGRAM');
+  const hasUpdatePermission = canUpdate('CYCLE');
+  const hasDeletePermission = canDelete('CYCLE');
 
   const canApprove =
-    user?.roleCodes.includes('MAJOR_HEAD') ||
-    user?.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') ||
-    canApproveRbac('APPLICATION');
+    canApproveRbac('CYCLE') ||
+    canApproveRbac('APPLICATION') ||
+    (user?.permissions?.includes('CYCLE_APPROVE') ?? false) ||
+    (user?.permissions?.includes('APPLICATION_APPROVE') ?? false);
 
   // Queries
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));
@@ -231,10 +240,10 @@ export function AdmissionCycleDetailView() {
   }, [reviewerAppsQuery.data, cycleApplicationsQuery.data, cycleId]);
 
   const isMajorHead = user?.roleCodes?.includes('MAJOR_HEAD') ?? false;
-  const canFinalizeAndPublish = isMajorHead && hasUpdatePermission;
+  const canFinalizeAndPublish = canApprove && hasUpdatePermission;
   const canDeleteCycle =
     isSystemAdmin ||
-    (isMajorHead &&
+    (hasDeletePermission &&
       (!program?.majorCode ||
         !user?.majorCodes?.length ||
         user.majorCodes.includes(program.majorCode)));
@@ -1506,14 +1515,26 @@ export function AdmissionCycleDetailView() {
                                     </Button>
                                   )}
 
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    onClick={() => setSelectedAppId(app.id)}
-                                    className="h-7.5 bg-[#002b6b] px-2.5 text-[11px] font-semibold text-white shadow-xs hover:bg-[#1a428a]"
-                                  >
-                                    <Eye className="mr-1 size-3" /> Thẩm định & Điểm
-                                  </Button>
+                                  {canApprove ? (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      onClick={() => setSelectedAppId(app.id)}
+                                      className="h-7.5 bg-[#002b6b] px-2.5 text-[11px] font-semibold text-white shadow-xs hover:bg-[#1a428a]"
+                                    >
+                                      <Eye className="mr-1 size-3" /> Thẩm định & Điểm
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => setSelectedAppId(app.id)}
+                                      className="h-7.5 border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                    >
+                                      <Eye className="mr-1 size-3" /> Xem chi tiết
+                                    </Button>
+                                  )}
                                 </div>
                               </td>
                             </tr>
@@ -1551,10 +1572,18 @@ export function AdmissionCycleDetailView() {
                     {detail && (
                       <span
                         className={`rounded px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                          isReadOnly ? 'bg-slate-100 text-slate-700' : 'bg-[#edf3ff] text-[#002b6b]'
+                          !canApprove
+                            ? 'border border-amber-200 bg-amber-50 text-amber-800'
+                            : isReadOnly
+                              ? 'bg-slate-100 text-slate-700'
+                              : 'bg-[#edf3ff] text-[#002b6b]'
                         }`}
                       >
-                        {isReadOnly ? 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)' : 'THẨM ĐỊNH HỒ SƠ'}
+                        {!canApprove
+                          ? 'CHẾ ĐỘ CHỈ XEM (KHÔNG CÓ QUYỀN DUYỆT)'
+                          : isReadOnly
+                            ? 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)'
+                            : 'THẨM ĐỊNH HỒ SƠ'}
                       </span>
                     )}
                     <span className="truncate text-xs font-bold text-slate-800">

@@ -1,4 +1,4 @@
-export const RBAC_SCOPES = ['ALL', 'FACULTY', 'MAJOR', 'OWN'] as const;
+export const RBAC_SCOPES = ['ALL', 'FACULTY', 'MAJOR', 'PROGRAM', 'OWN'] as const;
 export type RbacScope = (typeof RBAC_SCOPES)[number];
 
 export const RBAC_ACTIONS = ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE'] as const;
@@ -9,6 +9,7 @@ export const RBAC_RESOURCES = [
   'CRITERIA',
   'ACHIEVEMENT',
   'APPLICATION',
+  'CYCLE',
   'COORDINATOR',
   'USER',
   'ROLE',
@@ -25,6 +26,7 @@ export interface RoleItem {
   isSystem: boolean;
   name: string;
   permissionCount: number;
+  scope?: RbacScope;
   status: 'ACTIVE' | 'INACTIVE';
   updatedAt: string;
   userCount: number;
@@ -40,7 +42,7 @@ export interface PermissionDefinition {
 
 export interface RolePermissionAssignment {
   permissionCode: string;
-  scope: RbacScope;
+  scope?: RbacScope;
   scopes?: RbacScope[];
 }
 
@@ -53,11 +55,13 @@ export interface CreateRoleInput {
   description?: string;
   name: string;
   preset?: 'EMPTY' | 'VIEWER' | 'EDITOR' | 'MANAGER' | 'FULL_ACCESS';
+  scope?: RbacScope;
 }
 
 export interface UpdateRoleInput {
   description?: string;
   name?: string;
+  scope?: RbacScope;
   status?: 'ACTIVE' | 'INACTIVE';
 }
 
@@ -65,6 +69,7 @@ export interface CloneRoleInput {
   description?: string;
   newCode: string;
   newName: string;
+  scope?: RbacScope;
 }
 
 export interface EffectivePermissionItem {

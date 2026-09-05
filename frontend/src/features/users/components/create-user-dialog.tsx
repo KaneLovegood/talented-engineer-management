@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LoaderCircle, UserPlus, X } from 'lucide-react';
+import { Building2, GraduationCap, LoaderCircle, UserPlus, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,17 @@ const ROLE_LABELS: Record<RoleCode, string> = {
   ACADEMIC_AFFAIRS_REPRESENTATIVE: 'Phòng Đào tạo',
   SCHOOL_LEADERSHIP: 'Ban Giám hiệu',
   SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
+};
+
+const ROLE_SCOPES: Record<RoleCode, 'ALL' | 'FACULTY' | 'MAJOR' | 'PROGRAM' | 'OWN'> = {
+  SYSTEM_ADMINISTRATOR: 'ALL',
+  SCHOOL_LEADERSHIP: 'ALL',
+  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'ALL',
+  FACULTY_ADMINISTRATOR: 'FACULTY',
+  FACULTY_LEADERSHIP_REPRESENTATIVE: 'FACULTY',
+  MAJOR_HEAD: 'MAJOR',
+  KSTN_PROGRAM_COORDINATOR: 'PROGRAM',
+  STUDENT: 'OWN',
 };
 
 interface CreateUserDialogProps {
@@ -68,6 +79,21 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
     onClose();
   };
 
+  const handleRoleChange = (newRole: RoleCode) => {
+    setRole(newRole);
+    const targetScope = ROLE_SCOPES[newRole];
+    if (targetScope === 'ALL' || targetScope === 'OWN') {
+      setSelectedFaculties([]);
+      setSelectedMajors([]);
+      setSelectedPrograms([]);
+    } else if (targetScope === 'FACULTY') {
+      setSelectedMajors([]);
+      setSelectedPrograms([]);
+    } else if (targetScope === 'MAJOR') {
+      setSelectedPrograms([]);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!institutionalCode.trim() || !name.trim() || !institutionalEmail.trim() || !password) {
@@ -75,14 +101,40 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
       return;
     }
 
+    const currentScope = ROLE_SCOPES[role];
+    let facultiesToSubmit = selectedFaculties;
+    let majorsToSubmit = selectedMajors;
+    let programsToSubmit = selectedPrograms;
+
+    if (currentScope === 'ALL' || currentScope === 'OWN') {
+      facultiesToSubmit = [];
+      majorsToSubmit = [];
+      programsToSubmit = [];
+    } else if (currentScope === 'FACULTY') {
+      majorsToSubmit = [];
+      programsToSubmit = [];
+    } else if (currentScope === 'MAJOR') {
+      programsToSubmit = [];
+      if (options?.majors) {
+        const derivedFaculties = Array.from(
+          new Set(
+            options.majors
+              .filter((m) => selectedMajors.includes(m.code) && m.facultyCode)
+              .map((m) => m.facultyCode!),
+          ),
+        );
+        facultiesToSubmit = derivedFaculties;
+      }
+    }
+
     createMutation.mutate({
-      facultyCodes: selectedFaculties,
+      facultyCodes: facultiesToSubmit,
       institutionalCode: institutionalCode.trim(),
       institutionalEmail: institutionalEmail.trim(),
-      majorCodes: selectedMajors,
+      majorCodes: majorsToSubmit,
       name: name.trim(),
       password,
-      programIds: selectedPrograms,
+      programIds: programsToSubmit,
       role,
       status,
     });
@@ -185,7 +237,7 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
               </label>
               <select
                 value={role}
-                onChange={(e) => setRole(e.target.value as RoleCode)}
+                onChange={(e) => handleRoleChange(e.target.value as RoleCode)}
                 className="mt-1 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
               >
                 {ROLE_CODES.map((roleCode) => (
@@ -211,93 +263,161 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
             </div>
           </div>
 
-          {/* Facultes & Majors Selection */}
-          <div className="rounded-xl border border-[#e0e3e6] bg-[#f7f9fc] p-4">
-            <h3 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase">
-              Phạm vi Khoa / Ngành / Chương trình áp dụng
-            </h3>
-            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {/* Faculties */}
-              <div>
-                <label className="block text-xs font-semibold text-[#42474e]">Khoa / Viện</label>
-                <div className="mt-1 max-h-32 overflow-y-auto rounded-lg border border-[#c4c6d2] bg-white p-2 text-xs">
-                  {options?.faculties.map((f) => (
-                    <label key={f.code} className="flex items-center gap-2 py-1">
-                      <input
-                        type="checkbox"
-                        checked={selectedFaculties.includes(f.code)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedFaculties([...selectedFaculties, f.code]);
-                          } else {
-                            setSelectedFaculties(selectedFaculties.filter((c) => c !== f.code));
-                          }
-                        }}
-                        className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
-                      />
-                      <span className="truncate">
-                        {f.name} ({f.code})
-                      </span>
-                    </label>
-                  ))}
+          {/* Conditional Scope Section */}
+          {(() => {
+            const currentScope = ROLE_SCOPES[role];
+            if (currentScope === 'ALL') {
+              return (
+                <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4">
+                  <div className="flex items-start gap-3">
+                    <Building2 className="mt-0.5 size-5 shrink-0 text-blue-700" />
+                    <div>
+                      <h4 className="text-xs font-bold text-blue-900 uppercase">
+                        Phạm vi áp dụng: Toàn trường (ALL)
+                      </h4>
+                      <p className="mt-1 text-xs leading-relaxed text-blue-700">
+                        Vai trò này có thẩm quyền trên toàn bộ dữ liệu hệ thống (Toàn trường), không
+                        cần phân theo Khoa / Ngành / Chương trình cụ thể.
+                      </p>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              );
+            }
 
-              {/* Majors */}
-              <div>
-                <label className="block text-xs font-semibold text-[#42474e]">Ngành đào tạo</label>
-                <div className="mt-1 max-h-32 overflow-y-auto rounded-lg border border-[#c4c6d2] bg-white p-2 text-xs">
-                  {options?.majors.map((m) => (
-                    <label key={m.code} className="flex items-center gap-2 py-1">
-                      <input
-                        type="checkbox"
-                        checked={selectedMajors.includes(m.code)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedMajors([...selectedMajors, m.code]);
-                          } else {
-                            setSelectedMajors(selectedMajors.filter((c) => c !== m.code));
-                          }
-                        }}
-                        className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
-                      />
-                      <span className="truncate">
-                        {m.name} ({m.code})
-                      </span>
-                    </label>
-                  ))}
+            if (currentScope === 'OWN') {
+              return (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+                  <div className="flex items-start gap-3">
+                    <GraduationCap className="mt-0.5 size-5 shrink-0 text-emerald-700" />
+                    <div>
+                      <h4 className="text-xs font-bold text-emerald-900 uppercase">
+                        Phạm vi áp dụng: Cá nhân (OWN)
+                      </h4>
+                      <p className="mt-1 text-xs leading-relaxed text-emerald-700">
+                        Tài khoản sinh viên tự quản lý dữ liệu và nộp hồ sơ xét tuyển qua Cổng sinh
+                        viên.
+                      </p>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              );
+            }
 
-              {/* Programs */}
-              <div>
-                <label className="block text-xs font-semibold text-[#42474e]">
-                  Chương trình KSTN
-                </label>
-                <div className="mt-1 max-h-32 overflow-y-auto rounded-lg border border-[#c4c6d2] bg-white p-2 text-xs">
-                  {options?.programs.map((p) => (
-                    <label key={p.code} className="flex items-center gap-2 py-1">
-                      <input
-                        type="checkbox"
-                        checked={selectedPrograms.includes(p.id)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedPrograms([...selectedPrograms, p.id]);
-                          } else {
-                            setSelectedPrograms(selectedPrograms.filter((id) => id !== p.id));
-                          }
-                        }}
-                        className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
-                      />
-                      <span className="truncate">
-                        {p.name} ({p.code})
-                      </span>
-                    </label>
-                  ))}
+            return (
+              <div className="rounded-xl border border-[#e0e3e6] bg-[#f7f9fc] p-4">
+                <h3 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase">
+                  {currentScope === 'FACULTY'
+                    ? 'Phạm vi Khoa / Viện áp dụng'
+                    : currentScope === 'MAJOR'
+                      ? 'Phạm vi Ngành đào tạo áp dụng'
+                      : 'Phạm vi Chương trình KSTN áp dụng'}
+                </h3>
+                <div className="mt-3">
+                  {/* Faculties only for FACULTY scope */}
+                  {currentScope === 'FACULTY' && (
+                    <div>
+                      <label className="block text-xs font-semibold text-[#42474e]">
+                        Chọn Khoa / Viện trực thuộc <span className="text-[#ba1a1a]">*</span>
+                      </label>
+                      <div className="mt-1 max-h-40 overflow-y-auto rounded-lg border border-[#c4c6d2] bg-white p-2 text-xs">
+                        {options?.faculties.map((f) => (
+                          <label
+                            key={f.code}
+                            className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 hover:bg-slate-50"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedFaculties.includes(f.code)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedFaculties([...selectedFaculties, f.code]);
+                                } else {
+                                  setSelectedFaculties(
+                                    selectedFaculties.filter((c) => c !== f.code),
+                                  );
+                                }
+                              }}
+                              className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
+                            />
+                            <span className="truncate">
+                              {f.name} ({f.code})
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Majors only for MAJOR scope */}
+                  {currentScope === 'MAJOR' && (
+                    <div>
+                      <label className="block text-xs font-semibold text-[#42474e]">
+                        Chọn Ngành đào tạo trực thuộc <span className="text-[#ba1a1a]">*</span>
+                      </label>
+                      <div className="mt-1 max-h-40 overflow-y-auto rounded-lg border border-[#c4c6d2] bg-white p-2 text-xs">
+                        {options?.majors.map((m) => (
+                          <label
+                            key={m.code}
+                            className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 hover:bg-slate-50"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedMajors.includes(m.code)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedMajors([...selectedMajors, m.code]);
+                                } else {
+                                  setSelectedMajors(selectedMajors.filter((c) => c !== m.code));
+                                }
+                              }}
+                              className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
+                            />
+                            <span className="truncate">
+                              {m.name} ({m.code})
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Programs only for PROGRAM scope */}
+                  {currentScope === 'PROGRAM' && (
+                    <div>
+                      <label className="block text-xs font-semibold text-[#42474e]">
+                        Chọn Chương trình KSTN phụ trách <span className="text-[#ba1a1a]">*</span>
+                      </label>
+                      <div className="mt-1 max-h-40 overflow-y-auto rounded-lg border border-[#c4c6d2] bg-white p-2 text-xs">
+                        {options?.programs.map((p) => (
+                          <label
+                            key={p.id}
+                            className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 hover:bg-slate-50"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedPrograms.includes(p.id)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedPrograms([...selectedPrograms, p.id]);
+                                } else {
+                                  setSelectedPrograms(selectedPrograms.filter((id) => id !== p.id));
+                                }
+                              }}
+                              className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
+                            />
+                            <span className="truncate">
+                              {p.name} ({p.code})
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
-            </div>
-          </div>
+            );
+          })()}
 
           <div className="flex items-center justify-end gap-3 pt-4">
             <Button type="button" variant="outline" onClick={handleClose}>

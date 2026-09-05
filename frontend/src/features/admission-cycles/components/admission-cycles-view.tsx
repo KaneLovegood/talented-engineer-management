@@ -40,9 +40,11 @@ function formatDateTime(isoString?: string | null): string {
 
 export function AdmissionCyclesView() {
   const queryClient = useQueryClient();
-  const { canCreate, canRead, canUpdate } = useRbac();
-  const hasReadPermission = canRead('PROGRAM');
-  const hasCreatePermission = canCreate('PROGRAM');
+  const { canCreate, canRead, canUpdate, canDelete } = useRbac();
+  const hasReadPermission = canRead('CYCLE') || canRead('PROGRAM');
+  const hasCreatePermission = canCreate('CYCLE');
+  const hasUpdatePermission = canUpdate('CYCLE');
+  const hasDeletePermission = canDelete('CYCLE');
 
   const [selectedProgramId, setSelectedProgramId] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');

@@ -24,7 +24,7 @@ export class ProgramClassesController {
   }
 
   @Post('classes')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD')
   createClass(
     @CurrentUser() user: AuthUser,
     @Param('programId') programId: string,
@@ -34,7 +34,7 @@ export class ProgramClassesController {
   }
 
   @Patch('classes/:classId')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD')
   updateClass(
     @CurrentUser() user: AuthUser,
     @Param('programId') programId: string,
@@ -45,7 +45,7 @@ export class ProgramClassesController {
   }
 
   @Delete('classes/:classId')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD')
   deleteClass(
     @CurrentUser() user: AuthUser,
     @Param('programId') programId: string,
@@ -78,7 +78,7 @@ export class ProgramClassesController {
   }
 
   @Patch('classes/:classId/students/:studentId')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
   updateClassStudent(
     @CurrentUser() user: AuthUser,
     @Param('programId') programId: string,
@@ -90,7 +90,7 @@ export class ProgramClassesController {
   }
 
   @Patch('enrollments/:enrollmentId/class')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
   moveEnrollment(
     @CurrentUser() user: AuthUser,
     @Param('programId') programId: string,

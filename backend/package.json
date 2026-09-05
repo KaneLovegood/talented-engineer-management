@@ -20,6 +20,7 @@
     "migrate:program-cycle-rounds": "tsx src/migrations/migrate-program-cycle-rounds.ts",
     "migrate:program-enrollments": "tsx src/migrations/backfill-program-enrollments.ts",
     "migrate:files-to-minio": "tsx src/migrations/migrate-files-to-minio.ts",
+    "db:sync": "tsx src/database/sync-all-data.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
     "lint:fix": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "typecheck": "tsc --noEmit",

@@ -33,44 +33,32 @@ import { notification, notifyApiError } from '@/lib/notification';
 
 import { deleteRole, updateRolePermissions } from '../api/roles.api';
 import { roleDetailQueryOptions, rolesQueryKeys, rolesQueryOptions } from '../hooks/roles.queries';
-import type {
-  RbacAction,
-  RbacResource,
-  RbacScope,
-  RoleItem,
-  RolePermissionAssignment,
-} from '../types/roles.types';
+import type { RbacAction, RbacResource, RbacScope, RoleItem } from '../types/roles.types';
 import { CloneRoleDialog } from './clone-role-dialog';
 import { CreateRoleDialog } from './create-role-dialog';
 import { EditRoleDialog } from './edit-role-dialog';
 
 const RESOURCE_METADATA: Record<
-  RbacResource,
+  Exclude<RbacResource, 'ACHIEVEMENT' | 'APPLICATION'>,
   { label: string; description: string; actions: RbacAction[]; allowedScopes: RbacScope[] }
 > = {
   PROGRAM: {
     label: 'Chương trình đào tạo',
     description: 'Chương trình KSTN, khung chương trình và các học phần',
-    actions: ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE'],
+    actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
     allowedScopes: ['ALL', 'FACULTY', 'MAJOR'],
   },
   CRITERIA: {
     label: 'Tiêu chí đánh giá',
     description: 'Bộ tiêu chí, quy tắc tính điểm và phiên bản tiêu chí',
-    actions: ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE'],
+    actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
     allowedScopes: ['ALL', 'FACULTY', 'MAJOR'],
   },
-  ACHIEVEMENT: {
-    label: 'Thành tích sinh viên',
-    description: 'Bản khai báo thành tích và tệp minh chứng đính kèm',
+  CYCLE: {
+    label: 'Đợt xét tuyển',
+    description: 'Quản lý các đợt xét tuyển, tiếp nhận và thẩm định phê duyệt hồ sơ ứng tuyển',
     actions: ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE'],
-    allowedScopes: ['ALL', 'FACULTY', 'MAJOR', 'OWN'],
-  },
-  APPLICATION: {
-    label: 'Hồ sơ xét tuyển',
-    description: 'Đơn đăng ký xét tuyển KSTN và kết quả duyệt hồ sơ',
-    actions: ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE'],
-    allowedScopes: ['ALL', 'FACULTY', 'MAJOR', 'OWN'],
+    allowedScopes: ['ALL', 'FACULTY', 'MAJOR'],
   },
   COORDINATOR: {
     label: 'Quản lý Người phụ trách',
@@ -81,7 +69,7 @@ const RESOURCE_METADATA: Record<
   USER: {
     label: 'Quản lý tài khoản',
     description: 'Thông tin tài khoản, phân quyền phụ trách và trạng thái',
-    actions: ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE'],
+    actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
     allowedScopes: ['ALL', 'FACULTY', 'MAJOR'],
   },
   ROLE: {
@@ -105,7 +93,7 @@ const RESOURCE_METADATA: Record<
   REPORT: {
     label: 'Báo cáo & Thống kê',
     description: 'Báo cáo số liệu tuyển sinh, tiến độ và xuất dữ liệu',
-    actions: ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE'],
+    actions: ['READ'],
     allowedScopes: ['ALL', 'FACULTY', 'MAJOR'],
   },
 };
@@ -114,6 +102,10 @@ const SCOPE_LABELS: Record<RbacScope, { label: string; desc: string }> = {
   ALL: { label: 'Toàn trường', desc: 'Áp dụng trên toàn bộ dữ liệu hệ thống' },
   FACULTY: { label: 'Theo Khoa', desc: 'Chỉ áp dụng trong Khoa của người dùng' },
   MAJOR: { label: 'Theo Ngành', desc: 'Chỉ áp dụng trong Ngành của người dùng' },
+  PROGRAM: {
+    label: 'Theo Chương trình',
+    desc: 'Chỉ áp dụng trong Chương trình KSTN được phân công',
+  },
   OWN: { label: 'Cá nhân', desc: 'Chỉ áp dụng trên bản ghi do chính người dùng tạo' },
 };
 
@@ -180,41 +172,23 @@ export function PermissionMatrixView() {
     enabled: Boolean(selectedRoleCode) && canReadMatrix,
   });
 
-  // Local state for permissions matrix: Map<permissionCode, scope>
-  const [matrixState, setMatrixState] = useState<Map<string, RbacScope>>(new Map());
-  const [resourceScopes, setResourceScopes] = useState<Map<RbacResource, RbacScope>>(new Map());
-  // Multi-scope state — only used for resources that support it (currently USER)
-  const [resourceMultiScopes, setResourceMultiScopes] = useState<Map<RbacResource, RbacScope[]>>(
-    new Map(),
-  );
-  const [openMultiScopeDropdown, setOpenMultiScopeDropdown] = useState<RbacResource | null>(null);
+  // Local state for permissions matrix: Set of enabled permission codes (e.g. 'PROGRAM_READ', 'PROGRAM_CREATE')
+  const [matrixState, setMatrixState] = useState<Set<string>>(new Set());
 
   // Initialize matrix state from server roleDetail
   useEffect(() => {
     if (roleDetail) {
-      const nextMap = new Map<string, RbacScope>();
-      const nextResourceScopes = new Map<RbacResource, RbacScope>();
-      const nextMultiScopes = new Map<RbacResource, RbacScope[]>();
-
+      const nextSet = new Set<string>();
       for (const p of roleDetail.permissions) {
-        nextMap.set(p.permissionCode, p.scope);
-        const resource = p.permissionCode.split('_')[0] as RbacResource;
-        if (resource && !nextResourceScopes.has(resource)) {
-          nextResourceScopes.set(resource, p.scope);
-          const effectiveScopes = p.scopes?.length ? p.scopes : [p.scope];
-          nextMultiScopes.set(resource, effectiveScopes);
-        }
+        nextSet.add(p.permissionCode);
       }
-
-      setMatrixState(nextMap);
-      setResourceScopes(nextResourceScopes);
-      setResourceMultiScopes(nextMultiScopes);
+      setMatrixState(nextSet);
     }
   }, [roleDetail]);
 
   const updateMutation = useMutation({
-    mutationFn: (assignments: RolePermissionAssignment[]) =>
-      updateRolePermissions(selectedRoleCode, assignments),
+    mutationFn: (permissionCodes: string[]) =>
+      updateRolePermissions(selectedRoleCode, permissionCodes),
     onSuccess: (updatedRole) => {
       notification.success(`Đã lưu ma trận phân quyền cho "${updatedRole.name}"`);
       void queryClient.invalidateQueries({ queryKey: rolesQueryKeys.lists() });
@@ -243,104 +217,52 @@ export function PermissionMatrixView() {
     },
   });
 
-  const handleToggleAction = (resource: RbacResource, action: RbacAction) => {
+  type MatrixResource = keyof typeof RESOURCE_METADATA;
+
+  const handleToggleAction = (resource: MatrixResource, action: RbacAction) => {
     const code = `${resource}_${action}`;
     setMatrixState((prev) => {
-      const next = new Map(prev);
+      const next = new Set(prev);
       if (next.has(code)) {
         next.delete(code);
       } else {
-        const scope = resourceScopes.get(resource) || 'ALL';
-        next.set(code, scope);
+        next.add(code);
       }
       return next;
     });
   };
 
-  const handleChangeResourceScope = (resource: RbacResource, scope: RbacScope) => {
-    setResourceScopes((prev) => new Map(prev).set(resource, scope));
-    setResourceMultiScopes((prev) => new Map(prev).set(resource, [scope]));
-    setMatrixState((prev) => {
-      const next = new Map(prev);
-      for (const [permCode] of next) {
-        if (permCode.startsWith(`${resource}_`)) {
-          next.set(permCode, scope);
-        }
-      }
-      return next;
-    });
-  };
-
-  const handleToggleMultiScope = (resource: RbacResource, scope: RbacScope) => {
-    setResourceMultiScopes((prev) => {
-      const current = prev.get(resource) ?? ['ALL'];
-      let next: RbacScope[];
-      if (scope === 'ALL') {
-        next = ['ALL'];
-      } else {
-        const withoutAll = current.filter((s) => s !== 'ALL');
-        if (withoutAll.includes(scope)) {
-          next = withoutAll.filter((s) => s !== scope);
-          if (next.length === 0) {
-            next = ['ALL'];
-          }
-        } else {
-          next = [...withoutAll, scope];
-        }
-      }
-      const updated = new Map(prev).set(resource, next);
-      // Sync primary scope = most permissive
-      const priority: Record<string, number> = { ALL: 4, FACULTY: 3, MAJOR: 2, OWN: 1 };
-      const primary = next.reduce((best, s) =>
-        (priority[s] ?? 0) > (priority[best] ?? 0) ? s : best,
-      );
-      setResourceScopes((ps) => new Map(ps).set(resource, primary));
-      setMatrixState((pm) => {
-        const m = new Map(pm);
-        for (const [permCode] of m) {
-          if (permCode.startsWith(`${resource}_`)) {
-            m.set(permCode, primary);
-          }
-        }
-        return m;
-      });
-      return updated;
-    });
-  };
-
-  const handleRowSelectAll = (resource: RbacResource) => {
+  const handleRowSelectAll = (resource: MatrixResource) => {
     const actions = RESOURCE_METADATA[resource].actions;
-    const scope = resourceScopes.get(resource) || 'ALL';
     setMatrixState((prev) => {
-      const next = new Map(prev);
+      const next = new Set(prev);
       for (const act of actions) {
-        next.set(`${resource}_${act}`, scope);
+        next.add(`${resource}_${act}`);
       }
       return next;
     });
   };
 
-  const handleRowSelectCrud = (resource: RbacResource) => {
+  const handleRowSelectCrud = (resource: MatrixResource) => {
     const crudActions: RbacAction[] = ['READ', 'CREATE', 'UPDATE', 'DELETE'];
-    const availableCrud = RESOURCE_METADATA[resource].actions.filter((a) =>
+    const availableCrud = RESOURCE_METADATA[resource].actions.filter((a: RbacAction) =>
       crudActions.includes(a),
     );
-    const scope = resourceScopes.get(resource) || 'ALL';
     setMatrixState((prev) => {
-      const next = new Map(prev);
+      const next = new Set(prev);
       for (const act of RESOURCE_METADATA[resource].actions) {
         next.delete(`${resource}_${act}`);
       }
       for (const act of availableCrud) {
-        next.set(`${resource}_${act}`, scope);
+        next.add(`${resource}_${act}`);
       }
       return next;
     });
   };
 
-  const handleRowDeselectAll = (resource: RbacResource) => {
+  const handleRowDeselectAll = (resource: MatrixResource) => {
     setMatrixState((prev) => {
-      const next = new Map(prev);
+      const next = new Set(prev);
       for (const act of RESOURCE_METADATA[resource].actions) {
         next.delete(`${resource}_${act}`);
       }
@@ -350,26 +272,24 @@ export function PermissionMatrixView() {
 
   const handleApplyPreset = (preset: 'VIEWER' | 'EDITOR' | 'MANAGER' | 'FULL_ACCESS' | 'CLEAR') => {
     if (preset === 'CLEAR') {
-      setMatrixState(new Map());
+      setMatrixState(new Set());
       return;
     }
 
-    const next = new Map<string, RbacScope>();
+    const next = new Set<string>();
     for (const [resKey, meta] of Object.entries(RESOURCE_METADATA) as Array<
-      [RbacResource, (typeof RESOURCE_METADATA)[RbacResource]]
+      [MatrixResource, (typeof RESOURCE_METADATA)[MatrixResource]]
     >) {
-      if (resKey === 'ACHIEVEMENT' && selectedRoleCode !== 'STUDENT') {
-        continue;
-      }
-      const scope = resourceScopes.get(resKey) || 'ALL';
       let actionsToAdd: RbacAction[] = [];
 
       if (preset === 'VIEWER') {
-        actionsToAdd = meta.actions.filter((a) => a === 'READ');
+        actionsToAdd = meta.actions.filter((a: RbacAction) => a === 'READ');
       } else if (preset === 'EDITOR') {
-        actionsToAdd = meta.actions.filter((a) => ['READ', 'CREATE', 'UPDATE'].includes(a));
+        actionsToAdd = meta.actions.filter((a: RbacAction) =>
+          ['READ', 'CREATE', 'UPDATE'].includes(a),
+        );
       } else if (preset === 'MANAGER') {
-        actionsToAdd = meta.actions.filter((a) =>
+        actionsToAdd = meta.actions.filter((a: RbacAction) =>
           ['READ', 'CREATE', 'UPDATE', 'DELETE'].includes(a),
         );
       } else if (preset === 'FULL_ACCESS') {
@@ -377,7 +297,7 @@ export function PermissionMatrixView() {
       }
 
       for (const act of actionsToAdd) {
-        next.set(`${resKey}_${act}`, scope);
+        next.add(`${resKey}_${act}`);
       }
     }
     setMatrixState(next);
@@ -388,46 +308,27 @@ export function PermissionMatrixView() {
     if (!roleDetail) {
       return false;
     }
-    if (matrixState.size !== roleDetail.permissions.length) {
+    const origCodes = new Set(roleDetail.permissions.map((p) => p.permissionCode));
+    if (matrixState.size !== origCodes.size) {
       return true;
     }
-
-    for (const p of roleDetail.permissions) {
-      if (!matrixState.has(p.permissionCode)) {
-        return true;
-      }
-      if (matrixState.get(p.permissionCode) !== p.scope) {
+    for (const code of matrixState) {
+      if (!origCodes.has(code)) {
         return true;
       }
     }
-
-    for (const [res, ms] of resourceMultiScopes.entries()) {
-      const origPerms = roleDetail.permissions.filter((p) =>
-        p.permissionCode.startsWith(`${res}_`),
-      );
-      if (origPerms.length > 0) {
-        const origScopes = origPerms[0].scopes?.length ? origPerms[0].scopes : [origPerms[0].scope];
-        if (ms.length !== origScopes.length || !ms.every((s) => origScopes.includes(s))) {
-          return true;
-        }
-      }
-    }
-
     return false;
-  }, [roleDetail, matrixState, resourceMultiScopes]);
+  }, [roleDetail, matrixState]);
 
   // Detect Warnings: has mutation permissions but missing READ
   const warnings = useMemo(() => {
-    const list: Array<{ resource: RbacResource; message: string }> = [];
+    const list: Array<{ resource: MatrixResource; message: string }> = [];
     for (const [resKey, meta] of Object.entries(RESOURCE_METADATA) as Array<
-      [RbacResource, (typeof RESOURCE_METADATA)[RbacResource]]
+      [MatrixResource, (typeof RESOURCE_METADATA)[MatrixResource]]
     >) {
-      if (resKey === 'ACHIEVEMENT' && selectedRoleCode !== 'STUDENT') {
-        continue;
-      }
       const hasRead = matrixState.has(`${resKey}_READ`);
       const hasMutations = meta.actions.some(
-        (a) => a !== 'READ' && matrixState.has(`${resKey}_${a}`),
+        (a: RbacAction) => a !== 'READ' && matrixState.has(`${resKey}_${a}`),
       );
       if (hasMutations && !hasRead) {
         list.push({
@@ -437,35 +338,16 @@ export function PermissionMatrixView() {
       }
     }
     return list;
-  }, [matrixState, selectedRoleCode]);
+  }, [matrixState]);
 
   const handleSave = () => {
-    const assignments: RolePermissionAssignment[] = Array.from(matrixState.entries())
-      .filter(([code]) => {
-        if (selectedRoleCode !== 'STUDENT' && code.startsWith('ACHIEVEMENT_')) {
-          return false;
-        }
-        return true;
-      })
-      .map(([code, scope]) => {
-        const resource = code.split('_')[0] as RbacResource;
-        const multiScopes = resourceMultiScopes.get(resource);
-        return {
-          permissionCode: code,
-          scope,
-          scopes: multiScopes?.length ? multiScopes : [scope],
-        };
-      });
-    updateMutation.mutate(assignments);
+    const codes = Array.from(matrixState);
+    updateMutation.mutate(codes);
   };
 
   const handleReset = () => {
     if (roleDetail) {
-      const nextMap = new Map<string, RbacScope>();
-      for (const p of roleDetail.permissions) {
-        nextMap.set(p.permissionCode, p.scope);
-      }
-      setMatrixState(nextMap);
+      setMatrixState(new Set(roleDetail.permissions.map((p) => p.permissionCode)));
       notification.info('Đã hoàn tác các thay đổi chưa lưu');
     }
   };
@@ -555,21 +437,28 @@ export function PermissionMatrixView() {
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p
-                            className={`truncate text-sm font-bold ${
-                              isSelected ? 'text-blue-900' : 'text-slate-900'
-                            }`}
-                          >
-                            {role.name}
-                          </p>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p
+                              className={`truncate text-sm font-bold ${
+                                isSelected ? 'text-blue-900' : 'text-slate-900'
+                              }`}
+                            >
+                              {role.name}
+                            </p>
+                            {role.scope && (
+                              <span className="shrink-0 rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+                                {SCOPE_LABELS[role.scope]?.label || role.scope}
+                              </span>
+                            )}
+                          </div>
                           <p className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
                             {role.code}
                           </p>
                         </div>
 
                         {role.status === 'INACTIVE' && (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
                             Vô hiệu
                           </span>
                         )}
@@ -622,6 +511,12 @@ export function PermissionMatrixView() {
                           <h2 className="text-lg font-bold text-slate-900">{roleDetail.name}</h2>
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
                             {matrixState.size} quyền
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-800">
+                            Phạm vi:{' '}
+                            {SCOPE_LABELS[roleDetail.scope || 'ALL']?.label ||
+                              roleDetail.scope ||
+                              'Toàn trường'}
                           </span>
                         </div>
 
@@ -795,21 +690,19 @@ export function PermissionMatrixView() {
                       <thead>
                         <tr className="border-b border-slate-100 bg-slate-50/90 font-semibold tracking-wider text-slate-700 uppercase">
                           <th className="py-3 pr-2 pl-4">Tài nguyên</th>
-                          <th className="w-10 px-1 py-3 text-center">Xem</th>
-                          <th className="w-10 px-1 py-3 text-center">Tạo</th>
-                          <th className="w-10 px-1 py-3 text-center">Sửa</th>
-                          <th className="w-10 px-1 py-3 text-center">Xóa</th>
-                          <th className="w-10 px-1 py-3 text-center">Duyệt</th>
-                          <th className="w-44 px-2 py-3 text-center">Phạm vi</th>
+                          <th className="w-16 px-1 py-3 text-center">Xem</th>
+                          <th className="w-16 px-1 py-3 text-center">Tạo</th>
+                          <th className="w-16 px-1 py-3 text-center">Sửa</th>
+                          <th className="w-16 px-1 py-3 text-center">Xóa</th>
+                          <th className="w-16 px-1 py-3 text-center">Duyệt</th>
                           {canEditCurrentRole && (
                             <th className="w-28 py-3 pr-4 pl-1 text-center">Thao tác</th>
                           )}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-slate-800">
-                        {(Object.keys(RESOURCE_METADATA) as RbacResource[]).map((resource) => {
+                        {(Object.keys(RESOURCE_METADATA) as MatrixResource[]).map((resource) => {
                           const meta = RESOURCE_METADATA[resource];
-                          const currentScope = resourceScopes.get(resource) || 'ALL';
 
                           const hasRead = meta.actions.includes('READ');
                           const isReadChecked = matrixState.has(`${resource}_READ`);
@@ -920,97 +813,6 @@ export function PermissionMatrixView() {
                                   </label>
                                 ) : (
                                   <span className="text-[10px] text-slate-300">—</span>
-                                )}
-                              </td>
-
-                              {/* SCOPE SELECTOR */}
-                              <td className="w-44 px-2 py-3">
-                                {resource === 'USER' && meta.allowedScopes.length > 1 ? (
-                                  // Multi-select scope combobox for resources with FACULTY+MAJOR scope
-                                  <div className="relative w-full">
-                                    <button
-                                      type="button"
-                                      disabled={!canEditCurrentRole}
-                                      onClick={() =>
-                                        setOpenMultiScopeDropdown(
-                                          openMultiScopeDropdown === resource ? null : resource,
-                                        )
-                                      }
-                                      className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-800 hover:border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-                                    >
-                                      <span className="truncate">
-                                        {(() => {
-                                          const ms = resourceMultiScopes.get(resource) ?? [
-                                            currentScope,
-                                          ];
-                                          if (ms.includes('ALL')) {
-                                            return SCOPE_LABELS['ALL'].label;
-                                          }
-                                          return ms
-                                            .map((s) => SCOPE_LABELS[s]?.label ?? s)
-                                            .join(' + ');
-                                        })()}
-                                      </span>
-                                      <span className="ml-1 text-slate-400">▾</span>
-                                    </button>
-
-                                    {openMultiScopeDropdown === resource && canEditCurrentRole && (
-                                      <>
-                                        <div
-                                          className="fixed inset-0 z-10"
-                                          onClick={() => setOpenMultiScopeDropdown(null)}
-                                        />
-                                        <div className="absolute top-full left-0 z-20 mt-1 w-48 space-y-1 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
-                                          {meta.allowedScopes.map((scope) => {
-                                            const ms = resourceMultiScopes.get(resource) ?? [
-                                              currentScope,
-                                            ];
-                                            const isChecked =
-                                              scope === 'ALL'
-                                                ? ms.includes('ALL')
-                                                : ms.includes(scope) && !ms.includes('ALL');
-                                            return (
-                                              <label
-                                                key={scope}
-                                                className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50"
-                                              >
-                                                <input
-                                                  type="checkbox"
-                                                  checked={isChecked}
-                                                  onChange={() =>
-                                                    handleToggleMultiScope(resource, scope)
-                                                  }
-                                                  className="size-3.5 cursor-pointer rounded border-slate-300 text-blue-600 focus:ring-blue-600"
-                                                />
-                                                <span className="text-[11px] font-medium text-slate-700">
-                                                  {SCOPE_LABELS[scope].label}
-                                                </span>
-                                              </label>
-                                            );
-                                          })}
-                                        </div>
-                                      </>
-                                    )}
-                                  </div>
-                                ) : (
-                                  // Single-select scope dropdown for other resources
-                                  <select
-                                    value={currentScope}
-                                    disabled={!canEditCurrentRole}
-                                    onChange={(e) =>
-                                      handleChangeResourceScope(
-                                        resource,
-                                        e.target.value as RbacScope,
-                                      )
-                                    }
-                                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-                                  >
-                                    {meta.allowedScopes.map((scope) => (
-                                      <option key={scope} value={scope}>
-                                        {SCOPE_LABELS[scope].label}
-                                      </option>
-                                    ))}
-                                  </select>
                                 )}
                               </td>
 

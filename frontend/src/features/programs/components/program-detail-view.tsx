@@ -77,33 +77,35 @@ export function ProgramDetailView() {
     if (!user || !program) {
       return false;
     }
-    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
-      return true;
-    }
-    if (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes?.includes(program.majorCode)) {
-      return true;
+    if (isSystemAdmin) {
+      return false; // IT admin mutation ban per AC-020
     }
     if (
-      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
-      user.programIds?.includes(program.id)
+      user.roleCodes.includes('MAJOR_HEAD') &&
+      canUpdate('PROGRAM') &&
+      user.majorCodes?.includes(program.majorCode)
     ) {
       return true;
     }
     return false;
-  }, [user, program]);
+  }, [user, program, isSystemAdmin, canUpdate]);
 
   const canUpdateCapacity = useMemo(() => {
     if (!user || !program) {
       return false;
     }
-    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
-      return true;
+    if (isSystemAdmin) {
+      return false;
     }
-    if (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes?.includes(program.majorCode)) {
+    if (
+      user.roleCodes.includes('MAJOR_HEAD') &&
+      canUpdate('PROGRAM') &&
+      user.majorCodes?.includes(program.majorCode)
+    ) {
       return true;
     }
     return false;
-  }, [user, program]);
+  }, [user, program, isSystemAdmin, canUpdate]);
 
   const [isCapacityModalOpen, setIsCapacityModalOpen] = useState(false);
   const [capacityInput, setCapacityInput] = useState('');
@@ -340,6 +342,50 @@ export function ProgramDetailView() {
                   {program.description}
                 </p>
               )}
+
+              {/* Program Key Metrics */}
+              <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-4">
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+                  <span className="text-[11px] font-medium text-slate-500">
+                    Sĩ số thiết kế chuẩn
+                  </span>
+                  <p className="mt-0.5 text-sm font-bold text-slate-900">
+                    {program.studentsPerClass ? `${program.studentsPerClass} SV/lớp` : '20 SV/lớp'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+                  <span className="text-[11px] font-medium text-slate-500">
+                    Thời gian đào tạo KSTN
+                  </span>
+                  <p className="mt-0.5 text-sm font-bold text-slate-900">
+                    {program.totalKstnYears ? `${program.totalKstnYears} năm` : '4.5 năm'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+                  <span className="text-[11px] font-medium text-slate-500">
+                    Bộ tiêu chí áp dụng
+                  </span>
+                  <div className="mt-0.5 flex items-center justify-between">
+                    <p className="text-sm font-bold text-slate-900">
+                      {program.scoringRuleSetCount ?? 1} bộ tiêu chí
+                    </p>
+                    <Link
+                      href="/dashboard/scoring"
+                      className="text-[11px] font-semibold text-[#002b6b] hover:underline"
+                    >
+                      Xem chi tiết →
+                    </Link>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+                  <span className="text-[11px] font-medium text-slate-500">Ngày khởi tạo</span>
+                  <p className="mt-0.5 text-sm font-bold text-slate-900">
+                    {program.createdAt
+                      ? new Date(program.createdAt).toLocaleDateString('vi-VN')
+                      : '—'}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </div>

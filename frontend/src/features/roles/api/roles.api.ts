@@ -41,13 +41,14 @@ export async function listPermissionsCatalog(): Promise<PermissionDefinition[]> 
 
 export async function updateRolePermissions(
   code: string,
-  permissions: RolePermissionAssignment[],
+  permissions: string[] | RolePermissionAssignment[],
 ): Promise<RoleDetail> {
-  return (
-    await apiClient.put<RoleDetail>(`/roles/${code}/permissions`, {
-      permissions,
-    })
-  ).data;
+  const payload =
+    permissions.length > 0 && typeof permissions[0] === 'string'
+      ? { permissionCodes: permissions as string[] }
+      : { permissions: permissions as RolePermissionAssignment[] };
+
+  return (await apiClient.put<RoleDetail>(`/roles/${code}/permissions`, payload)).data;
 }
 
 export async function getUserEffectivePermissions(

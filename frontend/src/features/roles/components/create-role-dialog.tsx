@@ -9,7 +9,7 @@ import { notification, notifyApiError } from '@/lib/notification';
 
 import { createRole } from '../api/roles.api';
 import { rolesQueryKeys } from '../hooks/roles.queries';
-import type { CreateRoleInput } from '../types/roles.types';
+import type { CreateRoleInput, RbacScope } from '../types/roles.types';
 
 interface CreateRoleDialogProps {
   isOpen: boolean;
@@ -60,6 +60,7 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [scope, setScope] = useState<RbacScope>('ALL');
   const [preset, setPreset] = useState<CreateRoleInput['preset']>('EMPTY');
 
   const createMutation = useMutation({
@@ -78,6 +79,7 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
     setCode('');
     setName('');
     setDescription('');
+    setScope('ALL');
     setPreset('EMPTY');
     onClose();
   };
@@ -92,6 +94,7 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
       code: code.toUpperCase().trim(),
       name: name.trim(),
       description: description.trim(),
+      scope,
       preset,
     });
   };
@@ -119,7 +122,7 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
                 Thêm vai trò mới
               </h2>
               <p className="text-xs text-slate-500">
-                Định nghĩa vai trò và chọn mẫu quyền hạn khởi tạo
+                Định nghĩa vai trò, phạm vi áp dụng và mẫu quyền hạn khởi tạo
               </p>
             </div>
           </div>
@@ -172,6 +175,33 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
               />
             </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="role-scope"
+              className="mb-1.5 block text-xs font-semibold text-slate-700 uppercase"
+            >
+              Phạm vi tác vụ (Role Scope) <span className="text-red-500">*</span>
+            </label>
+            <select
+              id="role-scope"
+              value={scope}
+              onChange={(e) => setScope(e.target.value as RbacScope)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+            >
+              <option value="ALL">Toàn trường (ALL) - Áp dụng trên toàn hệ thống</option>
+              <option value="FACULTY">Theo Khoa / Viện (FACULTY) - Phân công theo Khoa</option>
+              <option value="MAJOR">Theo Ngành (MAJOR) - Phân công theo Ngành</option>
+              <option value="PROGRAM">
+                Theo Chương trình (PROGRAM) - Phân công theo Chương trình KSTN
+              </option>
+              <option value="OWN">Cá nhân (OWN) - Chỉ bản ghi do chính mình tạo</option>
+            </select>
+            <p className="mt-1 text-[11px] text-slate-500">
+              Tất cả quyền hạn được gán cho vai trò này sẽ tự động áp dụng trong phạm vi đã chọn mà
+              không cần gán phạm vi riêng cho từng quyền.
+            </p>
           </div>
 
           <div>

@@ -1,29 +1,19 @@
-import { Type } from 'class-transformer';
-import { IsArray, IsEnum, IsNotEmpty, IsOptional, IsString, ValidateNested } from 'class-validator';
+import { IsArray, IsOptional, IsString } from 'class-validator';
 
-import { RBAC_SCOPES, type RbacScope } from '../../auth/rbac.types';
-
-export class RolePermissionItemDto {
-  @IsString()
-  @IsNotEmpty()
-  permissionCode!: string;
-
-  @IsEnum(RBAC_SCOPES, { message: 'Scope phải là một trong: ALL, FACULTY, MAJOR, OWN' })
-  scope!: RbacScope;
-
+export class UpdateRolePermissionsDto {
   /**
-   * Multi-scope: khi được cung cấp và không rỗng, ghi đè trường scope đơn.
-   * VD: ['FACULTY', 'MAJOR'] — người dùng có thể thấy tài khoản cả theo khoa lẫn theo ngành.
+   * Danh sách mã quyền phân cho vai trò.
+   * Role mang sẵn scope, không cần gán scope cho từng quyền.
    */
   @IsOptional()
   @IsArray()
-  @IsEnum(RBAC_SCOPES, { each: true, message: 'Mỗi scope phải là ALL, FACULTY, MAJOR hoặc OWN' })
-  scopes?: RbacScope[];
-}
+  @IsString({ each: true })
+  permissionCodes?: string[];
 
-export class UpdateRolePermissionsDto {
+  /**
+   * Hỗ trợ tương thích ngược nếu client gửi trường permissions
+   */
+  @IsOptional()
   @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => RolePermissionItemDto)
-  permissions!: RolePermissionItemDto[];
+  permissions?: Array<string | { permissionCode: string; scope?: string; scopes?: string[] }>;
 }

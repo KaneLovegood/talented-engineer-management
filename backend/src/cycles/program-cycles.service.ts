@@ -386,11 +386,8 @@ export class ProgramCyclesService {
 
   async deleteCycle(user: AuthUser, cycleId: string, adminReason?: string) {
     const cycle = await this.requireManagedCycle(user, cycleId);
-    if (!user.roleCodes.some((role) => role === 'MAJOR_HEAD' || role === 'SYSTEM_ADMINISTRATOR')) {
+    if (!user.roleCodes.includes('MAJOR_HEAD')) {
       throw new ForbiddenException('Bạn không có quyền xóa đợt xét tuyển này.');
-    }
-    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR') && !adminReason?.trim()) {
-      throw new ForbiddenException('Quản trị viên hệ thống phải nhập lý do thực hiện.');
     }
     const session = await this.connection.startSession();
     let paperFormFileIds: string[] = [];

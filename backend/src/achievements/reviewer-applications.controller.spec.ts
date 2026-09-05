@@ -74,14 +74,17 @@ describe('ReviewerApplicationsController', () => {
     });
   });
 
-  it('allows System Administrators to read and review applications', () => {
+  it('verifies role restrictions on reading, reviewing and approving applications', () => {
     const rolesFor = (handler: (...args: unknown[]) => unknown) =>
       Reflect.getMetadata(REQUIRED_ROLES_KEY, handler) ??
       Reflect.getMetadata(REQUIRED_ROLES_KEY, ReviewerApplicationsController);
 
     expect(rolesFor(controller.list)).toContain('SYSTEM_ADMINISTRATOR');
     expect(rolesFor(controller.getById)).toContain('SYSTEM_ADMINISTRATOR');
-    expect(rolesFor(controller.reviewAchievement)).toContain('SYSTEM_ADMINISTRATOR');
-    expect(rolesFor(controller.updateStatus)).toContain('SYSTEM_ADMINISTRATOR');
+    expect(rolesFor(controller.reviewAchievement)).toEqual([
+      'MAJOR_HEAD',
+      'KSTN_PROGRAM_COORDINATOR',
+    ]);
+    expect(rolesFor(controller.updateStatus)).toEqual(['MAJOR_HEAD']);
   });
 });

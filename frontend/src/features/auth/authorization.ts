@@ -52,13 +52,13 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/achievements/types',
-    requiredPermission: 'ACHIEVEMENT_READ',
-    roles: ['MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR'],
+    requiredPermission: 'CRITERIA_READ',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/achievements/language-normalization',
-    requiredPermission: 'ACHIEVEMENT_READ',
-    roles: ['MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR'],
+    requiredPermission: 'CRITERIA_READ',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/achievements/declare',
@@ -74,6 +74,7 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/applications',
+    requiredPermission: 'APPLICATION_READ',
     roles: ['STUDENT', ...STAFF_ROLES],
   },
   {
@@ -83,7 +84,7 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/admission-cycles',
-    requiredPermission: 'PROGRAM_READ',
+    requiredPermission: 'CYCLE_READ',
     roles: STAFF_ROLES,
   },
   {
@@ -121,6 +122,7 @@ export function canAccessDashboardPath(
     const studentAllowedPaths = [
       '/dashboard',
       '/dashboard/cycles',
+      '/dashboard/applications',
       '/dashboard/achievements',
       '/dashboard/achievements/declare',
     ];

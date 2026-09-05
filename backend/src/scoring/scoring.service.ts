@@ -1866,6 +1866,9 @@ export class ScoringService {
     versionId: string,
     expectedUpdatedAt: string,
   ): Promise<RuleSetVersionResponse> {
+    if (!user.roleCodes.includes('MAJOR_HEAD')) {
+      throw new ForbiddenException('Chỉ Chủ nhiệm ngành mới có quyền công bố bộ tiêu chí.');
+    }
     const version = await this.requireEditableVersion(user, versionId);
     const ruleSet = await this.requireOwnedRuleSet(user, version.scoringRuleSetId);
     this.assertRuleSetIsActive(ruleSet);
@@ -2484,7 +2487,7 @@ export class ScoringService {
 
   private assertCanDeactivateRuleSet(user: AuthUser): void {
     const canDeactivate = user.roleCodes.some((roleCode) =>
-      ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR'].includes(roleCode),
+      ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR'].includes(roleCode),
     );
     if (!canDeactivate) {
       throw new ForbiddenException(
@@ -2494,9 +2497,7 @@ export class ScoringService {
   }
 
   private assertMajorHead(user: AuthUser): void {
-    if (
-      !user.roleCodes.some((roleCode) => ['MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR'].includes(roleCode))
-    ) {
+    if (!user.roleCodes.includes('MAJOR_HEAD')) {
       throw new ForbiddenException('Bạn không có quyền xóa bộ tiêu chí.');
     }
   }

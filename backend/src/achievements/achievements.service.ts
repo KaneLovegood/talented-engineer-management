@@ -2522,15 +2522,50 @@ export class AchievementsService implements OnModuleInit {
     return { success: true, message: 'Đã xóa loại thành tích thành công.' };
   }
 
+  private async resolveStaffPermittedProgramIds(user: AuthUser): Promise<string[] | null> {
+    if (
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
+      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE')
+    ) {
+      return null;
+    }
+
+    const conditions: any[] = [];
+    if (user.programIds && user.programIds.length > 0) {
+      conditions.push({ _id: { $in: user.programIds } });
+    }
+    if (user.majorCodes && user.majorCodes.length > 0) {
+      conditions.push({ majorCode: { $in: user.majorCodes } });
+    }
+    if (user.facultyCodes && user.facultyCodes.length > 0) {
+      conditions.push({ facultyCode: { $in: user.facultyCodes } });
+    }
+
+    if (conditions.length === 0) {
+      return [];
+    }
+
+    if (typeof this.programModel?.find !== 'function') {
+      return user.programIds ?? [];
+    }
+
+    const programs = await this.programModel
+      .find({ $or: conditions })
+      .select({ _id: 1 })
+      .lean()
+      .exec();
+
+    return programs.map((p) => p._id.toString());
+  }
+
   async listApplicationsForReviewer(
     user: AuthUser,
     query: { programId?: string; cycleId?: string; status?: string },
   ): Promise<any[]> {
-    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
-    const isCoordinator = user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
+    const isStaff = user.roleCodes.some((role) => role !== 'STUDENT');
 
-    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+    if (!isStaff) {
       throw new ForbiddenException('Bạn không có quyền xem danh sách hồ sơ.');
     }
 
@@ -2565,10 +2600,13 @@ export class AchievementsService implements OnModuleInit {
       }
     }
 
-    if (!isSystemAdmin) {
-      const allowedProgramIds = user.programIds || [];
+    const permittedProgramIds = await this.resolveStaffPermittedProgramIds(user);
+    if (permittedProgramIds !== null) {
+      if (permittedProgramIds.length === 0) {
+        return [];
+      }
       const userCycleIds = await this.evaluationCycleModel
-        .find({ programId: { $in: allowedProgramIds } })
+        .find({ programId: { $in: permittedProgramIds } })
         .distinct('_id')
         .exec();
       if (filter.evaluationCycleId) {
@@ -2647,11 +2685,9 @@ export class AchievementsService implements OnModuleInit {
   }
 
   async getApplicationDetails(user: AuthUser, id: string): Promise<any> {
-    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
-    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
-    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
+    const isStaff = user.roleCodes.some((role) => role !== 'STUDENT');
 
-    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+    if (!isStaff) {
       throw new ForbiddenException('Bạn không có quyền xem chi tiết hồ sơ.');
     }
 
@@ -2660,9 +2696,10 @@ export class AchievementsService implements OnModuleInit {
       throw new NotFoundException('Không tìm thấy hồ sơ.');
     }
 
-    if (!isSystemAdmin) {
+    const permittedProgramIds = await this.resolveStaffPermittedProgramIds(user);
+    if (permittedProgramIds !== null) {
       const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
-      if (!cycle || !user.programIds?.includes(cycle.programId)) {
+      if (!cycle || !permittedProgramIds.includes(cycle.programId.toString())) {
         throw new ForbiddenException('Bạn không có quyền truy cập hồ sơ này.');
       }
     }
@@ -2764,12 +2801,13 @@ export class AchievementsService implements OnModuleInit {
     achievementId: string,
     dto: { status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT'; comment?: string },
   ): Promise<any> {
-    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
     const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
     const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
 
-    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
-      throw new ForbiddenException('Bạn không có quyền đánh giá thành tích.');
+    if (!isMajorHead && !isCoordinator) {
+      throw new ForbiddenException(
+        'Chỉ Trưởng ngành hoặc Người phụ trách KSTN mới có quyền đánh giá thành tích.',
+      );
     }
 
     const app = await this.applicationModel.findById(id).exec();
@@ -2777,14 +2815,16 @@ export class AchievementsService implements OnModuleInit {
       throw new NotFoundException('Không tìm thấy hồ sơ.');
     }
 
-    if (!isSystemAdmin) {
-      const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
-      if (!cycle || !user.programIds?.includes(cycle.programId)) {
-        throw new ForbiddenException('Bạn không có quyền đánh giá hồ sơ này.');
-      }
-      if (cycle.status === 'RESULT_READY' || cycle.status === 'PUBLISHED') {
-        throw new ConflictException({ code: 'CYCLE_RESULTS_LOCKED' });
-      }
+    const permittedProgramIds = await this.resolveStaffPermittedProgramIds(user);
+    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+    if (
+      !cycle ||
+      (permittedProgramIds !== null && !permittedProgramIds.includes(cycle.programId.toString()))
+    ) {
+      throw new ForbiddenException('Bạn không có quyền đánh giá hồ sơ này.');
+    }
+    if (cycle.status === 'RESULT_READY' || cycle.status === 'PUBLISHED') {
+      throw new ConflictException({ code: 'CYCLE_RESULTS_LOCKED' });
     }
 
     const matchedAchs = await this.applicationAchievementModel
@@ -2842,12 +2882,11 @@ export class AchievementsService implements OnModuleInit {
       scoreBreakdown?: Array<Record<string, unknown>>;
     },
   ): Promise<any> {
-    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
     const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
-    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
-
-    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
-      throw new ForbiddenException('Bạn không có quyền cập nhật trạng thái hồ sơ.');
+    if (!isMajorHead) {
+      throw new ForbiddenException(
+        'Chỉ Trưởng ngành mới có thẩm quyền phê duyệt quyết định hồ sơ.',
+      );
     }
 
     const app = await this.applicationModel.findById(id).exec();
@@ -2855,8 +2894,12 @@ export class AchievementsService implements OnModuleInit {
       throw new NotFoundException('Không tìm thấy hồ sơ.');
     }
 
+    const permittedProgramIds = await this.resolveStaffPermittedProgramIds(user);
     const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
-    if (!cycle || (!isSystemAdmin && !user.programIds?.includes(cycle.programId))) {
+    if (
+      !cycle ||
+      (permittedProgramIds !== null && !permittedProgramIds.includes(cycle.programId.toString()))
+    ) {
       throw new ForbiddenException('Bạn không có quyền cập nhật hồ sơ này.');
     }
     if (cycle.status === 'RESULT_READY' || cycle.status === 'PUBLISHED') {

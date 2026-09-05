@@ -2,14 +2,14 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Copy, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { notification, notifyApiError } from '@/lib/notification';
 
 import { cloneRole } from '../api/roles.api';
 import { rolesQueryKeys } from '../hooks/roles.queries';
-import type { RoleItem } from '../types/roles.types';
+import type { RbacScope, RoleItem } from '../types/roles.types';
 
 interface CloneRoleDialogProps {
   isOpen: boolean;
@@ -23,10 +23,21 @@ export function CloneRoleDialog({ isOpen, onClose, role }: CloneRoleDialogProps)
   const [newCode, setNewCode] = useState('');
   const [newName, setNewName] = useState('');
   const [description, setDescription] = useState('');
+  const [scope, setScope] = useState<RbacScope>('ALL');
+
+  useEffect(() => {
+    if (role) {
+      setScope(role.scope || 'ALL');
+    }
+  }, [role]);
 
   const cloneMutation = useMutation({
-    mutationFn: (input: { description?: string; newCode: string; newName: string }) =>
-      cloneRole(role!.code, input),
+    mutationFn: (input: {
+      description?: string;
+      newCode: string;
+      newName: string;
+      scope?: RbacScope;
+    }) => cloneRole(role!.code, input),
     onSuccess: (clonedRole) => {
       notification.success(`Nhân bản vai trò "${clonedRole.name}" thành công`);
       void queryClient.invalidateQueries({ queryKey: rolesQueryKeys.lists() });
@@ -54,6 +65,7 @@ export function CloneRoleDialog({ isOpen, onClose, role }: CloneRoleDialogProps)
       newCode: newCode.toUpperCase().trim(),
       newName: newName.trim(),
       description: description.trim(),
+      scope,
     });
   };
 
@@ -131,6 +143,27 @@ export function CloneRoleDialog({ isOpen, onClose, role }: CloneRoleDialogProps)
               placeholder={`VD: ${role.name} (Bản sao)`}
               className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
             />
+          </div>
+
+          <div>
+            <label
+              htmlFor="clone-role-scope"
+              className="mb-1.5 block text-xs font-semibold text-slate-700 uppercase"
+            >
+              Phạm vi tác vụ (Role Scope)
+            </label>
+            <select
+              id="clone-role-scope"
+              value={scope}
+              onChange={(e) => setScope(e.target.value as RbacScope)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+            >
+              <option value="ALL">Toàn trường (ALL)</option>
+              <option value="FACULTY">Theo Khoa / Viện (FACULTY)</option>
+              <option value="MAJOR">Theo Ngành (MAJOR)</option>
+              <option value="PROGRAM">Theo Chương trình (PROGRAM)</option>
+              <option value="OWN">Cá nhân (OWN)</option>
+            </select>
           </div>
 
           <div>

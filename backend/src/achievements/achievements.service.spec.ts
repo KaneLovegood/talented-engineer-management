@@ -40,6 +40,13 @@ describe('AchievementsService Logic', () => {
     };
     programModel = {
       findById: jest.fn(),
+      find: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([{ _id: 'program-1' }]),
+          }),
+        }),
+      }),
     };
     fileModel = {
       findById: jest.fn(),
@@ -148,7 +155,7 @@ describe('AchievementsService Logic', () => {
       majorCodes: [],
       name: 'Reviewer',
       programIds: ['program-1'],
-      roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
+      roleCodes: ['MAJOR_HEAD'],
     };
 
     it('overwrites an admitted result when the reviewer changes the decision to rejected', async () => {

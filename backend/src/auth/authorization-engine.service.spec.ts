@@ -79,7 +79,30 @@ describe('AuthorizationEngineService', () => {
     );
   });
 
-  it('should ALLOW SYSTEM_ADMINISTRATOR unconditionally', async () => {
+  it('should ALLOW SYSTEM_ADMINISTRATOR unconditionally for administrative operations', async () => {
+    const adminUser: AuthUser = {
+      id: 'admin-1',
+      name: 'System Admin',
+      email: 'admin@iuh.edu.vn',
+      institutionalCode: 'ADMIN01',
+      roleCodes: ['SYSTEM_ADMINISTRATOR'],
+      facultyCodes: [],
+      majorCodes: [],
+      programIds: [],
+      createdAt: null,
+    };
+
+    const res = await service.evaluate({
+      user: adminUser,
+      permissionCode: 'USER_CREATE',
+      resource: 'USER',
+      action: 'CREATE',
+    });
+
+    expect(res.allowed).toBe(true);
+  });
+
+  it('should DENY SYSTEM_ADMINISTRATOR from mutating business domain resources', async () => {
     const adminUser: AuthUser = {
       id: 'admin-1',
       name: 'System Admin',
@@ -99,7 +122,8 @@ describe('AuthorizationEngineService', () => {
       action: 'CREATE',
     });
 
-    expect(res.allowed).toBe(true);
+    expect(res.allowed).toBe(false);
+    expect(res.reason).toContain('System Admin Mutation Ban');
   });
 
   it('should DENY when user lacks base permission for their role', async () => {

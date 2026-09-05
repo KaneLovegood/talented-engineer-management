@@ -65,8 +65,19 @@ export class AuthorizationEngineService {
   async evaluate(request: AccessEvaluationRequest): Promise<AccessEvaluationResult> {
     const { user, permissionCode, context, ownershipRequired } = request;
 
-    // 1. SYSTEM_ADMINISTRATOR has full bypass for technical operations
+    // 1. SYSTEM_ADMINISTRATOR: Full technical bypass, but strictly forbidden from business mutations
     if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      const isBusinessMutation =
+        ['PROGRAM', 'CRITERIA', 'ACHIEVEMENT', 'APPLICATION', 'CYCLE'].includes(request.resource) &&
+        request.action !== 'READ';
+      if (isBusinessMutation) {
+        return {
+          allowed: false,
+          effectivePermissions: [],
+          reason:
+            'Quản trị viên hệ thống không được phép thực hiện thao tác ghi trên dữ liệu nghiệp vụ (System Admin Mutation Ban).',
+        };
+      }
       return {
         allowed: true,
         effectivePermissions: ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? [],
@@ -148,6 +159,28 @@ export class AuthorizationEngineService {
         const staticPerms = ROLE_BASE_PERMISSIONS[roleCode] ?? [];
         staticPerms.forEach((p) => userPermissions.add(p));
       }
+    }
+
+    // Bi-directional mapping between CYCLE and APPLICATION permissions for seamless compatibility
+    if (userPermissions.has('CYCLE_READ')) {
+      userPermissions.add('APPLICATION_READ');
+    }
+    if (userPermissions.has('CYCLE_CREATE')) {
+      userPermissions.add('APPLICATION_CREATE');
+    }
+    if (userPermissions.has('CYCLE_UPDATE')) {
+      userPermissions.add('APPLICATION_UPDATE');
+    }
+    if (userPermissions.has('CYCLE_DELETE')) {
+      userPermissions.add('APPLICATION_DELETE');
+    }
+    if (userPermissions.has('CYCLE_APPROVE')) {
+      userPermissions.add('APPLICATION_REVIEW');
+      userPermissions.add('APPLICATION_SCORE');
+      userPermissions.add('APPLICATION_APPROVE');
+    }
+    if (userPermissions.has('APPLICATION_APPROVE')) {
+      userPermissions.add('CYCLE_APPROVE');
     }
 
     return Array.from(userPermissions);
@@ -254,6 +287,19 @@ export class AuthorizationEngineService {
       if (major) {
         effectiveFacultyCode = major.facultyCode.toUpperCase();
       }
+    }
+
+    const hasTargetScope = Boolean(
+      effectiveFacultyCode ||
+      effectiveMajorCode ||
+      context.programCode ||
+      context.studentId ||
+      context.ownerId ||
+      context.targetUserId,
+    );
+    if (!hasTargetScope) {
+      // General catalog resources without specific scope targets are permitted
+      return true;
     }
 
     for (const scope of userScopes) {

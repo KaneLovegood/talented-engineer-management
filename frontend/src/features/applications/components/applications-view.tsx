@@ -132,10 +132,7 @@ function formatLevel(lvl?: string): string {
 function ApplicationsContent() {
   const queryClient = useQueryClient();
   const { user } = useRbac();
-  const canApprove =
-    user?.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-    user?.roleCodes.includes('MAJOR_HEAD') ||
-    user?.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
+  const canApprove = Boolean(user?.roleCodes.includes('MAJOR_HEAD'));
 
   const [programFilter, setProgramFilter] = useState('ALL');
   const [cycleFilter, setCycleFilter] = useState('ALL');

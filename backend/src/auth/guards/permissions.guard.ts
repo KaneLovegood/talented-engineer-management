@@ -84,6 +84,11 @@ export class PermissionsGuard implements CanActivate {
     const query = request.query || {};
     const body = request.body || {};
 
+    const isUserRoute =
+      Boolean(request.baseUrl?.includes('/users')) ||
+      Boolean(request.url?.includes('/users')) ||
+      Boolean(request.path?.includes('/users'));
+
     return {
       facultyCode: (params.facultyCode || query.facultyCode || body.facultyCode) as
         string | undefined,
@@ -93,7 +98,7 @@ export class PermissionsGuard implements CanActivate {
       ownerId: (params.ownerId || query.ownerId || body.ownerId || body.createdByUserId) as
         string | undefined,
       studentId: (params.studentId || query.studentId || body.studentId) as string | undefined,
-      targetUserId: (params.userId || params.id) as string | undefined,
+      targetUserId: (params.userId || (isUserRoute ? params.id : undefined)) as string | undefined,
     };
   }
 }

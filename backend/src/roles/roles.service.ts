@@ -9,7 +9,12 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 
 import { type AuthUser } from '../auth/auth.types';
-import { SYSTEM_PERMISSIONS } from '../auth/rbac.types';
+import {
+  type RbacScope,
+  ROLE_BASE_PERMISSIONS,
+  ROLE_DEFAULT_SCOPES,
+  SYSTEM_PERMISSIONS,
+} from '../auth/rbac.types';
 import { AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { PermissionDocument, PermissionEntity } from '../auth/schemas/permission.schema';
 import { RoleDocument, RoleEntity } from '../auth/schemas/role.schema';
@@ -23,15 +28,45 @@ import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { UpdateRolePermissionsDto } from './dto/update-role-permissions.dto';
 
-const ROLE_LEVEL_HIERARCHY: Record<string, 'ALL' | 'FACULTY' | 'MAJOR' | 'OWN'> = {
-  SYSTEM_ADMINISTRATOR: 'ALL',
-  SCHOOL_LEADERSHIP: 'ALL',
-  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'ALL',
-  FACULTY_LEADERSHIP_REPRESENTATIVE: 'FACULTY',
-  FACULTY_ADMINISTRATOR: 'FACULTY',
-  MAJOR_HEAD: 'MAJOR',
-  KSTN_PROGRAM_COORDINATOR: 'MAJOR',
-  STUDENT: 'OWN',
+const ROLE_LEVEL_HIERARCHY: Record<string, RbacScope> = {
+  ...ROLE_DEFAULT_SCOPES,
+};
+
+const SYSTEM_ROLE_METADATA: Record<string, { name: string; description: string }> = {
+  SYSTEM_ADMINISTRATOR: {
+    name: 'Quản trị viên hệ thống',
+    description: 'Toàn quyền cấu hình, quản trị người dùng, vai trò và giám sát kỹ thuật hệ thống',
+  },
+  MAJOR_HEAD: {
+    name: 'Chủ nhiệm ngành',
+    description:
+      'Quản lý toàn diện chương trình, tiêu chí, thẩm định và ra quyết định kết quả xét tuyển trong ngành',
+  },
+  FACULTY_ADMINISTRATOR: {
+    name: 'Giáo vụ khoa',
+    description:
+      'Quản lý tài khoản, phân công phụ trách và theo dõi chương trình trong phạm vi khoa',
+  },
+  KSTN_PROGRAM_COORDINATOR: {
+    name: 'Người phụ trách KSTN',
+    description: 'Hỗ trợ thực thi chương trình, thẩm định minh chứng và chấm điểm theo phân công',
+  },
+  STUDENT: {
+    name: 'Sinh viên',
+    description: 'Khai báo thành tích, nộp hồ sơ xét tuyển và theo dõi kết quả chương trình KSTN',
+  },
+  ACADEMIC_AFFAIRS_REPRESENTATIVE: {
+    name: 'Đại diện Phòng Đào tạo',
+    description: 'Theo dõi, giám sát chương trình và báo cáo tuyển sinh toàn trường',
+  },
+  SCHOOL_LEADERSHIP: {
+    name: 'Ban Giám hiệu',
+    description: 'Xem báo cáo, phê duyệt chủ trương và giám sát toàn diện hệ thống',
+  },
+  FACULTY_LEADERSHIP_REPRESENTATIVE: {
+    name: 'Ban Chủ nhiệm Khoa',
+    description: 'Giám sát chương trình, tiến độ xét tuyển và báo cáo trong phạm vi khoa',
+  },
 };
 
 @Injectable()
@@ -66,35 +101,59 @@ export class RolesService implements OnModuleInit {
       })),
     );
 
-    // Auto-grant coordinator permissions to default managerial roles if not already present
-    const managerialRoles = [
-      'MAJOR_HEAD',
-      'FACULTY_ADMINISTRATOR',
-      'FACULTY_LEADERSHIP_REPRESENTATIVE',
-    ];
-    const coordinatorPermissions = [
-      { code: 'COORDINATOR_READ', scope: 'FACULTY' as const },
-      { code: 'COORDINATOR_CREATE', scope: 'FACULTY' as const },
-      { code: 'COORDINATOR_UPDATE', scope: 'FACULTY' as const },
-      { code: 'COORDINATOR_DELETE', scope: 'FACULTY' as const },
-    ];
+    // Prune obsolete permissions not defined in SYSTEM_PERMISSIONS
+    const validCodes = SYSTEM_PERMISSIONS.map((p) => p.code);
+    await this.permissionModel.deleteMany({ code: { $nin: validCodes } });
+    await this.rolePermissionModel.deleteMany({ permissionCode: { $nin: validCodes } });
 
-    for (const roleCode of managerialRoles) {
-      const existingRole = await this.roleModel.findOne({ code: roleCode });
-      if (existingRole) {
-        for (const perm of coordinatorPermissions) {
-          if (
-            roleCode === 'FACULTY_LEADERSHIP_REPRESENTATIVE' &&
-            perm.code !== 'COORDINATOR_READ'
-          ) {
-            continue;
-          }
-          await this.rolePermissionModel.updateOne(
-            { permissionCode: perm.code, roleCode },
-            { $setOnInsert: { permissionCode: perm.code, roleCode, scope: perm.scope } },
-            { upsert: true },
-          );
+    // Ensure default system roles exist with their canonical scopes, names, and descriptions
+    for (const [code, defaultScope] of Object.entries(ROLE_DEFAULT_SCOPES)) {
+      const meta = SYSTEM_ROLE_METADATA[code] ?? { name: code, description: `Vai trò ${code}` };
+      const existing = await this.roleModel.findOne({ code });
+      if (!existing) {
+        await this.roleModel.create({
+          code,
+          name: meta.name,
+          description: meta.description,
+          isSystem: true,
+          status: 'ACTIVE',
+          scope: defaultScope,
+        });
+      } else {
+        let changed = false;
+        if (!existing.scope || existing.scope !== defaultScope) {
+          existing.scope = defaultScope;
+          changed = true;
         }
+        if (!existing.name || existing.name === code) {
+          existing.name = meta.name;
+          changed = true;
+        }
+        if (
+          !existing.description ||
+          existing.description.startsWith('Vai trò mặc định hệ thống:')
+        ) {
+          existing.description = meta.description;
+          changed = true;
+        }
+        if (changed) {
+          await existing.save();
+        }
+      }
+    }
+
+    // Ensure canonical base permissions are seeded for system roles
+    for (const [roleCode, permissions] of Object.entries(ROLE_BASE_PERMISSIONS)) {
+      const roleScope = ROLE_DEFAULT_SCOPES[roleCode] ?? 'ALL';
+      const existingCount = await this.rolePermissionModel.countDocuments({ roleCode });
+      if (existingCount === 0) {
+        const docs = permissions.map((permissionCode) => ({
+          permissionCode,
+          roleCode,
+          scope: roleScope,
+          scopes: [roleScope],
+        }));
+        await this.rolePermissionModel.insertMany(docs);
       }
     }
   }
@@ -198,14 +257,16 @@ export class RolesService implements OnModuleInit {
     const permissions = await this.rolePermissionModel.find({ roleCode: role.code }).lean();
 
     const userCount = await this.userModel.countDocuments({ role: role.code as any });
+    const roleScope = role.scope ?? ROLE_DEFAULT_SCOPES[role.code] ?? 'ALL';
 
     return {
       ...role,
+      scope: roleScope,
       userCount,
       permissions: permissions.map((p) => ({
         permissionCode: p.permissionCode,
-        scope: p.scope,
-        scopes: p.scopes?.length ? p.scopes : [p.scope],
+        scope: p.scope ?? roleScope,
+        scopes: p.scopes?.length ? p.scopes : [p.scope ?? roleScope],
       })),
     };
   }
@@ -217,12 +278,14 @@ export class RolesService implements OnModuleInit {
       throw new BadRequestException(`Mã vai trò '${code}' đã tồn tại.`);
     }
 
+    const roleScope = dto.scope ?? 'ALL';
     const role = await this.roleModel.create({
       code,
       name: dto.name.trim(),
       description: dto.description?.trim() || '',
       isSystem: false,
       status: 'ACTIVE',
+      scope: roleScope,
     });
 
     // Apply presets if provided
@@ -230,28 +293,28 @@ export class RolesService implements OnModuleInit {
     const rolePermsToInsert: Array<{
       permissionCode: string;
       roleCode: string;
-      scope: 'ALL' | 'FACULTY' | 'MAJOR' | 'OWN';
+      scope: RbacScope;
     }> = [];
 
     if (dto.preset === 'VIEWER') {
       for (const p of allPerms.filter((item) => item.action === 'READ')) {
-        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: 'ALL' });
+        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: roleScope });
       }
     } else if (dto.preset === 'EDITOR') {
       for (const p of allPerms.filter((item) =>
         ['READ', 'CREATE', 'UPDATE'].includes(item.action),
       )) {
-        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: 'ALL' });
+        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: roleScope });
       }
     } else if (dto.preset === 'MANAGER') {
       for (const p of allPerms.filter((item) =>
         ['READ', 'CREATE', 'UPDATE', 'DELETE'].includes(item.action),
       )) {
-        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: 'ALL' });
+        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: roleScope });
       }
     } else if (dto.preset === 'FULL_ACCESS') {
       for (const p of allPerms) {
-        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: 'ALL' });
+        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: roleScope });
       }
     }
 
@@ -286,6 +349,13 @@ export class RolesService implements OnModuleInit {
     if (dto.status !== undefined) {
       role.status = dto.status;
     }
+    if (dto.scope !== undefined) {
+      role.scope = dto.scope;
+      await this.rolePermissionModel.updateMany(
+        { roleCode: role.code },
+        { $set: { scope: dto.scope, scopes: [dto.scope] } },
+      );
+    }
 
     await role.save();
     return this.getRoleByCode(code, user);
@@ -300,12 +370,14 @@ export class RolesService implements OnModuleInit {
       throw new BadRequestException(`Mã vai trò '${newCode}' đã tồn tại.`);
     }
 
+    const sourceScope = (source as any).scope ?? 'ALL';
     await this.roleModel.create({
       code: newCode,
       name: dto.newName.trim(),
       description: dto.description?.trim() || `Nhân bản từ ${source.name}`,
       isSystem: false,
       status: 'ACTIVE',
+      scope: sourceScope,
     });
 
     if (source.permissions.length > 0) {
@@ -313,7 +385,8 @@ export class RolesService implements OnModuleInit {
         source.permissions.map((p) => ({
           roleCode: newCode,
           permissionCode: p.permissionCode,
-          scope: p.scope,
+          scope: sourceScope,
+          scopes: [sourceScope],
         })),
       );
     }
@@ -370,23 +443,21 @@ export class RolesService implements OnModuleInit {
     // Delete existing permissions for this role
     await this.rolePermissionModel.deleteMany({ roleCode: role.code });
 
-    // Insert new permissions — persisting both scope (single fallback) and scopes (multi)
-    if (dto.permissions.length > 0) {
+    const roleScope = role.scope ?? ROLE_DEFAULT_SCOPES[role.code] ?? 'ALL';
+    const rawCodes: string[] =
+      dto.permissionCodes ??
+      dto.permissions?.map((p) => (typeof p === 'string' ? p : p.permissionCode)) ??
+      [];
+    const uniqueCodes = [...new Set(rawCodes.map((c) => c.trim().toUpperCase()))];
+
+    if (uniqueCodes.length > 0) {
       await this.rolePermissionModel.insertMany(
-        dto.permissions.map((p) => {
-          const effectiveScopes = p.scopes?.length ? p.scopes : [p.scope];
-          // scope (single) = the most permissive scope in the set for backward compat
-          const scopePriority: Record<string, number> = { ALL: 4, FACULTY: 3, MAJOR: 2, OWN: 1 };
-          const primaryScope = effectiveScopes.reduce((best, s) =>
-            (scopePriority[s] ?? 0) > (scopePriority[best] ?? 0) ? s : best,
-          );
-          return {
-            roleCode: role.code,
-            permissionCode: p.permissionCode.toUpperCase(),
-            scope: primaryScope,
-            scopes: effectiveScopes,
-          };
-        }),
+        uniqueCodes.map((permCode) => ({
+          roleCode: role.code,
+          permissionCode: permCode,
+          scope: roleScope,
+          scopes: [roleScope],
+        })),
       );
     }
 

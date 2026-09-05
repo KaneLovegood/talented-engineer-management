@@ -13,7 +13,7 @@ import { RolesService } from './roles.service';
 
 @ApiTags('Roles & Permissions')
 @ApiBearerAuth('bearer-auth')
-@Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD')
+@Roles('SYSTEM_ADMINISTRATOR')
 @Controller('roles')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}

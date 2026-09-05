@@ -18,6 +18,7 @@ const SCOPE_BADGES = {
   ALL: { label: 'Toàn trường', style: 'bg-blue-50 text-blue-700 border-blue-200' },
   FACULTY: { label: 'Theo Khoa', style: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
   MAJOR: { label: 'Theo Ngành', style: 'bg-purple-50 text-purple-700 border-purple-200' },
+  PROGRAM: { label: 'Theo Chương trình', style: 'bg-teal-50 text-teal-700 border-teal-200' },
   OWN: { label: 'Cá nhân', style: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
 };
 

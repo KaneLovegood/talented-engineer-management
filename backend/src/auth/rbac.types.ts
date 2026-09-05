@@ -9,8 +9,19 @@ export interface UserScopeAssignment {
   scopeType: ScopeType;
 }
 
-export const RBAC_SCOPES = ['ALL', 'FACULTY', 'MAJOR', 'OWN'] as const;
+export const RBAC_SCOPES = ['ALL', 'FACULTY', 'MAJOR', 'PROGRAM', 'OWN'] as const;
 export type RbacScope = (typeof RBAC_SCOPES)[number];
+
+export const ROLE_DEFAULT_SCOPES: Record<string, RbacScope> = {
+  SYSTEM_ADMINISTRATOR: 'ALL',
+  SCHOOL_LEADERSHIP: 'ALL',
+  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'ALL',
+  FACULTY_ADMINISTRATOR: 'FACULTY',
+  FACULTY_LEADERSHIP_REPRESENTATIVE: 'FACULTY',
+  MAJOR_HEAD: 'MAJOR',
+  KSTN_PROGRAM_COORDINATOR: 'PROGRAM',
+  STUDENT: 'OWN',
+};
 
 export const RBAC_ACTIONS = ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE'] as const;
 export type RbacAction = (typeof RBAC_ACTIONS)[number];
@@ -20,6 +31,7 @@ export const RBAC_RESOURCES = [
   'CRITERIA',
   'ACHIEVEMENT',
   'APPLICATION',
+  'CYCLE',
   'COORDINATOR',
   'USER',
   'ROLE',
@@ -67,13 +79,6 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     name: 'Xóa chương trình đào tạo',
     description: 'Cho phép xóa chương trình đào tạo',
   },
-  {
-    code: 'PROGRAM_APPROVE',
-    resource: 'PROGRAM',
-    action: 'APPROVE',
-    name: 'Phê duyệt / Công bố chương trình đào tạo',
-    description: 'Cho phép phê duyệt cấu trúc và công bố chương trình đào tạo',
-  },
 
   // CRITERIA
   {
@@ -104,15 +109,8 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     name: 'Xóa bộ tiêu chí',
     description: 'Cho phép xóa phiên bản tiêu chí',
   },
-  {
-    code: 'CRITERIA_APPROVE',
-    resource: 'CRITERIA',
-    action: 'APPROVE',
-    name: 'Phê duyệt / Ban hành bộ tiêu chí',
-    description: 'Cho phép phê duyệt và ban hành áp dụng bộ tiêu chí chính thức',
-  },
 
-  // ACHIEVEMENT
+  // ACHIEVEMENT (Cổng Sinh viên)
   {
     code: 'ACHIEVEMENT_READ',
     resource: 'ACHIEVEMENT',
@@ -140,13 +138,6 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     action: 'DELETE',
     name: 'Xóa thành tích',
     description: 'Cho phép xóa bản khai báo thành tích',
-  },
-  {
-    code: 'ACHIEVEMENT_APPROVE',
-    resource: 'ACHIEVEMENT',
-    action: 'APPROVE',
-    name: 'Thẩm định & Phê duyệt thành tích',
-    description: 'Cho phép thẩm định, phê duyệt hoặc từ chối minh chứng thành tích',
   },
 
   // APPLICATION
@@ -198,6 +189,43 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     action: 'APPROVE',
     name: 'Phê duyệt hồ sơ xét tuyển',
     description: 'Cho phép xét duyệt, quyết định trúng tuyển hoặc từ chối hồ sơ',
+  },
+
+  // CYCLE (Đợt xét tuyển)
+  {
+    code: 'CYCLE_READ',
+    resource: 'CYCLE',
+    action: 'READ',
+    name: 'Xem đợt xét tuyển',
+    description: 'Cho phép xem danh sách và chi tiết các đợt xét tuyển KSTN',
+  },
+  {
+    code: 'CYCLE_CREATE',
+    resource: 'CYCLE',
+    action: 'CREATE',
+    name: 'Tạo đợt xét tuyển',
+    description: 'Cho phép mở đợt xét tuyển mới',
+  },
+  {
+    code: 'CYCLE_UPDATE',
+    resource: 'CYCLE',
+    action: 'UPDATE',
+    name: 'Cập nhật đợt xét tuyển',
+    description: 'Cho phép chỉnh sửa thông tin và cấu hình đợt xét tuyển',
+  },
+  {
+    code: 'CYCLE_DELETE',
+    resource: 'CYCLE',
+    action: 'DELETE',
+    name: 'Xóa đợt xét tuyển',
+    description: 'Cho phép hủy hoặc xóa đợt xét tuyển',
+  },
+  {
+    code: 'CYCLE_APPROVE',
+    resource: 'CYCLE',
+    action: 'APPROVE',
+    name: 'Duyệt đợt xét tuyển & thẩm định hồ sơ',
+    description: 'Cho phép thẩm định minh chứng, chấm điểm và phê duyệt hồ sơ ứng tuyển trong đợt',
   },
 
   // COORDINATOR
@@ -259,13 +287,6 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     action: 'DELETE',
     name: 'Xóa / Vô hiệu hóa tài khoản',
     description: 'Cho phép xóa hoặc vô hiệu hóa tài khoản',
-  },
-  {
-    code: 'USER_APPROVE',
-    resource: 'USER',
-    action: 'APPROVE',
-    name: 'Phê duyệt phân quyền phụ trách',
-    description: 'Cho phép phân công và phê duyệt người phụ trách ngành/khoa',
   },
 
   // ROLE
@@ -366,71 +387,61 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     name: 'Xem báo cáo thống kê',
     description: 'Cho phép xem báo cáo tuyển sinh và tiến độ',
   },
-  {
-    code: 'REPORT_CREATE',
-    resource: 'REPORT',
-    action: 'CREATE',
-    name: 'Tạo mẫu báo cáo',
-    description: 'Cho phép tạo mới mẫu báo cáo',
-  },
-  {
-    code: 'REPORT_UPDATE',
-    resource: 'REPORT',
-    action: 'UPDATE',
-    name: 'Cập nhật báo cáo',
-    description: 'Cho phép chỉnh sửa cấu hình báo cáo',
-  },
-  {
-    code: 'REPORT_DELETE',
-    resource: 'REPORT',
-    action: 'DELETE',
-    name: 'Xóa báo cáo',
-    description: 'Cho phép xóa báo cáo',
-  },
-  {
-    code: 'REPORT_APPROVE',
-    resource: 'REPORT',
-    action: 'APPROVE',
-    name: 'Phê duyệt / Xuất báo cáo',
-    description: 'Cho phép phê duyệt và xuất báo cáo dữ liệu chính thức',
-  },
 ];
 
 export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
-  SYSTEM_ADMINISTRATOR: SYSTEM_PERMISSIONS.map((p) => p.code),
-  SCHOOL_LEADERSHIP: [
+  SYSTEM_ADMINISTRATOR: [
+    // Read-only monitoring on all business domains
     'PROGRAM_READ',
     'CRITERIA_READ',
-    'ACHIEVEMENT_READ',
     'APPLICATION_READ',
+    'CYCLE_READ',
     'COORDINATOR_READ',
-    'USER_READ',
     'FACULTY_READ',
     'MAJOR_READ',
     'REPORT_READ',
-    'REPORT_APPROVE',
+    // Full technical administration
+    'USER_READ',
+    'USER_CREATE',
+    'USER_UPDATE',
+    'USER_DELETE',
+    'ROLE_READ',
+    'ROLE_CREATE',
+    'ROLE_UPDATE',
+    'ROLE_DELETE',
+  ],
+  SCHOOL_LEADERSHIP: [
+    'PROGRAM_READ',
+    'CRITERIA_READ',
+    'APPLICATION_READ',
+    'CYCLE_READ',
+    'COORDINATOR_READ',
+    'USER_READ',
+    'ROLE_READ',
+    'FACULTY_READ',
+    'MAJOR_READ',
+    'REPORT_READ',
   ],
   ACADEMIC_AFFAIRS_REPRESENTATIVE: [
     'PROGRAM_READ',
     'CRITERIA_READ',
-    'ACHIEVEMENT_READ',
     'APPLICATION_READ',
+    'CYCLE_READ',
     'COORDINATOR_READ',
     'USER_READ',
+    'ROLE_READ',
     'FACULTY_READ',
     'MAJOR_READ',
     'REPORT_READ',
-    'REPORT_CREATE',
-    'REPORT_UPDATE',
-    'REPORT_APPROVE',
   ],
   FACULTY_LEADERSHIP_REPRESENTATIVE: [
     'PROGRAM_READ',
     'CRITERIA_READ',
-    'ACHIEVEMENT_READ',
     'APPLICATION_READ',
+    'CYCLE_READ',
     'COORDINATOR_READ',
     'USER_READ',
+    'ROLE_READ',
     'FACULTY_READ',
     'MAJOR_READ',
     'REPORT_READ',
@@ -438,16 +449,14 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
   FACULTY_ADMINISTRATOR: [
     'PROGRAM_READ',
     'CRITERIA_READ',
-    'ACHIEVEMENT_READ',
     'APPLICATION_READ',
+    'CYCLE_READ',
     'COORDINATOR_READ',
     'COORDINATOR_CREATE',
     'COORDINATOR_UPDATE',
     'COORDINATOR_DELETE',
     'USER_READ',
-    'USER_CREATE',
     'USER_UPDATE',
-    'USER_DELETE',
     'ROLE_READ',
     'FACULTY_READ',
     'MAJOR_READ',
@@ -458,20 +467,24 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
     'PROGRAM_CREATE',
     'PROGRAM_UPDATE',
     'PROGRAM_DELETE',
-    'PROGRAM_APPROVE',
     'CRITERIA_READ',
     'CRITERIA_CREATE',
     'CRITERIA_UPDATE',
     'CRITERIA_DELETE',
-    'CRITERIA_APPROVE',
     'COORDINATOR_READ',
     'COORDINATOR_CREATE',
     'COORDINATOR_UPDATE',
     'COORDINATOR_DELETE',
+    'CYCLE_READ',
+    'CYCLE_CREATE',
+    'CYCLE_UPDATE',
+    'CYCLE_DELETE',
+    'CYCLE_APPROVE',
     'APPLICATION_READ',
+    'APPLICATION_REVIEW',
+    'APPLICATION_SCORE',
+    'APPLICATION_UPDATE',
     'APPLICATION_APPROVE',
-    'ACHIEVEMENT_READ',
-    'ACHIEVEMENT_APPROVE',
     'USER_READ',
     'FACULTY_READ',
     'MAJOR_READ',
@@ -480,13 +493,13 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
   KSTN_PROGRAM_COORDINATOR: [
     'PROGRAM_READ',
     'CRITERIA_READ',
+    'CYCLE_READ',
+    'CYCLE_UPDATE',
+    'CYCLE_APPROVE',
     'APPLICATION_READ',
     'APPLICATION_REVIEW',
     'APPLICATION_SCORE',
     'APPLICATION_UPDATE',
-    'APPLICATION_APPROVE',
-    'ACHIEVEMENT_READ',
-    'ACHIEVEMENT_APPROVE',
     'REPORT_READ',
   ],
   STUDENT: [
@@ -496,6 +509,7 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
     'ACHIEVEMENT_CREATE',
     'ACHIEVEMENT_UPDATE',
     'ACHIEVEMENT_DELETE',
+    'CYCLE_READ',
     'APPLICATION_READ',
     'APPLICATION_CREATE',
     'APPLICATION_UPDATE',

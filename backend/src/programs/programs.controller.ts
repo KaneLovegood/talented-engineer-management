@@ -28,13 +28,13 @@ export class ProgramsController {
   }
 
   @Post()
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD')
   createProgram(@Body() dto: CreateProgramDto, @CurrentUser() user: AuthUser) {
     return this.programsService.createProgram(dto, user);
   }
 
   @Patch(':id/status')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD')
   updateStatus(
     @Param('id') id: string,
     @Body() dto: UpdateProgramStatusDto,
@@ -44,7 +44,7 @@ export class ProgramsController {
   }
 
   @Delete(':id')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD')
   deleteProgram(
     @Param('id') id: string,
     @CurrentUser() user: AuthUser,
@@ -54,7 +54,7 @@ export class ProgramsController {
   }
 
   @Patch(':id/class-capacity')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
+  @Roles('MAJOR_HEAD')
   updateClassCapacity(
     @Param('id') id: string,
     @Body() dto: UpdateClassCapacityDto,

@@ -89,7 +89,7 @@ function getProgramStatusTheme(status: ProgramStatus) {
 
 export function ProgramsView() {
   const router = useRouter();
-  const { user, isSystemAdmin, canCreate, canRead } = useRbac();
+  const { user, isSystemAdmin, canCreate, canRead, canUpdate, canDelete } = useRbac();
   const queryClient = useQueryClient();
   const isSystemAdministrator = isSystemAdmin;
   const userDefaultFacultyCode = user?.facultyCodes?.[0] || 'FIT';
@@ -198,15 +198,13 @@ export function ProgramsView() {
   }, [programs]);
 
   function canManageProgram(program: ProgramSummary): boolean {
-    if (isSystemAdministrator) {
-      return true;
-    }
-    if (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes?.includes(program.majorCode)) {
-      return true;
+    if (!user || isSystemAdministrator) {
+      return false;
     }
     if (
-      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
-      user.programIds?.includes(program.id)
+      user.roleCodes.includes('MAJOR_HEAD') &&
+      canUpdate('PROGRAM') &&
+      user.majorCodes?.includes(program.majorCode)
     ) {
       return true;
     }
@@ -214,10 +212,14 @@ export function ProgramsView() {
   }
 
   function canDeleteProgram(program: ProgramSummary): boolean {
-    if (isSystemAdministrator) {
-      return true;
+    if (!user || isSystemAdministrator) {
+      return false;
     }
-    if (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes?.includes(program.majorCode)) {
+    if (
+      user.roleCodes.includes('MAJOR_HEAD') &&
+      canDelete('PROGRAM') &&
+      user.majorCodes?.includes(program.majorCode)
+    ) {
       return true;
     }
     return false;

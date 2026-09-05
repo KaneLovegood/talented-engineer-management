@@ -210,13 +210,12 @@ export class ProgramsService {
       throw new NotFoundException('Chương trình không tồn tại.');
     }
 
-    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const isMajorHead =
       user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
     const isCoordinator =
       user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id);
 
-    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+    if (!isMajorHead && !isCoordinator) {
       throw new ForbiddenException('Bạn không có quyền thay đổi trạng thái chương trình này.');
     }
 
@@ -259,16 +258,11 @@ export class ProgramsService {
       throw new NotFoundException('Chương trình không tồn tại.');
     }
 
-    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const isMajorHead =
       user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
 
-    if (!isSystemAdmin && !isMajorHead) {
+    if (!isMajorHead) {
       throw new ForbiddenException('Bạn không có quyền xóa chương trình này.');
-    }
-
-    if (isSystemAdmin && !adminReason?.trim()) {
-      throw new ForbiddenException('Quản trị viên hệ thống phải nhập lý do thực hiện.');
     }
 
     const paperFormFileIds = await this.programsRepository.deleteProgram(
