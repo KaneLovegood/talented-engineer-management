@@ -5,6 +5,7 @@ import {
   getReusableCriterion,
   getRuleSet,
   listCriteria,
+  listCriterionDefinitions,
   listReusableCriteria,
   listReusableSources,
   listReusableSourceVersions,
@@ -73,7 +74,16 @@ export const scoringQueryKeys = {
     ] as const,
   reusableCriterion: (criterionId: string) =>
     ['scoring', 'reuse', 'criteria', criterionId] as const,
+  definitions: () => ['scoring', 'definitions'] as const,
 };
+
+export const criterionDefinitionsQueryOptions = (enabled = true) =>
+  queryOptions({
+    enabled,
+    queryFn: listCriterionDefinitions,
+    queryKey: scoringQueryKeys.definitions(),
+    staleTime: 30_000,
+  });
 
 export const criterionCatalogQueryOptions = () =>
   queryOptions({

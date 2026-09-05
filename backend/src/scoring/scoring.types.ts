@@ -1,3 +1,4 @@
+import type { AchievementAttributeField, AchievementTypeResponse } from '../achievements/achievement.types';
 import type { PublicationScope } from './schemas/scoring-set.schema';
 
 export const RULE_TYPES = ['NUMERIC_RANGE', 'CATEGORY_MATCH', 'EXACT_VALUE'] as const;
@@ -45,6 +46,8 @@ export interface EvaluationCriterionResponse {
   code: string;
   categoryCode: string | null;
   criterionTypeCode: string | null;
+  achievementTypeId: string | null;
+  inputSchema: AchievementAttributeField[];
   name: string;
   description: string;
   maxScore: number;
@@ -191,6 +194,8 @@ export interface ReusableCriterionSummary {
   code: string;
   categoryCode: string | null;
   criterionTypeCode: string | null;
+  achievementTypeId: string | null;
+  inputSchema: AchievementAttributeField[];
   name: string;
   description: string;
   maxScore: number;
@@ -207,4 +212,12 @@ export interface ReusableCriterionSummary {
 export interface ReusableCriteriaListResponse {
   items: ReusableCriterionSummary[];
   pagination: PaginationMetadata;
+}
+
+export interface CriterionDefinitionResponse extends AchievementTypeResponse {
+  createdByUserId: string | null;
+  facultyCode: string | null;
+  isCriterionDefinition: true;
+  majorCode: string | null;
+  publicationScope: PublicationScope;
 }

@@ -36,6 +36,7 @@ import {
   achievementTypesQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
 import type {
+  AchievementAttributeField,
   ActiveCycleCriterion,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
@@ -59,7 +60,15 @@ export const CRITERION_TYPE_MAPPING: Record<string, string[]> = {
 export function isAchievementMatchingCriterion(
   criterionCode: string,
   achievement: StudentAchievement,
+  achievementTypeId?: string | null,
 ): boolean {
+  if (
+    achievementTypeId &&
+    (achievement.achievementType?.id === achievementTypeId ||
+      (achievement as { achievementTypeId?: string }).achievementTypeId === achievementTypeId)
+  ) {
+    return true;
+  }
   const normCrit = (criterionCode || '').trim().toUpperCase();
   const typeCode = (achievement.achievementType?.code || '').trim().toUpperCase();
   const typeName = (achievement.achievementType?.name || '').toLowerCase();
@@ -245,6 +254,50 @@ export function isAchievementMatchingCriterion(
   return normCrit === typeCode;
 }
 
+export function getMissingRequiredFields(
+  schema: AchievementAttributeField[] | undefined,
+  achievement: StudentAchievement,
+): AchievementAttributeField[] {
+  if (!schema || schema.length === 0) {
+    return [];
+  }
+  const attrs = (achievement.attributes as Record<string, unknown>) ?? {};
+  return schema.filter((field) => {
+    if (!field.required) {
+      return false;
+    }
+    const valByKey = attrs[field.key];
+    if (valByKey !== undefined && valByKey !== null && valByKey !== '') {
+      return false;
+    }
+    if (
+      field.mapsTo &&
+      attrs[field.mapsTo] !== undefined &&
+      attrs[field.mapsTo] !== null &&
+      attrs[field.mapsTo] !== ''
+    ) {
+      return false;
+    }
+    if (
+      (field.mapsTo === 'GPA' ||
+        field.mapsTo === 'CONDUCT_SCORE' ||
+        field.key === 'GPA' ||
+        field.key === 'CONDUCT_SCORE') &&
+      achievement.numericValue !== null &&
+      achievement.numericValue !== undefined
+    ) {
+      return false;
+    }
+    if (
+      (field.mapsTo === 'CERTIFICATE_TYPE' || field.mapsTo === 'AWARD_RANK') &&
+      achievement.level
+    ) {
+      return false;
+    }
+    return true;
+  });
+}
+
 function getCriterionIcon(code: string) {
   const norm = (code || '').toUpperCase();
   if (norm.includes('GPA')) {
@@ -313,6 +366,9 @@ export function AchievementSelector({
   };
 
   const defaultTypeId = useMemo(() => {
+    if (criterion.achievementTypeId) {
+      return criterion.achievementTypeId;
+    }
     if (!achievementTypes.length) {
       return '';
     }
@@ -368,8 +424,8 @@ export function AchievementSelector({
       return exact.id;
     }
 
-    return achievementTypes[0]?.id || '';
-  }, [criterion.code, achievementTypes]);
+    return '';
+  }, [criterion.code, criterion.achievementTypeId, achievementTypes]);
 
   const initialManualInput = useMemo(
     () =>
@@ -390,9 +446,11 @@ export function AchievementSelector({
       return achievements.filter((ach) => selectedIds.includes(ach.id));
     }
     return achievements.filter(
-      (ach) => isAchievementMatchingCriterion(criterion.code, ach) || selectedIds.includes(ach.id),
+      (ach) =>
+        isAchievementMatchingCriterion(criterion.code, ach, criterion.achievementTypeId) ||
+        selectedIds.includes(ach.id),
     );
-  }, [achievements, criterion.code, selectedIds, disabled]);
+  }, [achievements, criterion.code, criterion.achievementTypeId, selectedIds, disabled]);
 
   const selectedAchievements = useMemo(() => {
     return achievements.filter((ach) => selectedIds.includes(ach.id));
@@ -619,6 +677,9 @@ export function AchievementSelector({
               <div className="grid gap-3 sm:grid-cols-2">
                 {matchingAchievements.map((achievement) => {
                   const selected = selectedIds.includes(achievement.id);
+                  const missingRequiredFields = selected
+                    ? getMissingRequiredFields(criterion.inputSchema, achievement)
+                    : [];
                   return (
                     <div
                       key={achievement.id}
@@ -698,6 +759,19 @@ export function AchievementSelector({
                           <div className="mt-1 flex items-center gap-1 rounded bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
                             <LockKeyhole aria-hidden="true" className="size-3" />
                             Đang được khóa bởi hồ sơ
+                          </div>
+                        )}
+
+                        {selected && missingRequiredFields.length > 0 && (
+                          <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+                            <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                            <div className="min-w-0 flex-1">
+                              <span className="font-semibold">Thiếu thông tin bắt buộc theo tiêu chí: </span>
+                              <span>{missingRequiredFields.map((f) => f.label || f.key).join(', ')}. </span>
+                              <p className="mt-0.5 text-[11px] text-amber-800">
+                                Vui lòng cập nhật bổ sung trong Kho thành tích trước khi nộp đơn.
+                              </p>
+                            </div>
                           </div>
                         )}
                       </div>

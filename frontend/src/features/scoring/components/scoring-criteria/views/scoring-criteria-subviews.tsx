@@ -250,6 +250,7 @@ export function ScoringCriteriaManagerList({
   canManageSystemTemplates,
   onCreateSystemTemplate,
   onManageSystemTemplate,
+  topNav,
 }: {
   canCreate: boolean;
   canDeactivate: boolean;
@@ -261,6 +262,7 @@ export function ScoringCriteriaManagerList({
   canManageSystemTemplates: boolean;
   onCreateSystemTemplate: () => void;
   onManageSystemTemplate: (templateId: string) => void;
+  topNav?: React.ReactNode;
 }) {
   const [activeTab, setActiveTab] = useState<RuleSetLifecycle>('ACTIVE');
   const [selectedSample, setSelectedSample] = useState<SystemScoringTemplate | null>(null);
@@ -589,6 +591,7 @@ export function ScoringCriteriaManagerList({
 
   return (
     <Page>
+      {topNav}
       <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="max-w-3xl">
           <p className="text-[12px] font-semibold tracking-[0.08em] text-[#395ca5] uppercase">

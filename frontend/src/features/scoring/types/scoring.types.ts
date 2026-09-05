@@ -1,3 +1,5 @@
+import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
+
 export type RuleType = 'NUMERIC_RANGE' | 'CATEGORY_MATCH' | 'EXACT_VALUE';
 export type VersionStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type PublicationScope = 'SECTOR' | 'DEPARTMENT' | 'SCHOOL_WIDE';
@@ -49,6 +51,12 @@ export interface ScoringRule extends Omit<
   categoryValue: string | null;
 }
 
+export interface CriterionInputDefinition {
+  achievementTypeId?: string;
+  publicationScope?: PublicationScope;
+  fields: AchievementAttributeField[];
+}
+
 export interface CriterionInput {
   categoryCode?: string;
   criterionTypeCode?: string;
@@ -62,6 +70,7 @@ export interface CriterionInput {
   gpaConfig?: GpaIncrementConfig;
   creditConfig?: CreditRegulationConfig;
   professionalTrainingConfig?: ProfessionalTrainingConfig;
+  inputDefinition?: CriterionInputDefinition;
   rules: ScoringRuleInput[];
 }
 
@@ -73,11 +82,14 @@ export interface EvaluationCriterion extends Omit<
   | 'gpaConfig'
   | 'creditConfig'
   | 'professionalTrainingConfig'
+  | 'inputDefinition'
 > {
   id: string;
   versionId: string;
   categoryCode: string | null;
   criterionTypeCode: string | null;
+  achievementTypeId?: string | null;
+  inputSchema?: AchievementAttributeField[];
   isMandatory: boolean;
   gpaConfig: GpaIncrementConfig | null;
   creditConfig: CreditRegulationConfig | null;
@@ -256,6 +268,8 @@ export interface ReusableCriterionSummary {
   code: string;
   categoryCode: string | null;
   criterionTypeCode: string | null;
+  achievementTypeId?: string | null;
+  inputSchema?: AchievementAttributeField[];
   name: string;
   description: string;
   maxScore: number;
@@ -267,6 +281,26 @@ export interface ReusableCriterionSummary {
   ruleCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CriterionDefinition {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  publicationScope: PublicationScope;
+  attributesSchema: AchievementAttributeField[];
+  currentSchemaVersion: number;
+  createdByUserId: string | null;
+  majorCode: string | null;
+  facultyCode: string | null;
+}
+
+export interface UpdateCriterionDefinitionInput {
+  name?: string;
+  description?: string;
+  publicationScope?: PublicationScope;
+  fields?: AchievementAttributeField[];
 }
 
 export interface ReusableCriteriaListResponse {

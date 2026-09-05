@@ -299,7 +299,7 @@ export function AdmissionCyclesView() {
                           type="button"
                           className="h-9.5 w-full cursor-pointer bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1a428a] sm:w-auto"
                         >
-                          <ExternalLink className="mr-1.5 size-3.5" /> Xem chi tiết & Hồ sơ
+                          <ExternalLink className="mr-1.5 size-3.5" /> Xem chi tiết
                         </Button>
                       </Link>
                     </div>

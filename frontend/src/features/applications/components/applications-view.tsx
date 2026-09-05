@@ -40,7 +40,10 @@ import {
 } from '@/features/achievements/api/achievements.api';
 import { myAchievementsQueryOptions } from '@/features/achievements/hooks/achievements.queries';
 import type { AchievementType } from '@/features/achievements/types/achievement.types';
-import { listAdmissionCycles } from '@/features/admission-cycles/api/admission-cycles.api';
+import {
+  admissionCycleErrorMessage,
+  listAdmissionCycles,
+} from '@/features/admission-cycles/api/admission-cycles.api';
 import { APPLICATION_STATUS_LABELS } from '@/features/applications/components/application-status-badge';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
@@ -384,6 +387,9 @@ function ApplicationsContent() {
       });
       notification.success('Đã cập nhật trạng thái thẩm định minh chứng.');
     },
+    onError: (err) => {
+      notification.error(admissionCycleErrorMessage(err));
+    },
   });
 
   const updateAppStatusMutation = useMutation({
@@ -413,6 +419,9 @@ function ApplicationsContent() {
       notification.success('Đã lưu kết quả đánh giá và chấm điểm thành công!');
       // Auto exit after scoring as requested
       setSelectedAppId(null);
+    },
+    onError: (err) => {
+      notification.error(admissionCycleErrorMessage(err));
     },
   });
 
@@ -473,6 +482,12 @@ function ApplicationsContent() {
       const isAuto = autoScoring[crit.code] !== false; // Default true
 
       let computedAutoScore = 0;
+      let scoreDetails: Array<{
+        metricCode: string;
+        label?: string;
+        recognizedValue: any;
+        awardedPoints: number;
+      }> = [];
       if (matchedAch) {
         const snap = matchedAch.snapshot || {};
         const currentReviewStatus =
@@ -607,6 +622,81 @@ function ApplicationsContent() {
         else if (crit.professionalTrainingConfig || crit.code === 'PROFESSIONAL_TRAINING') {
           computedAutoScore = crit.professionalTrainingConfig?.baseBonusScore ?? crit.maxScore;
         }
+        // Custom Criterion with inputSchema
+        else if (!crit.criterionTypeCode && crit.inputSchema && crit.inputSchema.length > 0) {
+          const matchedAchs = detail.achievements?.filter((a: any) => a.criterionCode === crit.code) ?? [];
+          let bestScore = -1;
+          let bestDetails: Array<{ metricCode: string; label?: string; recognizedValue: any; awardedPoints: number }> = [];
+
+          for (const ach of matchedAchs) {
+            const achStatus = (ach && localReviewStatuses[ach.sourceAchievementId]) || ach.reviewStatus || 'PENDING';
+            if (achStatus !== 'APPROVED') continue;
+
+            const attrs = (ach.snapshot?.attributes as Record<string, unknown>) ?? {};
+            let achScore = 0;
+            const achDetails: Array<{ metricCode: string; label?: string; recognizedValue: any; awardedPoints: number }> = [];
+
+            if (crit.rules && crit.rules.length > 0) {
+              for (const field of crit.inputSchema) {
+                const metricCode = (field.mapsTo || field.key).toUpperCase();
+                const fieldVal = attrs[field.key] ?? attrs[metricCode] ?? attrs[field.key.toLowerCase()];
+                if (fieldVal === undefined || fieldVal === null || fieldVal === '') continue;
+
+                const fieldRules = crit.rules.filter((r: any) => (r.metricCode || '').toUpperCase() === metricCode);
+                for (const r of fieldRules) {
+                  const ruleScore = Number(r.convertedScore);
+                  if (field.type === 'number') {
+                    const numVal = Number(fieldVal);
+                    if (!isNaN(numVal) && r.minValue !== null && r.maxValue !== null) {
+                      const passesMin = r.minInclusive !== false ? numVal >= r.minValue : numVal > r.minValue;
+                      const passesMax = r.maxInclusive !== false ? numVal <= r.maxValue : numVal < r.maxValue;
+                      if (passesMin && passesMax) {
+                        achScore += ruleScore;
+                        achDetails.push({
+                          metricCode,
+                          label: field.label,
+                          recognizedValue: numVal,
+                          awardedPoints: ruleScore,
+                        });
+                        break;
+                      }
+                    }
+                  } else if (field.type === 'select' || typeof fieldVal === 'string') {
+                    if (r.categoryValue && String(fieldVal).trim().toLowerCase() === String(r.categoryValue).trim().toLowerCase()) {
+                      achScore += ruleScore;
+                      achDetails.push({
+                        metricCode,
+                        label: field.label,
+                        recognizedValue: fieldVal,
+                        awardedPoints: ruleScore,
+                      });
+                      break;
+                    }
+                  }
+                }
+              }
+            }
+
+            if (achDetails.length === 0 && crit.fallbackScore !== undefined && crit.fallbackScore !== null) {
+              achScore = Number(crit.fallbackScore);
+            } else {
+              achScore = Math.min(crit.maxScore, achScore);
+            }
+
+            if (achScore > bestScore) {
+              bestScore = achScore;
+              bestDetails = achDetails;
+            }
+          }
+
+          if (bestScore >= 0) {
+            computedAutoScore = bestScore;
+            scoreDetails = bestDetails;
+          } else {
+            computedAutoScore = 0;
+            scoreDetails = [];
+          }
+        }
         // 5. Other general criteria with dynamic rules
         else if (crit.rules && crit.rules.length > 0) {
           const rawNum = Number(snap.numericValue);
@@ -653,6 +743,7 @@ function ApplicationsContent() {
         autoScore: Math.round(computedAutoScore * 100) / 100,
         activeScore,
         isAuto,
+        details: scoreDetails,
       };
     });
 
@@ -684,6 +775,7 @@ function ApplicationsContent() {
       score: item.activeScore,
       maxScore: item.criterion.maxScore,
       isAutoScored: item.isAuto,
+      details: item.details,
     }));
 
     updateAppStatusMutation.mutate({
@@ -1048,7 +1140,14 @@ function ApplicationsContent() {
                 ) : (
                   <div className="space-y-4">
                     {scoringDetails.items.map(
-                      ({ criterion, matchedAch, autoScore, activeScore, isAuto }: any) => {
+                      ({
+                        criterion,
+                        matchedAch,
+                        autoScore,
+                        activeScore,
+                        isAuto,
+                        details,
+                      }: any) => {
                         const snap = matchedAch?.snapshot || {};
                         const currentStatus =
                           localReviewStatuses[matchedAch?.sourceAchievementId] ||
@@ -1130,6 +1229,42 @@ function ApplicationsContent() {
                               <div className="animate-in fade-in space-y-5 p-5 duration-150">
                                 {matchedAch ? (
                                   <div className="space-y-4">
+                                    {/* Itemized Calculation Details for Custom Criteria */}
+                                    {Boolean(
+                                      (details && details.length > 0) ||
+                                        detail.scoreBreakdown?.find(
+                                          (b: any) => b.criterionCode === criterion.code,
+                                        )?.details?.length > 0,
+                                    ) && (
+                                      <div className="space-y-2 rounded-xl border border-blue-100 bg-blue-50/50 p-3.5">
+                                        <div className="flex items-center gap-1.5 text-xs font-bold text-[#002b6b]">
+                                          <Sparkles className="size-3.5" />
+                                          <span>Chi tiết điểm thành phần:</span>
+                                        </div>
+                                        <div className="grid gap-2 sm:grid-cols-2">
+                                          {(
+                                            details ||
+                                            detail.scoreBreakdown?.find(
+                                              (b: any) => b.criterionCode === criterion.code,
+                                            )?.details
+                                          )?.map((d: any, idx: number) => (
+                                            <div
+                                              key={idx}
+                                              className="flex items-center justify-between rounded-lg border border-blue-100 bg-white px-3 py-2 text-xs"
+                                            >
+                                              <span className="font-medium text-slate-700">
+                                                {d.label || d.metricCode}:{' '}
+                                                <strong>{String(d.recognizedValue)}</strong>
+                                              </span>
+                                              <span className="font-mono font-bold text-[#002b6b]">
+                                                +{d.awardedPoints}đ
+                                              </span>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+
                                     {/* List each individual field of the submitted achievement */}
                                     <div className="space-y-2">
                                       <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">

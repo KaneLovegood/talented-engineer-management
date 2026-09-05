@@ -3,6 +3,7 @@
 import {
   AlertCircle,
   Calculator,
+  Eye,
   LoaderCircle,
   LockKeyhole,
   Pencil,
@@ -14,6 +15,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { CriterionPreviewDialog } from '../dialogs/criterion-preview-dialog';
 import { CriterionConfigurationDetails } from '@/features/scoring/components/scoring-rules/inspectors/metric-inspectors';
 import {
   getConductScoreConfig,
@@ -77,6 +79,7 @@ export function ScoringCriterionCard({
   const { canDelete, canUpdate } = useRbac();
   const [draft, setDraft] = useState<CriterionInput>(() => getMetricDraft(criterion).value);
   const [error, setError] = useState<string | null>(null);
+  const [showStudentPreview, setShowStudentPreview] = useState(false);
 
   // Sync draft whenever criterion changes or edit mode is entered
   useEffect(() => {
@@ -331,6 +334,9 @@ export function ScoringCriterionCard({
                     Trọng số: {criterion.weight}
                   </span>
                 ) : null}
+                <span className="rounded-full bg-[#f1f5f9] px-2.5 py-1 font-semibold text-[#475569]">
+                  {criterion.inputSchema?.length ?? 0} ô thông tin
+                </span>
               </>
             )}
           </div>
@@ -375,6 +381,14 @@ export function ScoringCriterionCard({
             </>
           ) : (
             <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowStudentPreview(true)}
+                className="h-9 px-3 text-[#002b6b] hover:bg-[#e9efff]"
+              >
+                <Eye aria-hidden="true" className="size-4" /> Xem form sinh viên
+              </Button>
               <Button type="button" variant="outline" onClick={onPreview} className="h-9 px-3">
                 <Calculator aria-hidden="true" className="size-4" /> Thử tính điểm
               </Button>
@@ -499,6 +513,13 @@ export function ScoringCriterionCard({
           <ScoringRuleInspector criterion={criterion} />
         )}
       </div>
+
+      {showStudentPreview && (
+        <CriterionPreviewDialog
+          criterion={criterion}
+          onClose={() => setShowStudentPreview(false)}
+        />
+      )}
     </article>
   );
 }

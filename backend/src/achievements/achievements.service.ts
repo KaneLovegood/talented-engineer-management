@@ -710,7 +710,7 @@ export class AchievementsService implements OnModuleInit {
             { session },
           );
         }
-        await this.replaceApplicationSelections(applicationId, user.id, selections, session);
+        await this.replaceApplicationSelections(applicationId, user.id, profile, selections, session);
         await this.applicationModel.updateOne(
           { _id: applicationId },
           {
@@ -2015,18 +2015,44 @@ export class AchievementsService implements OnModuleInit {
     if (ownedCount !== achievementIds.length) {
       throw new NotFoundException('Không tìm thấy một hoặc nhiều thành tích khả dụng.');
     }
+    const customCriteria = new Map(
+      profile
+        .filter((criterion) => !criterion.criterionTypeCode && criterion.achievementTypeId)
+        .map((criterion) => [criterion.code, criterion.achievementTypeId]),
+    );
+    if (customCriteria.size) {
+      const achievements = await this.studentAchievementModel
+        .find({ _id: { $in: achievementIds }, studentId })
+        .select({ _id: 1, achievementTypeId: 1 })
+        .lean()
+        .exec();
+      const typeByAchievementId = new Map(
+        achievements.map((achievement) => [achievement._id, achievement.achievementTypeId]),
+      );
+      for (const selection of selections) {
+        const requiredTypeId = customCriteria.get(selection.criterionCode);
+        if (requiredTypeId && selection.achievementIds.some((id) => typeByAchievementId.get(id) !== requiredTypeId)) {
+          throw new BadRequestException(
+            `Tiêu chí ${selection.criterionCode} chỉ nhận thành tích khai báo theo đúng biểu mẫu của tiêu chí.`,
+          );
+        }
+      }
+    }
     return { profile, selections };
   }
 
   private async replaceApplicationSelections(
     applicationId: string,
     studentId: string,
+    profile: EvaluationCriterionDocument[],
     selections: Array<{ criterionCode: string; achievementIds: string[] }>,
     session: ClientSession,
   ): Promise<void> {
     await this.applicationAchievementModel.deleteMany({ applicationId }, { session });
     const rows: Array<Record<string, unknown>> = [];
+    const criterionByCode = new Map(profile.map((criterion) => [criterion.code, criterion]));
     for (const selection of selections) {
+      const criterion = criterionByCode.get(selection.criterionCode);
       for (const achievementId of selection.achievementIds) {
         const achievement = await this.studentAchievementModel
           .findOne({ _id: achievementId, studentId })
@@ -2060,6 +2086,8 @@ export class AchievementsService implements OnModuleInit {
             level: achievement.level,
             attributes: achievement.attributes,
             attributesSchemaVersion: achievement.attributesSchemaVersion ?? 1,
+            criterionInputSchema: criterion?.inputSchema ?? [],
+            achievementTypeId: achievement.achievementTypeId,
             status: achievement.status,
             files: files.map((file) => ({
               fileId: file._id,
@@ -2255,8 +2283,10 @@ export class AchievementsService implements OnModuleInit {
         }
 
         return {
+          achievementTypeId: item.achievementTypeId ?? null,
           code: item.code,
           name: item.name,
+          inputSchema: item.inputSchema ?? [],
           condition: conditionText,
           evidence: item.evidence || '',
           isMandatory: item.isMandatory,
@@ -2830,14 +2860,16 @@ export class AchievementsService implements OnModuleInit {
       await studentAch.save();
     }
 
-    await this.createSystemAdminReviewAudit(user, {
-      action: 'APPLICATION_ACHIEVEMENT_REVIEWED',
-      afterState: { reviewerComment: ach.reviewerComment, reviewStatus: ach.reviewStatus },
-      beforeState: { reviewerComment: previousComment, reviewStatus: previousStatus },
-      entityId: ach._id,
-      entityType: 'APPLICATION_ACHIEVEMENT',
-      metadata: { achievementId, applicationId: id },
-    });
+    for (const ach of matchedAchs) {
+      await this.createSystemAdminReviewAudit(user, {
+        action: 'APPLICATION_ACHIEVEMENT_REVIEWED',
+        afterState: { reviewerComment: dto.comment || null, reviewStatus: dto.status },
+        beforeState: { reviewerComment: ach.reviewerComment, reviewStatus: ach.reviewStatus },
+        entityId: ach._id,
+        entityType: 'APPLICATION_ACHIEVEMENT',
+        metadata: { achievementId, applicationId: id },
+      });
+    }
 
     return {
       achievementId,
@@ -2918,6 +2950,16 @@ export class AchievementsService implements OnModuleInit {
 
     const previousResult = app.result;
     const previousStatus = app.status;
+    const calculatedCustomScores = cycle.scoringRuleSetVersionId
+      ? await this.calculateCustomCriterionScores(id, cycle.scoringRuleSetVersionId)
+      : [];
+    const customCodes = new Set(calculatedCustomScores.map((item) => item.criterionCode));
+    const scoreBreakdown = dto.scoreBreakdown
+      ? [
+          ...dto.scoreBreakdown.filter((item) => !customCodes.has(String(item.criterionCode ?? ''))),
+          ...calculatedCustomScores,
+        ]
+      : undefined;
     app.status = dto.status;
     app.result =
       dto.result ??
@@ -2928,11 +2970,18 @@ export class AchievementsService implements OnModuleInit {
           : dto.status === 'NEEDS_SUPPLEMENT'
             ? 'NEEDS_SUPPLEMENT'
             : 'PENDING');
-    if (dto.score !== undefined) {
+    if (scoreBreakdown) {
+      app.scoreBreakdown = scoreBreakdown;
+      app.totalScore = Types.Decimal128.fromString(
+        String(
+          scoreBreakdown.reduce(
+            (total, item) => total + (Number(item.score) || 0),
+            0,
+          ),
+        ),
+      );
+    } else if (dto.score !== undefined) {
       app.totalScore = Types.Decimal128.fromString(String(dto.score));
-    }
-    if (dto.scoreBreakdown !== undefined) {
-      app.scoreBreakdown = dto.scoreBreakdown;
     }
     await app.save();
 
@@ -2945,6 +2994,118 @@ export class AchievementsService implements OnModuleInit {
     });
 
     return this.getApplicationDetails(user, id);
+  }
+
+  private async calculateCustomCriterionScores(
+    applicationId: string,
+    versionId: string,
+  ): Promise<Array<Record<string, unknown>>> {
+    const criteria = await this.criterionModel
+      .find({ scoringRuleSetVersionId: versionId, criterionTypeCode: null, achievementTypeId: { $ne: null } })
+      .lean()
+      .exec();
+    if (!criteria.length) {
+      return [];
+    }
+    const criterionIds = criteria.map((criterion) => criterion.rulesSourceCriterionId ?? criterion._id);
+    const [rules, achievements] = await Promise.all([
+      this.scoringRuleModel
+        .find({ evaluationCriterionId: { $in: criterionIds } })
+        .lean()
+        .exec(),
+      this.applicationAchievementModel.find({ applicationId, reviewStatus: 'APPROVED' }).lean().exec(),
+    ]);
+    const rulesByCriterion = new Map<string, Array<Record<string, any>>>();
+    for (const rule of rules) {
+      const items = rulesByCriterion.get(rule.evaluationCriterionId) ?? [];
+      items.push(rule);
+      rulesByCriterion.set(rule.evaluationCriterionId, items);
+    }
+    return criteria.map((criterion) => {
+      const sourceCriterionId = criterion.rulesSourceCriterionId ?? criterion._id;
+      const matches = achievements.filter((item) => item.criterionCode === criterion.code);
+      const scored = matches.map((achievement) =>
+        this.scoreCustomAchievement(
+          achievement,
+          criterion,
+          rulesByCriterion.get(sourceCriterionId) ?? [],
+        ),
+      );
+      const best = scored.sort((left, right) => right.score - left.score)[0];
+      return {
+        criterionCode: criterion.code,
+        criterionName: criterion.name,
+        details: best?.details ?? [],
+        isAutoScored: true,
+        maxScore: Number(criterion.maxScore.toString()),
+        score: best?.score ?? 0,
+        sourceAchievementId: best?.sourceAchievementId ?? null,
+      };
+    });
+  }
+
+  private scoreCustomAchievement(
+    achievement: Record<string, any>,
+    criterion: Record<string, any>,
+    rules: Array<Record<string, any>>,
+  ): { details: Array<Record<string, unknown>>; score: number; sourceAchievementId: string } {
+    const attributes = achievement.achievementSnapshot?.attributes ?? {};
+    const inputSchema = (criterion.inputSchema ?? []) as AchievementAttributeField[];
+    const fieldsByMetric = new Map(
+      inputSchema.map((field) => [
+        String(field.mapsTo ?? field.key).toUpperCase(),
+        field,
+      ]),
+    );
+    const bestByMetric = new Map<string, { detail: Record<string, unknown>; score: number }>();
+    for (const rule of rules) {
+      const metricCode = String(rule.metricCode).toUpperCase();
+      const field = fieldsByMetric.get(metricCode);
+      if (!field) {
+        continue;
+      }
+      const value = attributes[field.key];
+      if (value === undefined || value === null || value === '') {
+        continue;
+      }
+      const convertedScore = Number(rule.convertedScore?.toString?.() ?? rule.convertedScore);
+      let matched = false;
+      if (rule.ruleType === 'NUMERIC_RANGE') {
+        const numericValue = Number(value);
+        const min = Number(rule.minValue?.toString?.() ?? rule.minValue);
+        const max = Number(rule.maxValue?.toString?.() ?? rule.maxValue);
+        matched =
+          Number.isFinite(numericValue) &&
+          (rule.minInclusive === false ? numericValue > min : numericValue >= min) &&
+          (rule.maxInclusive === false ? numericValue < max : numericValue <= max);
+      } else {
+        matched =
+          String(value).trim().toLocaleUpperCase('vi') ===
+          String(rule.categoryValue ?? '').trim().toLocaleUpperCase('vi');
+      }
+      if (!matched) {
+        continue;
+      }
+      const current = bestByMetric.get(metricCode);
+      if (!current || convertedScore > current.score) {
+        bestByMetric.set(metricCode, {
+          score: convertedScore,
+          detail: {
+            awardedPoints: convertedScore,
+            matchedRuleId: String(rule._id),
+            metricCode,
+            recognizedValue: value,
+          },
+        });
+      }
+    }
+    const details = [...bestByMetric.values()].map((item) => item.detail);
+    const total = [...bestByMetric.values()].reduce((sum, item) => sum + item.score, 0);
+    return {
+      details,
+      score: Math.min(Number(criterion.maxScore.toString()), total),
+      sourceAchievementId: achievement.sourceAchievementId,
+    };
   }
 
   private assertReviewCanProceed(

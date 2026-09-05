@@ -3,6 +3,10 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { ApplicationEntity, ApplicationSchema } from '../achievements/schemas/application.schema';
 import {
+  AchievementTypeEntity,
+  AchievementTypeSchema,
+} from '../achievements/schemas/achievement-type.schema';
+import {
   EvaluationCycleEntity,
   EvaluationCycleSchema,
 } from '../achievements/schemas/program-cycle.schema';
@@ -43,6 +47,7 @@ import { ScoringValidatorService } from './scoring-validator.service';
       { name: MajorEntity.name, schema: MajorSchema },
       { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
       { name: ApplicationEntity.name, schema: ApplicationSchema },
+      { name: AchievementTypeEntity.name, schema: AchievementTypeSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
     ]),
   ],

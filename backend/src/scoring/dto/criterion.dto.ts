@@ -14,6 +14,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+import { AchievementAttributeFieldDto } from '../../achievements/dto/create-achievement-type.dto';
+import { PublicationScope } from '../schemas/scoring-set.schema';
 import { ScoringRuleDto } from './scoring-rule.dto';
 
 export class GpaIncrementConfigDto {
@@ -116,6 +118,45 @@ export class ProfessionalTrainingConfigDto {
   additionalBonusScore?: number;
 }
 
+export class CriterionInputDefinitionDto {
+  @IsOptional()
+  @IsString()
+  achievementTypeId?: string;
+
+  @IsOptional()
+  @IsIn(Object.values(PublicationScope))
+  publicationScope?: PublicationScope;
+
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => AchievementAttributeFieldDto)
+  fields!: AchievementAttributeFieldDto[];
+}
+
+export class UpdateCriterionDefinitionDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  description?: string;
+
+  @IsOptional()
+  @IsIn(Object.values(PublicationScope))
+  publicationScope?: PublicationScope;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => AchievementAttributeFieldDto)
+  fields?: AchievementAttributeFieldDto[];
+}
+
 export class CriterionDto {
   @IsOptional()
   @IsString()
@@ -173,6 +214,11 @@ export class CriterionDto {
   @ValidateNested()
   @Type(() => ProfessionalTrainingConfigDto)
   professionalTrainingConfig?: ProfessionalTrainingConfigDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CriterionInputDefinitionDto)
+  inputDefinition?: CriterionInputDefinitionDto;
 
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 4 })

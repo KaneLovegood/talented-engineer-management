@@ -26,6 +26,7 @@ export interface AttributeFieldValidation {
 export interface AchievementAttributeField {
   key: string;
   label: string;
+  mapsTo?: string;
   type: AttributeFieldType;
   required?: boolean;
   options?: string[];
@@ -92,8 +93,10 @@ export interface StudentAchievementResponse {
 }
 
 export interface ActiveCycleCriterionResponse {
+  achievementTypeId: string | null;
   code: string;
   name: string;
+  inputSchema: AchievementAttributeField[];
   condition: string;
   evidence: string;
   isMandatory: boolean;

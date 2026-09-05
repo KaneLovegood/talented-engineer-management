@@ -4,6 +4,7 @@ import { apiClient } from '@/features/auth/api/auth.api';
 import type {
   CreateRuleSetInput,
   CriterionCategoryDefinition,
+  CriterionDefinition,
   CriterionInput,
   EvaluationCriterion,
   ListReusableCriteriaParams,
@@ -16,11 +17,23 @@ import type {
   ScoringRuleSet,
   ScoringRuleSetListResponse,
   SystemScoringTemplate,
+  UpdateCriterionDefinitionInput,
   UpdateRuleSetInput,
 } from '@/features/scoring/types/scoring.types';
 
 export async function getCriterionCatalog(): Promise<CriterionCategoryDefinition[]> {
   return (await apiClient.get<CriterionCategoryDefinition[]>('/scoring/criterion-catalog')).data;
+}
+
+export async function listCriterionDefinitions(): Promise<CriterionDefinition[]> {
+  return (await apiClient.get<CriterionDefinition[]>('/scoring/definitions')).data;
+}
+
+export async function updateCriterionDefinition(
+  id: string,
+  input: UpdateCriterionDefinitionInput,
+): Promise<CriterionDefinition> {
+  return (await apiClient.put<CriterionDefinition>(`/scoring/definitions/${id}`, input)).data;
 }
 
 export async function listRuleSets(

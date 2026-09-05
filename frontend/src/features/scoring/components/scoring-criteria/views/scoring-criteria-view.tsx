@@ -4,14 +4,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
+  BookOpen,
   CheckCircle2,
   Copy,
+  Layers,
   LoaderCircle,
   Pencil,
   Plus,
   Send,
   Trash2,
 } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
@@ -50,6 +53,7 @@ import { ScoringCriterionFormDialog } from '../criterion/scoring-criterion-form-
 import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
 import { CopyCriteriaDialog } from '../dialogs/copy-criteria-dialog';
 import { EditRuleSetDialog } from '../dialogs/edit-rule-set-dialog';
+import { ScoringDefinitionsLibraryView } from '../definitions/scoring-definitions-library-view';
 import { RuleSetSetup } from '../setup/rule-set-setup';
 import { SystemTemplateSetup } from '../setup/system-template-setup';
 import { CriteriaSummaryStickyBar } from '../summary/criteria-summary-sticky-bar';
@@ -790,6 +794,8 @@ function EvaluationCriteriaManageView({
 
 export function ScoringCriteriaView() {
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const { user, canCreate, canUpdate, canDelete, canApprove, canRead } = useRbac();
   const [route, setRoute] = useState<
     | { mode: 'list' }
@@ -798,6 +804,48 @@ export function ScoringCriteriaView() {
     | { mode: 'system-template-create' }
     | { mode: 'system-template-manage'; ruleSetId: string; versionId?: string }
   >({ mode: 'list' });
+
+  const activeMainTab = searchParams.get('tab') === 'definitions' ? 'definitions' : 'sets';
+
+  const handleMainTabChange = (tab: 'sets' | 'definitions') => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (tab === 'definitions') {
+      params.set('tab', 'definitions');
+    } else {
+      params.delete('tab');
+    }
+    const query = params.toString();
+    router.replace(`/dashboard/scoring${query ? `?${query}` : ''}`);
+  };
+
+  const mainTabNav = (
+    <div className="mb-6 flex border-b border-[#c4c6d2]">
+      <button
+        type="button"
+        onClick={() => handleMainTabChange('sets')}
+        className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
+          activeMainTab === 'sets'
+            ? 'border-[#002b6b] text-[#002b6b]'
+            : 'border-transparent text-[#747782] hover:text-[#191c1e]'
+        }`}
+      >
+        <Layers className="size-4" />
+        Bộ tiêu chí xét tuyển
+      </button>
+      <button
+        type="button"
+        onClick={() => handleMainTabChange('definitions')}
+        className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
+          activeMainTab === 'definitions'
+            ? 'border-[#002b6b] text-[#002b6b]'
+            : 'border-transparent text-[#747782] hover:text-[#191c1e]'
+        }`}
+      >
+        <BookOpen className="size-4" />
+        Thư viện định nghĩa tiêu chí
+      </button>
+    </div>
+  );
 
   const hasReadPermission = canRead('CRITERIA');
   const canCreateCriteria = canCreate('CRITERIA');
@@ -876,8 +924,18 @@ export function ScoringCriteriaView() {
     );
   }
 
+  if (activeMainTab === 'definitions') {
+    return (
+      <Page>
+        {mainTabNav}
+        <ScoringDefinitionsLibraryView />
+      </Page>
+    );
+  }
+
   return (
     <ScoringCriteriaManagerList
+      topNav={mainTabNav}
       canCreate={canCreateCriteria}
       canDeactivate={canApproveCriteria}
       canDelete={canDeleteCriteria}

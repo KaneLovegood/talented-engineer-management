@@ -2,6 +2,8 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { type HydratedDocument, SchemaTypes, type Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
+import type { AchievementAttributeField } from '../../achievements/achievement.types';
+
 @Schema({ collection: 'scoring_criteria', timestamps: true, versionKey: false })
 export class EvaluationCriterionEntity {
   @Prop({ default: uuidv7, type: String })
@@ -18,6 +20,12 @@ export class EvaluationCriterionEntity {
 
   @Prop({ default: null, index: true, trim: true, type: String, uppercase: true })
   criterionTypeCode!: string | null;
+
+  @Prop({ default: null, index: true, ref: 'AchievementTypeEntity', type: String })
+  achievementTypeId!: string | null;
+
+  @Prop({ default: [], type: [Object] })
+  inputSchema!: AchievementAttributeField[];
 
   @Prop({ required: true, trim: true })
   name!: string;
