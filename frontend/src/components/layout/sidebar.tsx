@@ -81,11 +81,6 @@ const staffNavigationGroups: NavigationGroup[] = [
         icon: ClipboardList,
         label: 'Tiêu chí đánh giá',
       },
-      {
-        href: '/dashboard/achievements/types',
-        icon: Medal,
-        label: 'Loại thành tích',
-      },
       { href: '/dashboard/coordinators', icon: UserCheck, label: 'Người phụ trách' },
     ],
   },

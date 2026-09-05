@@ -1140,7 +1140,6 @@ function ApplicationsContent() {
                 ) : (
                   <div className="space-y-4">
                     {scoringDetails.items.map(
-                      ({ criterion, matchedAch, autoScore, activeScore, isAuto }: any) => {
                       ({
                         criterion,
                         matchedAch,
