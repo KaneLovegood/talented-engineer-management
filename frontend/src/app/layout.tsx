@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     template: '%s | KSTN IUH',
   },
   description:
-    'Hệ thống Quản lý Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH). Hỗ trợ quản lý đào tạo, xét duyệt hồ sơ trực tuyến theo bộ tiêu chí năng lực và tối ưu hóa quy trình tuyển chọn.',
+    'Hệ thống Quản lý Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM (IUH).',
   applicationName: 'KSTN IUH',
   authors: [{ name: 'Trường Đại học Công nghiệp TP.HCM - IUH', url: 'https://iuh.edu.vn' }],
   generator: 'Next.js',

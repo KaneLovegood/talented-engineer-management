@@ -2793,23 +2793,32 @@ export class AchievementsService implements OnModuleInit {
     }
     this.assertReviewCanProceed(app, cycle);
 
-    const ach = await this.applicationAchievementModel
-      .findOne({
+    const matchedAchs = await this.applicationAchievementModel
+      .find({
         applicationId: id,
-        sourceAchievementId: achievementId,
+        $or: [{ _id: achievementId }, { sourceAchievementId: achievementId }],
       })
       .exec();
-    if (!ach) {
+
+    if (!matchedAchs || matchedAchs.length === 0) {
       throw new NotFoundException('Không tìm thấy thành tích trong hồ sơ.');
     }
 
-    const previousComment = ach.reviewerComment;
-    const previousStatus = ach.reviewStatus;
-    ach.reviewStatus = dto.status;
-    ach.reviewerComment = dto.comment || null;
-    await ach.save();
+    await this.applicationAchievementModel.updateMany(
+      {
+        applicationId: id,
+        $or: [{ _id: achievementId }, { sourceAchievementId: achievementId }],
+      },
+      {
+        $set: {
+          reviewStatus: dto.status,
+          reviewerComment: dto.comment || null,
+        },
+      },
+    );
 
-    const studentAch = await this.studentAchievementModel.findById(achievementId).exec();
+    const targetSourceId = matchedAchs[0]?.sourceAchievementId || achievementId;
+    const studentAch = await this.studentAchievementModel.findById(targetSourceId).exec();
     if (studentAch) {
       studentAch.status =
         dto.status === 'NEEDS_SUPPLEMENT'
@@ -2832,8 +2841,9 @@ export class AchievementsService implements OnModuleInit {
 
     return {
       achievementId,
-      status: ach.reviewStatus,
-      comment: ach.reviewerComment,
+      status: dto.status,
+      comment: dto.comment || null,
+      updatedCount: matchedAchs.length,
     };
   }
 
