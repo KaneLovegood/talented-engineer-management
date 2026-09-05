@@ -79,6 +79,7 @@ describe('AchievementsService Logic', () => {
       authUserModel as never,
       {} as never,
       {} as never,
+      {} as never,
     );
   });
 
@@ -151,6 +152,138 @@ describe('AchievementsService Logic', () => {
       roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
     };
 
+    const systemAdmin: AuthUser = {
+      ...reviewer,
+      programIds: [],
+      roleCodes: ['SYSTEM_ADMINISTRATOR'],
+    };
+
+    it('does not list draft applications for a reviewer draft filter', async () => {
+      await expect(
+        service.listApplicationsForReviewer(systemAdmin, { status: 'DRAFT' }),
+      ).resolves.toEqual([]);
+    });
+
+    it('does not return a draft application through reviewer details', async () => {
+      applicationModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ status: 'DRAFT' }),
+      });
+
+      await expect(service.getApplicationDetails(systemAdmin, 'application-1')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('rejects a System Administrator decision for a draft application', async () => {
+      const application = {
+        evaluationCycleId: 'cycle-1',
+        save: jest.fn(),
+        status: 'DRAFT',
+      };
+      applicationModel.findById.mockReturnValue({ exec: jest.fn().mockResolvedValue(application) });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'UNDER_REVIEW' }),
+      });
+      jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
+
+      await expect(
+        service.updateApplicationStatus(systemAdmin, 'application-1', { status: 'REJECTED' }),
+      ).rejects.toMatchObject({
+        response: { code: 'APPLICATION_NOT_SUBMITTED' },
+      });
+      expect(application.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects a System Administrator decision before review starts', async () => {
+      const application = {
+        evaluationCycleId: 'cycle-1',
+        save: jest.fn(),
+        status: 'SUBMITTED',
+      };
+      applicationModel.findById.mockReturnValue({ exec: jest.fn().mockResolvedValue(application) });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'CLOSED' }),
+      });
+      jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
+
+      await expect(
+        service.updateApplicationStatus(systemAdmin, 'application-1', { status: 'REJECTED' }),
+      ).rejects.toMatchObject({
+        response: { code: 'CYCLE_REVIEW_NOT_ACTIVE' },
+      });
+      expect(application.save).not.toHaveBeenCalled();
+    });
+
+    it('audits a System Administrator application decision without a reason', async () => {
+      const auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+      const application = {
+        evaluationCycleId: 'cycle-1',
+        result: 'PENDING',
+        save: jest.fn().mockResolvedValue(undefined),
+        status: 'SUBMITTED',
+      };
+      (service as any).auditModel = auditModel;
+      applicationModel.findById.mockReturnValue({ exec: jest.fn().mockResolvedValue(application) });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'UNDER_REVIEW' }),
+      });
+      jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
+
+      await service.updateApplicationStatus(systemAdmin, 'application-1', { status: 'REJECTED' });
+
+      expect(auditModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'APPLICATION_DECISION_UPDATED',
+          actorRole: 'SYSTEM_ADMINISTRATOR',
+          actorUserId: systemAdmin.id,
+          entityId: 'application-1',
+          entityType: 'APPLICATION',
+          reason: null,
+        }),
+      );
+    });
+
+    it('audits a System Administrator achievement review without a reason', async () => {
+      const auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+      const achievement = {
+        _id: 'application-achievement-1',
+        reviewStatus: 'PENDING',
+        reviewerComment: null,
+        save: jest.fn().mockResolvedValue(undefined),
+      };
+      (service as any).auditModel = auditModel;
+      applicationModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          evaluationCycleId: 'cycle-1',
+          status: 'SUBMITTED',
+        }),
+      });
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'UNDER_REVIEW' }),
+      });
+      (service as any).applicationAchievementModel = {
+        findOne: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(achievement) }),
+      };
+      (service as any).studentAchievementModel = {
+        findById: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
+      };
+
+      await service.updateAchievementReviewStatus(systemAdmin, 'application-1', 'achievement-1', {
+        status: 'APPROVED',
+      });
+
+      expect(auditModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'APPLICATION_ACHIEVEMENT_REVIEWED',
+          actorRole: 'SYSTEM_ADMINISTRATOR',
+          actorUserId: systemAdmin.id,
+          entityId: 'application-achievement-1',
+          entityType: 'APPLICATION_ACHIEVEMENT',
+          reason: null,
+        }),
+      );
+    });
+
     it('overwrites an admitted result when the reviewer changes the decision to rejected', async () => {
       const application = {
         evaluationCycleId: 'cycle-1',
@@ -184,7 +317,7 @@ describe('AchievementsService Logic', () => {
       await expect(
         service.updateApplicationStatus(reviewer, 'application-1', { status: 'APPROVED' }),
       ).rejects.toMatchObject({
-        response: { code: 'CYCLE_RESULTS_LOCKED' },
+        response: { code: 'CYCLE_REVIEW_NOT_ACTIVE' },
       });
     });
 
@@ -210,7 +343,7 @@ describe('AchievementsService Logic', () => {
           status: 'APPROVED',
         }),
       ).rejects.toMatchObject({
-        response: { code: 'CYCLE_RESULTS_LOCKED' },
+        response: { code: 'CYCLE_REVIEW_NOT_ACTIVE' },
       });
     });
   });
