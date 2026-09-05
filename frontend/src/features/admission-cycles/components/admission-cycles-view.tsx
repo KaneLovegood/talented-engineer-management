@@ -7,6 +7,7 @@ import {
   Clock,
   ExternalLink,
   GraduationCap,
+  PenTool,
   Plus,
   RefreshCw,
   Search,
@@ -279,14 +280,29 @@ export function AdmissionCyclesView() {
                       </div>
                     </div>
 
-                    <Link href={`/dashboard/admission-cycles/${cycle.id}`} className="shrink-0">
-                      <Button
-                        type="button"
-                        className="h-9.5 w-full bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1a428a] sm:w-auto"
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <Link
+                        href={`/dashboard/admission-cycles/${cycle.id}?tab=template`}
+                        className="shrink-0"
                       >
-                        <ExternalLink className="mr-1.5 size-3.5" /> Xem chi tiết & Hồ sơ
-                      </Button>
-                    </Link>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="h-9.5 w-full cursor-pointer border-slate-300 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 sm:w-auto"
+                        >
+                          <PenTool className="mr-1.5 size-3.5 text-[#002b6b]" /> Mẫu đơn xét tuyển
+                        </Button>
+                      </Link>
+
+                      <Link href={`/dashboard/admission-cycles/${cycle.id}`} className="shrink-0">
+                        <Button
+                          type="button"
+                          className="h-9.5 w-full cursor-pointer bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1a428a] sm:w-auto"
+                        >
+                          <ExternalLink className="mr-1.5 size-3.5" /> Xem chi tiết & Hồ sơ
+                        </Button>
+                      </Link>
+                    </div>
                   </div>
                 </div>
               );

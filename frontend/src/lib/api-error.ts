@@ -165,6 +165,15 @@ export function normalizeApiError(error: unknown): ApiError {
       ? payload.code.trim().toUpperCase()
       : `HTTP_${error.response.status}`;
 
+  const resolvedMessage =
+    payload && typeof payload.message === 'string'
+      ? payload.message
+      : Array.isArray(payload?.message)
+        ? payload.message.filter((m: unknown) => typeof m === 'string').join('; ')
+        : typeof payload?.error === 'string'
+          ? payload.error
+          : undefined;
+
   return {
     code,
     fieldErrors: parseFieldErrors(payload?.fieldErrors),
@@ -172,7 +181,7 @@ export function normalizeApiError(error: unknown): ApiError {
       payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : undefined,
     retryAfterSeconds: parseRetryAfter(error.response.headers['retry-after']),
     status: error.response.status,
-    message: payload && typeof payload.message === 'string' ? payload.message : undefined,
+    message: resolvedMessage,
   };
 }
 

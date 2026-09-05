@@ -49,6 +49,9 @@ export class EvaluationCycleEntity {
   @Prop({ default: true, type: Boolean })
   allowPaperSubmission!: boolean;
 
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  applicationFormTemplate!: Record<string, unknown> | null;
+
   @Prop({ index: true, required: true, type: String })
   createdByUserId!: string;
 

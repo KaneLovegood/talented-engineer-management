@@ -1,3 +1,5 @@
+import type { ApplicationFormTemplateConfig } from '@/features/admission-cycles/types/application-form-template.types';
+
 export type AchievementStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
 export type AchievementSourceFlow = 'MANUAL' | 'AI_ASSISTED';
 
@@ -99,6 +101,7 @@ export interface ActiveCycle {
   applicationStartAt: string;
   applicationEndAt: string;
   isExpired: boolean;
+  applicationFormTemplate?: ApplicationFormTemplateConfig | null;
   scoringRuleSet: {
     id: string;
     code: string;
@@ -127,6 +130,7 @@ export interface StudentApplication {
   applicationForm: Record<string, unknown> | null;
   submissionMethod: 'ONLINE' | 'PAPER';
   paperReceivedAt: string | null;
+  reviewerComment?: string | null;
 }
 
 export interface ApplicationFormFieldPrefill<T = string | null> {

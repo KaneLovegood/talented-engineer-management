@@ -1,3 +1,5 @@
+import type { ApplicationFormTemplateConfig } from './application-form-template.types';
+
 export type AdmissionCycleStatus =
   | 'DRAFT'
   | 'SCHEDULED'
@@ -31,6 +33,7 @@ export interface AdmissionCycle {
   status: AdmissionCycleStatus;
   targetKstnYear?: number | null;
   type: AdmissionCycleType;
+  applicationFormTemplate?: ApplicationFormTemplateConfig | null;
 }
 
 export interface CycleCreationOption {
