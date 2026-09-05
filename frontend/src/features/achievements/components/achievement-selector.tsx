@@ -424,6 +424,8 @@ export function AchievementSelector({
       return exact.id;
     }
 
+    return achievementTypes[0]?.id || '';
+  }, [criterion.code, achievementTypes]);
     return '';
   }, [criterion.code, criterion.achievementTypeId, achievementTypes]);
 
@@ -446,10 +448,12 @@ export function AchievementSelector({
       return achievements.filter((ach) => selectedIds.includes(ach.id));
     }
     return achievements.filter(
+      (ach) => isAchievementMatchingCriterion(criterion.code, ach) || selectedIds.includes(ach.id),
       (ach) =>
         isAchievementMatchingCriterion(criterion.code, ach, criterion.achievementTypeId) ||
         selectedIds.includes(ach.id),
     );
+  }, [achievements, criterion.code, selectedIds, disabled]);
   }, [achievements, criterion.code, criterion.achievementTypeId, selectedIds, disabled]);
 
   const selectedAchievements = useMemo(() => {

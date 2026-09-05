@@ -702,6 +702,7 @@ export function AdmissionCycleDetailView() {
 
     const finalTotal = Math.round(totalScoreSum * 100) / 100;
     return { items, totalScore: finalTotal };
+  }, [detail, autoScoring, manualScores]);
   }, [detail, autoScoring, manualScores, localReviewStatuses]);
 
   // Mandatory criteria review tracking
