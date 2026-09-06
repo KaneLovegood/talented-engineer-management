@@ -14,6 +14,12 @@ export interface AttributeFieldValidation {
   maxLength?: number;
 }
 
+export interface AttributeFieldScoring {
+  mode: 'AUTO' | 'MANUAL';
+  maxScore?: number;
+  guidance?: string;
+}
+
 export interface AchievementAttributeField {
   key: string;
   label: string;
@@ -22,6 +28,7 @@ export interface AchievementAttributeField {
   options?: string[];
   placeholder?: string;
   validation?: AttributeFieldValidation;
+  scoring?: AttributeFieldScoring;
   mapsTo?: string;
 }
 
@@ -114,6 +121,22 @@ export interface ActiveCycle {
   criteria: ActiveCycleCriterion[];
 }
 
+export interface StudentApplicationEntry {
+  id: string;
+  criterionCode: string;
+  sourceAchievementId: string | null;
+  attributes: Record<string, unknown>;
+  fileIds: string[];
+}
+
+export interface ApplicationCriterionEntryInput {
+  id?: string;
+  criterionCode: string;
+  sourceAchievementId?: string | null;
+  attributes: Record<string, unknown>;
+  fileIds: string[];
+}
+
 export interface StudentApplication {
   id: string | null;
   cycleId: string;
@@ -130,6 +153,7 @@ export interface StudentApplication {
   submittedAt: string | null;
   updatedAt: string | null;
   selections: Array<{ criterionCode: string; achievementIds: string[] }>;
+  entries?: StudentApplicationEntry[];
   applicationForm: Record<string, unknown> | null;
   submissionMethod: 'ONLINE' | 'PAPER';
   paperReceivedAt: string | null;

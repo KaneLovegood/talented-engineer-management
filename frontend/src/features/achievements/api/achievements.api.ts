@@ -6,6 +6,7 @@ import type {
   ActiveCycle,
   AiAchievementBatch,
   AiAchievementBatchItem,
+  ApplicationCriterionEntryInput,
   ApplicationFormPrefillResponse,
   StudentAchievement,
   StudentApplication,
@@ -46,7 +47,8 @@ export async function saveApplicationDraft(
   cycleId: string,
   input: {
     applicationForm?: Record<string, unknown>;
-    selections: StudentApplication['selections'];
+    selections?: StudentApplication['selections'];
+    entries?: ApplicationCriterionEntryInput[];
     submissionMethod?: 'ONLINE' | 'PAPER';
   },
 ): Promise<StudentApplication> {
@@ -282,16 +284,24 @@ export async function getReviewerApplicationDetails(id: string): Promise<any> {
   return (await apiClient.get<any>(`/reviewer/applications/${id}`)).data;
 }
 
+export interface ManualFieldScoreInput {
+  fieldKey: string;
+  score: number;
+  comment?: string;
+}
+
 export async function reviewApplicationAchievement(
   id: string,
   achievementId: string,
   status: string,
   comment?: string,
+  manualScores?: ManualFieldScoreInput[],
 ): Promise<any> {
   return (
     await apiClient.put<any>(`/reviewer/applications/${id}/achievements/${achievementId}/review`, {
       status,
       comment,
+      manualScores,
     })
   ).data;
 }

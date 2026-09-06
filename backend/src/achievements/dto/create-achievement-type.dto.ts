@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsIn,
   ValidateNested,
 } from 'class-validator';
 
@@ -33,6 +34,19 @@ export class AttributeFieldValidationDto {
   @IsOptional()
   @IsNumber()
   maxLength?: number;
+}
+
+export class AttributeFieldScoringDto {
+  @IsIn(['AUTO', 'MANUAL'])
+  mode!: 'AUTO' | 'MANUAL';
+
+  @IsOptional()
+  @IsNumber()
+  maxScore?: number;
+
+  @IsOptional()
+  @IsString()
+  guidance?: string;
 }
 
 export class AchievementAttributeFieldDto {
@@ -66,6 +80,11 @@ export class AchievementAttributeFieldDto {
   @ValidateNested()
   @Type(() => AttributeFieldValidationDto)
   validation?: AttributeFieldValidationDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AttributeFieldScoringDto)
+  scoring?: AttributeFieldScoringDto;
 }
 
 export class CreateAchievementTypeDto {

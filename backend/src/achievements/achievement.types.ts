@@ -23,6 +23,12 @@ export interface AttributeFieldValidation {
   maxLength?: number;
 }
 
+export interface AttributeFieldScoring {
+  mode: 'AUTO' | 'MANUAL';
+  maxScore?: number;
+  guidance?: string;
+}
+
 export interface AchievementAttributeField {
   key: string;
   label: string;
@@ -32,6 +38,7 @@ export interface AchievementAttributeField {
   options?: string[];
   placeholder?: string;
   validation?: AttributeFieldValidation;
+  scoring?: AttributeFieldScoring;
 }
 
 export const ACHIEVEMENT_CONFIGURATION_TYPES = [
@@ -144,6 +151,13 @@ export interface StudentApplicationResponse {
   submittedAt: string | null;
   updatedAt: string | null;
   selections: Array<{ criterionCode: string; achievementIds: string[] }>;
+  entries: Array<{
+    id: string;
+    criterionCode: string;
+    sourceAchievementId: string | null;
+    attributes: Record<string, unknown>;
+    fileIds: string[];
+  }>;
   applicationForm: Record<string, unknown> | null;
   submissionMethod: 'ONLINE' | 'PAPER';
   paperReceivedAt: string | null;

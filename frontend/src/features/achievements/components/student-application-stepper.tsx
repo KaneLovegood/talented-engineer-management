@@ -33,12 +33,15 @@ import {
   submitApplication,
   withdrawApplication,
 } from '@/features/achievements/api/achievements.api';
-import { AchievementSelector } from '@/features/achievements/components/achievement-selector';
 import {
   type ApplicationFormData,
   ApplicationFormFields,
 } from '@/features/achievements/components/application-form-fields';
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
+import {
+  type CriterionEntryState,
+  StudentCriterionDeclarationCard,
+} from '@/features/achievements/components/student-criterion-declaration-card';
 import {
   achievementQueryKeys,
   admissionCycleQueryOptions,
@@ -56,16 +59,18 @@ import { notification } from '@/lib/notification';
 
 interface ApplicationScreenState {
   applicationForm: Partial<ApplicationFormData>;
+  entries: Record<string, CriterionEntryState[]>;
   initialized: boolean;
   message: { error: boolean; text: string } | null;
-  selections: Record<string, string[]>;
   step: number;
   submissionMethod: 'ONLINE' | 'PAPER';
 }
 
 type ApplicationScreenAction =
   | { application: StudentApplication; type: 'initialize' }
-  | { criterionCode: string; ids: string[]; type: 'select' }
+  | { criterionCode: string; entry: CriterionEntryState; type: 'add_entry' }
+  | { criterionCode: string; entryId: string; patch: Partial<CriterionEntryState>; type: 'update_entry' }
+  | { criterionCode: string; entryId: string; type: 'delete_entry' }
   | { field: keyof ApplicationFormData; type: 'form_field'; value: unknown }
   | { form: Partial<ApplicationFormData>; type: 'form_prefill' }
   | { message: ApplicationScreenState['message']; type: 'message' }
@@ -74,9 +79,9 @@ type ApplicationScreenAction =
 
 const initialScreenState: ApplicationScreenState = {
   applicationForm: {},
+  entries: {},
   initialized: false,
   message: null,
-  selections: {},
   step: 1,
   submissionMethod: 'ONLINE',
 };
@@ -88,16 +93,27 @@ function applicationScreenReducer(
   switch (action.type) {
     case 'initialize': {
       const app = action.application;
-      const selectionsMap = Object.fromEntries(
-        app.selections.map((item) => [item.criterionCode, item.achievementIds]),
-      );
+      const entriesMap: Record<string, CriterionEntryState[]> = {};
+      if (app.entries && Array.isArray(app.entries)) {
+        for (const entry of app.entries) {
+          const list = entriesMap[entry.criterionCode] ?? [];
+          list.push({
+            id: entry.id,
+            criterionCode: entry.criterionCode,
+            sourceAchievementId: entry.sourceAchievementId,
+            attributes: entry.attributes ?? {},
+            fileIds: entry.fileIds ?? [],
+          });
+          entriesMap[entry.criterionCode] = list;
+        }
+      }
       const isSubmitted = Boolean(app.status && app.status !== 'DRAFT');
       return {
         ...state,
         applicationForm:
           (app.applicationForm as Partial<ApplicationFormData>) || state.applicationForm,
+        entries: entriesMap,
         initialized: true,
-        selections: selectionsMap,
         step: isSubmitted ? 3 : state.step,
         submissionMethod: app.submissionMethod || 'ONLINE',
       };
@@ -120,14 +136,38 @@ function applicationScreenReducer(
       };
     case 'message':
       return { ...state, message: action.message };
-    case 'select':
+    case 'add_entry': {
+      const list = state.entries[action.criterionCode] ?? [];
       return {
         ...state,
-        selections: {
-          ...state.selections,
-          [action.criterionCode]: action.ids,
+        entries: {
+          ...state.entries,
+          [action.criterionCode]: [...list, action.entry],
         },
       };
+    }
+    case 'update_entry': {
+      const list = state.entries[action.criterionCode] ?? [];
+      return {
+        ...state,
+        entries: {
+          ...state.entries,
+          [action.criterionCode]: list.map((item) =>
+            item.id === action.entryId ? { ...item, ...action.patch } : item,
+          ),
+        },
+      };
+    }
+    case 'delete_entry': {
+      const list = state.entries[action.criterionCode] ?? [];
+      return {
+        ...state,
+        entries: {
+          ...state.entries,
+          [action.criterionCode]: list.filter((item) => item.id !== action.entryId),
+        },
+      };
+    }
     case 'submission_method':
       return { ...state, submissionMethod: action.method };
     case 'step':
@@ -135,7 +175,7 @@ function applicationScreenReducer(
   }
 }
 
-const STEP_LABELS = ['Đơn xin xét tuyển', 'Chọn thành tích', 'Kiểm tra và nộp'];
+const STEP_LABELS = ['Đơn xin xét tuyển', 'Khai báo theo tiêu chí', 'Kiểm tra và nộp'];
 
 interface CriterionConstraintInfo {
   description: string;
@@ -369,12 +409,24 @@ export function StudentApplicationStepper({
   const cycle = cycleQuery.data ?? null;
   const application = applicationQuery.data ?? null;
   const prefill = prefillQuery.data ?? null;
-  const { applicationForm, message, selections, step, submissionMethod } = screen;
+  const { applicationForm, entries, message, step, submissionMethod } = screen;
+
+  const payloadEntries = useMemo(() => {
+    return Object.values(entries)
+      .flat()
+      .map((e) => ({
+        id: e.id,
+        criterionCode: e.criterionCode,
+        sourceAchievementId: e.sourceAchievementId ?? undefined,
+        attributes: e.attributes,
+        fileIds: e.fileIds,
+      }));
+  }, [entries]);
 
   const saveDraftMutation = useMutation({
     mutationFn: (input: {
       applicationForm?: Record<string, unknown>;
-      selections: StudentApplication['selections'];
+      entries: typeof payloadEntries;
       submissionMethod?: 'ONLINE' | 'PAPER';
     }) => saveApplicationDraft(cycleId, input),
     onSuccess: (saved) => {
@@ -386,7 +438,7 @@ export function StudentApplicationStepper({
   const submitMutation = useMutation({
     mutationFn: async (input: {
       applicationForm?: Record<string, unknown>;
-      selections: StudentApplication['selections'];
+      entries: typeof payloadEntries;
       submissionMethod?: 'ONLINE' | 'PAPER';
     }) => {
       await saveApplicationDraft(cycleId, input);
@@ -432,7 +484,6 @@ export function StudentApplicationStepper({
   useEffect(() => {
     if (application && !screen.initialized) {
       dispatch({ application, type: 'initialize' });
-      // Keep activeTab as 'CRITERIA_INFO' by default per requirement
     }
   }, [application, screen.initialized]);
 
@@ -477,22 +528,75 @@ export function StudentApplicationStepper({
     if (!cycle) {
       return [];
     }
-    return cycle.criteria.filter((c) => c.isMandatory && c.requiresStudentSelection);
+    return cycle.criteria.filter((c) => c.isMandatory);
   }, [cycle]);
 
   const missingMandatory = useMemo(() => {
     return mandatoryStudentCriteria.filter(
-      (criterion) => !(selections[criterion.code]?.length > 0),
+      (criterion) => !(entries[criterion.code]?.length > 0),
     );
-  }, [mandatoryStudentCriteria, selections]);
+  }, [mandatoryStudentCriteria, entries]);
 
-  const payloadSelections = useMemo(
-    () =>
-      Object.entries(selections)
-        .filter(([, achievementIds]) => achievementIds.length)
-        .map(([criterionCode, achievementIds]) => ({ criterionCode, achievementIds })),
-    [selections],
-  );
+  const entryValidationErrors = useMemo(() => {
+    const errMap: Record<string, Record<string, Record<string, string>>> = {};
+    if (!cycle) {
+      return errMap;
+    }
+
+    for (const crit of cycle.criteria) {
+      const list = entries[crit.code] ?? [];
+      const critErrors: Record<string, Record<string, string>> = {};
+      for (const entry of list) {
+        const eErr: Record<string, string> = {};
+        for (const field of crit.inputSchema ?? []) {
+          if (field.required) {
+            const val = entry.attributes[field.key];
+            if (val === undefined || val === null || String(val).trim() === '') {
+              eErr[field.key] = `Vui lòng điền ${field.label.toLowerCase()}`;
+            }
+          }
+        }
+        if (Object.keys(eErr).length > 0) {
+          critErrors[entry.id] = eErr;
+        }
+      }
+      if (Object.keys(critErrors).length > 0) {
+        errMap[crit.code] = critErrors;
+      }
+    }
+    return errMap;
+  }, [cycle, entries]);
+
+  const onlineFilesMissing = useMemo(() => {
+    if (submissionMethod !== 'ONLINE') {
+      return [];
+    }
+    const missing: string[] = [];
+    if (!cycle) {
+      return missing;
+    }
+    for (const crit of cycle.criteria) {
+      const list = entries[crit.code] ?? [];
+      for (const entry of list) {
+        if (!entry.fileIds || entry.fileIds.length === 0) {
+          missing.push(crit.name);
+          break;
+        }
+      }
+    }
+    return missing;
+  }, [cycle, entries, submissionMethod]);
+
+  const derivedSelections = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    for (const [code, list] of Object.entries(entries)) {
+      const ids = list
+        .map((e) => e.sourceAchievementId)
+        .filter((id): id is string => Boolean(id));
+      map[code] = ids;
+    }
+    return map;
+  }, [entries]);
 
   const getStep1MissingFields = () => {
     const missing: string[] = [];
@@ -537,8 +641,8 @@ export function StudentApplicationStepper({
   }, [applicationForm]);
 
   const isStep2Complete = useMemo(() => {
-    return missingMandatory.length === 0;
-  }, [missingMandatory]);
+    return missingMandatory.length === 0 && Object.keys(entryValidationErrors).length === 0;
+  }, [missingMandatory, entryValidationErrors]);
 
   const handleNext = () => {
     if (step === 1) {
@@ -555,7 +659,7 @@ export function StudentApplicationStepper({
     if (step === 2) {
       if (missingMandatory.length > 0) {
         notification.error(
-          `Vui lòng chọn minh chứng cho các tiêu chí bắt buộc: ${missingMandatory.map((c) => c.name).join(', ')}.`,
+          `Vui lòng khai báo các tiêu chí bắt buộc: ${missingMandatory.map((c) => c.name).join(', ')}.`,
         );
         return;
       }
@@ -568,13 +672,13 @@ export function StudentApplicationStepper({
     try {
       await saveDraftMutation.mutateAsync({
         applicationForm: applicationForm as Record<string, unknown>,
-        selections: payloadSelections,
+        entries: payloadEntries,
         submissionMethod,
       });
       dispatch({
         message: {
           error: false,
-          text: 'Đã lưu hồ sơ nháp và thông tin đơn xét tuyển thành công.',
+          text: 'Đã lưu hồ sơ nháp và thông tin khai báo thành công.',
         },
         type: 'message',
       });
@@ -619,11 +723,37 @@ export function StudentApplicationStepper({
       return;
     }
 
+    if (Object.keys(entryValidationErrors).length > 0) {
+      dispatch({
+        message: {
+          error: true,
+          text: 'Một số mục khai báo còn thiếu thông tin bắt buộc. Vui lòng kiểm tra lại Bước 2.',
+        },
+        type: 'message',
+      });
+      dispatch({ step: 2, type: 'step' });
+      notification.error('Một số mục khai báo còn thiếu thông tin bắt buộc.');
+      return;
+    }
+
+    if (onlineFilesMissing.length > 0) {
+      dispatch({
+        message: {
+          error: true,
+          text: `Các tiêu chí sau còn thiếu tệp minh chứng khi nộp trực tuyến: ${onlineFilesMissing.join(', ')}.`,
+        },
+        type: 'message',
+      });
+      dispatch({ step: 2, type: 'step' });
+      notification.error('Mỗi mục khai báo cần có ít nhất 1 tệp minh chứng khi nộp trực tuyến.');
+      return;
+    }
+
     dispatch({ message: null, type: 'message' });
     try {
       await submitMutation.mutateAsync({
         applicationForm: applicationForm as Record<string, unknown>,
-        selections: payloadSelections,
+        entries: payloadEntries,
         submissionMethod,
       });
       dispatch({ step: 3, type: 'step' });
@@ -1131,7 +1261,7 @@ export function StudentApplicationStepper({
                 />
               )}
 
-              {/* BƯỚC 2: Chọn thành tích */}
+              {/* BƯỚC 2: Khai báo theo tiêu chí */}
               {step === 2 && (
                 <div className="space-y-4">
                   {/* Step 2 Overview Banner */}
@@ -1141,12 +1271,12 @@ export function StudentApplicationStepper({
                         <Sparkles className="size-4 text-[#002b6b]" />
                         {readOnly
                           ? 'Minh chứng đính kèm theo từng tiêu chí'
-                          : 'Đối chiếu minh chứng theo từng tiêu chí'}
+                          : 'Khai báo thông tin & minh chứng theo tiêu chí'}
                       </h4>
                       <p className="max-w-xl leading-relaxed text-slate-600">
                         {readOnly
-                          ? 'Dưới đây là các minh chứng đã được đính kèm trong hồ sơ xét tuyển đã nộp. Nhấn vào tiêu chí để xem chi tiết.'
-                          : 'Mỗi tiêu chí bên dưới đã được lọc chính xác theo loại thành tích tương ứng. Nhấn vào tiêu chí để mở rộng xem chi tiết và tích chọn minh chứng phù hợp.'}
+                          ? 'Dưới đây là các thông tin và minh chứng đã được khai báo trong hồ sơ xét tuyển đã nộp. Nhấn vào tiêu chí để xem chi tiết.'
+                          : 'Khai báo thông tin chi tiết hoặc lấy nhanh từ Kho thành tích cho từng tiêu chí. Các trường có dấu (*) là bắt buộc.'}
                       </p>
                     </div>
 
@@ -1165,10 +1295,11 @@ export function StudentApplicationStepper({
 
                       <div className="shadow-3xs rounded-xl border border-blue-200/80 bg-white/90 px-3.5 py-2 text-center">
                         <span className="block text-[10px] font-bold text-slate-500 uppercase">
-                          Đã gắn
+                          Đã khai báo
                         </span>
                         <span className="text-sm font-bold text-[#002b6b]">
-                          {payloadSelections.length} tiêu chí
+                          {Object.values(entries).filter((list) => list.length > 0).length} /{' '}
+                          {cycle.criteria.length} tiêu chí
                         </span>
                       </div>
                     </div>
@@ -1209,12 +1340,13 @@ export function StudentApplicationStepper({
 
                   <div className="grid gap-3">
                     {cycle.criteria.map((criterion) => (
-                      <AchievementSelector
+                      <StudentCriterionDeclarationCard
                         key={criterion.code}
                         criterion={criterion}
-                        achievements={effectiveAchievements}
-                        disabled={readOnly || !criterion.requiresStudentSelection}
-                        selectedIds={selections[criterion.code] ?? []}
+                        availableAchievements={effectiveAchievements}
+                        disabled={readOnly}
+                        entries={entries[criterion.code] ?? []}
+                        errors={entryValidationErrors[criterion.code]}
                         isExpanded={Boolean(expandedCriteria[criterion.code])}
                         onToggleExpand={() =>
                           setExpandedCriteria((prev) => ({
@@ -1222,9 +1354,21 @@ export function StudentApplicationStepper({
                             [criterion.code]: !prev[criterion.code],
                           }))
                         }
-                        onChange={(ids) =>
-                          dispatch({ criterionCode: criterion.code, ids, type: 'select' })
+                        onAddEntry={(entry) =>
+                          dispatch({ criterionCode: criterion.code, entry, type: 'add_entry' })
                         }
+                        onUpdateEntry={(entryId, patch) =>
+                          dispatch({
+                            criterionCode: criterion.code,
+                            entryId,
+                            patch,
+                            type: 'update_entry',
+                          })
+                        }
+                        onDeleteEntry={(entryId) =>
+                          dispatch({ criterionCode: criterion.code, entryId, type: 'delete_entry' })
+                        }
+                        submissionMethod={submissionMethod}
                       />
                     ))}
                   </div>
@@ -1234,11 +1378,110 @@ export function StudentApplicationStepper({
               {/* BƯỚC 3: Kiểm tra và nộp */}
               {step === 3 && (
                 <div className="space-y-6">
+                  {/* Submission Method Selection */}
+                  {!readOnly && cycle.allowPaperSubmission && (
+                    <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4">
+                      <h4 className="mb-2 text-xs font-bold tracking-wider text-[#002b6b] uppercase">
+                        Hình thức nộp hồ sơ
+                      </h4>
+                      <div className="grid gap-3 text-xs sm:grid-cols-2">
+                        <label
+                          className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${
+                            submissionMethod === 'ONLINE'
+                              ? 'border-[#002b6b] bg-white ring-1 ring-[#002b6b]'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="submissionMethod"
+                            value="ONLINE"
+                            checked={submissionMethod === 'ONLINE'}
+                            onChange={() =>
+                              dispatch({ method: 'ONLINE', type: 'submission_method' })
+                            }
+                            className="mt-0.5"
+                          />
+                          <div>
+                            <span className="block font-semibold text-slate-900">Nộp trực tuyến</span>
+                            <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">
+                              Tải minh chứng trực tiếp lên hệ thống và gửi hồ sơ để hội đồng xét duyệt trực tuyến.
+                            </span>
+                          </div>
+                        </label>
+
+                        <label
+                          className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${
+                            submissionMethod === 'PAPER'
+                              ? 'border-[#002b6b] bg-white ring-1 ring-[#002b6b]'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="submissionMethod"
+                            value="PAPER"
+                            checked={submissionMethod === 'PAPER'}
+                            onChange={() =>
+                              dispatch({ method: 'PAPER', type: 'submission_method' })
+                            }
+                            className="mt-0.5"
+                          />
+                          <div>
+                            <span className="block font-semibold text-slate-900">Nộp bản giấy tại Khoa</span>
+                            <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">
+                              In đơn và nộp trực tiếp kèm bản sao minh chứng tại Văn phòng Khoa/Viện quản lý.
+                            </span>
+                          </div>
+                        </label>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Summary of Declared Entries */}
+                  <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-3xs">
+                    <h4 className="mb-3 flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-700 uppercase">
+                      <ListChecks className="size-4 text-[#002b6b]" /> Tóm tắt các mục đã khai báo ({payloadEntries.length})
+                    </h4>
+                    {payloadEntries.length === 0 ? (
+                      <p className="text-xs text-slate-500 italic">Chưa có mục khai báo nào.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {cycle.criteria.map((crit) => {
+                          const critEntries = entries[crit.code] ?? [];
+                          if (critEntries.length === 0) {
+                            return null;
+                          }
+                          return (
+                            <div key={crit.code} className="rounded-lg border border-slate-100 bg-slate-50/50 p-3 text-xs">
+                              <div className="mb-1.5 flex items-center justify-between font-semibold text-slate-800">
+                                <span>{crit.name}</span>
+                                <span className="text-[11px] text-slate-500">{critEntries.length} mục</span>
+                              </div>
+                              <div className="space-y-1 border-l-2 border-blue-200 pl-2">
+                                {critEntries.map((e, idx) => (
+                                  <div key={e.id} className="flex items-center justify-between text-slate-600">
+                                    <span>
+                                      #{idx + 1}: {e.sourceAchievementTitle || Object.values(e.attributes).filter(Boolean).slice(0, 2).join(' - ') || 'Mục khai báo'}
+                                    </span>
+                                    <span className="text-[10px] text-slate-400">
+                                      {e.fileIds.length > 0 ? `${e.fileIds.length} tệp minh chứng` : 'Chưa có tệp'}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
                   {/* Official KSTN Application Letter Preview (Phụ lục 1) */}
                   <KstnApplicationLetterPreview
                     cycle={cycle}
                     applicationForm={applicationForm}
-                    selections={selections}
+                    selections={derivedSelections}
                     achievements={effectiveAchievements}
                     submittedAt={application?.submittedAt}
                     readOnly={readOnly}

@@ -14,8 +14,8 @@ export class ApplicationAchievementEntity {
   @Prop({ index: true, ref: 'ApplicationEntity', required: true, type: String })
   applicationId!: string;
 
-  @Prop({ index: true, ref: 'StudentAchievementEntity', required: true, type: String })
-  sourceAchievementId!: string;
+  @Prop({ default: null, index: true, ref: 'StudentAchievementEntity', type: String })
+  sourceAchievementId!: string | null;
 
   @Prop({ index: true, required: true, trim: true, uppercase: true })
   criterionCode!: string;
@@ -34,6 +34,9 @@ export class ApplicationAchievementEntity {
   @Prop({ default: null, trim: true, type: String })
   reviewerComment!: string | null;
 
+  @Prop({ default: [], type: [Object] })
+  manualScores!: Array<{ fieldKey: string; score: number; comment?: string }>;
+
   createdAt!: Date;
 }
 
@@ -43,5 +46,5 @@ export const ApplicationAchievementSchema = SchemaFactory.createForClass(
 );
 ApplicationAchievementSchema.index(
   { applicationId: 1, criterionCode: 1, sourceAchievementId: 1 },
-  { unique: true },
+  { unique: true, partialFilterExpression: { sourceAchievementId: { $type: 'string' } } },
 );

@@ -15,6 +15,8 @@ import { useState } from 'react';
 
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 
+import { CriterionFieldRenderer } from './criterion-field-renderer';
+
 const fieldClass =
   'h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] outline-none transition focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 disabled:bg-[#f2f4f7]';
 
@@ -189,6 +191,15 @@ export function CriterionStudentFormPreview({
               </div>
             );
           })}
+          {fields.map((field) => (
+            <CriterionFieldRenderer
+              key={field.key}
+              field={field}
+              value={testValues[field.key]}
+              onChange={(val) => handleValueChange(field.key, String(val ?? ''))}
+              showScoringBadge
+            />
+          ))}
         </div>
       )}
 

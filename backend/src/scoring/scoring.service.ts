@@ -2538,6 +2538,15 @@ export class ScoringService {
         ...(field.options?.length ? { options: field.options.filter(Boolean) } : {}),
         ...(field.placeholder?.trim() ? { placeholder: field.placeholder.trim() } : {}),
         ...(field.validation ? { validation: field.validation } : {}),
+        ...(field.scoring
+          ? {
+              scoring: {
+                mode: field.scoring.mode,
+                ...(field.scoring.maxScore !== undefined ? { maxScore: field.scoring.maxScore } : {}),
+                ...(field.scoring.guidance?.trim() ? { guidance: field.scoring.guidance.trim() } : {}),
+              },
+            }
+          : {}),
       };
     });
   }
@@ -2590,11 +2599,28 @@ export class ScoringService {
       if (!field) {
         throw new BadRequestException(`Quy tắc chấm điểm dùng dữ liệu "${rule.metricCode}" không có trong biểu mẫu.`);
       }
+      if (field.scoring?.mode === 'MANUAL') {
+        throw new BadRequestException(`"${field.label}" được cấu hình chấm tay, không thể thêm quy tắc tự động.`);
+      }
       if (rule.ruleType === 'NUMERIC_RANGE' && field.type !== 'number') {
         throw new BadRequestException(`"${field.label}" phải là kiểu Số để chấm theo khoảng.`);
       }
       if (rule.ruleType !== 'NUMERIC_RANGE' && field.type === 'number') {
         throw new BadRequestException(`"${field.label}" chỉ hỗ trợ chấm theo khoảng số.`);
+      }
+    }
+    for (const field of schema) {
+      if (!field.scoring) {
+        continue;
+      }
+      if (field.scoring.mode === 'AUTO' && field.type !== 'number' && field.type !== 'select') {
+        throw new BadRequestException(`"${field.label}" chỉ có thể chấm tự động khi là kiểu Số hoặc Chọn từ danh sách.`);
+      }
+      if (
+        field.scoring.mode === 'MANUAL' &&
+        (!Number.isFinite(field.scoring.maxScore) || field.scoring.maxScore! <= 0 || !field.scoring.guidance)
+      ) {
+        throw new BadRequestException(`"${field.label}" cần điểm tối đa và hướng dẫn chấm tay.`);
       }
     }
   }

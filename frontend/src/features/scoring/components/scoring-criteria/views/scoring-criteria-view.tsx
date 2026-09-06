@@ -7,6 +7,7 @@ import {
   BookOpen,
   CheckCircle2,
   Copy,
+  Eye,
   Layers,
   LoaderCircle,
   Pencil,
@@ -51,9 +52,10 @@ import { notification, notifyApiError } from '@/lib/notification';
 import { ScoringCriterionCard } from '../criterion/scoring-criterion-card';
 import { ScoringCriterionFormDialog } from '../criterion/scoring-criterion-form-dialog';
 import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
+import { ScoringDefinitionsLibraryView } from '../definitions/scoring-definitions-library-view';
 import { CopyCriteriaDialog } from '../dialogs/copy-criteria-dialog';
 import { EditRuleSetDialog } from '../dialogs/edit-rule-set-dialog';
-import { ScoringDefinitionsLibraryView } from '../definitions/scoring-definitions-library-view';
+import { ScoringFullFormPreviewDialog } from '../dialogs/scoring-full-form-preview-dialog';
 import { RuleSetSetup } from '../setup/rule-set-setup';
 import { SystemTemplateSetup } from '../setup/system-template-setup';
 import { CriteriaSummaryStickyBar } from '../summary/criteria-summary-sticky-bar';
@@ -134,6 +136,7 @@ function EvaluationCriteriaManageView({
   const [deleteCriterionId, setDeleteCriterionId] = useState<string | null>(null);
   const [showDeleteVersionConfirm, setShowDeleteVersionConfirm] = useState(false);
   const [showPublishConfirm, setShowPublishConfirm] = useState(false);
+  const [showFullFormPreview, setShowFullFormPreview] = useState(false);
   const [isScrollable, setIsScrollable] = useState(false);
   useEffect(() => {
     const checkScrollable = () => {
@@ -599,28 +602,40 @@ function EvaluationCriteriaManageView({
                     : 'Đang chỉnh sửa'}
                 </p>
               </div>
-              {isDraft && canCreateCriteria && (
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                {criteria.length > 0 && (
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setShowReuseLibrary(true)}
-                    className="h-12 border-[#395ca5] bg-white px-4 text-[#002b6b] hover:bg-[#e9efff]"
+                    onClick={() => setShowFullFormPreview(true)}
+                    className="h-12 border-[#c4c6d2] bg-white px-4 text-[#002b6b] hover:bg-[#e9efff]"
                   >
-                    <Copy aria-hidden="true" /> Dùng lại tiêu chí cũ
+                    <Eye aria-hidden="true" className="mr-1.5 size-4" /> Xem trước form đăng ký
                   </Button>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setEditing(null);
-                      setShowForm(true);
-                    }}
-                    className="h-12 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
-                  >
-                    <Plus aria-hidden="true" /> Thêm tiêu chí
-                  </Button>
-                </div>
-              )}
+                )}
+                {isDraft && canCreateCriteria && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setShowReuseLibrary(true)}
+                      className="h-12 border-[#395ca5] bg-white px-4 text-[#002b6b] hover:bg-[#e9efff]"
+                    >
+                      <Copy aria-hidden="true" /> Dùng lại tiêu chí cũ
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setEditing(null);
+                        setShowForm(true);
+                      }}
+                      className="h-12 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
+                    >
+                      <Plus aria-hidden="true" /> Thêm tiêu chí
+                    </Button>
+                  </>
+                )}
+              </div>
             </header>
             {versionsQuery.isPending || criteriaQuery.isPending ? (
               <DetailSkeleton label="Đang tải danh sách tiêu chí" />
@@ -658,7 +673,17 @@ function EvaluationCriteriaManageView({
               </div>
             )}
             {isDraft && canApproveCriteria && (
-              <footer className="flex flex-col items-end gap-4 border-t border-[#e0e3e6] bg-[#f7f9fc] px-5 py-5 sm:flex-row sm:items-center sm:justify-end sm:px-6">
+              <footer className="flex flex-col items-end gap-3 border-t border-[#e0e3e6] bg-[#f7f9fc] px-5 py-5 sm:flex-row sm:items-center sm:justify-end sm:px-6">
+                {criteria.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowFullFormPreview(true)}
+                    className="h-12 border-[#c4c6d2] bg-white px-4 text-[#002b6b] hover:bg-[#e9efff]"
+                  >
+                    <Eye aria-hidden="true" className="mr-1.5 size-4" /> Xem trước form đăng ký
+                  </Button>
+                )}
                 <Button
                   type="button"
                   disabled={isBusy || criteria.length === 0}
@@ -677,6 +702,14 @@ function EvaluationCriteriaManageView({
           </section>
         </>
       )}
+      {showFullFormPreview ? (
+        <ScoringFullFormPreviewDialog
+          criteria={criteria}
+          ruleSet={selectedRuleSet}
+          versionCode={selectedVersion ? `v${selectedVersion.versionNumber}` : undefined}
+          onClose={() => setShowFullFormPreview(false)}
+        />
+      ) : null}
       {previewing ? (
         <ScoringCriterionScoreExampleDialog
           criterion={previewing}

@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import type {
@@ -85,7 +85,6 @@ export function CustomCriterionFieldsEditor({
   const [fieldRequired, setFieldRequired] = useState(false);
   const [fieldPlaceholder, setFieldPlaceholder] = useState('');
   const [fieldOptionsText, setFieldOptionsText] = useState('');
-  const [isScoringEnabled, setIsScoringEnabled] = useState(false);
 
   // Validation rules
   const [valMin, setValMin] = useState('');
@@ -94,6 +93,11 @@ export function CustomCriterionFieldsEditor({
   const [valInteger, setValInteger] = useState(false);
   const [valMinLength, setValMinLength] = useState('');
   const [valMaxLength, setValMaxLength] = useState('');
+
+  // Scoring configuration
+  const [scoringMode, setScoringMode] = useState<'NONE' | 'AUTO' | 'MANUAL'>('NONE');
+  const [scoringMaxScore, setScoringMaxScore] = useState('5');
+  const [scoringGuidance, setScoringGuidance] = useState('');
 
   const editingField = editingIndex !== null ? fields[editingIndex] : null;
   const isEditingProtected = editingField ? protectedKeys.has(editingField.key) : false;
@@ -105,7 +109,9 @@ export function CustomCriterionFieldsEditor({
     setFieldRequired(false);
     setFieldPlaceholder('');
     setFieldOptionsText('');
-    setIsScoringEnabled(false);
+    setScoringMode('NONE');
+    setScoringMaxScore('5');
+    setScoringGuidance('');
     setValMin('');
     setValMax('');
     setValStep('');
@@ -124,7 +130,21 @@ export function CustomCriterionFieldsEditor({
     setFieldPlaceholder(f.placeholder ?? '');
     setFieldOptionsText(f.options?.join(', ') ?? '');
     const metricCode = f.mapsTo ?? f.key;
-    setIsScoringEnabled(scoringMetricCodes.has(metricCode));
+    const isAutoScored = scoringMetricCodes.has(metricCode);
+
+    if (f.scoring?.mode === 'MANUAL') {
+      setScoringMode('MANUAL');
+      setScoringMaxScore(String(f.scoring.maxScore ?? 5));
+      setScoringGuidance(f.scoring.guidance ?? '');
+    } else if (f.scoring?.mode === 'AUTO' || isAutoScored) {
+      setScoringMode('AUTO');
+      setScoringMaxScore('5');
+      setScoringGuidance('');
+    } else {
+      setScoringMode('NONE');
+      setScoringMaxScore('5');
+      setScoringGuidance('');
+    }
 
     const v = f.validation;
     setValMin(v?.min !== undefined ? String(v.min) : '');
@@ -223,12 +243,21 @@ export function CustomCriterionFieldsEditor({
       }
     }
 
+    const scoringConfig =
+      !isSystemMode && scoringMode === 'AUTO'
+        ? { mode: 'AUTO' as const }
+        : !isSystemMode && scoringMode === 'MANUAL'
+        ? {
+            mode: 'MANUAL' as const,
+            maxScore: Number(scoringMaxScore) > 0 ? Number(scoringMaxScore) : 5,
+            guidance: scoringGuidance.trim() || undefined,
+          }
+        : undefined;
+
     const nextFields = [...fields];
-    let keyToUse = '';
-    let mapsToToUse = '';
+    let mapsToToUse: string;
 
     if (editingIndex !== null && editingField) {
-      keyToUse = editingField.key;
       mapsToToUse = editingField.mapsTo ?? editingField.key;
       const updatedField: AchievementAttributeField = {
         ...editingField,
@@ -244,12 +273,13 @@ export function CustomCriterionFieldsEditor({
                 .filter(Boolean)
             : undefined,
         validation,
+        scoring: scoringConfig,
         mapsTo: mapsToToUse,
       };
       nextFields[editingIndex] = updatedField;
     } else {
       const existingKeys = new Set(fields.map((f) => f.key));
-      keyToUse = generateUniqueKey(fieldLabel, existingKeys);
+      const keyToUse = generateUniqueKey(fieldLabel, existingKeys);
       mapsToToUse = keyToUse;
       const newField: AchievementAttributeField = {
         key: keyToUse,
@@ -265,6 +295,7 @@ export function CustomCriterionFieldsEditor({
                 .filter(Boolean)
             : undefined,
         validation,
+        scoring: scoringConfig,
         mapsTo: mapsToToUse,
       };
       nextFields.push(newField);
@@ -272,7 +303,7 @@ export function CustomCriterionFieldsEditor({
 
     onChange(nextFields);
     if (onToggleScoringField && !isSystemMode) {
-      onToggleScoringField(mapsToToUse, isScoringEnabled);
+      onToggleScoringField(mapsToToUse, scoringMode === 'AUTO');
     }
 
     setShowDialog(false);
@@ -309,7 +340,10 @@ export function CustomCriterionFieldsEditor({
         <div className="space-y-2">
           {fields.map((field, index) => {
             const isProtected = protectedKeys.has(field.key);
-            const isScored = scoringMetricCodes.has(field.mapsTo ?? field.key);
+            const isScored = Boolean(
+              field.scoring || scoringMetricCodes.has(field.mapsTo ?? field.key),
+            );
+            const isManualScoring = field.scoring?.mode === 'MANUAL';
 
             return (
               <div
@@ -333,9 +367,15 @@ export function CustomCriterionFieldsEditor({
                       </span>
                     ) : null}
                     {!isSystemMode && isScored ? (
-                      <span className="inline-flex items-center gap-1 rounded bg-[#d7f5e5] px-2 py-0.5 text-[10px] font-bold text-[#0b6b3e]">
-                        <Sparkles className="size-2.5" /> Dùng tính điểm
-                      </span>
+                      isManualScoring ? (
+                        <span className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                          <Sparkles className="size-2.5" /> Chấm tay (tối đa {field.scoring?.maxScore ?? 5}đ)
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded bg-[#d7f5e5] px-2 py-0.5 text-[10px] font-bold text-[#0b6b3e]">
+                          <Sparkles className="size-2.5" /> Tính điểm tự động
+                        </span>
+                      )
                     ) : null}
                   </div>
                   {field.placeholder ? (
@@ -483,27 +523,95 @@ export function CustomCriterionFieldsEditor({
                 Bắt buộc sinh viên phải điền
               </label>
 
-              {/* Toggle Scoring (only for custom mode & number or select) */}
-              {!isSystemMode && (fieldType === 'number' || fieldType === 'select') && (
-                <div className="rounded-lg border border-[#d7f5e5] bg-[#f2fbf6] p-3.5">
+              {/* Toggle Scoring (only for custom mode) */}
+              {!isSystemMode && (
+                <div className="rounded-lg border border-[#e0e3e6] bg-[#f7f9fc] p-3.5 space-y-3">
                   <label className="flex cursor-pointer items-start gap-2.5">
                     <input
                       type="checkbox"
-                      checked={isScoringEnabled}
-                      onChange={(e) => setIsScoringEnabled(e.target.checked)}
-                      className="mt-0.5 size-4 rounded border-[#747782] text-[#0b6b3e] focus:ring-[#0b6b3e]"
+                      checked={scoringMode !== 'NONE'}
+                      onChange={(e) => {
+                        if (!e.target.checked) {
+                          setScoringMode('NONE');
+                        } else {
+                          setScoringMode(
+                            fieldType === 'number' || fieldType === 'select' ? 'AUTO' : 'MANUAL',
+                          );
+                        }
+                      }}
+                      className="mt-0.5 size-4 rounded border-[#747782] text-[#002b6b] focus:ring-[#395ca5]"
                     />
                     <div>
-                      <span className="block text-xs font-bold text-[#0b6b3e]">
-                        Dùng để tính điểm
+                      <span className="block text-xs font-bold text-[#191c1e]">
+                        Dùng trường này để chấm điểm
                       </span>
-                      <span className="mt-0.5 block text-[11px] text-[#434651]">
-                        {fieldType === 'number'
-                          ? 'Trường này sẽ được áp dụng các mức điểm quy đổi theo khoảng số.'
-                          : 'Trường này sẽ được áp dụng các mức điểm quy đổi theo từng lựa chọn.'}
+                      <span className="mt-0.5 block text-[11px] text-[#62656f]">
+                        Trường này sẽ tham gia vào việc đánh giá và cho điểm hồ sơ sinh viên.
                       </span>
                     </div>
                   </label>
+
+                  {scoringMode !== 'NONE' && (
+                    <div className="mt-2 space-y-3 border-t border-[#e0e3e6] pt-3 pl-6">
+                      <div className="flex flex-wrap gap-4">
+                        {(fieldType === 'number' || fieldType === 'select') && (
+                          <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#191c1e]">
+                            <input
+                              type="radio"
+                              name="scoringMode"
+                              value="AUTO"
+                              checked={scoringMode === 'AUTO'}
+                              onChange={() => setScoringMode('AUTO')}
+                              className="size-3.5 text-[#002b6b]"
+                            />
+                            Tự động theo quy tắc
+                          </label>
+                        )}
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#191c1e]">
+                          <input
+                            type="radio"
+                            name="scoringMode"
+                            value="MANUAL"
+                            checked={scoringMode === 'MANUAL'}
+                            onChange={() => setScoringMode('MANUAL')}
+                            className="size-3.5 text-[#002b6b]"
+                          />
+                          Người duyệt tự chấm tay
+                        </label>
+                      </div>
+
+                      {scoringMode === 'MANUAL' && (
+                        <div className="space-y-2.5 rounded-md border border-amber-200 bg-amber-50/60 p-3">
+                          <div>
+                            <span className="mb-1 block text-[11px] font-bold text-amber-900">
+                              Điểm tối đa người duyệt có thể cho
+                            </span>
+                            <input
+                              type="number"
+                              min="0.5"
+                              step="0.5"
+                              value={scoringMaxScore}
+                              onChange={(e) => setScoringMaxScore(e.target.value)}
+                              className={fieldClass}
+                              placeholder="Ví dụ: 5"
+                            />
+                          </div>
+                          <div>
+                            <span className="mb-1 block text-[11px] font-bold text-amber-900">
+                              Hướng dẫn chấm điểm cho người duyệt (Tùy chọn)
+                            </span>
+                            <input
+                              type="text"
+                              value={scoringGuidance}
+                              onChange={(e) => setScoringGuidance(e.target.value)}
+                              className={fieldClass}
+                              placeholder="Ví dụ: Thẩm định bài báo, tối đa 5 điểm nếu là tác giả chính"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
