@@ -508,8 +508,13 @@ export function AchievementSelector({
                           <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
                             <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
                             <div className="min-w-0 flex-1">
-                              <span className="font-semibold">Thiếu thông tin bắt buộc theo tiêu chí: </span>
-                              <span>{missingRequiredFields.map((f) => f.label || f.key).join(', ')}. </span>
+                              <span className="font-semibold">
+                                Thiếu thông tin bắt buộc theo tiêu chí:{' '}
+                              </span>
+                              <span>
+                                {missingRequiredFields.map((f) => f.label || f.key).join(', ')}
+                                .{' '}
+                              </span>
                               <p className="mt-0.5 text-[11px] text-amber-800">
                                 Vui lòng cập nhật bổ sung trong Kho thành tích trước khi nộp đơn.
                               </p>

@@ -14,33 +14,44 @@ export interface RuleValidationIssue {
 export class ScoringValidatorService {
   validateCriterion(criterion: CriterionDto): void {
     const issues = this.findIssues(criterion);
-    if (issues.length)
+    if (issues.length) {
       throw new BadRequestException({ message: 'Bộ quy tắc chưa hợp lệ.', issues });
+    }
   }
 
   findIssues(criterion: CriterionDto): RuleValidationIssue[] {
     const issues: RuleValidationIssue[] = [];
-    if (criterion.fallbackScore > criterion.maxScore)
+    if (criterion.fallbackScore > criterion.maxScore) {
       this.invalid(issues, [], 'Điểm mặc định không được vượt quá điểm tối đa.');
-    if (!criterion.inputDefinition || !criterion.scoring) return issues;
+    }
+    if (!criterion.inputDefinition || !criterion.scoring) {
+      return issues;
+    }
     const fields = new Map(
       criterion.inputDefinition.fields.map((field) => [field.key.trim().toUpperCase(), field]),
     );
     const groupIds = new Set<string>();
     criterion.scoring.groups.forEach((group, index) => {
-      if (groupIds.has(group.id)) this.invalid(issues, [index], 'Mã nhóm chấm điểm bị trùng.');
+      if (groupIds.has(group.id)) {
+        this.invalid(issues, [index], 'Mã nhóm chấm điểm bị trùng.');
+      }
       groupIds.add(group.id);
       const field = fields.get(group.fieldKey.toUpperCase());
-      if (!field)
+      if (!field) {
         return this.invalid(issues, [index], 'Trường chấm điểm không tồn tại trong form.');
-      if (!['number', 'select'].includes(field.type))
+      }
+      if (!['number', 'select'].includes(field.type)) {
         return this.invalid(issues, [index], 'Chỉ trường số hoặc lựa chọn mới được chấm điểm.');
-      if (group.method === 'TIERS')
+      }
+      if (group.method === 'TIERS') {
         this.validateTiers(issues, index, group, field as AchievementAttributeField);
-      if (group.method === 'LINEAR')
+      }
+      if (group.method === 'LINEAR') {
         this.validateLinear(issues, index, group, field as AchievementAttributeField);
-      if (group.method === 'MATRIX')
+      }
+      if (group.method === 'MATRIX') {
         this.validateMatrix(issues, index, group, field as AchievementAttributeField, fields);
+      }
     });
     return issues;
   }
@@ -51,11 +62,13 @@ export class ScoringValidatorService {
     group: ScoringGroupDto,
     field: AchievementAttributeField,
   ): void {
-    if (!group.tiers?.length)
+    if (!group.tiers?.length) {
       return this.invalid(issues, [index], 'Nhóm bậc thang cần ít nhất một dòng.');
+    }
     if (field.type === 'number') {
-      if (group.tiers.some((tier) => tier.optionValue !== undefined || !this.validRange(tier)))
+      if (group.tiers.some((tier) => tier.optionValue !== undefined || !this.validRange(tier))) {
         this.invalid(issues, [index], 'Bậc thang số cần khoảng hợp lệ.');
+      }
       this.findRangeOverlaps(issues, index, group.tiers);
       return;
     }
@@ -67,11 +80,13 @@ export class ScoringValidatorService {
         !field.options?.some(
           (value) => value.trim().toLocaleUpperCase('vi') === option.toLocaleUpperCase('vi'),
         )
-      )
+      ) {
         this.invalid(issues, [index], 'Giá trị lựa chọn không thuộc trường form.');
-      else if (seen.has(option.toLocaleUpperCase('vi')))
+      } else if (seen.has(option.toLocaleUpperCase('vi'))) {
         this.invalid(issues, [index], 'Giá trị lựa chọn bị trùng.');
-      else seen.add(option.toLocaleUpperCase('vi'));
+      } else {
+        seen.add(option.toLocaleUpperCase('vi'));
+      }
     }
   }
 
@@ -87,12 +102,13 @@ export class ScoringValidatorService {
       !rule ||
       rule.unitSize <= 0 ||
       (rule.cap !== undefined && rule.cap < rule.baseScore)
-    )
+    ) {
       this.invalid(
         issues,
         [index],
         'Tuyến tính cần trường số, bước dương và trần không nhỏ hơn điểm mốc.',
       );
+    }
   }
 
   private validateMatrix(
@@ -110,18 +126,22 @@ export class ScoringValidatorService {
       second.key === field.key ||
       !['number', 'select'].includes(second.type) ||
       !group.matrix?.length
-    )
+    ) {
       return this.invalid(
         issues,
         [index],
         'Ma trận cần hai trường số/lựa chọn khác nhau và ít nhất một ô.',
       );
+    }
     const cells = new Set<string>();
     for (const cell of group.matrix) {
-      if (!this.validAxis(cell.row, field) || !this.validAxis(cell.column, second))
+      if (!this.validAxis(cell.row, field) || !this.validAxis(cell.column, second)) {
         this.invalid(issues, [index], 'Trục ma trận không khớp trường form.');
+      }
       const key = JSON.stringify([cell.row, cell.column]);
-      if (cells.has(key)) this.invalid(issues, [index], 'Ô ma trận bị trùng.');
+      if (cells.has(key)) {
+        this.invalid(issues, [index], 'Ô ma trận bị trùng.');
+      }
       cells.add(key);
     }
   }
@@ -154,12 +174,15 @@ export class ScoringValidatorService {
     );
     for (let i = 0; i < sorted.length - 1; i += 1) {
       const [left, right] = [sorted[i], sorted[i + 1]];
-      if (left.max === undefined || right.min === undefined) continue;
+      if (left.max === undefined || right.min === undefined) {
+        continue;
+      }
       if (
         left.max > right.min ||
         (left.max === right.min && left.maxInclusive !== false && right.minInclusive !== false)
-      )
+      ) {
         this.invalid(issues, [index], 'Các khoảng trong nhóm bị chồng lấn.');
+      }
     }
   }
 

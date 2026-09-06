@@ -474,7 +474,7 @@ function ApplicationsContent() {
 
     let totalScoreSum = 0;
     const computedMap = new Map<string, any>();
-    for (const row of ((detail as any).computedBreakdown ?? [])) {
+    for (const row of (detail as any).computedBreakdown ?? []) {
       computedMap.set(row.criterionCode, row);
     }
 
@@ -903,14 +903,7 @@ function ApplicationsContent() {
                 ) : (
                   <div className="space-y-4">
                     {scoringDetails.items.map(
-                      ({
-                        criterion,
-                        matchedAch,
-                        autoScore,
-                        activeScore,
-                        isAuto,
-                        details,
-                      }: any) => {
+                      ({ criterion, matchedAch, autoScore, activeScore, isAuto, details }: any) => {
                         const snap = matchedAch?.snapshot || {};
                         const currentStatus =
                           localReviewStatuses[matchedAch?.sourceAchievementId] ||
@@ -995,9 +988,9 @@ function ApplicationsContent() {
                                     {/* Itemized Calculation Details for Custom Criteria */}
                                     {Boolean(
                                       (details && details.length > 0) ||
-                                        detail.scoreBreakdown?.find(
-                                          (b: any) => b.criterionCode === criterion.code,
-                                        )?.details?.length > 0,
+                                      detail.scoreBreakdown?.find(
+                                        (b: any) => b.criterionCode === criterion.code,
+                                      )?.details?.length > 0,
                                     ) && (
                                       <div className="space-y-2 rounded-xl border border-blue-100 bg-blue-50/50 p-3.5">
                                         <div className="flex items-center gap-1.5 text-xs font-bold text-[#002b6b]">

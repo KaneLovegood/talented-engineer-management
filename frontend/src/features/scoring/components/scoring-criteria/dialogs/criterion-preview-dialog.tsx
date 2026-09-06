@@ -65,7 +65,11 @@ export function CriterionPreviewDialog({
         </div>
 
         <footer className="flex justify-end border-t border-[#e0e3e6] bg-[#f7f9fc] px-5 py-3">
-          <Button type="button" onClick={onClose} className="h-9 bg-[#002b6b] px-4 text-xs font-semibold text-white hover:bg-[#1a428a]">
+          <Button
+            type="button"
+            onClick={onClose}
+            className="h-9 bg-[#002b6b] px-4 text-xs font-semibold text-white hover:bg-[#1a428a]"
+          >
             Đóng
           </Button>
         </footer>
@@ -73,4 +77,3 @@ export function CriterionPreviewDialog({
     </div>
   );
 }
-

@@ -42,7 +42,10 @@ const asNumber = (value: unknown): number => {
   return Number.isFinite(number) ? number : 0;
 };
 
-const normalized = (value: unknown): string => String(value ?? '').trim().toLocaleUpperCase('vi');
+const normalized = (value: unknown): string =>
+  String(value ?? '')
+    .trim()
+    .toLocaleUpperCase('vi');
 
 const inRange = (
   value: number,

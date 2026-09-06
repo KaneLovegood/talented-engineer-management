@@ -29,11 +29,11 @@ import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
+import { scoreCriterion } from '../scoring/criterion-scoring';
 import {
   type EvaluationCriterionDocument,
   EvaluationCriterionEntity,
 } from '../scoring/schemas/scoring-criteria.schema';
-import { scoreCriterion } from '../scoring/criterion-scoring';
 import {
   type ScoringRuleSetDocument,
   ScoringRuleSetEntity,

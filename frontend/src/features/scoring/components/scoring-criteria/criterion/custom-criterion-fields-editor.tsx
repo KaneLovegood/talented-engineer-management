@@ -1,15 +1,6 @@
 'use client';
 
-import {
-  ArrowDown,
-  ArrowUp,
-  Edit2,
-  Grid3X3,
-  Plus,
-  Sparkles,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, Edit2, Grid3X3, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -206,18 +197,14 @@ export function CustomCriterionFieldsEditor({
           id,
           fieldKey: field.key,
           method: 'TIERS',
-          tiers: [
-            { min: 0, minInclusive: true, max: undefined, maxInclusive: false, score: 1 },
-          ],
+          tiers: [{ min: 0, minInclusive: true, max: undefined, maxInclusive: false, score: 1 }],
         });
       }
     }
   };
 
   const handleAddMatrix = () => {
-    const eligibleFields = fields.filter(
-      (f) => f.type === 'number' || f.type === 'select',
-    );
+    const eligibleFields = fields.filter((f) => f.type === 'number' || f.type === 'select');
     if (eligibleFields.length < 2) {
       notification.error('Cần ít nhất 2 trường số hoặc danh sách lựa chọn để tạo ma trận.');
       return;
@@ -249,7 +236,9 @@ export function CustomCriterionFieldsEditor({
         .map((o) => o.trim())
         .filter(Boolean);
       if (opts.length === 0) {
-        notification.error('Vui lòng nhập ít nhất một lựa chọn cho danh sách (cách nhau bởi dấu phẩy).');
+        notification.error(
+          'Vui lòng nhập ít nhất một lựa chọn cho danh sách (cách nhau bởi dấu phẩy).',
+        );
         return;
       }
     }
@@ -345,7 +334,8 @@ export function CustomCriterionFieldsEditor({
         <div>
           <h4 className="text-sm font-bold text-[#191c1e]">Thông tin sinh viên cần nộp</h4>
           <p className="text-xs text-[#62656f]">
-            Định nghĩa các trường sinh viên cần khai báo và cấu hình cách chấm điểm tương ứng ngay bên dưới mỗi trường.
+            Định nghĩa các trường sinh viên cần khai báo và cấu hình cách chấm điểm tương ứng ngay
+            bên dưới mỗi trường.
           </p>
         </div>
         <Button
@@ -401,7 +391,7 @@ export function CustomCriterionFieldsEditor({
                     ) : null}
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
                       onClick={() => handleMove(index, 'up')}
@@ -441,7 +431,7 @@ export function CustomCriterionFieldsEditor({
 
                 {/* Inline Scoring Checkbox (only for number or select) */}
                 {isScoreable && (
-                  <div className="mt-3 pt-3 border-t border-[#f1f5f9]">
+                  <div className="mt-3 border-t border-[#f1f5f9] pt-3">
                     <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#002b6b]">
                       <input
                         type="checkbox"
@@ -479,7 +469,8 @@ export function CustomCriterionFieldsEditor({
               Chấm điểm kết hợp 2 trường (Ma trận 2 chiều)
             </h4>
             <p className="text-xs text-[#62656f]">
-              Dùng cho các tiêu chí cần kết hợp 2 yếu tố (ví dụ: Loại chứng chỉ × Khoảng điểm, hoặc Cấp thi × Giải thưởng).
+              Dùng cho các tiêu chí cần kết hợp 2 yếu tố (ví dụ: Loại chứng chỉ × Khoảng điểm, hoặc
+              Cấp thi × Giải thưởng).
             </p>
           </div>
           <Button
@@ -522,8 +513,11 @@ export function CustomCriterionFieldsEditor({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
         >
-          <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs" onClick={() => setShowDialog(false)} />
-          <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl border border-[#c4c6d2] bg-white shadow-2xl overflow-hidden">
+          <div
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+            onClick={() => setShowDialog(false)}
+          />
+          <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#c4c6d2] bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#e2e8f0] px-5 py-4">
               <h3 className="text-base font-bold text-[#191c1e]">
                 {editingIndex !== null ? 'Chỉnh sửa trường thông tin' : 'Thêm trường thông tin'}
@@ -537,7 +531,7 @@ export function CustomCriterionFieldsEditor({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+            <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
               <div>
                 <label className={labelClass}>TÊN HIỂN THỊ *</label>
                 <input
@@ -566,7 +560,9 @@ export function CustomCriterionFieldsEditor({
 
               {fieldType === 'select' && (
                 <div>
-                  <label className={labelClass}>DANH SÁCH LỰA CHỌN (cách nhau bởi dấu phẩy) *</label>
+                  <label className={labelClass}>
+                    DANH SÁCH LỰA CHỌN (cách nhau bởi dấu phẩy) *
+                  </label>
                   <textarea
                     rows={3}
                     value={fieldOptionsText}
@@ -582,7 +578,7 @@ export function CustomCriterionFieldsEditor({
                   <div className="flex flex-col">
                     <label className={`${labelClass} flex items-center justify-between`}>
                       <span>Giá trị tối thiểu</span>
-                      <span className="font-normal text-[10px] text-[#62656f]">(tùy chọn)</span>
+                      <span className="text-[10px] font-normal text-[#62656f]">(tùy chọn)</span>
                     </label>
                     <input
                       type="number"
@@ -595,7 +591,7 @@ export function CustomCriterionFieldsEditor({
                   <div className="flex flex-col">
                     <label className={`${labelClass} flex items-center justify-between`}>
                       <span>Giá trị tối đa</span>
-                      <span className="font-normal text-[10px] text-[#62656f]">(tùy chọn)</span>
+                      <span className="text-[10px] font-normal text-[#62656f]">(tùy chọn)</span>
                     </label>
                     <input
                       type="number"
@@ -608,7 +604,7 @@ export function CustomCriterionFieldsEditor({
                   <div className="flex flex-col">
                     <label className={`${labelClass} flex items-center justify-between`}>
                       <span>Bước nhảy</span>
-                      <span className="font-normal text-[10px] text-[#62656f]">(tùy chọn)</span>
+                      <span className="text-[10px] font-normal text-[#62656f]">(tùy chọn)</span>
                     </label>
                     <input
                       type="number"
@@ -634,7 +630,7 @@ export function CustomCriterionFieldsEditor({
               </div>
 
               <div>
-                <label className="flex items-center gap-2 font-medium text-[#191c1e] cursor-pointer">
+                <label className="flex cursor-pointer items-center gap-2 font-medium text-[#191c1e]">
                   <input
                     type="checkbox"
                     checked={fieldRequired}
@@ -646,11 +642,21 @@ export function CustomCriterionFieldsEditor({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-[#e2e8f0] px-5 py-3 bg-[#f8fafc]">
-              <Button type="button" variant="outline" size="sm" onClick={() => setShowDialog(false)}>
+            <div className="flex items-center justify-end gap-2 border-t border-[#e2e8f0] bg-[#f8fafc] px-5 py-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowDialog(false)}
+              >
                 Hủy
               </Button>
-              <Button type="button" size="sm" onClick={handleSaveField} className="bg-[#002b6b] text-white hover:bg-[#002257]">
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSaveField}
+                className="bg-[#002b6b] text-white hover:bg-[#002257]"
+              >
                 {editingIndex !== null ? 'Cập nhật' : 'Thêm trường'}
               </Button>
             </div>

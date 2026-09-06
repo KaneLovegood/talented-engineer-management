@@ -26,7 +26,8 @@ export async function listCriterionTemplates(): Promise<CriterionTemplateRespons
 }
 
 export async function getCriterionTemplate(id: string): Promise<CriterionTemplateResponse> {
-  return (await apiClient.get<CriterionTemplateResponse>(`/scoring/criterion-templates/${id}`)).data;
+  return (await apiClient.get<CriterionTemplateResponse>(`/scoring/criterion-templates/${id}`))
+    .data;
 }
 
 export async function createCriterionTemplate(

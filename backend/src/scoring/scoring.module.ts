@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
-import { ApplicationEntity, ApplicationSchema } from '../achievements/schemas/application.schema';
 import {
   AchievementTypeEntity,
   AchievementTypeSchema,
 } from '../achievements/schemas/achievement-type.schema';
+import { ApplicationEntity, ApplicationSchema } from '../achievements/schemas/application.schema';
 import {
   EvaluationCycleEntity,
   EvaluationCycleSchema,
@@ -19,16 +19,16 @@ import {
   ProgramVersionEntity,
   ProgramVersionSchema,
 } from '../programs/schemas/program-version.schema';
-import {
-  EvaluationCriterionEntity,
-  EvaluationCriterionSchema,
-} from './schemas/scoring-criteria.schema';
+import { CriterionTemplateController } from './criterion-template.controller';
+import { CriterionTemplateService } from './criterion-template.service';
 import {
   CriterionTemplateEntity,
   CriterionTemplateSchema,
 } from './schemas/criterion-template.schema';
-import { CriterionTemplateController } from './criterion-template.controller';
-import { CriterionTemplateService } from './criterion-template.service';
+import {
+  EvaluationCriterionEntity,
+  EvaluationCriterionSchema,
+} from './schemas/scoring-criteria.schema';
 import { ScoringRuleEntity, ScoringRuleSchema } from './schemas/scoring-rule.schema';
 import { ScoringRuleSetEntity, ScoringRuleSetSchema } from './schemas/scoring-set.schema';
 import {

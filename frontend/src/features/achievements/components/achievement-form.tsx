@@ -186,7 +186,7 @@ export function AchievementForm({
     criterion?.achievementTypeId ??
     achievement?.achievementType?.id ??
     initialInput?.achievementTypeId ??
-    (criterion ? '' : achievementTypes[0]?.id ?? '');
+    (criterion ? '' : (achievementTypes[0]?.id ?? ''));
 
   const [uploadedAttachment, setUploadedAttachment] = useState<AchievementAttachment | null>(
     initialAttachment,
@@ -240,7 +240,12 @@ export function AchievementForm({
         };
       }
     },
-    [achievement?.attributesSchemaVersion, achievementTypes, criterion?.inputSchema, selectedInitialType],
+    [
+      achievement?.attributesSchemaVersion,
+      achievementTypes,
+      criterion?.inputSchema,
+      selectedInitialType,
+    ],
   );
 
   const {
@@ -653,7 +658,8 @@ export function AchievementForm({
     try {
       await onSave(
         {
-          achievementTypeId: values.achievementTypeId || criterion?.achievementTypeId || selectedInitialType,
+          achievementTypeId:
+            values.achievementTypeId || criterion?.achievementTypeId || selectedInitialType,
           title,
           issuer,
           issuedDate,
