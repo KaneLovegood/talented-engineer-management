@@ -69,7 +69,6 @@ function createService(cycleProgramId: string) {
     {} as never,
     {} as never,
     {} as never,
-    {} as never,
     minioStorageService as never,
     { get: jest.fn().mockReturnValue('C:\\tmp') } as never,
     {} as never,

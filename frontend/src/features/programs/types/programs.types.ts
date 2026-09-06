@@ -12,37 +12,6 @@ export interface MajorOption {
   name: string;
 }
 
-/** @deprecated Compatibility-only shape. The API always returns no profiles. */
-export interface CriteriaProfileOption {
-  code: string;
-  criterionCount: number;
-  id: string;
-  summary: string;
-  title: string;
-  universityYear: number;
-  unresolvedQuestionCount: number;
-  validationStatus: 'VALID' | 'BLOCKED';
-  versionCode: string;
-}
-
-export interface CriteriaProfileItem {
-  code: string;
-  condition: string;
-  evidence: string;
-  group: 'MANDATORY' | 'PRIORITY';
-  name: string;
-  note: string | null;
-  pointsDescription: string;
-  ruleType: string;
-  status: 'CONFIRMED' | 'OPEN';
-}
-
-export interface CriteriaProfileDetail extends CriteriaProfileOption {
-  items: CriteriaProfileItem[];
-  policies: string[];
-  unresolvedQuestions: string[];
-}
-
 export interface ScoringRuleSetVersionOption {
   criterionCount: number;
   description: string;

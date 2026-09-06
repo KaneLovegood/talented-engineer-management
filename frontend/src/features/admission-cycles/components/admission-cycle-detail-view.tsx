@@ -181,8 +181,7 @@ export function AdmissionCycleDetailView() {
   const { canRead, canUpdate, canApprove: canApproveRbac, user, isSystemAdmin } = useRbac();
   const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
-
-  const canApprove = canApproveRbac('PROGRAM_CYCLE');
+  const canApprove = canApproveRbac('APPLICATION');
 
   // Queries
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));
@@ -358,10 +357,8 @@ export function AdmissionCycleDetailView() {
 
   const isEvaluated = detail?.status === 'APPROVED' || detail?.status === 'REJECTED';
   const [isAdjusting, setIsAdjusting] = useState(false);
-  const isCycleLocked =
-    detail?.cycleStatus === 'RESULT_READY' ||
-    detail?.cycleStatus === 'PUBLISHED' ||
-    detail?.cycleStatus === 'CANCELLED';
+  const cycleStatus = detail?.cycleStatus || cycle?.status;
+  const isCycleLocked = cycleStatus ? cycleStatus !== 'UNDER_REVIEW' : false;
   const isReadOnly = isCycleLocked || (isEvaluated && !isAdjusting) || !canApprove;
 
   useEffect(() => {
@@ -431,194 +428,51 @@ export function AdmissionCycleDetailView() {
     }
   }, [detail]);
 
-  // Scoring calculation
+  // Dynamic scores per criterion consumed directly from backend computedBreakdown
   const scoringDetails = useMemo(() => {
     if (!detail?.criteria) {
       return { items: [], totalScore: 0 };
     }
 
     let totalScoreSum = 0;
+    const computedMap = new Map<string, any>();
+    for (const row of (detail as any).computedBreakdown ?? []) {
+      computedMap.set(row.criterionCode, row);
+    }
 
     const items = detail.criteria.map((crit: any) => {
       const matchedAch = detail.achievements?.find((a: any) => a.criterionCode === crit.code);
       const isAuto = autoScoring[crit.code] !== false;
 
-      let computedAutoScore = 0;
-      if (matchedAch) {
-        const snap = matchedAch.snapshot || {};
-        const isApproved = matchedAch.reviewStatus === 'APPROVED';
+      const computedRow = computedMap.get(crit.code);
+      const autoScore = computedRow ? Number(computedRow.score ?? 0) : 0;
+      const isDisqualified = Boolean(computedRow?.disqualified);
 
-        // GPA
-        if (crit.gpaConfig || crit.code === 'GPA' || crit.criterionTypeCode === 'GPA') {
-          const rawGpa =
-            snap.GPA ??
-            snap.SCORE_AVG_4 ??
-            snap.numericValue ??
-            snap.attributes?.GPA ??
-            snap.attributes?.SCORE_AVG_4;
-          const gpaVal = Number(rawGpa);
-
-          if (!isNaN(gpaVal) && gpaVal > 0) {
-            const cfg = crit.gpaConfig;
-            if (cfg) {
-              const minGpa = Number(cfg.minimumGpa ?? 3.2);
-              const maxGpa = Number(cfg.maximumGpa ?? 4.0);
-              const base = Number(cfg.baseScore ?? 50);
-              const inc = Number(cfg.gpaIncrement ?? 0.01);
-              const pts = Number(cfg.pointsPerIncrement ?? 1);
-
-              if (gpaVal < minGpa) {
-                computedAutoScore = 0;
-              } else {
-                const effectiveGpa = Math.min(gpaVal, maxGpa);
-                const stepCount = Math.floor((effectiveGpa - minGpa + 0.00001) / inc);
-                computedAutoScore = Math.min(
-                  crit.maxScore,
-                  Number((base + stepCount * pts).toFixed(2)),
-                );
-              }
-            } else {
-              computedAutoScore = Math.min(
-                crit.maxScore,
-                Number(((gpaVal / 4.0) * crit.maxScore).toFixed(2)),
-              );
-            }
-          } else {
-            computedAutoScore = isApproved ? crit.maxScore : 0;
-          }
-        }
-        // Credit Regulation
-        else if (
-          crit.creditConfig ||
-          crit.code === 'CREDIT_REGULATION' ||
-          crit.criterionTypeCode === 'CREDIT_REGULATION'
-        ) {
-          const rawCredits =
-            snap.ACCUMULATED_CREDITS ??
-            snap.attributes?.ACCUMULATED_CREDITS ??
-            snap.attributes?.credits ??
-            snap.numericValue;
-          const creditsVal = Number(rawCredits);
-          const cfg = crit.creditConfig;
-
-          if (cfg) {
-            const minPassed = Number(cfg.minimumPassedCredits ?? 38);
-            const baseBonus = Number(cfg.baseBonusScore ?? 10);
-            const threshold = cfg.bonusCreditThreshold ? Number(cfg.bonusCreditThreshold) : null;
-            const addBonus = cfg.additionalBonusScore ? Number(cfg.additionalBonusScore) : 0;
-
-            if (!isNaN(creditsVal) && creditsVal >= minPassed) {
-              let score = baseBonus;
-              if (threshold && creditsVal >= threshold) {
-                score += addBonus;
-              }
-              computedAutoScore = Math.min(crit.maxScore, score);
-            } else if (isApproved || snap.ACCUMULATED_CREDITS || snap.SCORE_AVG_4) {
-              computedAutoScore = crit.maxScore;
-            } else {
-              computedAutoScore = 0;
-            }
-          } else {
-            computedAutoScore = crit.maxScore;
-          }
-        }
-        // Language Certificate
-        else if (
-          crit.code === 'FOREIGN_LANGUAGE_CERTIFICATE' ||
-          crit.code === 'LANGUAGE_CERTIFICATE' ||
-          crit.criterionTypeCode === 'LANGUAGE_CERTIFICATE'
-        ) {
-          const rawLvl = String(snap.level || snap.grade || '').toUpperCase();
-          const rawNum = Number(snap.numericValue);
-          const rawTitle = String(snap.title || '').toUpperCase();
-
-          const isHighLevel =
-            rawLvl.includes('B2') ||
-            rawLvl.includes('C1') ||
-            rawLvl.includes('C2') ||
-            rawLvl.includes('BẬC 4') ||
-            rawLvl.includes('BẬC 5') ||
-            rawLvl.includes('BẬC 6') ||
-            (!isNaN(rawNum) && rawNum >= 5.5 && (rawTitle.includes('IELTS') || rawNum <= 9.0));
-
-          const isStandardB1 =
-            rawLvl.includes('B1') ||
-            rawLvl.includes('BẬC 3') ||
-            rawLvl.includes('BẬC 0') ||
-            (!isNaN(rawNum) && rawNum >= 4.0 && rawNum <= 5.0 && rawTitle.includes('IELTS')) ||
-            (!isNaN(rawNum) &&
-              rawNum >= 450 &&
-              (rawTitle.includes('TOEIC') || rawTitle.includes('VSTEP')));
-
-          if (isHighLevel) {
-            computedAutoScore = crit.maxScore;
-          } else if (isStandardB1 || isApproved || snap.title) {
-            const baseRule = crit.rules?.find(
-              (r: any) =>
-                r.metricCode === 'LANGUAGE_CERTIFICATE_LEVEL' ||
-                r.metricCode === 'LANGUAGE_CERTIFICATE_SCORE',
-            );
-            computedAutoScore = baseRule ? Number(baseRule.convertedScore) : 10;
-          } else {
-            computedAutoScore = 0;
-          }
-        }
-        // Professional Training
-        else if (crit.professionalTrainingConfig || crit.code === 'PROFESSIONAL_TRAINING') {
-          computedAutoScore = crit.professionalTrainingConfig?.baseBonusScore ?? crit.maxScore;
-        }
-        // General Criteria with rules
-        else if (crit.rules && crit.rules.length > 0) {
-          const rawNum = Number(snap.numericValue);
-          const rawText = String(snap.textValue || snap.level || snap.title || '').toUpperCase();
-          let matchedScore: number | null = null;
-          for (const r of crit.rules) {
-            const ruleScore = Number(r.convertedScore);
-            if (r.categoryValue && rawText.includes(r.categoryValue.toUpperCase())) {
-              matchedScore = Math.max(matchedScore ?? 0, ruleScore);
-            }
-            if (!isNaN(rawNum) && r.minValue !== null && r.maxValue !== null) {
-              const passesMin =
-                r.minInclusive !== false ? rawNum >= r.minValue : rawNum > r.minValue;
-              const passesMax =
-                r.maxInclusive !== false ? rawNum <= r.maxValue : rawNum < r.maxValue;
-              if (passesMin && passesMax) {
-                matchedScore = Math.max(matchedScore ?? 0, ruleScore);
-              }
-            }
-          }
-          computedAutoScore =
-            matchedScore !== null ? Math.min(crit.maxScore, matchedScore) : crit.maxScore;
-        }
-        // Fallback
-        else {
-          const numVal = Number(snap.numericValue);
-          if (!isNaN(numVal) && numVal > 0 && numVal <= crit.maxScore) {
-            computedAutoScore = numVal;
-          } else {
-            computedAutoScore = crit.maxScore;
-          }
-        }
-      }
-
+      const manualScoreVal = manualScores[crit.code];
       const activeScore = isAuto
-        ? Math.round(computedAutoScore * 100) / 100
-        : Math.round((manualScores[crit.code] ?? 0) * 100) / 100;
+        ? autoScore
+        : typeof manualScoreVal === 'number'
+          ? manualScoreVal
+          : autoScore;
 
-      totalScoreSum += activeScore;
+      totalScoreSum += Number(activeScore || 0);
 
       return {
-        activeScore,
-        autoScore: Math.round(computedAutoScore * 100) / 100,
+        activeScore: Math.round(activeScore * 100) / 100,
+        autoScore: Math.round(autoScore * 100) / 100,
         criterion: crit,
         isAuto,
+        isDisqualified,
         matchedAch,
+        details: computedRow?.details ?? {
+          explanation: computedRow?.evaluationExplanation,
+        },
       };
     });
 
     const finalTotal = Math.round(totalScoreSum * 100) / 100;
     return { items, totalScore: finalTotal };
-  }, [detail, autoScoring, manualScores]);
+  }, [detail, autoScoring, manualScores, localReviewStatuses]);
 
   // Mandatory criteria review tracking
   const mandatoryCriteria = useMemo(() => {
@@ -682,6 +536,9 @@ export function AdmissionCycleDetailView() {
       });
       notification.success('Đã cập nhật trạng thái thẩm định minh chứng.');
     },
+    onError: (err) => {
+      notification.error(admissionCycleErrorMessage(err));
+    },
   });
 
   const updateAppStatusMutation = useMutation({
@@ -738,13 +595,16 @@ export function AdmissionCycleDetailView() {
       return;
     }
 
-    const scoreBreakdown = scoringDetails.items.map((item: any) => ({
-      criterionCode: item.criterion.code,
-      criterionName: item.criterion.name,
-      score: item.activeScore,
-      maxScore: item.criterion.maxScore,
-      isAutoScored: item.isAuto,
-    }));
+    const scoreBreakdown = scoringDetails.items
+      .filter((item: any) => !item.isAuto)
+      .map((item: any) => ({
+        criterionCode: item.criterion.code,
+        criterionName: item.criterion.name,
+        score: item.activeScore,
+        maxScore: item.criterion.maxScore,
+        isAutoScored: false,
+        details: item.details,
+      }));
 
     updateAppStatusMutation.mutate({
       appId: detail.id,
@@ -1509,7 +1369,7 @@ export function AdmissionCycleDetailView() {
                                     onClick={() => setSelectedAppId(app.id)}
                                     className="h-7.5 bg-[#002b6b] px-2.5 text-[11px] font-semibold text-white shadow-xs hover:bg-[#1a428a]"
                                   >
-                                    <Eye className="mr-1 size-3" /> Thẩm định & Điểm
+                                    <Eye className="mr-1 size-3" /> Thẩm định
                                   </Button>
                                 </div>
                               </td>
@@ -1819,6 +1679,42 @@ export function AdmissionCycleDetailView() {
                                 </div>
                               ) : (
                                 <div className="space-y-4">
+                                  {/* Itemized Calculation Details for Custom Criteria */}
+                                  {Boolean(
+                                    (item?.details && item.details.length > 0) ||
+                                    detail.scoreBreakdown?.find(
+                                      (b: any) => b.criterionCode === crit.code,
+                                    )?.details?.length > 0,
+                                  ) && (
+                                    <div className="space-y-2 rounded-xl border border-blue-100 bg-blue-50/50 p-3.5">
+                                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#002b6b]">
+                                        <Sparkles className="size-3.5" />
+                                        <span>Chi tiết điểm thành phần:</span>
+                                      </div>
+                                      <div className="grid gap-2 sm:grid-cols-2">
+                                        {(
+                                          item?.details ||
+                                          detail.scoreBreakdown?.find(
+                                            (b: any) => b.criterionCode === crit.code,
+                                          )?.details
+                                        )?.map((d: any, idx: number) => (
+                                          <div
+                                            key={idx}
+                                            className="flex items-center justify-between rounded-lg border border-blue-100 bg-white px-3 py-2 text-xs"
+                                          >
+                                            <span className="font-medium text-slate-700">
+                                              {d.label || d.metricCode}:{' '}
+                                              <strong>{String(d.recognizedValue)}</strong>
+                                            </span>
+                                            <span className="font-mono font-bold text-[#002b6b]">
+                                              +{d.awardedPoints}đ
+                                            </span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+
                                   {/* Snapshot Attributes */}
                                   <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
                                     <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">

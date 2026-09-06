@@ -1,11 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 
+import type { AchievementAttributeField } from '../achievements/achievement.types';
 import { CriterionDto } from './dto/criterion.dto';
-import { ScoringRuleDto } from './dto/scoring-rule.dto';
+import type { MatrixAxisDto, ScoringGroupDto, TierRuleDto } from './dto/scoring-group.dto';
 
 export interface RuleValidationIssue {
   ruleIndexes: number[];
-  type: 'DUPLICATE' | 'GAP' | 'INVALID' | 'OVERLAP';
+  type: 'DUPLICATE' | 'INVALID' | 'OVERLAP';
   message: string;
 }
 
@@ -13,114 +14,179 @@ export interface RuleValidationIssue {
 export class ScoringValidatorService {
   validateCriterion(criterion: CriterionDto): void {
     const issues = this.findIssues(criterion);
-    if (issues.length > 0) {
-      throw new BadRequestException({
-        message: 'Bộ quy tắc chưa hợp lệ.',
-        issues,
-      });
+    if (issues.length) {
+      throw new BadRequestException({ message: 'Bộ quy tắc chưa hợp lệ.', issues });
     }
   }
 
   findIssues(criterion: CriterionDto): RuleValidationIssue[] {
     const issues: RuleValidationIssue[] = [];
     if (criterion.fallbackScore > criterion.maxScore) {
-      issues.push({
-        ruleIndexes: [],
-        type: 'INVALID',
-        message: 'Điểm mặc định không được vượt quá điểm tối đa.',
-      });
+      this.invalid(issues, [], 'Điểm mặc định không được vượt quá điểm tối đa.');
     }
+    if (!criterion.inputDefinition || !criterion.scoring) {
+      return issues;
+    }
+    const fields = new Map(
+      criterion.inputDefinition.fields.map((field) => [field.key.trim().toUpperCase(), field]),
+    );
+    const groupIds = new Set<string>();
+    criterion.scoring.groups.forEach((group, index) => {
+      if (groupIds.has(group.id)) {
+        this.invalid(issues, [index], 'Mã nhóm chấm điểm bị trùng.');
+      }
+      groupIds.add(group.id);
+      const field = fields.get(group.fieldKey.toUpperCase());
+      if (!field) {
+        return this.invalid(issues, [index], 'Trường chấm điểm không tồn tại trong form.');
+      }
+      if (!['number', 'select'].includes(field.type)) {
+        return this.invalid(issues, [index], 'Chỉ trường số hoặc lựa chọn mới được chấm điểm.');
+      }
+      if (group.method === 'TIERS') {
+        this.validateTiers(issues, index, group, field as AchievementAttributeField);
+      }
+      if (group.method === 'LINEAR') {
+        this.validateLinear(issues, index, group, field as AchievementAttributeField);
+      }
+      if (group.method === 'MATRIX') {
+        this.validateMatrix(issues, index, group, field as AchievementAttributeField, fields);
+      }
+    });
+    return issues;
+  }
 
-    criterion.rules.forEach((rule, index) => {
-      if (rule.convertedScore > criterion.maxScore) {
-        issues.push({
-          ruleIndexes: [index],
-          type: 'INVALID',
-          message: `Điểm quy đổi ở dòng ${index + 1} vượt quá điểm tối đa.`,
-        });
+  private validateTiers(
+    issues: RuleValidationIssue[],
+    index: number,
+    group: ScoringGroupDto,
+    field: AchievementAttributeField,
+  ): void {
+    if (!group.tiers?.length) {
+      return this.invalid(issues, [index], 'Nhóm bậc thang cần ít nhất một dòng.');
+    }
+    if (field.type === 'number') {
+      if (group.tiers.some((tier) => tier.optionValue !== undefined || !this.validRange(tier))) {
+        this.invalid(issues, [index], 'Bậc thang số cần khoảng hợp lệ.');
+      }
+      this.findRangeOverlaps(issues, index, group.tiers);
+      return;
+    }
+    const seen = new Set<string>();
+    for (const tier of group.tiers) {
+      const option = tier.optionValue?.trim();
+      if (
+        !option ||
+        !field.options?.some(
+          (value) => value.trim().toLocaleUpperCase('vi') === option.toLocaleUpperCase('vi'),
+        )
+      ) {
+        this.invalid(issues, [index], 'Giá trị lựa chọn không thuộc trường form.');
+      } else if (seen.has(option.toLocaleUpperCase('vi'))) {
+        this.invalid(issues, [index], 'Giá trị lựa chọn bị trùng.');
+      } else {
+        seen.add(option.toLocaleUpperCase('vi'));
+      }
+    }
+  }
+
+  private validateLinear(
+    issues: RuleValidationIssue[],
+    index: number,
+    group: ScoringGroupDto,
+    field: AchievementAttributeField,
+  ): void {
+    const rule = group.linear;
+    if (
+      field.type !== 'number' ||
+      !rule ||
+      rule.unitSize <= 0 ||
+      (rule.cap !== undefined && rule.cap < rule.baseScore)
+    ) {
+      this.invalid(
+        issues,
+        [index],
+        'Tuyến tính cần trường số, bước dương và trần không nhỏ hơn điểm mốc.',
+      );
+    }
+  }
+
+  private validateMatrix(
+    issues: RuleValidationIssue[],
+    index: number,
+    group: ScoringGroupDto,
+    field: AchievementAttributeField,
+    fields: Map<string, AchievementAttributeField>,
+  ): void {
+    const second = group.secondaryFieldKey
+      ? fields.get(group.secondaryFieldKey.toUpperCase())
+      : undefined;
+    if (
+      !second ||
+      second.key === field.key ||
+      !['number', 'select'].includes(second.type) ||
+      !group.matrix?.length
+    ) {
+      return this.invalid(
+        issues,
+        [index],
+        'Ma trận cần hai trường số/lựa chọn khác nhau và ít nhất một ô.',
+      );
+    }
+    const cells = new Set<string>();
+    for (const cell of group.matrix) {
+      if (!this.validAxis(cell.row, field) || !this.validAxis(cell.column, second)) {
+        this.invalid(issues, [index], 'Trục ma trận không khớp trường form.');
+      }
+      const key = JSON.stringify([cell.row, cell.column]);
+      if (cells.has(key)) {
+        this.invalid(issues, [index], 'Ô ma trận bị trùng.');
+      }
+      cells.add(key);
+    }
+  }
+
+  private validAxis(axis: MatrixAxisDto, field: AchievementAttributeField): boolean {
+    return field.type === 'select'
+      ? Boolean(
+          axis.optionValue &&
+          field.options?.some(
+            (option) =>
+              option.trim().toLocaleUpperCase('vi') ===
+              axis.optionValue?.trim().toLocaleUpperCase('vi'),
+          ),
+        )
+      : axis.optionValue === undefined && this.validRange(axis);
+  }
+
+  private validRange(rule: Pick<TierRuleDto, 'min' | 'max'>): boolean {
+    return rule.min === undefined || rule.max === undefined || rule.min < rule.max;
+  }
+
+  private findRangeOverlaps(
+    issues: RuleValidationIssue[],
+    index: number,
+    tiers: TierRuleDto[],
+  ): void {
+    const sorted = [...tiers].sort(
+      (left, right) =>
+        (left.min ?? Number.NEGATIVE_INFINITY) - (right.min ?? Number.NEGATIVE_INFINITY),
+    );
+    for (let i = 0; i < sorted.length - 1; i += 1) {
+      const [left, right] = [sorted[i], sorted[i + 1]];
+      if (left.max === undefined || right.min === undefined) {
+        continue;
       }
       if (
-        rule.ruleType === 'NUMERIC_RANGE' &&
-        (rule.minValue === undefined ||
-          rule.maxValue === undefined ||
-          rule.minInclusive === undefined ||
-          rule.maxInclusive === undefined ||
-          rule.minValue >= rule.maxValue)
+        left.max > right.min ||
+        (left.max === right.min && left.maxInclusive !== false && right.minInclusive !== false)
       ) {
-        issues.push({
-          ruleIndexes: [index],
-          type: 'INVALID',
-          message: `Khoảng số ở dòng ${index + 1} phải có cận dưới nhỏ hơn cận trên.`,
-        });
-      }
-      if (rule.ruleType !== 'NUMERIC_RANGE' && !rule.categoryValue?.trim()) {
-        issues.push({
-          ruleIndexes: [index],
-          type: 'INVALID',
-          message: `Vui lòng nhập giá trị khớp ở dòng ${index + 1}.`,
-        });
-      }
-    });
-
-    const numericGroups = new Map<string, Array<{ index: number; rule: ScoringRuleDto }>>();
-    const categoryKeys = new Map<string, number>();
-    criterion.rules.forEach((rule, index) => {
-      if (rule.ruleType === 'NUMERIC_RANGE') {
-        const key = rule.metricCode.trim().toUpperCase();
-        const group = numericGroups.get(key) ?? [];
-        group.push({ index, rule });
-        numericGroups.set(key, group);
-        return;
-      }
-      const key = [
-        rule.ruleType,
-        rule.metricCode.trim().toUpperCase(),
-        rule.categoryValue?.trim().toLocaleUpperCase('vi') ?? '',
-      ].join(':');
-      const duplicateIndex = categoryKeys.get(key);
-      if (duplicateIndex !== undefined) {
-        issues.push({
-          ruleIndexes: [duplicateIndex, index],
-          type: 'DUPLICATE',
-          message: `Giá trị ở dòng ${duplicateIndex + 1} và ${index + 1} bị trùng.`,
-        });
-      } else {
-        categoryKeys.set(key, index);
-      }
-    });
-
-    for (const group of numericGroups.values()) {
-      const sorted = [...group].sort(
-        (left, right) => (left.rule.minValue ?? 0) - (right.rule.minValue ?? 0),
-      );
-      for (let index = 0; index < sorted.length - 1; index += 1) {
-        const current = sorted[index];
-        const next = sorted[index + 1];
-        if (current.rule.maxValue === undefined || next.rule.minValue === undefined) {
-          continue;
-        }
-        const sameBoundary = current.rule.maxValue === next.rule.minValue;
-        const overlaps =
-          current.rule.maxValue > next.rule.minValue ||
-          (sameBoundary && current.rule.maxInclusive && next.rule.minInclusive);
-        const hasGap =
-          current.rule.maxValue < next.rule.minValue ||
-          (sameBoundary && !current.rule.maxInclusive && !next.rule.minInclusive);
-        if (overlaps) {
-          issues.push({
-            ruleIndexes: [current.index, next.index],
-            type: 'OVERLAP',
-            message: `Khoảng ở dòng ${current.index + 1} và ${next.index + 1} bị chồng lấn.`,
-          });
-        } else if (hasGap) {
-          issues.push({
-            ruleIndexes: [current.index, next.index],
-            type: 'GAP',
-            message: `Có khoảng trống giữa dòng ${current.index + 1} và ${next.index + 1}.`,
-          });
-        }
+        this.invalid(issues, [index], 'Các khoảng trong nhóm bị chồng lấn.');
       }
     }
-    return issues;
+  }
+
+  private invalid(issues: RuleValidationIssue[], ruleIndexes: number[], message: string): void {
+    issues.push({ ruleIndexes, type: 'INVALID', message });
   }
 }

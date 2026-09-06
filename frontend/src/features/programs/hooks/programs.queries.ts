@@ -1,8 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 
 import {
-  getCriteriaProfile,
-  getCriteriaProfiles,
   getMyStudentProfile,
   getProgram,
   getProgramCreationOptions,
@@ -20,24 +18,10 @@ export const programQueryKeys = {
       ? (['programs', programId, 'classes', classId, 'students', params] as const)
       : (['programs', programId, 'classes', classId, 'students'] as const),
   creationOptions: () => ['programs', 'creation-options'] as const,
-  criteriaProfiles: () => ['programs', 'criteria-profiles'] as const,
   detail: (programId: string) => ['programs', 'detail', programId] as const,
   list: () => ['programs', 'list'] as const,
   myProfile: () => ['programs', 'student-profiles', 'me'] as const,
 };
-
-export const criteriaProfileQueryOptions = (profileId: string) =>
-  queryOptions({
-    enabled: false,
-    queryFn: () => getCriteriaProfile(profileId),
-    queryKey: ['programs', 'removed-criteria-profile', profileId] as const,
-  });
-export const criteriaProfilesQueryOptions = (enabled = true) =>
-  queryOptions({
-    enabled,
-    queryFn: getCriteriaProfiles,
-    queryKey: programQueryKeys.criteriaProfiles(),
-  });
 
 export const programsQueryOptions = () =>
   queryOptions({

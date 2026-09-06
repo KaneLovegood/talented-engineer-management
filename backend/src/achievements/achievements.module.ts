@@ -24,7 +24,6 @@ import {
   EvaluationCriterionEntity,
   EvaluationCriterionSchema,
 } from '../scoring/schemas/scoring-criteria.schema';
-import { ScoringRuleEntity, ScoringRuleSchema } from '../scoring/schemas/scoring-rule.schema';
 import { ScoringRuleSetEntity, ScoringRuleSetSchema } from '../scoring/schemas/scoring-set.schema';
 import {
   ScoringRuleSetVersionEntity,
@@ -101,7 +100,6 @@ import { StudentApplicationsController } from './student-applications.controller
       { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
-      { name: ScoringRuleEntity.name, schema: ScoringRuleSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
       { name: FacultyEntity.name, schema: FacultySchema },
       { name: MajorEntity.name, schema: MajorSchema },

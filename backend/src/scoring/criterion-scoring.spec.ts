@@ -1,0 +1,126 @@
+import { scoreAchievement, scoreCriterion, theoreticalMaxScore } from './criterion-scoring';
+
+const criterion = {
+  _id: 'criterion-1',
+  code: 'CREDIT_REGULATION',
+  name: 'Credit regulation',
+  fallbackScore: 0,
+  inputSchema: [
+    { key: 'PASSED', label: 'Passed credits', type: 'number' as const },
+    { key: 'FAILED', label: 'Failed credits', type: 'number' as const },
+  ],
+  maxScore: 2,
+  scoring: {
+    groups: [
+      {
+        id: 'passed',
+        method: 'TIERS' as const,
+        fieldKey: 'PASSED',
+        tiers: [{ min: 60, score: 2 }],
+      },
+      {
+        id: 'failed',
+        method: 'TIERS' as const,
+        fieldKey: 'FAILED',
+        tiers: [
+          { min: 0, max: 1, maxInclusive: false, score: 0 },
+          { min: 1, score: -5 },
+        ],
+        disqualifyIfUnmatched: true,
+      },
+    ],
+  },
+  weight: 2,
+};
+
+describe('criterion scoring', () => {
+  it('clamps a negative tier total before applying weight', () => {
+    expect(
+      scoreAchievement(criterion, {
+        achievementSnapshot: { attributes: { PASSED: 60, FAILED: 5 } },
+      }),
+    ).toMatchObject({ raw: 0 });
+    expect(
+      scoreCriterion(criterion, [
+        {
+          sourceAchievementId: 'achievement-1',
+          achievementSnapshot: { attributes: { PASSED: 60, FAILED: 5 } },
+        },
+      ]),
+    ).toMatchObject({ rawScore: 0, score: 0 });
+  });
+
+  it('disqualifies an unmatched required group', () => {
+    expect(
+      scoreAchievement(criterion, {
+        achievementSnapshot: { attributes: { PASSED: 60, FAILED: -1 } },
+      }),
+    ).toMatchObject({ disqualified: true, raw: 0 });
+  });
+
+  it('derives the capped linear maximum', () => {
+    expect(
+      theoreticalMaxScore({
+        inputSchema: [{ key: 'GPA', label: 'GPA', type: 'number', validation: { max: 4 } }],
+        scoring: {
+          groups: [
+            {
+              id: 'gpa',
+              method: 'LINEAR',
+              fieldKey: 'GPA',
+              linear: { threshold: 3.2, baseScore: 1, unitSize: 0.1, pointsPerUnit: 0.25, cap: 4 },
+            },
+          ],
+        },
+      }),
+    ).toBe(4);
+  });
+
+  it('derives linear maximum and evaluation with bonus score', () => {
+    const linearCriterion = {
+      _id: 'criterion-linear',
+      code: 'GPA_SCORING',
+      name: 'GPA Scoring',
+      fallbackScore: 0,
+      inputSchema: [
+        { key: 'GPA', label: 'GPA', type: 'number' as const, validation: { max: 4.0 } },
+      ],
+      maxScore: 10,
+      scoring: {
+        groups: [
+          {
+            id: 'gpa',
+            method: 'LINEAR' as const,
+            fieldKey: 'GPA',
+            linear: {
+              threshold: 3.2,
+              baseScore: 1,
+              unitSize: 0.1,
+              pointsPerUnit: 0.25,
+              bonusThreshold: 3.6,
+              bonusScore: 2,
+            },
+          },
+        ],
+      },
+      weight: 1,
+    };
+
+    // 3.2 -> baseScore = 1 (no bonus)
+    expect(
+      scoreAchievement(linearCriterion, {
+        achievementSnapshot: { attributes: { GPA: 3.2 } },
+      }),
+    ).toMatchObject({ raw: 1 });
+
+    // 3.6 -> baseScore + 4 * 0.25 + bonus(2) = 1 + 1 + 2 = 4
+    expect(
+      scoreAchievement(linearCriterion, {
+        achievementSnapshot: { attributes: { GPA: 3.6 } },
+      }),
+    ).toMatchObject({ raw: 4 });
+
+    // theoreticalMaxScore for max 4.0 -> baseScore(1) + 8 * 0.25(2) + bonus(2) = 5
+    expect(theoreticalMaxScore(linearCriterion)).toBe(5);
+  });
+});

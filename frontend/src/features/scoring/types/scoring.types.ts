@@ -1,6 +1,124 @@
-export type RuleType = 'NUMERIC_RANGE' | 'CATEGORY_MATCH' | 'EXACT_VALUE';
+import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
+
+export const SCORING_METHODS = ['TIERS', 'LINEAR', 'MATRIX'] as const;
+export type ScoringMethod = (typeof SCORING_METHODS)[number];
+
+export interface TierRule {
+  min?: number;
+  minInclusive?: boolean;
+  max?: number;
+  maxInclusive?: boolean;
+  optionValue?: string;
+  score: number;
+  mode?: 'gte' | 'range' | 'range_inc' | 'lt' | 'lte' | 'gt' | 'all';
+}
+
+export interface LinearRule {
+  threshold: number;
+  baseScore: number;
+  unitSize: number;
+  pointsPerUnit: number;
+  cap?: number;
+  bonusThreshold?: number;
+  bonusScore?: number;
+}
+
+export interface MatrixAxis {
+  optionValue?: string;
+  min?: number;
+  minInclusive?: boolean;
+  max?: number;
+  maxInclusive?: boolean;
+}
+
+export interface MatrixCell {
+  row: MatrixAxis;
+  column: MatrixAxis;
+  score: number;
+}
+
+export interface ScoringGroup {
+  id: string;
+  label?: string;
+  method: ScoringMethod;
+  fieldKey: string;
+  secondaryFieldKey?: string | null;
+  tiers?: TierRule[];
+  linear?: LinearRule | null;
+  matrix?: MatrixCell[];
+  disqualifyIfUnmatched?: boolean;
+}
+
+export interface CriterionScoringConfig {
+  groups: ScoringGroup[];
+}
+
+export interface CriterionScoreBreakdownRow {
+  criterionId: string;
+  criterionCode: string;
+  criterionName: string;
+  rawScore: number;
+  weight: number;
+  score: number;
+  maxScore: number;
+  maxWeightedScore: number;
+  isAutoScored: boolean;
+  fellBack: boolean;
+  disqualified: boolean;
+  sourceAchievementId: string | null;
+  details: Array<Record<string, unknown>>;
+}
+
 export type VersionStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type PublicationScope = 'SECTOR' | 'DEPARTMENT' | 'SCHOOL_WIDE';
+
+export interface CriterionTemplateResponse {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  category: 'ACADEMIC' | 'PERSONAL_ACHIEVEMENT' | 'OTHER';
+  isSystem: boolean;
+  publicationScope: PublicationScope;
+  ownerUserId: string | null;
+  majorCode: string | null;
+  facultyCode: string | null;
+  maxScore: number;
+  weight: number;
+  fallbackScore: number;
+  isMandatory: boolean;
+  inputSchema: AchievementAttributeField[];
+  scoring: CriterionScoringConfig;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCriterionTemplateInput {
+  code?: string;
+  name: string;
+  description?: string;
+  category?: 'ACADEMIC' | 'PERSONAL_ACHIEVEMENT' | 'OTHER';
+  publicationScope?: PublicationScope;
+  maxScore: number;
+  weight?: number;
+  fallbackScore: number;
+  isMandatory?: boolean;
+  inputSchema: AchievementAttributeField[];
+  scoring: CriterionScoringConfig;
+}
+
+export interface UpdateCriterionTemplateInput {
+  name?: string;
+  description?: string;
+  category?: 'ACADEMIC' | 'PERSONAL_ACHIEVEMENT' | 'OTHER';
+  publicationScope?: PublicationScope;
+  maxScore?: number;
+  weight?: number;
+  fallbackScore?: number;
+  isMandatory?: boolean;
+  inputSchema?: AchievementAttributeField[];
+  scoring?: CriterionScoringConfig;
+}
 
 export interface CreateRuleSetInput {
   programId: string;
@@ -26,117 +144,39 @@ export interface UpdateRuleSetInput {
   majorCode?: string;
 }
 
-export interface ScoringRuleInput {
-  ruleType: RuleType;
-  metricCode: string;
-  minValue?: number;
-  minInclusive?: boolean;
-  maxValue?: number;
-  maxInclusive?: boolean;
-  categoryValue?: string;
-  convertedScore: number;
-}
-
-export interface ScoringRule extends Omit<
-  ScoringRuleInput,
-  'categoryValue' | 'maxInclusive' | 'maxValue' | 'minInclusive' | 'minValue'
-> {
-  id: string;
-  minValue: number | null;
-  minInclusive: boolean | null;
-  maxValue: number | null;
-  maxInclusive: boolean | null;
-  categoryValue: string | null;
+export interface CriterionInputDefinition {
+  fields: AchievementAttributeField[];
 }
 
 export interface CriterionInput {
-  categoryCode?: string;
-  criterionTypeCode?: string;
+  code?: string;
+  name: string;
+  description: string;
+  maxScore: number;
+  weight?: number;
+  fallbackScore: number;
+  isMandatory?: boolean;
+  templateCode?: string | null;
+  inputDefinition: CriterionInputDefinition;
+  scoring: CriterionScoringConfig;
+}
+
+export interface EvaluationCriterion {
+  id: string;
+  versionId: string;
   code: string;
   name: string;
   description: string;
   maxScore: number;
   weight: number;
   fallbackScore: number;
-  isMandatory?: boolean;
-  gpaConfig?: GpaIncrementConfig;
-  creditConfig?: CreditRegulationConfig;
-  professionalTrainingConfig?: ProfessionalTrainingConfig;
-  rules: ScoringRuleInput[];
-}
-
-export interface EvaluationCriterion extends Omit<
-  CriterionInput,
-  | 'rules'
-  | 'categoryCode'
-  | 'criterionTypeCode'
-  | 'gpaConfig'
-  | 'creditConfig'
-  | 'professionalTrainingConfig'
-> {
-  id: string;
-  versionId: string;
-  categoryCode: string | null;
-  criterionTypeCode: string | null;
   isMandatory: boolean;
-  gpaConfig: GpaIncrementConfig | null;
-  creditConfig: CreditRegulationConfig | null;
-  professionalTrainingConfig: ProfessionalTrainingConfig | null;
-  rules: ScoringRule[];
+  achievementTypeId?: string | null;
+  inputSchema: AchievementAttributeField[];
+  scoring: CriterionScoringConfig;
+  templateCode?: string | null;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface GpaIncrementConfig {
-  scale?: 4 | 10;
-  minimumGpa: number;
-  maximumGpa: number;
-  gpaIncrement: number;
-  baseScore: number;
-  pointsPerIncrement: number;
-}
-
-export interface CreditRegulationConfig {
-  minimumPassedCredits: number;
-  baseBonusScore: number;
-  bonusCreditThreshold?: number;
-  additionalBonusScore?: number;
-  allowFailedCredits: boolean;
-  allowedFailedCredits?: number;
-  penaltyPerFailedCredit?: number;
-}
-
-export interface ProfessionalTrainingConfig {
-  allowOnline: boolean;
-  allowOffline: boolean;
-  minimumDurationHours: number;
-  baseBonusScore: number;
-  additionalBonusDurationHours?: number;
-  additionalBonusScore?: number;
-}
-
-export interface CriterionMetricDefinition {
-  code: string;
-  label: string;
-  valueHint: string;
-  allowedRuleTypes: RuleType[];
-  defaultRuleType: RuleType;
-}
-
-export interface CriterionTypeDefinition {
-  code: string;
-  categoryCode: string;
-  label: string;
-  description: string;
-  allowedRuleTypes: RuleType[];
-  defaultRuleType: RuleType;
-  metrics: CriterionMetricDefinition[];
-}
-
-export interface CriterionCategoryDefinition {
-  code: string;
-  label: string;
-  criterionTypes: CriterionTypeDefinition[];
 }
 
 export interface RuleSetVersion {
@@ -254,17 +294,16 @@ export interface ReusableCriterionSummary {
   id: string;
   versionId: string;
   code: string;
-  categoryCode: string | null;
-  criterionTypeCode: string | null;
   name: string;
   description: string;
   maxScore: number;
   weight: number;
+  fallbackScore: number;
   isMandatory: boolean;
-  gpaConfig: GpaIncrementConfig | null;
-  creditConfig: CreditRegulationConfig | null;
-  professionalTrainingConfig: ProfessionalTrainingConfig | null;
-  ruleCount: number;
+  achievementTypeId?: string | null;
+  inputSchema?: AchievementAttributeField[];
+  scoring?: CriterionScoringConfig;
+  templateCode?: string | null;
   createdAt: string;
   updatedAt: string;
 }

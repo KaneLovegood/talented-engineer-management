@@ -151,6 +151,7 @@ function buildFormSchema(fields: AchievementAttributeField[]) {
 export function AchievementForm({
   achievement,
   achievementTypes,
+  criterion,
   directSubmission = false,
   initialAttachment = null,
   initialInput,
@@ -160,6 +161,13 @@ export function AchievementForm({
 }: {
   achievement: StudentAchievement | null;
   achievementTypes: AchievementType[];
+  criterion?: {
+    achievementTypeId?: string | null;
+    inputSchema?: AchievementAttributeField[];
+    name?: string;
+    description?: string;
+    isMandatory?: boolean;
+  } | null;
   directSubmission?: boolean;
   initialAttachment?: AchievementAttachment | null;
   initialInput?: AchievementInput | null;
@@ -175,10 +183,10 @@ export function AchievementForm({
   ) => Promise<AchievementAttachment>;
 }) {
   const selectedInitialType =
+    criterion?.achievementTypeId ??
     achievement?.achievementType?.id ??
     initialInput?.achievementTypeId ??
-    achievementTypes[0]?.id ??
-    '';
+    (criterion ? '' : (achievementTypes[0]?.id ?? ''));
 
   const [uploadedAttachment, setUploadedAttachment] = useState<AchievementAttachment | null>(
     initialAttachment,
@@ -206,6 +214,12 @@ export function AchievementForm({
             values?.attributes && typeof values.attributes === 'object' ? values.attributes : {},
         };
 
+        if (criterion?.inputSchema) {
+          const schema = buildFormSchema(criterion.inputSchema);
+          const resolver = zodResolver(schema as never) as Resolver<AchievementFormValues>;
+          return await resolver(safeValues, context, options);
+        }
+
         const type = achievementTypes.find((item) => item.id === safeValues.achievementTypeId);
         let fields = type?.attributesSchema ?? [];
         const version = achievement?.attributesSchemaVersion ?? type?.currentSchemaVersion;
@@ -226,7 +240,12 @@ export function AchievementForm({
         };
       }
     },
-    [achievement?.attributesSchemaVersion, achievementTypes, selectedInitialType],
+    [
+      achievement?.attributesSchemaVersion,
+      achievementTypes,
+      criterion?.inputSchema,
+      selectedInitialType,
+    ],
   );
 
   const {
@@ -315,6 +334,9 @@ export function AchievementForm({
   );
 
   const activeSchema = useMemo(() => {
+    if (criterion?.inputSchema) {
+      return criterion.inputSchema;
+    }
     if (!activeType) {
       return [];
     }
@@ -326,7 +348,7 @@ export function AchievementForm({
       }
     }
     return activeType.attributesSchema ?? [];
-  }, [activeType, achievement]);
+  }, [criterion?.inputSchema, activeType, achievement]);
 
   // Sync initial language attributes if editing
   useEffect(() => {
@@ -636,7 +658,8 @@ export function AchievementForm({
     try {
       await onSave(
         {
-          achievementTypeId: values.achievementTypeId,
+          achievementTypeId:
+            values.achievementTypeId || criterion?.achievementTypeId || selectedInitialType,
           title,
           issuer,
           issuedDate,
@@ -692,15 +715,24 @@ export function AchievementForm({
         {/* Achievement Type selector */}
         <label className="sm:col-span-2">
           <span className={labelClassName}>LOẠI THÀNH TÍCH *</span>
-          <select {...register('achievementTypeId')} className={inputClassName}>
-            {achievementTypes.map((type) => (
-              <option key={type.id} value={type.id}>
-                {type.name}
-              </option>
-            ))}
-          </select>
-          {activeType?.description && (
+          {criterion ? (
+            <div className="flex h-10 w-full items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-700">
+              {activeType?.name || criterion.name || 'Loại theo tiêu chí'}
+            </div>
+          ) : (
+            <select {...register('achievementTypeId')} className={inputClassName}>
+              {achievementTypes.map((type) => (
+                <option key={type.id} value={type.id}>
+                  {type.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {activeType?.description && !criterion && (
             <span className="mt-1 block text-xs text-slate-500">{activeType.description}</span>
+          )}
+          {criterion?.description && (
+            <span className="mt-1 block text-xs text-slate-500">{criterion.description}</span>
           )}
         </label>
 

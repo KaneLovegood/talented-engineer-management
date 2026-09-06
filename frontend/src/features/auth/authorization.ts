@@ -23,34 +23,32 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   {
     path: '/dashboard/users',
     requiredPermission: 'USER_READ',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/roles',
     requiredPermission: 'ROLE_READ',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/permissions',
     requiredPermission: 'ROLE_READ',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/coordinators',
     requiredPermission: 'COORDINATOR_READ',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/programs/new',
     requiredPermission: 'PROGRAM_CREATE',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/reviewer-assignments',
-    requiredPermission: 'PROGRAM_CYCLE_APPROVE',
-  },
-  {
-    path: '/dashboard/achievements/types',
-    requiredPermission: 'ACHIEVEMENT_READ',
-  },
-  {
-    path: '/dashboard/achievements/language-normalization',
-    requiredPermission: 'ACHIEVEMENT_READ',
+    requiredPermission: 'APPLICATION_APPROVE',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/achievements/declare',
@@ -62,23 +60,26 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/cycles',
-    roles: ['STUDENT'],
+    roles: ['STUDENT', ...STAFF_ROLES],
   },
   {
     path: '/dashboard/applications',
-    roles: ['STUDENT'],
+    roles: ['STUDENT', ...STAFF_ROLES],
   },
   {
     path: '/dashboard/scoring',
     requiredPermission: 'CRITERIA_READ',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/admission-cycles',
-    requiredPermission: 'PROGRAM_CYCLE_READ',
+    requiredPermission: 'PROGRAM_READ',
+    roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/programs',
     requiredPermission: 'PROGRAM_READ',
+    roles: STAFF_ROLES,
   },
   {
     exact: true,
@@ -105,29 +106,13 @@ export function canAccessDashboardPath(
 
   const isStudent = roleCodes.includes('STUDENT');
 
-  const isStudentPortalRoute =
-    pathname === '/dashboard/applications' ||
-    pathname.startsWith('/dashboard/applications/') ||
-    pathname === '/dashboard/cycles' ||
-    pathname.startsWith('/dashboard/cycles/') ||
-    pathname === '/dashboard/achievements' ||
-    pathname.startsWith('/dashboard/achievements/declare') ||
-    (pathname.startsWith('/dashboard/achievements') &&
-      !pathname.startsWith('/dashboard/achievements/types') &&
-      !pathname.startsWith('/dashboard/achievements/language-normalization'));
-
-  // Non-students cannot access student portal under any circumstance (even System Admin)
-  if (!isStudent && isStudentPortalRoute) {
-    return false;
-  }
-
-  // Student specific logic: purely independent of RBAC matrix, restricted to student portal
+  // Student specific logic: purely independent of RBAC matrix
   if (isStudent) {
     const studentAllowedPaths = [
       '/dashboard',
       '/dashboard/cycles',
-      '/dashboard/applications',
       '/dashboard/achievements',
+      '/dashboard/achievements/declare',
     ];
     return studentAllowedPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   }
@@ -137,7 +122,7 @@ export function canAccessDashboardPath(
     return false;
   }
 
-  // If a role restriction is explicitly specified (e.g. STUDENT only), enforce it
+  // If a role restriction is specified
   if (permission.roles && permission.roles.length > 0) {
     const hasAllowedRole = roleCodes.some((r) =>
       (permission.roles as readonly string[]).includes(r),
@@ -147,7 +132,7 @@ export function canAccessDashboardPath(
     }
   }
 
-  // System Administrator full bypass for staff pages
+  // System Administrator full bypass
   if (roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
     return true;
   }
@@ -162,7 +147,5 @@ export function canAccessDashboardPath(
     return userPermissions.includes(permission.requiredPermission);
   }
 
-  // When userPermissions is undefined (e.g. Next.js proxy/middleware early check where JWT only contains role),
-  // allow staff into the page so client-side RBAC and backend API guards can evaluate exact permissions.
   return true;
 }

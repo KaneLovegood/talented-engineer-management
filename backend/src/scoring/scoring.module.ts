@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import {
+  AchievementTypeEntity,
+  AchievementTypeSchema,
+} from '../achievements/schemas/achievement-type.schema';
 import { ApplicationEntity, ApplicationSchema } from '../achievements/schemas/application.schema';
 import {
   EvaluationCycleEntity,
@@ -15,6 +19,12 @@ import {
   ProgramVersionEntity,
   ProgramVersionSchema,
 } from '../programs/schemas/program-version.schema';
+import { CriterionTemplateController } from './criterion-template.controller';
+import { CriterionTemplateService } from './criterion-template.service';
+import {
+  CriterionTemplateEntity,
+  CriterionTemplateSchema,
+} from './schemas/criterion-template.schema';
 import {
   EvaluationCriterionEntity,
   EvaluationCriterionSchema,
@@ -35,6 +45,7 @@ import { ScoringValidatorService } from './scoring-validator.service';
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
       { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
+      { name: CriterionTemplateEntity.name, schema: CriterionTemplateSchema },
       { name: ScoringRuleEntity.name, schema: ScoringRuleSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
       { name: ProgramVersionEntity.name, schema: ProgramVersionSchema },
@@ -43,10 +54,11 @@ import { ScoringValidatorService } from './scoring-validator.service';
       { name: MajorEntity.name, schema: MajorSchema },
       { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
       { name: ApplicationEntity.name, schema: ApplicationSchema },
+      { name: AchievementTypeEntity.name, schema: AchievementTypeSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
     ]),
   ],
-  controllers: [ScoringController],
-  providers: [ScoringService, ScoringValidatorService],
+  controllers: [ScoringController, CriterionTemplateController],
+  providers: [ScoringService, ScoringValidatorService, CriterionTemplateService],
 })
 export class ScoringModule {}
