@@ -4,19 +4,17 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
 import { AchievementsService } from './achievements.service';
 import { UpdateApplicationDecisionDto } from './dto/update-application-decision.dto';
 
 @ApiTags('Reviewer Applications')
 @ApiBearerAuth('bearer-auth')
 @Controller('reviewer/applications')
-@Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
 export class ReviewerApplicationsController {
   constructor(private readonly achievementsService: AchievementsService) {}
 
   @Get()
-  @RequirePermission('APPLICATION_READ')
+  @RequirePermission('PROGRAM_CYCLE_READ')
   list(
     @CurrentUser() user: AuthUser,
     @Query('cycleId') cycleId?: string,
@@ -31,14 +29,13 @@ export class ReviewerApplicationsController {
   }
 
   @Get(':id')
-  @RequirePermission('APPLICATION_READ')
+  @RequirePermission('PROGRAM_CYCLE_READ')
   getById(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<any> {
     return this.achievementsService.getApplicationDetails(user, id);
   }
 
   @Put(':id/achievements/:achievementId/review')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
-  @RequirePermission('APPLICATION_APPROVE')
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
   reviewAchievement(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
@@ -50,8 +47,7 @@ export class ReviewerApplicationsController {
   }
 
   @Put(':id/status')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
-  @RequirePermission('APPLICATION_APPROVE')
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
   updateStatus(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,

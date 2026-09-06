@@ -71,8 +71,27 @@ export class UsersService {
     private readonly usersRepository: UsersRepository,
   ) {}
 
+  private async hasAllScope(user: AuthUser, permissionCode: string): Promise<boolean> {
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      return true;
+    }
+    if (!this.rolePermissionModel?.findOne) {
+      return false;
+    }
+    const query = this.rolePermissionModel.findOne({
+      roleCode: { $in: user.roleCodes },
+      permissionCode,
+    });
+    const rolePerm = query?.lean ? await query.lean().exec() : await query;
+    if (!rolePerm) {
+      return false;
+    }
+    const scopes = resolveEffectiveScopes(rolePerm);
+    return scopes.includes('ALL');
+  }
+
   async listUsers(user: AuthUser, query: ListUsersQueryDto) {
-    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const isAllScope = await this.hasAllScope(user, 'USER_READ');
 
     const filter: Record<string, unknown> = {};
     if (query.role) {
@@ -90,7 +109,7 @@ export class UsersService {
 
     const andConditions: Array<Record<string, unknown>> = [];
 
-    if (!isSystemAdmin) {
+    if (!isAllScope) {
       // Resolve effective scopes for USER_READ from DB (supports multi-scope)
       const userReadPerm = await this.rolePermissionModel
         .findOne({ roleCode: { $in: user.roleCodes }, permissionCode: 'USER_READ' })
@@ -337,15 +356,10 @@ export class UsersService {
   }
 
   async listCoordinatorsForMajorHead(user: AuthUser): Promise<CoordinatorDelegationResponse[]> {
-    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
-
-    if (!isSystemAdmin && !isMajorHead) {
-      throw new ForbiddenException('Bạn không có quyền truy cập danh sách người phụ trách.');
-    }
+    const isAllScope = await this.hasAllScope(user, 'COORDINATOR_READ');
 
     const filter: Record<string, unknown> = { role: 'KSTN_PROGRAM_COORDINATOR' };
-    if (!isSystemAdmin) {
+    if (!isAllScope) {
       const orConditions: Array<Record<string, unknown>> = [];
       if (user.majorCodes.length) {
         orConditions.push({ majorCodes: { $in: user.majorCodes } });
@@ -425,19 +439,14 @@ export class UsersService {
     coordinatorId: string,
     dto: AssignCoordinatorDelegationDto,
   ): Promise<CoordinatorDelegationResponse> {
-    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
-
-    if (!isSystemAdmin && !isMajorHead) {
-      throw new ForbiddenException('Bạn không có quyền phân quyền cho người phụ trách.');
-    }
+    const isAllScope = await this.hasAllScope(user, 'COORDINATOR_UPDATE');
 
     const coordinator = await this.usersRepository.findById(coordinatorId);
     if (!coordinator || coordinator.role !== 'KSTN_PROGRAM_COORDINATOR') {
       throw new NotFoundException('Không tìm thấy tài khoản người phụ trách.');
     }
 
-    if (!isSystemAdmin) {
+    if (!isAllScope) {
       const inMajor = coordinator.majorCodes?.some((code) => user.majorCodes.includes(code));
       const inFaculty = coordinator.facultyCodes?.some((code) => user.facultyCodes.includes(code));
       if (!inMajor && !inFaculty) {
@@ -450,24 +459,28 @@ export class UsersService {
     let nextProgramIds = coordinator.programIds ?? [];
     if (dto.programIds !== undefined) {
       const normalizedProgramIds = dto.programIds.map((id) => id.trim());
-      if (!isSystemAdmin) {
-        // Validate programs belong to Major Head's major
-        const programsInMajor = await this.programModel
-          .find({ majorCode: { $in: user.majorCodes } })
+      if (!isAllScope) {
+        const programsInScope = await this.programModel
+          .find({
+            $or: [
+              ...(user.facultyCodes.length ? [{ facultyCode: { $in: user.facultyCodes } }] : []),
+              ...(user.majorCodes.length ? [{ majorCode: { $in: user.majorCodes } }] : []),
+            ],
+          })
           .select({ _id: 1 })
           .lean()
           .exec();
-        const allowedMajorProgramIds = new Set(programsInMajor.map((p) => p._id.toString()));
+        const allowedProgramIds = new Set(programsInScope.map((p) => p._id.toString()));
 
         for (const id of normalizedProgramIds) {
-          if (!allowedMajorProgramIds.has(id)) {
-            throw new BadRequestException(`Chương trình ${id} không thuộc ngành do bạn quản lý.`);
+          if (!allowedProgramIds.has(id)) {
+            throw new BadRequestException(`Chương trình ${id} không thuộc phạm vi do bạn quản lý.`);
           }
         }
 
-        // Retain programs outside this major that coordinator already had
+        // Retain programs outside this scope that coordinator already had
         const outsidePrograms = (coordinator.programIds ?? []).filter(
-          (id) => !allowedMajorProgramIds.has(id),
+          (id) => !allowedProgramIds.has(id),
         );
         nextProgramIds = [...new Set([...outsidePrograms, ...normalizedProgramIds])];
       } else {
@@ -489,30 +502,41 @@ export class UsersService {
 
         if (dto.scoringRuleSetIds !== undefined) {
           const targetRuleSetIds = dto.scoringRuleSetIds;
-          if (!isSystemAdmin) {
-            // Validate all target rule sets belong to Major Head
-            const ruleSetsInMajor = await this.ruleSetModel
+          if (!isAllScope) {
+            const ruleSetsInScope = await this.ruleSetModel
               .find({
                 _id: { $in: targetRuleSetIds },
                 deletedAt: null,
-                $or: [{ ownerMajorHeadId: user.id }, { majorCode: { $in: user.majorCodes } }],
+                $or: [
+                  ...(user.facultyCodes.length
+                    ? [{ facultyCode: { $in: user.facultyCodes } }]
+                    : []),
+                  ...(user.majorCodes.length ? [{ majorCode: { $in: user.majorCodes } }] : []),
+                  { ownerMajorHeadId: user.id },
+                ],
               })
               .select({ _id: 1 })
               .session(session)
               .lean()
               .exec();
-            if (ruleSetsInMajor.length !== targetRuleSetIds.length) {
+            if (ruleSetsInScope.length !== targetRuleSetIds.length) {
               throw new BadRequestException(
                 'Một hoặc nhiều bộ tiêu chí không thuộc thẩm quyền của bạn.',
               );
             }
 
-            // Remove coordinator from previous rule sets in this major that are no longer assigned
+            // Remove coordinator from previous rule sets in this scope that are no longer assigned
             await this.ruleSetModel.updateMany(
               {
                 _id: { $nin: targetRuleSetIds },
                 allowedCoordinatorIds: coordinatorId,
-                $or: [{ ownerMajorHeadId: user.id }, { majorCode: { $in: user.majorCodes } }],
+                $or: [
+                  ...(user.facultyCodes.length
+                    ? [{ facultyCode: { $in: user.facultyCodes } }]
+                    : []),
+                  ...(user.majorCodes.length ? [{ majorCode: { $in: user.majorCodes } }] : []),
+                  { ownerMajorHeadId: user.id },
+                ],
               },
               { $pull: { allowedCoordinatorIds: coordinatorId } },
               { session },
@@ -556,13 +580,11 @@ export class UsersService {
     user: AuthUser,
     dto: AddCoordinatorDto,
   ): Promise<CoordinatorDelegationResponse> {
-    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
-
-    if (!isSystemAdmin && !isMajorHead) {
-      throw new ForbiddenException('Bạn không có quyền thêm hoặc phân công người phụ trách.');
-    }
-    await this.assertProgramIdsExist(dto.programIds, isSystemAdmin ? undefined : user.majorCodes);
+    const isAllScope = await this.hasAllScope(user, 'COORDINATOR_CREATE');
+    await this.assertProgramIdsExist(
+      dto.programIds,
+      isAllScope ? undefined : user.majorCodes.length ? user.majorCodes : undefined,
+    );
 
     let coordinatorId: string;
 
@@ -602,8 +624,8 @@ export class UsersService {
         name: dto.name.trim(),
         passwordHash,
         role: 'KSTN_PROGRAM_COORDINATOR',
-        facultyCodes: dto.facultyCodes ?? (isSystemAdmin ? [] : user.facultyCodes),
-        majorCodes: dto.majorCodes ?? (isSystemAdmin ? [] : user.majorCodes),
+        facultyCodes: dto.facultyCodes ?? (isAllScope ? [] : user.facultyCodes),
+        majorCodes: dto.majorCodes ?? (isAllScope ? [] : user.majorCodes),
         programIds: [],
         status: 'ACTIVE',
       });
@@ -620,15 +642,14 @@ export class UsersService {
     user: AuthUser,
     coordinatorId: string,
   ): Promise<{ message: string }> {
-    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
+    const isAllScope = await this.hasAllScope(user, 'COORDINATOR_DELETE');
 
     const coordinator = await this.usersRepository.findById(coordinatorId);
     if (!coordinator) {
       throw new NotFoundException('Không tìm thấy tài khoản người phụ trách.');
     }
 
-    if (!isSystemAdmin && isMajorHead) {
+    if (!isAllScope) {
       const inMajor = coordinator.majorCodes?.some((code) => user.majorCodes.includes(code));
       const inFaculty = coordinator.facultyCodes?.some((code) => user.facultyCodes.includes(code));
       if (!inMajor && !inFaculty) {
@@ -672,20 +693,41 @@ export class UsersService {
   }
 
   async getCreationOptions(user: AuthUser) {
-    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    const isMajorHead = user.roleCodes.includes('MAJOR_HEAD');
+    const canManage =
+      user.permissions?.some((p) =>
+        ['COORDINATOR_READ', 'COORDINATOR_CREATE', 'USER_READ', 'USER_CREATE'].includes(p),
+      ) ?? false;
 
-    if (!isSystemAdmin && !isMajorHead) {
+    if (!canManage && !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
       throw new ForbiddenException('Bạn không có quyền truy cập tùy chọn này.');
     }
 
+    const isAllScope =
+      (await this.hasAllScope(user, 'COORDINATOR_READ')) ||
+      (await this.hasAllScope(user, 'COORDINATOR_CREATE')) ||
+      (await this.hasAllScope(user, 'USER_READ'));
+
     const [faculties, majors, programs, ruleSets, availableUsers] = await Promise.all([
-      this.facultyModel.find({ isActive: true }).sort({ name: 1 }).lean().exec(),
+      this.facultyModel
+        .find({
+          isActive: true,
+          ...(!isAllScope && user.facultyCodes.length ? { code: { $in: user.facultyCodes } } : {}),
+        })
+        .sort({ name: 1 })
+        .lean()
+        .exec(),
       this.majorModel
         .find({
           isActive: true,
-          ...(!isSystemAdmin && user.facultyCodes.length
-            ? { facultyCode: { $in: user.facultyCodes } }
+          ...(!isAllScope
+            ? {
+                $or: [
+                  ...(user.facultyCodes.length
+                    ? [{ facultyCode: { $in: user.facultyCodes } }]
+                    : []),
+                  ...(user.majorCodes.length ? [{ code: { $in: user.majorCodes } }] : []),
+                ],
+              }
             : {}),
         })
         .sort({ name: 1 })
@@ -694,8 +736,15 @@ export class UsersService {
       this.programModel
         .find({
           status: { $ne: 'INACTIVE' },
-          ...(!isSystemAdmin && user.majorCodes.length
-            ? { majorCode: { $in: user.majorCodes } }
+          ...(!isAllScope
+            ? {
+                $or: [
+                  ...(user.facultyCodes.length
+                    ? [{ facultyCode: { $in: user.facultyCodes } }]
+                    : []),
+                  ...(user.majorCodes.length ? [{ majorCode: { $in: user.majorCodes } }] : []),
+                ],
+              }
             : {}),
         })
         .sort({ code: 1 })
@@ -705,9 +754,15 @@ export class UsersService {
         .find({
           deletedAt: null,
           isActive: true,
-          ...(!isSystemAdmin
+          ...(!isAllScope
             ? {
-                $or: [{ ownerMajorHeadId: user.id }, { majorCode: { $in: user.majorCodes } }],
+                $or: [
+                  ...(user.facultyCodes.length
+                    ? [{ facultyCode: { $in: user.facultyCodes } }]
+                    : []),
+                  ...(user.majorCodes.length ? [{ majorCode: { $in: user.majorCodes } }] : []),
+                  { ownerMajorHeadId: user.id },
+                ],
               }
             : {}),
         })
@@ -726,8 +781,15 @@ export class UsersService {
               'ACADEMIC_AFFAIRS_REPRESENTATIVE',
             ],
           },
-          ...(!isSystemAdmin && user.majorCodes.length
-            ? { majorCodes: { $in: user.majorCodes } }
+          ...(!isAllScope
+            ? {
+                $or: [
+                  ...(user.facultyCodes.length
+                    ? [{ facultyCodes: { $in: user.facultyCodes } }]
+                    : []),
+                  ...(user.majorCodes.length ? [{ majorCodes: { $in: user.majorCodes } }] : []),
+                ],
+              }
             : {}),
         })
         .select({
@@ -736,6 +798,7 @@ export class UsersService {
           institutionalCode: 1,
           institutionalEmail: 1,
           majorCodes: 1,
+          facultyCodes: 1,
           role: 1,
         })
         .sort({ name: 1 })

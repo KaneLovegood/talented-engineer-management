@@ -95,15 +95,17 @@ function createService(options?: {
   const applicationModel = {
     countDocuments: jest.fn().mockReturnValue(query(1)),
     deleteMany: jest.fn().mockResolvedValue({}),
-    find: jest.fn().mockImplementation((filter) =>
-      query(
-        filter.status?.$ne === undefined
-          ? (options?.applications ?? [])
-          : (options?.applications ?? []).filter(
-              (application) => application.status !== filter.status.$ne,
-            ),
+    find: jest
+      .fn()
+      .mockImplementation((filter) =>
+        query(
+          filter.status?.$ne === undefined
+            ? (options?.applications ?? [])
+            : (options?.applications ?? []).filter(
+                (application) => application.status !== filter.status.$ne,
+              ),
+        ),
       ),
-    ),
     updateMany: jest.fn().mockResolvedValue({}),
   };
   const applicationAchievementModel = { deleteMany: jest.fn().mockResolvedValue({}) };

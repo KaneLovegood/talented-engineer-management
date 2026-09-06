@@ -6,6 +6,7 @@ describe('AuthorizationEngineService', () => {
   let mockDelegationModel: any;
   let mockRoleAssignmentModel: any;
   let mockRolePermissionModel: any;
+  let mockRoleModel: any;
   let mockProgramModel: any;
   let mockMajorModel: any;
 
@@ -69,11 +70,24 @@ describe('AuthorizationEngineService', () => {
         }),
       }),
     };
+    mockRoleModel = {
+      find: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([]),
+          }),
+        }),
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([]),
+        }),
+      }),
+    };
 
     service = new AuthorizationEngineService(
       mockDelegationModel,
       mockRoleAssignmentModel,
       mockRolePermissionModel,
+      mockRoleModel,
       mockProgramModel,
       mockMajorModel,
     );
@@ -199,14 +213,14 @@ describe('AuthorizationEngineService', () => {
       createdAt: null,
     };
 
-    // Delegation has APPLICATION_REVIEW
+    // Delegation has PROGRAM_CYCLE_APPROVE
     mockDelegationModel.findOne.mockReturnValue({
       lean: jest.fn().mockReturnValue({
         exec: jest.fn().mockResolvedValue({
           userId: 'coord-1',
           resourceType: 'PROGRAM',
           resourceId: 'FIT_SE_K18',
-          permissions: ['APPLICATION_REVIEW', 'APPLICATION_SCORE'],
+          permissions: ['PROGRAM_CYCLE_APPROVE'],
           status: 'ACTIVE',
         }),
       }),
@@ -214,9 +228,9 @@ describe('AuthorizationEngineService', () => {
 
     const res = await service.evaluate({
       user: coordinator,
-      permissionCode: 'APPLICATION_REVIEW',
-      resource: 'APPLICATION',
-      action: 'REVIEW',
+      permissionCode: 'PROGRAM_CYCLE_APPROVE',
+      resource: 'PROGRAM_CYCLE',
+      action: 'APPROVE',
       context: {
         programCode: 'FIT_SE_K18',
       },
@@ -241,7 +255,7 @@ describe('AuthorizationEngineService', () => {
       user: coordinator,
       permissionCode: 'CRITERIA_PUBLISH',
       resource: 'CRITERIA',
-      action: 'PUBLISH',
+      action: 'APPROVE',
       context: {
         programCode: 'FIT_SE_K18',
       },
@@ -250,7 +264,7 @@ describe('AuthorizationEngineService', () => {
     expect(publishRes.allowed).toBe(false);
   });
 
-  it('should DENY student accessing another students application under OWN policy', async () => {
+  it('should DENY student accessing another students achievement under OWN policy', async () => {
     const student: AuthUser = {
       id: 'student-123',
       name: 'Student A',
@@ -263,11 +277,11 @@ describe('AuthorizationEngineService', () => {
       createdAt: null,
     };
 
-    // Student viewing own application
+    // Student viewing own achievement
     const ownRes = await service.evaluate({
       user: student,
-      permissionCode: 'APPLICATION_READ',
-      resource: 'APPLICATION',
+      permissionCode: 'ACHIEVEMENT_READ',
+      resource: 'ACHIEVEMENT',
       action: 'READ',
       ownershipRequired: true,
       context: {
@@ -276,11 +290,11 @@ describe('AuthorizationEngineService', () => {
     });
     expect(ownRes.allowed).toBe(true);
 
-    // Student attempting to view another student's application
+    // Student attempting to view another student's achievement
     const otherRes = await service.evaluate({
       user: student,
-      permissionCode: 'APPLICATION_READ',
-      resource: 'APPLICATION',
+      permissionCode: 'ACHIEVEMENT_READ',
+      resource: 'ACHIEVEMENT',
       action: 'READ',
       ownershipRequired: true,
       context: {

@@ -1,5 +1,5 @@
 import type { AuthUser } from '../auth/auth.types';
-import { REQUIRED_ROLES_KEY } from '../auth/decorators/roles.decorator';
+import { REQUIRED_PERMISSIONS_KEY } from '../auth/decorators/permissions.decorator';
 import type { AchievementsService } from './achievements.service';
 import { ReviewerApplicationsController } from './reviewer-applications.controller';
 
@@ -74,14 +74,21 @@ describe('ReviewerApplicationsController', () => {
     });
   });
 
-  it('allows System Administrators to read and review applications', () => {
-    const rolesFor = (handler: (...args: unknown[]) => unknown) =>
-      Reflect.getMetadata(REQUIRED_ROLES_KEY, handler) ??
-      Reflect.getMetadata(REQUIRED_ROLES_KEY, ReviewerApplicationsController);
+  it('protects endpoints using permission metadata', () => {
+    const permsFor = (handler: (...args: unknown[]) => unknown) =>
+      Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, handler);
 
-    expect(rolesFor(controller.list)).toContain('SYSTEM_ADMINISTRATOR');
-    expect(rolesFor(controller.getById)).toContain('SYSTEM_ADMINISTRATOR');
-    expect(rolesFor(controller.reviewAchievement)).toContain('SYSTEM_ADMINISTRATOR');
-    expect(rolesFor(controller.updateStatus)).toContain('SYSTEM_ADMINISTRATOR');
+    expect(permsFor(controller.list)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ permission: 'PROGRAM_CYCLE_READ' })]),
+    );
+    expect(permsFor(controller.getById)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ permission: 'PROGRAM_CYCLE_READ' })]),
+    );
+    expect(permsFor(controller.reviewAchievement)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ permission: 'PROGRAM_CYCLE_APPROVE' })]),
+    );
+    expect(permsFor(controller.updateStatus)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ permission: 'PROGRAM_CYCLE_APPROVE' })]),
+    );
   });
 });

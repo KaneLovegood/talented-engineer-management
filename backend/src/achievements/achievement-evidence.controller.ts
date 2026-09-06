@@ -2,14 +2,12 @@ import { Controller, Delete, Get, Param, ParseUUIDPipe, Res, StreamableFile } fr
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 
-import { type AuthUser, ROLE_CODES } from '../auth/auth.types';
+import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
 import { AchievementsService } from './achievements.service';
 
 @ApiTags('Achievement Evidence')
 @ApiBearerAuth('bearer-auth')
-@Roles(...ROLE_CODES)
 @Controller('achievement-evidence')
 export class AchievementEvidenceController {
   constructor(private readonly achievementsService: AchievementsService) {}

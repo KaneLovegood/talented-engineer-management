@@ -8,13 +8,10 @@ export const RBAC_RESOURCES = [
   'PROGRAM',
   'CRITERIA',
   'ACHIEVEMENT',
-  'APPLICATION',
+  'PROGRAM_CYCLE',
   'COORDINATOR',
   'USER',
   'ROLE',
-  'FACULTY',
-  'MAJOR',
-  'REPORT',
 ] as const;
 export type RbacResource = (typeof RBAC_RESOURCES)[number];
 
@@ -25,6 +22,7 @@ export interface RoleItem {
   isSystem: boolean;
   name: string;
   permissionCount: number;
+  scopeType?: RbacScope | 'PROGRAM';
   status: 'ACTIVE' | 'INACTIVE';
   updatedAt: string;
   userCount: number;

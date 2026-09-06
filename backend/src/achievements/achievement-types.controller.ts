@@ -4,7 +4,6 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
 import type { AchievementTypeResponse } from './achievement.types';
 import { AchievementsService } from './achievements.service';
 import { CreateAchievementTypeDto } from './dto/create-achievement-type.dto';
@@ -18,26 +17,12 @@ export class AchievementTypesController {
 
   @Get()
   @RequirePermission('ACHIEVEMENT_READ')
-  @Roles(
-    'STUDENT',
-    'MAJOR_HEAD',
-    'SYSTEM_ADMINISTRATOR',
-    'FACULTY_ADMINISTRATOR',
-    'KSTN_PROGRAM_COORDINATOR',
-  )
   list(@CurrentUser() user: AuthUser): Promise<AchievementTypeResponse[]> {
     return this.achievementsService.listTypes(user);
   }
 
   @Get(':id')
   @RequirePermission('ACHIEVEMENT_READ')
-  @Roles(
-    'STUDENT',
-    'MAJOR_HEAD',
-    'SYSTEM_ADMINISTRATOR',
-    'FACULTY_ADMINISTRATOR',
-    'KSTN_PROGRAM_COORDINATOR',
-  )
   getById(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
@@ -47,7 +32,6 @@ export class AchievementTypesController {
 
   @Post()
   @RequirePermission('ACHIEVEMENT_CREATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   create(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateAchievementTypeDto,
@@ -57,7 +41,6 @@ export class AchievementTypesController {
 
   @Put(':id')
   @RequirePermission('ACHIEVEMENT_UPDATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   update(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
@@ -68,7 +51,6 @@ export class AchievementTypesController {
 
   @Delete(':id')
   @RequirePermission('ACHIEVEMENT_DELETE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   delete(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
@@ -78,7 +60,6 @@ export class AchievementTypesController {
 
   @Post(':id/publish')
   @RequirePermission('ACHIEVEMENT_UPDATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   publish(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
