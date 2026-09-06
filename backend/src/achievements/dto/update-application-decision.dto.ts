@@ -1,4 +1,13 @@
-import { IsArray, IsIn, IsNumber, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
 
 export const APPLICATION_REVIEW_DECISIONS = [
   'APPROVED',
@@ -8,6 +17,13 @@ export const APPLICATION_REVIEW_DECISIONS = [
 ] as const;
 
 export type ApplicationReviewDecision = (typeof APPLICATION_REVIEW_DECISIONS)[number];
+
+export class ScoreBreakdownRowDto {
+  @IsString() criterionCode!: string;
+  @IsOptional() @IsString() criterionName?: string;
+  @IsBoolean() isAutoScored!: boolean;
+  @IsOptional() @IsNumber() score?: number;
+}
 
 export class UpdateApplicationDecisionDto {
   @IsIn(APPLICATION_REVIEW_DECISIONS)
@@ -23,5 +39,7 @@ export class UpdateApplicationDecisionDto {
 
   @IsOptional()
   @IsArray()
-  scoreBreakdown?: Array<Record<string, unknown>>;
+  @ValidateNested({ each: true })
+  @Type(() => ScoreBreakdownRowDto)
+  scoreBreakdown?: ScoreBreakdownRowDto[];
 }

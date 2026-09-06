@@ -1,11 +1,9 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import { BookOpenCheck, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { criterionCatalogQueryOptions } from '@/features/scoring/hooks/scoring.queries';
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 
 import { ScoringCriterionCard } from '../criterion/scoring-criterion-card';
@@ -30,20 +28,6 @@ export function SourceCriteriaDetailDialog({
 }) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const [previewing, setPreviewing] = useState<EvaluationCriterion | null>(null);
-
-  const criterionCatalogQuery = useQuery(criterionCatalogQueryOptions());
-  const criterionCatalog = criterionCatalogQuery.data ?? [];
-
-  const criterionLabels = useMemo(() => {
-    const labels = new Map<string, string>();
-    criterionCatalog.forEach((category) => {
-      labels.set(category.code, category.label);
-      category.criterionTypes.forEach((criterionType) => {
-        labels.set(criterionType.code, criterionType.label);
-      });
-    });
-    return labels;
-  }, [criterionCatalog]);
 
   const allSelected =
     criteria.length > 0 && criteria.every((c) => selectedCriterionIds.includes(c.id));
@@ -121,7 +105,7 @@ export function SourceCriteriaDetailDialog({
             </div>
 
             <div className="grid gap-4">
-              {criteria.map((criterion) => {
+              {criteria.map((criterion, index) => {
                 const checked = selectedCriterionIds.includes(criterion.id);
                 return (
                   <div
@@ -152,25 +136,12 @@ export function SourceCriteriaDetailDialog({
                     <div className="p-4">
                       <ScoringCriterionCard
                         criterion={criterion}
-                        categoryLabel={
-                          criterion.categoryCode
-                            ? criterionLabels.get(criterion.categoryCode)
-                            : undefined
-                        }
-                        criterionTypeLabel={
-                          criterion.criterionTypeCode
-                            ? criterionLabels.get(criterion.criterionTypeCode)
-                            : undefined
-                        }
-                        existingCriteria={criteria}
+                        index={index}
                         isBusy={false}
                         isDraft={false}
-                        isEditing={false}
-                        onCancelEdit={() => undefined}
+                        onDelete={() => undefined}
                         onEdit={() => undefined}
                         onPreview={() => setPreviewing(criterion)}
-                        onRemove={() => undefined}
-                        onSave={async () => undefined}
                       />
                     </div>
                   </div>

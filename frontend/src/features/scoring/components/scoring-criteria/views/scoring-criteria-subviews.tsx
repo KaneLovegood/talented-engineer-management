@@ -39,9 +39,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { CardGridSkeleton, SearchLoadingSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { CriteriaProfileDetailDialog } from '@/features/programs/components/criteria-profile-detail-dialog';
-import { criteriaProfilesQueryOptions } from '@/features/programs/hooks/programs.queries';
-import type { CriteriaProfileDetail } from '@/features/programs/types/programs.types';
 import {
   activateRuleSet,
   archiveRuleSet,
@@ -72,7 +69,6 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
 
 import { AssignCoordinatorsDialog } from '../dialogs/assign-coordinators-dialog';
-import { SystemTemplateCriteriaDetail } from '../dialogs/system-template-detail-dialog';
 import { RuleSetSetup } from '../setup/rule-set-setup';
 
 const fieldClass =
@@ -129,29 +125,6 @@ function ruleSetStatusDotColor(status: RuleSetCardStatus): string {
   }
 }
 
-function toSystemTemplateCriterion(
-  item: CriteriaProfileDetail['items'][number],
-): EvaluationCriterion {
-  return {
-    id: item.code,
-    versionId: 'SYSTEM',
-    code: item.code,
-    categoryCode: null,
-    criterionTypeCode: null,
-    name: item.name,
-    description: `Điều kiện: ${item.condition}. Điểm: ${item.pointsDescription}.`,
-    maxScore: 0,
-    weight: 1,
-    fallbackScore: 0,
-    isMandatory: false,
-    gpaConfig: null,
-    creditConfig: null,
-    professionalTrainingConfig: null,
-    rules: [],
-    createdAt: '',
-    updatedAt: '',
-  };
-}
 
 export function Page({ children }: { children: React.ReactNode }) {
   return (
@@ -250,6 +223,7 @@ export function ScoringCriteriaManagerList({
   canManageSystemTemplates,
   onCreateSystemTemplate,
   onManageSystemTemplate,
+  topNav,
 }: {
   canCreate: boolean;
   canDeactivate: boolean;
@@ -261,9 +235,9 @@ export function ScoringCriteriaManagerList({
   canManageSystemTemplates: boolean;
   onCreateSystemTemplate: () => void;
   onManageSystemTemplate: (templateId: string) => void;
+  topNav?: React.ReactNode;
 }) {
   const [activeTab, setActiveTab] = useState<RuleSetLifecycle>('ACTIVE');
-  const [selectedSample, setSelectedSample] = useState<SystemScoringTemplate | null>(null);
   const [criteriaCohort, setCriteriaCohort] = useState('');
   const [page, setPage] = useState(1);
   const debouncedCriteriaCohort = useDebounce(criteriaCohort, 300);
@@ -589,6 +563,7 @@ export function ScoringCriteriaManagerList({
 
   return (
     <Page>
+      {topNav}
       <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="max-w-3xl">
           <p className="text-[12px] font-semibold tracking-[0.08em] text-[#395ca5] uppercase">
@@ -645,7 +620,6 @@ export function ScoringCriteriaManagerList({
             variant="outline"
             onClick={() => {
               setShowSamples((current) => !current);
-              setSelectedSample(null);
             }}
             className={`h-10 shrink-0 ${
               showSamples
@@ -1202,12 +1176,7 @@ export function ScoringCriteriaManagerList({
             </p>
           </div>
 
-          {selectedSample ? (
-            <SystemTemplateCriteriaDetail
-              template={selectedSample}
-              onBack={() => setSelectedSample(null)}
-            />
-          ) : (
+          {(
               canManageSystemTemplates
                 ? systemTemplatesManagementQuery.isPending
                 : systemTemplatesQuery.isPending
@@ -1224,7 +1193,7 @@ export function ScoringCriteriaManagerList({
                     onClick={() =>
                       canManageSystemTemplates
                         ? onManageSystemTemplate(template.id)
-                        : setSelectedSample(template)
+                        : onManage(template.id)
                     }
                     className={`group relative flex cursor-pointer flex-col gap-5 rounded-2xl border p-5 shadow-2xs transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${
                       isPublished
@@ -1308,7 +1277,7 @@ export function ScoringCriteriaManagerList({
                         onClick={() =>
                           canManageSystemTemplates
                             ? onManageSystemTemplate(template.id)
-                            : setSelectedSample(template)
+                            : onManage(template.id)
                         }
                         className="h-10 gap-1.5 rounded-xl border-[#395ca5]/50 px-4 text-sm font-medium text-[#002b6b] hover:bg-[#e9efff]/50"
                       >
@@ -1522,171 +1491,3 @@ export function ScoringCriteriaManagerList({
   );
 }
 
-export function ScoringCriteriaReadOnlyView({
-  canCreate,
-  onCreate,
-}: {
-  canCreate: boolean;
-  onCreate: () => void;
-}) {
-  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
-  const profilesQuery = useQuery(criteriaProfilesQueryOptions());
-  const profiles = profilesQuery.data ?? [];
-  const isLoading = profilesQuery.isPending;
-  const error = profilesQuery.error ? getApiErrorMessage(profilesQuery.error) : null;
-
-  return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] px-4 pt-24 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-3xl">
-            <p className="text-[12px] font-semibold tracking-[0.08em] text-[#395ca5] uppercase">
-              Cấu hình xét chọn KSTN
-            </p>
-            <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
-              Bộ tiêu chí đánh giá
-            </h1>
-            <p className="mt-2 text-sm leading-5 text-[#434651]">
-              Xem các phiên bản tiêu chí đang được sử dụng, gồm điều kiện, cách tính điểm, minh
-              chứng và những nội dung nghiệp vụ còn chờ xác nhận.
-            </p>
-          </div>
-          {canCreate ? (
-            <Button
-              type="button"
-              onClick={onCreate}
-              className="h-10 shrink-0 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
-            >
-              <Plus aria-hidden="true" />
-              Tạo bộ tiêu chí mới
-            </Button>
-          ) : null}
-        </div>
-
-        <aside className="mt-6 flex max-w-4xl gap-3 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4 text-[13px] leading-[18px] text-[#1a428a]">
-          <BookOpenCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          <p>
-            Đây là dữ liệu chỉ đọc theo từng phiên bản. Nội dung được đánh dấu “Còn mở” chưa phải là
-            quy tắc đã được phê duyệt để áp dụng tự động.
-          </p>
-        </aside>
-
-        {error ? (
-          <div
-            role="alert"
-            className="mt-6 flex flex-col gap-3 rounded-xl border border-[#ba1a1a]/30 bg-[#ffdad6] p-4 text-sm text-[#93000a] sm:flex-row sm:items-center sm:justify-between"
-          >
-            <span className="flex gap-2">
-              <AlertTriangle aria-hidden="true" className="size-5 shrink-0" />
-              {error}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void profilesQuery.refetch()}
-              className="h-9 border-[#ba1a1a]/40 bg-white"
-            >
-              <RefreshCw aria-hidden="true" className="size-4" />
-              Thử lại
-            </Button>
-          </div>
-        ) : null}
-
-        {isLoading ? (
-          <CardGridSkeleton className="mt-6" label="Đang tải bộ tiêu chí" />
-        ) : profiles.length ? (
-          <section aria-label="Danh sách bộ tiêu chí" className="mt-6 space-y-4">
-            {profiles.map((profile) => {
-              const isValid = profile.validationStatus === 'VALID';
-
-              return (
-                <article
-                  key={profile.id}
-                  className="group relative flex flex-col gap-5 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 hover:border-[#002b6b]/40 hover:shadow-[0_8px_24px_rgba(0,43,107,0.08)] lg:flex-row lg:items-center lg:justify-between"
-                >
-                  <div className="flex min-w-0 flex-1 items-start gap-4">
-                    <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-[#d9e2ff]/80 bg-[#f4f7ff] text-[#002b6b] shadow-2xs">
-                      <BookOpenCheck aria-hidden="true" className="size-6" />
-                    </span>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-md border border-slate-200/70 bg-slate-100/80 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
-                          {profile.code} · Phiên bản {profile.versionCode}
-                        </span>
-                        <span className="rounded-md border border-blue-200/60 bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-blue-700 uppercase">
-                          Năm {profile.universityYear} · {profile.criterionCount} tiêu chí
-                        </span>
-                      </div>
-
-                      <h2 className="mt-1.5 font-[family-name:var(--font-hanken)] text-lg leading-snug font-bold text-[#191c1e] transition-colors group-hover:text-[#002b6b]">
-                        {profile.title}
-                      </h2>
-
-                      <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-[13px]">
-                        {profile.summary}
-                      </p>
-
-                      <div className="mt-2.5 flex items-center gap-2 text-xs text-[#735a00]">
-                        <FileQuestion aria-hidden="true" className="size-3.5 shrink-0" />
-                        <span>
-                          {profile.unresolvedQuestionCount
-                            ? `${profile.unresolvedQuestionCount} nội dung nghiệp vụ còn mở`
-                            : 'Không còn nội dung nghiệp vụ mở'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setSelectedProfileId(profile.id)}
-                      className="h-10 gap-2 rounded-xl border-slate-200 px-4 text-sm font-medium text-[#002b6b] hover:border-[#002b6b]/40 hover:bg-[#e9efff]/40"
-                    >
-                      <Eye aria-hidden="true" className="size-4" />
-                      Xem chi tiết
-                    </Button>
-
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border border-current/15 px-3 py-1.5 text-xs font-semibold ${
-                        isValid ? 'bg-[#e4f4e8] text-[#0b6b3e]' : 'bg-[#fff3e0] text-[#735a00]'
-                      }`}
-                    >
-                      {isValid ? (
-                        <CircleCheck aria-hidden="true" className="size-3.5" />
-                      ) : (
-                        <AlertTriangle aria-hidden="true" className="size-3.5" />
-                      )}
-                      {isValid ? 'Có thể áp dụng' : 'Cần xác nhận'}
-                    </span>
-                  </div>
-                </article>
-              );
-            })}
-          </section>
-        ) : (
-          <section className="mt-6 flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-[#c4c6d2] bg-white p-6 text-center">
-            <span className="grid size-12 place-items-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
-              <BookOpenCheck aria-hidden="true" className="size-6" />
-            </span>
-            <h2 className="mt-4 font-[family-name:var(--font-hanken)] text-lg font-semibold">
-              Chưa có bộ tiêu chí
-            </h2>
-            <p className="mt-2 max-w-md text-sm leading-5 text-[#434651]">
-              Chưa có phiên bản bộ tiêu chí đang hoạt động để hiển thị.
-            </p>
-          </section>
-        )}
-      </div>
-
-      {selectedProfileId ? (
-        <CriteriaProfileDetailDialog
-          criteriaProfileId={selectedProfileId}
-          onClose={() => setSelectedProfileId(null)}
-        />
-      ) : null}
-    </main>
-  );
-}

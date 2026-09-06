@@ -2,9 +2,10 @@ import axios from 'axios';
 
 import { apiClient } from '@/features/auth/api/auth.api';
 import type {
+  CreateCriterionTemplateInput,
   CreateRuleSetInput,
-  CriterionCategoryDefinition,
   CriterionInput,
+  CriterionTemplateResponse,
   EvaluationCriterion,
   ListReusableCriteriaParams,
   ListReusableSourcesParams,
@@ -16,11 +17,36 @@ import type {
   ScoringRuleSet,
   ScoringRuleSetListResponse,
   SystemScoringTemplate,
+  UpdateCriterionTemplateInput,
   UpdateRuleSetInput,
 } from '@/features/scoring/types/scoring.types';
 
-export async function getCriterionCatalog(): Promise<CriterionCategoryDefinition[]> {
-  return (await apiClient.get<CriterionCategoryDefinition[]>('/scoring/criterion-catalog')).data;
+export async function listCriterionTemplates(): Promise<CriterionTemplateResponse[]> {
+  return (await apiClient.get<CriterionTemplateResponse[]>('/scoring/criterion-templates')).data;
+}
+
+export async function getCriterionTemplate(id: string): Promise<CriterionTemplateResponse> {
+  return (await apiClient.get<CriterionTemplateResponse>(`/scoring/criterion-templates/${id}`)).data;
+}
+
+export async function createCriterionTemplate(
+  input: CreateCriterionTemplateInput,
+): Promise<CriterionTemplateResponse> {
+  return (await apiClient.post<CriterionTemplateResponse>('/scoring/criterion-templates', input))
+    .data;
+}
+
+export async function updateCriterionTemplate(
+  id: string,
+  input: UpdateCriterionTemplateInput,
+): Promise<CriterionTemplateResponse> {
+  return (
+    await apiClient.put<CriterionTemplateResponse>(`/scoring/criterion-templates/${id}`, input)
+  ).data;
+}
+
+export async function deleteCriterionTemplate(id: string): Promise<void> {
+  await apiClient.delete(`/scoring/criterion-templates/${id}`);
 }
 
 export async function listRuleSets(

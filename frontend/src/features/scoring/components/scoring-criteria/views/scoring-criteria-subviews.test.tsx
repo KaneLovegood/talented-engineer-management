@@ -100,9 +100,6 @@ vi.mock('@/features/scoring/hooks/scoring.queries', () => ({
   systemTemplatesQueryOptions: () => ({ queryKey: ['system-templates'] }),
 }));
 
-vi.mock('@/features/programs/hooks/programs.queries', () => ({
-  criteriaProfilesQueryOptions: () => ({ queryKey: ['criteria-profiles'] }),
-}));
 
 vi.mock('@/features/auth/hooks/use-rbac', () => ({
   useRbac: () => ({ canApprove: () => false, canUpdate: () => false }),
@@ -162,20 +159,12 @@ vi.mock('../dialogs/assign-coordinators-dialog', () => ({
   AssignCoordinatorsDialog: () => null,
 }));
 
-vi.mock('../dialogs/system-template-detail-dialog', () => ({
-  SystemTemplateCriteriaDetail: () => null,
-}));
-
 vi.mock('../setup/rule-set-setup', () => ({
   RuleSetSetup: () => null,
 }));
 
 vi.mock('./assign-coordinators-dialog', () => ({ AssignCoordinatorsDialog: () => null }));
 vi.mock('./rule-set-setup', () => ({ RuleSetSetup: () => null }));
-vi.mock('./system-template-detail-dialog', () => ({ SystemTemplateCriteriaDetail: () => null }));
-vi.mock('@/features/programs/components/criteria-profile-detail-dialog', () => ({
-  CriteriaProfileDetailDialog: () => null,
-}));
 
 describe('ScoringCriteriaManagerList archive action', () => {
   let container: HTMLDivElement;

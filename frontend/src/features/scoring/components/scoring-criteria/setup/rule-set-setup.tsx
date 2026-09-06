@@ -17,7 +17,6 @@ import { useAuthSession } from '@/features/auth/components/auth-session-provider
 import { programCreationOptionsQueryOptions } from '@/features/programs/hooks/programs.queries';
 import { createRuleSet, scoringErrorMessage } from '@/features/scoring/api/scoring.api';
 import {
-  criterionCatalogQueryOptions,
   reusableCriteriaQueryOptions,
   reusableSourcesQueryOptions,
   reusableSourceVersionsQueryOptions,
@@ -84,19 +83,6 @@ export function RuleSetSetup({
   const organizationUnits = organizationOptionsQuery.data?.faculties ?? [];
   const allMajors = organizationOptionsQuery.data?.majors ?? [];
 
-  const criterionCatalogQuery = useQuery(criterionCatalogQueryOptions());
-  const criterionCatalog = criterionCatalogQuery.data ?? [];
-
-  const criterionLabels = useMemo(() => {
-    const labels = new Map<string, string>();
-    criterionCatalog.forEach((category) => {
-      labels.set(category.code, category.label);
-      category.criterionTypes.forEach((criterionType) => {
-        labels.set(criterionType.code, criterionType.label);
-      });
-    });
-    return labels;
-  }, [criterionCatalog]);
 
   const facultyOptions = useMemo(
     () =>
@@ -656,16 +642,6 @@ export function RuleSetSetup({
                           key={criterion.id}
                           criterion={criterion}
                           checked={checked}
-                          categoryLabel={
-                            criterion.categoryCode
-                              ? criterionLabels.get(criterion.categoryCode)
-                              : undefined
-                          }
-                          criterionTypeLabel={
-                            criterion.criterionTypeCode
-                              ? criterionLabels.get(criterion.criterionTypeCode)
-                              : undefined
-                          }
                           onToggleSelect={() =>
                             setSelectedCriterionIds((current) =>
                               checked

@@ -4,8 +4,6 @@ import type {
   CreatedProgram,
   CreateProgramClassInput,
   CreateProgramInput,
-  CriteriaProfileDetail,
-  CriteriaProfileOption,
   ListClassStudentsParams,
   ListClassStudentsResponse,
   MoveEnrollmentInput,
@@ -18,14 +16,6 @@ import type {
   UpdateProgramClassInput,
 } from '@/features/programs/types/programs.types';
 
-/** @deprecated `criteria_profiles` has been removed; use scoring rule sets. */
-export async function getCriteriaProfiles(): Promise<CriteriaProfileOption[]> {
-  return [];
-}
-/** @deprecated `criteria_profiles` has been removed; use scoring rule sets. */
-export async function getCriteriaProfile(_id: string): Promise<CriteriaProfileDetail> {
-  throw new Error('Criteria profiles have been removed. Use scoring rule sets.');
-}
 
 export async function getProgramCreationOptions(): Promise<ProgramCreationOptions> {
   return (await apiClient.get<ProgramCreationOptions>('/programs/creation-options')).data;

@@ -68,7 +68,6 @@ describe('AchievementsService Logic', () => {
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
       {
         isEnabled: jest.fn().mockReturnValue(false),
         uploadFile: jest.fn(),
@@ -243,14 +242,12 @@ describe('AchievementsService Logic', () => {
       );
     });
 
-    it('audits a System Administrator achievement review without a reason', async () => {
+    it('audits each matched achievement review with its prior state', async () => {
       const auditModel = { create: jest.fn().mockResolvedValue(undefined) };
-      const achievement = {
-        _id: 'application-achievement-1',
-        reviewStatus: 'PENDING',
-        reviewerComment: null,
-        save: jest.fn().mockResolvedValue(undefined),
-      };
+      const achievements = [
+        { _id: 'application-achievement-1', reviewStatus: 'PENDING', reviewerComment: null },
+        { _id: 'application-achievement-2', reviewStatus: 'REJECTED', reviewerComment: 'Missing proof' },
+      ];
       (service as any).auditModel = auditModel;
       applicationModel.findById.mockReturnValue({
         exec: jest.fn().mockResolvedValue({
@@ -262,9 +259,8 @@ describe('AchievementsService Logic', () => {
         exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'UNDER_REVIEW' }),
       });
       (service as any).applicationAchievementModel = {
-        find: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([achievement]) }),
-        findOne: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(achievement) }),
-        updateMany: jest.fn().mockResolvedValue({ acknowledged: true }),
+        find: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(achievements) }),
+        updateMany: jest.fn().mockResolvedValue(undefined),
       };
       (service as any).studentAchievementModel = {
         findById: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
@@ -282,6 +278,13 @@ describe('AchievementsService Logic', () => {
           entityId: 'application-achievement-1',
           entityType: 'APPLICATION_ACHIEVEMENT',
           reason: null,
+        }),
+      );
+      expect(auditModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityId: 'application-achievement-2',
+          beforeState: { reviewerComment: 'Missing proof', reviewStatus: 'REJECTED' },
+          afterState: { reviewerComment: null, reviewStatus: 'APPROVED' },
         }),
       );
     });

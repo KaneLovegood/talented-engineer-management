@@ -1,802 +1,549 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ChevronRight, LoaderCircle, Plus, Save, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { useController, useForm } from 'react-hook-form';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Eye, Sparkles } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { validateConductScoreConfig } from '@/features/scoring/components/scoring-rules/metrics/academic/academic-conduct-score';
-import {
-  emptyCreditConfig,
-  validateCreditConfig,
-} from '@/features/scoring/components/scoring-rules/metrics/academic/academic-credit-regulation';
-import {
-  calculateGpaConfig,
-  emptyGpaConfig,
-} from '@/features/scoring/components/scoring-rules/metrics/academic/academic-gpa';
-import {
-  emptyProfessionalTrainingConfig,
-  validateProfessionalTrainingConfig,
-} from '@/features/scoring/components/scoring-rules/metrics/academic/academic-professional-training';
-import { validateCompetitionAwardConfig } from '@/features/scoring/components/scoring-rules/metrics/achievement/competition-award-metric';
-import { validateExtracurricularConfig } from '@/features/scoring/components/scoring-rules/metrics/achievement/extracurricular-metric';
-import { validateForeignLanguageConfig } from '@/features/scoring/components/scoring-rules/metrics/achievement/foreign-language-metric';
-import {
-  validateScientificPublicationConfig,
-  withScientificPublicationConfig,
-} from '@/features/scoring/components/scoring-rules/metrics/achievement/scientific-publication-metric';
-import {
-  emptyRule,
-  RulePreview,
-  RuleRow,
-} from '@/features/scoring/components/scoring-rules/metrics/standard/standard-rule-metric';
-import { ScoringRuleEditor } from '@/features/scoring/components/scoring-rules/scoring-rule-dispatcher';
+import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { createCriterionTemplate } from '@/features/scoring/api/scoring.api';
+import { CriterionStudentFormPreview } from '@/features/scoring/components/scoring-criteria/criterion/criterion-student-form-preview';
+import { CriterionTemplatePicker } from '@/features/scoring/components/scoring-criteria/criterion/criterion-template-picker';
+import { CustomCriterionFieldsEditor } from '@/features/scoring/components/scoring-criteria/criterion/custom-criterion-fields-editor';
 import {
   Field,
-  fieldClass,
   NumberInput,
   WeightField,
-} from '@/features/scoring/components/scoring-rules/shared/scoring-rule-fields';
-import { criterionCatalogQueryOptions } from '@/features/scoring/hooks/scoring.queries';
+} from '@/features/scoring/components/shared/criterion-form-fields';
 import type {
   CriterionInput,
+  CriterionTemplateResponse,
   EvaluationCriterion,
-  ScoringRuleInput,
+  ScoringGroup,
 } from '@/features/scoring/types/scoring.types';
-import { validateCriterion } from '@/features/scoring/utils/scoring-validator';
-
-function initialValue(criterion: EvaluationCriterion | null): CriterionInput {
-  if (!criterion) {
-    return {
-      categoryCode: undefined,
-      criterionTypeCode: undefined,
-      code: '',
-      name: '',
-      description: '',
-      maxScore: Number.NaN,
-      weight: Number.NaN,
-      fallbackScore: Number.NaN,
-      isMandatory: false,
-      gpaConfig: undefined,
-      rules: [],
-    };
-  }
-  return {
-    categoryCode: criterion.categoryCode ?? undefined,
-    criterionTypeCode: criterion.criterionTypeCode ?? undefined,
-    code: criterion.code,
-    name: criterion.name,
-    description: criterion.description,
-    maxScore: criterion.maxScore,
-    weight: criterion.weight,
-    fallbackScore: criterion.fallbackScore,
-    isMandatory: criterion.isMandatory,
-    gpaConfig: criterion.gpaConfig
-      ? {
-          ...criterion.gpaConfig,
-          scale: criterion.gpaConfig.scale ?? (criterion.gpaConfig.maximumGpa > 4 ? 10 : 4),
-        }
-      : undefined,
-    creditConfig: criterion.creditConfig ? { ...criterion.creditConfig } : undefined,
-    professionalTrainingConfig: criterion.professionalTrainingConfig
-      ? { ...criterion.professionalTrainingConfig }
-      : undefined,
-    rules: criterion.rules.map((rule) => ({
-      ruleType: rule.ruleType,
-      metricCode: rule.metricCode,
-      minValue: rule.minValue ?? undefined,
-      minInclusive: rule.minInclusive ?? undefined,
-      maxValue: rule.maxValue ?? undefined,
-      maxInclusive: rule.maxInclusive ?? undefined,
-      categoryValue: rule.categoryValue ?? undefined,
-      convertedScore: rule.convertedScore,
-    })),
-  };
-}
+import { theoreticalMaxScore } from '@/features/scoring/utils/criterion-scoring';
+import { notification, notifyApiError } from '@/lib/notification';
 
 export function ScoringCriterionForm({
   criterion,
-  embedded = false,
-  existingCriteria,
-  onCancel,
+  existingCriteria: _existingCriteria = [],
+  ruleSetName,
+  versionNumber,
+  onClose,
   onSave,
 }: {
-  criterion: EvaluationCriterion | null;
-  embedded?: boolean;
-  existingCriteria: EvaluationCriterion[];
-  onCancel: () => void;
-  onSave: (input: CriterionInput, id?: string) => Promise<void>;
+  criterion?: EvaluationCriterion | null;
+  existingCriteria?: EvaluationCriterion[];
+  ruleSetName?: string;
+  versionNumber?: number;
+  onClose: () => void;
+  onSave: (payload: CriterionInput, criterionId?: string) => Promise<void>;
 }) {
-  const catalogQuery = useQuery(criterionCatalogQueryOptions());
-  const {
-    control,
-    formState: { isSubmitting: isSaving },
-    handleSubmit,
-  } = useForm<{ criterion: CriterionInput }>({
-    defaultValues: { criterion: initialValue(criterion) },
-  });
-  const {
-    field: { onChange: setControlledValue, value },
-  } = useController({ control, name: 'criterion' });
-  const [showValidation, setShowValidation] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const catalog = catalogQuery.data ?? [];
-  const selectedCategory = catalog.find((category) => category.code === value.categoryCode);
-  const selectedType = selectedCategory?.criterionTypes.find(
-    (criterionType) => criterionType.code === value.criterionTypeCode,
+  const { canCreate } = useRbac();
+  const isEditing = Boolean(criterion);
+
+  // Form State
+  const [name, setName] = useState(criterion?.name ?? '');
+  const [description, setDescription] = useState(criterion?.description ?? '');
+  const [hasMaxScoreCap, setHasMaxScoreCap] = useState<boolean>(
+    () => criterion?.maxScore !== undefined && criterion?.maxScore !== null && criterion.maxScore > 0,
   );
-  const isGpaCriterion = selectedType?.code === 'GPA';
-  const isConductScoreCriterion = selectedType?.code === 'CONDUCT_SCORE';
-  const isCreditRegulationCriterion = selectedType?.code === 'CREDIT_REGULATION';
-  const isProfessionalTrainingCriterion = selectedType?.code === 'PROFESSIONAL_TRAINING';
-  const isCompetitionAwardCriterion = selectedType?.code === 'COMPETITION_AWARD';
-  const isExtracurricularActivityCriterion = selectedType?.code === 'EXTRACURRICULAR_ACTIVITY';
-  const isScientificPublicationCriterion = selectedType?.code === 'SCIENTIFIC_PUBLICATION';
-  const isForeignLanguageCriterion = selectedType?.code === 'FOREIGN_LANGUAGE_CERTIFICATE';
-  const gpaCalculation = useMemo(() => calculateGpaConfig(value.gpaConfig), [value.gpaConfig]);
-  const criterionForValidation = useMemo(() => {
-    if (isCreditRegulationCriterion) {
-      const config = value.creditConfig ?? emptyCreditConfig();
-      const additionalBonus = config.additionalBonusScore ?? 0;
-      const maxScore = Number.isFinite(config.baseBonusScore)
-        ? config.baseBonusScore + (Number.isFinite(additionalBonus) ? additionalBonus : 0)
-        : Number.NaN;
-      return { ...value, maxScore, fallbackScore: 0, rules: [] };
-    }
-    if (isProfessionalTrainingCriterion) {
-      const config = value.professionalTrainingConfig ?? emptyProfessionalTrainingConfig();
-      const additionalBonus = config.additionalBonusScore ?? 0;
-      const maxScore = Number.isFinite(config.baseBonusScore)
-        ? config.baseBonusScore + (Number.isFinite(additionalBonus) ? additionalBonus : 0)
-        : Number.NaN;
-      return { ...value, maxScore, fallbackScore: 0, rules: [] };
-    }
-    if (isScientificPublicationCriterion) {
-      return withScientificPublicationConfig(value);
-    }
-    if (!isGpaCriterion || 'error' in gpaCalculation) {
-      return value;
-    }
-    return {
-      ...value,
-      maxScore: gpaCalculation.maximumScore,
-      fallbackScore: 0,
-      rules: [],
-    };
-  }, [
-    gpaCalculation,
-    isCreditRegulationCriterion,
-    isGpaCriterion,
-    isProfessionalTrainingCriterion,
-    isScientificPublicationCriterion,
-    value,
-  ]);
-  const issues = useMemo(() => {
-    const validationIssues = validateCriterion(criterionForValidation);
-    if (isGpaCriterion && 'error' in gpaCalculation) {
-      validationIssues.push({
-        ruleIndexes: [],
-        type: 'INVALID',
-        message: gpaCalculation.error,
-      });
-    }
-    if (isConductScoreCriterion) {
-      validateConductScoreConfig(value).forEach((message) => {
-        validationIssues.push({ ruleIndexes: [], type: 'INVALID', message });
-      });
-    }
-    if (isCreditRegulationCriterion) {
-      validateCreditConfig(value.creditConfig).forEach((message) => {
-        validationIssues.push({ ruleIndexes: [], type: 'INVALID', message });
-      });
-    }
-    if (isProfessionalTrainingCriterion) {
-      validateProfessionalTrainingConfig(value.professionalTrainingConfig).forEach((message) => {
-        validationIssues.push({ ruleIndexes: [], type: 'INVALID', message });
-      });
-    }
-    if (isCompetitionAwardCriterion) {
-      validateCompetitionAwardConfig(value).forEach((message) => {
-        validationIssues.push({ ruleIndexes: [], type: 'INVALID', message });
-      });
-    }
-    if (isExtracurricularActivityCriterion) {
-      validateExtracurricularConfig(value).forEach((message) => {
-        validationIssues.push({ ruleIndexes: [], type: 'INVALID', message });
-      });
-    }
-    if (isScientificPublicationCriterion) {
-      validateScientificPublicationConfig(value).forEach((message) => {
-        validationIssues.push({ ruleIndexes: [], type: 'INVALID', message });
-      });
-    }
-    if (isForeignLanguageCriterion) {
-      validateForeignLanguageConfig(value).forEach((message) => {
-        validationIssues.push({ ruleIndexes: [], type: 'INVALID', message });
-      });
-    }
-    return validationIssues;
-  }, [
-    criterionForValidation,
-    gpaCalculation,
-    isConductScoreCriterion,
-    isCreditRegulationCriterion,
-    isGpaCriterion,
-    isProfessionalTrainingCriterion,
-    isCompetitionAwardCriterion,
-    isExtracurricularActivityCriterion,
-    isScientificPublicationCriterion,
-    isForeignLanguageCriterion,
-    value,
-  ]);
-  const usedTypeCodes = useMemo(
-    () =>
-      new Set(
-        existingCriteria
-          .filter((item) => item.id !== criterion?.id)
-          .map((item) => item.criterionTypeCode ?? item.code)
-          .filter((code): code is string => Boolean(code)),
-      ),
-    [criterion?.id, existingCriteria],
+  const [maxScore, setMaxScore] = useState<number>(criterion?.maxScore ?? 10);
+  const [weight, setWeight] = useState<number>(criterion?.weight ?? 1);
+  const [isMandatory, setIsMandatory] = useState<boolean>(criterion?.isMandatory ?? false);
+  const [templateCode, setTemplateCode] = useState<string | null>(criterion?.templateCode ?? null);
+
+  const [fields, setFields] = useState<AchievementAttributeField[]>(
+    () => criterion?.inputSchema ?? [],
   );
-  const invalidRows = showValidation
-    ? new Set(issues.flatMap((issue) => issue.ruleIndexes))
-    : new Set<number>();
+  const [scoringGroups, setScoringGroups] = useState<ScoringGroup[]>(
+    () => criterion?.scoring?.groups ?? [],
+  );
 
-  function setValue(nextValue: CriterionInput | ((current: CriterionInput) => CriterionInput)) {
-    setControlledValue(typeof nextValue === 'function' ? nextValue(value) : nextValue);
-  }
+  const [showTemplatePicker, setShowTemplatePicker] = useState(false);
+  const [showMobilePreview, setShowMobilePreview] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
 
-  function selectCategory(categoryCode: string) {
-    setShowValidation(false);
-    setSubmitError(null);
-    setValue((current) => ({
-      ...current,
-      categoryCode: categoryCode || undefined,
-      criterionTypeCode: undefined,
-      code: '',
-      name: '',
-      rules: [],
-      gpaConfig: undefined,
-      creditConfig: undefined,
-      professionalTrainingConfig: undefined,
-    }));
-  }
+  // Real-time theoretical max score calculation
+  const calculatedTheoreticalMax = useMemo(() => {
+    return theoreticalMaxScore({
+      inputSchema: fields,
+      scoring: { groups: scoringGroups },
+    });
+  }, [fields, scoringGroups]);
 
-  function selectCriterionType(typeCode: string) {
-    const definition = selectedCategory?.criterionTypes.find((item) => item.code === typeCode);
-    if (!definition) {
-      return;
+  const effectiveMaxScore = useMemo(() => {
+    if (hasMaxScoreCap) {
+      return Number(maxScore) || 0;
     }
-    const firstMetric = definition.metrics[0];
-    setShowValidation(false);
-    setSubmitError(null);
-    setValue((current) => ({
-      ...current,
-      criterionTypeCode: definition.code,
-      code: definition.code,
-      name: definition.label,
-      maxScore:
-        definition.code === 'GPA' ||
-        definition.code === 'CONDUCT_SCORE' ||
-        definition.code === 'CREDIT_REGULATION' ||
-        definition.code === 'PROFESSIONAL_TRAINING' ||
-        definition.code === 'EXTRACURRICULAR_ACTIVITY' ||
-        definition.code === 'SCIENTIFIC_PUBLICATION' ||
-        definition.code === 'FOREIGN_LANGUAGE_CERTIFICATE'
-          ? Number.NaN
-          : current.maxScore,
-      fallbackScore:
-        definition.code === 'GPA' ||
-        definition.code === 'CONDUCT_SCORE' ||
-        definition.code === 'CREDIT_REGULATION' ||
-        definition.code === 'PROFESSIONAL_TRAINING' ||
-        definition.code === 'EXTRACURRICULAR_ACTIVITY' ||
-        definition.code === 'SCIENTIFIC_PUBLICATION' ||
-        definition.code === 'FOREIGN_LANGUAGE_CERTIFICATE'
-          ? 0
-          : current.fallbackScore,
-      gpaConfig: definition.code === 'GPA' ? emptyGpaConfig() : undefined,
-      creditConfig: definition.code === 'CREDIT_REGULATION' ? emptyCreditConfig() : undefined,
-      professionalTrainingConfig:
-        definition.code === 'PROFESSIONAL_TRAINING' ? emptyProfessionalTrainingConfig() : undefined,
-      rules:
-        definition.code === 'GPA'
-          ? []
-          : definition.code === 'CONDUCT_SCORE'
-            ? [emptyRule('CONDUCT_SCORE')]
-            : definition.code === 'CREDIT_REGULATION' ||
-                definition.code === 'PROFESSIONAL_TRAINING' ||
-                definition.code === 'COMPETITION_AWARD' ||
-                definition.code === 'EXTRACURRICULAR_ACTIVITY' ||
-                definition.code === 'SCIENTIFIC_PUBLICATION' ||
-                definition.code === 'FOREIGN_LANGUAGE_CERTIFICATE'
-              ? []
-              : [
-                  emptyRule(
-                    firstMetric?.code ?? '',
-                    firstMetric?.defaultRuleType ?? definition.defaultRuleType,
-                  ),
-                ],
-    }));
-  }
+    return calculatedTheoreticalMax ?? 0;
+  }, [hasMaxScoreCap, maxScore, calculatedTheoreticalMax]);
 
-  function patchRule(index: number, patch: Partial<ScoringRuleInput>) {
-    setValue((current) => ({
-      ...current,
-      rules: current.rules.map((rule, ruleIndex) =>
-        ruleIndex === index ? { ...rule, ...patch } : rule,
-      ),
-    }));
-  }
+  // Handle template selection
+  const handleSelectTemplate = (template: CriterionTemplateResponse) => {
+    setName(template.name);
+    setDescription(template.description || '');
+    setHasMaxScoreCap(template.maxScore > 0);
+    setMaxScore(template.maxScore);
+    setWeight(template.weight ?? 1);
+    setIsMandatory(template.isMandatory ?? false);
+    setTemplateCode(template.code);
+    setFields(template.inputSchema ? JSON.parse(JSON.stringify(template.inputSchema)) : []);
+    setScoringGroups(
+      template.scoring?.groups ? JSON.parse(JSON.stringify(template.scoring.groups)) : [],
+    );
+    notification.success(`Đã tải cấu hình từ mẫu "${template.name}".`);
+  };
 
-  const submit = handleSubmit(async ({ criterion: submittedValue }) => {
-    if (!criterion && (!submittedValue.categoryCode || !submittedValue.criterionTypeCode)) {
-      setSubmitError('Vui lòng chọn nhóm tiêu chí và loại tiêu chí.');
+  // Scoring group mutations
+  const handleScoringGroupChange = (updatedGroup: ScoringGroup) => {
+    setScoringGroups((prev) => {
+      const idx = prev.findIndex((g) => g.id === updatedGroup.id);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = updatedGroup;
+        return next;
+      }
+      return [...prev, updatedGroup];
+    });
+  };
+
+  const handleScoringGroupRemove = (groupId: string) => {
+    setScoringGroups((prev) => prev.filter((g) => g.id !== groupId));
+  };
+
+  // Save as Template
+  const handleSaveAsTemplate = async () => {
+    if (!name.trim()) {
+      notification.error('Vui lòng nhập tên tiêu chí trước khi lưu thành mẫu.');
       return;
     }
-    if (!submittedValue.name.trim()) {
-      setSubmitError('Vui lòng nhập tên tiêu chí.');
-      return;
-    }
-    if (!submittedValue.code.trim()) {
-      setSubmitError('Chưa có mã tiêu chí hợp lệ. Hãy nhập tên hoặc tạo lại mã.');
-      return;
-    }
-    if (
-      submittedValue.criterionTypeCode !== 'GPA' &&
-      submittedValue.criterionTypeCode !== 'CREDIT_REGULATION' &&
-      submittedValue.criterionTypeCode !== 'PROFESSIONAL_TRAINING' &&
-      submittedValue.criterionTypeCode !== 'EXTRACURRICULAR_ACTIVITY' &&
-      submittedValue.criterionTypeCode !== 'SCIENTIFIC_PUBLICATION' &&
-      submittedValue.criterionTypeCode !== 'FOREIGN_LANGUAGE_CERTIFICATE' &&
-      submittedValue.rules.length === 0
-    ) {
-      setSubmitError('Vui lòng thêm ít nhất một mức điểm quy đổi.');
-      return;
-    }
-    if (issues.length) {
-      setShowValidation(true);
-      setSubmitError('Hãy xử lý các nội dung cần điều chỉnh trước khi lưu.');
-      return;
-    }
-    setSubmitError(null);
+    const finalMaxScore = hasMaxScoreCap
+      ? Number(maxScore)
+      : (calculatedTheoreticalMax !== null && calculatedTheoreticalMax > 0 ? calculatedTheoreticalMax : 0);
+
     try {
-      await onSave(
-        {
-          ...criterionForValidation,
-          code: submittedValue.code.trim(),
-          name: submittedValue.name.trim(),
-          description: submittedValue.description.trim(),
-          weight: Number.isFinite(submittedValue.weight) ? submittedValue.weight : 1,
-          rules: submittedValue.rules.map((rule) => ({
-            ...rule,
-            metricCode: rule.metricCode.trim(),
-            categoryValue: rule.categoryValue?.trim(),
-          })),
-        },
-        criterion?.id,
-      );
-    } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Không thể lưu tiêu chí.');
+      setIsSavingTemplate(true);
+      await createCriterionTemplate({
+        name: name.trim(),
+        description: description.trim(),
+        maxScore: finalMaxScore,
+        weight,
+        fallbackScore: 0,
+        isMandatory,
+        inputSchema: fields,
+        scoring: { groups: scoringGroups },
+      });
+      notification.success(`Đã lưu tiêu chí "${name.trim()}" thành mẫu mới.`);
+    } catch (err) {
+      notifyApiError(err, { fallback: 'Không thể lưu mẫu tiêu chí.' });
+    } finally {
+      setIsSavingTemplate(false);
     }
-  });
+  };
+
+  // Submit Handler
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!name.trim()) {
+      notification.error('Vui lòng nhập tên tiêu chí.');
+      return;
+    }
+    if (hasMaxScoreCap && maxScore <= 0) {
+      notification.error('Điểm tối đa giới hạn phải lớn hơn 0.');
+      return;
+    }
+    if (fields.length === 0) {
+      notification.error('Vui lòng thêm ít nhất một trường thông tin sinh viên cần nộp.');
+      return;
+    }
+
+    // Validate scoring groups
+    for (const group of scoringGroups) {
+      if (group.method === 'LINEAR' && group.linear) {
+        if (group.linear.unitSize <= 0) {
+          notification.error('Quy tắc tuyến tính: bước tăng (unitSize) phải lớn hơn 0.');
+          return;
+        }
+        if (group.linear.cap !== undefined && group.linear.cap < group.linear.baseScore) {
+          notification.error('Quy tắc tuyến tính: điểm trần phải lớn hơn hoặc bằng điểm cơ bản.');
+          return;
+        }
+      }
+      if (group.method === 'MATRIX') {
+        if (!group.secondaryFieldKey) {
+          notification.error('Quy tắc ma trận: vui lòng chọn trường thứ hai.');
+          return;
+        }
+        if (!group.matrix || group.matrix.length === 0) {
+          notification.error('Quy tắc ma trận: cần có ít nhất một ô điểm.');
+          return;
+        }
+      }
+    }
+
+    const finalMaxScore = hasMaxScoreCap
+      ? Number(maxScore)
+      : (calculatedTheoreticalMax !== null && calculatedTheoreticalMax > 0 ? calculatedTheoreticalMax : 0);
+
+    const payload: CriterionInput = {
+      code: criterion?.code,
+      name: name.trim(),
+      description: description.trim(),
+      maxScore: finalMaxScore,
+      weight: Number(weight) || 1,
+      fallbackScore: 0,
+      isMandatory,
+      templateCode,
+      inputDefinition: { fields },
+      scoring: { groups: scoringGroups },
+    };
+
+    try {
+      setIsSubmitting(true);
+      await onSave(payload, criterion?.id);
+    } catch (err) {
+      notifyApiError(err, {
+        fallback: isEditing ? 'Không thể cập nhật tiêu chí.' : 'Không thể tạo tiêu chí.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
-    <form
-      onSubmit={submit}
-      onKeyDown={(event) => {
-        if (
-          event.key === 'Enter' &&
-          (event.target as HTMLElement).tagName !== 'TEXTAREA' &&
-          (event.target as HTMLElement).tagName !== 'BUTTON'
-        ) {
-          event.preventDefault();
-        }
-      }}
-      className={
-        embedded
-          ? 'rounded-xl border border-[#c4c6d2] bg-white'
-          : 'rounded-xl border border-[#c4c6d2] bg-white shadow-[0_20px_60px_rgba(0,27,61,0.22)]'
-      }
-    >
-      <header
-        className={`flex items-start justify-between gap-4 rounded-t-xl border-b border-[#e0e3e6] bg-white px-5 py-4 ${embedded ? '' : 'sticky top-0 z-10'}`}
-      >
-        <div>
-          <h2 className="text-lg font-semibold">
-            {criterion ? 'Chỉnh sửa tiêu chí' : 'Thêm tiêu chí đánh giá'}
-          </h2>
-          <p className="mt-1 text-[13px] text-[#434651]">
-            Khai báo dữ liệu đầu vào và các mức điểm. Hệ thống sẽ kiểm tra khoảng trống, chồng lấn
-            và giá trị trùng.
-          </p>
-        </div>
-        <button
-          type="button"
-          aria-label="Đóng biểu mẫu"
-          onClick={onCancel}
-          className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-[#eceef1] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
-        >
-          <X aria-hidden="true" className="size-5" />
-        </button>
-      </header>
-
-      <div className="space-y-6 p-5">
-        <HierarchyTrail
-          categoryLabel={selectedCategory?.label}
-          criterionLabel={
-            selectedType?.label ?? (criterion?.criterionTypeCode ? criterion.name : undefined)
-          }
-        />
-
-        <section aria-labelledby="criterion-general-title">
+    <main className="h-[calc(100dvh-4rem)] mt-16 overflow-hidden bg-[#f7f9fc] text-[#191c1e] transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto flex h-full max-w-[1440px] flex-col px-4 pt-4 pb-3 sm:px-6 lg:px-8">
+        {/* Header */}
+        <div className="shrink-0 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#e2e8f0] pb-3 mb-3">
           <div>
-            <h3 id="criterion-general-title" className="font-semibold">
-              1. Chọn nhóm và loại tiêu chí
-            </h3>
-            <p className="mt-1 text-[13px] text-[#62656f]">
-              Tên và mã tiêu chí được quản lý bởi hệ thống để dữ liệu luôn nhất quán.
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onClose}
+                className="-ml-2 h-8 px-2 text-xs text-[#395ca5] hover:bg-[#e9efff]/60 hover:text-[#002b6b]"
+              >
+                <ArrowLeft aria-hidden="true" className="mr-1 size-3.5" />
+                {ruleSetName ? `${ruleSetName}${versionNumber ? ` · Phiên bản ${versionNumber}` : ''}` : 'Quay lại'}
+              </Button>
+            </div>
+            <h1
+              id="scoring-criterion-form-title"
+              className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] text-[#191c1e] sm:text-[28px] sm:leading-9"
+            >
+              {isEditing ? `Chỉnh sửa tiêu chí: ${criterion?.name}` : 'Thiết lập tiêu chí đánh giá'}
+            </h1>
+            <p className="mt-1 text-xs text-[#434651]">
+              Định nghĩa biểu mẫu sinh viên khai báo, các quy tắc tính điểm và thiết lập điểm trần.
             </p>
           </div>
 
-          {criterion && !criterion.criterionTypeCode ? (
-            <div className="mt-4 rounded-lg border border-[#e7c76b] bg-[#fff9e8] p-4">
-              <p className="text-sm font-semibold text-[#604600]">Tiêu chí dữ liệu cũ</p>
-              <p className="mt-1 text-[13px] text-[#66572d]">
-                {criterion.name} chưa được liên kết với danh mục hệ thống. Bạn vẫn có thể chỉnh sửa
-                quy định hiện có.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
-              <Field
-                label="NHÓM TIÊU CHÍ (Bắt buộc)"
-                explanation="Nhóm tiêu chí xác định tập các loại tiêu chí có thể cấu hình."
-                helper="Chọn nhóm trước để lọc đúng loại tiêu chí."
-              >
-                {catalogQuery.isPending ? (
-                  <div role="status">
-                    <span className="sr-only">Đang tải danh mục tiêu chí</span>
-                    <Skeleton className="h-10 w-full" />
-                  </div>
-                ) : (
-                  <select
-                    autoFocus={!criterion}
-                    value={value.categoryCode ?? ''}
-                    onChange={(event) => selectCategory(event.target.value)}
-                    disabled={Boolean(criterion)}
-                    className={fieldClass}
-                  >
-                    <option value="">Chọn nhóm tiêu chí</option>
-                    {catalog.map((category) => (
-                      <option key={category.code} value={category.code}>
-                        {category.label}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </Field>
-
-              <Field
-                label="LOẠI TIÊU CHÍ (Bắt buộc)"
-                explanation="Loại tiêu chí xác định dữ liệu đầu vào và các cách quy đổi điểm hợp lệ."
-                helper={
-                  selectedCategory
-                    ? 'Chỉ hiển thị các loại thuộc nhóm đã chọn.'
-                    : 'Vui lòng chọn nhóm tiêu chí trước.'
-                }
-              >
-                <select
-                  value={value.criterionTypeCode ?? ''}
-                  onChange={(event) => selectCriterionType(event.target.value)}
-                  disabled={Boolean(criterion) || !selectedCategory}
-                  className={fieldClass}
-                >
-                  <option value="">Chọn loại tiêu chí</option>
-                  {selectedCategory?.criterionTypes.map((criterionType) => (
-                    <option
-                      key={criterionType.code}
-                      value={criterionType.code}
-                      disabled={usedTypeCodes.has(criterionType.code)}
-                    >
-                      {criterionType.label}
-                      {usedTypeCodes.has(criterionType.code) ? ' — Đã thêm' : ''}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-          )}
-
-          {catalogQuery.isError ? (
-            <p role="alert" className="mt-3 text-sm text-[#ba1a1a]">
-              Không thể tải danh mục tiêu chí hệ thống. Vui lòng thử lại.
-            </p>
-          ) : null}
-
-          {selectedType || (criterion && !criterion.criterionTypeCode) ? (
-            <div className="mt-4 space-y-4">
-              <Field
-                label="GHI CHÚ ÁP DỤNG (Tuỳ chọn)"
-                explanation="Ghi rõ phạm vi, giới hạn hoặc quy định riêng khi áp dụng tiêu chí này."
-              >
-                <textarea
-                  value={value.description}
-                  onChange={(event) => setValue({ ...value, description: event.target.value })}
-                  rows={2}
-                  placeholder="Ghi chú phạm vi, giới hạn hoặc quy định áp dụng cho bộ tiêu chí này"
-                  className={`${fieldClass} h-auto py-2`}
-                />
-              </Field>
-              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#c4c6d2] bg-[#f7f9fc] p-4 transition-colors focus-within:border-[#002b6b] focus-within:ring-3 focus-within:ring-[#395ca5]/20 hover:bg-[#f2f4f7]">
-                <input
-                  type="checkbox"
-                  checked={value.isMandatory ?? false}
-                  onChange={(event) => setValue({ ...value, isMandatory: event.target.checked })}
-                  className="mt-0.5 size-4 rounded border-[#747782] text-[#002b6b] focus:ring-[#395ca5]"
-                />
-                <span>
-                  <span className="block text-sm font-semibold text-[#191c1e]">
-                    Tiêu chí bắt buộc
-                  </span>
-                  <span className="mt-1 block text-[13px] leading-[18px] text-[#62656f]">
-                    Sinh viên không đáp ứng điều kiện của tiêu chí này sẽ trượt và không tiếp tục
-                    được đánh giá ở các tiêu chí sau.
-                  </span>
-                </span>
-              </label>
-            </div>
-          ) : null}
-        </section>
-
-        <ScoringRuleEditor
-          criterionTypeCode={selectedType?.code ?? value.criterionTypeCode}
-          value={value}
-          onChange={setValue}
-        />
-
-        {!isGpaCriterion &&
-        !isConductScoreCriterion &&
-        !isCreditRegulationCriterion &&
-        !isProfessionalTrainingCriterion &&
-        !isCompetitionAwardCriterion &&
-        !isExtracurricularActivityCriterion &&
-        !isScientificPublicationCriterion &&
-        !isForeignLanguageCriterion &&
-        (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
-          <section
-            aria-labelledby="criterion-score-title"
-            className="border-t border-[#e0e3e6] pt-5"
-          >
-            <div>
-              <h3 id="criterion-score-title" className="font-semibold">
-                2. Quy định chi tiết
-              </h3>
-              <p className="mt-1 text-[13px] text-[#62656f]">
-                Thiết lập giới hạn và phương pháp tổng hợp cho loại tiêu chí đã chọn.
-              </p>
-            </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-3">
-              <Field
-                label="ĐIỂM TỐI ĐA (Bắt buộc)"
-                explanation="Giới hạn tổng điểm quy đổi cao nhất mà tiêu chí này có thể nhận."
-                helper="Giới hạn cao nhất của một quy tắc."
-              >
-                <NumberInput
-                  value={value.maxScore}
-                  onChange={(maxScore) => setValue({ ...value, maxScore })}
-                  placeholder="Ví dụ: 10"
-                />
-              </Field>
-              <WeightField
-                value={value.weight}
-                onChange={(weight) => setValue({ ...value, weight })}
-              />
-              <Field
-                label="ĐIỂM KHI KHÔNG KHỚP (Bắt buộc)"
-                explanation="Điểm được dùng khi dữ liệu đầu vào không phù hợp với bất kỳ quy tắc quy đổi nào."
-                helper="Áp dụng khi không có quy tắc nào bên dưới khớp."
-              >
-                <NumberInput
-                  value={value.fallbackScore}
-                  onChange={(fallbackScore) => setValue({ ...value, fallbackScore })}
-                  placeholder="Ví dụ: 0"
-                />
-              </Field>
-            </div>
-          </section>
-        ) : null}
-
-        {!isGpaCriterion &&
-        !isConductScoreCriterion &&
-        !isCreditRegulationCriterion &&
-        !isProfessionalTrainingCriterion &&
-        !isCompetitionAwardCriterion &&
-        !isExtracurricularActivityCriterion &&
-        !isScientificPublicationCriterion &&
-        !isForeignLanguageCriterion &&
-        (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
-          <section
-            aria-labelledby="criterion-rules-title"
-            className="border-t border-[#e0e3e6] pt-5"
-          >
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <h3 id="criterion-rules-title" className="font-semibold">
-                  Quy tắc quy đổi
-                </h3>
-                <p className="mt-1 text-[13px] text-[#62656f]">
-                  Mỗi quy tắc xác định một giá trị hoặc khoảng dữ liệu và số điểm tương ứng.
-                </p>
-              </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {!isEditing && (
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  const lastMetricCode =
-                    value.rules.at(-1)?.metricCode ?? selectedType?.metrics[0]?.code ?? '';
-                  const metricDefinition = selectedType?.metrics.find(
-                    (metric) => metric.code === lastMetricCode,
-                  );
-                  setValue({
-                    ...value,
-                    rules: [
-                      ...value.rules,
-                      emptyRule(
-                        lastMetricCode,
-                        metricDefinition?.defaultRuleType ?? selectedType?.defaultRuleType,
-                      ),
-                    ],
-                  });
-                }}
-                className="shrink-0"
+                onClick={() => setShowTemplatePicker(true)}
+                className="h-9 gap-1.5 border-[#395ca5]/40 text-xs font-semibold text-[#002b6b] hover:bg-[#e9efff]/60"
               >
-                <Plus aria-hidden="true" /> Thêm mức điểm
+                <Sparkles className="size-3.5 text-amber-500" /> Bắt đầu từ mẫu
               </Button>
-            </div>
+            )}
 
-            <div className="mt-4 grid gap-3">
-              {value.rules.map((rule, index) => (
-                <RuleRow
-                  key={index}
-                  index={index}
-                  invalid={invalidRows.has(index)}
-                  rule={rule}
-                  definition={selectedType}
-                  onChange={(patch) => patchRule(index, patch)}
-                  onDelete={() =>
-                    setValue({
-                      ...value,
-                      rules: value.rules.filter((_, ruleIndex) => ruleIndex !== index),
-                    })
-                  }
-                />
-              ))}
-            </div>
-
-            {showValidation && issues.length > 0 ? (
-              <div
-                role="alert"
-                className="mt-4 rounded-lg border border-[#ffb4ab] bg-[#fff8f7] p-3 text-[13px] text-[#93000a]"
+            {canCreate('CRITERIA') && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSavingTemplate}
+                onClick={handleSaveAsTemplate}
+                className="h-9 text-xs text-[#434651] hover:bg-slate-100"
               >
-                <p className="flex items-center gap-2 font-semibold">
-                  <AlertCircle aria-hidden="true" className="size-4" /> Cần điều chỉnh
-                </p>
-                <ul className="mt-2 list-disc space-y-1 pl-5">
-                  {issues.map((issue, index) => (
-                    <li key={`${issue.type}-${index}`}>{issue.message}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </section>
-        ) : null}
+                Lưu thành mẫu
+              </Button>
+            )}
 
-        {!isGpaCriterion &&
-        !isConductScoreCriterion &&
-        !isProfessionalTrainingCriterion &&
-        !isCompetitionAwardCriterion &&
-        !isExtracurricularActivityCriterion &&
-        !isScientificPublicationCriterion &&
-        !isForeignLanguageCriterion &&
-        (selectedType || (criterion && !criterion.criterionTypeCode)) ? (
-          <RulePreview value={value} />
-        ) : null}
+            {/* Mobile preview toggle */}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowMobilePreview(!showMobilePreview)}
+              className="h-9 gap-1 text-xs lg:hidden"
+            >
+              <Eye className="size-3.5" /> Xem trước form
+            </Button>
 
-        {(isGpaCriterion ||
-          isConductScoreCriterion ||
-          isProfessionalTrainingCriterion ||
-          isCompetitionAwardCriterion ||
-          isExtracurricularActivityCriterion ||
-          isScientificPublicationCriterion ||
-          isForeignLanguageCriterion) &&
-        showValidation &&
-        issues.length > 0 ? (
-          <div
-            role="alert"
-            className="rounded-lg border border-[#ffb4ab] bg-[#fff8f7] p-3 text-[13px] text-[#93000a]"
-          >
-            <p className="flex items-center gap-2 font-semibold">
-              <AlertCircle aria-hidden="true" className="size-4" /> Cần điều chỉnh
-            </p>
-            <ul className="mt-2 list-disc space-y-1 pl-5">
-              {issues.map((issue, index) => (
-                <li key={`${issue.type}-${index}`}>{issue.message}</li>
-              ))}
-            </ul>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="h-9 text-xs"
+            >
+              Hủy bỏ
+            </Button>
+
+            <Button
+              type="button"
+              onClick={(e) => void handleSubmit(e)}
+              disabled={isSubmitting}
+              className="h-9 bg-[#002b6b] px-4 text-xs font-semibold text-white hover:bg-[#002257]"
+            >
+              {isSubmitting ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo tiêu chí'}
+            </Button>
           </div>
-        ) : null}
+        </div>
+
+        {/* Content Body: Two columns layout with independent scrollbars */}
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0">
+          <div className="grid h-full gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(380px,420px)] min-h-0">
+            {/* Left Column: Form Info, Fields + Inline Scoring, Matrix */}
+            <div className="h-full overflow-y-auto pr-3 space-y-6 pb-12 scrollbar-thin scrollbar-thumb-slate-200 hover:scrollbar-thumb-slate-300">
+              {/* 1. General Info Card */}
+              <section className="rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-xs space-y-4">
+                <div className="flex items-center gap-2 border-b border-[#f1f5f9] pb-3">
+                  <span className="grid size-6 place-items-center rounded-full bg-[#e9efff] text-xs font-bold text-[#002b6b]">
+                    1
+                  </span>
+                  <h3 className="text-sm font-bold text-[#191c1e]">Thông tin tiêu chí</h3>
+                </div>
+
+                <div>
+                  <Field label="TÊN TIÊU CHÍ *" explanation="Tên hiển thị công khai cho sinh viên và hội đồng thẩm định.">
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Ví dụ: Điểm trung bình tích lũy (GPA)"
+                      className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                    />
+                  </Field>
+                </div>
+
+                <div>
+                  <Field label="MÔ TẢ VÀ HƯỚNG DẪN" explanation="Giải thích chi tiết yêu cầu, tài liệu hoặc ghi chú cần thiết.">
+                    <textarea
+                      rows={2}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Nhập hướng dẫn nộp minh chứng..."
+                      className="w-full rounded-lg border border-[#c4c6d2] bg-white p-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                    />
+                  </Field>
+                </div>
+
+                <div className="pt-1 border-t border-slate-100">
+                  <label className="flex items-center gap-2 cursor-pointer font-medium text-xs text-[#191c1e]">
+                    <input
+                      type="checkbox"
+                      checked={isMandatory}
+                      onChange={(e) => setIsMandatory(e.target.checked)}
+                      className="size-4 rounded border-[#c4c6d2] text-[#002b6b]"
+                    />
+                    <span>Đây là tiêu chí bắt buộc (sinh viên phải đạt để được xét tuyển)</span>
+                  </label>
+                </div>
+              </section>
+
+              {/* 2. Student Form Fields + Inline Scoring Groups */}
+              <section className="rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-xs">
+                <div className="flex items-center gap-2 border-b border-[#f1f5f9] pb-3 mb-4">
+                  <span className="grid size-6 place-items-center rounded-full bg-[#e9efff] text-xs font-bold text-[#002b6b]">
+                    2
+                  </span>
+                  <h3 className="text-sm font-bold text-[#191c1e]">Thông tin sinh viên cần nộp & Quy tắc chấm điểm</h3>
+                </div>
+
+                <CustomCriterionFieldsEditor
+                  fields={fields}
+                  onChange={setFields}
+                  scoringGroups={scoringGroups}
+                  onScoringGroupChange={handleScoringGroupChange}
+                  onScoringGroupRemove={handleScoringGroupRemove}
+                />
+              </section>
+
+              {/* 3. Scoring & Limit Configuration Card */}
+              <section className="rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-xs space-y-4">
+                <div className="flex items-center gap-2 border-b border-[#f1f5f9] pb-3">
+                  <span className="grid size-6 place-items-center rounded-full bg-[#e9efff] text-xs font-bold text-[#002b6b]">
+                    3
+                  </span>
+                  <h3 className="text-sm font-bold text-[#191c1e]">Cấu hình điểm và trọng số</h3>
+                </div>
+
+                {/* Max Score Cap Option */}
+                <div className="space-y-3 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-4">
+                  <label className="flex items-center gap-2.5 cursor-pointer font-medium text-xs sm:text-sm text-[#191c1e]">
+                    <input
+                      type="checkbox"
+                      checked={hasMaxScoreCap}
+                      onChange={(e) => {
+                        setHasMaxScoreCap(e.target.checked);
+                        if (e.target.checked && (!maxScore || maxScore <= 0)) {
+                          setMaxScore(
+                            calculatedTheoreticalMax && calculatedTheoreticalMax > 0
+                              ? calculatedTheoreticalMax
+                              : 10,
+                          );
+                        }
+                      }}
+                      className="size-4 rounded border-[#c4c6d2] text-[#002b6b]"
+                    />
+                    <span>Giới hạn điểm tối đa cho tiêu chí này</span>
+                  </label>
+
+                  {hasMaxScoreCap ? (
+                    <div className="pt-2">
+                      <Field
+                        label="ĐIỂM TỐI ĐA (ĐIỂM TRẦN) *"
+                        explanation="Mức điểm trần tối đa sinh viên có thể đạt được. Nếu tổng điểm các quy tắc vượt quá mức này, điểm thực tế sẽ được làm tròn/kẹp trần ở mức này."
+                      >
+                        <NumberInput
+                          id="criterion-max-score"
+                          value={maxScore}
+                          onChange={(v) => setMaxScore(Number.isNaN(v) ? 0 : v)}
+                          placeholder="10"
+                        />
+                      </Field>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[#62656f]">
+                      Không áp dụng điểm trần riêng. Điểm tối đa sẽ được tính tự động theo tổng điểm từ các quy tắc chấm điểm (hiện tại:{' '}
+                      <strong className="text-[#002b6b] font-semibold">
+                        {calculatedTheoreticalMax === null ? 'Chưa giới hạn' : `${calculatedTheoreticalMax} đ`}
+                      </strong>
+                      ).
+                    </p>
+                  )}
+                </div>
+
+                {/* Weight */}
+                <div className="max-w-xs pt-1">
+                  <WeightField value={weight} onChange={setWeight} />
+                </div>
+              </section>
+
+              {/* Bottom Inline Actions */}
+              <div className="flex items-center justify-between rounded-xl border border-[#c4c6d2] bg-white p-4 shadow-xs">
+                <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
+                  <ArrowLeft className="mr-1.5 size-4" /> Quay lại danh sách
+                </Button>
+                <div className="flex items-center gap-2">
+                  <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
+                    Hủy bỏ
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="bg-[#002b6b] text-white hover:bg-[#002257] font-semibold px-6"
+                  >
+                    {isSubmitting ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo tiêu chí'}
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: Sticky Preview & Real-time Alerts */}
+            <aside
+              className={`h-full overflow-y-auto pr-3 space-y-4 pb-12 scrollbar-thin scrollbar-thumb-slate-200 hover:scrollbar-thumb-slate-300 ${
+                showMobilePreview ? 'block' : 'hidden lg:block'
+              }`}
+            >
+              {/* Panel Title Card */}
+              <div className="flex items-center justify-between rounded-xl border border-[#c4c6d2] bg-white px-4 py-3 shadow-xs">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid size-7 place-items-center rounded-lg bg-[#e9efff] text-[#002b6b]">
+                    <Eye className="size-4" />
+                  </span>
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#002b6b]">
+                      Xem trước biểu mẫu sinh viên
+                    </h3>
+                    <p className="text-[11px] text-[#62656f]">
+                      Giao diện hiển thị trực tiếp khi sinh viên nộp hồ sơ
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                  Live Preview
+                </span>
+              </div>
+
+              {/* Theoretical Max vs Declared Max Alert */}
+              <div
+                className={`rounded-xl border p-3.5 text-xs transition ${
+                  !hasMaxScoreCap
+                    ? 'border-blue-200 bg-blue-50/80 text-blue-900'
+                    : calculatedTheoreticalMax === null || calculatedTheoreticalMax !== maxScore
+                      ? 'border-amber-300 bg-amber-50 text-amber-900'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                }`}
+              >
+                <div className="flex items-start gap-2">
+                  {!hasMaxScoreCap ? (
+                    <CheckCircle2 className="size-4 shrink-0 text-blue-600 mt-0.5" />
+                  ) : calculatedTheoreticalMax === null || calculatedTheoreticalMax !== maxScore ? (
+                    <AlertTriangle className="size-4 shrink-0 text-amber-600 mt-0.5" />
+                  ) : (
+                    <CheckCircle2 className="size-4 shrink-0 text-emerald-600 mt-0.5" />
+                  )}
+                  <div>
+                    <div className="font-bold">
+                      {hasMaxScoreCap ? (
+                        <>
+                          Điểm tối đa lý thuyết:{' '}
+                          {calculatedTheoreticalMax === null
+                            ? 'Không giới hạn'
+                            : `${calculatedTheoreticalMax} đ`}
+                          {' — '}
+                          Điểm trần giới hạn: {maxScore} đ
+                        </>
+                      ) : (
+                        <>
+                          Điểm tối đa theo quy tắc:{' '}
+                          {calculatedTheoreticalMax === null
+                            ? 'Không giới hạn'
+                            : `${calculatedTheoreticalMax} đ`}
+                          {' (Không đặt điểm trần)'}
+                        </>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed opacity-90">
+                      {!hasMaxScoreCap
+                        ? 'Điểm thực tế của sinh viên sẽ được tính trực tiếp từ các quy tắc bên trái mà không bị giới hạn bởi điểm trần.'
+                        : calculatedTheoreticalMax === null
+                          ? `Cảnh báo: Quy tắc hiện tại không có điểm trần lý thuyết. Điểm thực tế sẽ bị kẹp trần ở mức ${maxScore}đ.`
+                          : calculatedTheoreticalMax !== maxScore
+                            ? `Chú ý: Tổng điểm từ các quy tắc (${calculatedTheoreticalMax}đ) khác với điểm giới hạn (${maxScore}đ). Điểm tính thực tế sẽ bị kẹp trần ở mức ${maxScore}đ.`
+                            : 'Tuyệt vời: Tổng điểm các quy tắc khớp chính xác với điểm tối đa giới hạn.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Student Form Live Preview */}
+              <CriterionStudentFormPreview
+                criterionName={name || 'Tên tiêu chí'}
+                criterionDescription={description}
+                fields={fields}
+                isMandatory={isMandatory}
+                maxScore={effectiveMaxScore}
+              />
+            </aside>
+          </div>
+        </form>
       </div>
 
-      <footer className="sticky bottom-0 z-10 flex flex-col gap-3 rounded-b-xl border-t border-[#e0e3e6] bg-[#f7f9fc] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-h-5">
-          {submitError ? (
-            <p role="alert" className="text-sm text-[#ba1a1a]">
-              {submitError}
-            </p>
-          ) : null}
-        </div>
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={onCancel} className="h-10 px-4">
-            Hủy
-          </Button>
-          <Button
-            type="submit"
-            disabled={isSaving}
-            className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
-          >
-            {isSaving ? (
-              <LoaderCircle aria-hidden="true" className="animate-spin" />
-            ) : (
-              <Save aria-hidden="true" />
-            )}
-            {isSaving ? 'Đang lưu...' : 'Lưu tiêu chí'}
-          </Button>
-        </div>
-      </footer>
-    </form>
-  );
-}
-
-function HierarchyTrail({
-  categoryLabel,
-  criterionLabel,
-}: {
-  categoryLabel?: string;
-  criterionLabel?: string;
-}) {
-  const items = [
-    categoryLabel ?? 'Nhóm tiêu chí',
-    criterionLabel ?? 'Loại tiêu chí',
-    'Quy định chi tiết',
-    'Điểm quy đổi',
-  ];
-  return (
-    <nav
-      aria-label="Trình tự cấu hình tiêu chí"
-      className="overflow-x-auto rounded-lg bg-[#f2f4f7] px-3 py-2.5"
-    >
-      <ol className="flex min-w-max items-center gap-1 text-xs font-medium text-[#62656f]">
-        {items.map((item, index) => (
-          <li key={item} className="flex items-center gap-1">
-            <span
-              className={
-                index < 2 && ((index === 0 && categoryLabel) || (index === 1 && criterionLabel))
-                  ? 'text-[#002b6b]'
-                  : ''
-              }
-            >
-              {item}
-            </span>
-            {index < items.length - 1 ? (
-              <ChevronRight aria-hidden="true" className="size-3.5 text-[#9a9da7]" />
-            ) : null}
-          </li>
-        ))}
-      </ol>
-    </nav>
+      {/* Template Picker Dialog */}
+      <CriterionTemplatePicker
+        isOpen={showTemplatePicker}
+        onClose={() => setShowTemplatePicker(false)}
+        onSelect={handleSelectTemplate}
+      />
+    </main>
   );
 }

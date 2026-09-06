@@ -1,4 +1,97 @@
+import type {
+  AchievementAttributeField,
+  AchievementTypeResponse,
+} from '../achievements/achievement.types';
 import type { PublicationScope } from './schemas/scoring-set.schema';
+
+export const SCORING_METHODS = ['TIERS', 'LINEAR', 'MATRIX'] as const;
+export type ScoringMethod = (typeof SCORING_METHODS)[number];
+
+export interface TierRule {
+  min?: number;
+  minInclusive?: boolean;
+  max?: number;
+  maxInclusive?: boolean;
+  optionValue?: string;
+  score: number;
+}
+
+export interface LinearRule {
+  threshold: number;
+  baseScore: number;
+  unitSize: number;
+  pointsPerUnit: number;
+  cap?: number;
+  bonusThreshold?: number;
+  bonusScore?: number;
+}
+
+export interface MatrixAxis {
+  optionValue?: string;
+  min?: number;
+  minInclusive?: boolean;
+  max?: number;
+  maxInclusive?: boolean;
+}
+
+export interface MatrixCell {
+  row: MatrixAxis;
+  column: MatrixAxis;
+  score: number;
+}
+
+export interface ScoringGroup {
+  id: string;
+  label?: string;
+  method: ScoringMethod;
+  fieldKey: string;
+  secondaryFieldKey?: string | null;
+  tiers?: TierRule[];
+  linear?: LinearRule | null;
+  matrix?: MatrixCell[];
+  disqualifyIfUnmatched?: boolean;
+}
+
+export interface CriterionScoringConfig {
+  groups: ScoringGroup[];
+}
+
+export interface CriterionScoreBreakdownRow {
+  criterionId: string;
+  criterionCode: string;
+  criterionName: string;
+  rawScore: number;
+  weight: number;
+  score: number;
+  maxScore: number;
+  maxWeightedScore: number;
+  isAutoScored: boolean;
+  fellBack: boolean;
+  disqualified: boolean;
+  sourceAchievementId: string | null;
+  details: Array<Record<string, unknown>>;
+}
+
+export interface CriterionTemplateResponse {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  category: 'ACADEMIC' | 'PERSONAL_ACHIEVEMENT' | 'OTHER';
+  isSystem: boolean;
+  publicationScope: PublicationScope;
+  ownerUserId: string | null;
+  majorCode: string | null;
+  facultyCode: string | null;
+  maxScore: number;
+  weight: number;
+  fallbackScore: number;
+  isMandatory: boolean;
+  inputSchema: AchievementAttributeField[];
+  scoring: CriterionScoringConfig;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export const RULE_TYPES = ['NUMERIC_RANGE', 'CATEGORY_MATCH', 'EXACT_VALUE'] as const;
 export type RuleType = (typeof RULE_TYPES)[number];
@@ -45,6 +138,10 @@ export interface EvaluationCriterionResponse {
   code: string;
   categoryCode: string | null;
   criterionTypeCode: string | null;
+  achievementTypeId: string | null;
+  inputSchema: AchievementAttributeField[];
+  scoring: CriterionScoringConfig;
+  templateCode: string | null;
   name: string;
   description: string;
   maxScore: number;
@@ -191,6 +288,8 @@ export interface ReusableCriterionSummary {
   code: string;
   categoryCode: string | null;
   criterionTypeCode: string | null;
+  achievementTypeId: string | null;
+  inputSchema: AchievementAttributeField[];
   name: string;
   description: string;
   maxScore: number;
@@ -207,4 +306,12 @@ export interface ReusableCriterionSummary {
 export interface ReusableCriteriaListResponse {
   items: ReusableCriterionSummary[];
   pagination: PaginationMetadata;
+}
+
+export interface CriterionDefinitionResponse extends AchievementTypeResponse {
+  createdByUserId: string | null;
+  facultyCode: string | null;
+  isCriterionDefinition: true;
+  majorCode: string | null;
+  publicationScope: PublicationScope;
 }

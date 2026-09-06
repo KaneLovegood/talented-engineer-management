@@ -6,40 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 
 function getCriterionMinScore(item: EvaluationCriterion): number {
-  const scores: number[] = [];
-
-  if (Array.isArray(item.rules) && item.rules.length > 0) {
-    item.rules.forEach((rule) => {
-      if (typeof rule.convertedScore === 'number' && !Number.isNaN(rule.convertedScore)) {
-        scores.push(rule.convertedScore);
-      }
-    });
-  }
-
-  if (item.gpaConfig && typeof item.gpaConfig.baseScore === 'number') {
-    scores.push(item.gpaConfig.baseScore);
-  }
-
-  if (item.creditConfig && typeof item.creditConfig.baseBonusScore === 'number') {
-    scores.push(item.creditConfig.baseBonusScore);
-  }
-
-  if (
-    item.professionalTrainingConfig &&
-    typeof item.professionalTrainingConfig.baseBonusScore === 'number'
-  ) {
-    scores.push(item.professionalTrainingConfig.baseBonusScore);
-  }
-
-  if (typeof item.fallbackScore === 'number' && item.fallbackScore > 0) {
-    scores.push(item.fallbackScore);
-  }
-
-  if (scores.length > 0) {
-    return Math.min(...scores);
-  }
-
-  return item.fallbackScore || 0;
+  return (item.fallbackScore || 0) * (item.weight ?? 1);
 }
 
 export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCriterion[] }) {
@@ -63,9 +30,10 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
     const mandatoryList: string[] = [];
 
     criteria.forEach((item) => {
-      maxTotalScore += item.maxScore || 0;
+      const weight = item.weight ?? 1;
+      maxTotalScore += (item.maxScore || 0) * weight;
       minTotalScore += getCriterionMinScore(item);
-      totalRulesCount += item.rules?.length || 0;
+      totalRulesCount += item.scoring?.groups?.length || 0;
       if (item.isMandatory) {
         mandatoryCount += 1;
         mandatoryList.push(item.name);
@@ -75,8 +43,8 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
     return {
       mandatoryCount,
       mandatoryList,
-      maxTotalScore,
-      minTotalScore,
+      maxTotalScore: Math.round(maxTotalScore * 10_000) / 10_000,
+      minTotalScore: Math.round(minTotalScore * 10_000) / 10_000,
       totalCriteria: criteria.length,
       totalRulesCount,
     };

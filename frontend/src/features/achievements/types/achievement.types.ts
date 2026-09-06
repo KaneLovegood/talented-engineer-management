@@ -22,6 +22,7 @@ export interface AchievementAttributeField {
   options?: string[];
   placeholder?: string;
   validation?: AttributeFieldValidation;
+  mapsTo?: string;
 }
 
 export type AchievementConfigurationType =
@@ -85,6 +86,8 @@ export interface ActiveCycleCriterion {
   isMandatory: boolean;
   requiresStudentSelection: boolean;
   pointsDescription: string;
+  achievementTypeId?: string | null;
+  inputSchema?: AchievementAttributeField[];
 }
 
 export interface ActiveCycle {

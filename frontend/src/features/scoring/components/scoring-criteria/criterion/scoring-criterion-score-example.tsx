@@ -1,54 +1,21 @@
 'use client';
 
-import { X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-
-import type { CriteriaProfileDetail } from '@/features/programs/types/programs.types';
 import {
-  AWARD_LEVELS,
-  AWARD_RANKS,
-} from '@/features/scoring/components/scoring-rules/metrics/achievement/competition-award-metric';
-import { formatLanguageRuleCondition } from '@/features/scoring/components/scoring-rules/metrics/achievement/foreign-language-metric';
-import type {
-  EvaluationCriterion,
-  GpaIncrementConfig,
-} from '@/features/scoring/types/scoring.types';
+  AlertCircle,
+  Calculator,
+  CheckCircle2,
+  HelpCircle,
+  X,
+} from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+
+import { Button } from '@/components/ui/button';
+import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
+import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
+import { scoreAchievement } from '@/features/scoring/utils/criterion-scoring';
 
 const fieldClass =
-  'h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20';
-
-const metricLabels: Record<string, string> = {
-  CONDUCT_SCORE: 'Điểm rèn luyện',
-  GPA: 'Điểm trung bình',
-};
-
-function metricLabel(metricCode: string): string {
-  return metricLabels[metricCode] ?? metricCode;
-}
-
-function toSystemTemplateCriterion(
-  item: CriteriaProfileDetail['items'][number],
-): EvaluationCriterion {
-  return {
-    id: item.code,
-    versionId: 'SYSTEM',
-    code: item.code,
-    categoryCode: null,
-    criterionTypeCode: null,
-    name: item.name,
-    description: `Điều kiện: ${item.condition}. Điểm: ${item.pointsDescription}.`,
-    maxScore: 0,
-    weight: 1,
-    fallbackScore: 0,
-    isMandatory: false,
-    gpaConfig: null,
-    creditConfig: null,
-    professionalTrainingConfig: null,
-    rules: [],
-    createdAt: '',
-    updatedAt: '',
-  };
-}
+  'h-9 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-xs outline-none transition focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20';
 
 export function ScoringCriterionScoreExampleDialog({
   criterion,
@@ -57,383 +24,231 @@ export function ScoringCriterionScoreExampleDialog({
   criterion: EvaluationCriterion;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
+  const fields = criterion.inputSchema ?? [];
+
+  // Form simulation values
+  const [formValues, setFormValues] = useState<Record<string, unknown>>(() => {
+    const initial: Record<string, unknown> = {};
+    fields.forEach((f) => {
+      if (f.type === 'select' && f.options?.[0]) {
+        initial[f.key] = f.options[0];
+      } else {
+        initial[f.key] = '';
       }
+    });
+    return initial;
+  });
+
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
     };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
   }, [onClose]);
+
+  const handleChange = (key: string, value: unknown) => {
+    setFormValues((prev) => ({ ...prev, [key]: value }));
+  };
+
+  // Run simulation engine
+  const simulationResult = useMemo(() => {
+    return scoreAchievement(criterion, {
+      achievementSnapshot: { attributes: formValues },
+    });
+  }, [criterion, formValues]);
+
+  const weight = criterion.weight ?? 1;
+  const finalScore =
+    Math.round(simulationResult.raw * weight * 10_000) / 10_000;
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-[#001b3d]/45 p-4"
-      onMouseDown={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="simulation-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
     >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="criterion-example-title"
-        onMouseDown={(event) => event.stopPropagation()}
-        className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#c4c6d2] bg-white shadow-[0_20px_60px_rgba(0,27,61,0.25)]"
-      >
-        <header className="sticky top-0 flex items-start justify-between gap-4 border-b border-[#e0e3e6] bg-white p-5">
-          <div>
-            <p className="text-[12px] font-semibold tracking-[0.06em] text-[#395ca5] uppercase">
-              {criterion.name}
-            </p>
-            <h2 id="criterion-example-title" className="mt-1 text-xl font-bold">
-              Ví dụ tính điểm: {criterion.name}
-            </h2>
-            <p className="mt-1 text-sm text-[#434651]">
-              Nhập một giá trị thực tế để kiểm tra điểm quy đổi của cấu hình hiện tại.
-            </p>
+      <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs" onClick={onClose} />
+
+      <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-[#c4c6d2] bg-white shadow-2xl overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-[#e2e8f0] px-6 py-4">
+          <div className="flex items-center gap-2.5">
+            <span className="grid size-9 place-items-center rounded-xl bg-[#d9e2ff] text-[#002b6b]">
+              <Calculator className="size-5" />
+            </span>
+            <div>
+              <h2
+                id="simulation-title"
+                className="font-[family-name:var(--font-hanken)] text-base font-bold text-[#191c1e]"
+              >
+                Mô phỏng tính điểm: {criterion.name}
+              </h2>
+              <p className="text-xs text-[#62656f]">
+                Nhập thử dữ liệu để kiểm tra công thức tính điểm và điều kiện loại trừ
+              </p>
+            </div>
           </div>
           <button
             type="button"
-            aria-label="Đóng ví dụ tính điểm"
             onClick={onClose}
-            className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-[#eceef1] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
+            aria-label="Đóng"
+            className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
-            <X aria-hidden="true" className="size-5" />
+            <X className="size-4" />
           </button>
-        </header>
+        </div>
 
-        <CriterionScoreExample criterion={criterion} />
-      </section>
-    </div>
-  );
-}
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {/* Inputs Section */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#62656f]">
+              Dữ liệu thử nghiệm
+            </h3>
 
-function CriterionScoreExample({ criterion }: { criterion: EvaluationCriterion }) {
-  const isGpa = Boolean(criterion.gpaConfig);
-  const isCompetitionAward =
-    criterion.criterionTypeCode === 'COMPETITION_AWARD' || criterion.code === 'COMPETITION_AWARD';
+            {fields.length === 0 ? (
+              <p className="text-xs text-slate-500 italic">
+                Tiêu chí này chưa có trường thông tin nào.
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {fields.map((f) => (
+                  <div key={f.key} className="space-y-1">
+                    <label className="flex items-center justify-between text-xs font-medium text-[#191c1e]">
+                      <span>{f.label}</span>
+                      <span className="font-mono text-[10px] text-slate-400">({f.type})</span>
+                    </label>
 
-  const metricCodes = [...new Set(criterion.rules.map((rule) => rule.metricCode))];
-  const [metricCode, setMetricCode] = useState(metricCodes[0] ?? '');
-  const [value, setValue] = useState(() => initialExampleValue(criterion));
-
-  const [awardLevelCode, setAwardLevelCode] = useState(() => {
-    const firstRule = criterion.rules[0];
-    if (firstRule?.categoryValue) {
-      const foundLevel = AWARD_LEVELS.find((l) =>
-        firstRule.categoryValue?.toLowerCase().includes(l.label.toLowerCase()),
-      );
-      if (foundLevel) {
-        return foundLevel.code;
-      }
-    }
-    return AWARD_LEVELS[0].code;
-  });
-
-  const [awardRankId, setAwardRankId] = useState(() => {
-    const firstRule = criterion.rules[0];
-    if (firstRule?.categoryValue) {
-      const foundRank = AWARD_RANKS.find((r) =>
-        firstRule.categoryValue?.toLowerCase().includes(r.label.toLowerCase()),
-      );
-      if (foundRank) {
-        return foundRank.id;
-      }
-    }
-    return AWARD_RANKS[0].id;
-  });
-
-  const activeLevel = AWARD_LEVELS.find((l) => l.code === awardLevelCode) ?? AWARD_LEVELS[0];
-  const activeRank = AWARD_RANKS.find((r) => r.id === awardRankId) ?? AWARD_RANKS[0];
-  const competitionAwardValue = `${activeLevel.label} - ${activeRank.label}`;
-
-  const valueToCalculate = isCompetitionAward ? competitionAwardValue : value;
-
-  const result = isGpa
-    ? calculateGpaExample(criterion, valueToCalculate)
-    : calculateRuleExample(criterion, metricCode, valueToCalculate);
-
-  const categoryOptions = useMemo(() => {
-    const options: Array<{ label: string; value: string }> = [];
-    criterion.rules.forEach((rule) => {
-      if (rule.categoryValue && rule.categoryValue.trim() !== '') {
-        const trimmed = rule.categoryValue.trim();
-        if (!options.some((option) => option.value === trimmed)) {
-          options.push({
-            label: formatLanguageRuleCondition(trimmed),
-            value: trimmed,
-          });
-        }
-      }
-    });
-    return options;
-  }, [criterion.rules]);
-
-  const isNumericInput = isGpa || criterion.rules.some((rule) => rule.ruleType === 'NUMERIC_RANGE');
-
-  return (
-    <div className="p-5">
-      <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
-        {isCompetitionAward ? (
-          <>
-            <label className="block">
-              <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651]">
-                CẤP CUỘC THI
-              </span>
-              <select
-                value={awardLevelCode}
-                onChange={(event) => setAwardLevelCode(event.target.value)}
-                className={fieldClass}
-              >
-                {AWARD_LEVELS.map((level) => (
-                  <option key={level.code} value={level.code}>
-                    {level.label}
-                  </option>
+                    {f.type === 'select' ? (
+                      <select
+                        value={String(formValues[f.key] ?? '')}
+                        onChange={(e) => handleChange(f.key, e.target.value)}
+                        className={fieldClass}
+                      >
+                        <option value="">-- Chưa chọn --</option>
+                        {(f.options ?? []).map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    ) : f.type === 'number' ? (
+                      <input
+                        type="number"
+                        step={f.validation?.step ?? 'any'}
+                        value={formValues[f.key] !== undefined ? String(formValues[f.key]) : ''}
+                        onChange={(e) =>
+                          handleChange(
+                            f.key,
+                            e.target.value !== '' ? Number(e.target.value) : '',
+                          )
+                        }
+                        placeholder={f.placeholder ?? 'Nhập số...'}
+                        className={fieldClass}
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        value={String(formValues[f.key] ?? '')}
+                        onChange={(e) => handleChange(f.key, e.target.value)}
+                        placeholder={f.placeholder ?? 'Nhập giá trị...'}
+                        className={fieldClass}
+                      />
+                    )}
+                  </div>
                 ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651]">
-                HẠNG GIẢI / HUY CHƯƠNG
-              </span>
-              <select
-                value={awardRankId}
-                onChange={(event) => setAwardRankId(event.target.value)}
-                className={fieldClass}
-              >
-                <optgroup label="Hạng giải">
-                  {AWARD_RANKS.filter((r) => r.group === 'PRIZE').map((rank) => (
-                    <option key={rank.id} value={rank.id}>
-                      {rank.label}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Huy chương">
-                  {AWARD_RANKS.filter((r) => r.group === 'MEDAL').map((rank) => (
-                    <option key={rank.id} value={rank.id}>
-                      {rank.label}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            </label>
-          </>
-        ) : (
-          <>
-            {metricCodes.length > 1 ? (
-              <label className="block">
-                <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651]">
-                  DỮ LIỆU ĐẦU VÀO
-                </span>
-                <select
-                  value={metricCode}
-                  onChange={(event) => setMetricCode(event.target.value)}
-                  className={fieldClass}
-                >
-                  {metricCodes.map((code) => (
-                    <option key={code} value={code}>
-                      {metricLabel(code)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            <label className={`block ${metricCodes.length > 1 ? '' : 'sm:col-span-2'}`}>
-              <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651]">
-                {isGpa ? 'GPA THỰC TẾ' : 'GIÁ TRỊ CẦN KIỂM TRA'}
-              </span>
-              {isNumericInput ? (
-                <input
-                  type="number"
-                  step={isGpa ? '0.01' : 'any'}
-                  value={value}
-                  onChange={(event) => setValue(event.target.value)}
-                  className={fieldClass}
-                />
-              ) : categoryOptions.length > 0 ? (
-                <select
-                  value={value}
-                  onChange={(event) => setValue(event.target.value)}
-                  className={fieldClass}
-                >
-                  {categoryOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type="text"
-                  value={value}
-                  onChange={(event) => setValue(event.target.value)}
-                  className={fieldClass}
-                />
-              )}
-            </label>
-          </>
-        )}
+              </div>
+            )}
+          </div>
+
+          {/* Results Section */}
+          <div className="space-y-3 rounded-xl border border-[#c4c6d2]/80 bg-[#f8fafc] p-4 text-xs">
+            <h3 className="font-bold text-[#002b6b] border-b border-[#e2e8f0] pb-2">
+              Kết quả tính điểm tự động
+            </h3>
+
+            {/* Disqualified Alert */}
+            {simulationResult.disqualified && (
+              <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-800">
+                <AlertCircle className="size-4 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold">Hồ sơ bị loại (Disqualified)</div>
+                  <p className="mt-0.5 text-[11px]">
+                    Dữ liệu nhập vào không khớp với quy tắc bắt buộc của nhóm có cờ loại trực tiếp.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Fallback Notice */}
+            {simulationResult.fellBack && !simulationResult.disqualified && (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
+                <HelpCircle className="size-4 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold">Áp dụng điểm mặc định (Fallback)</div>
+                  <p className="mt-0.5 text-[11px]">
+                    Dữ liệu không khớp nhóm quy tắc nào, tiêu chí nhận điểm mặc định: {criterion.fallbackScore}đ.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Step-by-step summary */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+              <div className="rounded-lg bg-white p-2.5 border border-[#e2e8f0] text-center">
+                <div className="text-[10px] uppercase font-semibold text-[#62656f]">Điểm thô (Raw)</div>
+                <div className="text-base font-bold text-[#191c1e]">{simulationResult.raw} đ</div>
+              </div>
+
+              <div className="rounded-lg bg-white p-2.5 border border-[#e2e8f0] text-center">
+                <div className="text-[10px] uppercase font-semibold text-[#62656f]">Điểm trần (Max)</div>
+                <div className="text-base font-bold text-[#191c1e]">{criterion.maxScore} đ</div>
+              </div>
+
+              <div className="rounded-lg bg-white p-2.5 border border-[#e2e8f0] text-center">
+                <div className="text-[10px] uppercase font-semibold text-[#62656f]">Trọng số</div>
+                <div className="text-base font-bold text-[#191c1e]">&times;{weight}</div>
+              </div>
+
+              <div className="rounded-lg bg-[#002b6b] p-2.5 text-white text-center">
+                <div className="text-[10px] uppercase font-semibold text-slate-200">Điểm cuối cùng</div>
+                <div className="text-base font-bold text-white">{finalScore} đ</div>
+              </div>
+            </div>
+
+            {/* Details per group */}
+            {simulationResult.details.length > 0 && (
+              <div className="space-y-1.5 pt-2">
+                <div className="text-[11px] font-bold text-[#62656f] uppercase">
+                  Chi tiết khớp từng nhóm:
+                </div>
+                {simulationResult.details.map((dt, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between rounded bg-white px-3 py-1.5 border border-[#e2e8f0] text-[11px]"
+                  >
+                    <span>
+                      Trường <strong>{String(dt.fieldKey)}</strong>: nhận diện &quot;{String(dt.recognizedValue ?? 'Trống')}&quot;
+                    </span>
+                    <strong className="text-[#002b6b]">
+                      {dt.score !== undefined ? `${dt.score} đ` : 'Chưa có điểm'}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end border-t border-[#e2e8f0] px-6 py-3 bg-[#f8fafc]">
+          <Button type="button" variant="outline" size="sm" onClick={onClose}>
+            Đóng
+          </Button>
+        </div>
       </div>
-
-      <aside
-        aria-live="polite"
-        className="mt-5 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4"
-      >
-        <h3 className="text-sm font-semibold text-[#002b6b]">
-          {isGpa ? 'Minh họa theo cấu hình hiện tại' : 'Kết quả minh họa'}
-        </h3>
-        {isGpa && criterion.gpaConfig ? (
-          <GpaScoreExplanation
-            config={criterion.gpaConfig}
-            gpa={Number(value)}
-            result={result}
-            weight={criterion.weight}
-          />
-        ) : (
-          <>
-            <p className="mt-2 text-sm leading-5 text-[#273142]">{result.explanation}</p>
-            <p className="mt-3 text-lg font-semibold text-[#002b6b]">
-              Điểm cuối: {result.finalScore} điểm
-            </p>
-          </>
-        )}
-      </aside>
-
-      <p className="mt-4 text-[12px] leading-4 text-[#62656f]">
-        Đây là minh họa phía giao diện dựa trên cấu hình đang lưu; khi công bố, server vẫn kiểm tra
-        lại toàn bộ quy tắc.
-      </p>
     </div>
   );
-}
-
-function GpaScoreExplanation({
-  config,
-  gpa,
-  result,
-  weight,
-}: {
-  config: GpaIncrementConfig;
-  gpa: number;
-  result: ReturnType<typeof calculateGpaExample>;
-  weight: number;
-}) {
-  const canShowExample = Number.isFinite(gpa) && result.convertedScore !== undefined;
-
-  return (
-    <div className="mt-2 grid gap-1 text-sm leading-5 text-[#273142]">
-      <p>
-        GPA {config.minimumGpa} nhận {config.baseScore} điểm quy đổi.
-      </p>
-      <p>
-        Mỗi tăng {config.gpaIncrement} GPA cộng thêm {config.pointsPerIncrement} điểm.
-      </p>
-      <p>
-        Trọng số: (Điểm quy đổi) × (Trọng số) = <strong>Điểm cuối cùng</strong>.
-      </p>
-      {canShowExample ? (
-        <p>
-          Ví dụ GPA {gpa}:{' '}
-          <strong>
-            {result.convertedScore} × {weight} = {result.finalScore} điểm.
-          </strong>
-        </p>
-      ) : (
-        <p>{result.explanation}</p>
-      )}
-    </div>
-  );
-}
-
-function initialExampleValue(criterion: EvaluationCriterion): string {
-  if (criterion.gpaConfig) {
-    return String(criterion.gpaConfig.minimumGpa);
-  }
-  const firstRule = criterion.rules[0];
-  if (!firstRule) {
-    return '';
-  }
-  return firstRule.ruleType === 'NUMERIC_RANGE'
-    ? String(firstRule.minValue ?? '')
-    : (firstRule.categoryValue ?? '');
-}
-
-function calculateGpaExample(criterion: EvaluationCriterion, value: string) {
-  const config = criterion.gpaConfig;
-  const gpa = Number(value);
-  if (!config || !Number.isFinite(gpa)) {
-    return {
-      explanation: 'Nhập GPA hợp lệ để xem kết quả.',
-      finalScore: 0,
-      convertedScore: undefined,
-    };
-  }
-  if (gpa < config.minimumGpa || gpa > config.maximumGpa) {
-    const finalScore = Number((criterion.fallbackScore * criterion.weight).toFixed(4));
-    return {
-      explanation: `GPA phải nằm trong khoảng ${config.minimumGpa} đến ${config.maximumGpa}. Điểm cuối = ${criterion.fallbackScore} × ${criterion.weight} = ${finalScore} điểm.`,
-      finalScore,
-      convertedScore: undefined,
-    };
-  }
-  const increments = Math.floor((gpa - config.minimumGpa) / config.gpaIncrement + 1e-9);
-  const convertedScore = Number(
-    (config.baseScore + increments * config.pointsPerIncrement).toFixed(4),
-  );
-  const finalScore = Number((convertedScore * criterion.weight).toFixed(4));
-  return {
-    explanation: `Điểm cuối = [${config.baseScore} + ⌊(${gpa} − ${config.minimumGpa}) / ${config.gpaIncrement}⌋ × ${config.pointsPerIncrement}] × ${criterion.weight} = [${config.baseScore} + ${increments} × ${config.pointsPerIncrement}] × ${criterion.weight} = ${finalScore} điểm.`,
-    finalScore,
-    convertedScore,
-  };
-}
-
-function calculateRuleExample(criterion: EvaluationCriterion, metricCode: string, value: string) {
-  const matchedRule = criterion.rules.find((rule) => {
-    if (rule.metricCode !== metricCode) {
-      return false;
-    }
-    if (rule.ruleType === 'NUMERIC_RANGE') {
-      const numericValue = Number(value);
-      if (!Number.isFinite(numericValue) || rule.minValue === null || rule.maxValue === null) {
-        return false;
-      }
-      const meetsLower = rule.minInclusive
-        ? numericValue >= rule.minValue
-        : numericValue > rule.minValue;
-      const meetsUpper = rule.maxInclusive
-        ? numericValue <= rule.maxValue
-        : numericValue < rule.maxValue;
-      return meetsLower && meetsUpper;
-    }
-    return value.trim() === (rule.categoryValue ?? '').trim();
-  });
-  const convertedScore = matchedRule?.convertedScore ?? criterion.fallbackScore;
-  const finalScore = Number((convertedScore * criterion.weight).toFixed(4));
-  const displayValue = formatLanguageRuleCondition(value);
-  return {
-    explanation: matchedRule
-      ? `Giá trị “${displayValue}” khớp quy tắc ${ruleCondition(matchedRule)} và nhận ${convertedScore} điểm quy đổi; nhân trọng số ${criterion.weight}.`
-      : `Không có quy tắc phù hợp cho giá trị “${displayValue}”; áp dụng điểm mặc định ${criterion.fallbackScore}, rồi nhân trọng số ${criterion.weight}.`,
-    finalScore,
-    convertedScore: undefined,
-  };
-}
-
-export function ruleTypeLabel(ruleType: EvaluationCriterion['rules'][number]['ruleType']): string {
-  if (ruleType === 'NUMERIC_RANGE') {
-    return 'Khoảng số';
-  }
-  if (ruleType === 'CATEGORY_MATCH') {
-    return 'Khớp danh mục';
-  }
-  return 'Giá trị chính xác';
-}
-
-function ruleCondition(rule: EvaluationCriterion['rules'][number]): string {
-  if (rule.ruleType !== 'NUMERIC_RANGE') {
-    return formatLanguageRuleCondition(rule.categoryValue ?? undefined);
-  }
-  const lowerOperator = rule.minInclusive ? '≤' : '<';
-  const upperOperator = rule.maxInclusive ? '≤' : '<';
-  return `${rule.minValue ?? '−∞'} ${lowerOperator} ${metricLabel(rule.metricCode)} ${upperOperator} ${rule.maxValue ?? '+∞'}`;
 }

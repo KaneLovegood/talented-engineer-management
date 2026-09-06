@@ -42,6 +42,10 @@ export class AchievementAttributeFieldDto {
   @IsString()
   label!: string;
 
+  @IsOptional()
+  @IsString()
+  mapsTo?: string;
+
   @IsEnum(['text', 'number', 'date', 'select', 'textarea'])
   type!: 'text' | 'number' | 'date' | 'select' | 'textarea';
 

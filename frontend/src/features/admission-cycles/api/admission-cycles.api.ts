@@ -124,6 +124,12 @@ export function admissionCycleErrorMessage(error: unknown): string {
       }
     | undefined;
 
+  if (body?.code === 'CYCLE_REVIEW_NOT_ACTIVE') {
+    return 'Chỉ có thể thực hiện thẩm định và duyệt khi đợt xét tuyển đang ở trạng thái xét duyệt.';
+  }
+  if (body?.code === 'APPLICATION_NOT_SUBMITTED') {
+    return 'Hồ sơ chưa được nộp hoặc đã bị hủy, không thể thực hiện xét duyệt.';
+  }
   if (body?.code === 'CYCLE_CRITERIA_NOT_LINKED') {
     return 'Phiên bản bộ tiêu chí chưa được liên kết với chương trình học.';
   }
