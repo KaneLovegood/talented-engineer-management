@@ -19,7 +19,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CopyCriteriaDto } from './dto/copy-criteria.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
-import { CriterionDto, UpdateCriterionDefinitionDto } from './dto/criterion.dto';
+import { CriterionDto } from './dto/criterion.dto';
 import { DelegateCoordinatorsDto } from './dto/delegate-coordinators.dto';
 import { ListReusableCriteriaQueryDto } from './dto/list-reusable-criteria-query.dto';
 import { ListReusableSourceVersionsQueryDto } from './dto/list-reusable-source-versions-query.dto';
@@ -29,8 +29,6 @@ import { PublishVersionDto } from './dto/publish-version.dto';
 import { UpdateRuleSetDto } from './dto/update-rule-set.dto';
 import { ScoringService } from './scoring.service';
 import type {
-  CriterionCatalogResponse,
-  CriterionDefinitionResponse,
   EvaluationCriterionResponse,
   ReusableCriteriaListResponse,
   ReusableSourceListResponse,
@@ -48,28 +46,6 @@ const UUID_V7_PIPE = new ParseUUIDPipe({ version: '7' });
 @Controller('scoring')
 export class ScoringController {
   constructor(private readonly scoringService: ScoringService) {}
-
-  @Get('criterion-catalog')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR')
-  getCriterionCatalog(@CurrentUser() user: AuthUser): CriterionCatalogResponse[] {
-    return this.scoringService.getCriterionCatalog(user);
-  }
-
-  @Get('definitions')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
-  listCriterionDefinitions(@CurrentUser() user: AuthUser): Promise<CriterionDefinitionResponse[]> {
-    return this.scoringService.listCriterionDefinitions(user);
-  }
-
-  @Put('definitions/:id')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
-  updateCriterionDefinition(
-    @CurrentUser() user: AuthUser,
-    @Param('id', UUID_V7_PIPE) id: string,
-    @Body() dto: UpdateCriterionDefinitionDto,
-  ): Promise<CriterionDefinitionResponse> {
-    return this.scoringService.updateCriterionDefinition(user, id, dto);
-  }
 
   @Get('reuse/sources')
   @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
@@ -261,7 +237,7 @@ export class ScoringController {
   }
 
   @Post('versions/:versionId/criteria')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
   createCriterion(
     @CurrentUser() user: AuthUser,
     @Param('versionId', UUID_V7_PIPE) versionId: string,
@@ -271,7 +247,7 @@ export class ScoringController {
   }
 
   @Post('versions/:versionId/criteria/copy')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
   copyCriteria(
     @CurrentUser() user: AuthUser,
     @Param('versionId', UUID_V7_PIPE) versionId: string,
@@ -281,7 +257,7 @@ export class ScoringController {
   }
 
   @Put('criteria/:criterionId')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
   updateCriterion(
     @CurrentUser() user: AuthUser,
     @Param('criterionId', UUID_V7_PIPE) criterionId: string,
@@ -291,7 +267,7 @@ export class ScoringController {
   }
 
   @Delete('criteria/:criterionId')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
   deleteCriterion(
     @CurrentUser() user: AuthUser,
     @Param('criterionId', UUID_V7_PIPE) criterionId: string,

@@ -42,216 +42,18 @@ import type {
 } from '@/features/achievements/types/achievement.types';
 import { notification, notifyApiError } from '@/lib/notification';
 
-export const CRITERION_TYPE_MAPPING: Record<string, string[]> = {
-  COMPETITION_AWARD: ['COMPETITION_AWARD', 'ACADEMIC_AWARD'],
-  CONDUCT_SCORE: ['CONDUCT_SCORE'],
-  CREDIT_REGULATION: ['CREDIT_REGULATION', 'ACADEMIC_TRANSCRIPT'],
-  EXTRACURRICULAR_ACTIVITY: ['EXTRACURRICULAR_ACTIVITY'],
-  FOREIGN_LANGUAGE_CERTIFICATE: [
-    'FOREIGN_LANGUAGE_CERTIFICATE',
-    'LANGUAGE_CERTIFICATE',
-    'CERTIFICATE',
-  ],
-  GPA: ['GPA', 'ACADEMIC_TRANSCRIPT'],
-  PROFESSIONAL_TRAINING: ['PROFESSIONAL_TRAINING'],
-  SCIENTIFIC_PUBLICATION: ['SCIENTIFIC_PUBLICATION', 'RESEARCH_PUBLICATION'],
-};
-
 export function isAchievementMatchingCriterion(
-  criterionCode: string,
+  _criterionCode: string,
   achievement: StudentAchievement,
   achievementTypeId?: string | null,
 ): boolean {
-  if (
-    achievementTypeId &&
-    (achievement.achievementType?.id === achievementTypeId ||
-      (achievement as { achievementTypeId?: string }).achievementTypeId === achievementTypeId)
-  ) {
-    return true;
-  }
-  const normCrit = (criterionCode || '').trim().toUpperCase();
-  const typeCode = (achievement.achievementType?.code || '').trim().toUpperCase();
-  const typeName = (achievement.achievementType?.name || '').toLowerCase();
-  const title = (achievement.title || '').toLowerCase();
-
-  // 1. GPA Criterion
-  if (normCrit === 'GPA') {
-    if (
-      typeCode === 'GPA' ||
-      typeCode === 'ACADEMIC_TRANSCRIPT' ||
-      typeCode === 'CREDIT_REGULATION'
-    ) {
-      return true;
-    }
-    if (
-      title.includes('gpa') ||
-      title.includes('học tập') ||
-      title.includes('bảng điểm') ||
-      title.includes('tín chỉ')
-    ) {
-      return true;
-    }
-    if (
-      typeName.includes('học tập') ||
-      typeName.includes('bảng điểm') ||
-      typeName.includes('gpa')
-    ) {
-      return true;
-    }
-    return false;
-  }
-
-  // 2. Credit Regulation Criterion (Quy định về tín chỉ)
-  if (normCrit === 'CREDIT_REGULATION') {
-    if (
-      typeCode === 'CREDIT_REGULATION' ||
-      typeCode === 'ACADEMIC_TRANSCRIPT' ||
-      typeCode === 'GPA'
-    ) {
-      return true;
-    }
-    if (
-      title.includes('tín chỉ') ||
-      title.includes('credit') ||
-      title.includes('bảng điểm') ||
-      title.includes('học tập') ||
-      title.includes('gpa')
-    ) {
-      return true;
-    }
-    if (
-      typeName.includes('tín chỉ') ||
-      typeName.includes('bảng điểm') ||
-      typeName.includes('học tập')
-    ) {
-      return true;
-    }
-    const attrs = achievement.attributes || {};
-    const hasCreditAttr = Object.keys(attrs).some((k) =>
-      /credit|tinchi|monhoc|hocphan|gpa|score/i.test(k),
+  if (achievementTypeId) {
+    return (
+      achievement.achievementType?.id === achievementTypeId ||
+      (achievement as { achievementTypeId?: string }).achievementTypeId === achievementTypeId
     );
-    if (hasCreditAttr) {
-      return true;
-    }
-    return false;
   }
-
-  // 3. Conduct Score (Điểm rèn luyện)
-  if (normCrit === 'CONDUCT_SCORE') {
-    if (typeCode === 'CONDUCT_SCORE') {
-      return true;
-    }
-    if (title.includes('rèn luyện') || title.includes('đrl') || title.includes('drl')) {
-      return true;
-    }
-    if (typeName.includes('rèn luyện') || typeName.includes('đrl')) {
-      return true;
-    }
-    return false;
-  }
-
-  // 4. Foreign Language Certificate (Chứng chỉ ngoại ngữ)
-  if (normCrit === 'FOREIGN_LANGUAGE_CERTIFICATE') {
-    if (
-      typeCode === 'FOREIGN_LANGUAGE_CERTIFICATE' ||
-      typeCode === 'LANGUAGE_CERTIFICATE' ||
-      typeCode === 'CERTIFICATE'
-    ) {
-      return true;
-    }
-    const langKeywords = [
-      'ngoại ngữ',
-      'tiếng anh',
-      'ielts',
-      'toeic',
-      'toefl',
-      'vstep',
-      'cambridge',
-      'hsk',
-      'jlpt',
-      'topik',
-      'chứng chỉ',
-    ];
-    if (langKeywords.some((k) => title.includes(k) || typeName.includes(k))) {
-      return true;
-    }
-    return false;
-  }
-
-  // 5. Scientific Publication (Bài báo khoa học)
-  if (normCrit === 'SCIENTIFIC_PUBLICATION') {
-    if (typeCode === 'SCIENTIFIC_PUBLICATION' || typeCode === 'RESEARCH_PUBLICATION') {
-      return true;
-    }
-    const pubKeywords = [
-      'bài báo',
-      'nghiên cứu',
-      'khoa học',
-      'scopus',
-      'isi',
-      'tạp chí',
-      'hội thảo',
-    ];
-    if (pubKeywords.some((k) => title.includes(k) || typeName.includes(k))) {
-      return true;
-    }
-    return false;
-  }
-
-  // 6. Competition Award (Giải thưởng cuộc thi)
-  if (normCrit === 'COMPETITION_AWARD') {
-    if (typeCode === 'COMPETITION_AWARD' || typeCode === 'ACADEMIC_AWARD') {
-      return true;
-    }
-    const awardKeywords = [
-      'giải thưởng',
-      'cuộc thi',
-      'olympic',
-      'huy chương',
-      'giải nhất',
-      'giải nhì',
-      'giải ba',
-      'khen thưởng',
-    ];
-    if (awardKeywords.some((k) => title.includes(k) || typeName.includes(k))) {
-      return true;
-    }
-    return false;
-  }
-
-  // 7. Professional Training (Bồi dưỡng chuyên môn)
-  if (normCrit === 'PROFESSIONAL_TRAINING') {
-    if (typeCode === 'PROFESSIONAL_TRAINING') {
-      return true;
-    }
-    const trainKeywords = ['bồi dưỡng', 'đào tạo', 'chuyên môn', 'tập huấn', 'khóa học'];
-    if (trainKeywords.some((k) => title.includes(k) || typeName.includes(k))) {
-      return true;
-    }
-    return false;
-  }
-
-  // 8. Extracurricular Activity (Hoạt động ngoại khóa)
-  if (normCrit === 'EXTRACURRICULAR_ACTIVITY') {
-    if (typeCode === 'EXTRACURRICULAR_ACTIVITY') {
-      return true;
-    }
-    const actKeywords = [
-      'ngoại khóa',
-      'tình nguyện',
-      'mùa hè xanh',
-      'hiến máu',
-      'đoàn',
-      'hội',
-      'hoạt động',
-    ];
-    if (actKeywords.some((k) => title.includes(k) || typeName.includes(k))) {
-      return true;
-    }
-    return false;
-  }
-
-  return normCrit === typeCode;
+  return false;
 }
 
 export function getMissingRequiredFields(
@@ -365,67 +167,7 @@ export function AchievementSelector({
     }
   };
 
-  const defaultTypeId = useMemo(() => {
-    if (criterion.achievementTypeId) {
-      return criterion.achievementTypeId;
-    }
-    if (!achievementTypes.length) {
-      return '';
-    }
-    const normCrit = (criterion.code || '').trim().toUpperCase();
-
-    if (normCrit === 'GPA' || normCrit === 'CREDIT_REGULATION') {
-      const transcript = achievementTypes.find((t) => t.code === 'ACADEMIC_TRANSCRIPT');
-      if (transcript) {
-        return transcript.id;
-      }
-    }
-    if (normCrit === 'FOREIGN_LANGUAGE_CERTIFICATE') {
-      const lang = achievementTypes.find(
-        (t) => t.code === 'FOREIGN_LANGUAGE_CERTIFICATE' || t.code === 'LANGUAGE_CERTIFICATE',
-      );
-      if (lang) {
-        return lang.id;
-      }
-    }
-    if (normCrit === 'SCIENTIFIC_PUBLICATION') {
-      const pub = achievementTypes.find((t) => t.code === 'SCIENTIFIC_PUBLICATION');
-      if (pub) {
-        return pub.id;
-      }
-    }
-    if (normCrit === 'COMPETITION_AWARD') {
-      const comp = achievementTypes.find((t) => t.code === 'COMPETITION_AWARD');
-      if (comp) {
-        return comp.id;
-      }
-    }
-    if (normCrit === 'PROFESSIONAL_TRAINING') {
-      const train = achievementTypes.find((t) => t.code === 'PROFESSIONAL_TRAINING');
-      if (train) {
-        return train.id;
-      }
-    }
-    if (normCrit === 'CONDUCT_SCORE') {
-      const conduct = achievementTypes.find((t) => t.code === 'CONDUCT_SCORE');
-      if (conduct) {
-        return conduct.id;
-      }
-    }
-    if (normCrit === 'EXTRACURRICULAR_ACTIVITY') {
-      const act = achievementTypes.find((t) => t.code === 'EXTRACURRICULAR_ACTIVITY');
-      if (act) {
-        return act.id;
-      }
-    }
-
-    const exact = achievementTypes.find((t) => t.code.toUpperCase() === normCrit);
-    if (exact) {
-      return exact.id;
-    }
-
-    return '';
-  }, [criterion.code, criterion.achievementTypeId, achievementTypes]);
+  const defaultTypeId = criterion.achievementTypeId ?? '';
 
   const initialManualInput = useMemo(
     () =>
@@ -845,6 +587,7 @@ export function AchievementSelector({
                 <AchievementForm
                   achievement={null}
                   achievementTypes={achievementTypes}
+                  criterion={criterion}
                   directSubmission={true}
                   initialInput={initialManualInput}
                   onCancel={() => setIsDeclaring(false)}

@@ -22,7 +22,6 @@ import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { DetailSkeleton, Skeleton, TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import type { CriteriaProfileDetail } from '@/features/programs/types/programs.types';
 import {
   cloneVersion,
   deleteCriterion,
@@ -33,7 +32,6 @@ import {
 } from '@/features/scoring/api/scoring.api';
 import {
   criteriaQueryOptions,
-  criterionCatalogQueryOptions,
   ruleSetQueryOptions,
   ruleSetsQueryOptions,
   scoringQueryKeys,
@@ -48,12 +46,13 @@ import type {
 } from '@/features/scoring/types/scoring.types';
 import { notification, notifyApiError } from '@/lib/notification';
 
+import { CriterionErrorBoundary } from '../criterion/criterion-error-boundary';
 import { ScoringCriterionCard } from '../criterion/scoring-criterion-card';
-import { ScoringCriterionFormDialog } from '../criterion/scoring-criterion-form-dialog';
+import { ScoringCriterionForm } from '../criterion/scoring-criterion-form';
 import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
+import { ScoringDefinitionsLibraryView } from '../definitions/scoring-definitions-library-view';
 import { CopyCriteriaDialog } from '../dialogs/copy-criteria-dialog';
 import { EditRuleSetDialog } from '../dialogs/edit-rule-set-dialog';
-import { ScoringDefinitionsLibraryView } from '../definitions/scoring-definitions-library-view';
 import { RuleSetSetup } from '../setup/rule-set-setup';
 import { SystemTemplateSetup } from '../setup/system-template-setup';
 import { CriteriaSummaryStickyBar } from '../summary/criteria-summary-sticky-bar';
@@ -66,15 +65,6 @@ import {
 const fieldClass =
   'h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20';
 
-const metricLabels: Record<string, string> = {
-  CONDUCT_SCORE: 'Điểm rèn luyện',
-  GPA: 'Điểm trung bình',
-};
-
-function metricLabel(metricCode: string): string {
-  return metricLabels[metricCode] ?? metricCode;
-}
-
 function versionStatusLabel(version: RuleSetVersion, ruleSet: ScoringRuleSet | null): string {
   if (version.status === 'ARCHIVED') {
     return 'Đã lưu trữ';
@@ -83,30 +73,6 @@ function versionStatusLabel(version: RuleSetVersion, ruleSet: ScoringRuleSet | n
     return 'Bản nháp';
   }
   return ruleSet?.isActive === false ? 'Dừng hoạt động' : 'Hoạt động';
-}
-
-function toSystemTemplateCriterion(
-  item: CriteriaProfileDetail['items'][number],
-): EvaluationCriterion {
-  return {
-    id: item.code,
-    versionId: 'SYSTEM',
-    code: item.code,
-    categoryCode: null,
-    criterionTypeCode: null,
-    name: item.name,
-    description: `Điều kiện: ${item.condition}. Điểm: ${item.pointsDescription}.`,
-    maxScore: 0,
-    weight: 1,
-    fallbackScore: 0,
-    isMandatory: false,
-    gpaConfig: null,
-    creditConfig: null,
-    professionalTrainingConfig: null,
-    rules: [],
-    createdAt: '',
-    updatedAt: '',
-  };
 }
 
 function EvaluationCriteriaManageView({
@@ -179,22 +145,10 @@ function EvaluationCriteriaManageView({
       return true;
     });
   }, [ruleSets]);
-  const criterionCatalogQuery = useQuery(criterionCatalogQueryOptions());
-  const criterionCatalog = criterionCatalogQuery.data ?? [];
   const versionsQuery = useQuery(versionsQueryOptions(selectedRuleSetId));
   const versions = versionsQuery.data ?? [];
   const criteriaQuery = useQuery(criteriaQueryOptions(selectedVersionId));
   const criteria = criteriaQuery.data ?? [];
-  const criterionLabels = useMemo(() => {
-    const labels = new Map<string, string>();
-    criterionCatalog.forEach((category) => {
-      labels.set(category.code, category.label);
-      category.criterionTypes.forEach((criterionType) => {
-        labels.set(criterionType.code, criterionType.label);
-      });
-    });
-    return labels;
-  }, [criterionCatalog]);
 
   const loadedRuleSets = isSystemTemplate
     ? systemTemplatesQuery.data
@@ -389,6 +343,25 @@ function EvaluationCriteriaManageView({
 
   if (!hasReadPermission) {
     return <AccessDeniedView />;
+  }
+
+  if ((showForm || Boolean(editing)) && isDraft) {
+    return (
+      <CriterionErrorBoundary>
+        <ScoringCriterionForm
+          key={editing?.id ?? 'new'}
+          criterion={editing}
+          existingCriteria={criteria}
+          ruleSetName={selectedRuleSet?.name}
+          versionNumber={selectedVersion?.versionNumber}
+          onClose={() => {
+            setEditing(null);
+            setShowForm(false);
+          }}
+          onSave={save}
+        />
+      </CriterionErrorBoundary>
+    );
   }
 
   return (
@@ -630,29 +603,16 @@ function EvaluationCriteriaManageView({
               </div>
             ) : (
               <div className="grid gap-4 bg-[#f7f9fc] p-4 sm:p-5">
-                {criteria.map((criterion) => (
+                {criteria.map((criterion, index) => (
                   <ScoringCriterionCard
                     key={criterion.id}
                     criterion={criterion}
-                    categoryLabel={
-                      criterion.categoryCode
-                        ? criterionLabels.get(criterion.categoryCode)
-                        : undefined
-                    }
-                    criterionTypeLabel={
-                      criterion.criterionTypeCode
-                        ? criterionLabels.get(criterion.criterionTypeCode)
-                        : undefined
-                    }
-                    existingCriteria={criteria}
+                    index={index}
                     isBusy={isBusy}
                     isDraft={isDraft}
-                    isEditing={editing?.id === criterion.id}
-                    onCancelEdit={() => setEditing(null)}
+                    onDelete={() => setDeleteCriterionId(criterion.id)}
                     onEdit={() => setEditing(criterion)}
                     onPreview={() => setPreviewing(criterion)}
-                    onRemove={() => setDeleteCriterionId(criterion.id)}
-                    onSave={save}
                   />
                 ))}
               </div>
@@ -681,17 +641,6 @@ function EvaluationCriteriaManageView({
         <ScoringCriterionScoreExampleDialog
           criterion={previewing}
           onClose={() => setPreviewing(null)}
-        />
-      ) : null}
-      {showForm && isDraft && !editing ? (
-        <ScoringCriterionFormDialog
-          criterion={editing}
-          existingCriteria={criteria}
-          onClose={() => {
-            setEditing(null);
-            setShowForm(false);
-          }}
-          onSave={save}
         />
       ) : null}
       {showReuseLibrary && selectedVersionId ? (

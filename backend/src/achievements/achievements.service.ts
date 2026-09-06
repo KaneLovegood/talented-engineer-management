@@ -33,10 +33,7 @@ import {
   type EvaluationCriterionDocument,
   EvaluationCriterionEntity,
 } from '../scoring/schemas/scoring-criteria.schema';
-import {
-  type ScoringRuleDocument,
-  ScoringRuleEntity,
-} from '../scoring/schemas/scoring-rule.schema';
+import { scoreCriterion } from '../scoring/criterion-scoring';
 import {
   type ScoringRuleSetDocument,
   ScoringRuleSetEntity,
@@ -62,7 +59,10 @@ import { CreateAchievementTypeDto } from './dto/create-achievement-type.dto';
 import { SaveApplicationDraftDto } from './dto/save-application-draft.dto';
 import { UpdateAchievementDto } from './dto/update-achievement.dto';
 import { UpdateAchievementTypeDto } from './dto/update-achievement-type.dto';
-import type { ApplicationReviewDecision } from './dto/update-application-decision.dto';
+import type {
+  ApplicationReviewDecision,
+  ScoreBreakdownRowDto,
+} from './dto/update-application-decision.dto';
 import {
   type AchievementFileDocument,
   AchievementFileEntity,
@@ -341,8 +341,6 @@ export class AchievementsService implements OnModuleInit {
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     @InjectModel(ScoringRuleSetVersionEntity.name)
     private readonly ruleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
-    @InjectModel(ScoringRuleEntity.name)
-    private readonly scoringRuleModel: Model<ScoringRuleDocument>,
     private readonly attributesValidator: AchievementAttributesValidatorService,
     private readonly editPolicy: AchievementEditPolicyService,
     private readonly minioStorageService: MinioStorageService,
@@ -411,7 +409,11 @@ export class AchievementsService implements OnModuleInit {
   }
 
   async listTypes(user: AuthUser): Promise<AchievementTypeResponse[]> {
-    const types = await this.achievementTypeModel.find().sort({ name: 1 }).lean().exec();
+    const types = await this.achievementTypeModel
+      .find({ isCriterionLocal: { $ne: true } })
+      .sort({ name: 1 })
+      .lean()
+      .exec();
     return types.map((type) => this.mapType(type));
   }
 
@@ -710,7 +712,13 @@ export class AchievementsService implements OnModuleInit {
             { session },
           );
         }
-        await this.replaceApplicationSelections(applicationId, user.id, profile, selections, session);
+        await this.replaceApplicationSelections(
+          applicationId,
+          user.id,
+          profile,
+          selections,
+          session,
+        );
         await this.applicationModel.updateOne(
           { _id: applicationId },
           {
@@ -2017,7 +2025,7 @@ export class AchievementsService implements OnModuleInit {
     }
     const customCriteria = new Map(
       profile
-        .filter((criterion) => !criterion.criterionTypeCode && criterion.achievementTypeId)
+        .filter((criterion) => criterion.achievementTypeId)
         .map((criterion) => [criterion.code, criterion.achievementTypeId]),
     );
     if (customCriteria.size) {
@@ -2031,7 +2039,10 @@ export class AchievementsService implements OnModuleInit {
       );
       for (const selection of selections) {
         const requiredTypeId = customCriteria.get(selection.criterionCode);
-        if (requiredTypeId && selection.achievementIds.some((id) => typeByAchievementId.get(id) !== requiredTypeId)) {
+        if (
+          requiredTypeId &&
+          selection.achievementIds.some((id) => typeByAchievementId.get(id) !== requiredTypeId)
+        ) {
           throw new BadRequestException(
             `Tiêu chí ${selection.criterionCode} chỉ nhận thành tích khai báo theo đúng biểu mẫu của tiêu chí.`,
           );
@@ -2711,42 +2722,12 @@ export class AchievementsService implements OnModuleInit {
     const achievements = await this.applicationAchievementModel.find({ applicationId: id }).exec();
     const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
     let criteria: any[] = [];
-    const rulesByCriterion = new Map<string, any[]>();
     if (cycle?.scoringRuleSetVersionId) {
       criteria = await this.criterionModel
         .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
         .sort({ code: 1 })
         .lean()
         .exec();
-
-      const critIds = criteria.map((c) => c._id);
-      if (critIds.length > 0) {
-        const rules = await this.scoringRuleModel
-          .find({ evaluationCriterionId: { $in: critIds } })
-          .lean()
-          .exec();
-        for (const r of rules) {
-          const arr = rulesByCriterion.get(r.evaluationCriterionId) || [];
-          arr.push({
-            id: r._id,
-            ruleType: r.ruleType,
-            metricCode: r.metricCode,
-            categoryValue: r.categoryValue,
-            minValue:
-              r.minValue !== null && r.minValue !== undefined
-                ? Number(r.minValue.toString())
-                : null,
-            minInclusive: r.minInclusive,
-            maxValue:
-              r.maxValue !== null && r.maxValue !== undefined
-                ? Number(r.maxValue.toString())
-                : null,
-            maxInclusive: r.maxInclusive,
-            convertedScore: Number(r.convertedScore?.toString?.() ?? r.convertedScore ?? 0),
-          });
-          rulesByCriterion.set(r.evaluationCriterionId, arr);
-        }
-      }
     }
     const allTypes = await this.achievementTypeModel.find().lean().exec();
     const typeMap = new Map(allTypes.map((t) => [t._id.toString(), t]));
@@ -2762,6 +2743,9 @@ export class AchievementsService implements OnModuleInit {
       status: app.status,
       totalScore: Number(app.totalScore.toString()),
       scoreBreakdown: app.scoreBreakdown ?? [],
+      computedBreakdown: cycle?.scoringRuleSetVersionId
+        ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId)
+        : [],
       rank: app.rank,
       result: app.result,
       submittedAt: app.submittedAt?.toISOString() ?? null,
@@ -2774,10 +2758,8 @@ export class AchievementsService implements OnModuleInit {
         maxScore: Number(c.maxScore?.toString?.() ?? c.maxScore ?? 10),
         weight: Number(c.weight?.toString?.() ?? c.weight ?? 1),
         isMandatory: c.isMandatory ?? false,
-        gpaConfig: c.gpaConfig,
-        creditConfig: c.creditConfig,
-        professionalTrainingConfig: c.professionalTrainingConfig,
-        rules: rulesByCriterion.get(c._id) ?? [],
+        inputSchema: c.inputSchema ?? [],
+        scoring: c.scoring ?? { groups: [] },
       })),
       achievements: achievements.map((ach) => {
         const snap = (ach.achievementSnapshot || {}) as any;
@@ -2886,7 +2868,7 @@ export class AchievementsService implements OnModuleInit {
       status: ApplicationReviewDecision;
       result?: string;
       score?: number;
-      scoreBreakdown?: Array<Record<string, unknown>>;
+      scoreBreakdown?: ScoreBreakdownRowDto[];
     },
   ): Promise<any> {
     const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
@@ -2950,16 +2932,13 @@ export class AchievementsService implements OnModuleInit {
 
     const previousResult = app.result;
     const previousStatus = app.status;
-    const calculatedCustomScores = cycle.scoringRuleSetVersionId
-      ? await this.calculateCustomCriterionScores(id, cycle.scoringRuleSetVersionId)
+    const calculatedScores = cycle.scoringRuleSetVersionId
+      ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId)
       : [];
-    const customCodes = new Set(calculatedCustomScores.map((item) => item.criterionCode));
-    const scoreBreakdown = dto.scoreBreakdown
-      ? [
-          ...dto.scoreBreakdown.filter((item) => !customCodes.has(String(item.criterionCode ?? ''))),
-          ...calculatedCustomScores,
-        ]
-      : undefined;
+    const scoreBreakdown = [
+      ...(dto.scoreBreakdown ?? []).filter((item) => item.isAutoScored === false),
+      ...calculatedScores,
+    ];
     app.status = dto.status;
     app.result =
       dto.result ??
@@ -2970,19 +2949,10 @@ export class AchievementsService implements OnModuleInit {
           : dto.status === 'NEEDS_SUPPLEMENT'
             ? 'NEEDS_SUPPLEMENT'
             : 'PENDING');
-    if (scoreBreakdown) {
-      app.scoreBreakdown = scoreBreakdown;
-      app.totalScore = Types.Decimal128.fromString(
-        String(
-          scoreBreakdown.reduce(
-            (total, item) => total + (Number(item.score) || 0),
-            0,
-          ),
-        ),
-      );
-    } else if (dto.score !== undefined) {
-      app.totalScore = Types.Decimal128.fromString(String(dto.score));
-    }
+    app.scoreBreakdown = scoreBreakdown as any;
+    app.totalScore = Types.Decimal128.fromString(
+      String(scoreBreakdown.reduce((total, item) => total + (Number(item.score) || 0), 0)),
+    );
     await app.save();
 
     await this.createSystemAdminReviewAudit(user, {
@@ -2996,116 +2966,24 @@ export class AchievementsService implements OnModuleInit {
     return this.getApplicationDetails(user, id);
   }
 
-  private async calculateCustomCriterionScores(
-    applicationId: string,
-    versionId: string,
-  ): Promise<Array<Record<string, unknown>>> {
+  private async calculateCriterionScores(applicationId: string, versionId: string): Promise<any[]> {
     const criteria = await this.criterionModel
-      .find({ scoringRuleSetVersionId: versionId, criterionTypeCode: null, achievementTypeId: { $ne: null } })
+      .find({ scoringRuleSetVersionId: versionId })
       .lean()
       .exec();
     if (!criteria.length) {
       return [];
     }
-    const criterionIds = criteria.map((criterion) => criterion.rulesSourceCriterionId ?? criterion._id);
-    const [rules, achievements] = await Promise.all([
-      this.scoringRuleModel
-        .find({ evaluationCriterionId: { $in: criterionIds } })
-        .lean()
-        .exec(),
-      this.applicationAchievementModel.find({ applicationId, reviewStatus: 'APPROVED' }).lean().exec(),
-    ]);
-    const rulesByCriterion = new Map<string, Array<Record<string, any>>>();
-    for (const rule of rules) {
-      const items = rulesByCriterion.get(rule.evaluationCriterionId) ?? [];
-      items.push(rule);
-      rulesByCriterion.set(rule.evaluationCriterionId, items);
-    }
+    const achievements = await this.applicationAchievementModel
+      .find({ applicationId, reviewStatus: 'APPROVED' })
+      .lean()
+      .exec();
     return criteria.map((criterion) => {
-      const sourceCriterionId = criterion.rulesSourceCriterionId ?? criterion._id;
-      const matches = achievements.filter((item) => item.criterionCode === criterion.code);
-      const scored = matches.map((achievement) =>
-        this.scoreCustomAchievement(
-          achievement,
-          criterion,
-          rulesByCriterion.get(sourceCriterionId) ?? [],
-        ),
+      const matches = achievements.filter(
+        (achievement) => achievement.criterionCode === criterion.code,
       );
-      const best = scored.sort((left, right) => right.score - left.score)[0];
-      return {
-        criterionCode: criterion.code,
-        criterionName: criterion.name,
-        details: best?.details ?? [],
-        isAutoScored: true,
-        maxScore: Number(criterion.maxScore.toString()),
-        score: best?.score ?? 0,
-        sourceAchievementId: best?.sourceAchievementId ?? null,
-      };
+      return scoreCriterion(criterion as any, matches as any);
     });
-  }
-
-  private scoreCustomAchievement(
-    achievement: Record<string, any>,
-    criterion: Record<string, any>,
-    rules: Array<Record<string, any>>,
-  ): { details: Array<Record<string, unknown>>; score: number; sourceAchievementId: string } {
-    const attributes = achievement.achievementSnapshot?.attributes ?? {};
-    const inputSchema = (criterion.inputSchema ?? []) as AchievementAttributeField[];
-    const fieldsByMetric = new Map(
-      inputSchema.map((field) => [
-        String(field.mapsTo ?? field.key).toUpperCase(),
-        field,
-      ]),
-    );
-    const bestByMetric = new Map<string, { detail: Record<string, unknown>; score: number }>();
-    for (const rule of rules) {
-      const metricCode = String(rule.metricCode).toUpperCase();
-      const field = fieldsByMetric.get(metricCode);
-      if (!field) {
-        continue;
-      }
-      const value = attributes[field.key];
-      if (value === undefined || value === null || value === '') {
-        continue;
-      }
-      const convertedScore = Number(rule.convertedScore?.toString?.() ?? rule.convertedScore);
-      let matched = false;
-      if (rule.ruleType === 'NUMERIC_RANGE') {
-        const numericValue = Number(value);
-        const min = Number(rule.minValue?.toString?.() ?? rule.minValue);
-        const max = Number(rule.maxValue?.toString?.() ?? rule.maxValue);
-        matched =
-          Number.isFinite(numericValue) &&
-          (rule.minInclusive === false ? numericValue > min : numericValue >= min) &&
-          (rule.maxInclusive === false ? numericValue < max : numericValue <= max);
-      } else {
-        matched =
-          String(value).trim().toLocaleUpperCase('vi') ===
-          String(rule.categoryValue ?? '').trim().toLocaleUpperCase('vi');
-      }
-      if (!matched) {
-        continue;
-      }
-      const current = bestByMetric.get(metricCode);
-      if (!current || convertedScore > current.score) {
-        bestByMetric.set(metricCode, {
-          score: convertedScore,
-          detail: {
-            awardedPoints: convertedScore,
-            matchedRuleId: String(rule._id),
-            metricCode,
-            recognizedValue: value,
-          },
-        });
-      }
-    }
-    const details = [...bestByMetric.values()].map((item) => item.detail);
-    const total = [...bestByMetric.values()].reduce((sum, item) => sum + item.score, 0);
-    return {
-      details,
-      score: Math.min(Number(criterion.maxScore.toString()), total),
-      sourceAchievementId: achievement.sourceAchievementId,
-    };
   }
 
   private assertReviewCanProceed(

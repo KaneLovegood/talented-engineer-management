@@ -68,7 +68,6 @@ describe('AchievementsService Logic', () => {
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
       {
         isEnabled: jest.fn().mockReturnValue(false),
         uploadFile: jest.fn(),

@@ -23,6 +23,12 @@ import {
   EvaluationCriterionEntity,
   EvaluationCriterionSchema,
 } from './schemas/scoring-criteria.schema';
+import {
+  CriterionTemplateEntity,
+  CriterionTemplateSchema,
+} from './schemas/criterion-template.schema';
+import { CriterionTemplateController } from './criterion-template.controller';
+import { CriterionTemplateService } from './criterion-template.service';
 import { ScoringRuleEntity, ScoringRuleSchema } from './schemas/scoring-rule.schema';
 import { ScoringRuleSetEntity, ScoringRuleSetSchema } from './schemas/scoring-set.schema';
 import {
@@ -39,6 +45,7 @@ import { ScoringValidatorService } from './scoring-validator.service';
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
       { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
+      { name: CriterionTemplateEntity.name, schema: CriterionTemplateSchema },
       { name: ScoringRuleEntity.name, schema: ScoringRuleSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
       { name: ProgramVersionEntity.name, schema: ProgramVersionSchema },
@@ -51,7 +58,7 @@ import { ScoringValidatorService } from './scoring-validator.service';
       { name: AuthUserEntity.name, schema: AuthUserSchema },
     ]),
   ],
-  controllers: [ScoringController],
-  providers: [ScoringService, ScoringValidatorService],
+  controllers: [ScoringController, CriterionTemplateController],
+  providers: [ScoringService, ScoringValidatorService, CriterionTemplateService],
 })
 export class ScoringModule {}

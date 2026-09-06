@@ -4,13 +4,13 @@ import {
   ArrowDown,
   ArrowUp,
   Edit2,
-  Lock,
+  Grid3X3,
   Plus,
   Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import type {
@@ -18,6 +18,8 @@ import type {
   AttributeFieldType,
   AttributeFieldValidation,
 } from '@/features/achievements/types/achievement.types';
+import { CriterionScoringGroupEditor } from '@/features/scoring/components/scoring-criteria/criterion/criterion-scoring-group-editor';
+import type { ScoringGroup } from '@/features/scoring/types/scoring.types';
 import { notification } from '@/lib/notification';
 
 const fieldClass =
@@ -53,7 +55,7 @@ export function generateUniqueKey(label: string, existingKeys: Set<string>): str
   return `${base}_${index}`;
 }
 
-const FIELD_TYPE_LABELS: Record<AttributeFieldType, string> = {
+export const FIELD_TYPE_LABELS: Record<AttributeFieldType, string> = {
   text: 'Nội dung ngắn',
   textarea: 'Nội dung dài',
   number: 'Số',
@@ -61,20 +63,24 @@ const FIELD_TYPE_LABELS: Record<AttributeFieldType, string> = {
   select: 'Chọn từ danh sách',
 };
 
+let groupIdCounter = 0;
+function generateGroupId(prefix: string): string {
+  groupIdCounter += 1;
+  return `group_${prefix}_${Date.now()}_${groupIdCounter}`;
+}
+
 export function CustomCriterionFieldsEditor({
   fields,
-  isSystemMode = false,
   onChange,
-  onToggleScoringField,
-  protectedKeys = new Set<string>(),
-  scoringMetricCodes = new Set<string>(),
+  onScoringGroupChange,
+  onScoringGroupRemove,
+  scoringGroups = [],
 }: {
   fields: AchievementAttributeField[];
-  isSystemMode?: boolean;
   onChange: (fields: AchievementAttributeField[]) => void;
-  onToggleScoringField?: (fieldKey: string, enabled: boolean) => void;
-  protectedKeys?: Set<string>;
-  scoringMetricCodes?: Set<string>;
+  onScoringGroupChange: (group: ScoringGroup) => void;
+  onScoringGroupRemove: (groupId: string) => void;
+  scoringGroups?: ScoringGroup[];
 }) {
   const [showDialog, setShowDialog] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -85,7 +91,6 @@ export function CustomCriterionFieldsEditor({
   const [fieldRequired, setFieldRequired] = useState(false);
   const [fieldPlaceholder, setFieldPlaceholder] = useState('');
   const [fieldOptionsText, setFieldOptionsText] = useState('');
-  const [isScoringEnabled, setIsScoringEnabled] = useState(false);
 
   // Validation rules
   const [valMin, setValMin] = useState('');
@@ -96,7 +101,22 @@ export function CustomCriterionFieldsEditor({
   const [valMaxLength, setValMaxLength] = useState('');
 
   const editingField = editingIndex !== null ? fields[editingIndex] : null;
-  const isEditingProtected = editingField ? protectedKeys.has(editingField.key) : false;
+
+  // Map non-matrix scoring groups by fieldKey
+  const fieldScoringGroups = useMemo(() => {
+    const map = new Map<string, ScoringGroup>();
+    scoringGroups.forEach((g) => {
+      if (g.method !== 'MATRIX') {
+        map.set(g.fieldKey, g);
+      }
+    });
+    return map;
+  }, [scoringGroups]);
+
+  // Matrix scoring groups
+  const matrixGroups = useMemo(() => {
+    return scoringGroups.filter((g) => g.method === 'MATRIX');
+  }, [scoringGroups]);
 
   const openAddDialog = () => {
     setEditingIndex(null);
@@ -105,7 +125,6 @@ export function CustomCriterionFieldsEditor({
     setFieldRequired(false);
     setFieldPlaceholder('');
     setFieldOptionsText('');
-    setIsScoringEnabled(false);
     setValMin('');
     setValMax('');
     setValStep('');
@@ -116,15 +135,16 @@ export function CustomCriterionFieldsEditor({
   };
 
   const openEditDialog = (index: number) => {
-    const f = fields[index]!;
+    const f = fields[index];
+    if (!f) {
+      return;
+    }
     setEditingIndex(index);
     setFieldLabel(f.label);
     setFieldType(f.type);
     setFieldRequired(Boolean(f.required));
     setFieldPlaceholder(f.placeholder ?? '');
     setFieldOptionsText(f.options?.join(', ') ?? '');
-    const metricCode = f.mapsTo ?? f.key;
-    setIsScoringEnabled(scoringMetricCodes.has(metricCode));
 
     const v = f.validation;
     setValMin(v?.min !== undefined ? String(v.min) : '');
@@ -154,15 +174,67 @@ export function CustomCriterionFieldsEditor({
     if (!f) {
       return;
     }
-    if (protectedKeys.has(f.key)) {
-      notification.error('Không thể xóa trường phục vụ quy cách chấm hệ thống.');
-      return;
-    }
     const next = fields.filter((_, i) => i !== index);
     onChange(next);
-    if (onToggleScoringField) {
-      onToggleScoringField(f.mapsTo ?? f.key, false);
+    // Also remove associated scoring groups
+    const associatedGroup = fieldScoringGroups.get(f.key);
+    if (associatedGroup) {
+      onScoringGroupRemove(associatedGroup.id);
     }
+  };
+
+  const handleToggleScoring = (field: AchievementAttributeField, checked: boolean) => {
+    const existingGroup = fieldScoringGroups.get(field.key);
+    if (!checked) {
+      if (existingGroup) {
+        onScoringGroupRemove(existingGroup.id);
+      }
+    } else if (!existingGroup) {
+      const id = generateGroupId(field.key.toLowerCase());
+      if (field.type === 'select') {
+        onScoringGroupChange({
+          id,
+          fieldKey: field.key,
+          method: 'TIERS',
+          tiers: (field.options ?? []).map((opt) => ({
+            optionValue: opt,
+            score: 1,
+          })),
+        });
+      } else {
+        onScoringGroupChange({
+          id,
+          fieldKey: field.key,
+          method: 'TIERS',
+          tiers: [
+            { min: 0, minInclusive: true, max: undefined, maxInclusive: false, score: 1 },
+          ],
+        });
+      }
+    }
+  };
+
+  const handleAddMatrix = () => {
+    const eligibleFields = fields.filter(
+      (f) => f.type === 'number' || f.type === 'select',
+    );
+    if (eligibleFields.length < 2) {
+      notification.error('Cần ít nhất 2 trường số hoặc danh sách lựa chọn để tạo ma trận.');
+      return;
+    }
+    const primary = eligibleFields[0];
+    const secondary = eligibleFields[1];
+    if (!primary || !secondary) {
+      return;
+    }
+    const id = generateGroupId('matrix');
+    onScoringGroupChange({
+      id,
+      fieldKey: primary.key,
+      secondaryFieldKey: secondary.key,
+      method: 'MATRIX',
+      matrix: [],
+    });
   };
 
   const handleSaveField = () => {
@@ -188,11 +260,11 @@ export function CustomCriterionFieldsEditor({
       const maxNum = valMax.trim() !== '' ? Number(valMax) : undefined;
       const stepNum = valStep.trim() !== '' ? Number(valStep) : undefined;
       if (minNum !== undefined && isNaN(minNum)) {
-        notification.error('Giá trị Min phải là số hợp lệ.');
+        notification.error('Giá trị tối thiểu phải là số hợp lệ.');
         return;
       }
       if (maxNum !== undefined && isNaN(maxNum)) {
-        notification.error('Giá trị Max phải là số hợp lệ.');
+        notification.error('Giá trị tối đa phải là số hợp lệ.');
         return;
       }
       if (minNum !== undefined && maxNum !== undefined && minNum > maxNum) {
@@ -224,35 +296,10 @@ export function CustomCriterionFieldsEditor({
     }
 
     const nextFields = [...fields];
-    let keyToUse = '';
-    let mapsToToUse = '';
 
     if (editingIndex !== null && editingField) {
-      keyToUse = editingField.key;
-      mapsToToUse = editingField.mapsTo ?? editingField.key;
       const updatedField: AchievementAttributeField = {
         ...editingField,
-        label: fieldLabel.trim(),
-        type: isEditingProtected ? editingField.type : fieldType,
-        required: fieldRequired,
-        placeholder: fieldPlaceholder.trim() || undefined,
-        options:
-          fieldType === 'select'
-            ? fieldOptionsText
-                .split(',')
-                .map((o) => o.trim())
-                .filter(Boolean)
-            : undefined,
-        validation,
-        mapsTo: mapsToToUse,
-      };
-      nextFields[editingIndex] = updatedField;
-    } else {
-      const existingKeys = new Set(fields.map((f) => f.key));
-      keyToUse = generateUniqueKey(fieldLabel, existingKeys);
-      mapsToToUse = keyToUse;
-      const newField: AchievementAttributeField = {
-        key: keyToUse,
         label: fieldLabel.trim(),
         type: fieldType,
         required: fieldRequired,
@@ -265,16 +312,30 @@ export function CustomCriterionFieldsEditor({
                 .filter(Boolean)
             : undefined,
         validation,
-        mapsTo: mapsToToUse,
+      };
+      nextFields[editingIndex] = updatedField;
+    } else {
+      const existingKeys = new Set(fields.map((f) => f.key));
+      const newKey = generateUniqueKey(fieldLabel, existingKeys);
+      const newField: AchievementAttributeField = {
+        key: newKey,
+        label: fieldLabel.trim(),
+        type: fieldType,
+        required: fieldRequired,
+        placeholder: fieldPlaceholder.trim() || undefined,
+        options:
+          fieldType === 'select'
+            ? fieldOptionsText
+                .split(',')
+                .map((o) => o.trim())
+                .filter(Boolean)
+            : undefined,
+        validation,
       };
       nextFields.push(newField);
     }
 
     onChange(nextFields);
-    if (onToggleScoringField && !isSystemMode) {
-      onToggleScoringField(mapsToToUse, isScoringEnabled);
-    }
-
     setShowDialog(false);
   };
 
@@ -282,13 +343,9 @@ export function CustomCriterionFieldsEditor({
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h4 className="text-sm font-bold text-[#191c1e]">
-            {isSystemMode ? 'Thông tin sinh viên cần nộp (Hệ thống)' : 'Thông tin cần thu thập'}
-          </h4>
+          <h4 className="text-sm font-bold text-[#191c1e]">Thông tin sinh viên cần nộp</h4>
           <p className="text-xs text-[#62656f]">
-            {isSystemMode
-              ? 'Tự động sinh từ loại tiêu chí. Bạn có thể đổi nhãn, hướng dẫn nhập, thứ tự hoặc thêm ô bổ sung.'
-              : 'Định nghĩa các thông tin sinh viên phải nhập khi nộp minh chứng cho tiêu chí này.'}
+            Định nghĩa các trường sinh viên cần khai báo và cấu hình cách chấm điểm tương ứng ngay bên dưới mỗi trường.
           </p>
         </div>
         <Button
@@ -297,302 +354,304 @@ export function CustomCriterionFieldsEditor({
           onClick={openAddDialog}
           className="h-9 border-[#395ca5]/50 text-xs font-semibold text-[#002b6b] hover:bg-[#e9efff]/60"
         >
-          <Plus className="mr-1 size-3.5" /> Thêm ô thông tin
+          <Plus className="mr-1 size-3.5" /> Thêm trường thông tin
         </Button>
       </div>
 
       {fields.length === 0 ? (
         <div className="rounded-lg border border-dashed border-[#c4c6d2] bg-[#fcfdff] p-6 text-center text-xs text-[#747782]">
-          Chưa có trường thông tin nào. Nhấn <strong>Thêm ô thông tin</strong> để bắt đầu.
+          Chưa có trường thông tin nào. Nhấn <strong>Thêm trường thông tin</strong> để bắt đầu.
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {fields.map((field, index) => {
-            const isProtected = protectedKeys.has(field.key);
-            const isScored = scoringMetricCodes.has(field.mapsTo ?? field.key);
+            const isScoreable = field.type === 'number' || field.type === 'select';
+            const scoringGroup = fieldScoringGroups.get(field.key);
+            const isScored = Boolean(scoringGroup);
 
             return (
               <div
                 key={field.key}
-                className="flex items-center justify-between gap-3 rounded-lg border border-[#e0e3e6] bg-white p-3 shadow-2xs transition hover:border-[#395ca5]/40"
+                className="rounded-xl border border-[#e0e3e6] bg-white p-4 shadow-2xs transition hover:border-[#395ca5]/40"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-[#191c1e]">{field.label}</span>
-                    {field.required ? (
-                      <span className="rounded bg-[#ffdad6] px-1.5 py-0.5 text-[10px] font-semibold text-[#93000a]">
-                        Bắt buộc
+                {/* Field Row */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-[#191c1e]">{field.label}</span>
+                      <span className="font-mono text-[10px] text-slate-400">({field.key})</span>
+                      {field.required ? (
+                        <span className="rounded bg-[#ffdad6] px-1.5 py-0.5 text-[10px] font-semibold text-[#93000a]">
+                          Bắt buộc
+                        </span>
+                      ) : null}
+                      <span className="rounded bg-[#f2f4f7] px-2 py-0.5 text-[11px] font-medium text-[#434651]">
+                        {FIELD_TYPE_LABELS[field.type]}
                       </span>
-                    ) : null}
-                    <span className="rounded bg-[#f2f4f7] px-2 py-0.5 text-[11px] font-medium text-[#434651]">
-                      {FIELD_TYPE_LABELS[field.type]}
-                    </span>
-                    {isProtected ? (
-                      <span className="inline-flex items-center gap-1 rounded bg-[#d9e2ff] px-2 py-0.5 text-[10px] font-bold text-[#001944]">
-                        <Lock className="size-2.5" /> Bắt buộc hệ thống
-                      </span>
-                    ) : null}
-                    {!isSystemMode && isScored ? (
-                      <span className="inline-flex items-center gap-1 rounded bg-[#d7f5e5] px-2 py-0.5 text-[10px] font-bold text-[#0b6b3e]">
-                        <Sparkles className="size-2.5" /> Dùng tính điểm
-                      </span>
+                      {isScored && (
+                        <span className="inline-flex items-center gap-1 rounded bg-[#d7f5e5] px-2 py-0.5 text-[10px] font-bold text-[#0b6b3e]">
+                          <Sparkles className="size-2.5" /> Đang dùng tính điểm
+                        </span>
+                      )}
+                    </div>
+                    {field.placeholder ? (
+                      <p className="mt-0.5 truncate text-[11px] text-[#747782]">
+                        Gợi ý: {field.placeholder}
+                      </p>
                     ) : null}
                   </div>
-                  {field.placeholder ? (
-                    <p className="mt-0.5 truncate text-[11px] text-[#747782]">
-                      Gợi ý nhập: {field.placeholder}
-                    </p>
-                  ) : null}
-                </div>
 
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    disabled={index === 0}
-                    onClick={() => handleMove(index, 'up')}
-                    aria-label="Di chuyển lên"
-                    className="grid size-7 place-items-center rounded hover:bg-[#f2f4f7] disabled:opacity-30"
-                  >
-                    <ArrowUp className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={index === fields.length - 1}
-                    onClick={() => handleMove(index, 'down')}
-                    aria-label="Di chuyển xuống"
-                    className="grid size-7 place-items-center rounded hover:bg-[#f2f4f7] disabled:opacity-30"
-                  >
-                    <ArrowDown className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openEditDialog(index)}
-                    aria-label="Chỉnh sửa trường"
-                    className="grid size-7 place-items-center rounded text-[#002b6b] hover:bg-[#e9efff]"
-                  >
-                    <Edit2 className="size-3.5" />
-                  </button>
-                  {!isProtected ? (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleMove(index, 'up')}
+                      disabled={index === 0}
+                      aria-label="Di chuyển lên"
+                      className="grid size-7 place-items-center rounded text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+                    >
+                      <ArrowUp className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMove(index, 'down')}
+                      disabled={index === fields.length - 1}
+                      aria-label="Di chuyển xuống"
+                      className="grid size-7 place-items-center rounded text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+                    >
+                      <ArrowDown className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditDialog(index)}
+                      aria-label="Chỉnh sửa trường"
+                      className="grid size-7 place-items-center rounded text-slate-500 hover:bg-slate-100"
+                    >
+                      <Edit2 className="size-3.5" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleDelete(index)}
                       aria-label="Xóa trường"
-                      className="grid size-7 place-items-center rounded text-[#ba1a1a] hover:bg-[#ffdad6]"
+                      className="grid size-7 place-items-center rounded text-rose-500 hover:bg-rose-50"
                     >
                       <Trash2 className="size-3.5" />
                     </button>
-                  ) : null}
+                  </div>
                 </div>
+
+                {/* Inline Scoring Checkbox (only for number or select) */}
+                {isScoreable && (
+                  <div className="mt-3 pt-3 border-t border-[#f1f5f9]">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#002b6b]">
+                      <input
+                        type="checkbox"
+                        checked={isScored}
+                        onChange={(e) => handleToggleScoring(field, e.target.checked)}
+                        className="size-4 rounded border-[#c4c6d2] text-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                      />
+                      <span>Dùng trường này để chấm điểm</span>
+                    </label>
+
+                    {/* Inline Group Editor if enabled */}
+                    {isScored && scoringGroup && (
+                      <CriterionScoringGroupEditor
+                        field={field}
+                        allFields={fields}
+                        group={scoringGroup}
+                        onChange={onScoringGroupChange}
+                        onRemove={() => onScoringGroupRemove(scoringGroup.id)}
+                      />
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
       )}
 
-      {/* Field Add/Edit Modal */}
+      {/* 2-Field Combination / Matrix Section */}
+      <div className="mt-6 rounded-xl border border-[#c4c6d2]/70 bg-white p-5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h4 className="flex items-center gap-2 text-sm font-bold text-[#191c1e]">
+              <Grid3X3 className="size-4 text-[#002b6b]" />
+              Chấm điểm kết hợp 2 trường (Ma trận 2 chiều)
+            </h4>
+            <p className="text-xs text-[#62656f]">
+              Dùng cho các tiêu chí cần kết hợp 2 yếu tố (ví dụ: Loại chứng chỉ × Khoảng điểm, hoặc Cấp thi × Giải thưởng).
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleAddMatrix}
+            className="h-8 border-[#395ca5]/50 text-xs font-semibold text-[#002b6b] hover:bg-[#e9efff]/60"
+          >
+            <Plus className="mr-1 size-3.5" /> Thêm bảng ma trận
+          </Button>
+        </div>
+
+        {matrixGroups.length > 0 && (
+          <div className="mt-4 space-y-4">
+            {matrixGroups.map((mg) => {
+              const pField = fields.find((f) => f.key === mg.fieldKey) ?? {
+                key: mg.fieldKey,
+                label: mg.fieldKey,
+                type: 'select',
+              };
+              return (
+                <CriterionScoringGroupEditor
+                  key={mg.id}
+                  field={pField}
+                  allFields={fields}
+                  group={mg}
+                  onChange={onScoringGroupChange}
+                  onRemove={() => onScoringGroupRemove(mg.id)}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Add / Edit Field Modal */}
       {showDialog && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-[#001b3d]/45 p-4"
-          onMouseDown={() => setShowDialog(false)}
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={editingIndex !== null ? 'Chỉnh sửa ô thông tin' : 'Thêm ô thông tin'}
-            onMouseDown={(e) => e.stopPropagation()}
-            className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-[0_20px_60px_rgba(0,27,61,0.22)]"
-          >
-            <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-3">
+          <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs" onClick={() => setShowDialog(false)} />
+          <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl border border-[#c4c6d2] bg-white shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[#e2e8f0] px-5 py-4">
               <h3 className="text-base font-bold text-[#191c1e]">
-                {editingIndex !== null ? 'Chỉnh sửa ô thông tin' : 'Thêm ô thông tin thu thập'}
+                {editingIndex !== null ? 'Chỉnh sửa trường thông tin' : 'Thêm trường thông tin'}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowDialog(false)}
-                className="grid size-8 place-items-center rounded-lg hover:bg-[#eceef1]"
+                className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"
               >
                 <X className="size-4" />
               </button>
             </div>
 
-            <div className="space-y-4 pt-4">
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
               <div>
-                <label className={labelClass}>
-                  TÊN HIỂN THỊ (BẮT BUỘC) <span className="text-[#ba1a1a]">*</span>
-                </label>
+                <label className={labelClass}>TÊN HIỂN THỊ *</label>
                 <input
                   type="text"
                   value={fieldLabel}
                   onChange={(e) => setFieldLabel(e.target.value)}
-                  placeholder="Ví dụ: Số giờ tham gia, Vai trò, Đơn vị tổ chức..."
+                  placeholder="Ví dụ: Điểm GPA, Số giờ tình nguyện..."
                   className={fieldClass}
                 />
               </div>
 
               <div>
-                <label className={labelClass}>
-                  KIỂU DỮ LIỆU {isEditingProtected ? '(Cố định bởi hệ thống)' : ''}
-                </label>
+                <label className={labelClass}>KIỂU DỮ LIỆU *</label>
                 <select
                   value={fieldType}
-                  disabled={isEditingProtected}
                   onChange={(e) => setFieldType(e.target.value as AttributeFieldType)}
                   className={fieldClass}
                 >
-                  <option value="text">Nội dung ngắn</option>
-                  <option value="textarea">Nội dung dài</option>
-                  <option value="number">Số</option>
-                  <option value="date">Ngày tháng</option>
-                  <option value="select">Chọn từ danh sách</option>
+                  {Object.entries(FIELD_TYPE_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               {fieldType === 'select' && (
                 <div>
-                  <label className={labelClass}>
-                    CÁC LỰA CHỌN (CÁCH NHAU BẰNG DẤU PHẨY) <span className="text-[#ba1a1a]">*</span>
-                  </label>
+                  <label className={labelClass}>DANH SÁCH LỰA CHỌN (cách nhau bởi dấu phẩy) *</label>
                   <textarea
-                    rows={2}
+                    rows={3}
                     value={fieldOptionsText}
                     onChange={(e) => setFieldOptionsText(e.target.value)}
-                    placeholder="Ví dụ: Thành viên, Trưởng nhóm, Phó nhóm"
-                    className="w-full rounded-lg border border-[#c4c6d2] p-2.5 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                    placeholder="Ví dụ: Xuất sắc, Giỏi, Khá, Trung bình"
+                    className="w-full rounded-lg border border-[#c4c6d2] p-2.5 text-xs outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                   />
                 </div>
               )}
 
+              {fieldType === 'number' && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-2.5">
+                  <div className="flex flex-col">
+                    <label className={`${labelClass} flex items-center justify-between`}>
+                      <span>Giá trị tối thiểu</span>
+                      <span className="font-normal text-[10px] text-[#62656f]">(tùy chọn)</span>
+                    </label>
+                    <input
+                      type="number"
+                      value={valMin}
+                      onChange={(e) => setValMin(e.target.value)}
+                      placeholder="0"
+                      className={fieldClass}
+                    />
+                  </div>
+                  <div className="flex flex-col">
+                    <label className={`${labelClass} flex items-center justify-between`}>
+                      <span>Giá trị tối đa</span>
+                      <span className="font-normal text-[10px] text-[#62656f]">(tùy chọn)</span>
+                    </label>
+                    <input
+                      type="number"
+                      value={valMax}
+                      onChange={(e) => setValMax(e.target.value)}
+                      placeholder="10"
+                      className={fieldClass}
+                    />
+                  </div>
+                  <div className="flex flex-col">
+                    <label className={`${labelClass} flex items-center justify-between`}>
+                      <span>Bước nhảy</span>
+                      <span className="font-normal text-[10px] text-[#62656f]">(tùy chọn)</span>
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={valStep}
+                      onChange={(e) => setValStep(e.target.value)}
+                      placeholder="0.01"
+                      className={fieldClass}
+                    />
+                  </div>
+                </div>
+              )}
+
               <div>
-                <label className={labelClass}>HƯỚNG DẪN NHẬP (PLACEHOLDER)</label>
+                <label className={labelClass}>GỢI Ý NHẬP CHO TRƯỜNG THÔNG TIN NÀY</label>
                 <input
                   type="text"
                   value={fieldPlaceholder}
                   onChange={(e) => setFieldPlaceholder(e.target.value)}
-                  placeholder="Gợi ý hướng dẫn sinh viên điền thông tin"
+                  placeholder="Ví dụ: Nhập thang điểm 4.0..."
                   className={fieldClass}
                 />
               </div>
 
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#191c1e]">
-                <input
-                  type="checkbox"
-                  checked={fieldRequired}
-                  onChange={(e) => setFieldRequired(e.target.checked)}
-                  className="size-4 rounded border-[#747782] text-[#002b6b] focus:ring-[#395ca5]"
-                />
-                Bắt buộc sinh viên phải điền
-              </label>
-
-              {/* Toggle Scoring (only for custom mode & number or select) */}
-              {!isSystemMode && (fieldType === 'number' || fieldType === 'select') && (
-                <div className="rounded-lg border border-[#d7f5e5] bg-[#f2fbf6] p-3.5">
-                  <label className="flex cursor-pointer items-start gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={isScoringEnabled}
-                      onChange={(e) => setIsScoringEnabled(e.target.checked)}
-                      className="mt-0.5 size-4 rounded border-[#747782] text-[#0b6b3e] focus:ring-[#0b6b3e]"
-                    />
-                    <div>
-                      <span className="block text-xs font-bold text-[#0b6b3e]">
-                        Dùng để tính điểm
-                      </span>
-                      <span className="mt-0.5 block text-[11px] text-[#434651]">
-                        {fieldType === 'number'
-                          ? 'Trường này sẽ được áp dụng các mức điểm quy đổi theo khoảng số.'
-                          : 'Trường này sẽ được áp dụng các mức điểm quy đổi theo từng lựa chọn.'}
-                      </span>
-                    </div>
-                  </label>
-                </div>
-              )}
-
-              {/* Number validation options */}
-              {fieldType === 'number' && (
-                <div className="rounded-lg border border-[#e0e3e6] bg-[#f7f9fc] p-3 space-y-3">
-                  <p className="text-xs font-bold text-[#434651]">Giới hạn dữ liệu số (Tùy chọn)</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <span className="mb-1 block text-[11px] text-[#62656f]">Giá trị tối thiểu (Min)</span>
-                      <input
-                        type="number"
-                        value={valMin}
-                        onChange={(e) => setValMin(e.target.value)}
-                        className={fieldClass}
-                        placeholder="Không giới hạn"
-                      />
-                    </div>
-                    <div>
-                      <span className="mb-1 block text-[11px] text-[#62656f]">Giá trị tối đa (Max)</span>
-                      <input
-                        type="number"
-                        value={valMax}
-                        onChange={(e) => setValMax(e.target.value)}
-                        className={fieldClass}
-                        placeholder="Không giới hạn"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex-1">
-                      <span className="mb-1 block text-[11px] text-[#62656f]">Bước nhảy (Step)</span>
-                      <input
-                        type="number"
-                        value={valStep}
-                        onChange={(e) => setValStep(e.target.value)}
-                        className={fieldClass}
-                        placeholder="Ví dụ: 1 hoặc 0.1"
-                      />
-                    </div>
-                    <label className="flex cursor-pointer items-center gap-2 pt-4 text-xs font-medium text-[#191c1e]">
-                      <input
-                        type="checkbox"
-                        checked={valInteger}
-                        onChange={(e) => setValInteger(e.target.checked)}
-                        className="size-4 rounded"
-                      />
-                      Số nguyên
-                    </label>
-                  </div>
-                </div>
-              )}
-
-              {/* Text validation options */}
-              {(fieldType === 'text' || fieldType === 'textarea') && (
-                <div className="rounded-lg border border-[#e0e3e6] bg-[#f7f9fc] p-3 space-y-2">
-                  <p className="text-xs font-bold text-[#434651]">Độ dài ký tự (Tùy chọn)</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <span className="mb-1 block text-[11px] text-[#62656f]">Độ dài tối thiểu</span>
-                      <input
-                        type="number"
-                        value={valMinLength}
-                        onChange={(e) => setValMinLength(e.target.value)}
-                        className={fieldClass}
-                        placeholder="0"
-                      />
-                    </div>
-                    <div>
-                      <span className="mb-1 block text-[11px] text-[#62656f]">Độ dài tối đa</span>
-                      <input
-                        type="number"
-                        value={valMaxLength}
-                        onChange={(e) => setValMaxLength(e.target.value)}
-                        className={fieldClass}
-                        placeholder="255"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
+              <div>
+                <label className="flex items-center gap-2 font-medium text-[#191c1e] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={fieldRequired}
+                    onChange={(e) => setFieldRequired(e.target.checked)}
+                    className="size-4 rounded border-[#c4c6d2] text-[#002b6b]"
+                  />
+                  <span>Bắt buộc sinh viên phải nhập</span>
+                </label>
+              </div>
             </div>
 
-            <div className="mt-6 flex justify-end gap-2 border-t border-[#e0e3e6] pt-4">
-              <Button type="button" variant="outline" onClick={() => setShowDialog(false)} className="h-9 px-3 text-xs">
+            <div className="flex items-center justify-end gap-2 border-t border-[#e2e8f0] px-5 py-3 bg-[#f8fafc]">
+              <Button type="button" variant="outline" size="sm" onClick={() => setShowDialog(false)}>
                 Hủy
               </Button>
-              <Button type="button" onClick={handleSaveField} className="h-9 bg-[#002b6b] px-4 text-xs font-semibold text-white hover:bg-[#1a428a]">
-                {editingIndex !== null ? 'Lưu thay đổi' : 'Thêm trường'}
+              <Button type="button" size="sm" onClick={handleSaveField} className="bg-[#002b6b] text-white hover:bg-[#002257]">
+                {editingIndex !== null ? 'Cập nhật' : 'Thêm trường'}
               </Button>
             </div>
           </div>
@@ -601,4 +660,3 @@ export function CustomCriterionFieldsEditor({
     </div>
   );
 }
-

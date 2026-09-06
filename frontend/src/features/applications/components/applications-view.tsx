@@ -469,287 +469,51 @@ function ApplicationsContent() {
     }
   }, [detail]);
 
-  // Calculate dynamic scores per criterion using exact criteria evaluation rules
+  // Dynamic scores per criterion consumed directly from backend computedBreakdown
   const scoringDetails = useMemo(() => {
     if (!detail?.criteria) {
       return { items: [], totalScore: 0 };
     }
 
     let totalScoreSum = 0;
+    const computedMap = new Map<string, any>();
+    for (const row of ((detail as any).computedBreakdown ?? [])) {
+      computedMap.set(row.criterionCode, row);
+    }
 
     const items = detail.criteria.map((crit: any) => {
       const matchedAch = detail.achievements?.find((a: any) => a.criterionCode === crit.code);
       const isAuto = autoScoring[crit.code] !== false; // Default true
 
-      let computedAutoScore = 0;
-      let scoreDetails: Array<{
-        metricCode: string;
-        label?: string;
-        recognizedValue: any;
-        awardedPoints: number;
-      }> = [];
-      if (matchedAch) {
-        const snap = matchedAch.snapshot || {};
-        const currentReviewStatus =
-          localReviewStatuses[matchedAch.sourceAchievementId] ??
-          matchedAch.reviewStatus ??
-          'PENDING';
-        const isApproved = currentReviewStatus === 'APPROVED';
-        const isRejected = currentReviewStatus === 'REJECTED';
+      const computedRow = computedMap.get(crit.code);
+      const autoScore = computedRow ? Number(computedRow.score ?? 0) : 0;
+      const isDisqualified = Boolean(computedRow?.disqualified);
 
-        if (isRejected) {
-          computedAutoScore = 0;
-        }
-        // 1. GPA Criterion (uses gpaConfig: minimumGpa, maximumGpa, baseScore, gpaIncrement, pointsPerIncrement)
-        else if (crit.gpaConfig || crit.code === 'GPA' || crit.criterionTypeCode === 'GPA') {
-          const rawGpa =
-            snap.GPA ??
-            snap.SCORE_AVG_4 ??
-            snap.numericValue ??
-            snap.attributes?.GPA ??
-            snap.attributes?.SCORE_AVG_4;
-          const gpaVal = Number(rawGpa);
-
-          if (!isNaN(gpaVal) && gpaVal > 0) {
-            const cfg = crit.gpaConfig;
-            if (cfg) {
-              const minGpa = Number(cfg.minimumGpa ?? 3.2);
-              const maxGpa = Number(cfg.maximumGpa ?? 4.0);
-              const base = Number(cfg.baseScore ?? 50);
-              const inc = Number(cfg.gpaIncrement ?? 0.01);
-              const pts = Number(cfg.pointsPerIncrement ?? 1);
-
-              if (gpaVal < minGpa) {
-                computedAutoScore = 0;
-              } else {
-                const effectiveGpa = Math.min(gpaVal, maxGpa);
-                const stepCount = Math.floor((effectiveGpa - minGpa + 0.00001) / inc);
-                computedAutoScore = Math.min(
-                  crit.maxScore,
-                  Number((base + stepCount * pts).toFixed(2)),
-                );
-              }
-            } else {
-              computedAutoScore = Math.min(
-                crit.maxScore,
-                Number(((gpaVal / 4.0) * crit.maxScore).toFixed(2)),
-              );
-            }
-          } else {
-            computedAutoScore = isApproved ? crit.maxScore : 0;
-          }
-        }
-        // 2. Credit Regulation Criterion (uses creditConfig: minimumPassedCredits, baseBonusScore, bonusCreditThreshold, additionalBonusScore)
-        else if (
-          crit.creditConfig ||
-          crit.code === 'CREDIT_REGULATION' ||
-          crit.criterionTypeCode === 'CREDIT_REGULATION'
-        ) {
-          const rawCredits =
-            snap.ACCUMULATED_CREDITS ??
-            snap.attributes?.ACCUMULATED_CREDITS ??
-            snap.attributes?.credits ??
-            snap.numericValue;
-          const creditsVal = Number(rawCredits);
-          const cfg = crit.creditConfig;
-
-          if (cfg) {
-            const minPassed = Number(cfg.minimumPassedCredits ?? 38);
-            const baseBonus = Number(cfg.baseBonusScore ?? 10);
-            const threshold = cfg.bonusCreditThreshold ? Number(cfg.bonusCreditThreshold) : null;
-            const addBonus = cfg.additionalBonusScore ? Number(cfg.additionalBonusScore) : 0;
-
-            if (!isNaN(creditsVal) && creditsVal >= minPassed) {
-              let score = baseBonus;
-              if (threshold && creditsVal >= threshold) {
-                score += addBonus;
-              }
-              computedAutoScore = Math.min(crit.maxScore, score);
-            } else if (isApproved || snap.ACCUMULATED_CREDITS || snap.SCORE_AVG_4) {
-              computedAutoScore = crit.maxScore;
-            } else {
-              computedAutoScore = 0;
-            }
-          } else {
-            computedAutoScore = crit.maxScore;
-          }
-        }
-        // 3. Foreign Language Certificate
-        else if (
-          crit.code === 'FOREIGN_LANGUAGE_CERTIFICATE' ||
-          crit.code === 'LANGUAGE_CERTIFICATE' ||
-          crit.criterionTypeCode === 'LANGUAGE_CERTIFICATE'
-        ) {
-          const rawLvl = String(snap.level || snap.grade || '').toUpperCase();
-          const rawNum = Number(snap.numericValue);
-          const rawTitle = String(snap.title || '').toUpperCase();
-
-          // Check for B2, C1, C2, Bậc 4, Bậc 5, Bậc 6 (Trình độ cao -> Thưởng tối đa 12đ)
-          const isHighLevel =
-            rawLvl.includes('B2') ||
-            rawLvl.includes('C1') ||
-            rawLvl.includes('C2') ||
-            rawLvl.includes('BẬC 4') ||
-            rawLvl.includes('BẬC 5') ||
-            rawLvl.includes('BẬC 6') ||
-            (!isNaN(rawNum) && rawNum >= 5.5 && (rawTitle.includes('IELTS') || rawNum <= 9.0));
-
-          // Check for B1, Bậc 3, IELTS 4.0 - 5.0 (Chuẩn đầu vào B1 -> 10đ)
-          const isStandardB1 =
-            rawLvl.includes('B1') ||
-            rawLvl.includes('BẬC 3') ||
-            rawLvl.includes('BẬC 0') ||
-            (!isNaN(rawNum) && rawNum >= 4.0 && rawNum <= 5.0 && rawTitle.includes('IELTS')) ||
-            (!isNaN(rawNum) &&
-              rawNum >= 450 &&
-              (rawTitle.includes('TOEIC') || rawTitle.includes('VSTEP')));
-
-          if (isHighLevel) {
-            computedAutoScore = crit.maxScore; // 12.00đ
-          } else if (isStandardB1 || isApproved || snap.title) {
-            // Base score for B1 (Bậc 3)
-            const baseRule = crit.rules?.find(
-              (r: any) =>
-                r.metricCode === 'LANGUAGE_CERTIFICATE_LEVEL' ||
-                r.metricCode === 'LANGUAGE_CERTIFICATE_SCORE',
-            );
-            computedAutoScore = baseRule ? Number(baseRule.convertedScore) : 10;
-          } else {
-            computedAutoScore = 0;
-          }
-        }
-        // 4. Professional Training Criterion
-        else if (crit.professionalTrainingConfig || crit.code === 'PROFESSIONAL_TRAINING') {
-          computedAutoScore = crit.professionalTrainingConfig?.baseBonusScore ?? crit.maxScore;
-        }
-        // Custom Criterion with inputSchema
-        else if (!crit.criterionTypeCode && crit.inputSchema && crit.inputSchema.length > 0) {
-          const matchedAchs = detail.achievements?.filter((a: any) => a.criterionCode === crit.code) ?? [];
-          let bestScore = -1;
-          let bestDetails: Array<{ metricCode: string; label?: string; recognizedValue: any; awardedPoints: number }> = [];
-
-          for (const ach of matchedAchs) {
-            const achStatus = (ach && localReviewStatuses[ach.sourceAchievementId]) || ach.reviewStatus || 'PENDING';
-            if (achStatus !== 'APPROVED') continue;
-
-            const attrs = (ach.snapshot?.attributes as Record<string, unknown>) ?? {};
-            let achScore = 0;
-            const achDetails: Array<{ metricCode: string; label?: string; recognizedValue: any; awardedPoints: number }> = [];
-
-            if (crit.rules && crit.rules.length > 0) {
-              for (const field of crit.inputSchema) {
-                const metricCode = (field.mapsTo || field.key).toUpperCase();
-                const fieldVal = attrs[field.key] ?? attrs[metricCode] ?? attrs[field.key.toLowerCase()];
-                if (fieldVal === undefined || fieldVal === null || fieldVal === '') continue;
-
-                const fieldRules = crit.rules.filter((r: any) => (r.metricCode || '').toUpperCase() === metricCode);
-                for (const r of fieldRules) {
-                  const ruleScore = Number(r.convertedScore);
-                  if (field.type === 'number') {
-                    const numVal = Number(fieldVal);
-                    if (!isNaN(numVal) && r.minValue !== null && r.maxValue !== null) {
-                      const passesMin = r.minInclusive !== false ? numVal >= r.minValue : numVal > r.minValue;
-                      const passesMax = r.maxInclusive !== false ? numVal <= r.maxValue : numVal < r.maxValue;
-                      if (passesMin && passesMax) {
-                        achScore += ruleScore;
-                        achDetails.push({
-                          metricCode,
-                          label: field.label,
-                          recognizedValue: numVal,
-                          awardedPoints: ruleScore,
-                        });
-                        break;
-                      }
-                    }
-                  } else if (field.type === 'select' || typeof fieldVal === 'string') {
-                    if (r.categoryValue && String(fieldVal).trim().toLowerCase() === String(r.categoryValue).trim().toLowerCase()) {
-                      achScore += ruleScore;
-                      achDetails.push({
-                        metricCode,
-                        label: field.label,
-                        recognizedValue: fieldVal,
-                        awardedPoints: ruleScore,
-                      });
-                      break;
-                    }
-                  }
-                }
-              }
-            }
-
-            if (achDetails.length === 0 && crit.fallbackScore !== undefined && crit.fallbackScore !== null) {
-              achScore = Number(crit.fallbackScore);
-            } else {
-              achScore = Math.min(crit.maxScore, achScore);
-            }
-
-            if (achScore > bestScore) {
-              bestScore = achScore;
-              bestDetails = achDetails;
-            }
-          }
-
-          if (bestScore >= 0) {
-            computedAutoScore = bestScore;
-            scoreDetails = bestDetails;
-          } else {
-            computedAutoScore = 0;
-            scoreDetails = [];
-          }
-        }
-        // 5. Other general criteria with dynamic rules
-        else if (crit.rules && crit.rules.length > 0) {
-          const rawNum = Number(snap.numericValue);
-          const rawText = String(snap.textValue || snap.level || snap.title || '').toUpperCase();
-          let matchedScore: number | null = null;
-          for (const r of crit.rules) {
-            const ruleScore = Number(r.convertedScore);
-            if (r.categoryValue && rawText.includes(r.categoryValue.toUpperCase())) {
-              matchedScore = Math.max(matchedScore ?? 0, ruleScore);
-            }
-            if (!isNaN(rawNum) && r.minValue !== null && r.maxValue !== null) {
-              const passesMin =
-                r.minInclusive !== false ? rawNum >= r.minValue : rawNum > r.minValue;
-              const passesMax =
-                r.maxInclusive !== false ? rawNum <= r.maxValue : rawNum < r.maxValue;
-              if (passesMin && passesMax) {
-                matchedScore = Math.max(matchedScore ?? 0, ruleScore);
-              }
-            }
-          }
-          computedAutoScore =
-            matchedScore !== null ? Math.min(crit.maxScore, matchedScore) : crit.maxScore;
-        }
-        // 6. Fallback general criteria
-        else {
-          const numVal = Number(snap.numericValue);
-          if (!isNaN(numVal) && numVal > 0 && numVal <= crit.maxScore) {
-            computedAutoScore = numVal;
-          } else {
-            computedAutoScore = crit.maxScore;
-          }
-        }
-      }
-
+      const manualScoreVal = manualScores[crit.code];
       const activeScore = isAuto
-        ? Math.round(computedAutoScore * 100) / 100
-        : Math.round((manualScores[crit.code] ?? 0) * 100) / 100;
+        ? autoScore
+        : typeof manualScoreVal === 'number'
+          ? manualScoreVal
+          : autoScore;
 
-      totalScoreSum += activeScore;
+      totalScoreSum += Number(activeScore || 0);
 
       return {
         criterion: crit,
         matchedAch,
-        autoScore: Math.round(computedAutoScore * 100) / 100,
-        activeScore,
+        autoScore: Math.round(autoScore * 100) / 100,
+        activeScore: Math.round(activeScore * 100) / 100,
         isAuto,
-        details: scoreDetails,
+        isDisqualified,
+        details: computedRow?.details ?? {
+          explanation: computedRow?.evaluationExplanation,
+        },
       };
     });
 
     const finalTotal = Math.round(totalScoreSum * 100) / 100;
     return { items, totalScore: finalTotal };
-  }, [detail, autoScoring, manualScores, localReviewStatuses]);
+  }, [detail, autoScoring, manualScores]);
 
   const handleSaveEvaluation = () => {
     if (!detail || isReadOnly) {
@@ -769,14 +533,16 @@ function ApplicationsContent() {
       return;
     }
 
-    const scoreBreakdown = scoringDetails.items.map((item: any) => ({
-      criterionCode: item.criterion.code,
-      criterionName: item.criterion.name,
-      score: item.activeScore,
-      maxScore: item.criterion.maxScore,
-      isAutoScored: item.isAuto,
-      details: item.details,
-    }));
+    const scoreBreakdown = scoringDetails.items
+      .filter((item: any) => !item.isAuto)
+      .map((item: any) => ({
+        criterionCode: item.criterion.code,
+        criterionName: item.criterion.name,
+        score: item.activeScore,
+        maxScore: item.criterion.maxScore,
+        isAutoScored: false,
+        details: item.details,
+      }));
 
     updateAppStatusMutation.mutate({
       appId: detail.id,

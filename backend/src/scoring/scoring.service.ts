@@ -204,14 +204,18 @@ export class ScoringService {
     }
     if (dto.fields && !this.sameInputSchema(fields, definition.attributesSchema)) {
       definition.currentSchemaVersion += 1;
-      definition.schemas = [...(definition.schemas ?? []), { version: definition.currentSchemaVersion, fields }];
+      definition.schemas = [
+        ...(definition.schemas ?? []),
+        { version: definition.currentSchemaVersion, fields },
+      ];
       definition.attributesSchema = fields;
     }
     definition.name = dto.name?.trim() || definition.name;
     definition.description = dto.description?.trim() ?? definition.description;
     definition.publicationScope = publicationScope;
     definition.majorCode = publicationScope === PublicationScope.SECTOR ? user.majorCodes[0] : null;
-    definition.facultyCode = publicationScope === PublicationScope.DEPARTMENT ? user.facultyCodes[0] : null;
+    definition.facultyCode =
+      publicationScope === PublicationScope.DEPARTMENT ? user.facultyCodes[0] : null;
     await definition.save();
     return this.mapCriterionDefinition(definition.toObject());
   }
@@ -1654,24 +1658,7 @@ export class ScoringService {
       .sort({ createdAt: 1 })
       .lean()
       .exec();
-    const sourceIds = [...new Set(criteria.map((item) => item.rulesSourceCriterionId ?? item._id))];
-    const rules = await this.ruleModel
-      .find({ evaluationCriterionId: { $in: sourceIds } })
-      .sort({ createdAt: 1 })
-      .lean()
-      .exec();
-    const rulesByCriterion = new Map<string, ScoringRuleResponse[]>();
-    for (const rule of rules) {
-      const items = rulesByCriterion.get(rule.evaluationCriterionId) ?? [];
-      items.push(this.mapRule(rule));
-      rulesByCriterion.set(rule.evaluationCriterionId, items);
-    }
-    return criteria.map((criterion) =>
-      this.mapCriterion(
-        criterion,
-        rulesByCriterion.get(criterion.rulesSourceCriterionId ?? criterion._id) ?? [],
-      ),
-    );
+    return criteria.map((criterion) => this.mapCriterion(criterion, []));
   }
 
   async createCriterion(
@@ -1680,39 +1667,34 @@ export class ScoringService {
     dto: CriterionDto,
   ): Promise<EvaluationCriterionResponse> {
     const version = await this.requireEditableVersion(user, versionId);
-    const definition = dto.inputDefinition && !dto.criterionTypeCode
-      ? undefined
-      : this.requireCriterionDefinition(dto);
-    if (definition) {
-      await this.assertCriterionTypeAvailable(versionId, definition.code);
-    }
-    const normalizedDto = this.normalizeCriterionForDefinition(dto, definition);
-    this.validator.validateCriterion(normalizedDto);
-    if (definition) {
-      this.validateRulesForDefinition(normalizedDto, definition);
-    }
-    const rulesHash = this.computeRulesContentHash(normalizedDto.rules);
+    if (!dto.inputDefinition || !dto.scoring)
+      throw new BadRequestException('Tiêu chí cần có form và cấu hình chấm điểm.');
+    this.validator.validateCriterion(dto);
     const criterionId = uuidv7();
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
-        const input = await this.resolveCriterionInput(user, normalizedDto, definition, session);
-        this.validateRulesForInput(normalizedDto, definition, input.schema);
+        const input = await this.resolveLocalCriterionInput(user, dto, session);
         await this.criterionModel.create(
           [
             {
               _id: criterionId,
               scoringRuleSetVersionId: versionId,
-              rulesContentHash: rulesHash,
-              rulesSourceCriterionId: null,
-              ...this.criterionFields(normalizedDto, definition, false, input),
+              code: dto.code?.trim().toUpperCase() || criterionId,
+              name: dto.name.trim(),
+              description: dto.description.trim(),
+              maxScore: Types.Decimal128.fromString(String(dto.maxScore)),
+              weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
+              fallbackScore: Types.Decimal128.fromString(String(dto.fallbackScore)),
+              isMandatory: dto.isMandatory ?? false,
+              achievementTypeId: input.achievementTypeId,
+              inputSchema: input.schema,
+              scoring: dto.scoring,
+              templateCode: dto.templateCode?.trim().toUpperCase() ?? null,
             },
           ],
-          { session },
+          { ordered: true, session },
         );
-        if (normalizedDto.rules.length) {
-          await this.insertRules(criterionId, normalizedDto, session);
-        }
         await this.touchVersion(version._id, session);
         await this.createAudit(
           user,
@@ -1721,9 +1703,7 @@ export class ScoringService {
           criterionId,
           {
             achievementTypeId: input.achievementTypeId,
-            categoryCode: definition?.categoryCode ?? null,
-            criterionTypeCode: definition?.code ?? null,
-            isMandatory: normalizedDto.isMandatory ?? false,
+            isMandatory: dto.isMandatory ?? false,
           },
           session,
         );
@@ -1831,76 +1811,39 @@ export class ScoringService {
   ): Promise<EvaluationCriterionResponse> {
     const criterion = await this.requireOwnedCriterion(user, criterionId);
     await this.requireEditableVersion(user, criterion.scoringRuleSetVersionId);
-    const definition = this.resolveDefinitionForUpdate(criterion, dto);
-    if (definition && criterion.criterionTypeCode !== definition.code) {
-      await this.assertCriterionTypeAvailable(
-        criterion.scoringRuleSetVersionId,
-        definition.code,
-        criterionId,
-      );
-    }
-    const normalizedDto = this.normalizeCriterionForDefinition(dto, definition);
-    this.validator.validateCriterion(normalizedDto);
-    if (definition) {
-      this.validateRulesForDefinition(normalizedDto, definition);
-    }
-    const newHash = this.computeRulesContentHash(normalizedDto.rules);
+    if (!dto.inputDefinition || !dto.scoring)
+      throw new BadRequestException('Tiêu chí cần có form và cấu hình chấm điểm.');
+    this.validator.validateCriterion(dto);
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
-        const input = await this.resolveCriterionInput(
+        const input = await this.resolveLocalCriterionInput(
           user,
-          normalizedDto,
-          definition,
+          dto,
           session,
           criterion.achievementTypeId,
           criterion.inputSchema,
         );
-        this.validateRulesForInput(normalizedDto, definition, input.schema);
-        if (!criterion.rulesSourceCriterionId) {
-          const dependent = await this.criterionModel
-            .findOne({ rulesSourceCriterionId: criterion._id })
-            .session(session)
-            .exec();
-          if (dependent) {
-            await this.ruleModel.updateMany(
-              { evaluationCriterionId: criterion._id },
-              { $set: { evaluationCriterionId: dependent._id } },
-              { session },
-            );
-            await this.criterionModel.updateOne(
-              { _id: dependent._id },
-              { $set: { rulesSourceCriterionId: null } },
-              { session },
-            );
-            await this.criterionModel.updateMany(
-              { rulesSourceCriterionId: criterion._id, _id: { $ne: dependent._id } },
-              { $set: { rulesSourceCriterionId: dependent._id } },
-              { session },
-            );
-          } else {
-            await this.ruleModel.deleteMany({ evaluationCriterionId: criterionId }, { session });
-          }
-        } else {
-          // A legacy dependent normally has no owned rules. Removing any partial
-          // snapshot first keeps this detach-and-replace operation idempotent.
-          await this.ruleModel.deleteMany({ evaluationCriterionId: criterionId }, { session });
-        }
 
         await this.criterionModel.updateOne(
           { _id: criterionId },
           {
             $set: {
-              ...this.criterionFields(normalizedDto, definition, criterion.isMandatory, input),
-              rulesContentHash: newHash,
-              rulesSourceCriterionId: null,
+              code: dto.code?.trim().toUpperCase() || criterion.code,
+              name: dto.name.trim(),
+              description: dto.description.trim(),
+              maxScore: Types.Decimal128.fromString(String(dto.maxScore)),
+              weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
+              fallbackScore: Types.Decimal128.fromString(String(dto.fallbackScore)),
+              isMandatory: dto.isMandatory ?? criterion.isMandatory,
+              achievementTypeId: input.achievementTypeId,
+              inputSchema: input.schema,
+              scoring: dto.scoring,
+              templateCode: dto.templateCode?.trim().toUpperCase() ?? null,
             },
           },
           { session },
         );
-        if (normalizedDto.rules.length) {
-          await this.insertRules(criterionId, normalizedDto, session);
-        }
         await this.touchVersion(criterion.scoringRuleSetVersionId, session);
         await this.createAudit(
           user,
@@ -1908,9 +1851,7 @@ export class ScoringService {
           'EvaluationCriterion',
           criterionId,
           {
-            categoryCode: definition?.categoryCode ?? null,
-            criterionTypeCode: definition?.code ?? null,
-            isMandatory: normalizedDto.isMandatory ?? criterion.isMandatory,
+            isMandatory: dto.isMandatory ?? criterion.isMandatory,
           },
           session,
         );
@@ -2431,7 +2372,10 @@ export class ScoringService {
       if (!type) {
         throw new ConflictException(`Chưa có biểu mẫu hệ thống cho tiêu chí ${definition.label}.`);
       }
-      return { achievementTypeId: type._id, schema: this.systemInputSchema(definition.code, type.attributesSchema ?? []) };
+      return {
+        achievementTypeId: type._id,
+        schema: this.systemInputSchema(definition.code, type.attributesSchema ?? []),
+      };
     }
 
     const schema = this.normalizeInputSchema(input.fields);
@@ -2461,14 +2405,7 @@ export class ScoringService {
     if (!definition && publicationScope === PublicationScope.DEPARTMENT && !user.facultyCodes[0]) {
       throw new ForbiddenException('Bạn chưa được phân công khoa để chia sẻ tiêu chí riêng.');
     }
-    return this.createCriterionInputType(
-      user,
-      dto,
-      schema,
-      session,
-      !definition,
-      publicationScope,
-    );
+    return this.createCriterionInputType(user, dto, schema, session, !definition, publicationScope);
   }
 
   private async createCriterionInputType(
@@ -2515,7 +2452,39 @@ export class ScoringService {
     return JSON.stringify(left) === JSON.stringify(this.normalizeInputSchema(right));
   }
 
-  private normalizeInputSchema(fields: CriterionInputDefinitionDto['fields']): AchievementAttributeField[] {
+  private async resolveLocalCriterionInput(
+    user: AuthUser,
+    dto: CriterionDto,
+    session: ClientSession,
+    currentAchievementTypeId: string | null = null,
+    currentSchema: AchievementAttributeField[] = [],
+  ): Promise<{ achievementTypeId: string; schema: AchievementAttributeField[] }> {
+    const schema = this.normalizeInputSchema(dto.inputDefinition!.fields);
+    if (currentAchievementTypeId && this.sameInputSchema(schema, currentSchema)) {
+      return { achievementTypeId: currentAchievementTypeId, schema };
+    }
+    const achievementTypeId = uuidv7();
+    await this.achievementTypes().create(
+      [
+        {
+          _id: achievementTypeId,
+          code: `CUSTOM_${achievementTypeId.replace(/-/g, '')}`,
+          name: dto.name.trim(),
+          description: dto.description.trim(),
+          attributesSchema: schema,
+          schemas: [{ version: 1, fields: schema }],
+          currentSchemaVersion: 1,
+          isCriterionLocal: true,
+        },
+      ],
+      { ordered: true, session },
+    );
+    return { achievementTypeId, schema };
+  }
+
+  private normalizeInputSchema(
+    fields: CriterionInputDefinitionDto['fields'],
+  ): AchievementAttributeField[] {
     if (!fields.length) {
       throw new BadRequestException('Vui lòng định nghĩa ít nhất một thông tin sinh viên cần nộp.');
     }
@@ -2584,11 +2553,15 @@ export class ScoringService {
     if (definition) {
       return;
     }
-    const fieldsByMetric = new Map(schema.map((field) => [(field.mapsTo ?? field.key).toUpperCase(), field]));
+    const fieldsByMetric = new Map(
+      schema.map((field) => [(field.mapsTo ?? field.key).toUpperCase(), field]),
+    );
     for (const rule of dto.rules) {
       const field = fieldsByMetric.get(rule.metricCode.trim().toUpperCase());
       if (!field) {
-        throw new BadRequestException(`Quy tắc chấm điểm dùng dữ liệu "${rule.metricCode}" không có trong biểu mẫu.`);
+        throw new BadRequestException(
+          `Quy tắc chấm điểm dùng dữ liệu "${rule.metricCode}" không có trong biểu mẫu.`,
+        );
       }
       if (rule.ruleType === 'NUMERIC_RANGE' && field.type !== 'number') {
         throw new BadRequestException(`"${field.label}" phải là kiểu Số để chấm theo khoảng.`);
@@ -2621,7 +2594,10 @@ export class ScoringService {
             (professionalTrainingConfig.additionalBonusScore ?? 0)
           : dto.maxScore;
     return {
-      code: definition?.code ?? dto.code?.trim().toUpperCase() ?? `CUSTOM_${uuidv7().replace(/-/g, '')}`,
+      code:
+        definition?.code ??
+        dto.code?.trim().toUpperCase() ??
+        `CUSTOM_${uuidv7().replace(/-/g, '')}`,
       categoryCode: definition?.categoryCode ?? null,
       criterionTypeCode: definition?.code ?? null,
       achievementTypeId: input.achievementTypeId,
@@ -3561,6 +3537,8 @@ export class ScoringService {
       criterionTypeCode: criterion.criterionTypeCode ?? null,
       achievementTypeId: criterion.achievementTypeId ?? null,
       inputSchema: criterion.inputSchema ?? [],
+      scoring: criterion.scoring ?? { groups: [] },
+      templateCode: criterion.templateCode ?? null,
       name: criterion.name,
       description: criterion.description,
       maxScore: Number(criterion.maxScore.toString()),

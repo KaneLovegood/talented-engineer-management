@@ -36,6 +36,9 @@ export class AchievementTypeEntity {
   attributesSchema!: AchievementAttributeField[];
 
   @Prop({ default: false, index: true, required: true, type: Boolean })
+  isCriterionLocal!: boolean;
+
+  @Prop({ default: false, index: true, required: true, type: Boolean })
   isCriterionDefinition!: boolean;
 
   @Prop({ default: null, enum: ['SECTOR', 'DEPARTMENT', 'SCHOOL_WIDE'], index: true, type: String })
@@ -62,4 +65,9 @@ export class AchievementTypeEntity {
 
 export type AchievementTypeDocument = HydratedDocument<AchievementTypeEntity>;
 export const AchievementTypeSchema = SchemaFactory.createForClass(AchievementTypeEntity);
-AchievementTypeSchema.index({ isCriterionDefinition: 1, publicationScope: 1, majorCode: 1, facultyCode: 1 });
+AchievementTypeSchema.index({
+  isCriterionDefinition: 1,
+  publicationScope: 1,
+  majorCode: 1,
+  facultyCode: 1,
+});

@@ -1,11 +1,11 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 import {
-  getCriterionCatalog,
+  getCriterionTemplate,
   getReusableCriterion,
   getRuleSet,
   listCriteria,
-  listCriterionDefinitions,
+  listCriterionTemplates,
   listReusableCriteria,
   listReusableSources,
   listReusableSourceVersions,
@@ -23,7 +23,8 @@ import type {
 
 export const scoringQueryKeys = {
   all: ['scoring'] as const,
-  criterionCatalog: () => ['scoring', 'criterion-catalog'] as const,
+  criterionTemplates: () => ['scoring', 'criterion-templates'] as const,
+  criterionTemplate: (id: string) => ['scoring', 'criterion-templates', id] as const,
   criteria: (versionId: string) => ['scoring', 'criteria', versionId] as const,
   ruleSetsRoot: () => ['scoring', 'rule-sets'] as const,
   ruleSet: (ruleSetId: string) => ['scoring', 'rule-set', ruleSetId] as const,
@@ -74,22 +75,22 @@ export const scoringQueryKeys = {
     ] as const,
   reusableCriterion: (criterionId: string) =>
     ['scoring', 'reuse', 'criteria', criterionId] as const,
-  definitions: () => ['scoring', 'definitions'] as const,
 };
 
-export const criterionDefinitionsQueryOptions = (enabled = true) =>
+export const criterionTemplatesQueryOptions = (enabled = true) =>
   queryOptions({
     enabled,
-    queryFn: listCriterionDefinitions,
-    queryKey: scoringQueryKeys.definitions(),
+    queryFn: listCriterionTemplates,
+    queryKey: scoringQueryKeys.criterionTemplates(),
     staleTime: 30_000,
   });
 
-export const criterionCatalogQueryOptions = () =>
+export const criterionTemplateQueryOptions = (id: string, enabled = true) =>
   queryOptions({
-    queryFn: getCriterionCatalog,
-    queryKey: scoringQueryKeys.criterionCatalog(),
-    staleTime: Number.POSITIVE_INFINITY,
+    enabled: enabled && Boolean(id),
+    queryFn: () => getCriterionTemplate(id),
+    queryKey: scoringQueryKeys.criterionTemplate(id),
+    staleTime: 30_000,
   });
 
 export const ruleSetsQueryOptions = (params: RuleSetListParams = {}, enabled = true) =>
