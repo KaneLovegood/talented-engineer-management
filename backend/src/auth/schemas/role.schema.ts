@@ -1,6 +1,8 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 
+import { SCOPE_TYPES, type ScopeType } from '../rbac.types';
+
 @Schema({ collection: 'roles', timestamps: true, versionKey: false })
 export class RoleEntity {
   @Prop({ required: true, trim: true, unique: true, uppercase: true, type: String })
@@ -11,6 +13,9 @@ export class RoleEntity {
 
   @Prop({ default: '', trim: true, type: String })
   description!: string;
+
+  @Prop({ enum: SCOPE_TYPES, required: true, default: 'ALL', type: String })
+  scopeType!: ScopeType;
 
   @Prop({ default: false, type: Boolean })
   isSystem!: boolean;

@@ -8,9 +8,11 @@ import type { AuthUser } from './auth.types';
 import {
   calculateEffectivePermissions,
   ROLE_BASE_PERMISSIONS,
+  ROLE_DEFAULT_SCOPES,
   UserScopeAssignment,
 } from './rbac.types';
 import { DelegationDocument, DelegationEntity } from './schemas/delegation.schema';
+import { RoleDocument, RoleEntity } from './schemas/role.schema';
 import { RolePermissionDocument, RolePermissionEntity } from './schemas/role-permission.schema';
 import {
   UserRoleAssignmentDocument,
@@ -52,11 +54,80 @@ export class AuthorizationEngineService {
     private readonly roleAssignmentModel: Model<UserRoleAssignmentDocument>,
     @InjectModel(RolePermissionEntity.name)
     private readonly rolePermissionModel: Model<RolePermissionDocument>,
+    @InjectModel(RoleEntity.name)
+    private readonly roleModel: Model<RoleDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
     @InjectModel(MajorEntity.name)
     private readonly majorModel: Model<MajorDocument>,
   ) {}
+
+  /**
+   * Helper method to quickly check if user has a permission
+   */
+  async hasPermission(user: AuthUser, permissionCode: string): Promise<boolean> {
+    if (user.permissions?.includes(permissionCode)) {
+      return true;
+    }
+    const permissions = await this.resolveBasePermissions(user);
+    return permissions.includes(permissionCode);
+  }
+
+  /**
+   * Helper method to check if user has permission and access to specific resource context
+   */
+  async checkAccess(
+    user: AuthUser,
+    permissionCode: string,
+    context?: ResourceContext,
+  ): Promise<boolean> {
+    const res = await this.evaluate({
+      action: permissionCode.split('_').slice(1).join('_') || 'READ',
+      context,
+      permissionCode,
+      resource: permissionCode.split('_')[0] || 'GENERAL',
+      user,
+    });
+    return res.allowed;
+  }
+
+  /**
+   * Resolves list of program IDs the user can access based on their scopes
+   */
+  async resolveAccessibleProgramIds(user: AuthUser): Promise<string[] | null> {
+    const userScopes = await this.resolveUserScopes(user);
+    if (userScopes.some((s) => s.scopeType === 'ALL')) {
+      return null; // null represents all programs accessible
+    }
+
+    const conditions: Array<Record<string, any>> = [];
+
+    for (const scope of userScopes) {
+      if (scope.scopeType === 'FACULTY') {
+        conditions.push({ facultyCode: scope.scopeId });
+      } else if (scope.scopeType === 'MAJOR') {
+        conditions.push({ majorCode: scope.scopeId });
+      } else if (scope.scopeType === 'PROGRAM') {
+        conditions.push({ code: scope.scopeId });
+      }
+    }
+
+    if (user.programIds && user.programIds.length > 0) {
+      conditions.push({ _id: { $in: user.programIds } });
+    }
+
+    if (conditions.length === 0) {
+      return [];
+    }
+
+    const programs = await this.programModel
+      .find({ $or: conditions })
+      .select({ _id: 1 })
+      .lean()
+      .exec();
+
+    return programs.map((p) => p._id.toString());
+  }
 
   /**
    * Main entry point to evaluate authorization:
@@ -65,15 +136,7 @@ export class AuthorizationEngineService {
   async evaluate(request: AccessEvaluationRequest): Promise<AccessEvaluationResult> {
     const { user, permissionCode, context, ownershipRequired } = request;
 
-    // 1. SYSTEM_ADMINISTRATOR has full bypass for technical operations
-    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
-      return {
-        allowed: true,
-        effectivePermissions: ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? [],
-      };
-    }
-
-    // 2. Resolve Base Permissions for User
+    // 1. Resolve Base Permissions for User
     const basePermissions = await this.resolveBasePermissions(user);
     if (!basePermissions.includes(permissionCode)) {
       return {
@@ -154,43 +217,62 @@ export class AuthorizationEngineService {
   }
 
   /**
-   * Resolves scopes assigned to the user
+   * Resolves scopes assigned to the user based on roles' scopeType
    */
   async resolveUserScopes(user: AuthUser): Promise<UserScopeAssignment[]> {
     const scopes: UserScopeAssignment[] = [];
 
-    if (
-      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
-      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-      user.roleCodes.includes('STUDENT')
-    ) {
+    // Query roles for user to inspect their defined scopeTypes
+    const roles = await this.roleModel
+      .find({ code: { $in: user.roleCodes } })
+      .select({ code: 1, scopeType: 1 })
+      .lean()
+      .exec();
+
+    // Collect all scopeTypes for this user
+    const scopeTypes = new Set<string>();
+    for (const r of roles) {
+      if (r.scopeType) {
+        scopeTypes.add(r.scopeType);
+      }
+    }
+
+    // Fallback mapping if roles not in DB yet
+    if (scopeTypes.size === 0) {
+      for (const rc of user.roleCodes) {
+        const fallback = ROLE_DEFAULT_SCOPES[rc];
+        if (fallback) {
+          scopeTypes.add(fallback);
+        }
+      }
+    }
+
+    // 1. ALL scope
+    if (scopeTypes.has('ALL')) {
       scopes.push({ scopeType: 'ALL', scopeId: '*' });
       return scopes;
     }
 
-    if (user.roleCodes.includes('MAJOR_HEAD')) {
-      if (user.majorCodes && user.majorCodes.length > 0) {
-        for (const mc of user.majorCodes) {
-          scopes.push({ scopeType: 'MAJOR', scopeId: mc.toUpperCase() });
-        }
-        return scopes;
-      }
-    }
-
-    if (
-      user.roleCodes.includes('FACULTY_ADMINISTRATOR') ||
-      user.roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE')
-    ) {
+    // 2. FACULTY scope
+    if (scopeTypes.has('FACULTY')) {
       if (user.facultyCodes && user.facultyCodes.length > 0) {
         for (const fc of user.facultyCodes) {
           scopes.push({ scopeType: 'FACULTY', scopeId: fc.toUpperCase() });
         }
-        return scopes;
       }
     }
 
-    if (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) {
+    // 3. MAJOR scope
+    if (scopeTypes.has('MAJOR')) {
+      if (user.majorCodes && user.majorCodes.length > 0) {
+        for (const mc of user.majorCodes) {
+          scopes.push({ scopeType: 'MAJOR', scopeId: mc.toUpperCase() });
+        }
+      }
+    }
+
+    // 4. PROGRAM scope
+    if (scopeTypes.has('PROGRAM')) {
       if (user.programIds && user.programIds.length > 0) {
         const programs = await this.programModel
           .find({ _id: { $in: user.programIds } })
@@ -208,9 +290,25 @@ export class AuthorizationEngineService {
           scopes.push({ scopeType: 'MAJOR', scopeId: mc.toUpperCase() });
         }
       }
-      if (scopes.length > 0) {
-        return scopes;
+    }
+
+    // 5. OWN scope
+    if (scopeTypes.has('OWN')) {
+      scopes.push({ scopeType: 'OWN', scopeId: user.id });
+      if (user.facultyCodes && user.facultyCodes.length > 0) {
+        for (const fc of user.facultyCodes) {
+          scopes.push({ scopeType: 'FACULTY', scopeId: fc.toUpperCase() });
+        }
       }
+      if (user.majorCodes && user.majorCodes.length > 0) {
+        for (const mc of user.majorCodes) {
+          scopes.push({ scopeType: 'MAJOR', scopeId: mc.toUpperCase() });
+        }
+      }
+    }
+
+    if (scopes.length > 0) {
+      return scopes;
     }
 
     // Default fallback to ALL if no specific scopes configured
@@ -231,6 +329,20 @@ export class AuthorizationEngineService {
 
     // If user has ALL scope
     if (userScopes.some((s) => s.scopeType === 'ALL')) {
+      return true;
+    }
+
+    // If context contains no target identifiers or hierarchical codes,
+    // this is an unconstrained or collection-level endpoint where filtering is handled by the service layer
+    const hasAnyContext = Boolean(
+      context.facultyCode ||
+      context.majorCode ||
+      context.programCode ||
+      context.ownerId ||
+      context.studentId ||
+      context.targetUserId,
+    );
+    if (!hasAnyContext) {
       return true;
     }
 
@@ -257,7 +369,15 @@ export class AuthorizationEngineService {
     }
 
     for (const scope of userScopes) {
-      if (scope.scopeType === 'FACULTY') {
+      if (scope.scopeType === 'OWN') {
+        if (
+          (context.studentId && context.studentId === scope.scopeId) ||
+          (context.ownerId && context.ownerId === scope.scopeId) ||
+          (context.targetUserId && context.targetUserId === scope.scopeId)
+        ) {
+          return true;
+        }
+      } else if (scope.scopeType === 'FACULTY') {
         if (effectiveFacultyCode && effectiveFacultyCode === scope.scopeId) {
           return true;
         }

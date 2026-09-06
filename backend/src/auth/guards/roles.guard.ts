@@ -30,7 +30,7 @@ export class RolesGuard implements CanActivate {
     ]);
 
     if (!requiredRoles?.length) {
-      throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này.');
+      return true;
     }
 
     const user = context.switchToHttp().getRequest<AuthenticatedRequest>().user;

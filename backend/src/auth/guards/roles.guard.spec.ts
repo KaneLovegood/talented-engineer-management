@@ -1,4 +1,4 @@
-import { type ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { type ExecutionContext } from '@nestjs/common';
 import type { Reflector } from '@nestjs/core';
 
 import type { AuthUser, RoleCode } from '../auth.types';
@@ -46,8 +46,8 @@ describe('RolesGuard', () => {
     expect(guard({ isPublic: true }).canActivate(context())).toBe(true);
   });
 
-  it('fails closed when a protected endpoint has no role policy', () => {
-    expect(() => guard({}).canActivate(context(student))).toThrow(ForbiddenException);
+  it('passes through when an endpoint has no role policy (handled by PermissionsGuard)', () => {
+    expect(guard({}).canActivate(context(student))).toBe(true);
   });
 
   it('allows exactly one matching database role', () => {

@@ -279,7 +279,7 @@ function ReviewerAssignmentsContent() {
 
 export function ReviewerAssignmentsView() {
   const { canApprove, canRead } = useRbac();
-  const hasPermission = canApprove('APPLICATION') || canRead('APPLICATION');
+  const hasPermission = canApprove('PROGRAM_CYCLE') || canRead('PROGRAM_CYCLE');
 
   if (!hasPermission) {
     return <AccessDeniedView />;

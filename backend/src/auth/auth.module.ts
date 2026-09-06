@@ -15,6 +15,7 @@ import { UsersRepository } from './repositories/users.repository';
 import { AuthSessionEntity, AuthSessionSchema } from './schemas/auth-session.schema';
 import { AuthUserEntity, AuthUserSchema } from './schemas/auth-user.schema';
 import { DelegationEntity, DelegationSchema } from './schemas/delegation.schema';
+import { RoleEntity, RoleSchema } from './schemas/role.schema';
 import { RolePermissionEntity, RolePermissionSchema } from './schemas/role-permission.schema';
 import { StudentEntity, StudentSchema } from './schemas/student.schema';
 import {
@@ -32,6 +33,7 @@ import { StudentRegistrationStore } from './student-registration.store';
       { name: AuthSessionEntity.name, schema: AuthSessionSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
       { name: StudentEntity.name, schema: StudentSchema },
+      { name: RoleEntity.name, schema: RoleSchema },
       { name: RolePermissionEntity.name, schema: RolePermissionSchema },
       { name: DelegationEntity.name, schema: DelegationSchema },
       { name: UserRoleAssignmentEntity.name, schema: UserRoleAssignmentSchema },

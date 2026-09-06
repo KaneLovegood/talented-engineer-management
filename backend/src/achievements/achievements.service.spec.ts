@@ -262,7 +262,9 @@ describe('AchievementsService Logic', () => {
         exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'UNDER_REVIEW' }),
       });
       (service as any).applicationAchievementModel = {
+        find: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([achievement]) }),
         findOne: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(achievement) }),
+        updateMany: jest.fn().mockResolvedValue({ acknowledged: true }),
       };
       (service as any).studentAchievementModel = {
         findById: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),

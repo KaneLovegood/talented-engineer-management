@@ -4,7 +4,6 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
 import {
   LanguageNormalizationService,
   type NormalizationResult,
@@ -19,26 +18,12 @@ export class LanguageNormalizationController {
 
   @Get('languages')
   @RequirePermission('ACHIEVEMENT_READ')
-  @Roles(
-    'STUDENT',
-    'MAJOR_HEAD',
-    'SYSTEM_ADMINISTRATOR',
-    'FACULTY_ADMINISTRATOR',
-    'KSTN_PROGRAM_COORDINATOR',
-  )
   listLanguages() {
     return this.normalizationService.listLanguages();
   }
 
   @Get('certificates')
   @RequirePermission('ACHIEVEMENT_READ')
-  @Roles(
-    'STUDENT',
-    'MAJOR_HEAD',
-    'SYSTEM_ADMINISTRATOR',
-    'FACULTY_ADMINISTRATOR',
-    'KSTN_PROGRAM_COORDINATOR',
-  )
   listCertificates(
     @Query('languageId') languageId?: string,
     @Query('languageCode') languageCode?: string,
@@ -48,13 +33,6 @@ export class LanguageNormalizationController {
 
   @Get('schemes')
   @RequirePermission('ACHIEVEMENT_READ')
-  @Roles(
-    'STUDENT',
-    'MAJOR_HEAD',
-    'SYSTEM_ADMINISTRATOR',
-    'FACULTY_ADMINISTRATOR',
-    'KSTN_PROGRAM_COORDINATOR',
-  )
   listSchemes(
     @Query('certificateId') certificateId?: string,
     @Query('certificateCode') certificateCode?: string,
@@ -64,13 +42,6 @@ export class LanguageNormalizationController {
 
   @Get('rules')
   @RequirePermission('ACHIEVEMENT_READ')
-  @Roles(
-    'STUDENT',
-    'MAJOR_HEAD',
-    'SYSTEM_ADMINISTRATOR',
-    'FACULTY_ADMINISTRATOR',
-    'KSTN_PROGRAM_COORDINATOR',
-  )
   listRules(
     @Query('schemeId') schemeId?: string,
     @Query('schemeCode') schemeCode?: string,
@@ -81,13 +52,6 @@ export class LanguageNormalizationController {
 
   @Post('preview')
   @RequirePermission('ACHIEVEMENT_READ')
-  @Roles(
-    'STUDENT',
-    'MAJOR_HEAD',
-    'SYSTEM_ADMINISTRATOR',
-    'FACULTY_ADMINISTRATOR',
-    'KSTN_PROGRAM_COORDINATOR',
-  )
   preview(
     @Body()
     body: {
@@ -102,13 +66,6 @@ export class LanguageNormalizationController {
 
   @Post('normalize')
   @RequirePermission('ACHIEVEMENT_READ')
-  @Roles(
-    'STUDENT',
-    'MAJOR_HEAD',
-    'SYSTEM_ADMINISTRATOR',
-    'FACULTY_ADMINISTRATOR',
-    'KSTN_PROGRAM_COORDINATOR',
-  )
   normalize(
     @Body() body: { schemeCode: string; value: string | number; targetFramework?: string },
   ): Promise<NormalizationResult> {
@@ -119,7 +76,6 @@ export class LanguageNormalizationController {
 
   @Post('languages')
   @RequirePermission('ACHIEVEMENT_CREATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   createLanguage(
     @CurrentUser() user: AuthUser,
     @Body() body: { code: string; name: string; description?: string },
@@ -129,14 +85,12 @@ export class LanguageNormalizationController {
 
   @Put('languages/:id')
   @RequirePermission('ACHIEVEMENT_UPDATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   updateLanguage(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() body: any) {
     return this.normalizationService.updateLanguage(user, id, body);
   }
 
   @Delete('languages/:id')
   @RequirePermission('ACHIEVEMENT_DELETE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   async deleteLanguage(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     await this.normalizationService.deleteLanguage(user, id);
     return { success: true };
@@ -144,7 +98,6 @@ export class LanguageNormalizationController {
 
   @Post('certificates')
   @RequirePermission('ACHIEVEMENT_CREATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   createCertificate(
     @CurrentUser() user: AuthUser,
     @Body()
@@ -162,14 +115,12 @@ export class LanguageNormalizationController {
 
   @Put('certificates/:id')
   @RequirePermission('ACHIEVEMENT_UPDATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   updateCertificate(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() body: any) {
     return this.normalizationService.updateCertificate(user, id, body);
   }
 
   @Delete('certificates/:id')
   @RequirePermission('ACHIEVEMENT_DELETE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   async deleteCertificate(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     await this.normalizationService.deleteCertificate(user, id);
     return { success: true };
@@ -177,21 +128,18 @@ export class LanguageNormalizationController {
 
   @Post('schemes')
   @RequirePermission('ACHIEVEMENT_CREATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   createScheme(@CurrentUser() user: AuthUser, @Body() body: any) {
     return this.normalizationService.createScheme(user, body);
   }
 
   @Put('schemes/:id')
   @RequirePermission('ACHIEVEMENT_UPDATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   updateScheme(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() body: any) {
     return this.normalizationService.updateScheme(user, id, body);
   }
 
   @Delete('schemes/:id')
   @RequirePermission('ACHIEVEMENT_DELETE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   async deleteScheme(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     await this.normalizationService.deleteScheme(user, id);
     return { success: true };
@@ -199,7 +147,6 @@ export class LanguageNormalizationController {
 
   @Post('rules')
   @RequirePermission('ACHIEVEMENT_UPDATE')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
   saveRuleSet(@CurrentUser() user: AuthUser, @Body() body: any) {
     return this.normalizationService.saveRuleSet(user, body);
   }
