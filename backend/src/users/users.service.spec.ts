@@ -27,10 +27,17 @@ function createService(programCount: number) {
     createUser: jest.fn(),
     findByIdentifier: jest.fn(),
   };
+  const rolePermissionModel = {
+    findOne: jest.fn().mockReturnValue({
+      lean: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      }),
+    }),
+  };
   const service = new UsersService(
     {} as never,
     {} as never,
-    {} as never,
+    rolePermissionModel as never,
     {} as never,
     { countDocuments } as never,
     {} as never,

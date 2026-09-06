@@ -4,7 +4,6 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
 import { AddCoordinatorDto } from './dto/add-coordinator.dto';
 import { AssignCoordinatorDelegationDto } from './dto/assign-coordinator-delegation.dto';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -14,7 +13,6 @@ import { UsersService } from './users.service';
 
 @ApiTags('Users')
 @ApiBearerAuth('bearer-auth')
-@Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD', 'FACULTY_ADMINISTRATOR', 'KSTN_PROGRAM_COORDINATOR')
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
@@ -32,6 +30,7 @@ export class UsersController {
   }
 
   @Get('creation-options')
+  @RequirePermission('USER_READ')
   getCreationOptions(@CurrentUser() user: AuthUser) {
     return this.usersService.getCreationOptions(user);
   }

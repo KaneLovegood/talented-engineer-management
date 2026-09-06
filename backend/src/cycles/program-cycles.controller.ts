@@ -12,9 +12,9 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
-import { type AuthUser, ROLE_CODES } from '../auth/auth.types';
+import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { CreateCycleDto } from './dto/create-cycle.dto';
 import { ListCyclesQueryDto } from './dto/list-cycles-query.dto';
 import {
@@ -32,31 +32,31 @@ export class ProgramCyclesController {
   constructor(private readonly cyclesService: ProgramCyclesService) {}
 
   @Get('creation-options')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_CYCLE_READ')
   creationOptions(@CurrentUser() user: AuthUser, @Query('academicYear') academicYear?: string) {
     return this.cyclesService.getCreationOptions(user, academicYear);
   }
 
   @Get()
-  @Roles(...ROLE_CODES)
+  @RequirePermission('PROGRAM_CYCLE_READ')
   list(@CurrentUser() user: AuthUser, @Query() query: ListCyclesQueryDto) {
     return this.cyclesService.listCycles(user, query);
   }
 
   @Get(':id')
-  @Roles(...ROLE_CODES)
+  @RequirePermission('PROGRAM_CYCLE_READ')
   get(@CurrentUser() user: AuthUser, @Param('id', new ParseUUIDPipe({ version: '7' })) id: string) {
     return this.cyclesService.getCycle(user, id);
   }
 
   @Post()
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_CYCLE_CREATE')
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateCycleDto) {
     return this.cyclesService.createCycle(user, dto);
   }
 
   @Patch(':id')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_CYCLE_UPDATE')
   update(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -66,7 +66,7 @@ export class ProgramCyclesController {
   }
 
   @Patch(':id/status')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_CYCLE_UPDATE')
   updateStatus(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -76,7 +76,7 @@ export class ProgramCyclesController {
   }
 
   @Delete(':id')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_CYCLE_DELETE')
   remove(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -86,14 +86,7 @@ export class ProgramCyclesController {
   }
 
   @Get(':id/applications')
-  @Roles(
-    'MAJOR_HEAD',
-    'KSTN_PROGRAM_COORDINATOR',
-    'SYSTEM_ADMINISTRATOR',
-    'FACULTY_LEADERSHIP_REPRESENTATIVE',
-    'FACULTY_ADMINISTRATOR',
-    'ACADEMIC_AFFAIRS_REPRESENTATIVE',
-  )
+  @RequirePermission('PROGRAM_CYCLE_READ')
   applications(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -102,12 +95,7 @@ export class ProgramCyclesController {
   }
 
   @Post(':id/paper-applications')
-  @Roles(
-    'ACADEMIC_AFFAIRS_REPRESENTATIVE',
-    'FACULTY_ADMINISTRATOR',
-    'MAJOR_HEAD',
-    'KSTN_PROGRAM_COORDINATOR',
-  )
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
   recordPaper(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -117,12 +105,7 @@ export class ProgramCyclesController {
   }
 
   @Post(':id/applications/:applicationId/confirm-paper')
-  @Roles(
-    'ACADEMIC_AFFAIRS_REPRESENTATIVE',
-    'FACULTY_ADMINISTRATOR',
-    'MAJOR_HEAD',
-    'KSTN_PROGRAM_COORDINATOR',
-  )
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
   confirmPaper(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -133,7 +116,7 @@ export class ProgramCyclesController {
   }
 
   @Put(':id/form-template')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_CYCLE_UPDATE')
   updateFormTemplate(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,

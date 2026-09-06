@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { AuthModule } from '../auth/auth.module';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import { ExtractionModule } from '../extraction/extraction.module';
@@ -85,6 +86,7 @@ import { StudentApplicationsController } from './student-applications.controller
 
 @Module({
   imports: [
+    AuthModule,
     ExtractionModule,
     MongooseModule.forFeature([
       { name: AchievementTypeEntity.name, schema: AchievementTypeSchema },

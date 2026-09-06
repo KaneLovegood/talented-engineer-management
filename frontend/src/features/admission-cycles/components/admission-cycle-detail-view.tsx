@@ -179,14 +179,9 @@ export function AdmissionCycleDetailView() {
   const cycleId = (params?.cycleId as string) || '';
 
   const { canRead, canUpdate, canApprove: canApproveRbac, user, isSystemAdmin } = useRbac();
-  const hasReadPermission = canRead('PROGRAM');
-  const hasUpdatePermission = canUpdate('PROGRAM');
-
-  const canApprove =
-    user?.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-    user?.roleCodes.includes('MAJOR_HEAD') ||
-    user?.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') ||
-    canApproveRbac('APPLICATION');
+  const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
+  const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
+  const canApprove = canApproveRbac('APPLICATION');
 
   // Queries
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));

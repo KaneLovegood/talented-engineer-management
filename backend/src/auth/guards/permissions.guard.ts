@@ -83,17 +83,24 @@ export class PermissionsGuard implements CanActivate {
     const params = request.params || {};
     const query = request.query || {};
     const body = request.body || {};
+    const url = request.originalUrl || request.url || '';
+
+    const isUserEndpoint = url.includes('/users') || url.includes('/auth/users');
+    const isProgramEndpoint = url.includes('/programs') && !url.includes('/roles');
 
     return {
       facultyCode: (params.facultyCode || query.facultyCode || body.facultyCode) as
         string | undefined,
       majorCode: (params.majorCode || query.majorCode || body.majorCode) as string | undefined,
-      programCode: (params.programCode || params.code || query.programCode || body.programCode) as
-        string | undefined,
+      programCode: (params.programCode ||
+        (isProgramEndpoint ? params.code : undefined) ||
+        query.programCode ||
+        body.programCode) as string | undefined,
       ownerId: (params.ownerId || query.ownerId || body.ownerId || body.createdByUserId) as
         string | undefined,
       studentId: (params.studentId || query.studentId || body.studentId) as string | undefined,
-      targetUserId: (params.userId || params.id) as string | undefined,
+      targetUserId: (params.userId || (isUserEndpoint ? params.id : undefined)) as
+        string | undefined,
     };
   }
 }
