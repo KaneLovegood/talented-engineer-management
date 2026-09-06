@@ -246,7 +246,11 @@ describe('AchievementsService Logic', () => {
       const auditModel = { create: jest.fn().mockResolvedValue(undefined) };
       const achievements = [
         { _id: 'application-achievement-1', reviewStatus: 'PENDING', reviewerComment: null },
-        { _id: 'application-achievement-2', reviewStatus: 'REJECTED', reviewerComment: 'Missing proof' },
+        {
+          _id: 'application-achievement-2',
+          reviewStatus: 'REJECTED',
+          reviewerComment: 'Missing proof',
+        },
       ];
       (service as any).auditModel = auditModel;
       applicationModel.findById.mockReturnValue({

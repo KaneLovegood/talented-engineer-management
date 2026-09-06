@@ -30,8 +30,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   APPLICATION_ALREADY_EXISTS_IN_PROGRAM:
     'Bạn đã nộp một hồ sơ xét tuyển trong chương trình này ở một đợt đang mở.',
   APPLICATION_ALREADY_SUBMITTED: 'Hồ sơ đã được nộp và không thể chỉnh sửa.',
-  APPLICATION_NOT_SUBMITTED:
-    'Hồ sơ chưa được nộp hoặc đã bị hủy, không thể thực hiện xét duyệt.',
+  APPLICATION_NOT_SUBMITTED: 'Hồ sơ chưa được nộp hoặc đã bị hủy, không thể thực hiện xét duyệt.',
   AUTH_INVALID_CREDENTIALS: 'Thông tin đăng nhập không chính xác.',
   AUTH_SESSION_EXPIRED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   CYCLE_REVIEW_NOT_ACTIVE:

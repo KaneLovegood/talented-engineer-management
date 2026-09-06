@@ -226,12 +226,11 @@ export function CriterionStudentFormPreview({
         <div className="mt-3 flex items-start gap-2 rounded-lg bg-[#fff8f7] p-2.5 text-[11px] text-[#93000a]">
           <AlertCircle className="size-4 shrink-0" />
           <span>
-            <strong>Chế độ xem trước:</strong> Chọn tệp thử nghiệm để kiểm tra trải nghiệm sinh viên.
-            Hệ thống không tải tệp lên máy chủ hay lưu thành tích thật.
+            <strong>Chế độ xem trước:</strong> Chọn tệp thử nghiệm để kiểm tra trải nghiệm sinh
+            viên. Hệ thống không tải tệp lên máy chủ hay lưu thành tích thật.
           </span>
         </div>
       </div>
     </div>
   );
 }
-

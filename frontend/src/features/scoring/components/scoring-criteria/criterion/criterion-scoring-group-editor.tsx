@@ -94,9 +94,9 @@ function MethodPillOption({
       </button>
 
       {hovered && (
-        <div className="pointer-events-none absolute left-1/2 top-full z-50 mt-2 w-72 -translate-x-1/2 rounded-xl border border-[#c4c6d2] bg-white p-3 text-xs text-[#191c1e] shadow-xl animate-in fade-in zoom-in-95 duration-150 sm:w-80">
+        <div className="animate-in fade-in zoom-in-95 pointer-events-none absolute top-full left-1/2 z-50 mt-2 w-72 -translate-x-1/2 rounded-xl border border-[#c4c6d2] bg-white p-3 text-xs text-[#191c1e] shadow-xl duration-150 sm:w-80">
           {/* Arrow */}
-          <div className="absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 border-l border-t border-[#c4c6d2] bg-white" />
+          <div className="absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 border-t border-l border-[#c4c6d2] bg-white" />
 
           <div className="relative z-10 space-y-1.5 text-left">
             <div className="flex items-center gap-1.5 font-bold text-[#002b6b]">
@@ -135,9 +135,7 @@ export function CriterionScoringGroupEditor({
   const isNumberField = field.type === 'number';
   const availableSecondaryFields = useMemo(
     () =>
-      allFields.filter(
-        (f) => f.key !== field.key && (f.type === 'number' || f.type === 'select'),
-      ),
+      allFields.filter((f) => f.key !== field.key && (f.type === 'number' || f.type === 'select')),
     [allFields, field.key],
   );
 
@@ -315,19 +313,17 @@ export function CriterionScoringGroupEditor({
                 </span>
               )}
             </div>
-            <p className="mt-0.5 truncate text-[11px] text-[#434651]">
-              {collapsedSummary}
-            </p>
+            <p className="mt-0.5 truncate text-[11px] text-[#434651]">{collapsedSummary}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex shrink-0 items-center gap-1.5">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setIsCollapsed(false)}
-            className="h-7 gap-1 px-2.5 text-xs font-semibold text-[#002b6b] border-[#395ca5]/40 hover:bg-[#e9efff]"
+            className="h-7 gap-1 border-[#395ca5]/40 px-2.5 text-xs font-semibold text-[#002b6b] hover:bg-[#e9efff]"
           >
             <Edit2 className="size-3" />
             <span>Chỉnh sửa</span>
@@ -433,9 +429,7 @@ export function CriterionScoringGroupEditor({
           <input
             type="checkbox"
             checked={Boolean(group.disqualifyIfUnmatched)}
-            onChange={(e) =>
-              onChange({ ...group, disqualifyIfUnmatched: e.target.checked })
-            }
+            onChange={(e) => onChange({ ...group, disqualifyIfUnmatched: e.target.checked })}
             className="size-4 rounded border-[#c4c6d2] text-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
           />
           <span>Loại hồ sơ nếu không khớp mức nào</span>
@@ -577,7 +571,8 @@ function TiersEditor({
     if (options.length === 0) {
       return (
         <p className="py-2 text-amber-700 italic">
-          Trường lựa chọn này chưa có danh sách phương án (options). Vui lòng cấu hình các phương án của trường trước.
+          Trường lựa chọn này chưa có danh sách phương án (options). Vui lòng cấu hình các phương án
+          của trường trước.
         </p>
       );
     }
@@ -595,15 +590,18 @@ function TiersEditor({
                 key={opt}
                 className="flex items-center justify-between gap-2 rounded-lg border border-[#e2e8f0] bg-white px-3 py-2 shadow-2xs"
               >
-                <span className="font-medium text-xs text-[#191c1e] truncate" title={opt}>
+                <span className="truncate text-xs font-medium text-[#191c1e]" title={opt}>
                   {opt}
                 </span>
-                <div className="flex w-20 sm:w-24 items-center gap-1 shrink-0">
+                <div className="flex w-20 shrink-0 items-center gap-1 sm:w-24">
                   <NumberInput
-                    className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs text-[#191c1e] outline-none transition focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                    className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs text-[#191c1e] transition outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                     value={currentScore}
                     onChange={(val) =>
-                      updateOptionScore(opt, Number.isNaN(val) ? (undefined as unknown as number) : val)
+                      updateOptionScore(
+                        opt,
+                        Number.isNaN(val) ? (undefined as unknown as number) : val,
+                      )
                     }
                     placeholder="0"
                   />
@@ -750,7 +748,7 @@ function TiersEditor({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {/* Left: Badge + Condition controls */}
-                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
                     {/* Badge Index */}
                     <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[#e9efff] text-xs font-bold text-[#002b6b]">
                       {idx + 1}
@@ -760,7 +758,7 @@ function TiersEditor({
                     <select
                       value={mode}
                       onChange={(e) => handleModeChange(idx, e.target.value as TierMode)}
-                      className="h-8 shrink-0 rounded-lg border border-[#c4c6d2] bg-[#f8fafc] px-2 text-xs font-semibold text-[#002b6b] outline-none transition hover:bg-slate-100 focus:border-[#002b6b] focus:bg-white cursor-pointer"
+                      className="h-8 shrink-0 cursor-pointer rounded-lg border border-[#c4c6d2] bg-[#f8fafc] px-2 text-xs font-semibold text-[#002b6b] transition outline-none hover:bg-slate-100 focus:border-[#002b6b] focus:bg-white"
                     >
                       <option value="gte">≥ Từ mốc trở lên</option>
                       <option value="range">Khoảng [Từ A đến dưới B)</option>
@@ -777,7 +775,7 @@ function TiersEditor({
                         <span className="font-medium text-[#62656f]">Mốc:</span>
                         <div className="w-16 sm:w-20">
                           <NumberInput
-                            className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs text-[#191c1e] outline-none transition focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                            className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs text-[#191c1e] transition outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                             value={tier.min}
                             onChange={(v) =>
                               updateTier(idx, { mode, min: Number.isNaN(v) ? undefined : v })
@@ -793,7 +791,7 @@ function TiersEditor({
                         <span className="font-medium text-[#62656f]">Từ:</span>
                         <div className="w-14 sm:w-16">
                           <NumberInput
-                            className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs text-[#191c1e] outline-none transition focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                            className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs text-[#191c1e] transition outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                             value={tier.min}
                             onChange={(v) =>
                               updateTier(idx, { mode, min: Number.isNaN(v) ? undefined : v })
@@ -806,7 +804,7 @@ function TiersEditor({
                         </span>
                         <div className="w-14 sm:w-16">
                           <NumberInput
-                            className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs text-[#191c1e] outline-none transition focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                            className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs text-[#191c1e] transition outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                             value={tier.max}
                             onChange={(v) =>
                               updateTier(idx, { mode, max: Number.isNaN(v) ? undefined : v })
@@ -822,7 +820,7 @@ function TiersEditor({
                         <span className="font-medium text-[#62656f]">Mốc:</span>
                         <div className="w-16 sm:w-20">
                           <NumberInput
-                            className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs text-[#191c1e] outline-none transition focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                            className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-2 text-xs text-[#191c1e] transition outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                             value={tier.max}
                             onChange={(v) =>
                               updateTier(idx, { mode, max: Number.isNaN(v) ? undefined : v })
@@ -834,19 +832,19 @@ function TiersEditor({
                     )}
 
                     {mode === 'all' && (
-                      <span className="text-xs italic text-[#62656f]">
+                      <span className="text-xs text-[#62656f] italic">
                         Áp dụng cho mọi giá trị {field.label}
                       </span>
                     )}
                   </div>
 
                   {/* Right: Score + Delete */}
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <div className="flex items-center gap-1 rounded-lg border border-[#c4c6d2] bg-[#f8fafc] px-2 py-0.5 focus-within:border-[#002b6b] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#395ca5]/20 transition">
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex items-center gap-1 rounded-lg border border-[#c4c6d2] bg-[#f8fafc] px-2 py-0.5 transition focus-within:border-[#002b6b] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#395ca5]/20">
                       <span className="text-[11px] font-semibold text-[#434651]">Điểm:</span>
-                      <div className="flex w-14 sm:w-16 items-center gap-0.5">
+                      <div className="flex w-14 items-center gap-0.5 sm:w-16">
                         <NumberInput
-                          className="h-7 w-full border-0 bg-transparent px-1 text-center text-xs font-bold text-[#002b6b] outline-none shadow-none focus:ring-0"
+                          className="h-7 w-full border-0 bg-transparent px-1 text-center text-xs font-bold text-[#002b6b] shadow-none outline-none focus:ring-0"
                           value={tier.score}
                           onChange={(v) =>
                             updateTier(idx, {
@@ -872,12 +870,14 @@ function TiersEditor({
                 </div>
 
                 {/* Natural Vietnamese explanation banner */}
-                <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-[#f0f4ff]/80 px-3 py-1.5 text-xs text-[#002b6b] border border-[#d9e2ff]/70">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="font-semibold shrink-0">👉 Diễn giải:</span>
-                    <span className="text-[#191c1e] font-medium truncate sm:whitespace-normal">{desc}</span>
+                <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-[#d9e2ff]/70 bg-[#f0f4ff]/80 px-3 py-1.5 text-xs text-[#002b6b]">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="shrink-0 font-semibold">👉 Diễn giải:</span>
+                    <span className="truncate font-medium text-[#191c1e] sm:whitespace-normal">
+                      {desc}
+                    </span>
                   </div>
-                  <span className="font-bold text-[#002b6b] shrink-0">
+                  <span className="shrink-0 font-bold text-[#002b6b]">
                     &rarr; {scoreDisplay} điểm
                   </span>
                 </div>
@@ -952,7 +952,10 @@ function LinearEditor({
             className={fieldClass}
             value={threshold}
             onChange={(v) =>
-              onChange({ ...linear, threshold: Number.isNaN(v) ? (undefined as unknown as number) : v })
+              onChange({
+                ...linear,
+                threshold: Number.isNaN(v) ? (undefined as unknown as number) : v,
+              })
             }
             placeholder="Ví dụ: 3.2"
           />
@@ -964,7 +967,10 @@ function LinearEditor({
             className={fieldClass}
             value={baseScore}
             onChange={(v) =>
-              onChange({ ...linear, baseScore: Number.isNaN(v) ? (undefined as unknown as number) : v })
+              onChange({
+                ...linear,
+                baseScore: Number.isNaN(v) ? (undefined as unknown as number) : v,
+              })
             }
             placeholder="Ví dụ: 1.0"
           />
@@ -976,7 +982,10 @@ function LinearEditor({
             className={fieldClass}
             value={unitSize}
             onChange={(v) =>
-              onChange({ ...linear, unitSize: Number.isNaN(v) ? (undefined as unknown as number) : v })
+              onChange({
+                ...linear,
+                unitSize: Number.isNaN(v) ? (undefined as unknown as number) : v,
+              })
             }
             placeholder="Ví dụ: 0.1"
           />
@@ -1001,7 +1010,7 @@ function LinearEditor({
       </div>
 
       {/* Optional bonus points section */}
-      <div className="rounded-lg border border-[#e2e8f0] bg-white p-3 space-y-2.5">
+      <div className="space-y-2.5 rounded-lg border border-[#e2e8f0] bg-white p-3">
         <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#002b6b]">
           <input
             type="checkbox"
@@ -1200,7 +1209,10 @@ function MatrixEditor({
                   {primaryField.label} \ {secondaryField.label}
                 </th>
                 {cols.map((col, cIdx) => (
-                  <th key={cIdx} className="border-b border-[#e2e8f0] p-2 font-semibold text-center whitespace-nowrap">
+                  <th
+                    key={cIdx}
+                    className="border-b border-[#e2e8f0] p-2 text-center font-semibold whitespace-nowrap"
+                  >
                     {axisLabel(col)}
                   </th>
                 ))}
@@ -1219,10 +1231,14 @@ function MatrixEditor({
                     return (
                       <td key={cIdx} className="border-b border-[#e2e8f0] p-1.5 text-center">
                         <NumberInput
-                          className="h-8 w-20 text-center font-medium mx-auto"
+                          className="mx-auto h-8 w-20 text-center font-medium"
                           value={score}
                           onChange={(val) =>
-                            updateCell(row, col, Number.isNaN(val) ? (undefined as unknown as number) : val)
+                            updateCell(
+                              row,
+                              col,
+                              Number.isNaN(val) ? (undefined as unknown as number) : val,
+                            )
                           }
                           placeholder="0"
                         />

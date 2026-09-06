@@ -324,7 +324,9 @@ export class CriterionTemplateService implements OnModuleInit {
       })
       .lean()
       .exec();
-    if (!template) throw new NotFoundException('Không tìm thấy mẫu tiêu chí.');
+    if (!template) {
+      throw new NotFoundException('Không tìm thấy mẫu tiêu chí.');
+    }
     return this.map(template);
   }
 
@@ -377,7 +379,9 @@ export class CriterionTemplateService implements OnModuleInit {
       )
       .lean()
       .exec();
-    if (!template) throw new NotFoundException('Không tìm thấy mẫu tiêu chí.');
+    if (!template) {
+      throw new NotFoundException('Không tìm thấy mẫu tiêu chí.');
+    }
     return this.map(template);
   }
 
@@ -387,7 +391,9 @@ export class CriterionTemplateService implements OnModuleInit {
       ? { _id: id, deletedAt: null }
       : { _id: id, deletedAt: null, createdByUserId: user.id, isSystem: false };
     const result = await this.model.updateOne(filter, { $set: { deletedAt: new Date() } }).exec();
-    if (!result.matchedCount) throw new NotFoundException('Không tìm thấy mẫu tiêu chí.');
+    if (!result.matchedCount) {
+      throw new NotFoundException('Không tìm thấy mẫu tiêu chí.');
+    }
     return null;
   }
 
@@ -401,16 +407,18 @@ export class CriterionTemplateService implements OnModuleInit {
           'SYSTEM_ADMINISTRATOR',
         ].includes(role),
       )
-    )
+    ) {
       throw new ForbiddenException('Bạn không có quyền xem mẫu tiêu chí.');
+    }
   }
   private assertWriter(user: AuthUser): void {
     if (
       !user.roleCodes.some((role) =>
         ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR'].includes(role),
       )
-    )
+    ) {
       throw new ForbiddenException('Bạn không có quyền quản lý mẫu tiêu chí.');
+    }
   }
   private map(template: Record<string, any>): CriterionTemplateResponse {
     return {

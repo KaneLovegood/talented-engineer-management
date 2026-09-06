@@ -436,7 +436,7 @@ export function AdmissionCycleDetailView() {
 
     let totalScoreSum = 0;
     const computedMap = new Map<string, any>();
-    for (const row of ((detail as any).computedBreakdown ?? [])) {
+    for (const row of (detail as any).computedBreakdown ?? []) {
       computedMap.set(row.criterionCode, row);
     }
 
@@ -1682,9 +1682,9 @@ export function AdmissionCycleDetailView() {
                                   {/* Itemized Calculation Details for Custom Criteria */}
                                   {Boolean(
                                     (item?.details && item.details.length > 0) ||
-                                      detail.scoreBreakdown?.find(
-                                        (b: any) => b.criterionCode === crit.code,
-                                      )?.details?.length > 0,
+                                    detail.scoreBreakdown?.find(
+                                      (b: any) => b.criterionCode === crit.code,
+                                    )?.details?.length > 0,
                                   ) && (
                                     <div className="space-y-2 rounded-xl border border-blue-100 bg-blue-50/50 p-3.5">
                                       <div className="flex items-center gap-1.5 text-xs font-bold text-[#002b6b]">

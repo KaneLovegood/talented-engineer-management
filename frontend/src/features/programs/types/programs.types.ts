@@ -12,7 +12,6 @@ export interface MajorOption {
   name: string;
 }
 
-
 export interface ScoringRuleSetVersionOption {
   criterionCount: number;
   description: string;

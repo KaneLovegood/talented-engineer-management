@@ -1,7 +1,7 @@
 import type { AchievementAttributeField } from '../achievements/achievement.types';
 import type {
-  CriterionScoringConfig,
   CriterionScoreBreakdownRow,
+  CriterionScoringConfig,
   MatrixAxis,
   ScoringGroup,
   TierRule,
@@ -231,10 +231,11 @@ export function theoreticalMaxScore(
   for (const group of criterion.scoring?.groups ?? []) {
     if (group.method === 'LINEAR') {
       const linear = group.linear;
-      if (!linear || linear.cap === undefined) {
+      if (linear?.cap === undefined) {
         const field = criterion.inputSchema.find((item) => item.key === group.fieldKey);
-        if (!linear || field?.validation?.max === undefined || linear.pointsPerUnit <= 0)
+        if (!linear || field?.validation?.max === undefined || linear.pointsPerUnit <= 0) {
           return null;
+        }
         let score =
           linear.baseScore +
           Math.floor((field.validation.max - linear.threshold) / linear.unitSize + 1e-9) *
@@ -249,14 +250,17 @@ export function theoreticalMaxScore(
           score += linear.bonusScore;
         }
         total += score;
-      } else total += linear.cap;
-    } else
+      } else {
+        total += linear.cap;
+      }
+    } else {
       total += Math.max(
         0,
         ...(group.method === 'TIERS' ? (group.tiers ?? []) : (group.matrix ?? [])).map(
           (item) => item.score,
         ),
       );
+    }
   }
   return total;
 }

@@ -1,18 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertCircle,
-  BookOpen,
-  CheckCircle2,
-  Edit2,
-  Layers,
-  Plus,
-  Search,
-  Sparkles,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { BookOpen, Edit2, Plus, Search, Trash2, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -25,9 +14,9 @@ import {
   scoringErrorMessage,
   updateCriterionTemplate,
 } from '@/features/scoring/api/scoring.api';
-import { CustomCriterionFieldsEditor } from '@/features/scoring/components/scoring-criteria/criterion/custom-criterion-fields-editor';
 import { CriterionScoringSummary } from '@/features/scoring/components/scoring-criteria/criterion/criterion-scoring-summary';
-import { NumberInput, WeightField } from '@/features/scoring/components/shared/criterion-form-fields';
+import { CustomCriterionFieldsEditor } from '@/features/scoring/components/scoring-criteria/criterion/custom-criterion-fields-editor';
+import { NumberInput } from '@/features/scoring/components/shared/criterion-form-fields';
 import {
   criterionTemplatesQueryOptions,
   scoringQueryKeys,
@@ -82,7 +71,9 @@ export function ScoringDefinitionsLibraryView() {
   // Form states for Create/Edit Template
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<'ACADEMIC' | 'PERSONAL_ACHIEVEMENT' | 'OTHER'>('ACADEMIC');
+  const [category, setCategory] = useState<'ACADEMIC' | 'PERSONAL_ACHIEVEMENT' | 'OTHER'>(
+    'ACADEMIC',
+  );
   const [publicationScope, setPublicationScope] = useState<PublicationScope>('SECTOR');
   const [maxScore, setMaxScore] = useState(10);
   const [weight, setWeight] = useState(1);
@@ -139,9 +130,7 @@ export function ScoringDefinitionsLibraryView() {
     setFallbackScore(tpl.fallbackScore ?? 0);
     setIsMandatory(Boolean(tpl.isMandatory));
     setFields(tpl.inputSchema ? JSON.parse(JSON.stringify(tpl.inputSchema)) : []);
-    setScoringGroups(
-      tpl.scoring?.groups ? JSON.parse(JSON.stringify(tpl.scoring.groups)) : [],
-    );
+    setScoringGroups(tpl.scoring?.groups ? JSON.parse(JSON.stringify(tpl.scoring.groups)) : []);
   };
 
   const handleOpenCreate = () => {
@@ -244,7 +233,8 @@ export function ScoringDefinitionsLibraryView() {
             Thư viện mẫu tiêu chí
           </h1>
           <p className="mt-1 text-sm text-[#434651]">
-            Quản lý các mẫu tiêu chí đánh giá và quy cách chấm điểm dùng chung cho các đợt xét tuyển.
+            Quản lý các mẫu tiêu chí đánh giá và quy cách chấm điểm dùng chung cho các đợt xét
+            tuyển.
           </p>
         </div>
 
@@ -260,15 +250,15 @@ export function ScoringDefinitionsLibraryView() {
       </div>
 
       {/* Filter toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[#c4c6d2] bg-white p-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+      <div className="flex flex-col gap-3 rounded-xl border border-[#c4c6d2] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative max-w-md flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm kiếm mẫu theo tên, mã..."
-            className="h-9 w-full rounded-lg border border-[#c4c6d2] pl-9 pr-3 text-xs outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+            className="h-9 w-full rounded-lg border border-[#c4c6d2] pr-3 pl-9 text-xs outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
           />
         </div>
 
@@ -291,14 +281,14 @@ export function ScoringDefinitionsLibraryView() {
       {isLoading ? (
         <TableSkeleton rows={4} label="Đang tải danh sách mẫu..." />
       ) : error ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-center text-rose-700 text-xs">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-center text-xs text-rose-700">
           Không thể tải danh sách mẫu tiêu chí: {scoringErrorMessage(error)}
         </div>
       ) : filteredTemplates.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[#c4c6d2] bg-white p-12 text-center text-slate-500">
-          <BookOpen className="size-8 text-slate-400 mx-auto mb-2" />
-          <p className="font-semibold text-sm">Chưa có mẫu tiêu chí nào</p>
-          <p className="text-xs text-slate-400 mt-1">
+          <BookOpen className="mx-auto mb-2 size-8 text-slate-400" />
+          <p className="text-sm font-semibold">Chưa có mẫu tiêu chí nào</p>
+          <p className="mt-1 text-xs text-slate-400">
             Nhấn &quot;Thêm mẫu tiêu chí&quot; để tạo mẫu tiêu chí dùng chung đầu tiên.
           </p>
         </div>
@@ -315,8 +305,8 @@ export function ScoringDefinitionsLibraryView() {
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <h3 className="font-bold text-sm text-[#002b6b]">{template.name}</h3>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h3 className="text-sm font-bold text-[#002b6b]">{template.name}</h3>
                         {template.isSystem && (
                           <span className="rounded bg-[#d9e2ff] px-1.5 py-0.5 text-[10px] font-semibold text-[#002b6b]">
                             Hệ thống
@@ -336,12 +326,15 @@ export function ScoringDefinitionsLibraryView() {
                   </div>
 
                   {template.description && (
-                    <p className="text-xs text-[#434651] line-clamp-2">{template.description}</p>
+                    <p className="line-clamp-2 text-xs text-[#434651]">{template.description}</p>
                   )}
 
-                  <div className="rounded-lg bg-[#f8fafc] p-2.5 border border-[#e2e8f0] text-xs">
-                    <div className="flex items-center justify-between text-[#62656f] text-[11px] mb-2">
-                      <span>Điểm tối đa: <strong className="text-[#002b6b]">{template.maxScore}đ</strong></span>
+                  <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5 text-xs">
+                    <div className="mb-2 flex items-center justify-between text-[11px] text-[#62656f]">
+                      <span>
+                        Điểm tối đa:{' '}
+                        <strong className="text-[#002b6b]">{template.maxScore}đ</strong>
+                      </span>
                       <span>{template.inputSchema?.length ?? 0} trường dữ liệu</span>
                     </div>
                     <CriterionScoringSummary
@@ -352,7 +345,7 @@ export function ScoringDefinitionsLibraryView() {
                 </div>
 
                 {canEdit && (
-                  <div className="mt-4 pt-3 border-t border-[#f1f5f9] flex items-center justify-end gap-2">
+                  <div className="mt-4 flex items-center justify-end gap-2 border-t border-[#f1f5f9] pt-3">
                     <Button
                       type="button"
                       variant="outline"
@@ -368,7 +361,7 @@ export function ScoringDefinitionsLibraryView() {
                         variant="outline"
                         size="sm"
                         onClick={() => deleteMutation.mutate(template.id)}
-                        className="h-8 text-xs text-rose-600 hover:bg-rose-50 border-rose-200"
+                        className="h-8 border-rose-200 text-xs text-rose-600 hover:bg-rose-50"
                       >
                         <Trash2 className="size-3" />
                       </Button>
@@ -396,11 +389,13 @@ export function ScoringDefinitionsLibraryView() {
             }}
           />
 
-          <div className="relative flex max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl border border-[#c4c6d2] bg-white shadow-2xl overflow-hidden">
+          <div className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#c4c6d2] bg-white shadow-2xl">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-[#e2e8f0] px-6 py-4">
               <h2 className="text-base font-bold text-[#191c1e]">
-                {editingTemplate ? `Chỉnh sửa mẫu: ${editingTemplate.name}` : 'Thêm mẫu tiêu chí mới'}
+                {editingTemplate
+                  ? `Chỉnh sửa mẫu: ${editingTemplate.name}`
+                  : 'Thêm mẫu tiêu chí mới'}
               </h2>
               <button
                 type="button"
@@ -415,7 +410,7 @@ export function ScoringDefinitionsLibraryView() {
             </div>
 
             {/* Body */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-6 text-xs">
+            <div className="flex-1 space-y-6 overflow-y-auto p-6 text-xs">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className={labelClass}>TÊN MẪU TIÊU CHÍ *</label>
@@ -436,7 +431,9 @@ export function ScoringDefinitionsLibraryView() {
                     className={inputClass}
                   >
                     <option value="ACADEMIC">Học tập & Điểm số (ACADEMIC)</option>
-                    <option value="PERSONAL_ACHIEVEMENT">Thành tích & Khen thưởng (PERSONAL_ACHIEVEMENT)</option>
+                    <option value="PERSONAL_ACHIEVEMENT">
+                      Thành tích & Khen thưởng (PERSONAL_ACHIEVEMENT)
+                    </option>
                     <option value="OTHER">Hoạt động khác (OTHER)</option>
                   </select>
                 </div>
@@ -508,7 +505,7 @@ export function ScoringDefinitionsLibraryView() {
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-end gap-2 border-t border-[#e2e8f0] px-6 py-3 bg-[#f8fafc]">
+            <div className="flex items-center justify-end gap-2 border-t border-[#e2e8f0] bg-[#f8fafc] px-6 py-3">
               <Button
                 type="button"
                 variant="outline"

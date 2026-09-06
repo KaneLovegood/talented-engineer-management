@@ -82,7 +82,9 @@ describe('criterion scoring', () => {
       code: 'GPA_SCORING',
       name: 'GPA Scoring',
       fallbackScore: 0,
-      inputSchema: [{ key: 'GPA', label: 'GPA', type: 'number' as const, validation: { max: 4.0 } }],
+      inputSchema: [
+        { key: 'GPA', label: 'GPA', type: 'number' as const, validation: { max: 4.0 } },
+      ],
       maxScore: 10,
       scoring: {
         groups: [

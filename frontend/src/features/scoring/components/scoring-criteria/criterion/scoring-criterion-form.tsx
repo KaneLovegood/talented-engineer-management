@@ -46,7 +46,8 @@ export function ScoringCriterionForm({
   const [name, setName] = useState(criterion?.name ?? '');
   const [description, setDescription] = useState(criterion?.description ?? '');
   const [hasMaxScoreCap, setHasMaxScoreCap] = useState<boolean>(
-    () => criterion?.maxScore !== undefined && criterion?.maxScore !== null && criterion.maxScore > 0,
+    () =>
+      criterion?.maxScore !== undefined && criterion?.maxScore !== null && criterion.maxScore > 0,
   );
   const [maxScore, setMaxScore] = useState<number>(criterion?.maxScore ?? 10);
   const [weight, setWeight] = useState<number>(criterion?.weight ?? 1);
@@ -121,7 +122,9 @@ export function ScoringCriterionForm({
     }
     const finalMaxScore = hasMaxScoreCap
       ? Number(maxScore)
-      : (calculatedTheoreticalMax !== null && calculatedTheoreticalMax > 0 ? calculatedTheoreticalMax : 0);
+      : calculatedTheoreticalMax !== null && calculatedTheoreticalMax > 0
+        ? calculatedTheoreticalMax
+        : 0;
 
     try {
       setIsSavingTemplate(true);
@@ -186,7 +189,9 @@ export function ScoringCriterionForm({
 
     const finalMaxScore = hasMaxScoreCap
       ? Number(maxScore)
-      : (calculatedTheoreticalMax !== null && calculatedTheoreticalMax > 0 ? calculatedTheoreticalMax : 0);
+      : calculatedTheoreticalMax !== null && calculatedTheoreticalMax > 0
+        ? calculatedTheoreticalMax
+        : 0;
 
     const payload: CriterionInput = {
       code: criterion?.code,
@@ -214,10 +219,10 @@ export function ScoringCriterionForm({
   };
 
   return (
-    <main className="h-[calc(100dvh-4rem)] mt-16 overflow-hidden bg-[#f7f9fc] text-[#191c1e] transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
+    <main className="mt-16 h-[calc(100dvh-4rem)] overflow-hidden bg-[#f7f9fc] text-[#191c1e] transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto flex h-full max-w-[1440px] flex-col px-4 pt-4 pb-3 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="shrink-0 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#e2e8f0] pb-3 mb-3">
+        <div className="mb-3 flex shrink-0 flex-col gap-3 border-b border-[#e2e8f0] pb-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
               <Button
@@ -228,7 +233,9 @@ export function ScoringCriterionForm({
                 className="-ml-2 h-8 px-2 text-xs text-[#395ca5] hover:bg-[#e9efff]/60 hover:text-[#002b6b]"
               >
                 <ArrowLeft aria-hidden="true" className="mr-1 size-3.5" />
-                {ruleSetName ? `${ruleSetName}${versionNumber ? ` · Phiên bản ${versionNumber}` : ''}` : 'Quay lại'}
+                {ruleSetName
+                  ? `${ruleSetName}${versionNumber ? ` · Phiên bản ${versionNumber}` : ''}`
+                  : 'Quay lại'}
               </Button>
             </div>
             <h1
@@ -298,12 +305,12 @@ export function ScoringCriterionForm({
         </div>
 
         {/* Content Body: Two columns layout with independent scrollbars */}
-        <form onSubmit={handleSubmit} className="flex-1 min-h-0">
-          <div className="grid h-full gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(380px,420px)] min-h-0">
+        <form onSubmit={handleSubmit} className="min-h-0 flex-1">
+          <div className="grid h-full min-h-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(380px,420px)]">
             {/* Left Column: Form Info, Fields + Inline Scoring, Matrix */}
-            <div className="h-full overflow-y-auto pr-3 space-y-6 pb-12 scrollbar-thin scrollbar-thumb-slate-200 hover:scrollbar-thumb-slate-300">
+            <div className="h-full scrollbar-thin scrollbar-thumb-slate-200 space-y-6 overflow-y-auto pr-3 pb-12 hover:scrollbar-thumb-slate-300">
               {/* 1. General Info Card */}
-              <section className="rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-xs space-y-4">
+              <section className="space-y-4 rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-xs">
                 <div className="flex items-center gap-2 border-b border-[#f1f5f9] pb-3">
                   <span className="grid size-6 place-items-center rounded-full bg-[#e9efff] text-xs font-bold text-[#002b6b]">
                     1
@@ -312,7 +319,10 @@ export function ScoringCriterionForm({
                 </div>
 
                 <div>
-                  <Field label="TÊN TIÊU CHÍ *" explanation="Tên hiển thị công khai cho sinh viên và hội đồng thẩm định.">
+                  <Field
+                    label="TÊN TIÊU CHÍ *"
+                    explanation="Tên hiển thị công khai cho sinh viên và hội đồng thẩm định."
+                  >
                     <input
                       type="text"
                       value={name}
@@ -324,7 +334,10 @@ export function ScoringCriterionForm({
                 </div>
 
                 <div>
-                  <Field label="MÔ TẢ VÀ HƯỚNG DẪN" explanation="Giải thích chi tiết yêu cầu, tài liệu hoặc ghi chú cần thiết.">
+                  <Field
+                    label="MÔ TẢ VÀ HƯỚNG DẪN"
+                    explanation="Giải thích chi tiết yêu cầu, tài liệu hoặc ghi chú cần thiết."
+                  >
                     <textarea
                       rows={2}
                       value={description}
@@ -335,8 +348,8 @@ export function ScoringCriterionForm({
                   </Field>
                 </div>
 
-                <div className="pt-1 border-t border-slate-100">
-                  <label className="flex items-center gap-2 cursor-pointer font-medium text-xs text-[#191c1e]">
+                <div className="border-t border-slate-100 pt-1">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#191c1e]">
                     <input
                       type="checkbox"
                       checked={isMandatory}
@@ -350,11 +363,13 @@ export function ScoringCriterionForm({
 
               {/* 2. Student Form Fields + Inline Scoring Groups */}
               <section className="rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-xs">
-                <div className="flex items-center gap-2 border-b border-[#f1f5f9] pb-3 mb-4">
+                <div className="mb-4 flex items-center gap-2 border-b border-[#f1f5f9] pb-3">
                   <span className="grid size-6 place-items-center rounded-full bg-[#e9efff] text-xs font-bold text-[#002b6b]">
                     2
                   </span>
-                  <h3 className="text-sm font-bold text-[#191c1e]">Thông tin sinh viên cần nộp & Quy tắc chấm điểm</h3>
+                  <h3 className="text-sm font-bold text-[#191c1e]">
+                    Thông tin sinh viên cần nộp & Quy tắc chấm điểm
+                  </h3>
                 </div>
 
                 <CustomCriterionFieldsEditor
@@ -367,7 +382,7 @@ export function ScoringCriterionForm({
               </section>
 
               {/* 3. Scoring & Limit Configuration Card */}
-              <section className="rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-xs space-y-4">
+              <section className="space-y-4 rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-xs">
                 <div className="flex items-center gap-2 border-b border-[#f1f5f9] pb-3">
                   <span className="grid size-6 place-items-center rounded-full bg-[#e9efff] text-xs font-bold text-[#002b6b]">
                     3
@@ -377,7 +392,7 @@ export function ScoringCriterionForm({
 
                 {/* Max Score Cap Option */}
                 <div className="space-y-3 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-4">
-                  <label className="flex items-center gap-2.5 cursor-pointer font-medium text-xs sm:text-sm text-[#191c1e]">
+                  <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[#191c1e] sm:text-sm">
                     <input
                       type="checkbox"
                       checked={hasMaxScoreCap}
@@ -412,9 +427,12 @@ export function ScoringCriterionForm({
                     </div>
                   ) : (
                     <p className="text-xs text-[#62656f]">
-                      Không áp dụng điểm trần riêng. Điểm tối đa sẽ được tính tự động theo tổng điểm từ các quy tắc chấm điểm (hiện tại:{' '}
-                      <strong className="text-[#002b6b] font-semibold">
-                        {calculatedTheoreticalMax === null ? 'Chưa giới hạn' : `${calculatedTheoreticalMax} đ`}
+                      Không áp dụng điểm trần riêng. Điểm tối đa sẽ được tính tự động theo tổng điểm
+                      từ các quy tắc chấm điểm (hiện tại:{' '}
+                      <strong className="font-semibold text-[#002b6b]">
+                        {calculatedTheoreticalMax === null
+                          ? 'Chưa giới hạn'
+                          : `${calculatedTheoreticalMax} đ`}
                       </strong>
                       ).
                     </p>
@@ -439,7 +457,7 @@ export function ScoringCriterionForm({
                   <Button
                     type="submit"
                     disabled={isSubmitting}
-                    className="bg-[#002b6b] text-white hover:bg-[#002257] font-semibold px-6"
+                    className="bg-[#002b6b] px-6 font-semibold text-white hover:bg-[#002257]"
                   >
                     {isSubmitting ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo tiêu chí'}
                   </Button>
@@ -449,7 +467,7 @@ export function ScoringCriterionForm({
 
             {/* Right Column: Sticky Preview & Real-time Alerts */}
             <aside
-              className={`h-full overflow-y-auto pr-3 space-y-4 pb-12 scrollbar-thin scrollbar-thumb-slate-200 hover:scrollbar-thumb-slate-300 ${
+              className={`h-full scrollbar-thin scrollbar-thumb-slate-200 space-y-4 overflow-y-auto pr-3 pb-12 hover:scrollbar-thumb-slate-300 ${
                 showMobilePreview ? 'block' : 'hidden lg:block'
               }`}
             >
@@ -460,7 +478,7 @@ export function ScoringCriterionForm({
                     <Eye className="size-4" />
                   </span>
                   <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#002b6b]">
+                    <h3 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase">
                       Xem trước biểu mẫu sinh viên
                     </h3>
                     <p className="text-[11px] text-[#62656f]">
@@ -468,7 +486,7 @@ export function ScoringCriterionForm({
                     </p>
                   </div>
                 </div>
-                <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                   Live Preview
                 </span>
               </div>
@@ -485,11 +503,11 @@ export function ScoringCriterionForm({
               >
                 <div className="flex items-start gap-2">
                   {!hasMaxScoreCap ? (
-                    <CheckCircle2 className="size-4 shrink-0 text-blue-600 mt-0.5" />
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-blue-600" />
                   ) : calculatedTheoreticalMax === null || calculatedTheoreticalMax !== maxScore ? (
-                    <AlertTriangle className="size-4 shrink-0 text-amber-600 mt-0.5" />
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
                   ) : (
-                    <CheckCircle2 className="size-4 shrink-0 text-emerald-600 mt-0.5" />
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
                   )}
                   <div>
                     <div className="font-bold">

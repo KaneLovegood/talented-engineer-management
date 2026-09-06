@@ -16,7 +16,6 @@ import type {
   UpdateProgramClassInput,
 } from '@/features/programs/types/programs.types';
 
-
 export async function getProgramCreationOptions(): Promise<ProgramCreationOptions> {
   return (await apiClient.get<ProgramCreationOptions>('/programs/creation-options')).data;
 }

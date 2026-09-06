@@ -83,7 +83,6 @@ export function RuleSetSetup({
   const organizationUnits = organizationOptionsQuery.data?.faculties ?? [];
   const allMajors = organizationOptionsQuery.data?.majors ?? [];
 
-
   const facultyOptions = useMemo(
     () =>
       organizationUnits.map((unit) => ({

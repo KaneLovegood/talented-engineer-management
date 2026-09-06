@@ -10,11 +10,9 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  CircleCheck,
   Copy,
   Eye,
   EyeOff,
-  FileQuestion,
   LoaderCircle,
   MoreVertical,
   Pencil,
@@ -57,7 +55,6 @@ import {
 } from '@/features/scoring/hooks/scoring.queries';
 import type {
   DeleteRuleSetBlockedResponse,
-  EvaluationCriterion,
   RuleSetLifecycle,
   ScoringRuleSet,
   ScoringRuleSetBlockers,
@@ -65,7 +62,6 @@ import type {
   SystemScoringTemplate,
 } from '@/features/scoring/types/scoring.types';
 import { useDebounce } from '@/hooks/use-debounce';
-import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
 
 import { AssignCoordinatorsDialog } from '../dialogs/assign-coordinators-dialog';
@@ -124,7 +120,6 @@ function ruleSetStatusDotColor(status: RuleSetCardStatus): string {
       return 'bg-[#f59e0b]';
   }
 }
-
 
 export function Page({ children }: { children: React.ReactNode }) {
   return (
@@ -1177,10 +1172,10 @@ export function ScoringCriteriaManagerList({
           </div>
 
           {(
-              canManageSystemTemplates
-                ? systemTemplatesManagementQuery.isPending
-                : systemTemplatesQuery.isPending
-            ) ? (
+            canManageSystemTemplates
+              ? systemTemplatesManagementQuery.isPending
+              : systemTemplatesQuery.isPending
+          ) ? (
             <CardGridSkeleton className="mt-4" count={1} label="Đang tải bộ tiêu chí mẫu" />
           ) : systemTemplates.length ? (
             <div className="space-y-4">
@@ -1490,4 +1485,3 @@ export function ScoringCriteriaManagerList({
     </Page>
   );
 }
-

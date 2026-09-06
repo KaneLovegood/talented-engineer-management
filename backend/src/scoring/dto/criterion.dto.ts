@@ -1,5 +1,5 @@
-import { Type } from 'class-transformer';
 import { ApiHideProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,

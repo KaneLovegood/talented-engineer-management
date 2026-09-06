@@ -100,7 +100,6 @@ vi.mock('@/features/scoring/hooks/scoring.queries', () => ({
   systemTemplatesQueryOptions: () => ({ queryKey: ['system-templates'] }),
 }));
 
-
 vi.mock('@/features/auth/hooks/use-rbac', () => ({
   useRbac: () => ({ canApprove: () => false, canUpdate: () => false }),
 }));
