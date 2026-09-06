@@ -16,7 +16,6 @@
     "migrate:scoring-rule-snapshots": "tsx src/database/migrate-scoring-rules-dedup.ts",
     "migrate:scoring-rule-set-soft-delete-index": "tsx src/database/migrate-scoring-rule-set-soft-delete-index.ts",
     "migrate:file-checksum-ownership-index": "tsx src/migrations/migrate-file-checksum-ownership-index.ts",
-    "migrate:application-entry-index": "tsx src/migrations/migrate-application-entry-index.ts",
     "migrate:program-identity-indexes": "tsx src/migrations/create-program-identity-indexes.ts",
     "migrate:program-cycle-rounds": "tsx src/migrations/migrate-program-cycle-rounds.ts",
     "migrate:program-enrollments": "tsx src/migrations/backfill-program-enrollments.ts",

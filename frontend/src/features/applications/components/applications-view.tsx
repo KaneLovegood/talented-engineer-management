@@ -35,15 +35,11 @@ import {
   getMyApplications,
   getReviewerApplicationDetails,
   getReviewerApplications,
-  type ManualFieldScoreInput,
   reviewApplicationAchievement,
   updateReviewerApplicationStatus,
 } from '@/features/achievements/api/achievements.api';
 import { myAchievementsQueryOptions } from '@/features/achievements/hooks/achievements.queries';
-import type {
-  AchievementAttributeField,
-  AchievementType,
-} from '@/features/achievements/types/achievement.types';
+import type { AchievementType } from '@/features/achievements/types/achievement.types';
 import {
   admissionCycleErrorMessage,
   listAdmissionCycles,
@@ -54,8 +50,6 @@ import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getPrograms } from '@/features/programs/api/programs.api';
 import { notification } from '@/lib/notification';
-
-import { ApplicationAchievementReviewCard } from './application-achievement-review-card';
 
 const statusDisplayNames: Record<string, string> = APPLICATION_STATUS_LABELS;
 
@@ -354,39 +348,6 @@ function ApplicationsContent() {
       }
     }
 
-    // Check if any manual scored field with student answer is unscored
-    const allAchievements = detail.achievements || [];
-    const unscoredManualFields: Array<{ fieldLabel: string; criterionCode: string }> = [];
-    for (const ach of allAchievements) {
-      const snap = ach.snapshot || {};
-      const attributes = (snap.attributes || {}) as Record<string, unknown>;
-      const scores = new Set((ach.manualScores || []).map((s: any) => s.fieldKey));
-      const schema = (snap.criterionInputSchema || []) as AchievementAttributeField[];
-      for (const field of schema) {
-        if (field.scoring?.mode === 'MANUAL') {
-          const val = attributes[field.key];
-          if (
-            val !== undefined &&
-            val !== null &&
-            String(val).trim() !== '' &&
-            !scores.has(field.key)
-          ) {
-            unscoredManualFields.push({
-              criterionCode: ach.criterionCode,
-              fieldLabel: field.label,
-            });
-          }
-        }
-      }
-    }
-
-    if (unscoredManualFields.length > 0) {
-      canBeApproved = false;
-      if (!statusReason) {
-        statusReason = `Còn ${unscoredManualFields.length} trường chấm tay chưa được nhập điểm (${unscoredManualFields.map((f) => f.fieldLabel).join(', ')}).`;
-      }
-    }
-
     return {
       mandatoryCriteria,
       hasMandatory,
@@ -394,7 +355,6 @@ function ApplicationsContent() {
       supplementMandatory,
       pendingMandatory,
       approvedMandatory,
-      unscoredManualFields,
       canBeApproved,
       derivedStatus,
       statusReason,
@@ -415,14 +375,12 @@ function ApplicationsContent() {
       achId,
       status,
       comment,
-      manualScores,
     }: {
       appId: string;
       achId: string;
       status: string;
       comment?: string;
-      manualScores?: ManualFieldScoreInput[];
-    }) => reviewApplicationAchievement(appId, achId, status, comment, manualScores),
+    }) => reviewApplicationAchievement(appId, achId, status, comment),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ['reviewer', 'application-detail', selectedAppId],
@@ -672,9 +630,7 @@ function ApplicationsContent() {
 
           for (const ach of matchedAchs) {
             const achStatus = (ach && localReviewStatuses[ach.sourceAchievementId]) || ach.reviewStatus || 'PENDING';
-            if (achStatus !== 'APPROVED') {
-              continue;
-            }
+            if (achStatus !== 'APPROVED') continue;
 
             const attrs = (ach.snapshot?.attributes as Record<string, unknown>) ?? {};
             let achScore = 0;
@@ -684,9 +640,7 @@ function ApplicationsContent() {
               for (const field of crit.inputSchema) {
                 const metricCode = (field.mapsTo || field.key).toUpperCase();
                 const fieldVal = attrs[field.key] ?? attrs[metricCode] ?? attrs[field.key.toLowerCase()];
-                if (fieldVal === undefined || fieldVal === null || fieldVal === '') {
-                  continue;
-                }
+                if (fieldVal === undefined || fieldVal === null || fieldVal === '') continue;
 
                 const fieldRules = crit.rules.filter((r: any) => (r.metricCode || '').toUpperCase() === metricCode);
                 for (const r of fieldRules) {
@@ -812,13 +766,6 @@ function ApplicationsContent() {
 
     if (appStatus === 'APPROVED' && evaluationAnalysis.rejectedMandatory.length > 0) {
       notification.error('Không thể duyệt đạt hồ sơ: Có tiêu chí bắt buộc không đạt.');
-      return;
-    }
-
-    if (appStatus === 'APPROVED' && (evaluationAnalysis.unscoredManualFields?.length ?? 0) > 0) {
-      notification.error(
-        `Không thể duyệt đạt hồ sơ: Còn các trường chấm tay chưa được chấm điểm (${(evaluationAnalysis.unscoredManualFields ?? []).map((f: any) => f.fieldLabel).join(', ')}).`,
-      );
       return;
     }
 
@@ -1207,9 +1154,6 @@ function ApplicationsContent() {
                           matchedAch?.reviewStatus ||
                           'PENDING';
                         const isSupplementRequested = currentStatus === 'NEEDS_SUPPLEMENT';
-                        const matchedAchs =
-                          detail.achievements?.filter((a: any) => a.criterionCode === criterion.code) ||
-                          (matchedAch ? [matchedAch] : []);
                         const isCollapsed = Boolean(collapsedCards[criterion.code]);
 
                         return (
@@ -1283,7 +1227,7 @@ function ApplicationsContent() {
                             {/* Card Body (Collapsible) */}
                             {!isCollapsed && (
                               <div className="animate-in fade-in space-y-5 p-5 duration-150">
-                                {matchedAchs.length > 0 ? (
+                                {matchedAch ? (
                                   <div className="space-y-4">
                                     {/* Itemized Calculation Details for Custom Criteria */}
                                     {Boolean(
@@ -1321,34 +1265,257 @@ function ApplicationsContent() {
                                       </div>
                                     )}
 
-                                    {/* Render each achievement entry */}
-                                    <div className="space-y-3">
-                                      {matchedAchs.map((ach: any, idx: number) => (
-                                        <ApplicationAchievementReviewCard
-                                          key={ach.id}
-                                          achievement={ach}
-                                          criterion={criterion}
-                                          index={idx}
-                                          isReadOnly={isReadOnly}
-                                          isReviewing={reviewAchievementMutation.isPending}
-                                          onReview={({ status, comment, manualScores }) => {
-                                            reviewAchievementMutation.mutate({
-                                              appId: detail.id,
-                                              achId: ach.id,
-                                              status,
-                                              comment,
-                                              manualScores,
-                                            });
-                                          }}
-                                          onPreviewFile={(f) => setPreviewFile(f as any)}
-                                          onDownloadFile={(f) => {
-                                            const a = document.createElement('a');
-                                            a.href = f.url || `/api/achievements/files/${f.fileId}`;
-                                            a.download = f.originalName;
-                                            a.click();
-                                          }}
-                                        />
-                                      ))}
+                                    {/* List each individual field of the submitted achievement */}
+                                    <div className="space-y-2">
+                                      <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                                        Thông tin chi tiết minh chứng đã nộp
+                                      </span>
+
+                                      <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/50 p-3.5 text-xs sm:grid-cols-2">
+                                        <div>
+                                          <span className="block text-[11px] font-medium text-slate-500">
+                                            Tên minh chứng / Thành tích:
+                                          </span>
+                                          <span className="mt-0.5 block font-semibold text-slate-800">
+                                            {snap.title || '—'}
+                                          </span>
+                                        </div>
+
+                                        {snap.issuer && (
+                                          <div>
+                                            <span className="block text-[11px] font-medium text-slate-500">
+                                              Đơn vị cấp / Tổ chức:
+                                            </span>
+                                            <span className="mt-0.5 block font-semibold text-slate-800">
+                                              {snap.issuer}
+                                            </span>
+                                          </div>
+                                        )}
+
+                                        {snap.issuedDate && (
+                                          <div>
+                                            <span className="block text-[11px] font-medium text-slate-500">
+                                              Ngày cấp:
+                                            </span>
+                                            <span className="mt-0.5 block font-semibold text-slate-800">
+                                              {snap.issuedDate.slice(0, 10)}
+                                            </span>
+                                          </div>
+                                        )}
+
+                                        {snap.level && (
+                                          <div>
+                                            <span className="block text-[11px] font-medium text-slate-500">
+                                              Cấp độ / Hạng:
+                                            </span>
+                                            <span className="mt-0.5 block font-semibold text-[#002b6b]">
+                                              {snap.level}
+                                            </span>
+                                          </div>
+                                        )}
+
+                                        {snap.numericValue !== undefined &&
+                                          snap.numericValue !== null && (
+                                            <div>
+                                              <span className="block text-[11px] font-medium text-slate-500">
+                                                Giá trị số (Điểm / Số lượng):
+                                              </span>
+                                              <span className="mt-0.5 block font-mono text-sm font-bold text-[#002b6b]">
+                                                {snap.numericValue}
+                                              </span>
+                                            </div>
+                                          )}
+
+                                        {snap.textValue && (
+                                          <div>
+                                            <span className="block text-[11px] font-medium text-slate-500">
+                                              Xếp loại / Giá trị chữ:
+                                            </span>
+                                            <span className="mt-0.5 block font-semibold text-slate-800">
+                                              {snap.textValue}
+                                            </span>
+                                          </div>
+                                        )}
+
+                                        {/* Render all custom dynamic attributes field by field with human-friendly label */}
+                                        {snap.attributes &&
+                                          Object.entries(snap.attributes).map(
+                                            ([attrKey, attrVal]) => (
+                                              <div key={attrKey}>
+                                                <span className="block text-[11px] font-medium text-slate-500">
+                                                  {getFieldLabel(attrKey, achievementTypes)}:
+                                                </span>
+                                                <span className="mt-0.5 block font-semibold text-slate-800">
+                                                  {String(attrVal)}
+                                                </span>
+                                              </div>
+                                            ),
+                                          )}
+                                      </div>
+                                    </div>
+
+                                    {/* Attached Files with Preview & Download */}
+                                    <div className="space-y-2">
+                                      <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                                        Tệp tài liệu minh chứng đính kèm
+                                      </span>
+
+                                      {!snap.files || snap.files.length === 0 ? (
+                                        <p className="text-xs text-slate-400 italic">
+                                          Không có tệp minh chứng đính kèm.
+                                        </p>
+                                      ) : (
+                                        <div className="grid gap-2 sm:grid-cols-2">
+                                          {snap.files.map((file: any) => {
+                                            const fileUrl = `/api/achievements/files/${file.fileId}`;
+
+                                            return (
+                                              <div
+                                                key={file.fileId}
+                                                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs transition-colors hover:bg-slate-100"
+                                              >
+                                                <div className="flex min-w-0 items-center gap-2">
+                                                  <FileText className="size-4 shrink-0 text-[#002b6b]" />
+                                                  <span
+                                                    className="truncate font-medium text-slate-800"
+                                                    title={file.originalName}
+                                                  >
+                                                    {file.originalName}
+                                                  </span>
+                                                </div>
+
+                                                <div className="flex shrink-0 items-center gap-1">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      setPreviewFile({
+                                                        fileId: file.fileId,
+                                                        originalName: file.originalName,
+                                                        url: fileUrl,
+                                                      })
+                                                    }
+                                                    className="grid size-7 place-items-center rounded-lg border border-slate-200 bg-white text-[#002b6b] transition-colors hover:border-[#b6ceff] hover:bg-[#edf3ff]"
+                                                    title="Xem trực tiếp tệp"
+                                                  >
+                                                    <Eye className="size-3.5" />
+                                                  </button>
+
+                                                  <a
+                                                    href={fileUrl}
+                                                    download={file.originalName}
+                                                    className="grid size-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                                                    title="Tải về"
+                                                  >
+                                                    <Download className="size-3.5" />
+                                                  </a>
+                                                </div>
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    {/* Appraisal Section */}
+                                    <div className="space-y-3 border-t border-slate-100 pt-3">
+                                      <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                                        Thẩm định minh chứng
+                                      </span>
+
+                                      {!isReadOnly ? (
+                                        <div className="flex flex-col gap-2">
+                                          <div className="flex items-center gap-3">
+                                            <select
+                                              value={currentStatus}
+                                              onChange={(e) => {
+                                                const newStatus = e.target.value;
+                                                setLocalReviewStatuses((prev) => ({
+                                                  ...prev,
+                                                  [matchedAch.sourceAchievementId]: newStatus,
+                                                }));
+
+                                                if (newStatus !== 'NEEDS_SUPPLEMENT') {
+                                                  reviewAchievementMutation.mutate({
+                                                    appId: detail.id,
+                                                    achId: matchedAch.sourceAchievementId,
+                                                    status: newStatus,
+                                                    comment:
+                                                      localComments[matchedAch.sourceAchievementId],
+                                                  });
+                                                }
+                                              }}
+                                              className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold outline-none focus:border-[#002b6b]"
+                                            >
+                                              <option value="PENDING">Chờ duyệt</option>
+                                              <option value="APPROVED">Duyệt đạt</option>
+                                              <option value="NEEDS_SUPPLEMENT">
+                                                Yêu cầu bổ sung
+                                              </option>
+                                              <option value="REJECTED">Không đạt</option>
+                                            </select>
+
+                                            {!isSupplementRequested && (
+                                              <span className="text-xs text-slate-500">
+                                                {currentStatus === 'APPROVED'
+                                                  ? 'Minh chứng đã được xác nhận hợp lệ.'
+                                                  : ''}
+                                              </span>
+                                            )}
+                                          </div>
+
+                                          {isSupplementRequested && (
+                                            <div className="animate-in fade-in flex flex-col items-stretch gap-2 pt-1 duration-150 sm:flex-row sm:items-center">
+                                              <input
+                                                type="text"
+                                                placeholder="Ghi chú lý do / yêu cầu bổ sung minh chứng cho sinh viên..."
+                                                value={
+                                                  localComments[matchedAch.sourceAchievementId] ??
+                                                  ''
+                                                }
+                                                onChange={(e) =>
+                                                  setLocalComments((prev) => ({
+                                                    ...prev,
+                                                    [matchedAch.sourceAchievementId]:
+                                                      e.target.value,
+                                                  }))
+                                                }
+                                                className="h-9 flex-1 rounded-lg border border-amber-300 bg-amber-50/40 px-3 text-xs outline-none focus:border-[#002b6b]"
+                                              />
+
+                                              <Button
+                                                type="button"
+                                                size="sm"
+                                                onClick={() =>
+                                                  reviewAchievementMutation.mutate({
+                                                    appId: detail.id,
+                                                    achId: matchedAch.sourceAchievementId,
+                                                    status: 'NEEDS_SUPPLEMENT',
+                                                    comment:
+                                                      localComments[matchedAch.sourceAchievementId],
+                                                  })
+                                                }
+                                                disabled={reviewAchievementMutation.isPending}
+                                                className="h-9 shrink-0 bg-amber-600 px-3 text-xs font-semibold text-white hover:bg-amber-700"
+                                              >
+                                                Lưu ghi chú bổ sung
+                                              </Button>
+                                            </div>
+                                          )}
+                                        </div>
+                                      ) : (
+                                        <div className="flex items-center gap-2 text-xs font-semibold">
+                                          <span className="text-slate-500">Kết quả thẩm định:</span>
+                                          <span
+                                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                                              statusClassNames[matchedAch.reviewStatus] ||
+                                              'bg-slate-100'
+                                            }`}
+                                          >
+                                            {statusDisplayNames[matchedAch.reviewStatus] ||
+                                              matchedAch.reviewStatus}
+                                          </span>
+                                        </div>
+                                      )}
                                     </div>
                                   </div>
                                 ) : (

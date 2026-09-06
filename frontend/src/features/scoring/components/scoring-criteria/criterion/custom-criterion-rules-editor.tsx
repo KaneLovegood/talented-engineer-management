@@ -24,14 +24,10 @@ export function CustomCriterionRulesEditor({
   const scoredFields = useMemo(() => {
     return fields.filter(
       (f) =>
-        (scoringMetricCodes.has(f.mapsTo ?? f.key) || f.scoring?.mode === 'AUTO') &&
+        scoringMetricCodes.has(f.mapsTo ?? f.key) &&
         (f.type === 'number' || f.type === 'select'),
     );
   }, [fields, scoringMetricCodes]);
-
-  const manualFields = useMemo(() => {
-    return fields.filter((f) => f.scoring?.mode === 'MANUAL');
-  }, [fields]);
 
   const rulesByMetric = useMemo(() => {
     const map = new Map<string, ScoringRuleInput[]>();
@@ -134,12 +130,13 @@ export function CustomCriterionRulesEditor({
     onChange(next);
   };
 
-  if (scoredFields.length === 0 && manualFields.length === 0) {
+  if (scoredFields.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-[#c4c6d2] bg-[#fcfdff] p-5 text-center text-xs text-[#747782]">
-        Chưa có ô thông tin nào được bật <strong>"Dùng để chấm điểm"</strong>.
+        Chưa có ô thông tin nào được bật <strong>"Dùng để tính điểm"</strong>.
         <br />
-        Hãy quay lại bước cấu hình trường để bật chấm điểm cho các trường cần đánh giá.
+        Hãy chỉnh sửa trường kiểu <strong>Số</strong> hoặc <strong>Chọn từ danh sách</strong> và bật
+        tùy chọn này để cấu hình quy tắc quy đổi.
       </div>
     );
   }
@@ -323,38 +320,6 @@ export function CustomCriterionRulesEditor({
             </div>
           );
         })}
-
-        {manualFields.length > 0 && (
-          <div className="mt-5 space-y-3">
-            <div className="border-t border-[#e0e3e6] pt-4">
-              <h5 className="text-xs font-bold uppercase tracking-wider text-amber-900">
-                Các trường người duyệt chấm tay ({manualFields.length})
-              </h5>
-              <p className="mt-0.5 text-[11px] text-[#62656f]">
-                Các trường này không áp dụng công thức tự động mà sẽ do người duyệt cho điểm trực tiếp theo hướng dẫn khi thẩm định hồ sơ.
-              </p>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              {manualFields.map((field) => (
-                <div
-                  key={field.key}
-                  className="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 text-xs text-[#191c1e]"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-[#002b6b]">{field.label}</span>
-                    <span className="rounded bg-amber-200 px-2 py-0.5 font-bold text-amber-900">
-                      Tối đa {field.scoring?.maxScore ?? 0} điểm
-                    </span>
-                  </div>
-                  <p className="mt-2 text-[11px] text-[#434651]">
-                    <strong>Hướng dẫn chấm:</strong> {field.scoring?.guidance || '(Chưa có hướng dẫn)'}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

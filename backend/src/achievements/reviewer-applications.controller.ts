@@ -7,7 +7,6 @@ import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { AchievementsService } from './achievements.service';
 import { UpdateApplicationDecisionDto } from './dto/update-application-decision.dto';
-import { ReviewApplicationAchievementDto } from './dto/review-application-achievement.dto';
 
 @ApiTags('Reviewer Applications')
 @ApiBearerAuth('bearer-auth')
@@ -45,7 +44,7 @@ export class ReviewerApplicationsController {
     @Param('id') id: string,
     @Param('achievementId') achievementId: string,
     @Body()
-    dto: ReviewApplicationAchievementDto,
+    dto: { status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT'; comment?: string },
   ): Promise<any> {
     return this.achievementsService.updateAchievementReviewStatus(user, id, achievementId, dto);
   }

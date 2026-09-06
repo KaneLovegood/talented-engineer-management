@@ -22,42 +22,12 @@ export class ApplicationCriterionSelectionDto {
   achievementIds!: string[];
 }
 
-export class ApplicationCriterionEntryDto {
-  @IsOptional()
-  @IsUUID('7')
-  id?: string;
-
-  @IsString()
-  @Matches(/^[A-Za-z][A-Za-z0-9_]*$/)
-  criterionCode!: string;
-
-  @IsOptional()
-  @IsUUID('7')
-  sourceAchievementId?: string;
-
-  @IsObject()
-  attributes!: Record<string, unknown>;
-
-  @IsArray()
-  @ArrayMaxSize(5)
-  @IsUUID('7', { each: true })
-  fileIds!: string[];
-}
-
 export class SaveApplicationDraftDto {
-  @IsOptional()
   @IsArray()
   @ArrayMaxSize(100)
   @ValidateNested({ each: true })
   @Type(() => ApplicationCriterionSelectionDto)
-  selections?: ApplicationCriterionSelectionDto[];
-
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(100)
-  @ValidateNested({ each: true })
-  @Type(() => ApplicationCriterionEntryDto)
-  entries?: ApplicationCriterionEntryDto[];
+  selections!: ApplicationCriterionSelectionDto[];
 
   @IsOptional()
   @IsObject()
