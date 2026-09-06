@@ -5,16 +5,7 @@ import { useAuthSession } from '@/features/auth/components/auth-session-provider
 export type RbacAction = 'READ' | 'CREATE' | 'UPDATE' | 'DELETE' | 'APPROVE';
 
 export type RbacResource =
-  | 'PROGRAM'
-  | 'CRITERIA'
-  | 'ACHIEVEMENT'
-  | 'APPLICATION'
-  | 'COORDINATOR'
-  | 'USER'
-  | 'ROLE'
-  | 'FACULTY'
-  | 'MAJOR'
-  | 'REPORT';
+  'PROGRAM' | 'CRITERIA' | 'ACHIEVEMENT' | 'PROGRAM_CYCLE' | 'COORDINATOR' | 'USER' | 'ROLE';
 
 export interface ResourceContext {
   facultyCode?: string;
@@ -33,10 +24,24 @@ export function useRbac() {
   const { user } = useAuthSession();
 
   const isSystemAdmin = user?.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
+  const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
   const permissions: string[] = user?.permissions ?? [];
+
+  const STUDENT_BASE_PERMISSIONS: readonly string[] = [
+    'ACHIEVEMENT_READ',
+    'ACHIEVEMENT_CREATE',
+    'ACHIEVEMENT_UPDATE',
+    'ACHIEVEMENT_DELETE',
+    'PROGRAM_READ',
+    'CRITERIA_READ',
+    'PROGRAM_CYCLE_READ',
+  ];
 
   const hasPermission = (permissionCode: string): boolean => {
     if (isSystemAdmin) {
+      return true;
+    }
+    if (isStudent && STUDENT_BASE_PERMISSIONS.includes(permissionCode)) {
       return true;
     }
     return permissions.includes(permissionCode);
@@ -84,26 +89,26 @@ export function useRbac() {
       }
     }
 
-    // Major scope check for Major Head
-    if (user.roleCodes?.includes('MAJOR_HEAD') && context.majorCode) {
+    // Major scope check
+    if (context.majorCode && (user.majorCodes?.length ?? 0) > 0) {
       const userMajors = user.majorCodes ?? [];
-      if (userMajors.length > 0 && !userMajors.includes(context.majorCode.toUpperCase())) {
+      if (!userMajors.includes(context.majorCode.toUpperCase())) {
         return false;
       }
     }
 
-    // Faculty scope check for Faculty Admin
-    if (user.roleCodes?.includes('FACULTY_ADMINISTRATOR') && context.facultyCode) {
+    // Faculty scope check
+    if (context.facultyCode && (user.facultyCodes?.length ?? 0) > 0) {
       const userFaculties = user.facultyCodes ?? [];
-      if (userFaculties.length > 0 && !userFaculties.includes(context.facultyCode.toUpperCase())) {
+      if (!userFaculties.includes(context.facultyCode.toUpperCase())) {
         return false;
       }
     }
 
-    // Program scope check for Coordinator
-    if (user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') && context.programCode) {
+    // Program scope check
+    if (context.programCode && (user.programIds?.length ?? 0) > 0) {
       const userPrograms = user.programIds ?? [];
-      if (userPrograms.length > 0 && !userPrograms.includes(context.programCode.toUpperCase())) {
+      if (!userPrograms.includes(context.programCode.toUpperCase())) {
         return false;
       }
     }

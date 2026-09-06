@@ -461,7 +461,7 @@ export class ProgramCyclesService {
   async listApplications(user: AuthUser, cycleId: string) {
     await this.requireCycleInReadScope(user, cycleId);
     const applications = await this.applicationModel
-      .find({ evaluationCycleId: cycleId })
+      .find({ evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } })
       .sort({ createdAt: -1 })
       .lean()
       .exec();

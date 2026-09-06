@@ -1,9 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
-import { type AuthUser, ROLE_CODES } from '../auth/auth.types';
+import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { CreateProgramClassDto } from './dto/create-program-class.dto';
 import { ListClassStudentsQueryDto } from './dto/list-class-students-query.dto';
 import { MoveEnrollmentClassDto } from './dto/move-enrollment-class.dto';
@@ -18,13 +18,13 @@ export class ProgramClassesController {
   constructor(private readonly programClassesService: ProgramClassesService) {}
 
   @Get('classes')
-  @Roles(...ROLE_CODES)
+  @RequirePermission('PROGRAM_READ')
   listClasses(@CurrentUser() user: AuthUser, @Param('programId') programId: string) {
     return this.programClassesService.listClasses(user, programId);
   }
 
   @Post('classes')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_CREATE')
   createClass(
     @CurrentUser() user: AuthUser,
     @Param('programId') programId: string,
@@ -34,7 +34,7 @@ export class ProgramClassesController {
   }
 
   @Patch('classes/:classId')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_UPDATE')
   updateClass(
     @CurrentUser() user: AuthUser,
     @Param('programId') programId: string,
@@ -45,7 +45,7 @@ export class ProgramClassesController {
   }
 
   @Delete('classes/:classId')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_DELETE')
   deleteClass(
     @CurrentUser() user: AuthUser,
     @Param('programId') programId: string,
@@ -56,7 +56,7 @@ export class ProgramClassesController {
   }
 
   @Get('classes/:classId/students')
-  @Roles(...ROLE_CODES)
+  @RequirePermission('PROGRAM_READ')
   listClassStudents(
     @CurrentUser() user: AuthUser,
     @Param('programId') programId: string,
@@ -67,7 +67,7 @@ export class ProgramClassesController {
   }
 
   @Get('classes/:classId/students/:studentId')
-  @Roles(...ROLE_CODES)
+  @RequirePermission('PROGRAM_READ')
   getClassStudent(
     @CurrentUser() user: AuthUser,
     @Param('programId') programId: string,
@@ -78,7 +78,7 @@ export class ProgramClassesController {
   }
 
   @Patch('classes/:classId/students/:studentId')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_UPDATE')
   updateClassStudent(
     @CurrentUser() user: AuthUser,
     @Param('programId') programId: string,
@@ -90,7 +90,7 @@ export class ProgramClassesController {
   }
 
   @Patch('enrollments/:enrollmentId/class')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_UPDATE')
   moveEnrollment(
     @CurrentUser() user: AuthUser,
     @Param('programId') programId: string,

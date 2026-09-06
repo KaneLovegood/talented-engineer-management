@@ -15,10 +15,9 @@ import type { Response } from 'express';
 import { RATE_LIMIT_POLICY } from '../config/rate-limit-policy';
 import { ConcurrentRefreshException } from './auth.errors';
 import { AuthService } from './auth.service';
-import { type AuthUser, ROLE_CODES } from './auth.types';
+import { type AuthUser } from './auth.types';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
-import { Roles } from './decorators/roles.decorator';
 import { LoginDto } from './dto/login.dto';
 
 function readCookie(cookieHeader: string | undefined, name: string): string | undefined {
@@ -79,7 +78,6 @@ export class AuthController {
 
   @ApiBearerAuth('bearer-auth')
   @Get('me')
-  @Roles(...ROLE_CODES)
   me(@CurrentUser() user: AuthUser): AuthUser {
     return user;
   }

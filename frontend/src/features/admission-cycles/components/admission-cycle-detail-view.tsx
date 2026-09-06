@@ -179,13 +179,10 @@ export function AdmissionCycleDetailView() {
   const cycleId = (params?.cycleId as string) || '';
 
   const { canRead, canUpdate, canApprove: canApproveRbac, user, isSystemAdmin } = useRbac();
-  const hasReadPermission = canRead('PROGRAM');
-  const hasUpdatePermission = canUpdate('PROGRAM');
+  const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
+  const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
 
-  const canApprove =
-    user?.roleCodes.includes('MAJOR_HEAD') ||
-    user?.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') ||
-    canApproveRbac('APPLICATION');
+  const canApprove = canApproveRbac('PROGRAM_CYCLE');
 
   // Queries
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));
@@ -210,10 +207,13 @@ export function AdmissionCycleDetailView() {
   const applications = useMemo(() => {
     const reviewerList = reviewerAppsQuery.data ?? [];
     if (reviewerList.length > 0) {
-      return reviewerList;
+      return reviewerList.map((app: any) => ({
+        ...app,
+        score: app.totalScore ?? app.score,
+      }));
     }
     const cycleList = cycleApplicationsQuery.data ?? [];
-    return cycleList.map((app) => ({
+    return cycleList.map((app: any) => ({
       cycleId,
       id: app.id,
       paperReceivedAt: app.paperReceivedAt,
@@ -223,6 +223,7 @@ export function AdmissionCycleDetailView() {
       studentName: `Thí sinh (${app.studentId.slice(0, 8)}...)`,
       submissionMethod: app.submissionMethod,
       submittedAt: app.submittedAt,
+      score: app.totalScore ?? app.score,
     }));
   }, [reviewerAppsQuery.data, cycleApplicationsQuery.data, cycleId]);
 
@@ -684,8 +685,17 @@ export function AdmissionCycleDetailView() {
   });
 
   const updateAppStatusMutation = useMutation({
-    mutationFn: ({ appId, status }: { appId: string; status: ApplicationReviewDecision }) =>
-      updateReviewerApplicationStatus(appId, status),
+    mutationFn: ({
+      appId,
+      status,
+      score,
+      scoreBreakdown,
+    }: {
+      appId: string;
+      status: ApplicationReviewDecision;
+      score?: number;
+      scoreBreakdown?: Array<Record<string, unknown>>;
+    }) => updateReviewerApplicationStatus(appId, status, undefined, score, scoreBreakdown),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ['reviewer', 'application-detail', selectedAppId],
@@ -728,9 +738,19 @@ export function AdmissionCycleDetailView() {
       return;
     }
 
+    const scoreBreakdown = scoringDetails.items.map((item: any) => ({
+      criterionCode: item.criterion.code,
+      criterionName: item.criterion.name,
+      score: item.activeScore,
+      maxScore: item.criterion.maxScore,
+      isAutoScored: item.isAuto,
+    }));
+
     updateAppStatusMutation.mutate({
       appId: detail.id,
       status: appStatus as ApplicationReviewDecision,
+      score: scoringDetails.totalScore,
+      scoreBreakdown,
     });
   };
 
@@ -1436,9 +1456,16 @@ export function AdmissionCycleDetailView() {
                                 {formatDateTime(app.submittedAt)}
                               </td>
                               <td className="px-3.5 py-3 text-center whitespace-nowrap">
-                                {app.score !== undefined && app.score !== null ? (
+                                {((app as any).score !== undefined &&
+                                  (app as any).score !== null &&
+                                  !isNaN(Number((app as any).score))) ||
+                                ((app as any).totalScore !== undefined &&
+                                  (app as any).totalScore !== null &&
+                                  !isNaN(Number((app as any).totalScore))) ? (
                                   <span className="rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b]">
-                                    {Number(app.score).toFixed(2)}
+                                    {Number((app as any).score ?? (app as any).totalScore).toFixed(
+                                      2,
+                                    )}
                                   </span>
                                 ) : (
                                   <span className="text-slate-400">—</span>

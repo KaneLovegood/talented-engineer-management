@@ -21,7 +21,6 @@ import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
 import type { AchievementAttachmentResponse } from './achievement.types';
 import { AchievementsService, type UploadedFile as EvidenceUpload } from './achievements.service';
 
@@ -30,13 +29,6 @@ const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024;
 @ApiTags('Attachments')
 @ApiBearerAuth('bearer-auth')
 @Controller('attachments')
-@Roles(
-  'STUDENT',
-  'ACADEMIC_AFFAIRS_REPRESENTATIVE',
-  'FACULTY_ADMINISTRATOR',
-  'MAJOR_HEAD',
-  'KSTN_PROGRAM_COORDINATOR',
-)
 export class AttachmentsController {
   constructor(private readonly achievements: AchievementsService) {}
 

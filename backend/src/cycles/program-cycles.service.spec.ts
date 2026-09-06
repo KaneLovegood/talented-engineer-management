@@ -95,7 +95,17 @@ function createService(options?: {
   const applicationModel = {
     countDocuments: jest.fn().mockReturnValue(query(1)),
     deleteMany: jest.fn().mockResolvedValue({}),
-    find: jest.fn().mockReturnValue(query(options?.applications ?? [])),
+    find: jest
+      .fn()
+      .mockImplementation((filter) =>
+        query(
+          filter.status?.$ne === undefined
+            ? (options?.applications ?? [])
+            : (options?.applications ?? []).filter(
+                (application) => application.status !== filter.status.$ne,
+              ),
+        ),
+      ),
     updateMany: jest.fn().mockResolvedValue({}),
   };
   const applicationAchievementModel = { deleteMany: jest.fn().mockResolvedValue({}) };
@@ -147,6 +157,33 @@ const manager: AuthUser = {
 };
 
 describe('ProgramCyclesService', () => {
+  it('omits draft applications from the management list', async () => {
+    const service = createService({
+      applications: [
+        {
+          _id: 'draft-application',
+          result: 'PENDING',
+          status: 'DRAFT',
+          studentId: 'student-draft',
+        },
+        {
+          _id: 'submitted-application',
+          result: 'PENDING',
+          status: 'SUBMITTED',
+          studentId: 'student-submitted',
+        },
+      ],
+    });
+
+    await expect(service.listApplications(manager, cycleId)).resolves.toEqual([
+      expect.objectContaining({ id: 'submitted-application', status: 'SUBMITTED' }),
+    ]);
+    expect(service.testModels.applicationModel.find).toHaveBeenCalledWith({
+      evaluationCycleId: cycleId,
+      status: { $ne: 'DRAFT' },
+    });
+  });
+
   it('assigns the next round number within a program, academic year, and type', async () => {
     const result = await createService().createCycle(manager, {
       academicYear: '2026-2027',

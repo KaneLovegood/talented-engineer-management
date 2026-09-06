@@ -1,9 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
-import { type AuthUser, ROLE_CODES } from '../auth/auth.types';
+import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { CreateProgramDto } from './dto/create-program.dto';
 import { UpdateClassCapacityDto } from './dto/update-class-capacity.dto';
 import { UpdateProgramStatusDto } from './dto/update-program-status.dto';
@@ -16,25 +16,25 @@ export class ProgramsController {
   constructor(private readonly programsService: ProgramsService) {}
 
   @Get('creation-options')
-  @Roles('MAJOR_HEAD', 'FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_READ')
   getCreationOptions(@CurrentUser() user: AuthUser) {
     return this.programsService.getCreationOptions(user);
   }
 
   @Get()
-  @Roles(...ROLE_CODES)
+  @RequirePermission('PROGRAM_READ')
   listPrograms(@CurrentUser() user: AuthUser) {
     return this.programsService.listPrograms(user);
   }
 
   @Post()
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_CREATE')
   createProgram(@Body() dto: CreateProgramDto, @CurrentUser() user: AuthUser) {
     return this.programsService.createProgram(dto, user);
   }
 
   @Patch(':id/status')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_UPDATE')
   updateStatus(
     @Param('id') id: string,
     @Body() dto: UpdateProgramStatusDto,
@@ -44,7 +44,7 @@ export class ProgramsController {
   }
 
   @Delete(':id')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('PROGRAM_DELETE')
   deleteProgram(
     @Param('id') id: string,
     @CurrentUser() user: AuthUser,
@@ -54,7 +54,7 @@ export class ProgramsController {
   }
 
   @Patch(':id/class-capacity')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
+  @RequirePermission('PROGRAM_UPDATE')
   updateClassCapacity(
     @Param('id') id: string,
     @Body() dto: UpdateClassCapacityDto,

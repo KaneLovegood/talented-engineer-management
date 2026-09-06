@@ -9,12 +9,11 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 
 import { type AuthUser } from '../auth/auth.types';
-import { SYSTEM_PERMISSIONS } from '../auth/rbac.types';
+import { ROLE_DEFAULT_SCOPES, SYSTEM_PERMISSIONS } from '../auth/rbac.types';
 import { AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { PermissionDocument, PermissionEntity } from '../auth/schemas/permission.schema';
 import { RoleDocument, RoleEntity } from '../auth/schemas/role.schema';
 import {
-  resolveEffectiveScopes,
   RolePermissionDocument,
   RolePermissionEntity,
 } from '../auth/schemas/role-permission.schema';
@@ -66,6 +65,19 @@ export class RolesService implements OnModuleInit {
       })),
     );
 
+    // Clean up obsolete permissions not present in SYSTEM_PERMISSIONS
+    const validCodes = SYSTEM_PERMISSIONS.map((p) => p.code);
+    await this.permissionModel.deleteMany({ code: { $nin: validCodes } });
+    await this.rolePermissionModel.deleteMany({ permissionCode: { $nin: validCodes } });
+
+    // Sync missing scopeType on roles
+    for (const [code, scope] of Object.entries(ROLE_DEFAULT_SCOPES)) {
+      await this.roleModel.updateOne(
+        { code, $or: [{ scopeType: { $exists: false } }, { scopeType: null }] },
+        { $set: { scopeType: scope } },
+      );
+    }
+
     // Auto-grant coordinator permissions to default managerial roles if not already present
     const managerialRoles = [
       'MAJOR_HEAD',
@@ -100,38 +112,12 @@ export class RolesService implements OnModuleInit {
   }
 
   async listRoles(user?: AuthUser) {
-    let roles = await this.roleModel.find().sort({ createdAt: 1 }).lean();
-
-    if (user && !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
-      const roleReadPerm = await this.rolePermissionModel
-        .findOne({ roleCode: { $in: user.roleCodes }, permissionCode: 'ROLE_READ' })
-        .lean()
-        .exec();
-
-      const effectiveScopes = roleReadPerm
-        ? resolveEffectiveScopes(roleReadPerm)
-        : ['FACULTY', 'MAJOR']; // default for managerial roles
-
-      if (!effectiveScopes.includes('ALL')) {
-        const allowedLevels = new Set<string>();
-        if (effectiveScopes.includes('FACULTY')) {
-          allowedLevels.add('FACULTY');
-          allowedLevels.add('MAJOR');
-          allowedLevels.add('OWN');
-        } else if (effectiveScopes.includes('MAJOR')) {
-          allowedLevels.add('MAJOR');
-          allowedLevels.add('OWN');
-        }
-
-        roles = roles.filter((r) => {
-          if (!r.isSystem) {
-            return true;
-          } // custom roles are manageable by permitted roles
-          const level = ROLE_LEVEL_HIERARCHY[r.code] ?? 'ALL';
-          return allowedLevels.has(level);
-        });
-      }
-    }
+    const roles = await this.roleModel
+      .find({
+        code: { $nin: ['SYSTEM_ADMINISTRATOR', 'STUDENT'] },
+      })
+      .sort({ createdAt: 1 })
+      .lean();
 
     const roleCodes = roles.map((r) => r.code);
 
@@ -163,36 +149,14 @@ export class RolesService implements OnModuleInit {
   }
 
   async getRoleByCode(code: string, user?: AuthUser) {
-    const role = await this.roleModel.findOne({ code: code.toUpperCase() }).lean();
-    if (!role) {
-      throw new NotFoundException(`Không tìm thấy vai trò với mã: ${code}`);
+    const targetCode = code.toUpperCase();
+    if (targetCode === 'SYSTEM_ADMINISTRATOR' || targetCode === 'STUDENT') {
+      throw new ForbiddenException('Không được phép xem hoặc chỉnh sửa vai trò này.');
     }
 
-    if (user && !user.roleCodes.includes('SYSTEM_ADMINISTRATOR') && role.isSystem) {
-      const roleReadPerm = await this.rolePermissionModel
-        .findOne({ roleCode: { $in: user.roleCodes }, permissionCode: 'ROLE_READ' })
-        .lean()
-        .exec();
-
-      const effectiveScopes = roleReadPerm
-        ? resolveEffectiveScopes(roleReadPerm)
-        : ['FACULTY', 'MAJOR'];
-
-      if (!effectiveScopes.includes('ALL')) {
-        const allowedLevels = new Set<string>();
-        if (effectiveScopes.includes('FACULTY')) {
-          allowedLevels.add('FACULTY');
-          allowedLevels.add('MAJOR');
-          allowedLevels.add('OWN');
-        } else if (effectiveScopes.includes('MAJOR')) {
-          allowedLevels.add('MAJOR');
-          allowedLevels.add('OWN');
-        }
-        const level = ROLE_LEVEL_HIERARCHY[role.code] ?? 'ALL';
-        if (!allowedLevels.has(level)) {
-          throw new ForbiddenException('Bạn không có quyền xem thông tin vai trò này.');
-        }
-      }
+    const role = await this.roleModel.findOne({ code: targetCode }).lean();
+    if (!role) {
+      throw new NotFoundException(`Không tìm thấy vai trò với mã: ${code}`);
     }
 
     const permissions = await this.rolePermissionModel.find({ roleCode: role.code }).lean();
@@ -221,6 +185,7 @@ export class RolesService implements OnModuleInit {
       code,
       name: dto.name.trim(),
       description: dto.description?.trim() || '',
+      scopeType: dto.scopeType || 'ALL',
       isSystem: false,
       status: 'ACTIVE',
     });
@@ -233,25 +198,27 @@ export class RolesService implements OnModuleInit {
       scope: 'ALL' | 'FACULTY' | 'MAJOR' | 'OWN';
     }> = [];
 
+    const defaultPermScope = (dto.scopeType === 'PROGRAM' ? 'MAJOR' : dto.scopeType) || 'ALL';
+
     if (dto.preset === 'VIEWER') {
       for (const p of allPerms.filter((item) => item.action === 'READ')) {
-        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: 'ALL' });
+        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: defaultPermScope });
       }
     } else if (dto.preset === 'EDITOR') {
       for (const p of allPerms.filter((item) =>
         ['READ', 'CREATE', 'UPDATE'].includes(item.action),
       )) {
-        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: 'ALL' });
+        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: defaultPermScope });
       }
     } else if (dto.preset === 'MANAGER') {
       for (const p of allPerms.filter((item) =>
         ['READ', 'CREATE', 'UPDATE', 'DELETE'].includes(item.action),
       )) {
-        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: 'ALL' });
+        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: defaultPermScope });
       }
     } else if (dto.preset === 'FULL_ACCESS') {
       for (const p of allPerms) {
-        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: 'ALL' });
+        rolePermsToInsert.push({ roleCode: code, permissionCode: p.code, scope: defaultPermScope });
       }
     }
 
@@ -264,6 +231,10 @@ export class RolesService implements OnModuleInit {
 
   async updateRole(code: string, dto: UpdateRoleDto, user?: AuthUser) {
     const targetCode = code.toUpperCase();
+    if (targetCode === 'SYSTEM_ADMINISTRATOR' || targetCode === 'STUDENT') {
+      throw new ForbiddenException('Không được phép xem hoặc chỉnh sửa vai trò này.');
+    }
+
     if (
       user &&
       user.roleCodes.includes(targetCode as any) &&
@@ -282,6 +253,9 @@ export class RolesService implements OnModuleInit {
     }
     if (dto.description !== undefined) {
       role.description = dto.description.trim();
+    }
+    if (dto.scopeType !== undefined) {
+      role.scopeType = dto.scopeType;
     }
     if (dto.status !== undefined) {
       role.status = dto.status;
@@ -304,6 +278,7 @@ export class RolesService implements OnModuleInit {
       code: newCode,
       name: dto.newName.trim(),
       description: dto.description?.trim() || `Nhân bản từ ${source.name}`,
+      scopeType: (source as any).scopeType || 'ALL',
       isSystem: false,
       status: 'ACTIVE',
     });
@@ -322,7 +297,12 @@ export class RolesService implements OnModuleInit {
   }
 
   async deleteRole(code: string) {
-    const role = await this.roleModel.findOne({ code: code.toUpperCase() });
+    const targetCode = code.toUpperCase();
+    if (targetCode === 'SYSTEM_ADMINISTRATOR' || targetCode === 'STUDENT') {
+      throw new ForbiddenException('Không được phép xóa vai trò này.');
+    }
+
+    const role = await this.roleModel.findOne({ code: targetCode });
     if (!role) {
       throw new NotFoundException(`Không tìm thấy vai trò với mã: ${code}`);
     }
@@ -345,15 +325,22 @@ export class RolesService implements OnModuleInit {
   }
 
   async listPermissions() {
-    const permissions = await this.permissionModel.find().sort({ resource: 1, action: 1 }).lean();
+    const permissions = await this.permissionModel
+      .find({ resource: { $ne: 'ACHIEVEMENT' } })
+      .sort({ resource: 1, action: 1 })
+      .lean();
     if (permissions.length === 0) {
-      return SYSTEM_PERMISSIONS;
+      return SYSTEM_PERMISSIONS.filter((p) => p.resource !== 'ACHIEVEMENT');
     }
     return permissions;
   }
 
   async updateRolePermissions(code: string, dto: UpdateRolePermissionsDto, user?: AuthUser) {
     const targetCode = code.toUpperCase();
+    if (targetCode === 'SYSTEM_ADMINISTRATOR' || targetCode === 'STUDENT') {
+      throw new ForbiddenException('Không được phép xem hoặc chỉnh sửa vai trò này.');
+    }
+
     if (
       user &&
       user.roleCodes.includes(targetCode as any) &&

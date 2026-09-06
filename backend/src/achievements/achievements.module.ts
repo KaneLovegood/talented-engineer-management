@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { AuthModule } from '../auth/auth.module';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
+import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import { ExtractionModule } from '../extraction/extraction.module';
 import {
   ClassificationDecisionEntity,
@@ -85,6 +87,7 @@ import { StudentApplicationsController } from './student-applications.controller
 
 @Module({
   imports: [
+    AuthModule,
     ExtractionModule,
     MongooseModule.forFeature([
       { name: AchievementTypeEntity.name, schema: AchievementTypeSchema },
@@ -107,6 +110,7 @@ import { StudentApplicationsController } from './student-applications.controller
       { name: ExtractionResultEntity.name, schema: ExtractionResultSchema },
       { name: ClassificationDecisionEntity.name, schema: ClassificationDecisionSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
+      { name: AuditLogEntity.name, schema: AuditLogSchema },
       { name: LanguageEntity.name, schema: LanguageSchema },
       { name: LanguageCertificateEntity.name, schema: LanguageCertificateSchema },
       { name: LanguageCertificateSchemeEntity.name, schema: LanguageCertificateSchemeSchema },

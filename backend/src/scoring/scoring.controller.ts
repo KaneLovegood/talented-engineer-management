@@ -13,9 +13,9 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
-import { type AuthUser, ROLE_CODES } from '../auth/auth.types';
+import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
+import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { CopyCriteriaDto } from './dto/copy-criteria.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
@@ -49,13 +49,13 @@ export class ScoringController {
   constructor(private readonly scoringService: ScoringService) {}
 
   @Get('criterion-catalog')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_READ')
   getCriterionCatalog(@CurrentUser() user: AuthUser): CriterionCatalogResponse[] {
     return this.scoringService.getCriterionCatalog(user);
   }
 
   @Get('reuse/sources')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_READ')
   listReusableSources(
     @CurrentUser() user: AuthUser,
     @Query() query: ListReusableSourcesQueryDto,
@@ -64,7 +64,7 @@ export class ScoringController {
   }
 
   @Get('reuse/sources/:sourceId/versions')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_READ')
   listReusableSourceVersions(
     @CurrentUser() user: AuthUser,
     @Param('sourceId', UUID_V7_PIPE) sourceId: string,
@@ -74,7 +74,7 @@ export class ScoringController {
   }
 
   @Get('reuse/versions/:versionId/criteria')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_READ')
   listReusableCriteria(
     @CurrentUser() user: AuthUser,
     @Param('versionId', UUID_V7_PIPE) versionId: string,
@@ -84,7 +84,7 @@ export class ScoringController {
   }
 
   @Get('reuse/criteria/:criterionId')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_READ')
   getReusableCriterion(
     @CurrentUser() user: AuthUser,
     @Param('criterionId', UUID_V7_PIPE) criterionId: string,
@@ -93,7 +93,7 @@ export class ScoringController {
   }
 
   @Get('rule-sets')
-  @Roles(...ROLE_CODES)
+  @RequirePermission('CRITERIA_READ')
   listRuleSets(
     @CurrentUser() user: AuthUser,
     @Query() query: ListRuleSetsQueryDto,
@@ -102,7 +102,7 @@ export class ScoringController {
   }
 
   @Get('rule-sets/:id')
-  @Roles(...ROLE_CODES)
+  @RequirePermission('CRITERIA_READ')
   getRuleSet(
     @CurrentUser() user: AuthUser,
     @Param('id', UUID_V7_PIPE) id: string,
@@ -111,7 +111,7 @@ export class ScoringController {
   }
 
   @Post('rule-sets')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_CREATE')
   createRuleSet(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateRuleSetDto,
@@ -120,7 +120,7 @@ export class ScoringController {
   }
 
   @Put('rule-sets/:id')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_UPDATE')
   updateRuleSet(
     @CurrentUser() user: AuthUser,
     @Param('id', UUID_V7_PIPE) id: string,
@@ -130,13 +130,13 @@ export class ScoringController {
   }
 
   @Get('system-templates')
-  @Roles(...ROLE_CODES)
+  @RequirePermission('CRITERIA_READ')
   listSystemTemplates(@CurrentUser() user: AuthUser): Promise<SystemScoringTemplateResponse[]> {
     return this.scoringService.listSystemTemplates(user);
   }
 
   @Get('system-templates/manage')
-  @Roles('SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_READ')
   listSystemTemplatesForManagement(
     @CurrentUser() user: AuthUser,
   ): Promise<SystemScoringTemplateResponse[]> {
@@ -144,7 +144,7 @@ export class ScoringController {
   }
 
   @Post('system-templates')
-  @Roles('SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_CREATE')
   createSystemTemplate(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateSystemTemplateDto,
@@ -153,7 +153,7 @@ export class ScoringController {
   }
 
   @Get('system-templates/:id/criteria')
-  @Roles(...ROLE_CODES)
+  @RequirePermission('CRITERIA_READ')
   listSystemTemplateCriteria(
     @CurrentUser() user: AuthUser,
     @Param('id', UUID_V7_PIPE) id: string,
@@ -162,7 +162,7 @@ export class ScoringController {
   }
 
   @Post('rule-sets/:id/deactivate')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_UPDATE')
   deactivateRuleSet(
     @CurrentUser() user: AuthUser,
     @Param('id', UUID_V7_PIPE) id: string,
@@ -171,7 +171,7 @@ export class ScoringController {
   }
 
   @Post('rule-sets/:id/activate')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_UPDATE')
   activateRuleSet(
     @CurrentUser() user: AuthUser,
     @Param('id', UUID_V7_PIPE) id: string,
@@ -180,7 +180,7 @@ export class ScoringController {
   }
 
   @Post('rule-sets/:id/archive')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_UPDATE')
   archiveRuleSet(
     @CurrentUser() user: AuthUser,
     @Param('id', UUID_V7_PIPE) id: string,
@@ -189,7 +189,7 @@ export class ScoringController {
   }
 
   @Delete('rule-sets/:id')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_DELETE')
   @HttpCode(HttpStatus.NO_CONTENT)
   deleteRuleSet(
     @CurrentUser() user: AuthUser,
@@ -199,7 +199,7 @@ export class ScoringController {
   }
 
   @Get('rule-sets/:id/versions')
-  @Roles(...ROLE_CODES)
+  @RequirePermission('CRITERIA_READ')
   listVersions(
     @CurrentUser() user: AuthUser,
     @Param('id', UUID_V7_PIPE) id: string,
@@ -208,7 +208,7 @@ export class ScoringController {
   }
 
   @Post('rule-sets/:id/versions')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_CREATE')
   cloneVersion(
     @CurrentUser() user: AuthUser,
     @Param('id', UUID_V7_PIPE) id: string,
@@ -217,7 +217,7 @@ export class ScoringController {
   }
 
   @Get('versions/:versionId/criteria')
-  @Roles(...ROLE_CODES)
+  @RequirePermission('CRITERIA_READ')
   listCriteria(
     @CurrentUser() user: AuthUser,
     @Param('versionId', UUID_V7_PIPE) versionId: string,
@@ -226,7 +226,7 @@ export class ScoringController {
   }
 
   @Post('versions/:versionId/archive')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
+  @RequirePermission('CRITERIA_UPDATE')
   archiveVersion(
     @CurrentUser() user: AuthUser,
     @Param('versionId', UUID_V7_PIPE) versionId: string,
@@ -235,7 +235,7 @@ export class ScoringController {
   }
 
   @Delete('versions/:versionId')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
+  @RequirePermission('CRITERIA_DELETE')
   deleteVersion(
     @CurrentUser() user: AuthUser,
     @Param('versionId', UUID_V7_PIPE) versionId: string,
@@ -244,7 +244,7 @@ export class ScoringController {
   }
 
   @Post('versions/:versionId/criteria')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_CREATE')
   createCriterion(
     @CurrentUser() user: AuthUser,
     @Param('versionId', UUID_V7_PIPE) versionId: string,
@@ -254,7 +254,7 @@ export class ScoringController {
   }
 
   @Post('versions/:versionId/criteria/copy')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_CREATE')
   copyCriteria(
     @CurrentUser() user: AuthUser,
     @Param('versionId', UUID_V7_PIPE) versionId: string,
@@ -264,7 +264,7 @@ export class ScoringController {
   }
 
   @Put('criteria/:criterionId')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_UPDATE')
   updateCriterion(
     @CurrentUser() user: AuthUser,
     @Param('criterionId', UUID_V7_PIPE) criterionId: string,
@@ -274,7 +274,7 @@ export class ScoringController {
   }
 
   @Delete('criteria/:criterionId')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_DELETE')
   deleteCriterion(
     @CurrentUser() user: AuthUser,
     @Param('criterionId', UUID_V7_PIPE) criterionId: string,
@@ -283,7 +283,7 @@ export class ScoringController {
   }
 
   @Post('versions/:versionId/publish')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_UPDATE')
   publishVersion(
     @CurrentUser() user: AuthUser,
     @Param('versionId', UUID_V7_PIPE) versionId: string,
@@ -293,7 +293,7 @@ export class ScoringController {
   }
 
   @Put('rule-sets/:id/coordinators')
-  @Roles('MAJOR_HEAD', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_UPDATE')
   delegateCoordinators(
     @CurrentUser() user: AuthUser,
     @Param('id', UUID_V7_PIPE) id: string,
@@ -303,7 +303,7 @@ export class ScoringController {
   }
 
   @Get('rule-sets/:id/coordinators')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_READ')
   getRuleSetCoordinators(
     @CurrentUser() user: AuthUser,
     @Param('id', UUID_V7_PIPE) id: string,
