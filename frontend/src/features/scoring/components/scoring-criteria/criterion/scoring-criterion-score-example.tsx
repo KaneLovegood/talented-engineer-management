@@ -1,16 +1,9 @@
 'use client';
 
-import {
-  AlertCircle,
-  Calculator,
-  CheckCircle2,
-  HelpCircle,
-  X,
-} from 'lucide-react';
+import { AlertCircle, Calculator, HelpCircle, X } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 import { scoreAchievement } from '@/features/scoring/utils/criterion-scoring';
 
@@ -41,7 +34,9 @@ export function ScoringCriterionScoreExampleDialog({
 
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+      }
     };
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
@@ -59,8 +54,7 @@ export function ScoringCriterionScoreExampleDialog({
   }, [criterion, formValues]);
 
   const weight = criterion.weight ?? 1;
-  const finalScore =
-    Math.round(simulationResult.raw * weight * 10_000) / 10_000;
+  const finalScore = Math.round(simulationResult.raw * weight * 10_000) / 10_000;
 
   return (
     <div
@@ -71,7 +65,7 @@ export function ScoringCriterionScoreExampleDialog({
     >
       <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs" onClick={onClose} />
 
-      <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-[#c4c6d2] bg-white shadow-2xl overflow-hidden">
+      <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#c4c6d2] bg-white shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#e2e8f0] px-6 py-4">
           <div className="flex items-center gap-2.5">
@@ -101,10 +95,10 @@ export function ScoringCriterionScoreExampleDialog({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 space-y-6 overflow-y-auto p-6">
           {/* Inputs Section */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#62656f]">
+            <h3 className="text-xs font-bold tracking-wider text-[#62656f] uppercase">
               Dữ liệu thử nghiệm
             </h3>
 
@@ -140,10 +134,7 @@ export function ScoringCriterionScoreExampleDialog({
                         step={f.validation?.step ?? 'any'}
                         value={formValues[f.key] !== undefined ? String(formValues[f.key]) : ''}
                         onChange={(e) =>
-                          handleChange(
-                            f.key,
-                            e.target.value !== '' ? Number(e.target.value) : '',
-                          )
+                          handleChange(f.key, e.target.value !== '' ? Number(e.target.value) : '')
                         }
                         placeholder={f.placeholder ?? 'Nhập số...'}
                         className={fieldClass}
@@ -165,14 +156,14 @@ export function ScoringCriterionScoreExampleDialog({
 
           {/* Results Section */}
           <div className="space-y-3 rounded-xl border border-[#c4c6d2]/80 bg-[#f8fafc] p-4 text-xs">
-            <h3 className="font-bold text-[#002b6b] border-b border-[#e2e8f0] pb-2">
+            <h3 className="border-b border-[#e2e8f0] pb-2 font-bold text-[#002b6b]">
               Kết quả tính điểm tự động
             </h3>
 
             {/* Disqualified Alert */}
             {simulationResult.disqualified && (
               <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-800">
-                <AlertCircle className="size-4 shrink-0 mt-0.5" />
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <div>
                   <div className="font-bold">Hồ sơ bị loại (Disqualified)</div>
                   <p className="mt-0.5 text-[11px]">
@@ -185,35 +176,42 @@ export function ScoringCriterionScoreExampleDialog({
             {/* Fallback Notice */}
             {simulationResult.fellBack && !simulationResult.disqualified && (
               <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
-                <HelpCircle className="size-4 shrink-0 mt-0.5" />
+                <HelpCircle className="mt-0.5 size-4 shrink-0" />
                 <div>
                   <div className="font-bold">Áp dụng điểm mặc định (Fallback)</div>
                   <p className="mt-0.5 text-[11px]">
-                    Dữ liệu không khớp nhóm quy tắc nào, tiêu chí nhận điểm mặc định: {criterion.fallbackScore}đ.
+                    Dữ liệu không khớp nhóm quy tắc nào, tiêu chí nhận điểm mặc định:{' '}
+                    {criterion.fallbackScore}đ.
                   </p>
                 </div>
               </div>
             )}
 
             {/* Step-by-step summary */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
-              <div className="rounded-lg bg-white p-2.5 border border-[#e2e8f0] text-center">
-                <div className="text-[10px] uppercase font-semibold text-[#62656f]">Điểm thô (Raw)</div>
+            <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-4">
+              <div className="rounded-lg border border-[#e2e8f0] bg-white p-2.5 text-center">
+                <div className="text-[10px] font-semibold text-[#62656f] uppercase">
+                  Điểm thô (Raw)
+                </div>
                 <div className="text-base font-bold text-[#191c1e]">{simulationResult.raw} đ</div>
               </div>
 
-              <div className="rounded-lg bg-white p-2.5 border border-[#e2e8f0] text-center">
-                <div className="text-[10px] uppercase font-semibold text-[#62656f]">Điểm trần (Max)</div>
+              <div className="rounded-lg border border-[#e2e8f0] bg-white p-2.5 text-center">
+                <div className="text-[10px] font-semibold text-[#62656f] uppercase">
+                  Điểm trần (Max)
+                </div>
                 <div className="text-base font-bold text-[#191c1e]">{criterion.maxScore} đ</div>
               </div>
 
-              <div className="rounded-lg bg-white p-2.5 border border-[#e2e8f0] text-center">
-                <div className="text-[10px] uppercase font-semibold text-[#62656f]">Trọng số</div>
+              <div className="rounded-lg border border-[#e2e8f0] bg-white p-2.5 text-center">
+                <div className="text-[10px] font-semibold text-[#62656f] uppercase">Trọng số</div>
                 <div className="text-base font-bold text-[#191c1e]">&times;{weight}</div>
               </div>
 
-              <div className="rounded-lg bg-[#002b6b] p-2.5 text-white text-center">
-                <div className="text-[10px] uppercase font-semibold text-slate-200">Điểm cuối cùng</div>
+              <div className="rounded-lg bg-[#002b6b] p-2.5 text-center text-white">
+                <div className="text-[10px] font-semibold text-slate-200 uppercase">
+                  Điểm cuối cùng
+                </div>
                 <div className="text-base font-bold text-white">{finalScore} đ</div>
               </div>
             </div>
@@ -227,10 +225,11 @@ export function ScoringCriterionScoreExampleDialog({
                 {simulationResult.details.map((dt, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between rounded bg-white px-3 py-1.5 border border-[#e2e8f0] text-[11px]"
+                    className="flex items-center justify-between rounded border border-[#e2e8f0] bg-white px-3 py-1.5 text-[11px]"
                   >
                     <span>
-                      Trường <strong>{String(dt.fieldKey)}</strong>: nhận diện &quot;{String(dt.recognizedValue ?? 'Trống')}&quot;
+                      Trường <strong>{String(dt.fieldKey)}</strong>: nhận diện &quot;
+                      {String(dt.recognizedValue ?? 'Trống')}&quot;
                     </span>
                     <strong className="text-[#002b6b]">
                       {dt.score !== undefined ? `${dt.score} đ` : 'Chưa có điểm'}
@@ -243,7 +242,7 @@ export function ScoringCriterionScoreExampleDialog({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end border-t border-[#e2e8f0] px-6 py-3 bg-[#f8fafc]">
+        <div className="flex items-center justify-end border-t border-[#e2e8f0] bg-[#f8fafc] px-6 py-3">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             Đóng
           </Button>

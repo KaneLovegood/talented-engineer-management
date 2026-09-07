@@ -11,15 +11,15 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { type ClientSession, type Connection, type Model, Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-import {
-  type ApplicationDocument,
-  ApplicationEntity,
-} from '../achievements/schemas/application.schema';
+import type { AchievementAttributeField } from '../achievements/achievement.types';
 import {
   type AchievementTypeDocument,
   AchievementTypeEntity,
 } from '../achievements/schemas/achievement-type.schema';
-import type { AchievementAttributeField } from '../achievements/achievement.types';
+import {
+  type ApplicationDocument,
+  ApplicationEntity,
+} from '../achievements/schemas/application.schema';
 import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
@@ -1667,8 +1667,9 @@ export class ScoringService {
     dto: CriterionDto,
   ): Promise<EvaluationCriterionResponse> {
     const version = await this.requireEditableVersion(user, versionId);
-    if (!dto.inputDefinition || !dto.scoring)
+    if (!dto.inputDefinition || !dto.scoring) {
       throw new BadRequestException('Tiêu chí cần có form và cấu hình chấm điểm.');
+    }
     this.validator.validateCriterion(dto);
     const criterionId = uuidv7();
     const session = await this.connection.startSession();
@@ -1811,8 +1812,9 @@ export class ScoringService {
   ): Promise<EvaluationCriterionResponse> {
     const criterion = await this.requireOwnedCriterion(user, criterionId);
     await this.requireEditableVersion(user, criterion.scoringRuleSetVersionId);
-    if (!dto.inputDefinition || !dto.scoring)
+    if (!dto.inputDefinition || !dto.scoring) {
       throw new BadRequestException('Tiêu chí cần có form và cấu hình chấm điểm.');
+    }
     this.validator.validateCriterion(dto);
     const session = await this.connection.startSession();
     try {

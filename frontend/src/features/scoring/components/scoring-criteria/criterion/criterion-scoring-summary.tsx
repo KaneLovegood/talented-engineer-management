@@ -84,7 +84,7 @@ export function CriterionScoringSummary({
                   return (
                     <span
                       key={tIdx}
-                      className="inline-flex items-center gap-1 rounded bg-white px-2 py-0.5 border border-[#e2e8f0]"
+                      className="inline-flex items-center gap-1 rounded border border-[#e2e8f0] bg-white px-2 py-0.5"
                     >
                       <span>{condition}</span>
                       <strong className={t.score < 0 ? 'text-rose-600' : 'text-[#002b6b]'}>
@@ -98,17 +98,18 @@ export function CriterionScoringSummary({
 
             {group.method === 'LINEAR' && group.linear && (
               <p>
-                Từ mốc <strong>{group.linear.threshold}</strong> được <strong>{group.linear.baseScore}đ</strong>;
-                mỗi +<strong>{group.linear.unitSize}</strong> được <strong>+{group.linear.pointsPerUnit}đ</strong>
-                {group.linear.bonusThreshold !== undefined && group.linear.bonusScore !== undefined && (
-                  <span className="font-semibold text-[#0b6b3e]">
-                    {' '}(đạt &ge; {group.linear.bonusThreshold} cộng thêm +{group.linear.bonusScore}đ)
-                  </span>
-                )}
-                {group.linear.cap !== undefined && (
-                  <span> (tối đa {group.linear.cap}đ)</span>
-                )}
-                .
+                Từ mốc <strong>{group.linear.threshold}</strong> được{' '}
+                <strong>{group.linear.baseScore}đ</strong>; mỗi +
+                <strong>{group.linear.unitSize}</strong> được{' '}
+                <strong>+{group.linear.pointsPerUnit}đ</strong>
+                {group.linear.bonusThreshold !== undefined &&
+                  group.linear.bonusScore !== undefined && (
+                    <span className="font-semibold text-[#0b6b3e]">
+                      {' '}
+                      (đạt &ge; {group.linear.bonusThreshold} cộng thêm +{group.linear.bonusScore}đ)
+                    </span>
+                  )}
+                {group.linear.cap !== undefined && <span> (tối đa {group.linear.cap}đ)</span>}.
               </p>
             )}
 
