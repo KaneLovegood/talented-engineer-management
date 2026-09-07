@@ -315,6 +315,7 @@ export class ProgramsRepository {
       .find({
         scoringRuleSetId: { $in: ruleSets.map((ruleSet) => ruleSet._id) },
         status: 'PUBLISHED',
+        isActive: { $ne: false },
       })
       .sort({ publishedAt: -1, versionNumber: -1 })
       .lean()

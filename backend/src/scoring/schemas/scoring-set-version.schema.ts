@@ -30,6 +30,9 @@ export class ScoringRuleSetVersionEntity {
   @Prop({ default: null, index: true, type: Date })
   archivedAt!: Date | null;
 
+  @Prop({ default: true, index: true, type: Boolean })
+  isActive!: boolean;
+
   createdAt!: Date;
   updatedAt!: Date;
 }

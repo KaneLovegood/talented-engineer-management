@@ -40,6 +40,18 @@ export class RecordPaperApplicationDto {
 
 export class ConfirmPaperApplicationDto {
   @IsOptional()
+  @ValidateNested()
+  @Type(() => ApplicationFormDto)
+  applicationForm?: ApplicationFormDto;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => ApplicationCriterionSelectionDto)
+  selections?: ApplicationCriterionSelectionDto[];
+
+  @IsOptional()
   @IsUUID('7')
   paperFormAttachmentId?: string;
 

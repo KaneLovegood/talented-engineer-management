@@ -661,6 +661,7 @@ export class AchievementsService implements OnModuleInit {
         selections: [],
         applicationForm: null,
         paperReceivedAt: null,
+        requiresCriteriaResubmission: false,
         submissionMethod: 'ONLINE',
       };
     }
@@ -702,6 +703,13 @@ export class AchievementsService implements OnModuleInit {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        const currentCycle = await this.evaluationCycleModel.findById(cycle._id).session(session).exec();
+        if (!currentCycle || currentCycle.scoringRuleSetVersionId !== cycle.scoringRuleSetVersionId) {
+          throw new ConflictException({
+            code: 'CYCLE_CRITERIA_VERSION_CONFLICT',
+            message: 'Bộ tiêu chí của đợt đã thay đổi. Vui lòng tải lại hồ sơ.',
+          });
+        }
         if (!existing) {
           await this.applicationModel.create(
             [
@@ -804,6 +812,13 @@ export class AchievementsService implements OnModuleInit {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        const currentCycle = await this.evaluationCycleModel.findById(cycle._id).session(session).exec();
+        if (!currentCycle || currentCycle.scoringRuleSetVersionId !== cycle.scoringRuleSetVersionId) {
+          throw new ConflictException({
+            code: 'CYCLE_CRITERIA_VERSION_CONFLICT',
+            message: 'Bộ tiêu chí của đợt đã thay đổi. Vui lòng tải lại hồ sơ.',
+          });
+        }
         const currentLinks = await this.applicationAchievementModel
           .find({ applicationId: application._id })
           .session(session)
@@ -838,6 +853,7 @@ export class AchievementsService implements OnModuleInit {
               paperReceivedAt:
                 application.submissionMethod === 'PAPER' ? null : application.paperReceivedAt,
               scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
+              requiresCriteriaResubmission: false,
               status: application.status === 'NEEDS_SUPPLEMENT' ? 'RESUBMITTED' : 'SUBMITTED',
               result: 'PENDING',
               studentProfileSnapshot: application.applicationForm,
@@ -2248,6 +2264,7 @@ export class AchievementsService implements OnModuleInit {
         : null,
       status: application.status,
       result: application.result ?? null,
+      requiresCriteriaResubmission: application.requiresCriteriaResubmission === true,
       submittedAt: application.submittedAt ? new Date(application.submittedAt).toISOString() : null,
       submissionMethod: application.submissionMethod ?? 'ONLINE',
       updatedAt: application.updatedAt ? new Date(application.updatedAt).toISOString() : null,
@@ -2307,16 +2324,34 @@ export class AchievementsService implements OnModuleInit {
           conditionText = `Thời lượng tối thiểu: ≥ ${item.professionalTrainingConfig.minimumDurationHours ?? 30} giờ bồi dưỡng chuyên môn.`;
         }
 
+        const maxScoreNum =
+          item.maxScore !== undefined && item.maxScore !== null ? Number(item.maxScore) : 0;
+        const weightNum =
+          item.weight !== undefined && item.weight !== null ? Number(item.weight) : 1;
+        const fallbackScoreNum =
+          item.fallbackScore !== undefined && item.fallbackScore !== null
+            ? Number(item.fallbackScore)
+            : 0;
+
         return {
           achievementTypeId: item.achievementTypeId ?? null,
           code: item.code,
           name: item.name,
+          description: item.description || '',
           inputSchema: item.inputSchema ?? [],
           condition: conditionText,
           evidence: item.evidence || '',
-          isMandatory: item.isMandatory,
+          isMandatory: Boolean(item.isMandatory),
           requiresStudentSelection: true,
-          pointsDescription: String(item.maxScore),
+          pointsDescription: String(maxScoreNum),
+          maxScore: maxScoreNum,
+          weight: weightNum,
+          fallbackScore: fallbackScoreNum,
+          allowMultipleEvidence: Boolean(item.allowMultipleEvidence),
+          scoring: item.scoring ?? { groups: [] },
+          gpaConfig: item.gpaConfig ?? null,
+          creditConfig: item.creditConfig ?? null,
+          professionalTrainingConfig: item.professionalTrainingConfig ?? null,
         };
       }),
       applicationFormTemplate:
@@ -2700,6 +2735,7 @@ export class AchievementsService implements OnModuleInit {
         totalScore: Number(app.totalScore.toString()),
         rank: app.rank,
         result: app.result,
+        requiresCriteriaResubmission: app.requiresCriteriaResubmission === true,
         submittedAt: app.submittedAt?.toISOString() ?? null,
         updatedAt: app.updatedAt?.toISOString() ?? null,
       });
@@ -2768,6 +2804,7 @@ export class AchievementsService implements OnModuleInit {
         : [],
       rank: app.rank,
       result: app.result,
+      requiresCriteriaResubmission: app.requiresCriteriaResubmission === true,
       submittedAt: app.submittedAt?.toISOString() ?? null,
       updatedAt: app.updatedAt?.toISOString() ?? null,
       criteria: criteria.map((c) => ({

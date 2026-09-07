@@ -38,6 +38,7 @@ import {
   type ApplicationFormData,
   ApplicationFormFields,
 } from '@/features/achievements/components/application-form-fields';
+import { CriterionScoringRulesView } from '@/features/achievements/components/criterion-scoring-rules-view';
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import {
   achievementQueryKeys,
@@ -91,14 +92,16 @@ function applicationScreenReducer(
       const selectionsMap = Object.fromEntries(
         app.selections.map((item) => [item.criterionCode, item.achievementIds]),
       );
-      const isSubmitted = Boolean(app.status && app.status !== 'DRAFT');
+      const isSubmitted = Boolean(
+        app.status && app.status !== 'DRAFT' && !app.requiresCriteriaResubmission,
+      );
       return {
         ...state,
         applicationForm:
           (app.applicationForm as Partial<ApplicationFormData>) || state.applicationForm,
         initialized: true,
         selections: selectionsMap,
-        step: isSubmitted ? 3 : state.step,
+        step: isSubmitted ? 3 : app.requiresCriteriaResubmission ? 2 : state.step,
         submissionMethod: app.submissionMethod || 'ONLINE',
       };
     }
@@ -136,195 +139,6 @@ function applicationScreenReducer(
 }
 
 const STEP_LABELS = ['Đơn xin xét tuyển', 'Chọn thành tích', 'Kiểm tra và nộp'];
-
-interface CriterionConstraintInfo {
-  description: string;
-  items: Array<{ label: string; value: string }>;
-  evidence: string;
-}
-
-function getCriterionConstraints(criterion: {
-  code: string;
-  name: string;
-  condition: string;
-  evidence: string;
-  isMandatory: boolean;
-  requiresStudentSelection: boolean;
-}): CriterionConstraintInfo {
-  const norm = (criterion.code || '').toUpperCase();
-  const cond = criterion.condition || '';
-
-  if (norm.includes('GPA')) {
-    return {
-      description:
-        'Yêu cầu điểm trung bình tích lũy học tập (GPA) đạt chuẩn tối thiểu của chương trình KSTN.',
-      items: [
-        {
-          label: 'GPA tối thiểu yêu cầu',
-          value: cond.includes('≥') ? cond : 'GPA ≥ 3.20 (Thang điểm 4.0)',
-        },
-        {
-          label: 'Học lực tương ứng',
-          value: 'Xếp loại Giỏi (GPA ≥ 3.20) hoặc Xuất sắc (GPA ≥ 3.60)',
-        },
-        {
-          label: 'Phạm vi tính điểm',
-          value: 'Điểm trung bình tích lũy toàn khóa tính đến thời điểm xét tuyển',
-        },
-      ],
-      evidence: 'Bảng điểm tích lũy học tập chính thức có xác nhận từ Phòng Đào tạo / Nhà trường.',
-    };
-  }
-
-  if (norm.includes('LANGUAGE')) {
-    return {
-      description:
-        'Yêu cầu chứng chỉ năng lực ngoại ngữ quốc tế hoặc chuẩn quốc gia theo khung tham chiếu CEFR.',
-      items: [
-        { label: 'Trình độ tối thiểu', value: 'Tối thiểu từ B1 hoặc B2 (tùy theo năm tuyển sinh)' },
-        {
-          label: 'Các chứng chỉ được công nhận',
-          value:
-            'IELTS (≥ 5.5 - 6.5) · TOEIC (L&R ≥ 600 - 785) · VSTEP (B1 / B2 / C1) · TOEFL iBT · Cambridge (PET / FCE) · HSK · JLPT · TOPIK',
-        },
-        {
-          label: 'Thời hạn hiệu lực',
-          value: 'Còn trong thời hạn 02 năm tính đến ngày nộp hồ sơ xét tuyển',
-        },
-      ],
-      evidence:
-        'Bản scan/ảnh chụp chứng chỉ ngoại ngữ gốc còn thời hạn, có mã tra cứu kết quả trực tuyến.',
-    };
-  }
-
-  if (norm.includes('PUBLICATION')) {
-    return {
-      description: 'Yêu cầu về công bố bài báo hoặc công trình nghiên cứu khoa học chuyên ngành.',
-      items: [
-        {
-          label: 'Cấp độ công bố',
-          value:
-            'Tạp chí quốc tế (ISI/Scopus), Tạp chí trong nước có chỉ số ISSN, Kỷ yếu hội nghị khoa học',
-        },
-        {
-          label: 'Trạng thái bài báo',
-          value:
-            'Đã xuất bản chính thức (Published) hoặc có Thư chấp nhận đăng chính thức (Accepted)',
-        },
-        {
-          label: 'Vai trò tác giả',
-          value: 'Tác giả chính (First author), tác giả liên hệ hoặc đồng tác giả',
-        },
-      ],
-      evidence:
-        'Trang bìa, mục lục tạp chí/kỷ yếu hội thảo và bản toàn văn bài báo kèm giấy xác nhận đăng.',
-    };
-  }
-
-  if (norm.includes('COMPETITION') || norm.includes('AWARD')) {
-    return {
-      description:
-        'Quy định về các giải thưởng học thuật, cuộc thi nghiên cứu và lập trình công nghệ.',
-      items: [
-        {
-          label: 'Hạng giải công nhận',
-          value: 'Giải Nhất, Giải Nhì, Giải Ba, Khuyến khích hoặc Huy chương Vàng, Bạc, Đồng',
-        },
-        {
-          label: 'Cấp tổ chức',
-          value: 'Cấp Khoa, Cấp Trường, Cấp Thành phố/Tỉnh, Cấp Quốc gia hoặc Quốc tế',
-        },
-        {
-          label: 'Lĩnh vực cuộc thi',
-          value: 'Olympic Tin học/Toán, ACM/ICPC, NCKH sinh viên, Cuộc thi học thuật chuyên ngành',
-        },
-      ],
-      evidence:
-        'Giấy khen, Bằng khen, Giấy chứng nhận đạt giải của Ban tổ chức hoặc Quyết định khen thưởng.',
-    };
-  }
-
-  if (norm.includes('CREDIT')) {
-    return {
-      description: 'Quy định về tiến độ tích lũy số tín chỉ và điều kiện không nợ môn học.',
-      items: [
-        {
-          label: 'Số tín chỉ đạt tối thiểu',
-          value: cond.includes('tín chỉ') ? cond : 'Tích lũy từ 30 tín chỉ trở lên',
-        },
-        {
-          label: 'Tín chỉ không đạt (nợ môn)',
-          value: '0 tín chỉ (Không nợ môn / không có môn học chưa hoàn thành)',
-        },
-      ],
-      evidence:
-        'Bảng điểm tích lũy thể hiện đầy đủ số tín chỉ đã học và trạng thái đạt/chưa đạt của từng học phần.',
-    };
-  }
-
-  if (norm.includes('CONDUCT')) {
-    return {
-      description:
-        'Quy định về kết quả rèn luyện và ý thức kỷ luật của sinh viên trong suốt quá trình học.',
-      items: [
-        {
-          label: 'Điểm rèn luyện tối thiểu',
-          value: 'Điểm ĐRL ≥ 80 điểm (Xếp loại Tốt hoặc Xuất sắc)',
-        },
-        {
-          label: 'Kỷ luật',
-          value: 'Không vi phạm quy chế học vụ và không bị kỷ luật từ mức Khiển trách trở lên',
-        },
-      ],
-      evidence: 'Bảng điểm rèn luyện hoặc Giấy xác nhận điểm rèn luyện do Khoa / Phòng CTSV cấp.',
-    };
-  }
-
-  if (norm.includes('TRAINING')) {
-    return {
-      description:
-        'Yêu cầu về việc tham gia các khóa học, chứng chỉ bồi dưỡng chuyên môn kỹ thuật.',
-      items: [
-        { label: 'Thời lượng đào tạo tối thiểu', value: 'Tối thiểu từ 30 đến 40 giờ học' },
-        {
-          label: 'Đơn vị tổ chức',
-          value: 'Doanh nghiệp công nghệ, Viện nghiên cứu hoặc Trung tâm đào tạo uy tín',
-        },
-      ],
-      evidence:
-        'Chứng nhận hoàn thành khóa học (Certificate of Completion) có xác nhận của đơn vị đào tạo.',
-    };
-  }
-
-  if (norm.includes('ACTIVITY')) {
-    return {
-      description:
-        'Quy định về tham gia các hoạt động tình nguyện, phong trào thanh niên và công tác xã hội.',
-      items: [
-        {
-          label: 'Cấp tổ chức',
-          value: 'Cấp Khoa, Cấp Trường hoặc các tổ chức xã hội được công nhận',
-        },
-        {
-          label: 'Loại hình hoạt động',
-          value:
-            'Chiến dịch tình nguyện, Tiếp sức mùa thi, Hiến máu nhân đạo, Phong trào Đoàn - Hội',
-        },
-      ],
-      evidence:
-        'Giấy chứng nhận tham gia tình nguyện, Giấy khen phong trào hoặc Sổ theo dõi hoạt động Đoàn - Hội.',
-    };
-  }
-
-  return {
-    description: cond || 'Yêu cầu sinh viên đáp ứng đầy đủ các tiêu chuẩn quy định của tiêu chí.',
-    items: [
-      { label: 'Điều kiện yêu cầu', value: cond || 'Theo quy định của chương trình KSTN' },
-      { label: 'Tính chất tiêu chí', value: criterion.isMandatory ? 'Bắt buộc' : 'Tùy chọn' },
-    ],
-    evidence: criterion.evidence || 'Nộp các văn bản, giấy chứng nhận hoặc bảng điểm hợp lệ.',
-  };
-}
 
 export function StudentApplicationStepper({
   cycleId,
@@ -543,8 +357,16 @@ export function StudentApplicationStepper({
   const isDraft = application?.status === 'DRAFT';
   const isUnderReview = application?.status === 'UNDER_REVIEW';
   const isResubmitted = application?.status === 'RESUBMITTED';
-  const submitted = Boolean(application && !isDraft && !isSupplementMode && !isRejected);
-  const readOnly = expired || submitted || isRejected;
+  const requiresCriteriaResubmission = Boolean(application?.requiresCriteriaResubmission);
+  const submitted = Boolean(
+    application &&
+      !isDraft &&
+      !isSupplementMode &&
+      !isRejected &&
+      !requiresCriteriaResubmission,
+  );
+  const readOnly =
+    expired || (submitted && !requiresCriteriaResubmission) || isRejected;
 
   const mandatoryStudentCriteria = useMemo(() => {
     if (!cycle) {
@@ -775,55 +597,61 @@ export function StudentApplicationStepper({
                   className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                     expired
                       ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                      : isSupplementMode
+                      : requiresCriteriaResubmission
                         ? 'border border-orange-300 bg-orange-50 text-orange-700'
-                        : isRejected
-                          ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                          : isResubmitted
-                            ? 'border border-blue-200 bg-blue-50 text-blue-700'
-                            : isUnderReview
-                              ? 'border border-indigo-200 bg-indigo-50 text-indigo-700'
-                              : submitted
-                                ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                                : isDraft
-                                  ? 'border border-amber-200 bg-amber-50 text-amber-700'
-                                  : 'border border-blue-200 bg-blue-50 text-blue-700'
+                        : isSupplementMode
+                          ? 'border border-orange-300 bg-orange-50 text-orange-700'
+                          : isRejected
+                            ? 'border border-rose-200 bg-rose-50 text-rose-700'
+                            : isResubmitted
+                              ? 'border border-blue-200 bg-blue-50 text-blue-700'
+                              : isUnderReview
+                                ? 'border border-indigo-200 bg-indigo-50 text-indigo-700'
+                                : submitted
+                                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                                  : isDraft
+                                    ? 'border border-amber-200 bg-amber-50 text-amber-700'
+                                    : 'border border-blue-200 bg-blue-50 text-blue-700'
                   }`}
                 >
                   <span
                     className={`size-1.5 rounded-full ${
                       expired
                         ? 'bg-rose-500'
-                        : isSupplementMode
+                        : requiresCriteriaResubmission
                           ? 'animate-pulse bg-orange-500'
-                          : isRejected
-                            ? 'bg-rose-500'
-                            : isResubmitted
-                              ? 'bg-blue-500'
-                              : isUnderReview
-                                ? 'animate-pulse bg-indigo-500'
-                                : submitted
-                                  ? 'bg-emerald-500'
-                                  : isDraft
-                                    ? 'bg-amber-500'
-                                    : 'bg-blue-500'
+                          : isSupplementMode
+                            ? 'animate-pulse bg-orange-500'
+                            : isRejected
+                              ? 'bg-rose-500'
+                              : isResubmitted
+                                ? 'bg-blue-500'
+                                : isUnderReview
+                                  ? 'animate-pulse bg-indigo-500'
+                                  : submitted
+                                    ? 'bg-emerald-500'
+                                    : isDraft
+                                      ? 'bg-amber-500'
+                                      : 'bg-blue-500'
                     }`}
                   />
                   {expired
                     ? 'Đã hết hạn'
-                    : isSupplementMode
-                      ? 'Cần bổ sung hồ sơ'
-                      : isRejected
-                        ? 'Hồ sơ không đạt'
-                        : isResubmitted
-                          ? 'Đã nộp lại bổ sung'
-                          : isUnderReview
-                            ? 'Đang xét duyệt'
-                            : submitted
-                              ? 'Đã nộp hồ sơ'
-                              : isDraft
-                                ? 'Đang soạn nháp'
-                                : 'Đang nhận hồ sơ'}
+                    : requiresCriteriaResubmission
+                      ? 'Cần nộp lại tiêu chí'
+                      : isSupplementMode
+                        ? 'Cần bổ sung hồ sơ'
+                        : isRejected
+                          ? 'Hồ sơ không đạt'
+                          : isResubmitted
+                            ? 'Đã nộp lại bổ sung'
+                            : isUnderReview
+                              ? 'Đang xét duyệt'
+                              : submitted
+                                ? 'Đã nộp hồ sơ'
+                                : isDraft
+                                  ? 'Đang soạn nháp'
+                                  : 'Đang nhận hồ sơ'}
                 </span>
               </div>
 
@@ -904,12 +732,18 @@ export function StudentApplicationStepper({
                     <Button
                       onClick={() => setActiveTab('APPLY_STEPPER')}
                       className={`cursor-pointer font-semibold text-white shadow-xs ${
-                        isSupplementMode
+                        requiresCriteriaResubmission
                           ? 'bg-orange-600 hover:bg-orange-700'
-                          : 'bg-[#002b6b] hover:bg-[#1a428a]'
+                          : isSupplementMode
+                            ? 'bg-orange-600 hover:bg-orange-700'
+                            : 'bg-[#002b6b] hover:bg-[#1a428a]'
                       }`}
                     >
-                      {isSupplementMode ? (
+                      {requiresCriteriaResubmission ? (
+                        <>
+                          <FileText className="mr-2 size-4" /> Cập nhật tiêu chí & Nộp lại
+                        </>
+                      ) : isSupplementMode ? (
                         <>
                           <FileText className="mr-2 size-4" /> Bổ sung hồ sơ
                         </>
@@ -945,6 +779,27 @@ export function StudentApplicationStepper({
 
         {/* Page Body */}
         <div className="p-6 sm:p-7">
+          {requiresCriteriaResubmission && !expired && (
+            <div
+              role="alert"
+              className="mb-6 rounded-xl border border-orange-300 bg-orange-50 p-4 text-orange-950 shadow-xs"
+            >
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="mt-0.5 size-5 shrink-0 text-orange-600" />
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-orange-900">
+                    Bộ tiêu chí xét tuyển của đợt này đã được cập nhật
+                  </h4>
+                  <p className="text-xs leading-relaxed text-orange-800">
+                    Ban chủ nhiệm đã thay đổi phiên bản tiêu chí đánh giá cho đợt xét tuyển này.
+                    Vui lòng kiểm tra lại đơn đăng ký và lựa chọn lại các thành tích / minh chứng phù hợp
+                    theo bộ tiêu chí mới để nộp lại hồ sơ xét tuyển.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'CRITERIA_INFO' ? (
             <div className="space-y-6">
               {/* Overview Card */}
@@ -1024,55 +879,11 @@ export function StudentApplicationStepper({
                         </div>
 
                         {/* Expandable Details Panel */}
-                        {isExpanded &&
-                          (() => {
-                            const constraints = getCriterionConstraints(criterion);
-                            return (
-                              <div className="animate-in fade-in mt-3.5 space-y-3.5 border-t border-slate-100 pt-3.5 text-xs duration-200">
-                                <p className="rounded-lg border border-slate-100 bg-slate-50/70 p-2.5 leading-relaxed text-slate-600 italic">
-                                  💡 {constraints.description}
-                                </p>
-
-                                {/* Constraints Grid */}
-                                <div className="space-y-2 rounded-xl border border-blue-100 bg-blue-50/50 p-3.5">
-                                  <h5 className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[#002b6b] uppercase">
-                                    <ListChecks className="size-3.5" /> Điều kiện & Yêu cầu cụ thể
-                                  </h5>
-                                  <div className="grid gap-2 pt-1 sm:grid-cols-2">
-                                    {constraints.items.map((item) => (
-                                      <div
-                                        key={item.label}
-                                        className="shadow-3xs rounded-lg border border-blue-100/80 bg-white p-2.5"
-                                      >
-                                        <span className="block text-[11px] font-semibold text-slate-500">
-                                          {item.label}
-                                        </span>
-                                        <span className="mt-0.5 block leading-snug font-bold text-slate-900">
-                                          {item.value}
-                                        </span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-
-                                {/* Evidence Requirement */}
-                                <div className="shadow-3xs space-y-1.5 rounded-xl border border-slate-200 bg-white p-3.5">
-                                  <h5 className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-slate-800 uppercase">
-                                    <FileText className="size-3.5 text-[#002b6b]" /> Hồ sơ minh
-                                    chứng cần nộp
-                                  </h5>
-                                  <p className="pl-5 leading-relaxed text-slate-700">
-                                    {constraints.evidence}
-                                  </p>
-                                  <p className="pt-0.5 pl-5 text-[11px] text-slate-500">
-                                    {criterion.requiresStudentSelection
-                                      ? '✓ Sinh viên tự tải tệp minh chứng lên Kho thành tích để đối chiếu khi nộp hồ sơ.'
-                                      : '✓ Dữ liệu do IUH tự động liên kết và đối soát, sinh viên không cần tải tệp thủ công.'}
-                                  </p>
-                                </div>
-                              </div>
-                            );
-                          })()}
+                        {isExpanded && (
+                          <div className="border-t border-slate-100 pt-3">
+                            <CriterionScoringRulesView criterion={criterion} />
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -1412,7 +1223,11 @@ export function StudentApplicationStepper({
                         ) : (
                           <Send className="mr-1.5 size-4" />
                         )}
-                        {isSupplementMode ? 'Nộp lại hồ sơ bổ sung' : 'Nộp hồ sơ xét tuyển'}
+                        {requiresCriteriaResubmission
+                          ? 'Nộp lại hồ sơ theo tiêu chí mới'
+                          : isSupplementMode
+                            ? 'Nộp lại hồ sơ bổ sung'
+                            : 'Nộp hồ sơ xét tuyển'}
                       </Button>
                     ) : null}
                   </div>

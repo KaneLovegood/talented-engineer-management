@@ -22,6 +22,7 @@ const selectedVersion: RuleSetVersion = {
   ruleSetId: 'rule-set-1',
   versionNumber: 2,
   status: 'DRAFT',
+  isActive: true,
   createdAt: '2026-08-26T00:00:00.000Z',
   updatedAt: '2026-08-26T00:00:00.000Z',
   publishedAt: null,

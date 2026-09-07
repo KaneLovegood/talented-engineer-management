@@ -28,6 +28,14 @@ export class EvaluationCycleEntity {
   @Prop({ index: true, required: true, type: String })
   scoringRuleSetVersionId!: string;
 
+  @Prop({ default: [], type: [Object] })
+  scoringRuleSetVersionHistory!: Array<{
+    versionId: string;
+    replacedAt: Date;
+    replacedByUserId: string;
+    reason: string;
+  }>;
+
   @Prop({ min: 1, required: true })
   eligibleUniversityYear!: number;
 

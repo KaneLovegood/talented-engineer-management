@@ -6,7 +6,7 @@ import type { AchievementAttributeField } from '../../achievements/achievement.t
 import type { CriterionScoringConfig } from '../scoring.types';
 import { PublicationScope } from './scoring-set.schema';
 
-@Schema({ collection: 'criterion_templates', timestamps: true, versionKey: false })
+@Schema({ collection: 'scoring_criterion_templates', timestamps: true, versionKey: false })
 export class CriterionTemplateEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
@@ -49,6 +49,9 @@ export class CriterionTemplateEntity {
 
   @Prop({ default: false, required: true, type: Boolean })
   isMandatory!: boolean;
+
+  @Prop({ default: false, type: Boolean })
+  allowMultipleEvidence?: boolean;
 
   @Prop({ default: [], type: [Object] })
   inputSchema!: AchievementAttributeField[];

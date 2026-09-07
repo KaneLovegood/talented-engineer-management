@@ -30,6 +30,10 @@ export class CriterionInputDefinitionDto {
   @ValidateNested({ each: true })
   @Type(() => AchievementAttributeFieldDto)
   fields!: AchievementAttributeFieldDto[];
+
+  @IsOptional()
+  @IsBoolean()
+  allowMultipleEvidence?: boolean;
 }
 
 export class CriterionScoringDto {
@@ -48,6 +52,7 @@ export class CriterionDto {
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) weight?: number;
   @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) fallbackScore!: number;
   @IsOptional() @IsBoolean() isMandatory?: boolean;
+  @IsOptional() @IsBoolean() allowMultipleEvidence?: boolean;
   @IsOptional() @IsString() @Matches(/^[A-Za-z][A-Za-z0-9_]*$/) @MaxLength(80) templateCode?:
     string | null;
   @IsOptional()

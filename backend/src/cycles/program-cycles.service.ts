@@ -133,7 +133,9 @@ export class ProgramCyclesService {
     ];
     const publishedVersions = await this.ruleSetVersionModel
       .find(
-        isSystemAdmin ? { status: 'PUBLISHED' } : { _id: { $in: versionIds }, status: 'PUBLISHED' },
+        isSystemAdmin
+          ? { status: 'PUBLISHED', isActive: { $ne: false } }
+          : { _id: { $in: versionIds }, status: 'PUBLISHED', isActive: { $ne: false } },
       )
       .lean()
       .exec();
@@ -282,8 +284,23 @@ export class ProgramCyclesService {
 
   async updateCycle(user: AuthUser, cycleId: string, dto: UpdateCycleDto) {
     const cycle = await this.requireManagedCycle(user, cycleId);
+    const isReplacingCriteria =
+      Boolean(dto.scoringRuleSetVersionId) &&
+      dto.scoringRuleSetVersionId !== cycle.scoringRuleSetVersionId;
     if (cycle.status === 'OPEN') {
-      const allowedKeys = new Set(['applicationEndAt', 'description', 'quota']);
+      const allowedKeys = new Set([
+        'applicationEndAt',
+        'description',
+        'quota',
+        ...(isReplacingCriteria
+          ? [
+              'scoringRuleSetVersionId',
+              'currentScoringRuleSetVersionId',
+              'replacementReason',
+              'confirmApplicationReset',
+            ]
+          : []),
+      ]);
       if (Object.keys(dto).some((key) => !allowedKeys.has(key))) {
         throw new ConflictException(
           'Đợt đang mở chỉ được gia hạn nhận hồ sơ hoặc sửa chỉ tiêu, mô tả.',
@@ -298,8 +315,17 @@ export class ProgramCyclesService {
     if (dto.programId && dto.programId !== cycle.programId) {
       throw new BadRequestException('Không thể đổi chương trình của đợt xét tuyển.');
     }
-    if (dto.scoringRuleSetVersionId) {
-      await this.assertLinkedPublishedCriteria(cycle.programId, dto.scoringRuleSetVersionId, user);
+    if (isReplacingCriteria) {
+      if (dto.currentScoringRuleSetVersionId !== cycle.scoringRuleSetVersionId) {
+        throw new ConflictException({
+          code: 'CYCLE_CRITERIA_VERSION_CONFLICT',
+          message: 'Bộ tiêu chí của đợt đã thay đổi. Vui lòng tải lại dữ liệu.',
+        });
+      }
+      if (!dto.replacementReason?.trim()) {
+        throw new BadRequestException('Phải nhập lý do thay bộ tiêu chí.');
+      }
+      await this.assertLinkedPublishedCriteria(cycle.programId, dto.scoringRuleSetVersionId!, user);
     }
     this.assertSchedule({ ...cycle.toObject(), ...dto });
 
@@ -309,18 +335,122 @@ export class ProgramCyclesService {
     let updated: EvaluationCycleDocument | null = null;
     try {
       await session.withTransaction(async () => {
+        const currentCycle = await this.cycleModel.findById(cycleId).session(session).exec();
+        if (!currentCycle) {
+          throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+        }
+        if (
+          isReplacingCriteria &&
+          (currentCycle.scoringRuleSetVersionId !== dto.currentScoringRuleSetVersionId ||
+            !['DRAFT', 'SCHEDULED', 'OPEN'].includes(currentCycle.status))
+        ) {
+          throw new ConflictException({
+            code: 'CYCLE_CRITERIA_VERSION_CONFLICT',
+            message: 'Trạng thái hoặc bộ tiêu chí của đợt đã thay đổi. Vui lòng tải lại dữ liệu.',
+          });
+        }
+        if (isReplacingCriteria) {
+          const targetVersion = await this.ruleSetVersionModel
+            .findOne({
+              _id: dto.scoringRuleSetVersionId,
+              status: 'PUBLISHED',
+              isActive: { $ne: false },
+            })
+            .session(session)
+            .exec();
+          const remainsLinked = await this.programVersionModel
+            .exists({
+              programId: currentCycle.programId,
+              scoringRuleSetVersionIds: dto.scoringRuleSetVersionId,
+            })
+            .session(session)
+            .exec();
+          if (!targetVersion || !remainsLinked) {
+            throw new ConflictException({
+              code: 'CYCLE_CRITERIA_VERSION_CONFLICT',
+              message: 'Phiên bản thay thế không còn khả dụng. Vui lòng chọn lại.',
+            });
+          }
+        }
+
+        const applications = isReplacingCriteria
+          ? await this.applicationModel
+              .find({ evaluationCycleId: cycleId })
+              .session(session)
+              .lean()
+              .exec()
+          : [];
+        if (applications.length && dto.confirmApplicationReset !== true) {
+          throw new ConflictException({
+            code: 'CYCLE_CRITERIA_REPLACEMENT_REQUIRES_APPLICATION_RESET',
+            message: 'Đợt đã có hồ sơ. Phải xác nhận yêu cầu các hồ sơ nộp lại.',
+            applicationCount: applications.length,
+          });
+        }
+        const applicationIds = applications.map((application) => application._id);
+        const applicationAchievements = applicationIds.length
+          ? await this.applicationAchievementModel
+              .find({ applicationId: { $in: applicationIds } })
+              .session(session)
+              .lean()
+              .exec()
+          : [];
+
+        const cycleUpdate: Record<string, unknown> = { $set: update };
+        if (isReplacingCriteria) {
+          cycleUpdate.$push = {
+            scoringRuleSetVersionHistory: {
+              versionId: currentCycle.scoringRuleSetVersionId,
+              replacedAt: new Date(),
+              replacedByUserId: user.id,
+              reason: dto.replacementReason!.trim(),
+            },
+          };
+        }
         updated = await this.cycleModel.findByIdAndUpdate(
           cycleId,
-          { $set: update },
+          cycleUpdate,
           { returnDocument: 'after', session },
         );
+        if (applicationIds.length) {
+          const reset = {
+            rank: null,
+            result: 'PENDING',
+            scoreBreakdown: [],
+            scoringRuleSetVersionId: dto.scoringRuleSetVersionId,
+            submittedAt: null,
+            totalScore: 0,
+            publishedAt: null,
+            requiresCriteriaResubmission: true,
+          };
+          await this.applicationModel.updateMany(
+            { _id: { $in: applicationIds }, status: 'DRAFT' },
+            { $set: reset },
+            { session },
+          );
+          await this.applicationModel.updateMany(
+            { _id: { $in: applicationIds }, status: { $ne: 'DRAFT' } },
+            { $set: { ...reset, status: 'NEEDS_SUPPLEMENT' } },
+            { session },
+          );
+          await this.applicationAchievementModel.deleteMany(
+            { applicationId: { $in: applicationIds } },
+            { session },
+          );
+        }
         await this.createAudit(
           user,
-          'UPDATE',
+          isReplacingCriteria ? 'REPLACE_SCORING_VERSION' : 'UPDATE',
           cycleId,
-          this.mapCycle(cycle),
+          isReplacingCriteria
+            ? {
+                cycle: this.mapCycle(currentCycle),
+                applications,
+                applicationAchievements,
+              }
+            : this.mapCycle(cycle),
           this.mapCycle(updated!),
-          null,
+          isReplacingCriteria ? dto.replacementReason!.trim() : null,
           session,
         );
       });
@@ -476,6 +606,7 @@ export class ProgramCyclesService {
     return applications.map((application) => ({
       id: application._id,
       paperReceivedAt: application.paperReceivedAt?.toISOString() ?? null,
+      requiresCriteriaResubmission: application.requiresCriteriaResubmission === true,
       status: application.status,
       studentId: application.studentId,
       submissionMethod: application.submissionMethod,
@@ -567,16 +698,45 @@ export class ProgramCyclesService {
     if (dto.paperFormAttachmentId) {
       await this.requireAttachment(dto.paperFormAttachmentId);
     }
+    const isResubmission = application.requiresCriteriaResubmission === true;
+    if (isResubmission && (!dto.applicationForm || !dto.selections)) {
+      throw new BadRequestException(
+        'Hồ sơ giấy cần cập nhật biểu mẫu và tiêu chí trước khi nộp lại.',
+      );
+    }
 
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        if (isResubmission) {
+          await this.assertPaperSelections(application.studentId, cycle, dto.selections!, session);
+          await this.applicationAchievementModel.deleteMany(
+            { applicationId },
+            { session },
+          );
+          await this.createPaperSelectionSnapshots(
+            applicationId,
+            application.studentId,
+            dto.selections!,
+            session,
+          );
+        }
         await this.applicationModel.updateOne(
           { _id: applicationId },
           {
             $set: {
               paperFormFileId: dto.paperFormAttachmentId ?? application.paperFormFileId,
               paperReceivedAt: new Date(),
+              ...(isResubmission
+                ? {
+                    applicationForm: { ...dto.applicationForm! },
+                    requiresCriteriaResubmission: false,
+                    scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
+                    status: 'SUBMITTED',
+                    studentProfileSnapshot: { ...dto.applicationForm! },
+                    submittedAt: new Date(),
+                  }
+                : {}),
             },
           },
           { session },
@@ -585,8 +745,8 @@ export class ProgramCyclesService {
           user,
           'CONFIRM_PAPER_APPLICATION',
           applicationId,
-          null,
-          null,
+          isResubmission ? application.toObject() : null,
+          isResubmission ? { status: 'SUBMITTED' } : null,
           dto.note ?? null,
           session,
         );
@@ -685,7 +845,7 @@ export class ProgramCyclesService {
     user?: AuthUser,
   ) {
     const version = await this.ruleSetVersionModel.findById(versionId).lean().exec();
-    if (!version || version.status !== 'PUBLISHED') {
+    if (!version || version.status !== 'PUBLISHED' || version.isActive === false) {
       throw new BadRequestException('Phiên bản bộ tiêu chí phải ở trạng thái đã công bố.');
     }
     const linked = await this.programVersionModel
@@ -726,6 +886,9 @@ export class ProgramCyclesService {
 
   private cycleUpdate(dto: UpdateCycleDto): Record<string, unknown> {
     const update: Record<string, unknown> = { ...dto };
+    delete update.currentScoringRuleSetVersionId;
+    delete update.replacementReason;
+    delete update.confirmApplicationReset;
     for (const key of ['applicationStartAt', 'applicationEndAt', 'reviewStartAt', 'reviewEndAt']) {
       if (typeof update[key] === 'string') {
         update[key] = new Date(update[key] as string);
@@ -1050,6 +1213,7 @@ export class ProgramCyclesService {
       reviewStartAt: new Date(cycle.reviewStartAt).toISOString(),
       roundNumber: cycle.roundNumber,
       scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
+      scoringRuleSetVersionHistory: cycle.scoringRuleSetVersionHistory ?? [],
       status: cycle.status,
       type: cycle.type,
     };

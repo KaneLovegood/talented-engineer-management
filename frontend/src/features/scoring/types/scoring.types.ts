@@ -53,6 +53,34 @@ export interface CriterionScoringConfig {
   groups: ScoringGroup[];
 }
 
+export interface GpaIncrementConfigResponse {
+  scale: 4 | 10;
+  minimumGpa: number;
+  maximumGpa: number;
+  gpaIncrement: number;
+  baseScore: number;
+  pointsPerIncrement: number;
+}
+
+export interface CreditRegulationConfigResponse {
+  minimumPassedCredits: number;
+  baseBonusScore: number;
+  bonusCreditThreshold?: number;
+  additionalBonusScore?: number;
+  allowFailedCredits: boolean;
+  allowedFailedCredits?: number;
+  penaltyPerFailedCredit?: number;
+}
+
+export interface ProfessionalTrainingConfigResponse {
+  allowOnline: boolean;
+  allowOffline: boolean;
+  minimumDurationHours: number;
+  baseBonusScore: number;
+  additionalBonusDurationHours?: number;
+  additionalBonusScore?: number;
+}
+
 export interface CriterionScoreBreakdownRow {
   criterionId: string;
   criterionCode: string;
@@ -87,6 +115,7 @@ export interface CriterionTemplateResponse {
   weight: number;
   fallbackScore: number;
   isMandatory: boolean;
+  allowMultipleEvidence?: boolean;
   inputSchema: AchievementAttributeField[];
   scoring: CriterionScoringConfig;
   createdAt: string;
@@ -103,6 +132,7 @@ export interface CreateCriterionTemplateInput {
   weight?: number;
   fallbackScore: number;
   isMandatory?: boolean;
+  allowMultipleEvidence?: boolean;
   inputSchema: AchievementAttributeField[];
   scoring: CriterionScoringConfig;
 }
@@ -116,6 +146,7 @@ export interface UpdateCriterionTemplateInput {
   weight?: number;
   fallbackScore?: number;
   isMandatory?: boolean;
+  allowMultipleEvidence?: boolean;
   inputSchema?: AchievementAttributeField[];
   scoring?: CriterionScoringConfig;
 }
@@ -146,6 +177,7 @@ export interface UpdateRuleSetInput {
 
 export interface CriterionInputDefinition {
   fields: AchievementAttributeField[];
+  allowMultipleEvidence?: boolean;
 }
 
 export interface CriterionInput {
@@ -156,6 +188,7 @@ export interface CriterionInput {
   weight?: number;
   fallbackScore: number;
   isMandatory?: boolean;
+  allowMultipleEvidence?: boolean;
   templateCode?: string | null;
   inputDefinition: CriterionInputDefinition;
   scoring: CriterionScoringConfig;
@@ -171,12 +204,21 @@ export interface EvaluationCriterion {
   weight: number;
   fallbackScore: number;
   isMandatory: boolean;
+  allowMultipleEvidence?: boolean;
   achievementTypeId?: string | null;
   inputSchema: AchievementAttributeField[];
   scoring: CriterionScoringConfig;
   templateCode?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface RuleSetVersionUsage {
+  programVersionCount: number;
+  evaluationCycleCount: number;
+  applicationCount: number;
+  externalRuleSourceReferenceCount: number;
+  isInUse: boolean;
 }
 
 export interface RuleSetVersion {
@@ -188,6 +230,49 @@ export interface RuleSetVersion {
   updatedAt: string;
   publishedAt: string | null;
   archivedAt: string | null;
+  isActive: boolean;
+  /** Present when the API reports whether the version is bound to a program or a cycle. */
+  usage?: RuleSetVersionUsage;
+}
+
+/**
+ * A published version stays editable in place until it is attached to a training
+ * program or an evaluation cycle; after that a new version is required.
+ */
+export function isVersionEditableInPlace(version: RuleSetVersion | null): boolean {
+  if (!version) {
+    return false;
+  }
+  if (version.status === 'DRAFT') {
+    return true;
+  }
+  return version.status === 'PUBLISHED' && version.usage?.isInUse === false;
+}
+
+export interface BlockingCycleInfo {
+  cycleId: string;
+  name: string;
+  status: string;
+  canReplace: boolean;
+}
+
+export interface VersionDeactivateBlockedResponse {
+  statusCode: number;
+  code: 'SCORING_RULE_SET_VERSION_DEACTIVATE_BLOCKED';
+  message: string;
+  blockers: {
+    blockingCycleCount: number;
+    cycles: BlockingCycleInfo[];
+  };
+}
+
+export interface RuleSetDeactivateBlockedResponse {
+  statusCode: number;
+  code: 'SCORING_RULE_SET_DEACTIVATE_BLOCKED';
+  message: string;
+  blockers: {
+    activeCycleCount: number;
+  };
 }
 
 export type RuleSetLifecycle = 'ACTIVE' | 'ARCHIVED';
@@ -200,7 +285,6 @@ export interface RuleSetListParams {
 }
 
 export interface ScoringRuleSetBlockers {
-  publishedVersionCount: number;
   programVersionCount: number;
   programCycleCount?: number;
   evaluationCycleCount?: number;

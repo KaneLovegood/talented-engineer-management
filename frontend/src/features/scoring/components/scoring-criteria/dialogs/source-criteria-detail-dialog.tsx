@@ -138,7 +138,7 @@ export function SourceCriteriaDetailDialog({
                         criterion={criterion}
                         index={index}
                         isBusy={false}
-                        isDraft={false}
+                        isEditable={false}
                         onDelete={() => undefined}
                         onEdit={() => undefined}
                         onPreview={() => setPreviewing(criterion)}
