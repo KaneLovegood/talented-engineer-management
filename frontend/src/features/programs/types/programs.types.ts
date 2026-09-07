@@ -152,6 +152,8 @@ export interface UpdateClassStudentInput {
 
 export interface StudentProfile {
   avatarUrl?: string | null;
+  className?: string | null;
+  cohort?: string | null;
   dateOfBirth?: string | null;
   id: string;
   institutionalEmail?: string;
@@ -159,12 +161,15 @@ export interface StudentProfile {
   phone?: string | null;
   placeOfBirth?: string | null;
   publishedFields?: string[];
+  specialization?: string | null;
   studentCode: string;
 }
 
 export interface UpdateMyProfileInput {
+  className?: string;
   dateOfBirth?: string;
   phone?: string;
   placeOfBirth?: string;
   publishedFields?: string[];
+  specialization?: string;
 }

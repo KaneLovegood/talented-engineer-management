@@ -606,7 +606,12 @@ export class AchievementsService implements OnModuleInit {
       .find(cycleQuery)
       .sort({ applicationEndAt: 1 })
       .exec();
-    return Promise.all(cycles.map((cycle) => this.getAdmissionCycle(user, cycle._id)));
+    const results = await Promise.allSettled(
+      cycles.map((cycle) => this.getAdmissionCycle(user, cycle._id)),
+    );
+    return results
+      .filter((r): r is PromiseFulfilledResult<ActiveCycleResponse> => r.status === 'fulfilled')
+      .map((r) => r.value);
   }
 
   async getAdmissionCycle(user: AuthUser, cycleId: string): Promise<ActiveCycleResponse> {
@@ -1816,7 +1821,7 @@ export class AchievementsService implements OnModuleInit {
     if (!program) {
       throw new NotFoundException('Không tìm thấy chương trình.');
     }
-    const [major, faculty, achievements, types] = await Promise.all([
+    const [major, faculty, achievements, types, profile] = await Promise.all([
       this.majorModel.findOne({ code: program.majorCode }).lean().exec(),
       this.facultyModel.findOne({ code: program.facultyCode }).lean().exec(),
       this.studentAchievementModel
@@ -1825,6 +1830,7 @@ export class AchievementsService implements OnModuleInit {
         .lean()
         .exec(),
       this.achievementTypeModel.find().select({ _id: 1, code: 1 }).lean().exec(),
+      this.connection.collection('student_profiles').findOne({ userId: user.id }),
     ]);
     const typeById = new Map(types.map((type) => [type._id, type.code]));
     const byType = (code: string) =>
@@ -1844,9 +1850,17 @@ export class AchievementsService implements OnModuleInit {
       source: value === null || value === undefined || value === '' ? null : source,
     });
 
+    const profileDob = profile?.dateOfBirth
+      ? new Date(profile.dateOfBirth).toISOString().slice(0, 10)
+      : null;
+    const profilePhone = (profile?.phone as string) || null;
+    const profilePlaceOfBirth = (profile?.placeOfBirth as string) || null;
+    const profileClassName = (profile?.className as string) || null;
+    const profileSpecialization = (profile?.specialization as string) || null;
+
     let studentMajorName = major?.name ?? program.majorCode;
-    let studentSpecialization: string | null = null;
-    if (studentMajorName === 'Kỹ thuật phần mềm') {
+    let studentSpecialization: string | null = profileSpecialization;
+    if (!studentSpecialization && studentMajorName === 'Kỹ thuật phần mềm') {
       studentMajorName = 'Công nghệ thông tin';
       studentSpecialization = 'Kỹ thuật phần mềm';
     }
@@ -1857,7 +1871,7 @@ export class AchievementsService implements OnModuleInit {
         transcript?.attributes?.gradePointAverage?.toString() ?? null,
         'ACHIEVEMENT',
       ),
-      className: field(null, null),
+      className: field(profileClassName, profileClassName ? 'USER' : null),
       cohortCode: field(program.entryCohortCode, 'PROGRAM'),
       conductResult: field(
         conduct
@@ -1867,7 +1881,7 @@ export class AchievementsService implements OnModuleInit {
           : null,
         'ACHIEVEMENT',
       ),
-      dateOfBirth: field(null, null),
+      dateOfBirth: field(profileDob, profileDob ? 'USER' : null),
       facultyName: field(faculty?.name ?? program.facultyCode, 'PROGRAM'),
       fullName: field(user.name, 'USER'),
       languageCertificate: field(
@@ -1879,9 +1893,12 @@ export class AchievementsService implements OnModuleInit {
         'ACHIEVEMENT',
       ),
       majorName: field(studentMajorName, 'PROGRAM'),
-      phone: field(null, null),
-      placeOfBirth: field(null, null),
-      specialization: field(studentSpecialization, studentSpecialization ? 'PROGRAM' : null),
+      phone: field(profilePhone, profilePhone ? 'USER' : null),
+      placeOfBirth: field(profilePlaceOfBirth, profilePlaceOfBirth ? 'USER' : null),
+      specialization: field(
+        studentSpecialization,
+        studentSpecialization ? (profileSpecialization ? 'USER' : 'PROGRAM') : null,
+      ),
       studentCode: field(user.institutionalCode, 'USER'),
     };
   }
@@ -1956,9 +1973,6 @@ export class AchievementsService implements OnModuleInit {
       .sort({ code: 1 })
       .lean()
       .exec();
-    if (!criteria.length) {
-      throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
-    }
     return criteria;
   }
 

@@ -2,7 +2,6 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  BookOpen,
   Briefcase,
   Building2,
   Calendar,
@@ -10,7 +9,6 @@ import {
   ExternalLink,
   GraduationCap,
   Layers,
-  Lock,
   Mail,
   MapPin,
   Phone,
@@ -73,52 +71,6 @@ const ROLE_COLORS: Record<RoleCode, { bg: string; border: string; text: string }
   SYSTEM_ADMINISTRATOR: { bg: 'bg-slate-900', border: 'border-slate-800', text: 'text-white' },
 };
 
-function formatDate(dateString?: string | null) {
-  if (!dateString) {
-    return 'Chưa cập nhật';
-  }
-  try {
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) {
-      return dateString;
-    }
-    return d.toLocaleDateString('vi-VN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  } catch {
-    return dateString;
-  }
-}
-
-/** Read-only info field used for student identity (non-editable) */
-function ReadOnlyField({
-  icon,
-  label,
-  value,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white shadow-xs">
-        {icon}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{label}</p>
-        <p className="mt-0.5 text-sm font-semibold break-all text-slate-800">{value}</p>
-      </div>
-      <span className="mt-1 flex items-center gap-1 text-[10px] font-medium text-slate-400">
-        <Lock className="size-3" />
-        Không thể sửa
-      </span>
-    </div>
-  );
-}
-
 export function ProfileView() {
   const { user } = useRbac();
   const queryClient = useQueryClient();
@@ -171,6 +123,7 @@ export function ProfileView() {
   const [phone, setPhone] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [placeOfBirth, setPlaceOfBirth] = useState('');
+  const [className, setClassName] = useState('');
   const [publishEmail, setPublishEmail] = useState(false);
   const [publishPhone, setPublishPhone] = useState(false);
   const [publishDob, setPublishDob] = useState(false);
@@ -181,6 +134,7 @@ export function ProfileView() {
       setPhone(studentProfile.phone ?? '');
       setDateOfBirth(studentProfile.dateOfBirth ?? '');
       setPlaceOfBirth(studentProfile.placeOfBirth ?? '');
+      setClassName(studentProfile.className ?? '');
       const published = new Set(studentProfile.publishedFields ?? []);
       setPublishEmail(published.has('institutionalEmail'));
       setPublishPhone(published.has('phone'));
@@ -219,6 +173,7 @@ export function ProfileView() {
     }
 
     updateProfileMutation.mutate({
+      className: className.trim() || undefined,
       dateOfBirth: dateOfBirth ? dateOfBirth : undefined,
       phone: phone.trim() || undefined,
       placeOfBirth: placeOfBirth.trim() || undefined,
@@ -294,282 +249,207 @@ export function ProfileView() {
                 </div>
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {isStudent ? (
-                <Link href="/dashboard/my-class">
-                  <Button variant="outline" className="text-xs">
-                    <GraduationCap className="mr-1.5 size-3.5" /> Lớp của tôi
-                  </Button>
-                </Link>
-              ) : (
-                <Link href="/dashboard">
-                  <Button variant="outline" className="text-xs">
-                    <ShieldCheck className="mr-1.5 size-3.5" /> Tổng quan quản trị
-                  </Button>
-                </Link>
-              )}
-            </div>
           </div>
         </div>
 
         {/* Details Grid */}
         {isStudent ? (
           /* ===== STUDENT LAYOUT ===== */
-          <div className="grid gap-6 lg:grid-cols-3">
-            {/* Left Column: Student Identity (read-only) */}
-            <div className="space-y-6 lg:col-span-1">
-              <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
-                <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-sm font-bold text-slate-900">
-                  <User className="size-4 text-[#002b6b]" />
-                  Thông tin định danh
-                </h3>
-                <p className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-700">
-                  <Lock className="size-3.5 shrink-0" />
-                  Các thông tin bên dưới do nhà trường quản lý, không thể chỉnh sửa.
-                </p>
+          <div className="space-y-6">
+            {/* Class info */}
+            <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+              <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-base font-bold text-slate-900">
+                <Users className="size-5 text-[#002b6b]" />
+                Lớp sinh hoạt KSTN
+              </h3>
 
-                <ReadOnlyField
-                  icon={<User className="size-4 text-slate-500" />}
-                  label="Mã số sinh viên (MSSV)"
-                  value={<span className="font-mono">{user.institutionalCode}</span>}
-                />
-                <ReadOnlyField
-                  icon={<Users className="size-4 text-slate-500" />}
-                  label="Họ và tên"
-                  value={user.name}
-                />
-                <ReadOnlyField
-                  icon={<Mail className="size-4 text-slate-500" />}
-                  label="Email trường"
-                  value={user.email}
-                />
-              </div>
-
-              {/* Student Program Info */}
-              {enrolledProgram && (
-                <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
-                  <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-sm font-bold text-slate-900">
-                    <BookOpen className="size-4 text-[#002b6b]" />
-                    Thông tin học tập
-                  </h3>
-                  <div className="space-y-2.5 text-xs">
+              {myClass && enrolledProgram ? (
+                <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <span className="font-semibold text-slate-500">Khoa</span>
-                      <p className="mt-0.5 font-semibold text-slate-800">
-                        {enrolledProgram.facultyName || enrolledProgram.facultyCode || '—'}
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-md border border-emerald-300 bg-emerald-100 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800">
+                          {myClass.code}
+                        </span>
+                        <span className="text-sm font-bold text-slate-900">{myClass.name}</span>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-600">
+                        Chương trình: <strong>{enrolledProgram.name}</strong> (
+                        {enrolledProgram.code})
                       </p>
                     </div>
-                    <div>
-                      <span className="font-semibold text-slate-500">Ngành</span>
-                      <p className="mt-0.5 font-semibold text-slate-800">
-                        {enrolledProgram.majorName || enrolledProgram.majorCode || '—'}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-slate-500">Chương trình KSTN</span>
-                      <p className="mt-0.5 font-semibold text-slate-800">
-                        {enrolledProgram.name}{' '}
-                        <span className="font-mono text-slate-500">({enrolledProgram.code})</span>
-                      </p>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-slate-500">Niên khóa</span>
-                      <p className="mt-0.5 font-semibold text-slate-800">
-                        {enrolledProgram.entryYear
-                          ? `${enrolledProgram.entryYear} — ${enrolledProgram.entryYear + (enrolledProgram.totalKstnYears ?? 4)}`
-                          : '—'}
-                      </p>
-                    </div>
+                    <Link href={`/dashboard/programs/${enrolledProgram.id}/classes/${myClass.id}`}>
+                      <Button
+                        size="sm"
+                        className="bg-[#002b6b] text-xs text-white hover:bg-[#1a428a]"
+                      >
+                        <ExternalLink className="mr-1.5 size-3" /> Xem danh sách lớp
+                      </Button>
+                    </Link>
                   </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+                  <GraduationCap className="mx-auto mb-1 size-7 text-slate-400" />
+                  Chưa có thông tin phân lớp KSTN chính thức.
                 </div>
               )}
             </div>
 
-            {/* Right Column: Class + editable profile */}
-            <div className="space-y-6 lg:col-span-2">
-              {/* Class info */}
-              <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-                <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-base font-bold text-slate-900">
-                  <Users className="size-5 text-[#002b6b]" />
-                  Lớp sinh hoạt KSTN
+            {/* Editable: contact & privacy */}
+            <div className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+              <div className="border-b border-slate-100 pb-3">
+                <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                  <ShieldCheck className="size-5 text-[#002b6b]" />
+                  Thông tin liên hệ &amp; Quyền riêng tư
                 </h3>
-
-                {myClass && enrolledProgram ? (
-                  <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="rounded-md border border-emerald-300 bg-emerald-100 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800">
-                            {myClass.code}
-                          </span>
-                          <span className="text-sm font-bold text-slate-900">{myClass.name}</span>
-                        </div>
-                        <p className="mt-1 text-xs text-slate-600">
-                          Chương trình: <strong>{enrolledProgram.name}</strong> (
-                          {enrolledProgram.code})
-                        </p>
-                      </div>
-                      <Link
-                        href={`/dashboard/programs/${enrolledProgram.id}/classes/${myClass.id}`}
-                      >
-                        <Button
-                          size="sm"
-                          className="bg-[#002b6b] text-xs text-white hover:bg-[#1a428a]"
-                        >
-                          <ExternalLink className="mr-1.5 size-3" /> Xem danh sách lớp
-                        </Button>
-                      </Link>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
-                    <GraduationCap className="mx-auto mb-1 size-7 text-slate-400" />
-                    Chưa có thông tin phân lớp KSTN chính thức.
-                  </div>
-                )}
+                <p className="mt-1 text-xs text-slate-500">
+                  Thiết lập các thông tin muốn hiển thị hoặc bảo mật với bạn cùng lớp KSTN
+                </p>
               </div>
 
-              {/* Editable: contact & privacy */}
-              <div className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-                <div className="border-b border-slate-100 pb-3">
-                  <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                    <ShieldCheck className="size-5 text-[#002b6b]" />
-                    Thông tin liên hệ &amp; Quyền riêng tư
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Thiết lập các thông tin muốn hiển thị hoặc bảo mật với bạn cùng lớp KSTN
-                  </p>
+              <form onSubmit={handleSaveStudentProfile} className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Lớp học phần (Lớp chuyên ngành)
+                    </label>
+                    <div className="relative">
+                      <GraduationCap className="absolute top-2.5 left-3 size-4 text-slate-400" />
+                      <input
+                        type="text"
+                        value={className}
+                        onChange={(e) => setClassName(e.target.value)}
+                        placeholder="Ví dụ: DHKTPM19A"
+                        className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Số điện thoại cá nhân
+                    </label>
+                    <div className="relative">
+                      <Phone className="absolute top-2.5 left-3 size-4 text-slate-400" />
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="Ví dụ: 0912345678"
+                        className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Ngày sinh
+                    </label>
+                    <div className="relative">
+                      <Calendar className="absolute top-2.5 left-3 size-4 text-slate-400" />
+                      <input
+                        type="date"
+                        value={dateOfBirth}
+                        onChange={(e) => setDateOfBirth(e.target.value)}
+                        className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Nơi sinh
+                    </label>
+                    <div className="relative">
+                      <MapPin className="absolute top-2.5 left-3 size-4 text-slate-400" />
+                      <input
+                        type="text"
+                        value={placeOfBirth}
+                        onChange={(e) => setPlaceOfBirth(e.target.value)}
+                        placeholder="Ví dụ: TP. Hồ Chí Minh"
+                        className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+                      />
+                    </div>
+                  </div>
                 </div>
 
-                <form onSubmit={handleSaveStudentProfile} className="space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Số điện thoại cá nhân
-                      </label>
-                      <div className="relative">
-                        <Phone className="absolute top-2.5 left-3 size-4 text-slate-400" />
-                        <input
-                          type="tel"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="Ví dụ: 0912345678"
-                          className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
-                        />
-                      </div>
+                <div className="space-y-3 pt-2">
+                  <p className="text-xs font-bold text-slate-700">
+                    Công khai thông tin cho bạn cùng lớp:
+                  </p>
+
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      checked={publishEmail}
+                      onChange={(e) => setPublishEmail(e.target.checked)}
+                      className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+                    />
+                    <div className="text-xs">
+                      <span className="font-semibold text-slate-800">Hiển thị Email trường</span>
+                      <p className="text-[11px] text-slate-500">
+                        Cho phép các bạn cùng lớp nhìn thấy email của bạn
+                      </p>
                     </div>
+                  </label>
 
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Ngày sinh
-                      </label>
-                      <div className="relative">
-                        <Calendar className="absolute top-2.5 left-3 size-4 text-slate-400" />
-                        <input
-                          type="date"
-                          value={dateOfBirth}
-                          onChange={(e) => setDateOfBirth(e.target.value)}
-                          className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
-                        />
-                      </div>
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      checked={publishPhone}
+                      onChange={(e) => setPublishPhone(e.target.checked)}
+                      className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+                    />
+                    <div className="text-xs">
+                      <span className="font-semibold text-slate-800">Hiển thị Số điện thoại</span>
+                      <p className="text-[11px] text-slate-500">
+                        Cho phép các bạn cùng lớp nhìn thấy số điện thoại
+                      </p>
                     </div>
+                  </label>
 
-                    <div className="sm:col-span-2">
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Nơi sinh
-                      </label>
-                      <div className="relative">
-                        <MapPin className="absolute top-2.5 left-3 size-4 text-slate-400" />
-                        <input
-                          type="text"
-                          value={placeOfBirth}
-                          onChange={(e) => setPlaceOfBirth(e.target.value)}
-                          placeholder="Ví dụ: TP. Hồ Chí Minh"
-                          className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
-                        />
-                      </div>
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      checked={publishDob}
+                      onChange={(e) => setPublishDob(e.target.checked)}
+                      className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+                    />
+                    <div className="text-xs">
+                      <span className="font-semibold text-slate-800">Hiển thị Ngày sinh</span>
+                      <p className="text-[11px] text-slate-500">
+                        Cho phép các bạn cùng lớp nhìn thấy ngày sinh
+                      </p>
                     </div>
-                  </div>
+                  </label>
 
-                  <div className="space-y-3 pt-2">
-                    <p className="text-xs font-bold text-slate-700">
-                      Công khai thông tin cho bạn cùng lớp:
-                    </p>
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      checked={publishPlaceOfBirth}
+                      onChange={(e) => setPublishPlaceOfBirth(e.target.checked)}
+                      className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+                    />
+                    <div className="text-xs">
+                      <span className="font-semibold text-slate-800">Hiển thị Nơi sinh</span>
+                      <p className="text-[11px] text-slate-500">
+                        Cho phép các bạn cùng lớp nhìn thấy nơi sinh
+                      </p>
+                    </div>
+                  </label>
+                </div>
 
-                    <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-                      <input
-                        type="checkbox"
-                        checked={publishEmail}
-                        onChange={(e) => setPublishEmail(e.target.checked)}
-                        className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
-                      />
-                      <div className="text-xs">
-                        <span className="font-semibold text-slate-800">Hiển thị Email trường</span>
-                        <p className="text-[11px] text-slate-500">
-                          Cho phép các bạn cùng lớp nhìn thấy email của bạn
-                        </p>
-                      </div>
-                    </label>
-
-                    <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-                      <input
-                        type="checkbox"
-                        checked={publishPhone}
-                        onChange={(e) => setPublishPhone(e.target.checked)}
-                        className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
-                      />
-                      <div className="text-xs">
-                        <span className="font-semibold text-slate-800">Hiển thị Số điện thoại</span>
-                        <p className="text-[11px] text-slate-500">
-                          Cho phép các bạn cùng lớp nhìn thấy số điện thoại
-                        </p>
-                      </div>
-                    </label>
-
-                    <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-                      <input
-                        type="checkbox"
-                        checked={publishDob}
-                        onChange={(e) => setPublishDob(e.target.checked)}
-                        className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
-                      />
-                      <div className="text-xs">
-                        <span className="font-semibold text-slate-800">Hiển thị Ngày sinh</span>
-                        <p className="text-[11px] text-slate-500">
-                          Cho phép các bạn cùng lớp nhìn thấy ngày sinh
-                        </p>
-                      </div>
-                    </label>
-
-                    <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-                      <input
-                        type="checkbox"
-                        checked={publishPlaceOfBirth}
-                        onChange={(e) => setPublishPlaceOfBirth(e.target.checked)}
-                        className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
-                      />
-                      <div className="text-xs">
-                        <span className="font-semibold text-slate-800">Hiển thị Nơi sinh</span>
-                        <p className="text-[11px] text-slate-500">
-                          Cho phép các bạn cùng lớp nhìn thấy nơi sinh
-                        </p>
-                      </div>
-                    </label>
-                  </div>
-
-                  <div className="flex justify-end pt-2">
-                    <Button
-                      type="submit"
-                      disabled={updateProfileMutation.isPending}
-                      className="bg-[#002b6b] text-xs font-semibold text-white hover:bg-[#1a428a]"
-                    >
-                      <Save className="mr-1.5 size-3.5" />
-                      {updateProfileMutation.isPending ? 'Đang lưu...' : 'Lưu cài đặt hồ sơ'}
-                    </Button>
-                  </div>
-                </form>
-              </div>
+                <div className="flex justify-end pt-2">
+                  <Button
+                    type="submit"
+                    disabled={updateProfileMutation.isPending}
+                    className="bg-[#002b6b] text-xs font-semibold text-white hover:bg-[#1a428a]"
+                  >
+                    <Save className="mr-1.5 size-3.5" />
+                    {updateProfileMutation.isPending ? 'Đang lưu...' : 'Lưu cài đặt hồ sơ'}
+                  </Button>
+                </div>
+              </form>
             </div>
           </div>
         ) : (

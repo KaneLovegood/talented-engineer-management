@@ -181,7 +181,7 @@ export function AdmissionCycleDetailView() {
   const { canRead, canUpdate, canApprove: canApproveRbac, user, isSystemAdmin } = useRbac();
   const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
-  const canApprove = canApproveRbac('APPLICATION');
+  const canApprove = canApproveRbac('PROGRAM_CYCLE') || canApproveRbac('APPLICATION');
 
   // Queries
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));
@@ -601,9 +601,7 @@ export function AdmissionCycleDetailView() {
         criterionCode: item.criterion.code,
         criterionName: item.criterion.name,
         score: item.activeScore,
-        maxScore: item.criterion.maxScore,
         isAutoScored: false,
-        details: item.details,
       }));
 
     updateAppStatusMutation.mutate({
@@ -1411,7 +1409,18 @@ export function AdmissionCycleDetailView() {
                           isReadOnly ? 'bg-slate-100 text-slate-700' : 'bg-[#edf3ff] text-[#002b6b]'
                         }`}
                       >
-                        {isReadOnly ? 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)' : 'THẨM ĐỊNH HỒ SƠ'}
+                        {!isReadOnly
+                          ? 'THẨM ĐỊNH HỒ SƠ'
+                          : isCycleLocked && cycleStatus === 'OPEN'
+                            ? 'ĐỢT ĐANG MỞ NHẬN HỒ SƠ (CHỈ XEM)'
+                            : isCycleLocked &&
+                                (cycleStatus === 'DRAFT' || cycleStatus === 'SCHEDULED')
+                              ? 'ĐỢT CHƯA MỞ (CHỈ XEM)'
+                              : isEvaluated
+                                ? 'HỒ SƠ ĐÃ DUYỆT (CHỈ XEM)'
+                                : !canApprove
+                                  ? 'CHẾ ĐỘ XEM'
+                                  : 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)'}
                       </span>
                     )}
                     <span className="truncate text-xs font-bold text-slate-800">
@@ -2195,6 +2204,26 @@ export function AdmissionCycleDetailView() {
                           <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
                             Hồ sơ đã được <strong>Phê duyệt đạt</strong> và đã hoàn tất thẩm định.
                             Nhấn &quot;Điều chỉnh&quot; nếu cần mở lại.
+                          </p>
+                        )}
+                        {!isEvaluated && isCycleLocked && cycleStatus === 'OPEN' && (
+                          <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] leading-relaxed text-amber-800">
+                            Đợt xét tuyển đang mở nhận hồ sơ. Chức năng thẩm định và chấm điểm sẽ mở
+                            khi đợt chuyển sang trạng thái <strong>Đang thẩm định</strong>{' '}
+                            (UNDER_REVIEW).
+                          </p>
+                        )}
+                        {!isEvaluated &&
+                          isCycleLocked &&
+                          (cycleStatus === 'DRAFT' || cycleStatus === 'SCHEDULED') && (
+                            <p className="mt-2 rounded-lg border border-slate-200 bg-slate-100 p-2.5 text-[11px] leading-relaxed text-slate-600">
+                              Đợt xét tuyển chưa bắt đầu hoặc chưa đến giai đoạn thẩm định.
+                            </p>
+                          )}
+                        {!isEvaluated && !isCycleLocked && !canApprove && (
+                          <p className="mt-2 rounded-lg border border-slate-200 bg-slate-100 p-2.5 text-[11px] leading-relaxed text-slate-600">
+                            Tài khoản hiện tại ở chế độ xem, không có quyền thẩm định và phê duyệt
+                            hồ sơ.
                           </p>
                         )}
                       </div>
