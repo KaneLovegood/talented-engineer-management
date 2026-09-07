@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, ArrowLeft, CheckCircle2, Eye, Sparkles } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Eye, Sparkles } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -465,83 +465,47 @@ export function ScoringCriterionForm({
               </div>
             </div>
 
-            {/* Right Column: Sticky Preview & Real-time Alerts */}
+            {/* Right Column: Sticky Preview */}
             <aside
-              className={`h-full scrollbar-thin scrollbar-thumb-slate-200 space-y-4 overflow-y-auto pr-3 pb-12 hover:scrollbar-thumb-slate-300 ${
+              className={`h-full scrollbar-thin scrollbar-thumb-slate-200 space-y-3 overflow-y-auto pr-3 pb-12 hover:scrollbar-thumb-slate-300 ${
                 showMobilePreview ? 'block' : 'hidden lg:block'
               }`}
             >
-              {/* Panel Title Card */}
-              <div className="flex items-center justify-between rounded-xl border border-[#c4c6d2] bg-white px-4 py-3 shadow-xs">
-                <div className="flex items-center gap-2.5">
-                  <span className="grid size-7 place-items-center rounded-lg bg-[#e9efff] text-[#002b6b]">
-                    <Eye className="size-4" />
+              {/* Compact Preview Header & Max Score */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#c4c6d2] bg-white px-4 py-2.5 shadow-xs">
+                <div className="flex items-center gap-2">
+                  <Eye className="size-4 text-[#002b6b]" />
+                  <span className="text-xs font-bold tracking-wide text-[#002b6b] uppercase">
+                    Xem trước biểu mẫu sinh viên
                   </span>
-                  <div>
-                    <h3 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase">
-                      Xem trước biểu mẫu sinh viên
-                    </h3>
-                    <p className="text-[11px] text-[#62656f]">
-                      Giao diện hiển thị trực tiếp khi sinh viên nộp hồ sơ
-                    </p>
-                  </div>
+                  <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                    Live
+                  </span>
                 </div>
-                <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                  Live Preview
-                </span>
+                <div className="text-xs text-[#434651]">
+                  <span>Điểm tối đa của tiêu chí: </span>
+                  <span className="font-bold text-[#002b6b]">
+                    {hasMaxScoreCap
+                      ? `${maxScore} đ`
+                      : calculatedTheoreticalMax === null
+                        ? 'Không giới hạn'
+                        : `${calculatedTheoreticalMax} đ`}
+                  </span>
+                </div>
               </div>
 
-              {/* Theoretical Max vs Declared Max Alert */}
-              <div
-                className={`rounded-xl border p-3.5 text-xs transition ${
-                  !hasMaxScoreCap
-                    ? 'border-blue-200 bg-blue-50/80 text-blue-900'
-                    : calculatedTheoreticalMax === null || calculatedTheoreticalMax !== maxScore
-                      ? 'border-amber-300 bg-amber-50 text-amber-900'
-                      : 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                }`}
-              >
-                <div className="flex items-start gap-2">
-                  {!hasMaxScoreCap ? (
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-blue-600" />
-                  ) : calculatedTheoreticalMax === null || calculatedTheoreticalMax !== maxScore ? (
-                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
-                  ) : (
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                  )}
-                  <div>
-                    <div className="font-bold">
-                      {hasMaxScoreCap ? (
-                        <>
-                          Điểm tối đa lý thuyết:{' '}
-                          {calculatedTheoreticalMax === null
-                            ? 'Không giới hạn'
-                            : `${calculatedTheoreticalMax} đ`}
-                          {' — '}
-                          Điểm trần giới hạn: {maxScore} đ
-                        </>
-                      ) : (
-                        <>
-                          Điểm tối đa theo quy tắc:{' '}
-                          {calculatedTheoreticalMax === null
-                            ? 'Không giới hạn'
-                            : `${calculatedTheoreticalMax} đ`}
-                          {' (Không đặt điểm trần)'}
-                        </>
-                      )}
-                    </div>
-                    <p className="mt-1 text-[11px] leading-relaxed opacity-90">
-                      {!hasMaxScoreCap
-                        ? 'Điểm thực tế của sinh viên sẽ được tính trực tiếp từ các quy tắc bên trái mà không bị giới hạn bởi điểm trần.'
-                        : calculatedTheoreticalMax === null
-                          ? `Cảnh báo: Quy tắc hiện tại không có điểm trần lý thuyết. Điểm thực tế sẽ bị kẹp trần ở mức ${maxScore}đ.`
-                          : calculatedTheoreticalMax !== maxScore
-                            ? `Chú ý: Tổng điểm từ các quy tắc (${calculatedTheoreticalMax}đ) khác với điểm giới hạn (${maxScore}đ). Điểm tính thực tế sẽ bị kẹp trần ở mức ${maxScore}đ.`
-                            : 'Tuyệt vời: Tổng điểm các quy tắc khớp chính xác với điểm tối đa giới hạn.'}
-                    </p>
+              {/* Mismatch Warning (only when relevant) */}
+              {hasMaxScoreCap &&
+                calculatedTheoreticalMax !== null &&
+                calculatedTheoreticalMax !== maxScore && (
+                  <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+                    <AlertTriangle className="size-3.5 shrink-0 text-amber-600" />
+                    <span>
+                      Tổng điểm quy tắc ({calculatedTheoreticalMax}đ) khác điểm trần ({maxScore}đ) —
+                      điểm thực tế sẽ bị kẹp trần ở mức {maxScore}đ.
+                    </span>
                   </div>
-                </div>
-              </div>
+                )}
 
               {/* Student Form Live Preview */}
               <CriterionStudentFormPreview

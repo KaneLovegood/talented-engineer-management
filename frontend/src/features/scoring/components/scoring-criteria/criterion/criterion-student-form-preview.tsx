@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   FileText,
   Hash,
-  Info,
   ListFilter,
   Type,
   Upload,
@@ -57,32 +56,40 @@ export function CriterionStudentFormPreview({
   };
 
   return (
-    <div className="space-y-5 rounded-xl border border-[#c4c6d2] bg-[#fcfdff] p-5 shadow-xs">
+    <div
+      className={`space-y-5 rounded-xl border p-5 shadow-xs transition-colors duration-200 ${
+        isMandatory
+          ? 'border-red-300 bg-[#fffbfc]'
+          : 'border-[#c4c6d2] bg-[#fcfdff]'
+      }`}
+    >
       {/* Header Info */}
       <div className="border-b border-[#e0e3e6] pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span
-              className={`rounded-md px-2.5 py-1 text-xs font-bold ${
-                isMandatory ? 'bg-[#ffdad6] text-[#93000a]' : 'bg-[#e9efff] text-[#002b6b]'
-              }`}
-            >
-              {isMandatory ? 'Tiêu chí bắt buộc' : 'Tiêu chí tự chọn'}
-            </span>
-            {maxScore !== undefined && !isNaN(maxScore) && maxScore > 0 ? (
-              <span className="rounded-md bg-[#e8edf5] px-2.5 py-1 text-xs font-semibold text-[#395ca5]">
-                Điểm tối đa: {maxScore} điểm
-              </span>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-lg font-bold text-[#191c1e]">
+                {criterionName || 'Tên tiêu chí'}
+              </h3>
+              {maxScore !== undefined && !isNaN(maxScore) && maxScore > 0 ? (
+                <span className="rounded-md bg-[#e8edf5] px-2.5 py-0.5 text-xs font-semibold text-[#395ca5]">
+                  Điểm tối đa: {maxScore} điểm
+                </span>
+              ) : null}
+            </div>
+            {criterionDescription ? (
+              <p className="mt-1 text-xs leading-relaxed text-[#434651]">{criterionDescription}</p>
             ) : null}
           </div>
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#747782]">
-            <Info className="size-3.5" /> Giao diện sinh viên nhìn thấy khi nộp
+
+          <span
+            className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-bold ${
+              isMandatory ? 'bg-[#ffdad6] text-[#93000a]' : 'bg-[#e9efff] text-[#002b6b]'
+            }`}
+          >
+            {isMandatory ? 'Tiêu chí bắt buộc' : 'Tiêu chí cộng thêm'}
           </span>
         </div>
-        <h3 className="mt-2 text-lg font-bold text-[#191c1e]">{criterionName || 'Tên tiêu chí'}</h3>
-        {criterionDescription ? (
-          <p className="mt-1 text-xs leading-relaxed text-[#434651]">{criterionDescription}</p>
-        ) : null}
       </div>
 
       {/* Dynamic Fields */}
