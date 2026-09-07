@@ -9,7 +9,10 @@ import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { createCriterionTemplate } from '@/features/scoring/api/scoring.api';
 import { CriterionStudentFormPreview } from '@/features/scoring/components/scoring-criteria/criterion/criterion-student-form-preview';
 import { CriterionTemplatePicker } from '@/features/scoring/components/scoring-criteria/criterion/criterion-template-picker';
-import { CustomCriterionFieldsEditor } from '@/features/scoring/components/scoring-criteria/criterion/custom-criterion-fields-editor';
+import {
+  CustomCriterionFieldsEditor,
+  slugifyKey,
+} from '@/features/scoring/components/scoring-criteria/criterion/custom-criterion-fields-editor';
 import {
   Field,
   NumberInput,
@@ -52,6 +55,9 @@ export function ScoringCriterionForm({
   const [maxScore, setMaxScore] = useState<number>(criterion?.maxScore ?? 10);
   const [weight, setWeight] = useState<number>(criterion?.weight ?? 1);
   const [isMandatory, setIsMandatory] = useState<boolean>(criterion?.isMandatory ?? false);
+  const [allowMultipleEvidence, setAllowMultipleEvidence] = useState<boolean>(
+    criterion?.allowMultipleEvidence ?? false,
+  );
   const [templateCode, setTemplateCode] = useState<string | null>(criterion?.templateCode ?? null);
 
   const [fields, setFields] = useState<AchievementAttributeField[]>(
@@ -89,6 +95,7 @@ export function ScoringCriterionForm({
     setMaxScore(template.maxScore);
     setWeight(template.weight ?? 1);
     setIsMandatory(template.isMandatory ?? false);
+    setAllowMultipleEvidence(template.allowMultipleEvidence ?? false);
     setTemplateCode(template.code);
     setFields(template.inputSchema ? JSON.parse(JSON.stringify(template.inputSchema)) : []);
     setScoringGroups(
@@ -129,12 +136,15 @@ export function ScoringCriterionForm({
     try {
       setIsSavingTemplate(true);
       await createCriterionTemplate({
+        code: slugifyKey(name.trim()),
         name: name.trim(),
         description: description.trim(),
+        category: 'OTHER',
         maxScore: finalMaxScore,
         weight,
         fallbackScore: 0,
         isMandatory,
+        allowMultipleEvidence,
         inputSchema: fields,
         scoring: { groups: scoringGroups },
       });
@@ -201,8 +211,9 @@ export function ScoringCriterionForm({
       weight: Number(weight) || 1,
       fallbackScore: 0,
       isMandatory,
+      allowMultipleEvidence,
       templateCode,
-      inputDefinition: { fields },
+      inputDefinition: { fields, allowMultipleEvidence },
       scoring: { groups: scoringGroups },
     };
 
@@ -348,7 +359,7 @@ export function ScoringCriterionForm({
                   </Field>
                 </div>
 
-                <div className="border-t border-slate-100 pt-1">
+                <div className="space-y-2.5 border-t border-slate-100 pt-3">
                   <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#191c1e]">
                     <input
                       type="checkbox"
@@ -357,6 +368,16 @@ export function ScoringCriterionForm({
                       className="size-4 rounded border-[#c4c6d2] text-[#002b6b]"
                     />
                     <span>Đây là tiêu chí bắt buộc (sinh viên phải đạt để được xét tuyển)</span>
+                  </label>
+
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#191c1e]">
+                    <input
+                      type="checkbox"
+                      checked={allowMultipleEvidence}
+                      onChange={(e) => setAllowMultipleEvidence(e.target.checked)}
+                      className="size-4 rounded border-[#c4c6d2] text-[#002b6b]"
+                    />
+                    <span>Cho phép sinh viên nộp nhiều file minh chứng</span>
                   </label>
                 </div>
               </section>
@@ -414,8 +435,8 @@ export function ScoringCriterionForm({
                   {hasMaxScoreCap ? (
                     <div className="pt-2">
                       <Field
-                        label="ĐIỂM TỐI ĐA (ĐIỂM TRẦN) *"
-                        explanation="Mức điểm trần tối đa sinh viên có thể đạt được. Nếu tổng điểm các quy tắc vượt quá mức này, điểm thực tế sẽ được làm tròn/kẹp trần ở mức này."
+                        label="ĐIỂM TỐI ĐA*"
+                        explanation="Mức điểm tối đa cho tiêu chí này. Nếu tổng điểm các quy tắc vượt quá mức này, điểm thực tế sẽ bị giới hạn ở mức này."
                       >
                         <NumberInput
                           id="criterion-max-score"
@@ -427,8 +448,8 @@ export function ScoringCriterionForm({
                     </div>
                   ) : (
                     <p className="text-xs text-[#62656f]">
-                      Không áp dụng điểm trần riêng. Điểm tối đa sẽ được tính tự động theo tổng điểm
-                      từ các quy tắc chấm điểm (hiện tại:{' '}
+                      Không áp dụng điểm tối đa. Điểm tối đa sẽ được tính theo tổng điểm các quy tắc
+                      chấm điểm (hiện tại:{' '}
                       <strong className="font-semibold text-[#002b6b]">
                         {calculatedTheoreticalMax === null
                           ? 'Chưa giới hạn'
@@ -478,9 +499,6 @@ export function ScoringCriterionForm({
                   <span className="text-xs font-bold tracking-wide text-[#002b6b] uppercase">
                     Xem trước biểu mẫu sinh viên
                   </span>
-                  <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                    Live
-                  </span>
                 </div>
                 <div className="text-xs text-[#434651]">
                   <span>Điểm tối đa của tiêu chí: </span>
@@ -502,7 +520,7 @@ export function ScoringCriterionForm({
                     <AlertTriangle className="size-3.5 shrink-0 text-amber-600" />
                     <span>
                       Tổng điểm quy tắc ({calculatedTheoreticalMax}đ) khác điểm trần ({maxScore}đ) —
-                      điểm thực tế sẽ bị kẹp trần ở mức {maxScore}đ.
+                      điểm thực tế sẽ bị giới hạn ở mức {maxScore}đ.
                     </span>
                   </div>
                 )}
@@ -513,7 +531,9 @@ export function ScoringCriterionForm({
                 criterionDescription={description}
                 fields={fields}
                 isMandatory={isMandatory}
+                allowMultipleEvidence={allowMultipleEvidence}
                 maxScore={effectiveMaxScore}
+                weight={weight}
               />
             </aside>
           </div>

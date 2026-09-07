@@ -1688,6 +1688,8 @@ export class ScoringService {
               weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
               fallbackScore: Types.Decimal128.fromString(String(dto.fallbackScore)),
               isMandatory: dto.isMandatory ?? false,
+              allowMultipleEvidence:
+                dto.allowMultipleEvidence ?? dto.inputDefinition?.allowMultipleEvidence ?? false,
               achievementTypeId: input.achievementTypeId,
               inputSchema: input.schema,
               scoring: dto.scoring,
@@ -1838,6 +1840,11 @@ export class ScoringService {
               weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
               fallbackScore: Types.Decimal128.fromString(String(dto.fallbackScore)),
               isMandatory: dto.isMandatory ?? criterion.isMandatory,
+              allowMultipleEvidence:
+                dto.allowMultipleEvidence ??
+                dto.inputDefinition?.allowMultipleEvidence ??
+                criterion.allowMultipleEvidence ??
+                false,
               achievementTypeId: input.achievementTypeId,
               inputSchema: input.schema,
               scoring: dto.scoring,
@@ -3547,6 +3554,7 @@ export class ScoringService {
       weight: Number(criterion.weight.toString()),
       fallbackScore: Number(criterion.fallbackScore.toString()),
       isMandatory: criterion.isMandatory ?? false,
+      allowMultipleEvidence: criterion.allowMultipleEvidence ?? false,
       gpaConfig: criterion.gpaConfig ?? null,
       creditConfig: criterion.creditConfig ?? null,
       professionalTrainingConfig: criterion.professionalTrainingConfig ?? null,

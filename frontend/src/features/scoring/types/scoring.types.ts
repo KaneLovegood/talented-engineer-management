@@ -87,6 +87,7 @@ export interface CriterionTemplateResponse {
   weight: number;
   fallbackScore: number;
   isMandatory: boolean;
+  allowMultipleEvidence?: boolean;
   inputSchema: AchievementAttributeField[];
   scoring: CriterionScoringConfig;
   createdAt: string;
@@ -103,6 +104,7 @@ export interface CreateCriterionTemplateInput {
   weight?: number;
   fallbackScore: number;
   isMandatory?: boolean;
+  allowMultipleEvidence?: boolean;
   inputSchema: AchievementAttributeField[];
   scoring: CriterionScoringConfig;
 }
@@ -116,6 +118,7 @@ export interface UpdateCriterionTemplateInput {
   weight?: number;
   fallbackScore?: number;
   isMandatory?: boolean;
+  allowMultipleEvidence?: boolean;
   inputSchema?: AchievementAttributeField[];
   scoring?: CriterionScoringConfig;
 }
@@ -146,6 +149,7 @@ export interface UpdateRuleSetInput {
 
 export interface CriterionInputDefinition {
   fields: AchievementAttributeField[];
+  allowMultipleEvidence?: boolean;
 }
 
 export interface CriterionInput {
@@ -156,6 +160,7 @@ export interface CriterionInput {
   weight?: number;
   fallbackScore: number;
   isMandatory?: boolean;
+  allowMultipleEvidence?: boolean;
   templateCode?: string | null;
   inputDefinition: CriterionInputDefinition;
   scoring: CriterionScoringConfig;
@@ -171,6 +176,7 @@ export interface EvaluationCriterion {
   weight: number;
   fallbackScore: number;
   isMandatory: boolean;
+  allowMultipleEvidence?: boolean;
   achievementTypeId?: string | null;
   inputSchema: AchievementAttributeField[];
   scoring: CriterionScoringConfig;

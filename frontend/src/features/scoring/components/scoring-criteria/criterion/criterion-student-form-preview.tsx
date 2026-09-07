@@ -9,9 +9,11 @@ import {
   ListFilter,
   Type,
   Upload,
+  X,
 } from 'lucide-react';
-import { useState } from 'react';
+import React, { useState } from 'react';
 
+import { InfoTooltip } from '@/components/ui/form-field';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 
 const fieldClass =
@@ -36,20 +38,24 @@ function getFieldIcon(type: AchievementAttributeField['type']) {
 }
 
 export function CriterionStudentFormPreview({
+  allowMultipleEvidence = false,
   criterionDescription,
   criterionName,
   fields,
   isMandatory,
   maxScore,
+  weight = 1,
 }: {
+  allowMultipleEvidence?: boolean;
   criterionDescription?: string;
   criterionName: string;
   fields: AchievementAttributeField[];
   isMandatory?: boolean;
   maxScore?: number;
+  weight?: number;
 }) {
   const [testValues, setTestValues] = useState<Record<string, string>>({});
-  const [testFileName, setTestFileName] = useState<string | null>(null);
+  const [testFiles, setTestFiles] = useState<File[]>([]);
 
   const handleValueChange = (key: string, value: string) => {
     setTestValues((prev) => ({ ...prev, [key]: value }));
@@ -76,7 +82,16 @@ export function CriterionStudentFormPreview({
                   Điểm tối đa: {maxScore} điểm
                 </span>
               ) : null}
+              {weight !== undefined && !isNaN(weight) && weight > 0 ? (
+                <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                  <span>Trọng số: {weight}</span>
+                  <InfoTooltip
+                    description={`Trọng số đại diện cho mức độ quan trọng của tiêu chí này (Điểm thực nhận = Điểm tiêu chí × Trọng số).`}
+                  />
+                </span>
+              ) : null}
             </div>
+
             {criterionDescription ? (
               <p className="mt-1 text-xs leading-relaxed text-[#434651]">{criterionDescription}</p>
             ) : null}
@@ -202,31 +217,77 @@ export function CriterionStudentFormPreview({
       {/* Mock Evidence Upload */}
       <div className="rounded-xl border border-[#c4c6d2] bg-white p-4">
         <label className="block">
-          <span className="mb-2 block text-xs font-semibold text-[#191c1e]">
-            MINH CHỨNG KÈM THEO <span className="text-[#ba1a1a]">*</span>
-          </span>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#191c1e]">
+              MINH CHỨNG KÈM THEO <span className="text-[#ba1a1a]">*</span>
+            </span>
+            <span className="text-[11px] font-medium text-[#62656f]">
+              {allowMultipleEvidence ? 'Cho phép nộp nhiều tệp' : 'Tối đa 1 tệp'}
+            </span>
+          </div>
           <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#c4c6d2] p-6 text-center transition hover:bg-[#f7f9fc]">
             <Upload className="size-8 text-[#395ca5]" />
             <p className="mt-2 text-xs font-semibold text-[#002b6b]">
-              Kéo thả hoặc nhấn để chọn tệp minh chứng
+              {allowMultipleEvidence
+                ? 'Kéo thả hoặc nhấn để chọn các tệp minh chứng'
+                : 'Kéo thả hoặc nhấn để chọn tệp minh chứng'}
             </p>
             <p className="mt-1 text-[11px] text-[#747782]">
-              Hỗ trợ tệp PDF, PNG, JPG, JPEG (tối đa 10MB)
+              Hỗ trợ tệp PDF, PNG, JPG, JPEG (tối đa 10MB/tệp)
             </p>
             <input
               type="file"
+              multiple={allowMultipleEvidence}
               onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  setTestFileName(file.name);
+                const files = Array.from(e.target.files ?? []);
+                if (files.length) {
+                  setTestFiles(allowMultipleEvidence ? (prev) => [...prev, ...files] : files);
                 }
               }}
               className="mt-3 cursor-pointer text-xs"
             />
-            {testFileName ? (
-              <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#0b6b3e]">
-                <CheckCircle2 className="size-4" /> Đã chọn thử: {testFileName}
-              </p>
+            {testFiles.length > 0 ? (
+              <div className="mt-3 w-full max-w-md text-left">
+                <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-[#0b6b3e]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="size-4" />
+                    Đã chọn thử ({testFiles.length} tệp):
+                  </span>
+                  {allowMultipleEvidence && testFiles.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setTestFiles([])}
+                      className="text-[11px] text-red-600 hover:underline"
+                    >
+                      Xóa tất cả
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-36 space-y-1.5 overflow-y-auto">
+                  {testFiles.map((file, idx) => (
+                    <div
+                      key={`${file.name}-${idx}`}
+                      className="flex items-center justify-between rounded-lg border border-[#c4c6d2]/60 bg-[#f7f9fc] px-2.5 py-1.5 text-xs text-[#191c1e]"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <FileText className="size-3.5 shrink-0 text-[#395ca5]" />
+                        <span className="truncate font-medium">{file.name}</span>
+                        <span className="shrink-0 text-[10px] text-[#747782]">
+                          ({(file.size / 1024).toFixed(1)} KB)
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setTestFiles((prev) => prev.filter((_, i) => i !== idx))}
+                        className="ml-2 shrink-0 rounded p-1 text-[#747782] hover:bg-[#eceef1] hover:text-red-600"
+                        title="Xóa tệp này"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
             ) : null}
           </div>
         </label>

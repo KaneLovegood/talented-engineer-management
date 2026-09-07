@@ -37,21 +37,21 @@ const METHOD_GUIDES: Record<
   }
 > = {
   TIERS: {
-    title: 'Bậc thang (Tiers)',
+    title: 'Phân bậc / Bậc thang',
     description:
       'Chia giá trị thành các khoảng số [Từ - Đến] hoặc gán mức điểm cố định cho từng phương án lựa chọn.',
     suggestion:
       'Xếp loại (Xuất sắc / Giỏi), cấp giải thưởng (Nhất / Nhì / Ba), khoảng điểm TOEIC / IELTS, điểm rèn luyện.',
   },
   LINEAR: {
-    title: 'Tuyến tính (Linear)',
+    title: 'Tuyến tính',
     description:
       'Điểm cơ bản tại mốc đầu, sau đó mỗi bước tăng giá trị sẽ tự động cộng thêm điểm (có thể thêm điểm thưởng khi vượt mốc).',
     suggestion:
       'Điểm GPA (ví dụ: từ 3.2, mỗi 0.1 cộng +0.25đ), số tín chỉ tích lũy, số giờ nghiên cứu / tập huấn.',
   },
   MATRIX: {
-    title: 'Ma trận 2 chiều (Matrix)',
+    title: 'Ma trận 2 chiều',
     description:
       'Kết hợp đồng thời 2 trường thông tin (Hàng × Cột) để tra cứu điểm tại các ô giao nhau.',
     suggestion:

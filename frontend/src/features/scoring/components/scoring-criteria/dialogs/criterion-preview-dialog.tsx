@@ -41,7 +41,7 @@ export function CriterionPreviewDialog({
           <div>
             <h2 className="text-base font-bold text-[#191c1e]">Xem trước form nộp của sinh viên</h2>
             <p className="mt-0.5 text-xs text-[#62656f]">
-              Tiêu chí: <strong>{criterion.name}</strong> ({criterion.code})
+              Tiêu chí: <strong>{criterion.name}</strong>
             </p>
           </div>
           <button
@@ -59,7 +59,9 @@ export function CriterionPreviewDialog({
             criterionName={criterion.name}
             criterionDescription={criterion.description}
             isMandatory={criterion.isMandatory}
+            allowMultipleEvidence={criterion.allowMultipleEvidence}
             maxScore={criterion.maxScore}
+            weight={criterion.weight}
             fields={criterion.inputSchema ?? []}
           />
         </div>

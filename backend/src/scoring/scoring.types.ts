@@ -88,6 +88,7 @@ export interface CriterionTemplateResponse {
   weight: number;
   fallbackScore: number;
   isMandatory: boolean;
+  allowMultipleEvidence?: boolean;
   inputSchema: AchievementAttributeField[];
   scoring: CriterionScoringConfig;
   createdAt: string;
@@ -149,6 +150,7 @@ export interface EvaluationCriterionResponse {
   weight: number;
   fallbackScore: number;
   isMandatory: boolean;
+  allowMultipleEvidence?: boolean;
   gpaConfig: GpaIncrementConfigResponse | null;
   creditConfig: CreditRegulationConfigResponse | null;
   professionalTrainingConfig: ProfessionalTrainingConfigResponse | null;

@@ -24,11 +24,12 @@ export class CriterionTemplateScoringDto {
 }
 
 export class CriterionTemplateDto {
-  @IsString() @Matches(/^[A-Za-z][A-Za-z0-9_]*$/) @MaxLength(80) code!: string;
+  @IsOptional() @IsString() @Matches(/^[A-Za-z][A-Za-z0-9_]*$/) @MaxLength(80) code?: string;
   @IsString() @MaxLength(200) name!: string;
   @IsString() @MaxLength(1000) description!: string;
-  @IsEnum(['ACADEMIC', 'PERSONAL_ACHIEVEMENT', 'OTHER']) category!:
-    'ACADEMIC' | 'PERSONAL_ACHIEVEMENT' | 'OTHER';
+  @IsOptional()
+  @IsEnum(['ACADEMIC', 'PERSONAL_ACHIEVEMENT', 'OTHER'])
+  category?: 'ACADEMIC' | 'PERSONAL_ACHIEVEMENT' | 'OTHER';
   @IsOptional() @IsBoolean() isSystem?: boolean;
   @IsOptional() @IsEnum(PublicationScope) publicationScope?: PublicationScope;
   @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) maxScore!: number;
@@ -39,6 +40,7 @@ export class CriterionTemplateDto {
   @Min(0)
   fallbackScore?: number;
   @IsOptional() @IsBoolean() isMandatory?: boolean;
+  @IsOptional() @IsBoolean() allowMultipleEvidence?: boolean;
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => AchievementAttributeFieldDto)
