@@ -38,10 +38,13 @@ interface StudentRecord {
 }
 
 interface ProfileRecord {
+  className?: string;
+  cohort?: string;
   dateOfBirth?: Date;
   phone?: string;
   placeOfBirth?: string;
   publishedFields?: string[];
+  specialization?: string;
 }
 
 interface ProgramClassesRepositoryPort {
@@ -58,6 +61,7 @@ interface ProgramClassesRepositoryPort {
   }): Promise<unknown>;
   createClass(programId: string, code: string, name: string): Promise<ProgramClassRecord>;
   deleteClass(classId: string): Promise<ProgramClassRecord | null>;
+  findActiveEnrollment(studentId: string): Promise<EnrollmentRecord | null>;
   findActiveEnrollmentForStudent(
     programId: string,
     studentId: string,
@@ -93,11 +97,13 @@ interface ProgramClassesRepositoryPort {
   updateStudent(
     studentId: string,
     input: {
+      className?: string;
       dateOfBirth?: Date;
       name?: string;
       phone?: string;
       placeOfBirth?: string;
       publishedFields?: string[];
+      specialization?: string;
     },
   ): Promise<unknown>;
 }
@@ -331,18 +337,22 @@ export class ProgramClassesService {
   async updateMyProfile(
     user: AuthUser,
     input: {
+      className?: string;
       dateOfBirth?: string;
       phone?: string;
       placeOfBirth?: string;
       publishedFields?: string[];
+      specialization?: string;
     },
   ) {
     this.assertStudent(user);
     await this.repository.updateStudent(user.id, {
+      className: input.className?.trim(),
       dateOfBirth: input.dateOfBirth ? new Date(input.dateOfBirth) : undefined,
       phone: input.phone?.trim(),
       placeOfBirth: input.placeOfBirth?.trim(),
       publishedFields: input.publishedFields,
+      specialization: input.specialization?.trim(),
     });
     return this.getMyProfile(user);
   }
@@ -430,7 +440,7 @@ export class ProgramClassesService {
     item: { enrollment: EnrollmentRecord; profile: ProfileRecord | null; user: StudentRecord },
   ) {
     const profile = item.profile;
-    const self = viewer.id === item.user._id;
+    const self = String(viewer.id) === String(item.user._id);
     const staff = !viewer.roleCodes.includes('STUDENT');
     const published = new Set(profile?.publishedFields ?? []);
     return {
@@ -440,6 +450,10 @@ export class ProgramClassesService {
       id: item.user._id,
       name: item.user.name,
       studentCode: item.user.institutionalCode,
+      className: profile?.className ?? null,
+      cohort: profile?.cohort ?? null,
+      publishedFields: profile?.publishedFields ?? [],
+      specialization: profile?.specialization ?? null,
       ...(staff || self || published.has('institutionalEmail')
         ? { institutionalEmail: item.user.institutionalEmail }
         : {}),

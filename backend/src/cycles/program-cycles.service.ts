@@ -127,11 +127,14 @@ export class ProgramCyclesService {
         .lean()
         .exec(),
     ]);
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const versionIds = [
       ...new Set(programVersions.flatMap((item) => item.scoringRuleSetVersionIds)),
     ];
     const publishedVersions = await this.ruleSetVersionModel
-      .find({ _id: { $in: versionIds }, status: 'PUBLISHED' })
+      .find(
+        isSystemAdmin ? { status: 'PUBLISHED' } : { _id: { $in: versionIds }, status: 'PUBLISHED' },
+      )
       .lean()
       .exec();
     const versionsByProgramId = new Map<string, Set<string>>();
@@ -156,7 +159,9 @@ export class ProgramCyclesService {
       id: program._id,
       name: program.name,
       scoringRuleSetVersions: publishedVersions
-        .filter((version) => versionsByProgramId.get(program._id)?.has(version._id))
+        .filter(
+          (version) => isSystemAdmin || versionsByProgramId.get(program._id)?.has(version._id),
+        )
         .map((version) => ({ id: version._id, versionNumber: version.versionNumber })),
       nextRoundNumber:
         (roundsByKey.get(`${program._id}:${selectedAcademicYear}:ADMISSION`) ?? 0) + 1,
@@ -212,7 +217,7 @@ export class ProgramCyclesService {
 
   async createCycle(user: AuthUser, dto: CreateCycleDto) {
     const program = await this.requireManagedActiveProgram(user, dto.programId);
-    await this.assertLinkedPublishedCriteria(program._id, dto.scoringRuleSetVersionId);
+    await this.assertLinkedPublishedCriteria(program._id, dto.scoringRuleSetVersionId, user);
     this.assertSchedule(dto);
 
     const type = dto.type ?? 'ADMISSION';
@@ -294,7 +299,7 @@ export class ProgramCyclesService {
       throw new BadRequestException('Không thể đổi chương trình của đợt xét tuyển.');
     }
     if (dto.scoringRuleSetVersionId) {
-      await this.assertLinkedPublishedCriteria(cycle.programId, dto.scoringRuleSetVersionId);
+      await this.assertLinkedPublishedCriteria(cycle.programId, dto.scoringRuleSetVersionId, user);
     }
     this.assertSchedule({ ...cycle.toObject(), ...dto });
 
@@ -342,9 +347,12 @@ export class ProgramCyclesService {
     }
     if (
       (status === 'RESULT_READY' || status === 'PUBLISHED') &&
-      !user.roleCodes.includes('MAJOR_HEAD')
+      !user.roleCodes.includes('MAJOR_HEAD') &&
+      !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
     ) {
-      throw new ForbiddenException('Only the Major Head can finalize or publish cycle results.');
+      throw new ForbiddenException(
+        'Only the Major Head or Administrator can finalize or publish cycle results.',
+      );
     }
 
     const session = await this.connection.startSession();
@@ -671,7 +679,11 @@ export class ProgramCyclesService {
     );
   }
 
-  private async assertLinkedPublishedCriteria(programId: string, versionId: string) {
+  private async assertLinkedPublishedCriteria(
+    programId: string,
+    versionId: string,
+    user?: AuthUser,
+  ) {
     const version = await this.ruleSetVersionModel.findById(versionId).lean().exec();
     if (!version || version.status !== 'PUBLISHED') {
       throw new BadRequestException('Phiên bản bộ tiêu chí phải ở trạng thái đã công bố.');
@@ -680,7 +692,13 @@ export class ProgramCyclesService {
       .exists({ programId, scoringRuleSetVersionIds: versionId })
       .exec();
     if (!linked) {
-      throw new ConflictException({ code: 'CYCLE_CRITERIA_NOT_LINKED' });
+      if (user?.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+        await this.programVersionModel
+          .updateOne({ programId }, { $addToSet: { scoringRuleSetVersionIds: versionId } })
+          .exec();
+      } else {
+        throw new ConflictException({ code: 'CYCLE_CRITERIA_NOT_LINKED' });
+      }
     }
     if ((await this.criterionModel.countDocuments({ scoringRuleSetVersionId: versionId })) === 0) {
       throw new ConflictException('Phiên bản bộ tiêu chí chưa có tiêu chí nào.');

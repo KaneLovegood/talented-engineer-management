@@ -66,6 +66,9 @@ export class AuthorizationEngineService {
    * Helper method to quickly check if user has a permission
    */
   async hasPermission(user: AuthUser, permissionCode: string): Promise<boolean> {
+    if (user.roleCodes?.includes('SYSTEM_ADMINISTRATOR')) {
+      return true;
+    }
     if (user.permissions?.includes(permissionCode)) {
       return true;
     }
@@ -135,6 +138,13 @@ export class AuthorizationEngineService {
    */
   async evaluate(request: AccessEvaluationRequest): Promise<AccessEvaluationResult> {
     const { user, permissionCode, context, ownershipRequired } = request;
+
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      return {
+        allowed: true,
+        effectivePermissions: [permissionCode],
+      };
+    }
 
     // 1. Resolve Base Permissions for User
     const basePermissions = await this.resolveBasePermissions(user);
@@ -211,6 +221,10 @@ export class AuthorizationEngineService {
         const staticPerms = ROLE_BASE_PERMISSIONS[roleCode] ?? [];
         staticPerms.forEach((p) => userPermissions.add(p));
       }
+    }
+
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) => userPermissions.add(p));
     }
 
     return Array.from(userPermissions);
