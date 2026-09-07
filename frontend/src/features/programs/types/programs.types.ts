@@ -157,6 +157,7 @@ export interface StudentProfile {
   institutionalEmail?: string;
   name: string;
   phone?: string | null;
+  placeOfBirth?: string | null;
   publishedFields?: string[];
   studentCode: string;
 }
@@ -164,5 +165,6 @@ export interface StudentProfile {
 export interface UpdateMyProfileInput {
   dateOfBirth?: string;
   phone?: string;
+  placeOfBirth?: string;
   publishedFields?: string[];
 }

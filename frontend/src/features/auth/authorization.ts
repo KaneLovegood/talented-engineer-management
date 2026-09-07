@@ -85,6 +85,9 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     exact: true,
     path: '/dashboard',
   },
+  {
+    path: '/dashboard/profile',
+  },
 ];
 
 function matchesPage(pathname: string, { exact = false, path }: PagePermission): boolean {
@@ -110,6 +113,7 @@ export function canAccessDashboardPath(
   if (isStudent) {
     const studentAllowedPaths = [
       '/dashboard',
+      '/dashboard/profile',
       '/dashboard/cycles',
       '/dashboard/achievements',
       '/dashboard/achievements/declare',

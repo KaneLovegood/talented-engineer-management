@@ -1840,24 +1840,6 @@ function StudentApplicationsView() {
         <section className="overflow-hidden rounded-2xl border border-[#c4c6d2]/40 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
           {isPendingApps ? (
             <TableSkeleton label="Đang tải danh sách hồ sơ" rows={4} />
-          ) : applications.length === 0 ? (
-            <div className="p-12 text-center">
-              <FileText className="mx-auto mb-3 size-12 text-slate-400" />
-              <h3 className="text-base font-bold text-slate-800">
-                Bạn chưa có hồ sơ xét tuyển nào
-              </h3>
-              <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-                Hiện tại bạn chưa nộp hồ sơ đăng ký xét tuyển lớp Kỹ sư Tài năng. Hãy truy cập trang
-                Đợt xét tuyển để bắt đầu nộp hồ sơ.
-              </p>
-              <div className="mt-5">
-                <Link href="/dashboard/cycles">
-                  <Button className="h-10 bg-[#002b6b] px-5 text-xs font-semibold text-white hover:bg-[#1a428a]">
-                    Xem các đợt xét tuyển đang mở
-                  </Button>
-                </Link>
-              </div>
-            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[850px] border-collapse text-left">
@@ -1872,80 +1854,111 @@ function StudentApplicationsView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#c4c6d2]/20 text-xs">
-                  {applications.map((app, idx) => {
-                    const cycleInfo = cycles.find((c) => c.id === app.cycleId);
-                    const cycleTitle =
-                      app.cycleName && app.cycleName !== 'Đợt xét tuyển KSTN'
-                        ? app.cycleName
-                        : cycleInfo?.name || app.cycleName || 'Đợt xét tuyển KSTN';
-                    const progTitle =
-                      app.programName && app.programName !== 'Chương trình KSTN'
-                        ? app.programName
-                        : cycleInfo?.programName ||
-                          app.programName ||
-                          'Chương trình Kỹ sư Tài năng';
-                    const facultyTitle = app.facultyName || cycleInfo?.facultyName || '';
+                  {applications.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-16 text-center">
+                        <div className="mx-auto max-w-md">
+                          <div className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 shadow-2xs">
+                            <FileText className="size-7" />
+                          </div>
+                          <h3 className="text-base font-bold text-slate-800">
+                            Bạn chưa có hồ sơ xét tuyển nào
+                          </h3>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                            Hiện tại bạn chưa nộp hồ sơ đăng ký xét tuyển lớp Kỹ sư Tài năng. Hãy
+                            truy cập trang Đợt xét tuyển để xem các đợt đang mở và nộp hồ sơ.
+                          </p>
+                          <div className="mt-5">
+                            <Link href="/dashboard/cycles">
+                              <Button className="h-9 bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]">
+                                <FileCheck2 className="mr-1.5 size-3.5" /> Xem các đợt xét tuyển
+                                đang mở
+                              </Button>
+                            </Link>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    applications.map((app, idx) => {
+                      const cycleInfo = cycles.find((c) => c.id === app.cycleId);
+                      const cycleTitle =
+                        app.cycleName && app.cycleName !== 'Đợt xét tuyển KSTN'
+                          ? app.cycleName
+                          : cycleInfo?.name || app.cycleName || 'Đợt xét tuyển KSTN';
+                      const progTitle =
+                        app.programName && app.programName !== 'Chương trình KSTN'
+                          ? app.programName
+                          : cycleInfo?.programName ||
+                            app.programName ||
+                            'Chương trình Kỹ sư Tài năng';
+                      const facultyTitle = app.facultyName || cycleInfo?.facultyName || '';
 
-                    const st = statusDisplayNames[app.status] || app.status;
-                    const stClass = statusClassNames[app.status] || 'bg-slate-100 text-slate-700';
+                      const st = statusDisplayNames[app.status] || app.status;
+                      const stClass = statusClassNames[app.status] || 'bg-slate-100 text-slate-700';
 
-                    const hasScore =
-                      (app.status === 'APPROVED' ||
-                        app.status === 'SCORED' ||
-                        app.status === 'PUBLISHED') &&
-                      app.totalScore !== undefined &&
-                      app.totalScore !== null &&
-                      !isNaN(Number(app.totalScore));
+                      const hasScore =
+                        (app.status === 'APPROVED' ||
+                          app.status === 'SCORED' ||
+                          app.status === 'PUBLISHED') &&
+                        app.totalScore !== undefined &&
+                        app.totalScore !== null &&
+                        !isNaN(Number(app.totalScore));
 
-                    return (
-                      <tr
-                        key={app.id || app.cycleId || idx}
-                        className="transition-colors hover:bg-slate-50"
-                      >
-                        <td className="px-4 py-3.5 text-center text-slate-500">{idx + 1}</td>
-                        <td className="px-4 py-3.5">
-                          <div className="text-sm font-bold text-slate-900">{cycleTitle}</div>
-                          <span className="mt-0.5 block text-[11px] font-medium text-[#002b6b]">
-                            {progTitle} {facultyTitle ? `• ${facultyTitle}` : ''}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <span className="block font-medium text-slate-700">
-                            {app.submissionMethod === 'PAPER' ? 'Nộp hồ sơ giấy' : 'Nộp trực tuyến'}
-                          </span>
-                          <span className="text-[11px] text-slate-500">
-                            {app.submittedAt ? formatDate(app.submittedAt) : 'Bản nháp (chưa nộp)'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5 text-center">
-                          {hasScore ? (
-                            <span className="inline-block rounded-lg border border-[#c6d7fe] bg-[#edf3ff] px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b]">
-                              {Number(app.totalScore).toFixed(2)}
+                      return (
+                        <tr
+                          key={app.id || app.cycleId || idx}
+                          className="transition-colors hover:bg-slate-50"
+                        >
+                          <td className="px-4 py-3.5 text-center text-slate-500">{idx + 1}</td>
+                          <td className="px-4 py-3.5">
+                            <div className="text-sm font-bold text-slate-900">{cycleTitle}</div>
+                            <span className="mt-0.5 block text-[11px] font-medium text-[#002b6b]">
+                              {progTitle} {facultyTitle ? `• ${facultyTitle}` : ''}
                             </span>
-                          ) : (
-                            <span className="font-mono text-slate-400">--</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5 text-center">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${stClass}`}
-                          >
-                            {st}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5 text-center">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setSelectedApp(app)}
-                            className="h-8 border-[#002b6b]/30 px-3 text-xs font-semibold text-[#002b6b] shadow-2xs hover:bg-[#002b6b] hover:text-white"
-                          >
-                            <Eye className="mr-1.5 size-3.5" /> Xem chi tiết hồ sơ
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <span className="block font-medium text-slate-700">
+                              {app.submissionMethod === 'PAPER'
+                                ? 'Nộp hồ sơ giấy'
+                                : 'Nộp trực tuyến'}
+                            </span>
+                            <span className="text-[11px] text-slate-500">
+                              {app.submittedAt
+                                ? formatDate(app.submittedAt)
+                                : 'Bản nháp (chưa nộp)'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 text-center">
+                            {hasScore ? (
+                              <span className="inline-block rounded-lg border border-[#c6d7fe] bg-[#edf3ff] px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b]">
+                                {Number(app.totalScore).toFixed(2)}
+                              </span>
+                            ) : (
+                              <span className="font-mono text-slate-400">--</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5 text-center">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${stClass}`}
+                            >
+                              {st}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 text-center">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setSelectedApp(app)}
+                              className="h-8 border-[#002b6b]/30 px-3 text-xs font-semibold text-[#002b6b] shadow-2xs hover:bg-[#002b6b] hover:text-white"
+                            >
+                              <Eye className="mr-1.5 size-3.5" /> Xem chi tiết hồ sơ
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>

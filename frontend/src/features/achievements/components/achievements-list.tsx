@@ -60,12 +60,28 @@ interface ListProps {
 export function AchievementsList(props: ListProps) {
   if (props.achievements.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-[#c4c6d2] bg-white px-6 py-12 text-center">
-        <FileCheck2 aria-hidden="true" className="mx-auto size-10 text-[#395ca5]" />
-        <h2 className="mt-4 font-semibold">Chưa có thành tích nào</h2>
-        <p className="mt-1 text-sm text-[#434651]">
-          Chọn khai báo thủ công hoặc AI hỗ trợ để nộp thành tích đầu tiên.
-        </p>
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <div className="p-8 text-center sm:p-12">
+          <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 text-[#002b6b] ring-8 ring-blue-50/50">
+            <FileCheck2 aria-hidden="true" className="size-8 text-[#002b6b]" />
+          </div>
+          <h2 className="mt-4 text-lg font-bold text-slate-900">
+            Chưa có thành tích hoặc minh chứng nào
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-slate-500 sm:text-sm">
+            Bạn chưa khai báo thành tích nào vào hồ sơ cá nhân. Hãy thêm chứng chỉ tiếng Anh, giải
+            thưởng học thuật hoặc nghiên cứu khoa học để sẵn sàng nộp xét tuyển KSTN.
+          </p>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <a
+              href="/dashboard/achievements/declare"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
+            >
+              <FileText className="size-3.5" /> Khai báo thủ công
+            </a>
+          </div>
+        </div>
       </div>
     );
   }

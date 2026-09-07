@@ -18,9 +18,13 @@ import { ScoringGroupDto } from './scoring-group.dto';
 
 export class CriterionInputDefinitionDto {
   @ApiHideProperty()
+  @IsOptional()
   achievementTypeId?: string;
+
   @ApiHideProperty()
+  @IsOptional()
   publicationScope?: any;
+
   @IsArray()
   @ArrayMaxSize(50)
   @ValidateNested({ each: true })
@@ -54,10 +58,15 @@ export class CriterionDto {
 
   // Legacy fields remain typed until the old rule-set endpoints are removed.
   @ApiHideProperty()
+  @IsOptional()
   categoryCode?: string;
+
   @ApiHideProperty()
+  @IsOptional()
   criterionTypeCode?: string;
+
   @ApiHideProperty()
+  @IsOptional()
   gpaConfig?: {
     scale: 4 | 10;
     minimumGpa: number;
@@ -66,7 +75,9 @@ export class CriterionDto {
     baseScore: number;
     pointsPerIncrement: number;
   };
+
   @ApiHideProperty()
+  @IsOptional()
   creditConfig?: {
     minimumPassedCredits: number;
     baseBonusScore: number;
@@ -76,7 +87,9 @@ export class CriterionDto {
     allowedFailedCredits?: number;
     penaltyPerFailedCredit?: number;
   };
+
   @ApiHideProperty()
+  @IsOptional()
   professionalTrainingConfig?: {
     allowOnline: boolean;
     allowOffline: boolean;
@@ -85,7 +98,10 @@ export class CriterionDto {
     additionalBonusDurationHours?: number;
     additionalBonusScore?: number;
   };
+
   @ApiHideProperty()
+  @IsOptional()
+  @IsArray()
   rules: Array<{
     ruleType: 'NUMERIC_RANGE' | 'CATEGORY_MATCH' | 'EXACT_VALUE';
     metricCode: string;
@@ -100,11 +116,18 @@ export class CriterionDto {
 
 export class UpdateCriterionDefinitionDto {
   @ApiHideProperty()
+  @IsOptional()
   fields?: AchievementAttributeFieldDto[];
+
   @ApiHideProperty()
+  @IsOptional()
   publicationScope?: any;
+
   @ApiHideProperty()
+  @IsOptional()
   name?: string;
+
   @ApiHideProperty()
+  @IsOptional()
   description?: string;
 }

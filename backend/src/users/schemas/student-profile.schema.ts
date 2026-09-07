@@ -6,6 +6,7 @@ export const STUDENT_PROFILE_PUBLISHABLE_FIELDS = [
   'institutionalEmail',
   'phone',
   'dateOfBirth',
+  'placeOfBirth',
 ] as const;
 export type StudentProfilePublishableField = (typeof STUDENT_PROFILE_PUBLISHABLE_FIELDS)[number];
 
@@ -31,6 +32,9 @@ export class StudentProfileEntity {
 
   @Prop({ type: Date })
   dateOfBirth?: Date;
+
+  @Prop({ trim: true })
+  placeOfBirth?: string;
 
   @Prop({ select: false, trim: true })
   avatarStorageKey?: string;
