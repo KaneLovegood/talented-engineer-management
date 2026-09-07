@@ -62,14 +62,17 @@ import {
   admissionCycleQueryKeys,
   admissionCycleQueryOptions,
   cycleApplicationsQueryOptions,
+  cycleCreationOptionsQueryOptions,
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import type {
   AdmissionCycleStatus,
   CycleApplicationSummary,
+  UpdateAdmissionCycleInput,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
+import { scoringQueryKeys } from '@/features/scoring/hooks/scoring.queries';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
@@ -202,6 +205,12 @@ export function AdmissionCycleDetailView() {
   const cycle = cycleQuery.data;
   const program = programsQuery.data?.find((p) => p.id === cycle?.programId);
 
+  const { data: cycleOptions = [] } = useQuery(
+    cycleCreationOptionsQueryOptions(cycle?.academicYear, Boolean(cycle?.academicYear)),
+  );
+  const selectedProgramOption = cycleOptions.find((opt) => opt.id === cycle?.programId);
+  const availableScoringVersions = selectedProgramOption?.scoringRuleSetVersions ?? [];
+
   // Combine application data: reviewer applications provide rich details (student name, code, score, breakdown), fallback to cycle applications
   const applications = useMemo(() => {
     const reviewerList = reviewerAppsQuery.data ?? [];
@@ -209,6 +218,7 @@ export function AdmissionCycleDetailView() {
       return reviewerList.map((app: any) => ({
         ...app,
         score: app.totalScore ?? app.score,
+        requiresCriteriaResubmission: Boolean(app.requiresCriteriaResubmission),
       }));
     }
     const cycleList = cycleApplicationsQuery.data ?? [];
@@ -223,6 +233,7 @@ export function AdmissionCycleDetailView() {
       submissionMethod: app.submissionMethod,
       submittedAt: app.submittedAt,
       score: app.totalScore ?? app.score,
+      requiresCriteriaResubmission: Boolean(app.requiresCriteriaResubmission),
     }));
   }, [reviewerAppsQuery.data, cycleApplicationsQuery.data, cycleId]);
 
@@ -634,6 +645,10 @@ export function AdmissionCycleDetailView() {
   const [editApplicationEndAt, setEditApplicationEndAt] = useState('');
   const [editQuota, setEditQuota] = useState('');
   const [editDescription, setEditDescription] = useState('');
+  const [editScoringRuleSetVersionId, setEditScoringRuleSetVersionId] = useState('');
+  const [editReplacementReason, setEditReplacementReason] = useState('');
+  const [confirmApplicationReset, setConfirmApplicationReset] = useState(false);
+  const [paperStudentCode, setPaperStudentCode] = useState('');
 
   const statusMutation = useMutation({
     mutationFn: (status: AdmissionCycleStatus) => updateAdmissionCycleStatus(cycleId, status),
@@ -709,8 +724,7 @@ export function AdmissionCycleDetailView() {
   });
 
   const editMutation = useMutation({
-    mutationFn: (input: { applicationEndAt?: string; description?: string; quota?: number }) =>
-      updateAdmissionCycle(cycleId, input),
+    mutationFn: (input: UpdateAdmissionCycleInput) => updateAdmissionCycle(cycleId, input),
     onError: (error) => {
       notification.error(admissionCycleErrorMessage(error));
     },
@@ -718,6 +732,12 @@ export function AdmissionCycleDetailView() {
       queryClient.setQueryData(admissionCycleQueryKeys.detail(cycleId), updated);
       void queryClient.invalidateQueries({
         queryKey: admissionCycleQueryKeys.all,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'applications', cycleId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: scoringQueryKeys.all,
       });
       notification.success('Đã cập nhật thông tin đợt xét tuyển.');
       setIsEditDialogOpen(false);
@@ -772,6 +792,9 @@ export function AdmissionCycleDetailView() {
     setEditApplicationEndAt(cycle?.applicationEndAt ? cycle.applicationEndAt.slice(0, 16) : '');
     setEditQuota(cycle?.quota ? String(cycle.quota) : '');
     setEditDescription(cycle?.description ?? '');
+    setEditScoringRuleSetVersionId(cycle?.scoringRuleSetVersionId ?? '');
+    setEditReplacementReason('');
+    setConfirmApplicationReset(false);
     setIsEditDialogOpen(true);
   }
 
@@ -852,6 +875,15 @@ export function AdmissionCycleDetailView() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      onClick={openEditDialog}
+                      className="h-9 px-3 text-xs font-medium"
+                    >
+                      <Edit className="mr-1.5 size-3.5" /> Chỉnh sửa
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => setStatusTarget('SCHEDULED')}
                       className="h-9 px-3 text-xs font-medium"
                     >
@@ -897,6 +929,15 @@ export function AdmissionCycleDetailView() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      onClick={openEditDialog}
+                      className="h-9 px-3 text-xs font-medium"
+                    >
+                      <Edit className="mr-1.5 size-3.5" /> Chỉnh sửa
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => setStatusTarget('CANCELLED')}
                       className="h-9 border-rose-200 px-3 text-xs font-medium text-rose-700 hover:bg-rose-50"
                     >
@@ -922,7 +963,7 @@ export function AdmissionCycleDetailView() {
                       onClick={openEditDialog}
                       className="h-9 px-3 text-xs font-medium"
                     >
-                      <Edit className="mr-1.5 size-3.5" /> Gia hạn
+                      <Edit className="mr-1.5 size-3.5" /> Chỉnh sửa / Gia hạn
                     </Button>
                     <Button
                       type="button"
@@ -1330,13 +1371,20 @@ export function AdmissionCycleDetailView() {
                                 )}
                               </td>
                               <td className="px-3.5 py-3 text-center whitespace-nowrap">
-                                <span
-                                  className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
-                                    statusClassNames[app.status] || 'bg-slate-100 text-slate-600'
-                                  }`}
-                                >
-                                  {statusDisplayNames[app.status] || app.status}
-                                </span>
+                                <div className="inline-flex flex-col items-center gap-1">
+                                  <span
+                                    className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+                                      statusClassNames[app.status] || 'bg-slate-100 text-slate-600'
+                                    }`}
+                                  >
+                                    {statusDisplayNames[app.status] || app.status}
+                                  </span>
+                                  {app.requiresCriteriaResubmission && (
+                                    <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-orange-800">
+                                      Cần nộp lại tiêu chí
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td className="px-3.5 py-3 text-right whitespace-nowrap">
                                 <div
@@ -1358,6 +1406,25 @@ export function AdmissionCycleDetailView() {
                                       className="h-7.5 border-amber-300 bg-amber-50 px-2.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
                                     >
                                       <FileCheck className="mr-1 size-3" /> Xác nhận nhận đơn
+                                    </Button>
+                                  )}
+
+                                  {app.requiresCriteriaResubmission && hasUpdatePermission && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => {
+                                        setPaperStudentCode(
+                                          app.studentCode && app.studentCode !== '—'
+                                            ? app.studentCode
+                                            : '',
+                                        );
+                                        setIsPaperDialogOpen(true);
+                                      }}
+                                      className="h-7.5 border-orange-300 bg-orange-50 px-2.5 text-[11px] font-semibold text-orange-900 hover:bg-orange-100"
+                                    >
+                                      <PenTool className="mr-1 size-3" /> Cập nhật đơn giấy
                                     </Button>
                                   )}
 
@@ -2314,7 +2381,11 @@ export function AdmissionCycleDetailView() {
           cycleId={cycleId}
           cycleName={cycle.name}
           isOpen={isPaperDialogOpen}
-          onClose={() => setIsPaperDialogOpen(false)}
+          initialStudentCode={paperStudentCode}
+          onClose={() => {
+            setIsPaperDialogOpen(false);
+            setPaperStudentCode('');
+          }}
         />
 
         {/* ========================================================================= */}
@@ -2546,14 +2617,13 @@ export function AdmissionCycleDetailView() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="animate-in zoom-in-95 w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+              className="animate-in zoom-in-95 max-h-[90vh] overflow-y-auto w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
             >
               <h3 className="text-base font-bold text-slate-900">
-                Gia hạn thời gian / Chỉnh sửa đợt xét tuyển
+                Chỉnh sửa / Gia hạn đợt xét tuyển
               </h3>
               <p className="text-xs text-slate-600">
-                Đối với đợt đang mở, bạn có thể gia hạn thời gian nhận hồ sơ (muộn hơn hiện tại),
-                cập nhật chỉ tiêu tuyển hoặc mô tả.
+                Cập nhật thời hạn nhận hồ sơ, chỉ tiêu tuyển, mô tả hoặc thay đổi phiên bản bộ tiêu chí xét tuyển.
               </p>
 
               <div>
@@ -2580,6 +2650,73 @@ export function AdmissionCycleDetailView() {
                 />
               </div>
 
+              {['DRAFT', 'SCHEDULED', 'OPEN'].includes(cycle.status) &&
+                availableScoringVersions.length > 0 && (
+                  <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Phiên bản bộ tiêu chí xét tuyển
+                      </label>
+                      <select
+                        value={editScoringRuleSetVersionId}
+                        onChange={(e) => setEditScoringRuleSetVersionId(e.target.value)}
+                        className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                      >
+                        {availableScoringVersions.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            Phiên bản v{v.versionNumber}{' '}
+                            {v.id === cycle.scoringRuleSetVersionId ? '(Đang áp dụng)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {editScoringRuleSetVersionId !== cycle.scoringRuleSetVersionId && (
+                      <div className="space-y-3 pt-1">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700">
+                            Lý do thay đổi bộ tiêu chí <span className="text-rose-600">*</span>
+                          </label>
+                          <textarea
+                            value={editReplacementReason}
+                            onChange={(e) => setEditReplacementReason(e.target.value)}
+                            rows={2}
+                            placeholder="Nhập lý do thay đổi phiên bản tiêu chí xét tuyển..."
+                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs focus:border-[#002b6b] focus:outline-none"
+                          />
+                        </div>
+
+                        {applications.length > 0 && (
+                          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+                            <div className="flex items-start gap-2 font-semibold">
+                              <AlertCircle className="size-4 shrink-0 text-amber-600 mt-0.5" />
+                              <span>
+                                Đợt xét tuyển này hiện có {applications.length} hồ sơ đã đăng ký.
+                              </span>
+                            </div>
+                            <p className="leading-relaxed text-amber-800">
+                              Khi thay đổi phiên bản bộ tiêu chí, toàn bộ tiêu chí đã chọn trong các
+                              hồ sơ sẽ được đặt lại và chuyển sang trạng thái yêu cầu thí sinh/cán
+                              bộ cập nhật lại theo bộ tiêu chí mới.
+                            </p>
+                            <label className="flex items-start gap-2 cursor-pointer font-medium text-slate-800 pt-1">
+                              <input
+                                type="checkbox"
+                                checked={confirmApplicationReset}
+                                onChange={(e) => setConfirmApplicationReset(e.target.checked)}
+                                className="mt-0.5 rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
+                              />
+                              <span>
+                                Tôi hiểu và đồng ý đặt lại lựa chọn tiêu chí của các hồ sơ hiện có
+                              </span>
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
                   Mô tả / Ghi chú
@@ -2604,12 +2741,37 @@ export function AdmissionCycleDetailView() {
                 <Button
                   type="button"
                   onClick={() => {
+                    const isChangingCriteriaVersion =
+                      Boolean(editScoringRuleSetVersionId) &&
+                      editScoringRuleSetVersionId !== cycle.scoringRuleSetVersionId;
+
+                    if (isChangingCriteriaVersion) {
+                      if (!editReplacementReason.trim()) {
+                        notification.error('Vui lòng nhập lý do thay đổi bộ tiêu chí.');
+                        return;
+                      }
+                      if (applications.length > 0 && !confirmApplicationReset) {
+                        notification.error(
+                          'Vui lòng xác nhận đồng ý đặt lại lựa chọn tiêu chí của các hồ sơ hiện có.',
+                        );
+                        return;
+                      }
+                    }
+
                     editMutation.mutate({
                       applicationEndAt: editApplicationEndAt
                         ? new Date(editApplicationEndAt).toISOString()
                         : undefined,
                       description: editDescription.trim() || undefined,
                       quota: editQuota ? Number(editQuota) : undefined,
+                      ...(isChangingCriteriaVersion
+                        ? {
+                            scoringRuleSetVersionId: editScoringRuleSetVersionId,
+                            currentScoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
+                            replacementReason: editReplacementReason.trim(),
+                            confirmApplicationReset,
+                          }
+                        : {}),
                     });
                   }}
                   disabled={editMutation.isPending}

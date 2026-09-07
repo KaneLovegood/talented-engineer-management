@@ -53,13 +53,14 @@ import {
   systemTemplatesManagementQueryOptions,
   systemTemplatesQueryOptions,
 } from '@/features/scoring/hooks/scoring.queries';
-import type {
-  DeleteRuleSetBlockedResponse,
-  RuleSetLifecycle,
-  ScoringRuleSet,
-  ScoringRuleSetBlockers,
-  ScoringRuleSetListResponse,
-  SystemScoringTemplate,
+import {
+  type DeleteRuleSetBlockedResponse,
+  isVersionEditableInPlace,
+  type RuleSetLifecycle,
+  type ScoringRuleSet,
+  type ScoringRuleSetBlockers,
+  type ScoringRuleSetListResponse,
+  type SystemScoringTemplate,
 } from '@/features/scoring/types/scoring.types';
 import { useDebounce } from '@/hooks/use-debounce';
 import { notification, notifyApiError } from '@/lib/notification';
@@ -263,17 +264,18 @@ export function ScoringCriteriaManagerList({
   const queryClient = useQueryClient();
 
   const cloneMutation = useMutation({
-    mutationFn: (ruleSetId: string) => cloneVersion(ruleSetId),
-    onSuccess: (version, ruleSetId) => {
+    mutationFn: ({ ruleSetId, versionId }: { ruleSetId: string; versionId?: string }) =>
+      cloneVersion(ruleSetId, versionId),
+    onSuccess: (version, vars) => {
       void queryClient.invalidateQueries({
-        queryKey: scoringQueryKeys.versions(ruleSetId),
+        queryKey: scoringQueryKeys.versions(vars.ruleSetId),
       });
       void queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.ruleSetsRoot(),
       });
       notification.success(`Đã tạo phiên bản mới (Phiên bản ${version.versionNumber}).`);
       setCloneConfirm(null);
-      onManage(ruleSetId, version.id);
+      onManage(vars.ruleSetId, version.id);
     },
     onError: (error) => {
       notifyApiError(error, {
@@ -520,7 +522,6 @@ export function ScoringCriteriaManagerList({
         setDeleteBlocked({
           ruleSet: targetRuleSet,
           blockers: payload.blockers ?? {
-            publishedVersionCount: 0,
             programVersionCount: 0,
             evaluationCycleCount: 0,
             applicationCount: 0,
@@ -764,6 +765,8 @@ export function ScoringCriteriaManagerList({
                 {group.items.map((ruleSet) => {
                   const latestVersion = ruleSet.latestVersion;
                   const status = getRuleSetCardStatus(ruleSet);
+                  const needsNewVersionToEdit =
+                    status === 'PUBLISHED' && !isVersionEditableInPlace(latestVersion ?? null);
                   const activeStatus =
                     latestVersion?.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT';
                   const isStatusChangePending =
@@ -942,12 +945,12 @@ export function ScoringCriteriaManagerList({
                             variant="outline"
                             aria-label={`Quản lý bộ tiêu chí ${ruleSet.name}`}
                             title={
-                              status === 'PUBLISHED'
+                              needsNewVersionToEdit
                                 ? 'Chỉnh sửa bộ tiêu chí (Tạo phiên bản mới)'
                                 : 'Quản lý và thêm tiêu chí'
                             }
                             onClick={() => {
-                              if (status === 'PUBLISHED') {
+                              if (needsNewVersionToEdit) {
                                 setCloneConfirm({ ruleSet, versionId: latestVersion?.id });
                               } else {
                                 onManage(ruleSet.id, latestVersion?.id);
@@ -963,7 +966,7 @@ export function ScoringCriteriaManagerList({
                             type="button"
                             variant="outline"
                             aria-label={`Xóa vĩnh viễn bộ tiêu chí ${ruleSet.name}`}
-                            title="Xóa vĩnh viễn nếu chưa từng được sử dụng"
+                            title="Xóa vĩnh viễn nếu chưa được gắn cho chương trình hay đợt xét tuyển"
                             disabled={deleteMutation.isPending}
                             onClick={() => setDeleteConfirm({ ruleSet })}
                             className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-rose-200 bg-rose-50 text-rose-700 transition hover:border-rose-300 hover:bg-rose-100"
@@ -1366,8 +1369,8 @@ export function ScoringCriteriaManagerList({
         title="Xác nhận xóa vĩnh viễn"
         description={
           deleteConfirm?.ruleSet.archivedAt
-            ? 'Xóa vĩnh viễn bộ tiêu chí đã lưu trữ nếu chưa từng được công bố hoặc sử dụng. Toàn bộ phiên bản nháp, tiêu chí và quy tắc đi kèm sẽ bị xóa và không thể hoàn tác.'
-            : 'Xóa vĩnh viễn bộ tiêu chí nháp chưa từng được công bố hoặc sử dụng. Thao tác này không thể hoàn tác.'
+            ? 'Xóa vĩnh viễn bộ tiêu chí đã lưu trữ nếu chưa được gắn cho chương trình hay đợt xét tuyển nào. Toàn bộ phiên bản, tiêu chí và quy tắc đi kèm sẽ bị xóa và không thể hoàn tác.'
+            : 'Xóa vĩnh viễn bộ tiêu chí nếu chưa được gắn cho chương trình hay đợt xét tuyển nào. Thao tác này không thể hoàn tác.'
         }
         confirmText="Xóa vĩnh viễn"
         isLoading={deleteMutation.isPending}
@@ -1381,8 +1384,8 @@ export function ScoringCriteriaManagerList({
         title="Không thể xóa vĩnh viễn"
         description={
           deleteBlocked?.ruleSet.archivedAt
-            ? 'Bộ tiêu chí đã từng được công bố hoặc có dữ liệu liên kết nên phải tiếp tục được lưu trữ.'
-            : 'Bộ tiêu chí đã từng được công bố hoặc có dữ liệu liên kết nên không thể xóa vĩnh viễn. Hãy lưu trữ để bảo toàn lịch sử.'
+            ? 'Bộ tiêu chí đã được gắn cho chương trình, đợt xét tuyển hoặc có dữ liệu liên kết nên phải tiếp tục được lưu trữ.'
+            : 'Bộ tiêu chí đã được gắn cho chương trình, đợt xét tuyển hoặc có dữ liệu liên kết nên không thể xóa vĩnh viễn. Hãy lưu trữ để bảo toàn lịch sử.'
         }
         cancelText="Quay lại"
         confirmText={deleteBlocked?.ruleSet.archivedAt ? 'Đóng' : 'Lưu trữ bộ tiêu chí'}
@@ -1403,11 +1406,6 @@ export function ScoringCriteriaManagerList({
           <div className="rounded-xl bg-[#f7f9fc] p-3 text-xs text-[#434651]">
             <p className="font-semibold text-[#191c1e]">Dữ liệu liên kết được ghi nhận:</p>
             <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#5d5f68]">
-              {deleteBlocked.blockers.publishedVersionCount > 0 ? (
-                <li>
-                  {deleteBlocked.blockers.publishedVersionCount} phiên bản đã từng được công bố
-                </li>
-              ) : null}
               {deleteBlocked.blockers.programVersionCount > 0 ? (
                 <li>
                   {deleteBlocked.blockers.programVersionCount} chương trình đào tạo đang liên kết
@@ -1472,7 +1470,10 @@ export function ScoringCriteriaManagerList({
         isLoading={cloneMutation.isPending}
         onConfirm={() => {
           if (cloneConfirm) {
-            cloneMutation.mutate(cloneConfirm.ruleSet.id);
+            cloneMutation.mutate({
+              ruleSetId: cloneConfirm.ruleSet.id,
+              versionId: cloneConfirm.versionId,
+            });
           }
         }}
       />

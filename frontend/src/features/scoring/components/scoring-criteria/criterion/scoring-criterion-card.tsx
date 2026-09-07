@@ -1,16 +1,23 @@
 'use client';
 
 import {
+  ArrowRight,
   Calculator,
   Calendar,
   ChevronDown,
   ChevronUp,
   Eye,
+  FileCheck,
   FileText,
+  Grid3X3,
   Hash,
+  Layers,
   ListFilter,
   Pencil,
+  Scale,
+  Sliders,
   Sparkles,
+  Tag,
   Trash2,
   Type,
 } from 'lucide-react';
@@ -19,9 +26,11 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { CriterionPreviewDialog } from '@/features/scoring/components/scoring-criteria/dialogs/criterion-preview-dialog';
-import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
-
-import { CriterionScoringSummary } from './criterion-scoring-summary';
+import type {
+  EvaluationCriterion,
+  ScoringGroup,
+  ScoringMethod,
+} from '@/features/scoring/types/scoring.types';
 
 const FIELD_TYPE_LABELS: Record<string, string> = {
   text: 'Văn bản ngắn',
@@ -31,11 +40,242 @@ const FIELD_TYPE_LABELS: Record<string, string> = {
   select: 'Danh sách chọn',
 };
 
+const getMethodLabel = (method: ScoringMethod): string => {
+  switch (method) {
+    case 'TIERS':
+      return 'Phân bậc / Bậc thang';
+    case 'LINEAR':
+      return 'Tuyến tính';
+    case 'MATRIX':
+      return 'Ma trận 2 chiều';
+  }
+};
+
+function formatValidationBounds(val?: {
+  min?: number;
+  max?: number;
+  step?: number;
+  integer?: boolean;
+  minLength?: number;
+  maxLength?: number;
+}): string[] {
+  if (!val) {
+    return [];
+  }
+  const details: string[] = [];
+
+  const hasMin = val.min !== undefined && val.min !== null && String(val.min) !== '';
+  const hasMax = val.max !== undefined && val.max !== null && String(val.max) !== '';
+
+  if (hasMin && hasMax) {
+    details.push(`Từ ${val.min} đến ${val.max}`);
+  } else if (hasMin) {
+    details.push(`Tối thiểu ${val.min}`);
+  } else if (hasMax) {
+    details.push(`Tối đa ${val.max}`);
+  }
+
+  if (val.step) {
+    details.push(`Bước nhảy ${val.step}`);
+  }
+  if (val.integer) {
+    details.push('Số nguyên');
+  }
+
+  const hasMinL =
+    val.minLength !== undefined && val.minLength !== null && String(val.minLength) !== '';
+  const hasMaxL =
+    val.maxLength !== undefined && val.maxLength !== null && String(val.maxLength) !== '';
+
+  if (hasMinL && hasMaxL) {
+    details.push(`Độ dài ${val.minLength} – ${val.maxLength} ký tự`);
+  } else if (hasMinL) {
+    details.push(`Tối thiểu ${val.minLength} ký tự`);
+  } else if (hasMaxL) {
+    details.push(`Tối đa ${val.maxLength} ký tự`);
+  }
+
+  return details;
+}
+
+function formatTierCondition(t: {
+  min?: number;
+  max?: number;
+  minInclusive?: boolean;
+  maxInclusive?: boolean;
+  optionValue?: string;
+}): string {
+  const opt = t.optionValue ? String(t.optionValue).trim() : '';
+  if (opt) {
+    return `Lựa chọn "${opt}"`;
+  }
+
+  const min =
+    t.min !== undefined && t.min !== null && String(t.min) !== '' ? Number(t.min) : undefined;
+  const max =
+    t.max !== undefined && t.max !== null && String(t.max) !== '' ? Number(t.max) : undefined;
+  const hasMin = min !== undefined && !isNaN(min);
+  const hasMax = max !== undefined && !isNaN(max);
+
+  if (hasMin && hasMax) {
+    return `Từ ${t.minInclusive !== false ? '≥ ' : '> '}${min} đến ${t.maxInclusive ? '≤ ' : '< '}${max}`;
+  }
+  if (hasMin && !hasMax) {
+    return `Đạt ${t.minInclusive !== false ? '≥ ' : '> '}${min}`;
+  }
+  if (!hasMin && hasMax) {
+    return `Đạt ${t.maxInclusive ? '≤ ' : '< '}${max}`;
+  }
+  return 'Mọi giá trị khác';
+}
+
+function formatAxisLabel(axis: { min?: number; max?: number; optionValue?: string }): string {
+  if (axis.optionValue) {
+    return axis.optionValue;
+  }
+  if (axis.min !== undefined && axis.max !== undefined) {
+    return `${axis.min} – ${axis.max}`;
+  }
+  if (axis.min !== undefined) {
+    return `≥ ${axis.min}`;
+  }
+  if (axis.max !== undefined) {
+    return `≤ ${axis.max}`;
+  }
+  return 'Khác';
+}
+
+function FieldRuleBlock({ group }: { group: ScoringGroup }) {
+  const lin = group.linear;
+  const threshold =
+    lin?.threshold !== undefined && lin?.threshold !== null && String(lin.threshold) !== ''
+      ? Number(lin.threshold)
+      : 0;
+  const baseScore =
+    lin?.baseScore !== undefined && lin?.baseScore !== null && String(lin.baseScore) !== ''
+      ? Number(lin.baseScore)
+      : 0;
+  const unitSize =
+    lin?.unitSize !== undefined && lin?.unitSize !== null && String(lin.unitSize) !== ''
+      ? Number(lin.unitSize)
+      : 1;
+  const pointsPerUnit =
+    lin?.pointsPerUnit !== undefined &&
+    lin?.pointsPerUnit !== null &&
+    String(lin.pointsPerUnit) !== ''
+      ? Number(lin.pointsPerUnit)
+      : 0;
+
+  const rawBonusThreshold =
+    lin?.bonusThreshold !== undefined &&
+    lin?.bonusThreshold !== null &&
+    String(lin.bonusThreshold) !== ''
+      ? Number(lin.bonusThreshold)
+      : undefined;
+  const rawBonusScore =
+    lin?.bonusScore !== undefined && lin?.bonusScore !== null && String(lin.bonusScore) !== ''
+      ? Number(lin.bonusScore)
+      : undefined;
+  const hasBonus =
+    rawBonusThreshold !== undefined &&
+    rawBonusScore !== undefined &&
+    !isNaN(rawBonusThreshold) &&
+    !isNaN(rawBonusScore);
+
+  const rawCap =
+    lin?.cap !== undefined && lin?.cap !== null && String(lin.cap) !== ''
+      ? Number(lin.cap)
+      : undefined;
+  const hasCap = rawCap !== undefined && !isNaN(rawCap) && rawCap > 0;
+
+  return (
+    <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-3 text-xs">
+      {/* Rule Header */}
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#e2e8f0] pb-2">
+        <div className="flex items-center gap-1.5 font-semibold text-[#002b6b]">
+          {group.method === 'TIERS' && <Layers className="size-3.5 text-[#395ca5]" />}
+          {group.method === 'LINEAR' && <Sliders className="size-3.5 text-[#395ca5]" />}
+          <span>Quy tắc: {getMethodLabel(group.method)}</span>
+        </div>
+
+        {group.disqualifyIfUnmatched && (
+          <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+            Không khớp: 0đ (Loại)
+          </span>
+        )}
+      </div>
+
+      {/* Rule Details */}
+      <div className="mt-2.5">
+        {group.method === 'TIERS' && (
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {(group.tiers ?? []).map((t, tIdx) => {
+              const condition = formatTierCondition(t);
+              const score = Number(t.score) || 0;
+              return (
+                <div
+                  key={tIdx}
+                  className="flex items-center justify-between rounded-md border border-[#e2e8f0] bg-white px-2.5 py-1.5 shadow-2xs"
+                >
+                  <span className="text-[11px] font-medium text-[#191c1e]">{condition}</span>
+                  <span
+                    className={`text-[11px] font-bold ${
+                      score < 0 ? 'text-rose-600' : 'text-[#002b6b]'
+                    }`}
+                  >
+                    {score > 0 ? `+${score}` : score} điểm
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {group.method === 'LINEAR' && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="rounded-md border border-[#e2e8f0] bg-white p-2 shadow-2xs">
+              <div className="text-[10px] text-slate-400 uppercase">Mốc khởi điểm</div>
+              <div className="text-[11px] font-bold text-[#002b6b]">
+                Từ mốc &ge; {threshold} &rarr; +{baseScore} điểm
+              </div>
+            </div>
+
+            <div className="rounded-md border border-[#e2e8f0] bg-white p-2 shadow-2xs">
+              <div className="text-[10px] text-slate-400 uppercase">Tăng theo bước</div>
+              <div className="text-[11px] font-bold text-sky-800">
+                Mỗi +{unitSize} đơn vị &rarr; +{pointsPerUnit} điểm
+              </div>
+            </div>
+
+            {hasBonus && (
+              <div className="rounded-md border border-emerald-200 bg-emerald-50/60 p-2">
+                <div className="text-[10px] text-emerald-700 uppercase">Thưởng vượt ngưỡng</div>
+                <div className="text-[11px] font-bold text-emerald-800">
+                  Đạt &ge; {rawBonusThreshold} &rarr; +{rawBonusScore} điểm thưởng
+                </div>
+              </div>
+            )}
+
+            {hasCap && (
+              <div className="rounded-md border border-amber-200 bg-amber-50/60 p-2">
+                <div className="text-[10px] text-amber-700 uppercase">Điểm trần tối đa</div>
+                <div className="text-[11px] font-bold text-amber-900">
+                  Khống chế tối đa {rawCap} điểm
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function ScoringCriterionCard({
   criterion,
   index,
   isBusy = false,
-  isDraft,
+  isEditable,
   onDelete,
   onEdit,
   onPreview,
@@ -43,7 +283,7 @@ export function ScoringCriterionCard({
   criterion: EvaluationCriterion;
   index?: number;
   isBusy?: boolean;
-  isDraft: boolean;
+  isEditable: boolean;
   onDelete: () => void;
   onEdit: () => void;
   onPreview: () => void;
@@ -54,6 +294,18 @@ export function ScoringCriterionCard({
 
   const fields = criterion.inputSchema ?? [];
   const groups = criterion.scoring?.groups ?? [];
+
+  // Categorize scoring groups
+  const matrixGroups = groups.filter((g) => g.method === 'MATRIX');
+  const getFieldGroups = (fieldKey: string) => {
+    return groups.filter(
+      (g) => g.method !== 'MATRIX' && g.fieldKey.toUpperCase() === fieldKey.toUpperCase(),
+    );
+  };
+
+  const getFieldLabel = (key: string) => {
+    return fields.find((f) => f.key.toUpperCase() === key.toUpperCase())?.label ?? key;
+  };
 
   return (
     <article className="rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-xs transition hover:border-[#002b6b]/40">
@@ -116,7 +368,7 @@ export function ScoringCriterionCard({
         </div>
       </div>
 
-      {/* Fields & Rules Summary */}
+      {/* Fields & Rules Summary Toggle */}
       <div className="mt-4 space-y-3 border-t border-[#f1f5f9] pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-3 text-[#434651]">
@@ -146,97 +398,116 @@ export function ScoringCriterionCard({
           </button>
         </div>
 
-        {/* Expanded Details */}
+        {/* Expanded Details: Unified Field-to-Rule Architecture */}
         {isExpanded && (
-          <div className="space-y-4 rounded-xl border border-[#e2e8f0] bg-[#fcfdff] p-4">
-            {/* Fields List */}
-            <div>
-              <div className="mb-2 text-[11px] font-bold text-[#62656f] uppercase">
-                Các trường sinh viên nộp ({fields.length} trường):
+          <div className="space-y-4 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4">
+            {/* 1. Fields & Directly Associated Scoring Rules */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <FileText className="size-4 text-[#002b6b]" />
+                  <h4 className="text-xs font-bold tracking-wide text-[#002b6b] uppercase">
+                    Chi tiết trường nộp &amp; Quy tắc chấm điểm ({fields.length} trường)
+                  </h4>
+                </div>
               </div>
+
               {fields.length === 0 ? (
-                <p className="text-xs text-slate-400">Không có trường thông tin nào.</p>
+                <p className="rounded-lg border border-dashed border-[#c4c6d2] bg-white p-4 text-center text-xs text-slate-400">
+                  Chưa có trường thông tin sinh viên nào được cấu hình.
+                </p>
               ) : (
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {fields.map((f) => {
+                <div className="space-y-3">
+                  {fields.map((f, fIdx) => {
                     const typeLabel = FIELD_TYPE_LABELS[f.type] || f.type;
-                    const val = f.validation;
-                    const valDetails: string[] = [];
-                    if (val) {
-                      if (val.min !== undefined && val.max !== undefined) {
-                        valDetails.push(`Khoảng: ${val.min} - ${val.max}`);
-                      } else if (val.min !== undefined) {
-                        valDetails.push(`Tối thiểu: ${val.min}`);
-                      } else if (val.max !== undefined) {
-                        valDetails.push(`Tối đa: ${val.max}`);
-                      }
-                      if (val.step) {
-                        valDetails.push(`Bước nhảy: ${val.step}`);
-                      }
-                      if (val.integer) {
-                        valDetails.push('Số nguyên');
-                      }
-                      if (val.minLength || val.maxLength) {
-                        valDetails.push(
-                          `Độ dài: ${val.minLength ?? 0} - ${val.maxLength ?? '∞'} ký tự`,
-                        );
-                      }
-                    }
+                    const valDetails = formatValidationBounds(f.validation);
+                    const associatedGroups = getFieldGroups(f.key);
 
                     return (
                       <div
                         key={f.key}
-                        className="flex flex-col justify-between rounded-lg border border-[#e2e8f0] bg-white p-2.5 shadow-2xs"
+                        className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-2xs transition hover:border-[#002b6b]/30"
                       >
-                        <div className="flex items-start justify-between gap-1.5">
-                          <div className="flex items-center gap-1.5 font-bold text-[#191c1e]">
-                            {f.type === 'number' && <Hash className="size-3.5 text-[#395ca5]" />}
-                            {f.type === 'date' && <Calendar className="size-3.5 text-[#0b6b3e]" />}
-                            {f.type === 'select' && (
-                              <ListFilter className="size-3.5 text-[#d97706]" />
-                            )}
-                            {f.type === 'textarea' && (
-                              <FileText className="size-3.5 text-[#62656f]" />
-                            )}
-                            {(!f.type || f.type === 'text') && (
-                              <Type className="size-3.5 text-[#002b6b]" />
-                            )}
-                            <span className="text-xs">{f.label}</span>
+                        {/* Field Header */}
+                        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#f1f5f9] pb-3">
+                          <div className="flex items-center gap-2">
+                            <span className="grid size-6 place-items-center rounded-md bg-[#d9e2ff] text-xs font-bold text-[#002b6b]">
+                              {fIdx + 1}
+                            </span>
+                            <div className="flex items-center gap-1.5 font-bold text-[#191c1e]">
+                              {f.type === 'number' && <Hash className="size-4 text-[#395ca5]" />}
+                              {f.type === 'date' && <Calendar className="size-4 text-[#0b6b3e]" />}
+                              {f.type === 'select' && (
+                                <ListFilter className="size-4 text-[#d97706]" />
+                              )}
+                              {f.type === 'textarea' && (
+                                <FileText className="size-4 text-[#62656f]" />
+                              )}
+                              {(!f.type || f.type === 'text') && (
+                                <Type className="size-4 text-[#002b6b]" />
+                              )}
+                              <span className="text-sm text-[#002b6b]">{f.label}</span>
+                            </div>
                           </div>
-                          {f.required ? (
-                            <span className="shrink-0 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
-                              Bắt buộc
+
+                          <div className="flex items-center gap-1.5">
+                            <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                              {typeLabel}
                             </span>
-                          ) : (
-                            <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
-                              Tùy chọn
-                            </span>
-                          )}
+                            {f.required ? (
+                              <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+                                Bắt buộc
+                              </span>
+                            ) : (
+                              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">
+                                Tùy chọn
+                              </span>
+                            )}
+                          </div>
                         </div>
 
-                        <div className="mt-2 space-y-1 text-[11px] text-[#434651]">
-                          <div className="flex items-center gap-1 text-[#62656f]">
-                            <span>Loại dữ liệu:</span>
-                            <span className="font-semibold text-[#191c1e]">{typeLabel}</span>
-                          </div>
-
+                        {/* Field Metadata Constraints */}
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-[#434651]">
                           {f.placeholder && (
-                            <p className="line-clamp-1 italic text-slate-500">
+                            <span className="text-slate-500 italic">
                               Gợi ý: &ldquo;{f.placeholder}&rdquo;
-                            </p>
+                            </span>
                           )}
 
                           {f.options && f.options.length > 0 && (
-                            <p className="line-clamp-2 text-[10px] text-slate-600">
-                              <span className="font-semibold">Tùy chọn:</span>{' '}
+                            <span className="text-slate-600">
+                              <strong className="text-slate-500">Tùy chọn:</strong>{' '}
                               {f.options.join(', ')}
-                            </p>
+                            </span>
                           )}
 
                           {valDetails.length > 0 && (
-                            <p className="text-[10px] text-slate-500">
-                              {valDetails.join(' • ')}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-1">
+                              {valDetails.map((detail, dIdx) => (
+                                <span
+                                  key={dIdx}
+                                  className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                                >
+                                  {detail}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Associated Scoring Rule */}
+                        <div className="mt-3.5 space-y-2">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-[#002b6b]">
+                            <ArrowRight className="size-3.5 text-[#395ca5]" />
+                            <span>Cơ chế tính điểm cho trường này:</span>
+                          </div>
+
+                          {associatedGroups.length === 0 ? (
+                            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-2.5 text-xs text-slate-500">
+                              Trường thông tin thu thập minh chứng (không tính điểm độc lập).
+                            </div>
+                          ) : (
+                            associatedGroups.map((g) => <FieldRuleBlock key={g.id} group={g} />)
                           )}
                         </div>
                       </div>
@@ -246,43 +517,129 @@ export function ScoringCriterionCard({
               )}
             </div>
 
-            {/* Scoring Rules List */}
-            <div>
-              <div className="mb-2 text-[11px] font-bold text-[#62656f] uppercase">
-                Quy tắc tính điểm tự động ({groups.length} nhóm):
-              </div>
-              <CriterionScoringSummary inputSchema={fields} scoring={criterion.scoring} />
-            </div>
+            {/* 2. Matrix Scoring Rules (Combining multiple fields) */}
+            {matrixGroups.length > 0 && (
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1.5">
+                  <Grid3X3 className="size-4 text-[#002b6b]" />
+                  <h4 className="text-xs font-bold tracking-wide text-[#002b6b] uppercase">
+                    Quy tắc Ma trận kết hợp ({matrixGroups.length} nhóm)
+                  </h4>
+                </div>
 
-            {/* Additional Config Information */}
-            <div className="rounded-xl border border-[#e2e8f0] bg-white p-3 shadow-2xs">
-              <div className="mb-2 text-[11px] font-bold text-[#62656f] uppercase">
-                Cấu hình đánh giá & Minh chứng:
-              </div>
-              <div className="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                <div className="flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2">
-                  <span className="text-slate-500">Trọng số:</span>
-                  <strong className="text-[#002b6b]">&times;{criterion.weight ?? 1}</strong>
-                </div>
-                <div className="flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2">
-                  <span className="text-slate-500">Điểm mặc định:</span>
-                  <strong className="text-[#002b6b]">{criterion.fallbackScore ?? 0} đ</strong>
-                </div>
-                <div className="flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2">
-                  <span className="text-slate-500">Minh chứng:</span>
-                  <strong className="text-[#191c1e]">
-                    {criterion.allowMultipleEvidence
-                      ? 'Cho phép nộp nhiều file'
-                      : 'Chỉ 1 file đính kèm'}
-                  </strong>
-                </div>
-                <div className="flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2">
-                  <span className="text-slate-500">Loại tiêu chí:</span>
-                  <strong
-                    className={criterion.isMandatory ? 'text-rose-700' : 'text-[#002b6b]'}
+                {matrixGroups.map((group) => (
+                  <div
+                    key={group.id}
+                    className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-2xs"
                   >
-                    {criterion.isMandatory ? 'Tiêu chí bắt buộc' : 'Tiêu chí cộng thêm'}
-                  </strong>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f1f5f9] pb-2.5 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="grid size-6 place-items-center rounded-md bg-[#d9e2ff] text-[#002b6b]">
+                          <Grid3X3 className="size-3.5" />
+                        </span>
+                        <span className="font-bold text-[#002b6b]">
+                          {getFieldLabel(group.fieldKey)} &times;{' '}
+                          {getFieldLabel(group.secondaryFieldKey ?? '')}
+                        </span>
+                        <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-[#434651]">
+                          Ma trận 2 chiều
+                        </span>
+                      </div>
+
+                      {group.disqualifyIfUnmatched && (
+                        <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                          Không khớp: 0đ (Loại)
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {(group.matrix ?? []).map((cell, cIdx) => {
+                        const rowText = formatAxisLabel(cell.row);
+                        const colText = formatAxisLabel(cell.column);
+                        const score = Number(cell.score) || 0;
+                        return (
+                          <div
+                            key={cIdx}
+                            className="flex items-center justify-between rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-xs"
+                          >
+                            <div className="flex items-center gap-1.5 font-medium text-[#191c1e]">
+                              <span>{rowText}</span>
+                              <span className="text-slate-300">&times;</span>
+                              <span>{colText}</span>
+                            </div>
+                            <span className="font-bold text-[#002b6b]">
+                              {score > 0 ? `+${score}` : score} đ
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 3. Global Evaluation & Evidence Configuration */}
+            <div className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-2xs">
+              <div className="mb-3 flex items-center gap-1.5">
+                <FileCheck className="size-4 text-[#002b6b]" />
+                <h4 className="text-xs font-bold tracking-wide text-[#002b6b] uppercase">
+                  Cấu hình đánh giá &amp; Minh chứng tiêu chí
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
+                <div className="flex items-center gap-2.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#f0f4ff] text-[#002b6b]">
+                    <Scale className="size-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[10px] text-slate-400 uppercase">Trọng số</div>
+                    <div className="truncate font-bold text-[#002b6b]">
+                      &times;{criterion.weight ?? 1}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-amber-50 text-amber-700">
+                    <Hash className="size-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[10px] text-slate-400 uppercase">Điểm mặc định</div>
+                    <div className="truncate font-bold text-amber-900">
+                      {criterion.fallbackScore ?? 0} đ
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-emerald-50 text-emerald-700">
+                    <FileCheck className="size-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[10px] text-slate-400 uppercase">Minh chứng</div>
+                    <div className="truncate font-bold text-[#191c1e]">
+                      {criterion.allowMultipleEvidence ? 'Nộp nhiều file' : 'Tối đa 1 file'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#d9e2ff] text-[#002b6b]">
+                    <Tag className="size-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[10px] text-slate-400 uppercase">Tính chất</div>
+                    <div
+                      className={`truncate font-bold ${
+                        criterion.isMandatory ? 'text-rose-700' : 'text-[#002b6b]'
+                      }`}
+                    >
+                      {criterion.isMandatory ? 'Bắt buộc đạt' : 'Cộng điểm thêm'}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -315,7 +672,7 @@ export function ScoringCriterionCard({
         </div>
 
         <div className="flex items-center gap-2">
-          {isDraft && canUpdate('CRITERIA') && (
+          {isEditable && canUpdate('CRITERIA') && (
             <Button
               type="button"
               variant="outline"
@@ -328,7 +685,7 @@ export function ScoringCriterionCard({
             </Button>
           )}
 
-          {isDraft && canDelete('CRITERIA') && (
+          {isEditable && canDelete('CRITERIA') && (
             <Button
               type="button"
               variant="outline"

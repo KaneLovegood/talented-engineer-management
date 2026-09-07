@@ -12,6 +12,13 @@ export type AdmissionCycleStatus =
 
 export type AdmissionCycleType = 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
 
+export interface ScoringRuleSetVersionHistoryItem {
+  versionId: string;
+  replacedAt: string;
+  replacedByUserId: string;
+  reason: string;
+}
+
 export interface AdmissionCycle {
   academicYear: string;
   allowPaperSubmission: boolean;
@@ -29,6 +36,7 @@ export interface AdmissionCycle {
   reviewStartAt: string;
   roundNumber: number;
   scoringRuleSetVersionId: string;
+  scoringRuleSetVersionHistory?: ScoringRuleSetVersionHistoryItem[];
   sourceKstnYear?: number | null;
   status: AdmissionCycleStatus;
   targetKstnYear?: number | null;
@@ -49,6 +57,7 @@ export interface CycleCreationOption {
 export interface CycleApplicationSummary {
   id: string;
   paperReceivedAt: string | null;
+  requiresCriteriaResubmission?: boolean;
   status: string;
   studentId: string;
   submissionMethod: 'ONLINE' | 'PAPER';
@@ -92,6 +101,9 @@ export interface UpdateAdmissionCycleInput {
   reviewEndAt?: string;
   reviewStartAt?: string;
   scoringRuleSetVersionId?: string;
+  currentScoringRuleSetVersionId?: string;
+  replacementReason?: string;
+  confirmApplicationReset?: boolean;
   sourceKstnYear?: number;
   targetKstnYear?: number;
   type?: AdmissionCycleType;

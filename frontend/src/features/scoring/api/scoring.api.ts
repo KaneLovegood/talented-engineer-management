@@ -131,8 +131,23 @@ export async function listVersions(ruleSetId: string): Promise<RuleSetVersion[]>
   return (await apiClient.get<RuleSetVersion[]>(`/scoring/rule-sets/${ruleSetId}/versions`)).data;
 }
 
-export async function cloneVersion(ruleSetId: string): Promise<RuleSetVersion> {
-  return (await apiClient.post<RuleSetVersion>(`/scoring/rule-sets/${ruleSetId}/versions`)).data;
+export async function cloneVersion(
+  ruleSetId: string,
+  sourceVersionId?: string,
+): Promise<RuleSetVersion> {
+  return (
+    await apiClient.post<RuleSetVersion>(`/scoring/rule-sets/${ruleSetId}/versions`, {
+      sourceVersionId,
+    })
+  ).data;
+}
+
+export async function deactivateVersion(versionId: string): Promise<RuleSetVersion> {
+  return (await apiClient.post<RuleSetVersion>(`/scoring/versions/${versionId}/deactivate`)).data;
+}
+
+export async function activateVersion(versionId: string): Promise<RuleSetVersion> {
+  return (await apiClient.post<RuleSetVersion>(`/scoring/versions/${versionId}/activate`)).data;
 }
 
 export async function listCriteria(versionId: string): Promise<EvaluationCriterion[]> {

@@ -17,6 +17,7 @@ import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { CopyCriteriaDto } from './dto/copy-criteria.dto';
+import { CloneVersionDto } from './dto/clone-version.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
 import { CriterionDto } from './dto/criterion.dto';
@@ -212,8 +213,27 @@ export class ScoringController {
   cloneVersion(
     @CurrentUser() user: AuthUser,
     @Param('id', UUID_V7_PIPE) id: string,
+    @Body() dto: CloneVersionDto,
   ): Promise<RuleSetVersionResponse> {
-    return this.scoringService.cloneVersion(user, id);
+    return this.scoringService.cloneVersion(user, id, dto.sourceVersionId);
+  }
+
+  @Post('versions/:versionId/deactivate')
+  @RequirePermission('CRITERIA_UPDATE')
+  deactivateVersion(
+    @CurrentUser() user: AuthUser,
+    @Param('versionId', UUID_V7_PIPE) versionId: string,
+  ): Promise<RuleSetVersionResponse> {
+    return this.scoringService.deactivateVersion(user, versionId);
+  }
+
+  @Post('versions/:versionId/activate')
+  @RequirePermission('CRITERIA_UPDATE')
+  activateVersion(
+    @CurrentUser() user: AuthUser,
+    @Param('versionId', UUID_V7_PIPE) versionId: string,
+  ): Promise<RuleSetVersionResponse> {
+    return this.scoringService.activateVersion(user, versionId);
   }
 
   @Get('versions/:versionId/criteria')

@@ -35,15 +35,29 @@ const ERROR_MESSAGES: Record<string, string> = {
   AUTH_SESSION_EXPIRED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   CYCLE_REVIEW_NOT_ACTIVE:
     'Chỉ có thể thực hiện thẩm định và duyệt khi đợt xét tuyển đang ở trạng thái xét duyệt.',
+  CYCLE_CRITERIA_VERSION_CONFLICT:
+    'Trạng thái hoặc bộ tiêu chí của đợt đã thay đổi. Vui lòng tải lại dữ liệu.',
+  CYCLE_CRITERIA_REPLACEMENT_REQUIRES_APPLICATION_RESET:
+    'Đợt đã có hồ sơ. Phải xác nhận yêu cầu các hồ sơ nộp lại theo bộ tiêu chí mới.',
   FILE_TOO_LARGE: 'Tệp tải lên vượt quá dung lượng cho phép.',
   NETWORK_ERROR: 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.',
   PROGRAM_CODE_EXISTS: 'Mã chương trình đã tồn tại.',
   SCORING_RULE_SET_DELETE_BLOCKED:
-    'Bộ tiêu chí đã từng được công bố hoặc có dữ liệu liên kết nên không thể xóa vĩnh viễn.',
+    'Bộ tiêu chí đã được gắn cho chương trình, đợt xét tuyển hoặc có dữ liệu liên kết nên không thể xóa vĩnh viễn.',
+  SCORING_RULE_SET_DEACTIVATE_BLOCKED:
+    'Bộ tiêu chí còn được dùng bởi đợt xét tuyển chưa kết thúc.',
+  SCORING_RULE_SET_NOT_ACTIVE:
+    'Bộ tiêu chí đã dừng hoạt động và không thể gán mới vào chương trình hay đợt tuyển.',
   SCORING_RULE_SET_VERSION_DELETE_BLOCKED:
-    'Phiên bản đã có dữ liệu liên kết hoặc từng được công bố nên không thể xóa vĩnh viễn.',
+    'Phiên bản đã có dữ liệu liên kết nên không thể xóa vĩnh viễn.',
+  SCORING_RULE_SET_VERSION_DEACTIVATE_BLOCKED:
+    'Phiên bản còn được dùng bởi đợt xét tuyển chưa kết thúc.',
+  SCORING_RULE_SET_VERSION_EDIT_BLOCKED:
+    'Bộ tiêu chí đã được gắn cho chương trình hoặc đợt xét tuyển. Hãy tạo phiên bản mới để chỉnh sửa.',
   SCORING_RULE_SET_VERSION_ARCHIVE_BLOCKED:
     'Phiên bản đã được công bố hoặc có dữ liệu liên kết nên không thể lưu trữ.',
+  SCORING_RULE_SET_VERSION_NOT_ACTIVE:
+    'Phiên bản bộ tiêu chí đã dừng hoạt động và không thể áp dụng cho đợt mới.',
   SCORING_VERSION_CONFLICT: 'Phiên bản đã thay đổi. Vui lòng tải lại dữ liệu trước khi tiếp tục.',
   UNSUPPORTED_FILE_TYPE: 'Định dạng tệp không được hỗ trợ.',
   UNKNOWN_ERROR: 'Đã xảy ra lỗi. Vui lòng thử lại.',

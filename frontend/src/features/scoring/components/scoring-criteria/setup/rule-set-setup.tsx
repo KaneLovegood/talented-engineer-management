@@ -165,6 +165,16 @@ export function RuleSetSetup({
   const versions = versionsQuery.data?.items ?? [];
 
   useEffect(() => {
+    if (sources.length > 0) {
+      if (!sourceRuleSetId || !sources.some((s) => s.id === sourceRuleSetId)) {
+        setSourceRuleSetId(sources[0].id);
+      }
+    } else if (!sourcesQuery.isPending) {
+      setSourceRuleSetId('');
+    }
+  }, [sources, sourceRuleSetId, sourcesQuery.isPending]);
+
+  useEffect(() => {
     if (!sourceRuleSetId) {
       setSourceVersionId('');
       return;
@@ -479,7 +489,11 @@ export function RuleSetSetup({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Tìm kiếm theo tên..."
+                  className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white pl-9 pr-8 text-sm text-[#191c1e] transition-colors outline-none placeholder:text-[#747782] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
                 />
+                {sourcesQuery.isFetching && (
+                  <LoaderCircle className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-[#395ca5]" />
+                )}
               </div>
             </div>
 
@@ -499,13 +513,20 @@ export function RuleSetSetup({
                   disabled={sourcesQuery.isPending}
                   className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] transition-colors outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7] disabled:text-[#747782]"
                 >
-                  <option value="">-- Chọn bộ tiêu chí nguồn --</option>
-                  {sources.map((source) => (
-                    <option key={source.id} value={source.id}>
-                      {source.name} {source.programId ? `· ${source.programId}` : ''}
-                      {source.criterionCount ? ` (${source.criterionCount} tiêu chí)` : ''}
+                  {sources.length === 0 ? (
+                    <option value="">
+                      {sourcesQuery.isPending
+                        ? '-- Đang tải danh sách... --'
+                        : '-- Không tìm thấy bộ tiêu chí nguồn phù hợp --'}
                     </option>
-                  ))}
+                  ) : (
+                    sources.map((source) => (
+                      <option key={source.id} value={source.id}>
+                        {source.name} {source.programId ? `· ${source.programId}` : ''}
+                        {source.criterionCount ? ` (${source.criterionCount} tiêu chí)` : ''}
+                      </option>
+                    ))
+                  )}
                 </select>
 
                 {sourcesPagination && sourcesPagination.totalPages > 1 ? (
@@ -619,10 +640,16 @@ export function RuleSetSetup({
                     <FileText className="size-5" />
                   </div>
                   <p className="mt-2 text-xs font-semibold text-[#191c1e]">
-                    Chưa chọn bộ tiêu chí nguồn
+                    {sourcesQuery.isPending
+                      ? 'Đang tải danh sách bộ tiêu chí nguồn...'
+                      : sources.length === 0
+                        ? 'Không tìm thấy bộ tiêu chí nguồn nào'
+                        : 'Chưa chọn bộ tiêu chí nguồn'}
                   </p>
                   <p className="mt-0.5 text-[11px] text-[#747782]">
-                    Vui lòng chọn một bộ tiêu chí nguồn ở trên để xem danh sách tiêu chí.
+                    {sources.length === 0
+                      ? 'Thử thay đổi từ khóa tìm kiếm hoặc chuyển đổi giữa Mẫu hệ thống và Bộ tiêu chí của bạn.'
+                      : 'Vui lòng chọn một bộ tiêu chí nguồn ở trên để xem danh sách tiêu chí.'}
                   </p>
                 </div>
               ) : criteriaQuery.isPending && !criteriaQuery.data ? (

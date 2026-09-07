@@ -106,8 +106,22 @@ export enum RuleSetLifecycle {
   ARCHIVED = 'ARCHIVED',
 }
 
+export interface RuleSetVersionUsage {
+  programVersionCount: number;
+  evaluationCycleCount: number;
+  applicationCount: number;
+  externalRuleSourceReferenceCount: number;
+  isInUse: boolean;
+}
+
+export interface ScoringRuleSetVersionEditBlockedResponse {
+  statusCode: number;
+  code: 'SCORING_RULE_SET_VERSION_EDIT_BLOCKED';
+  message: string;
+  blockers: RuleSetVersionUsage;
+}
+
 export interface ScoringRuleSetBlockers {
-  publishedVersionCount: number;
   programVersionCount: number;
   programCycleCount: number;
   evaluationCycleCount?: number;
@@ -216,6 +230,8 @@ export interface RuleSetVersionResponse {
   updatedAt: string;
   publishedAt: string | null;
   archivedAt: string | null;
+  isActive: boolean;
+  usage?: RuleSetVersionUsage;
 }
 
 export interface ScoringRuleSetResponse {

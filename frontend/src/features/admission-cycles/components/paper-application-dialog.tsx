@@ -23,6 +23,7 @@ interface PaperApplicationDialogProps {
   cycleName: string;
   isOpen: boolean;
   onClose: () => void;
+  initialStudentCode?: string;
 }
 
 export function PaperApplicationDialog({
@@ -30,10 +31,17 @@ export function PaperApplicationDialog({
   cycleName,
   isOpen,
   onClose,
+  initialStudentCode = '',
 }: PaperApplicationDialogProps) {
   const queryClient = useQueryClient();
 
-  const [studentCode, setStudentCode] = useState('');
+  const [studentCode, setStudentCode] = useState(initialStudentCode);
+
+  React.useEffect(() => {
+    if (initialStudentCode) {
+      setStudentCode(initialStudentCode);
+    }
+  }, [initialStudentCode]);
   const [fullName, setFullName] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [placeOfBirth, setPlaceOfBirth] = useState('');

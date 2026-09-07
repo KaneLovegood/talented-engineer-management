@@ -92,16 +92,32 @@ export interface StudentAchievementResponse {
   updatedAt: string;
 }
 
+import type {
+  CreditRegulationConfigResponse,
+  CriterionScoringConfig,
+  GpaIncrementConfigResponse,
+  ProfessionalTrainingConfigResponse,
+} from '../scoring/scoring.types';
+
 export interface ActiveCycleCriterionResponse {
   achievementTypeId: string | null;
   code: string;
   name: string;
+  description?: string;
   inputSchema: AchievementAttributeField[];
   condition: string;
   evidence: string;
   isMandatory: boolean;
   requiresStudentSelection: boolean;
   pointsDescription: string;
+  maxScore?: number;
+  weight?: number;
+  fallbackScore?: number;
+  allowMultipleEvidence?: boolean;
+  scoring?: CriterionScoringConfig;
+  gpaConfig?: GpaIncrementConfigResponse | null;
+  creditConfig?: CreditRegulationConfigResponse | null;
+  professionalTrainingConfig?: ProfessionalTrainingConfigResponse | null;
 }
 
 export interface ActiveCycleResponse {
@@ -147,4 +163,5 @@ export interface StudentApplicationResponse {
   applicationForm: Record<string, unknown> | null;
   submissionMethod: 'ONLINE' | 'PAPER';
   paperReceivedAt: string | null;
+  requiresCriteriaResubmission: boolean;
 }

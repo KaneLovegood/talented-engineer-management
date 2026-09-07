@@ -84,6 +84,9 @@ export class ApplicationEntity {
   @Prop({ default: null, type: String })
   scoringRuleSetVersionId!: string | null;
 
+  @Prop({ default: false, type: Boolean })
+  requiresCriteriaResubmission!: boolean;
+
   @Prop({ default: [], type: [Object] })
   scoreBreakdown!: CriterionScoreBreakdownRow[];
 

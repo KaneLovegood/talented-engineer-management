@@ -1,6 +1,6 @@
 'use client';
 
-import { Grid3X3, Layers, Sliders } from 'lucide-react';
+import { ArrowRight, Calculator, Grid3X3, Layers, Sliders } from 'lucide-react';
 import React from 'react';
 
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
@@ -26,22 +26,24 @@ function formatTierCondition(t: {
 }): string {
   const opt = t.optionValue ? String(t.optionValue).trim() : '';
   if (opt) {
-    return `Lựa chọn: ${opt}`;
+    return `Lựa chọn "${opt}"`;
   }
 
-  const min = t.min !== undefined && t.min !== null && String(t.min) !== '' ? Number(t.min) : undefined;
-  const max = t.max !== undefined && t.max !== null && String(t.max) !== '' ? Number(t.max) : undefined;
+  const min =
+    t.min !== undefined && t.min !== null && String(t.min) !== '' ? Number(t.min) : undefined;
+  const max =
+    t.max !== undefined && t.max !== null && String(t.max) !== '' ? Number(t.max) : undefined;
   const hasMin = min !== undefined && !isNaN(min);
   const hasMax = max !== undefined && !isNaN(max);
 
   if (hasMin && hasMax) {
-    return `${t.minInclusive !== false ? '≥ ' : '> '}${min} đến ${t.maxInclusive ? '≤ ' : '< '}${max}`;
+    return `Từ ${t.minInclusive !== false ? '≥ ' : '> '}${min} đến ${t.maxInclusive ? '≤ ' : '< '}${max}`;
   }
   if (hasMin && !hasMax) {
-    return `${t.minInclusive !== false ? '≥ ' : '> '}${min}`;
+    return `Đạt ${t.minInclusive !== false ? '≥ ' : '> '}${min}`;
   }
   if (!hasMin && hasMax) {
-    return `${t.maxInclusive ? '≤ ' : '< '}${max}`;
+    return `Đạt ${t.maxInclusive ? '≤ ' : '< '}${max}`;
   }
   return 'Mọi giá trị khác';
 }
@@ -51,7 +53,7 @@ function formatAxisLabel(axis: { min?: number; max?: number; optionValue?: strin
     return axis.optionValue;
   }
   if (axis.min !== undefined && axis.max !== undefined) {
-    return `${axis.min} - ${axis.max}`;
+    return `${axis.min} – ${axis.max}`;
   }
   if (axis.min !== undefined) {
     return `≥ ${axis.min}`;
@@ -73,8 +75,8 @@ export function CriterionScoringSummary({
 
   if (groups.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-[#c4c6d2] p-3 text-center text-xs text-[#62656f]">
-        Chưa có quy tắc chấm điểm nào được thiết lập.
+      <div className="rounded-xl border border-dashed border-[#c4c6d2] bg-white p-4 text-center text-xs text-[#62656f]">
+        Chưa có quy tắc tính điểm tự động nào được thiết lập cho tiêu chí này.
       </div>
     );
   }
@@ -84,7 +86,7 @@ export function CriterionScoringSummary({
   };
 
   return (
-    <div className="space-y-3 text-xs">
+    <div className="space-y-3">
       {groups.map((group, idx) => {
         const lin = group.linear;
         const threshold =
@@ -100,12 +102,16 @@ export function CriterionScoringSummary({
             ? Number(lin.unitSize)
             : 1;
         const pointsPerUnit =
-          lin?.pointsPerUnit !== undefined && lin?.pointsPerUnit !== null && String(lin.pointsPerUnit) !== ''
+          lin?.pointsPerUnit !== undefined &&
+          lin?.pointsPerUnit !== null &&
+          String(lin.pointsPerUnit) !== ''
             ? Number(lin.pointsPerUnit)
             : 0;
 
         const rawBonusThreshold =
-          lin?.bonusThreshold !== undefined && lin?.bonusThreshold !== null && String(lin.bonusThreshold) !== ''
+          lin?.bonusThreshold !== undefined &&
+          lin?.bonusThreshold !== null &&
+          String(lin.bonusThreshold) !== ''
             ? Number(lin.bonusThreshold)
             : undefined;
         const rawBonusScore =
@@ -119,113 +125,158 @@ export function CriterionScoringSummary({
           !isNaN(rawBonusScore);
 
         const rawCap =
-          lin?.cap !== undefined && lin?.cap !== null && String(lin.cap) !== '' ? Number(lin.cap) : undefined;
+          lin?.cap !== undefined && lin?.cap !== null && String(lin.cap) !== ''
+            ? Number(lin.cap)
+            : undefined;
         const hasCap = rawCap !== undefined && !isNaN(rawCap) && rawCap > 0;
 
         return (
           <div
             key={group.id || idx}
-            className="rounded-xl border border-[#e2e8f0] bg-white p-3.5 shadow-2xs"
+            className="overflow-hidden rounded-xl border border-[#e2e8f0] bg-white shadow-2xs"
           >
             {/* Group Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f1f5f9] pb-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f1f5f9] bg-slate-50/60 px-3.5 py-2.5">
               <div className="flex items-center gap-2">
                 <span className="grid size-6 place-items-center rounded-md bg-[#d9e2ff] text-[#002b6b]">
                   {group.method === 'TIERS' && <Layers className="size-3.5" />}
                   {group.method === 'LINEAR' && <Sliders className="size-3.5" />}
                   {group.method === 'MATRIX' && <Grid3X3 className="size-3.5" />}
                 </span>
-                <span className="font-bold text-[#002b6b]">{getFieldLabel(group.fieldKey)}</span>
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-[#434651]">
+                <span className="text-xs font-bold text-[#002b6b]">
+                  {getFieldLabel(group.fieldKey)}
+                </span>
+                <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#434651]">
                   {getMethodLabel(group.method)}
                 </span>
               </div>
 
               {group.disqualifyIfUnmatched && (
-                <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
-                  Không khớp điều kiện: Loại hồ sơ (0đ)
+                <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                  Không khớp điều kiện: 0đ (Loại)
                 </span>
               )}
             </div>
 
-            {/* Group Content */}
-            <div className="mt-3">
+            {/* Group Body */}
+            <div className="p-3.5">
               {/* TIERS METHOD */}
               {group.method === 'TIERS' && (
-                <div className="space-y-2">
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {(group.tiers ?? []).map((t, tIdx) => {
-                      const condition = formatTierCondition(t);
-                      const score = Number(t.score) || 0;
-                      return (
-                        <div
-                          key={tIdx}
-                          className="flex items-center justify-between rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2"
-                        >
+                <div className="space-y-1.5">
+                  {(group.tiers ?? []).map((t, tIdx) => {
+                    const condition = formatTierCondition(t);
+                    const score = Number(t.score) || 0;
+                    return (
+                      <div
+                        key={tIdx}
+                        className="flex items-center justify-between rounded-lg border border-[#f1f5f9] bg-[#fcfdff] px-3 py-2 text-xs transition hover:border-[#cbd5e1]"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="size-1.5 rounded-full bg-[#002b6b]" />
                           <span className="font-medium text-[#191c1e]">{condition}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <ArrowRight className="size-3 text-slate-400" />
                           <span
-                            className={`font-bold ${
-                              score < 0 ? 'text-rose-600' : 'text-[#002b6b]'
+                            className={`rounded-md px-2 py-0.5 font-bold ${
+                              score < 0 ? 'bg-rose-50 text-rose-600' : 'bg-[#e9efff] text-[#002b6b]'
                             }`}
                           >
                             {score > 0 ? `+${score}` : score} điểm
                           </span>
                         </div>
-                      );
-                    })}
-                  </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
               {/* LINEAR METHOD */}
               {group.method === 'LINEAR' && (
-                <div className="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
-                    <div className="text-[10px] font-bold text-[#62656f] uppercase">Mốc khởi điểm</div>
-                    <div className="mt-1 font-semibold text-[#191c1e]">
-                      Từ mốc &ge; {threshold}
-                    </div>
-                    <div className="text-[11px] font-bold text-[#002b6b]">+{baseScore} điểm</div>
-                  </div>
-
-                  <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
-                    <div className="text-[10px] font-bold text-[#62656f] uppercase">Tăng theo bước</div>
-                    <div className="mt-1 font-semibold text-[#191c1e]">
-                      Mỗi +{unitSize} đơn vị
-                    </div>
-                    <div className="text-[11px] font-bold text-[#002b6b]">+{pointsPerUnit} điểm</div>
-                  </div>
-
-                  {hasBonus && (
-                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-2.5">
-                      <div className="text-[10px] font-bold text-emerald-800 uppercase">Thưởng vượt ngưỡng</div>
-                      <div className="mt-1 font-semibold text-emerald-950">
-                        Đạt &ge; {rawBonusThreshold}
+                <div className="space-y-3 text-xs">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="flex items-start gap-2.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
+                      <div className="grid size-7 shrink-0 place-items-center rounded-md bg-[#d9e2ff] text-[#002b6b]">
+                        <Calculator className="size-3.5" />
                       </div>
-                      <div className="text-[11px] font-bold text-emerald-700">+{rawBonusScore} điểm thưởng</div>
-                    </div>
-                  )}
-
-                  {hasCap && (
-                    <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
-                      <div className="text-[10px] font-bold text-[#62656f] uppercase">Điểm trần tối đa</div>
-                      <div className="mt-1 font-semibold text-[#191c1e]">
-                        Giới hạn trần
+                      <div>
+                        <div className="text-[10px] font-semibold text-slate-400 uppercase">
+                          Mốc khởi điểm
+                        </div>
+                        <div className="text-xs font-semibold text-[#191c1e]">
+                          Từ mốc &ge; {threshold}
+                        </div>
+                        <div className="text-xs font-bold text-[#002b6b]">
+                          +{baseScore} điểm ban đầu
+                        </div>
                       </div>
-                      <div className="text-[11px] font-bold text-amber-700">{rawCap} điểm</div>
                     </div>
-                  )}
+
+                    <div className="flex items-start gap-2.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
+                      <div className="grid size-7 shrink-0 place-items-center rounded-md bg-sky-50 text-sky-700">
+                        <Sliders className="size-3.5" />
+                      </div>
+                      <div>
+                        <div className="text-[10px] font-semibold text-slate-400 uppercase">
+                          Tăng theo bước
+                        </div>
+                        <div className="text-xs font-semibold text-[#191c1e]">
+                          Mỗi +{unitSize} đơn vị vượt mốc
+                        </div>
+                        <div className="text-xs font-bold text-sky-800">
+                          +{pointsPerUnit} điểm / bước
+                        </div>
+                      </div>
+                    </div>
+
+                    {hasBonus && (
+                      <div className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50/50 p-2.5">
+                        <div className="grid size-7 shrink-0 place-items-center rounded-md bg-emerald-100 text-emerald-800">
+                          ★
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-semibold text-emerald-700 uppercase">
+                            Thưởng vượt ngưỡng
+                          </div>
+                          <div className="text-xs font-semibold text-emerald-950">
+                            Đạt từ &ge; {rawBonusThreshold}
+                          </div>
+                          <div className="text-xs font-bold text-emerald-800">
+                            +{rawBonusScore} điểm thưởng
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {hasCap && (
+                      <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/50 p-2.5">
+                        <div className="grid size-7 shrink-0 place-items-center rounded-md bg-amber-100 text-amber-800">
+                          ⚑
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-semibold text-amber-700 uppercase">
+                            Điểm trần tối đa
+                          </div>
+                          <div className="text-xs font-semibold text-amber-950">
+                            Khống chế tối đa
+                          </div>
+                          <div className="text-xs font-bold text-amber-900">{rawCap} điểm</div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
               {/* MATRIX METHOD */}
               {group.method === 'MATRIX' && (
-                <div className="space-y-2">
-                  <p className="text-[11px] text-[#434651]">
-                    Kết hợp 2 trường: <strong>{getFieldLabel(group.fieldKey)}</strong> &times;{' '}
+                <div className="space-y-2 text-xs">
+                  <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] text-[#434651]">
+                    Giao giữa <strong>{getFieldLabel(group.fieldKey)}</strong> &times;{' '}
                     <strong>{getFieldLabel(group.secondaryFieldKey ?? '')}</strong>
-                  </p>
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  </div>
+
+                  <div className="grid gap-1.5 sm:grid-cols-2">
                     {(group.matrix ?? []).map((cell, cIdx) => {
                       const rowText = formatAxisLabel(cell.row);
                       const colText = formatAxisLabel(cell.column);
@@ -233,16 +284,19 @@ export function CriterionScoringSummary({
                       return (
                         <div
                           key={cIdx}
-                          className="flex items-center justify-between rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2"
+                          className="flex items-center justify-between rounded-lg border border-[#f1f5f9] bg-[#fcfdff] px-3 py-2"
                         >
-                          <div className="flex items-center gap-1.5 text-xs text-[#191c1e]">
-                            <span className="font-semibold">{rowText}</span>
-                            <span className="text-slate-400">&times;</span>
-                            <span className="font-semibold">{colText}</span>
+                          <div className="flex items-center gap-1.5 font-medium text-[#191c1e]">
+                            <span>{rowText}</span>
+                            <span className="text-slate-300">&times;</span>
+                            <span>{colText}</span>
                           </div>
-                          <span className="font-bold text-[#002b6b]">
-                            {score > 0 ? `+${score}` : score} điểm
-                          </span>
+                          <div className="flex items-center gap-1">
+                            <ArrowRight className="size-3 text-slate-400" />
+                            <span className="rounded-md bg-[#e9efff] px-2 py-0.5 font-bold text-[#002b6b]">
+                              {score > 0 ? `+${score}` : score} đ
+                            </span>
+                          </div>
                         </div>
                       );
                     })}
