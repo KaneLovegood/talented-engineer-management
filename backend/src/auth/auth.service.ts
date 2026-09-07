@@ -242,14 +242,17 @@ export class AuthService {
   }
 
   private async resolvePermissions(roleCodes: string[]): Promise<string[]> {
+    const permissions = new Set<string>();
+    if (roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      (ROLE_BASE_PERMISSIONS['SYSTEM_ADMINISTRATOR'] ?? []).forEach((p) => permissions.add(p));
+    }
     const assignments = await this.rolePermissionModel.find({
       roleCode: { $in: roleCodes },
     });
     if (assignments.length > 0) {
-      return [...new Set(assignments.map((a) => a.permissionCode))];
+      assignments.forEach((a) => permissions.add(a.permissionCode));
+      return Array.from(permissions);
     }
-    // Fallback to canonical ROLE_BASE_PERMISSIONS for the roles
-    const permissions = new Set<string>();
     for (const r of roleCodes) {
       const perms = ROLE_BASE_PERMISSIONS[r] ?? [];
       perms.forEach((p) => permissions.add(p));

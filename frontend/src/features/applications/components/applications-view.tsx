@@ -135,7 +135,7 @@ function formatLevel(lvl?: string): string {
 function ApplicationsContent() {
   const queryClient = useQueryClient();
   const { canApprove: canApproveRbac } = useRbac();
-  const canApprove = canApproveRbac('APPLICATION');
+  const canApprove = canApproveRbac('PROGRAM_CYCLE') || canApproveRbac('APPLICATION');
 
   const [programFilter, setProgramFilter] = useState('ALL');
   const [cycleFilter, setCycleFilter] = useState('ALL');
@@ -536,9 +536,7 @@ function ApplicationsContent() {
         criterionCode: item.criterion.code,
         criterionName: item.criterion.name,
         score: item.activeScore,
-        maxScore: item.criterion.maxScore,
         isAutoScored: false,
-        details: item.details,
       }));
 
     updateAppStatusMutation.mutate({

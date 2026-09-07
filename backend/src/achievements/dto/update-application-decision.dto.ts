@@ -23,6 +23,8 @@ export class ScoreBreakdownRowDto {
   @IsOptional() @IsString() criterionName?: string;
   @IsBoolean() isAutoScored!: boolean;
   @IsOptional() @IsNumber() score?: number;
+  @IsOptional() @IsNumber() maxScore?: number;
+  @IsOptional() @IsArray() details?: unknown[];
 }
 
 export class UpdateApplicationDecisionDto {

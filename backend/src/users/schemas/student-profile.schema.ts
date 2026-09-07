@@ -36,6 +36,12 @@ export class StudentProfileEntity {
   @Prop({ trim: true })
   placeOfBirth?: string;
 
+  @Prop({ trim: true })
+  className?: string;
+
+  @Prop({ trim: true })
+  specialization?: string;
+
   @Prop({ select: false, trim: true })
   avatarStorageKey?: string;
 

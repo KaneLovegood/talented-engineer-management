@@ -25,6 +25,16 @@ export class UpdateMyStudentProfileDto {
   placeOfBirth?: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  className?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  specialization?: string;
+
+  @IsOptional()
   @IsArray()
   @IsIn(STUDENT_PROFILE_PUBLISHABLE_FIELDS, { each: true })
   publishedFields?: string[];

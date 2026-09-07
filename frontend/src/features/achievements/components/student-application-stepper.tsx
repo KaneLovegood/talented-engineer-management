@@ -433,8 +433,23 @@ export function StudentApplicationStepper({
     if (application && !screen.initialized) {
       dispatch({ application, type: 'initialize' });
       // Keep activeTab as 'CRITERIA_INFO' by default per requirement
+    } else if (!application && applicationQuery.isFetched && !screen.initialized) {
+      dispatch({
+        application: {
+          _id: '',
+          applicationForm: {},
+          cycleId,
+          historicalVersions: [],
+          selections: [],
+          status: 'DRAFT',
+          studentId: '',
+          submissionMethod: 'ONLINE',
+          version: 1,
+        } as unknown as StudentApplication,
+        type: 'initialize',
+      });
     }
-  }, [application, screen.initialized]);
+  }, [application, applicationQuery.isFetched, cycleId, screen.initialized]);
 
   // Apply prefill once prefill data arrives and if fields are not filled
   useEffect(() => {
@@ -450,6 +465,24 @@ export function StudentApplicationStepper({
         }
       });
 
+      if (studentProfile) {
+        if (!prefilled.className && studentProfile.className) {
+          prefilled.className = studentProfile.className;
+        }
+        if (!prefilled.phone && studentProfile.phone) {
+          prefilled.phone = studentProfile.phone;
+        }
+        if (!prefilled.dateOfBirth && studentProfile.dateOfBirth) {
+          prefilled.dateOfBirth = studentProfile.dateOfBirth;
+        }
+        if (!prefilled.placeOfBirth && studentProfile.placeOfBirth) {
+          prefilled.placeOfBirth = studentProfile.placeOfBirth;
+        }
+        if (!prefilled.specialization && studentProfile.specialization) {
+          prefilled.specialization = studentProfile.specialization;
+        }
+      }
+
       // Nếu ngành đang gán từ đợt tuyển là "Kỹ thuật phần mềm" hoặc sinh viên học lớp DHKTPM,
       // theo cơ cấu đào tạo thì Ngành của sinh viên là "Công nghệ thông tin", Chuyên ngành là "Kỹ thuật phần mềm"
       if (
@@ -462,7 +495,47 @@ export function StudentApplicationStepper({
 
       dispatch({ form: prefilled, type: 'form_prefill' });
     }
-  }, [prefill, screen.initialized, applicationForm.fullName, applicationForm.studentCode]);
+  }, [
+    prefill,
+    screen.initialized,
+    applicationForm.fullName,
+    applicationForm.studentCode,
+    studentProfile,
+  ]);
+
+  // Also sync profile fields if they are missing in applicationForm and user hasn't typed them yet
+  useEffect(() => {
+    if (studentProfile && screen.initialized && (!application || application.status === 'DRAFT')) {
+      const updates: Partial<ApplicationFormData> = {};
+      if (!applicationForm.className?.trim() && studentProfile.className?.trim()) {
+        updates.className = studentProfile.className.trim();
+      }
+      if (!applicationForm.phone?.trim() && studentProfile.phone?.trim()) {
+        updates.phone = studentProfile.phone.trim();
+      }
+      if (!applicationForm.dateOfBirth?.trim() && studentProfile.dateOfBirth?.trim()) {
+        updates.dateOfBirth = studentProfile.dateOfBirth.trim();
+      }
+      if (!applicationForm.placeOfBirth?.trim() && studentProfile.placeOfBirth?.trim()) {
+        updates.placeOfBirth = studentProfile.placeOfBirth.trim();
+      }
+      if (!applicationForm.specialization?.trim() && studentProfile.specialization?.trim()) {
+        updates.specialization = studentProfile.specialization.trim();
+      }
+      if (Object.keys(updates).length > 0) {
+        dispatch({ form: updates, type: 'form_prefill' });
+      }
+    }
+  }, [
+    studentProfile,
+    screen.initialized,
+    application,
+    applicationForm.className,
+    applicationForm.phone,
+    applicationForm.dateOfBirth,
+    applicationForm.placeOfBirth,
+    applicationForm.specialization,
+  ]);
 
   const expired = cycle ? Date.now() > new Date(cycle.applicationEndAt).getTime() : false;
   const isSupplementMode = application?.status === 'NEEDS_SUPPLEMENT';
