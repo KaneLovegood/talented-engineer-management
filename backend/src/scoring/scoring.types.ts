@@ -14,6 +14,7 @@ export interface TierRule {
   maxInclusive?: boolean;
   optionValue?: string;
   score: number;
+  mode?: string;
 }
 
 export interface LinearRule {

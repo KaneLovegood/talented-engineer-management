@@ -88,7 +88,7 @@ export class ProgramClassesRepository {
   findProfile(studentId: string) {
     return this.profileModel
       .findOne({ userId: studentId })
-      .select('+avatarStorageKey dateOfBirth phone publishedFields userId')
+      .select('+avatarStorageKey dateOfBirth phone placeOfBirth publishedFields userId')
       .lean()
       .exec();
   }
@@ -174,7 +174,7 @@ export class ProgramClassesRepository {
     const visibleEnrollments = enrollments.filter((item) => usersById.has(item.studentId));
     const profiles = await this.profileModel
       .find({ userId: { $in: visibleEnrollments.map((item) => item.studentId) } })
-      .select('+avatarStorageKey dateOfBirth phone publishedFields userId')
+      .select('+avatarStorageKey dateOfBirth phone placeOfBirth publishedFields userId')
       .lean()
       .exec();
     return {
