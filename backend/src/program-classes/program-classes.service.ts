@@ -40,6 +40,7 @@ interface StudentRecord {
 interface ProfileRecord {
   dateOfBirth?: Date;
   phone?: string;
+  placeOfBirth?: string;
   publishedFields?: string[];
 }
 
@@ -91,7 +92,13 @@ interface ProgramClassesRepositoryPort {
   ): Promise<ProgramClassRecord | null>;
   updateStudent(
     studentId: string,
-    input: { dateOfBirth?: Date; name?: string; phone?: string; publishedFields?: string[] },
+    input: {
+      dateOfBirth?: Date;
+      name?: string;
+      phone?: string;
+      placeOfBirth?: string;
+      publishedFields?: string[];
+    },
   ): Promise<unknown>;
 }
 
@@ -323,12 +330,18 @@ export class ProgramClassesService {
 
   async updateMyProfile(
     user: AuthUser,
-    input: { dateOfBirth?: string; phone?: string; publishedFields?: string[] },
+    input: {
+      dateOfBirth?: string;
+      phone?: string;
+      placeOfBirth?: string;
+      publishedFields?: string[];
+    },
   ) {
     this.assertStudent(user);
     await this.repository.updateStudent(user.id, {
       dateOfBirth: input.dateOfBirth ? new Date(input.dateOfBirth) : undefined,
       phone: input.phone?.trim(),
+      placeOfBirth: input.placeOfBirth?.trim(),
       publishedFields: input.publishedFields,
     });
     return this.getMyProfile(user);
@@ -433,6 +446,9 @@ export class ProgramClassesService {
       ...(staff || self || published.has('phone') ? { phone: profile?.phone ?? null } : {}),
       ...(staff || self || published.has('dateOfBirth')
         ? { dateOfBirth: profile?.dateOfBirth?.toISOString().slice(0, 10) ?? null }
+        : {}),
+      ...(staff || self || published.has('placeOfBirth')
+        ? { placeOfBirth: profile?.placeOfBirth ?? null }
         : {}),
     };
   }
