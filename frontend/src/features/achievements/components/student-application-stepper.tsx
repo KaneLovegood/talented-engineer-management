@@ -93,7 +93,10 @@ function applicationScreenReducer(
         app.selections.map((item) => [item.criterionCode, item.achievementIds]),
       );
       const isSubmitted = Boolean(
-        app.status && app.status !== 'DRAFT' && !app.requiresCriteriaResubmission,
+        app.status &&
+          app.status !== 'DRAFT' &&
+          app.status !== 'AWAITING_SUBMISSION' &&
+          !app.requiresCriteriaResubmission,
       );
       return {
         ...state,
@@ -319,7 +322,13 @@ export function StudentApplicationStepper({
 
   // Also sync profile fields if they are missing in applicationForm and user hasn't typed them yet
   useEffect(() => {
-    if (studentProfile && screen.initialized && (!application || application.status === 'DRAFT')) {
+    if (
+      studentProfile &&
+      screen.initialized &&
+      (!application ||
+        application.status === 'DRAFT' ||
+        application.status === 'AWAITING_SUBMISSION')
+    ) {
       const updates: Partial<ApplicationFormData> = {};
       if (!applicationForm.className?.trim() && studentProfile.className?.trim()) {
         updates.className = studentProfile.className.trim();
@@ -354,7 +363,10 @@ export function StudentApplicationStepper({
   const expired = cycle ? Date.now() > new Date(cycle.applicationEndAt).getTime() : false;
   const isSupplementMode = application?.status === 'NEEDS_SUPPLEMENT';
   const isRejected = application?.status === 'REJECTED' || application?.result === 'NOT_ADMITTED';
-  const isDraft = application?.status === 'DRAFT';
+  // A promotion/completion roster row is created for the student up front and
+  // behaves like a draft until they submit it.
+  const isDraft =
+    application?.status === 'DRAFT' || application?.status === 'AWAITING_SUBMISSION';
   const isUnderReview = application?.status === 'UNDER_REVIEW';
   const isResubmitted = application?.status === 'RESUBMITTED';
   const requiresCriteriaResubmission = Boolean(application?.requiresCriteriaResubmission);
@@ -558,7 +570,7 @@ export function StudentApplicationStepper({
             className="-ml-2 inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[#002b6b] hover:bg-[#e9efff]"
           >
             <ArrowLeft className="size-4" />
-            Quay lại danh sách đợt xét tuyển
+            Quay lại danh sách xét duyệt hồ sơ
           </Button>
         )}
         <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-xs">
@@ -580,7 +592,7 @@ export function StudentApplicationStepper({
           className="-ml-2 inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[#002b6b] hover:bg-[#e9efff]"
         >
           <ArrowLeft className="size-4" />
-          Quay lại danh sách đợt xét tuyển
+          Quay lại danh sách xét duyệt hồ sơ
         </Button>
       )}
 

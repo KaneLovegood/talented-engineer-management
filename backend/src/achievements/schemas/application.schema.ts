@@ -6,6 +6,7 @@ import type { CriterionScoreBreakdownRow } from '../../scoring/scoring.types';
 
 export const APPLICATION_STATUSES = [
   'DRAFT',
+  'AWAITING_SUBMISSION',
   'SUBMITTED',
   'PENDING',
   'UNDER_REVIEW',
@@ -29,6 +30,13 @@ export class ApplicationEntity {
 
   @Prop({ index: true, ref: 'EvaluationCycleEntity', required: true, type: String })
   evaluationCycleId!: string;
+
+  /**
+   * Enrollment the mandatory roster row was created from. Null for admission
+   * applications, which have no enrollment before the cycle is published.
+   */
+  @Prop({ default: null, index: true, type: String })
+  enrollmentId!: string | null;
 
   @Prop({
     default: 'DRAFT',
@@ -89,6 +97,9 @@ export class ApplicationEntity {
 
   @Prop({ default: [], type: [Object] })
   scoreBreakdown!: CriterionScoreBreakdownRow[];
+
+  @Prop({ default: null, trim: true, type: String })
+  decisionReason!: string | null;
 
   @Prop({ default: null, type: Date })
   submittedAt!: Date | null;

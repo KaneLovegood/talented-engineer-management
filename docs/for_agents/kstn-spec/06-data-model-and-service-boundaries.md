@@ -123,6 +123,8 @@ RoleAssignment(userId, roleCode, scopeId, status)
 Recommended indexes:
 
 ```text
+EvaluationCycle(rosterLockKey) UNIQUE WHERE rosterLockKey IS A STRING
+Application(evaluationCycleId, enrollmentId)
 Application(evaluationCycleId, status)
 Application(evaluationCycleId, totalScore)
 Application(studentId, createdAt)
@@ -141,8 +143,8 @@ quota IS NULL OR quota > 0
 minimumRequiredScore IS NULL OR minimumRequiredScore >= 0
 applicationStartAt < applicationEndAt
 reviewStartAt <= reviewEndAt
-sourceKstnYear IS NULL OR sourceKstnYear > 0
-targetKstnYear IS NULL OR targetKstnYear > 0
+sourceKstnYear IS NULL OR sourceKstnYear > 0   # historical data only
+targetKstnYear IS NULL OR targetKstnYear > 0   # historical data only
 ```
 
 ---
@@ -206,8 +208,10 @@ AuditModule
 - Faculty-scoped faculty-information management and role assignment: a Faculty
   Administrator manages the assigned faculty and assigns Major Heads and Program
   Coordinators within it.
-- Major-scoped program and criteria CRUD, versioning, publishing, archival, and
-  attachment to programs.
+- Major-scoped program and criteria CRUD, versioning, publishing, and archival.
+  Criteria are no longer attached to a program: a rule set is classified by
+  `templateKind` and publication scope, and each review cycle picks its own version.
+  A program can therefore be created before any rule set exists.
 - Program Coordinator CRUD for an assigned program and its criteria; only the
   Major Head may publish a criteria-profile version.
 - A Major Head assigns Program Coordinators only within that Major Head's major.

@@ -28,6 +28,7 @@ import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   createProgramClass,
   deleteProgramClass,
+  incrementTalentedEngineerYear,
   updateProgramClass,
   updateProgramClassCapacity,
 } from '@/features/programs/api/programs.api';
@@ -121,6 +122,16 @@ export function ProgramDetailView() {
     onError: (error) => {
       notification.error(admissionCycleErrorMessage(error));
     },
+  });
+
+  const incrementYearMutation = useMutation({
+    mutationFn: () => incrementTalentedEngineerYear(programId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      notification.success('Đã tăng năm Kỹ sư tài năng.');
+    },
+    onError: (error) => notification.error(getApiErrorMessage(error)),
   });
 
   const capacityStats = useMemo(() => {
@@ -373,6 +384,21 @@ export function ProgramDetailView() {
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {canManageClasses && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={incrementYearMutation.isPending}
+                  onClick={() => {
+                    if (window.confirm('Tăng năm Kỹ sư tài năng của chương trình này?')) {
+                      incrementYearMutation.mutate();
+                    }
+                  }}
+                  className="h-10 border-slate-300 text-slate-700 hover:bg-slate-50"
+                >
+                  Tăng năm Kỹ sư tài năng
+                </Button>
+              )}
               {canUpdateCapacity && (
                 <Button
                   type="button"
@@ -408,6 +434,14 @@ export function ProgramDetailView() {
 
           {/* Capacity Summary Stats Strip */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+              <span className="block text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                Năm Kỹ sư tài năng
+              </span>
+              <span className="mt-0.5 block text-base font-bold text-slate-900">
+                Năm {program.talentedEngineerYear}
+              </span>
+            </div>
             <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
               <span className="block text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                 Sĩ số tối đa / lớp

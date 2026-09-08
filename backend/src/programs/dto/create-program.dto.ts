@@ -9,7 +9,6 @@ import {
   IsString,
   Length,
   Matches,
-  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -73,18 +72,6 @@ export class CreateProgramDto {
   @IsInt()
   @Min(1)
   studentsPerClass!: number;
-
-  @IsInt()
-  @Min(1)
-  @Max(10)
-  totalKstnYears!: number;
-
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(10)
-  @ArrayUnique()
-  @IsString({ each: true })
-  scoringRuleSetVersionIds!: string[];
 
   @Transform(trim)
   @IsOptional()

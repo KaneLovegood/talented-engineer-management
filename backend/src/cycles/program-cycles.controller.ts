@@ -16,6 +16,7 @@ import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { CreateCycleDto } from './dto/create-cycle.dto';
+import { CycleCreationOptionsQueryDto } from './dto/cycle-creation-options-query.dto';
 import { ListCyclesQueryDto } from './dto/list-cycles-query.dto';
 import {
   ConfirmPaperApplicationDto,
@@ -25,7 +26,7 @@ import { UpdateCycleDto } from './dto/update-cycle.dto';
 import { UpdateCycleStatusDto } from './dto/update-cycle-status.dto';
 import { ProgramCyclesService } from './program-cycles.service';
 
-@ApiTags('Admission Cycles')
+@ApiTags('Student Profile Reviews')
 @ApiBearerAuth('bearer-auth')
 @Controller('program-cycles')
 export class ProgramCyclesController {
@@ -33,8 +34,17 @@ export class ProgramCyclesController {
 
   @Get('creation-options')
   @RequirePermission('PROGRAM_CYCLE_READ')
-  creationOptions(@CurrentUser() user: AuthUser, @Query('academicYear') academicYear?: string) {
-    return this.cyclesService.getCreationOptions(user, academicYear);
+  creationOptions(@CurrentUser() user: AuthUser, @Query() query: CycleCreationOptionsQueryDto) {
+    return this.cyclesService.getCreationOptions(user, query);
+  }
+
+  @Get('roster-preview')
+  @RequirePermission('PROGRAM_CYCLE_READ')
+  rosterPreview(
+    @CurrentUser() user: AuthUser,
+    @Query('programId', new ParseUUIDPipe({ version: '7' })) programId: string,
+  ) {
+    return this.cyclesService.getRosterPreview(user, programId);
   }
 
   @Get()
@@ -92,6 +102,15 @@ export class ProgramCyclesController {
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
   ) {
     return this.cyclesService.listApplications(user, id);
+  }
+
+  @Get(':id/publication-summary')
+  @RequirePermission('PROGRAM_CYCLE_READ')
+  publicationSummary(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+  ) {
+    return this.cyclesService.getPublicationSummary(user, id);
   }
 
   @Post(':id/paper-applications')

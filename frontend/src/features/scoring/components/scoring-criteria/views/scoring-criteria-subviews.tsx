@@ -71,6 +71,12 @@ import { RuleSetSetup } from '../setup/rule-set-setup';
 const fieldClass =
   'h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20';
 
+const RULE_SET_KIND_LABELS: Record<'ADMISSION' | 'PROMOTION' | 'COMPLETION', string> = {
+  ADMISSION: 'Tuyển đầu vào',
+  COMPLETION: 'Hoàn thành chương trình',
+  PROMOTION: 'Xét lên lớp',
+};
+
 const metricLabels: Record<string, string> = {
   CONDUCT_SCORE: 'Điểm rèn luyện',
   GPA: 'Điểm trung bình',
@@ -389,7 +395,11 @@ export function ScoringCriteriaManagerList({
       queryClient.setQueryData<SystemScoringTemplate[]>(
         scoringQueryKeys.systemTemplatesManagement(),
         (current) =>
-          current?.map((item) => (item.id === ruleSet.id ? { ...item, ...ruleSet } : item)),
+          current?.map((item) =>
+            item.id === ruleSet.id
+              ? { ...item, ...ruleSet, templateKind: ruleSet.templateKind ?? item.templateKind }
+              : item,
+          ),
       );
     },
   });
@@ -403,7 +413,11 @@ export function ScoringCriteriaManagerList({
       queryClient.setQueryData<SystemScoringTemplate[]>(
         scoringQueryKeys.systemTemplatesManagement(),
         (current) =>
-          current?.map((item) => (item.id === ruleSet.id ? { ...item, ...ruleSet } : item)),
+          current?.map((item) =>
+            item.id === ruleSet.id
+              ? { ...item, ...ruleSet, templateKind: ruleSet.templateKind ?? item.templateKind }
+              : item,
+          ),
       );
     },
   });
@@ -847,6 +861,22 @@ export function ScoringCriteriaManagerList({
                               {ruleSet.publicationScope === 'SCHOOL_WIDE'
                                 ? 'Toàn trường'
                                 : 'Cấp Khoa'}
+                            </span>
+                            <span
+                              className={`rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
+                                ruleSet.templateKind
+                                  ? 'bg-indigo-50 text-indigo-800'
+                                  : 'border border-amber-300 bg-amber-50 text-amber-900'
+                              }`}
+                              title={
+                                ruleSet.templateKind
+                                  ? undefined
+                                  : 'Bộ tiêu chí chưa phân loại không thể chọn cho đợt xét duyệt mới.'
+                              }
+                            >
+                              {ruleSet.templateKind
+                                ? RULE_SET_KIND_LABELS[ruleSet.templateKind]
+                                : 'Chưa phân loại'}
                             </span>
                             {ruleSet.accessScope ? (
                               <span

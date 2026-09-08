@@ -157,6 +157,7 @@ export interface StudentApplicationResponse {
   scoreBreakdown?: Array<Record<string, unknown>>;
   status: string;
   result?: string | null;
+  decisionReason?: string | null;
   submittedAt: string | null;
   updatedAt: string | null;
   selections: Array<{ criterionCode: string; achievementIds: string[] }>;

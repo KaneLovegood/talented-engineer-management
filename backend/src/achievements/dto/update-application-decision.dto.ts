@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 
@@ -31,6 +32,13 @@ export class UpdateApplicationDecisionDto {
   @IsIn(APPLICATION_REVIEW_DECISIONS)
   status!: ApplicationReviewDecision;
 
+  /** Required for REJECTED/NEEDS_SUPPLEMENT on promotion and completion cycles. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  reason?: string;
+
+  /** Optional echo of the expected result; the server derives the real one. */
   @IsOptional()
   @IsString()
   result?: string;

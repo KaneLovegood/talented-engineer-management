@@ -36,8 +36,11 @@ function session() {
 }
 
 function createService(options?: {
+  activeEnrollments?: Array<{ _id: string; status?: string; studentId: string }>;
+  applicationCount?: number;
   applications?: Array<{
     _id: string;
+    enrollmentId?: string | null;
     paperFormFileId?: string | null;
     rank?: number | null;
     result: string;
@@ -46,9 +49,15 @@ function createService(options?: {
     submittedAt?: Date | null;
   }>;
   cycleStatus?: string;
+  cycleType?: string;
   enrollmentCount?: number;
-  enrollmentsService?: { applyPublishedOutcome: jest.Mock; assertAdmissionCapacity?: jest.Mock };
+  enrollmentsService?: {
+    applyPublishedOutcome?: jest.Mock;
+    applyRosterOutcome?: jest.Mock;
+    assertAdmissionCapacity?: jest.Mock;
+  };
   progressionCount?: number;
+  ruleSetTemplateKind?: string | null;
   versionStatus?: string;
 }) {
   const now = new Date('2026-09-01T00:00:00.000Z');
@@ -68,7 +77,7 @@ function createService(options?: {
     roundNumber: 2,
     scoringRuleSetVersionId: versionId,
     status: options?.cycleStatus ?? 'DRAFT',
-    type: 'ADMISSION',
+    type: options?.cycleType ?? 'ADMISSION',
     toObject: () => cycle,
   };
   const cycleModel = {
@@ -78,23 +87,53 @@ function createService(options?: {
     findByIdAndUpdate: jest.fn().mockImplementation((_id, update) =>
       Promise.resolve({
         ...cycle,
-        closedAt: update.$set.closedAt,
-        publishedAt: update.$set.publishedAt,
-        status: update.$set.status,
+        closedAt: update.$set?.closedAt ?? null,
+        publishedAt: update.$set?.publishedAt ?? null,
+        status: update.$set?.status ?? cycle.status,
+      }),
+    ),
+    findOneAndUpdate: jest.fn().mockImplementation((_filter, update) =>
+      Promise.resolve({
+        ...cycle,
+        closedAt: update.$set?.closedAt ?? null,
+        publishedAt: update.$set?.publishedAt ?? null,
+        status: update.$set?.status ?? cycle.status,
       }),
     ),
     findOne: jest.fn().mockReturnValue(query({ roundNumber: 1 })),
   };
   const programModel = {
-    findById: jest
-      .fn()
-      .mockReturnValue(
-        query({ _id: programId, currentVersionId: versionId, majorCode: 'SE', status: 'ACTIVE' }),
+    findById: jest.fn().mockReturnValue(
+      query({
+        _id: programId,
+        currentVersionId: versionId,
+        entryCohortCode: 'K18',
+        facultyCode: 'FIT',
+        majorCode: 'SE',
+        status: 'ACTIVE',
+      }),
+    ),
+  };
+  const facultyModel = {
+    findOne: jest.fn().mockReturnValue(query({ code: 'FIT', name: 'Khoa CNTT' })),
+  };
+  const ruleSetModel = {
+    findOne: jest.fn().mockReturnValue(
+      query(
+        options?.ruleSetTemplateKind === null
+          ? null
+          : {
+              _id: 'rule-set-1',
+              publicationScope: 'SECTOR',
+              templateKind: options?.ruleSetTemplateKind ?? options?.cycleType ?? 'ADMISSION',
+            },
       ),
+    ),
   };
   const applicationModel = {
-    countDocuments: jest.fn().mockReturnValue(query(1)),
+    countDocuments: jest.fn().mockReturnValue(query(options?.applicationCount ?? 1)),
     deleteMany: jest.fn().mockResolvedValue({}),
+    insertMany: jest.fn().mockResolvedValue([]),
     find: jest
       .fn()
       .mockImplementation((filter) =>
@@ -109,6 +148,10 @@ function createService(options?: {
     updateMany: jest.fn().mockResolvedValue({}),
   };
   const applicationAchievementModel = { deleteMany: jest.fn().mockResolvedValue({}) };
+  const enrollmentModel = {
+    countDocuments: jest.fn().mockReturnValue(query(options?.enrollmentCount ?? 0)),
+    find: jest.fn().mockReturnValue(query(options?.activeEnrollments ?? [])),
+  };
   const auditModel = { create: jest.fn().mockResolvedValue([]) };
   const achievementsService = { removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined) };
   const service = new ProgramCyclesService(
@@ -120,17 +163,21 @@ function createService(options?: {
     {} as never,
     {} as never,
     programModel as never,
-    { exists: jest.fn().mockReturnValue(query({ _id: 'linked-version' })) } as never,
+    facultyModel as never,
+    ruleSetModel as never,
     {
       findById: jest.fn().mockReturnValue(query({ status: options?.versionStatus ?? 'PUBLISHED' })),
     } as never,
-    { countDocuments: jest.fn().mockResolvedValue(1) } as never,
-    {} as never,
+    {
+      aggregate: jest.fn().mockResolvedValue([]),
+      countDocuments: jest.fn().mockReturnValue(query(1)),
+    } as never,
+    { exists: jest.fn().mockResolvedValue({ _id: 'staff-1' }) } as never,
     auditModel as never,
     { buildScopeFilter: jest.fn() } as never,
     achievementsService as never,
     options?.enrollmentsService as never,
-    { countDocuments: jest.fn().mockReturnValue(query(options?.enrollmentCount ?? 0)) } as never,
+    enrollmentModel as never,
     { countDocuments: jest.fn().mockReturnValue(query(options?.progressionCount ?? 0)) } as never,
   );
   return Object.assign(service, {
@@ -140,6 +187,7 @@ function createService(options?: {
       achievementsService,
       cycle,
       cycleModel,
+      enrollmentModel,
     },
   });
 }
@@ -216,7 +264,7 @@ describe('ProgramCyclesService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('deletes a closed cycle with its applications and snapshots', async () => {
+  it('preserves a closed cycle and its frozen applications', async () => {
     const service = createService({
       applications: [
         {
@@ -229,18 +277,22 @@ describe('ProgramCyclesService', () => {
       cycleStatus: 'CLOSED',
     });
 
-    await expect(service.deleteCycle(manager, cycleId)).resolves.toBeNull();
-    expect(service.testModels.applicationAchievementModel.deleteMany).toHaveBeenCalledWith(
-      { applicationId: { $in: ['01991f90-5f6b-7000-8000-000000000005'] } },
-      expect.objectContaining({ session: expect.anything() }),
-    );
-    expect(service.testModels.applicationModel.deleteMany).toHaveBeenCalledWith(
-      { evaluationCycleId: cycleId },
-      expect.objectContaining({ session: expect.anything() }),
-    );
-    expect(service.testModels.achievementsService.removeUnreferencedFiles).toHaveBeenCalledWith([
-      '01991f90-5f6b-7000-8000-000000000008',
-    ]);
+    await expect(service.deleteCycle(manager, cycleId)).rejects.toMatchObject({
+      response: { code: 'CYCLE_DELETE_BLOCKED', status: 'CLOSED' },
+    });
+    expect(service.testModels.applicationModel.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('preserves a draft cycle once it has an application', async () => {
+    const service = createService({
+      applications: [{ _id: 'application-1', result: 'PENDING', studentId: 'student-1' }],
+      cycleStatus: 'DRAFT',
+    });
+
+    await expect(service.deleteCycle(manager, cycleId)).rejects.toMatchObject({
+      response: { applicationCount: 1, code: 'CYCLE_DELETE_BLOCKED' },
+    });
+    expect(service.testModels.applicationModel.deleteMany).not.toHaveBeenCalled();
   });
 
   it('rejects a coordinator deleting an assigned cycle', async () => {
@@ -263,14 +315,6 @@ describe('ProgramCyclesService', () => {
     await expect(
       deleteCycle({ ...manager, majorCodes: [], roleCodes: ['SYSTEM_ADMINISTRATOR'] }, cycleId),
     ).rejects.toBeInstanceOf(ForbiddenException);
-  });
-
-  it('blocks deleting a closed cycle with enrollment history', async () => {
-    await expect(
-      createService({ cycleStatus: 'CLOSED', enrollmentCount: 1 }).deleteCycle(manager, cycleId),
-    ).rejects.toMatchObject({
-      response: { code: 'CYCLE_DELETE_BLOCKED', enrollmentCount: 1 },
-    });
   });
 
   it('blocks deletion when the cycle is reopened before the transaction starts', async () => {
@@ -382,5 +426,167 @@ describe('ProgramCyclesService', () => {
     expect(
       enrollmentsService.applyPublishedOutcome.mock.calls.map(([input]) => input.studentId),
     ).toEqual(['student-early', 'student-late', 'student-unranked']);
+  });
+  it('rejects a criteria version whose template kind does not match the cycle type', async () => {
+    await expect(
+      createService({ ruleSetTemplateKind: 'ADMISSION' }).createCycle(manager, {
+        academicYear: '2026-2027',
+        applicationEndAt: '2026-10-01T00:00:00.000Z',
+        applicationStartAt: '2026-09-01T00:00:00.000Z',
+        name: 'Xét lên lớp 2026',
+        programId,
+        reviewEndAt: '2026-10-20T00:00:00.000Z',
+        reviewStartAt: '2026-10-01T00:00:00.000Z',
+        scoringRuleSetVersionId: versionId,
+        type: 'PROMOTION',
+      }),
+    ).rejects.toMatchObject({ response: { code: 'CYCLE_CRITERIA_KIND_MISMATCH' } });
+  });
+
+  it('rejects a criteria version outside the cohort or publication scope of the program', async () => {
+    await expect(
+      createService({ ruleSetTemplateKind: null }).createCycle(manager, {
+        academicYear: '2026-2027',
+        applicationEndAt: '2026-10-01T00:00:00.000Z',
+        applicationStartAt: '2026-09-01T00:00:00.000Z',
+        name: 'Đợt 2',
+        programId,
+        reviewEndAt: '2026-10-20T00:00:00.000Z',
+        reviewStartAt: '2026-10-01T00:00:00.000Z',
+        scoringRuleSetVersionId: versionId,
+      }),
+    ).rejects.toMatchObject({ response: { code: 'CYCLE_CRITERIA_OUT_OF_SCOPE' } });
+  });
+
+  it('freezes one application per active enrollment when a promotion cycle first opens', async () => {
+    const service = createService({
+      activeEnrollments: [
+        { _id: 'enrollment-1', studentId: 'student-1' },
+        { _id: 'enrollment-2', studentId: 'student-2' },
+      ],
+      applicationCount: 0,
+      cycleType: 'PROMOTION',
+    });
+
+    await service.updateStatus(manager, cycleId, 'OPEN');
+
+    expect(service.testModels.applicationModel.insertMany).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          enrollmentId: 'enrollment-1',
+          status: 'AWAITING_SUBMISSION',
+          studentId: 'student-1',
+        }),
+        expect.objectContaining({
+          enrollmentId: 'enrollment-2',
+          status: 'AWAITING_SUBMISSION',
+          studentId: 'student-2',
+        }),
+      ],
+      expect.objectContaining({ session: expect.anything() }),
+    );
+  });
+
+  it('keeps the frozen roster when a promotion cycle is reopened', async () => {
+    const service = createService({
+      activeEnrollments: [{ _id: 'enrollment-3', studentId: 'student-3' }],
+      applicationCount: 2,
+      cycleStatus: 'CLOSED',
+      cycleType: 'PROMOTION',
+    });
+    service.testModels.cycle.applicationEndAt = new Date('2999-01-01T00:00:00.000Z');
+
+    await service.updateStatus(manager, cycleId, 'OPEN');
+
+    expect(service.testModels.applicationModel.insertMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses to open a promotion cycle when the program has no active students', async () => {
+    await expect(
+      createService({
+        activeEnrollments: [],
+        applicationCount: 0,
+        cycleType: 'PROMOTION',
+      }).updateStatus(manager, cycleId, 'OPEN'),
+    ).rejects.toMatchObject({ response: { code: 'CYCLE_ROSTER_EMPTY' } });
+  });
+
+  it('blocks locking promotion results while an application has no final decision', async () => {
+    await expect(
+      createService({
+        applications: [
+          {
+            _id: 'application-awaiting',
+            enrollmentId: 'enrollment-1',
+            result: 'PENDING',
+            status: 'AWAITING_SUBMISSION',
+            studentId: 'student-1',
+          },
+        ],
+        cycleStatus: 'UNDER_REVIEW',
+        cycleType: 'PROMOTION',
+      }).updateStatus(manager, cycleId, 'RESULT_READY'),
+    ).rejects.toMatchObject({
+      response: { code: 'CYCLE_PENDING_APPLICATIONS', pendingCount: 1 },
+    });
+  });
+
+  it('applies promotion and removal decisions to the frozen enrollments on publish', async () => {
+    const enrollmentsService = { applyRosterOutcome: jest.fn().mockResolvedValue({}) };
+    await createService({
+      activeEnrollments: [
+        { _id: 'enrollment-1', status: 'ACTIVE', studentId: 'student-1' },
+        { _id: 'enrollment-2', status: 'ACTIVE', studentId: 'student-2' },
+      ],
+      applications: [
+        {
+          _id: 'application-1',
+          enrollmentId: 'enrollment-1',
+          result: 'PROMOTED',
+          status: 'APPROVED',
+          studentId: 'student-1',
+        },
+        {
+          _id: 'application-2',
+          enrollmentId: 'enrollment-2',
+          result: 'REMOVED',
+          status: 'REJECTED',
+          studentId: 'student-2',
+        },
+      ],
+      cycleStatus: 'RESULT_READY',
+      cycleType: 'PROMOTION',
+      enrollmentsService,
+    }).updateStatus(manager, cycleId, 'PUBLISHED');
+
+    expect(
+      enrollmentsService.applyRosterOutcome.mock.calls.map(([input]) => [
+        input.enrollmentId,
+        input.result,
+      ]),
+    ).toEqual([
+      ['enrollment-1', 'PROMOTED'],
+      ['enrollment-2', 'REMOVED'],
+    ]);
+  });
+
+  it('blocks publishing when a listed enrollment is no longer active', async () => {
+    await expect(
+      createService({
+        activeEnrollments: [{ _id: 'enrollment-1', status: 'REMOVED', studentId: 'student-1' }],
+        applications: [
+          {
+            _id: 'application-1',
+            enrollmentId: 'enrollment-1',
+            result: 'COMPLETED',
+            status: 'APPROVED',
+            studentId: 'student-1',
+          },
+        ],
+        cycleStatus: 'RESULT_READY',
+        cycleType: 'COMPLETION',
+        enrollmentsService: { applyRosterOutcome: jest.fn() },
+      }).updateStatus(manager, cycleId, 'PUBLISHED'),
+    ).rejects.toMatchObject({ response: { code: 'CYCLE_ENROLLMENT_CONFLICT' } });
   });
 });

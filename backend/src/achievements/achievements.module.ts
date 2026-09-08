@@ -4,6 +4,10 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '../auth/auth.module';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
+import {
+  ProgramEnrollmentEntity,
+  ProgramEnrollmentSchema,
+} from '../enrollments/schemas/program-enrollment.schema';
 import { ExtractionModule } from '../extraction/extraction.module';
 import {
   ClassificationDecisionEntity,
@@ -101,6 +105,7 @@ import { StudentApplicationsController } from './student-applications.controller
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
+      { name: ProgramEnrollmentEntity.name, schema: ProgramEnrollmentSchema },
       { name: FacultyEntity.name, schema: FacultySchema },
       { name: MajorEntity.name, schema: MajorSchema },
       { name: AchievementIntakeBatchEntity.name, schema: AchievementIntakeBatchSchema },

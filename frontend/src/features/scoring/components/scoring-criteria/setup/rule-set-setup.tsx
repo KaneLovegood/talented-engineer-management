@@ -22,6 +22,7 @@ import {
   reusableSourceVersionsQueryOptions,
 } from '@/features/scoring/hooks/scoring.queries';
 import type {
+  CreateRuleSetInput,
   PublicationScope,
   ReusableSourceKind,
   ScoringRuleSet,
@@ -65,6 +66,7 @@ export function RuleSetSetup({
   const [majorCode, setMajorCode] = useState<string>('');
   const [majorName, setMajorName] = useState<string>('Kỹ thuật Phần mềm');
   const [publicationScope, setPublicationScope] = useState<PublicationScope>('DEPARTMENT');
+  const [templateKind, setTemplateKind] = useState<CreateRuleSetInput['templateKind']>('ADMISSION');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -233,6 +235,7 @@ export function RuleSetSetup({
             majorCode: selectedMajor?.code ?? majorCode,
             majorName: selectedMajor?.name ?? majorName,
             publicationScope,
+            templateKind,
             reuseCriterionIds: reuseEnabled ? selectedCriterionIds : [],
           });
           await onCreated(ruleSet);
@@ -356,6 +359,47 @@ export function RuleSetSetup({
             )}
           </Select>
         </FormField>
+
+        <div className="sm:col-span-2">
+          <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
+            LOẠI ĐÁNH GIÁ <span className="text-[#ba1a1a]">*</span>
+          </span>
+          <p className="mb-3 text-xs text-[#747782]">
+            Đợt xét duyệt chỉ chọn được bộ tiêu chí đúng loại. Bộ tiêu chí chưa phân loại không thể
+            dùng cho đợt mới.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <SelectionCard
+              type="radio"
+              name="templateKind"
+              value="ADMISSION"
+              checked={templateKind === 'ADMISSION'}
+              onCheckedChange={() => setTemplateKind('ADMISSION')}
+              title="Tuyển đầu vào"
+              description="Dùng cho đợt xét tuyển sinh viên vào chương trình."
+            />
+
+            <SelectionCard
+              type="radio"
+              name="templateKind"
+              value="PROMOTION"
+              checked={templateKind === 'PROMOTION'}
+              onCheckedChange={() => setTemplateKind('PROMOTION')}
+              title="Xét lên lớp"
+              description="Dùng cho đợt xét sinh viên đủ điều kiện tiếp tục học."
+            />
+
+            <SelectionCard
+              type="radio"
+              name="templateKind"
+              value="COMPLETION"
+              checked={templateKind === 'COMPLETION'}
+              onCheckedChange={() => setTemplateKind('COMPLETION')}
+              title="Hoàn thành chương trình"
+              description="Dùng cho đợt xét sinh viên hoàn thành chương trình."
+            />
+          </div>
+        </div>
 
         <div className="sm:col-span-2">
           <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
@@ -489,7 +533,7 @@ export function RuleSetSetup({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Tìm kiếm theo tên..."
-                  className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white pl-9 pr-8 text-sm text-[#191c1e] transition-colors outline-none placeholder:text-[#747782] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                  className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white pr-8 pl-9 text-sm text-[#191c1e] transition-colors outline-none placeholder:text-[#747782] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
                 />
                 {sourcesQuery.isFetching && (
                   <LoaderCircle className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-[#395ca5]" />

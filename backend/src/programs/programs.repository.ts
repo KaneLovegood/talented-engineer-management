@@ -22,14 +22,6 @@ import {
   ProgramClassDocument,
   ProgramClassEntity,
 } from '../program-classes/schemas/program-class.schema';
-import {
-  ScoringRuleSetDocument,
-  ScoringRuleSetEntity,
-} from '../scoring/schemas/scoring-set.schema';
-import {
-  ScoringRuleSetVersionDocument,
-  ScoringRuleSetVersionEntity,
-} from '../scoring/schemas/scoring-set-version.schema';
 import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
 import { MajorDocument, MajorEntity } from './schemas/major.schema';
 import { ProgramDocument, ProgramEntity, type ProgramStatus } from './schemas/program.schema';
@@ -47,9 +39,7 @@ export interface CreateProgramPersistenceInput {
   initialClasses: Array<{ code: string; name: string }>;
   majorCode: string;
   name: string;
-  scoringRuleSetVersionIds: string[];
   studentsPerClass: number;
-  totalKstnYears: number;
 }
 
 export interface ProgramScopeFilter {
@@ -76,10 +66,6 @@ export class ProgramsRepository {
     private readonly programModel: Model<ProgramDocument>,
     @InjectModel(ProgramVersionEntity.name)
     private readonly programVersionModel: Model<ProgramVersionDocument>,
-    @InjectModel(ScoringRuleSetEntity.name)
-    private readonly scoringRuleSetModel: Model<ScoringRuleSetDocument>,
-    @InjectModel(ScoringRuleSetVersionEntity.name)
-    private readonly scoringRuleSetVersionModel: Model<ScoringRuleSetVersionDocument>,
     @InjectModel(EvaluationCycleEntity.name)
     private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
     @InjectModel(ApplicationEntity.name)
@@ -135,6 +121,43 @@ export class ProgramsRepository {
               actorRole: user.roleCodes[0] ?? 'MAJOR_HEAD',
               actorUserId: user.id,
               afterState: { studentsPerClass },
+              entityId: id,
+              entityType: 'PROGRAM',
+            },
+          ],
+          { session },
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+    return updated;
+  }
+
+  async incrementTalentedEngineerYear(
+    id: string,
+    user: AuthUser,
+  ): Promise<ProgramDocument | null> {
+    const session = await this.connection.startSession();
+    let updated: ProgramDocument | null = null;
+    try {
+      await session.withTransaction(async () => {
+        updated = await this.programModel.findByIdAndUpdate(
+          id,
+          { $inc: { talentedEngineerYear: 1 } },
+          { returnDocument: 'after', session },
+        );
+        if (!updated) {
+          return;
+        }
+        await this.auditModel.create(
+          [
+            {
+              action: 'INCREMENT_TALENTED_ENGINEER_YEAR',
+              actorRole: user.roleCodes[0] ?? 'MAJOR_HEAD',
+              actorUserId: user.id,
+              afterState: { talentedEngineerYear: updated.talentedEngineerYear },
+              beforeState: { talentedEngineerYear: updated.talentedEngineerYear - 1 },
               entityId: id,
               entityType: 'PROGRAM',
             },
@@ -282,97 +305,8 @@ export class ProgramsRepository {
       .exec();
   }
 
-  async findPublishedScoringRuleSetVersionsByOwner(userId?: string) {
-    const ruleSets = await this.scoringRuleSetModel
-      .find({
-        deletedAt: null,
-        isActive: { $ne: false },
-        ...(userId
-          ? {
-              $or: [{ ownerMajorHeadId: userId }, { isSystemTemplate: true }],
-            }
-          : {}),
-      })
-      .select({
-        _id: 1,
-        description: 1,
-        isSystemTemplate: 1,
-        managingDepartment: 1,
-        majorCode: 1,
-        name: 1,
-        programId: 1,
-        publicationScope: 1,
-        templateKind: 1,
-      })
-      .lean()
-      .exec();
-    if (!ruleSets.length) {
-      return [];
-    }
-
-    const ruleSetById = new Map(ruleSets.map((ruleSet) => [ruleSet._id, ruleSet]));
-    const versions = await this.scoringRuleSetVersionModel
-      .find({
-        scoringRuleSetId: { $in: ruleSets.map((ruleSet) => ruleSet._id) },
-        status: 'PUBLISHED',
-        isActive: { $ne: false },
-      })
-      .sort({ publishedAt: -1, versionNumber: -1 })
-      .lean()
-      .exec();
-
-    const latestVersionsByRuleSetId = new Map<string, (typeof versions)[0]>();
-    for (const version of versions) {
-      if (!latestVersionsByRuleSetId.has(version.scoringRuleSetId)) {
-        latestVersionsByRuleSetId.set(version.scoringRuleSetId, version);
-      }
-    }
-    const latestVersions = Array.from(latestVersionsByRuleSetId.values());
-
-    const criterionCounts = await this.connection
-      .collection('evaluation_criteria')
-      .aggregate<{ _id: string; count: number }>([
-        {
-          $match: {
-            scoringRuleSetVersionId: { $in: latestVersions.map((version) => version._id) },
-          },
-        },
-        { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
-      ])
-      .toArray();
-    const criterionCountByVersionId = new Map(
-      criterionCounts.map((item) => [item._id, item.count]),
-    );
-
-    return latestVersions.flatMap((version) => {
-      const ruleSet = ruleSetById.get(version.scoringRuleSetId);
-      if (!ruleSet) {
-        return [];
-      }
-      return [
-        {
-          criterionCount: criterionCountByVersionId.get(version._id) ?? 0,
-          description: ruleSet.description,
-          id: version._id,
-          isSystemTemplate: ruleSet.isSystemTemplate === true,
-          majorCode: ruleSet.majorCode ?? null,
-          managingDepartment: ruleSet.managingDepartment ?? null,
-          name: ruleSet.name,
-          programId: ruleSet.programId,
-          publicationScope: ruleSet.publicationScope ?? null,
-          templateKind: ruleSet.templateKind ?? null,
-          versionNumber: version.versionNumber,
-        },
-      ];
-    });
-  }
-
   findPrograms(filter: ProgramScopeFilter): Promise<ProgramDocument[]> {
     return this.programModel.find(filter).sort({ createdAt: -1 }).exec();
-  }
-
-  findProgramVersions(programIds: string[]): Promise<ProgramVersionDocument[]> {
-    return this.programVersionModel.find({ programId: { $in: programIds } }).exec();
   }
 
   async createProgram(input: CreateProgramPersistenceInput): Promise<{
@@ -408,9 +342,7 @@ export class ProgramsRepository {
             {
               createdByUserId: input.actorUserId,
               programId: program._id,
-              scoringRuleSetVersionIds: input.scoringRuleSetVersionIds,
               status: 'DRAFT',
-              totalKstnYears: input.totalKstnYears,
               versionCode: '1.0',
             },
           ],
@@ -440,7 +372,6 @@ export class ProgramsRepository {
                 initialClassCodes: input.initialClasses.map((programClass) => programClass.code),
                 majorCode: program.majorCode,
                 status: program.status,
-                scoringRuleSetVersionIds: input.scoringRuleSetVersionIds,
                 studentsPerClass: input.studentsPerClass,
                 versionCode: version.versionCode,
               },

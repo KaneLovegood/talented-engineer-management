@@ -13,10 +13,12 @@ export class ProgramVersionEntity {
   @Prop({ required: true, trim: true })
   versionCode!: string;
 
-  @Prop({ max: 10, min: 1, required: true })
-  totalKstnYears!: number;
+  /** @deprecated Historical data only. KSTN years are no longer part of the business flow. */
+  @Prop({ default: null, max: 10, min: 1, type: Number })
+  totalKstnYears!: number | null;
 
-  @Prop({ required: true, type: [String] })
+  /** @deprecated Historical data only. Criteria are picked per review cycle. */
+  @Prop({ default: [], type: [String] })
   scoringRuleSetVersionIds!: string[];
 
   @Prop({ default: 'DRAFT', enum: ['DRAFT', 'PUBLISHED'], required: true, type: String })

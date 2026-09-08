@@ -243,6 +243,7 @@ export interface ScoringRuleSetResponse {
   authorRole?: string;
   isActive: boolean;
   publicationScope: PublicationScope;
+  templateKind: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | null;
   managingDepartment?: string;
   majorName?: string;
   majorCode?: string;

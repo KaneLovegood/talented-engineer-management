@@ -15,8 +15,9 @@ export class ProgramEnrollmentEntity {
   @Prop({ index: true, required: true, type: String })
   entryCycleId!: string;
 
-  @Prop({ min: 1, required: true, type: Number })
-  currentKstnYear!: number;
+  /** @deprecated Historical data only. Reviews no longer track a KSTN year. */
+  @Prop({ default: null, min: 1, type: Number })
+  currentKstnYear!: number | null;
 
   @Prop({ index: true, required: true, type: String })
   programId!: string;

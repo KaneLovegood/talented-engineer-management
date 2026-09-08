@@ -57,7 +57,7 @@ const studentNavigationGroups: NavigationGroup[] = [
     label: 'CỔNG SINH VIÊN',
     icon: GraduationCap,
     items: [
-      { href: '/dashboard/cycles', icon: CalendarRange, label: 'Đợt xét tuyển KSTN' },
+      { href: '/dashboard/cycles', icon: CalendarRange, label: 'Xét duyệt hồ sơ' },
       { href: '/dashboard/applications', icon: FolderKanban, label: 'Hồ sơ xét tuyển' },
       { href: '/dashboard/achievements', icon: Medal, label: 'Thành tích sinh viên' },
     ],
@@ -74,7 +74,7 @@ const staffNavigationGroups: NavigationGroup[] = [
       {
         href: '/dashboard/admission-cycles',
         icon: CalendarDays,
-        label: 'Đợt xét tuyển',
+        label: 'Xét duyệt hồ sơ sinh viên',
       },
       {
         href: '/dashboard/scoring',

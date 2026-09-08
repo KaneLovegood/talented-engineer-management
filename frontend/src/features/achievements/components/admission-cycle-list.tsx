@@ -143,11 +143,11 @@ export function AdmissionCycleList({
         <div>
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <GraduationCap className="size-5 text-[#002b6b]" />
-            Đợt xét tuyển Kỹ sư tài năng ({cycles.length})
+            Đợt xét duyệt hồ sơ ({cycles.length})
           </h2>
           <p className="text-xs text-slate-500">
-            Các đợt xét tuyển đang mở dành cho ngành học của bạn. Hãy chọn đợt để xem tiêu chí và
-            nộp hồ sơ.
+            Các đợt đang mở dành cho bạn: tuyển đầu vào, xét lên lớp và hoàn thành chương trình. Hãy
+            chọn đợt để xem tiêu chí và khai báo hồ sơ.
           </p>
         </div>
       </div>
@@ -158,7 +158,11 @@ export function AdmissionCycleList({
           const isExpired = now > new Date(cycle.applicationEndAt).getTime();
           const isNeedsSupplement = app?.status === 'NEEDS_SUPPLEMENT';
           const isRejected = app?.status === 'REJECTED' || app?.result === 'NOT_ADMITTED';
-          const hasDraft = Boolean(app && app.status === 'DRAFT');
+          // A promotion/completion roster row starts as AWAITING_SUBMISSION and is
+          // still waiting on the student, exactly like an admission draft.
+          const hasDraft = Boolean(
+            app && (app.status === 'DRAFT' || app.status === 'AWAITING_SUBMISSION'),
+          );
           const isSubmitted = Boolean(app && !hasDraft && !isNeedsSupplement && !isRejected);
           const mandatoryCount = cycle.criteria.filter((c) => c.isMandatory).length;
           const isSupplementary = cycle.roundNumber > 1;

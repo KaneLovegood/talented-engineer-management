@@ -69,6 +69,13 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     description: 'Cho phép chỉnh sửa thông tin chương trình đào tạo',
   },
   {
+    code: 'PROGRAM_INCREMENT_TALENTED_ENGINEER_YEAR',
+    resource: 'PROGRAM',
+    action: 'UPDATE',
+    name: 'Tăng năm Kỹ sư tài năng',
+    description: 'Cho phép tăng năm Kỹ sư tài năng của chương trình',
+  },
+  {
     code: 'PROGRAM_DELETE',
     resource: 'PROGRAM',
     action: 'DELETE',
@@ -270,6 +277,7 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
     'PROGRAM_READ',
     'PROGRAM_CREATE',
     'PROGRAM_UPDATE',
+    'PROGRAM_INCREMENT_TALENTED_ENGINEER_YEAR',
     'PROGRAM_DELETE',
     'CRITERIA_READ',
     'CRITERIA_CREATE',
@@ -335,6 +343,7 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
     'PROGRAM_READ',
     'PROGRAM_CREATE',
     'PROGRAM_UPDATE',
+    'PROGRAM_INCREMENT_TALENTED_ENGINEER_YEAR',
     'PROGRAM_DELETE',
     'CRITERIA_READ',
     'CRITERIA_CREATE',
@@ -354,6 +363,7 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
   ],
   KSTN_PROGRAM_COORDINATOR: [
     'PROGRAM_READ',
+    'PROGRAM_INCREMENT_TALENTED_ENGINEER_YEAR',
     'CRITERIA_READ',
     'PROGRAM_CYCLE_READ',
     'PROGRAM_CYCLE_APPROVE',

@@ -24,7 +24,11 @@ import {
   admissionCycleQueryKeys,
   admissionCyclesQueryOptions,
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
-import type { AdmissionCycleStatus } from '@/features/admission-cycles/types/admission-cycle.types';
+import {
+  type AdmissionCycleStatus,
+  type AdmissionCycleType,
+  REVIEW_CYCLE_TYPE_LABELS,
+} from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 
@@ -46,6 +50,7 @@ export function AdmissionCyclesView() {
 
   const [selectedProgramId, setSelectedProgramId] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
+  const [selectedType, setSelectedType] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
 
@@ -58,6 +63,7 @@ export function AdmissionCyclesView() {
       {
         programId: selectedProgramId === 'ALL' ? undefined : selectedProgramId,
         status: selectedStatus === 'ALL' ? undefined : (selectedStatus as AdmissionCycleStatus),
+        type: selectedType === 'ALL' ? undefined : (selectedType as AdmissionCycleType),
       },
       hasReadPermission,
     ),
@@ -100,13 +106,13 @@ export function AdmissionCyclesView() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-semibold tracking-wider text-[#395ca5] uppercase">
-              Chương trình & Tuyển sinh
+              Chương trình & Đào tạo
             </p>
             <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900 sm:text-3xl">
-              Đợt xét tuyển KSTN
+              Xét duyệt hồ sơ sinh viên
             </h1>
             <p className="mt-1 text-sm text-[#434651]">
-              Quản lý các đợt xét tuyển, tiếp nhận hồ sơ trực tuyến và bản giấy theo từng phiên bản
+              Quản lý các đợt tuyển đầu vào, xét lên lớp và hoàn thành chương trình theo từng bộ
               tiêu chí
             </p>
           </div>
@@ -117,7 +123,7 @@ export function AdmissionCyclesView() {
               onClick={() => setIsCreateDialogOpen(true)}
               className="h-10 shrink-0 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
             >
-              <Plus className="mr-1.5 size-4" /> Mở đợt xét tuyển
+              <Plus className="mr-1.5 size-4" /> Tạo đợt xét duyệt
             </Button>
           )}
         </div>
@@ -149,6 +155,28 @@ export function AdmissionCyclesView() {
               {programs.map((prog) => (
                 <option key={prog.id} value={prog.id}>
                   {prog.name} ({prog.code})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="w-full md:w-52">
+            <label
+              className="block text-xs font-semibold text-[#434651]"
+              htmlFor="cycle-type-filter"
+            >
+              LOẠI ĐỢT
+            </label>
+            <select
+              id="cycle-type-filter"
+              value={selectedType}
+              onChange={(e) => setSelectedType(e.target.value)}
+              className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm focus:border-[#002b6b] focus:outline-none"
+            >
+              <option value="ALL">Tất cả loại đợt</option>
+              {(Object.keys(REVIEW_CYCLE_TYPE_LABELS) as AdmissionCycleType[]).map((value) => (
+                <option key={value} value={value}>
+                  {REVIEW_CYCLE_TYPE_LABELS[value]}
                 </option>
               ))}
             </select>
@@ -190,16 +218,16 @@ export function AdmissionCyclesView() {
 
         {/* Content List */}
         {isLoading ? (
-          <CardGridSkeleton count={4} label="Đang tải danh sách đợt xét tuyển" />
+          <CardGridSkeleton count={4} label="Đang tải danh sách đợt xét duyệt" />
         ) : filteredCycles.length === 0 ? (
           <div className="rounded-2xl border border-slate-200/90 bg-white p-12 text-center shadow-xs">
             <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-slate-100 text-slate-500">
               <CalendarDays className="size-7" />
             </div>
-            <h2 className="mt-3 text-base font-bold text-slate-900">Chưa có đợt xét tuyển nào</h2>
+            <h2 className="mt-3 text-base font-bold text-slate-900">Chưa có đợt xét duyệt nào</h2>
             <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-              Chủ nhiệm ngành hoặc Người phụ trách KSTN có thể nhấn &quot;Mở đợt xét tuyển&quot; để
-              tạo đợt mới gắn với phiên bản tiêu chí đã công bố.
+              Chủ nhiệm ngành hoặc Người phụ trách KSTN có thể nhấn &quot;Tạo đợt xét duyệt&quot; để
+              tạo đợt mới gắn với bộ tiêu chí đã công bố.
             </p>
             {hasCreatePermission && (
               <div className="mt-4">
@@ -208,7 +236,7 @@ export function AdmissionCyclesView() {
                   onClick={() => setIsCreateDialogOpen(true)}
                   className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
                 >
-                  <CalendarPlus className="mr-1.5 size-4" /> Mở đợt xét tuyển ngay
+                  <CalendarPlus className="mr-1.5 size-4" /> Tạo đợt xét duyệt ngay
                 </Button>
               </div>
             )}
@@ -238,6 +266,9 @@ export function AdmissionCyclesView() {
                       <div className="flex flex-wrap items-center gap-2 pt-0.5">
                         <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2 py-0.5 font-mono text-[11px] font-bold text-[#002b6b]">
                           {program?.code ?? 'PROGRAM'}
+                        </span>
+                        <span className="rounded-md bg-[#eef2ff] px-2 py-0.5 text-[11px] font-bold text-[#3730a3]">
+                          {REVIEW_CYCLE_TYPE_LABELS[cycle.type]}
                         </span>
                         <span
                           className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
@@ -290,7 +321,7 @@ export function AdmissionCyclesView() {
                           variant="outline"
                           className="h-9.5 w-full cursor-pointer border-slate-300 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 sm:w-auto"
                         >
-                          <PenTool className="mr-1.5 size-3.5 text-[#002b6b]" /> Mẫu đơn xét tuyển
+                          <PenTool className="mr-1.5 size-3.5 text-[#002b6b]" /> Mẫu đơn xét duyệt
                         </Button>
                       </Link>
 

@@ -14,8 +14,8 @@ export class EnrollmentProgressionHistoryEntity {
   @Prop({ required: true, type: String })
   decidedByUserId!: string;
 
-  @Prop({ required: true, type: String })
-  decision!: 'PROMOTED' | 'COMPLETED';
+  @Prop({ enum: ['PROMOTED', 'COMPLETED', 'REMOVED'], required: true, type: String })
+  decision!: 'PROMOTED' | 'COMPLETED' | 'REMOVED';
 
   @Prop({ required: true, type: Date })
   effectiveAt!: Date;
@@ -26,11 +26,13 @@ export class EnrollmentProgressionHistoryEntity {
   @Prop({ index: true, required: true, type: String })
   evaluationCycleId!: string;
 
-  @Prop({ min: 1, required: true, type: Number })
-  fromKstnYear!: number;
+  /** @deprecated Historical data only. Reviews no longer change the KSTN year. */
+  @Prop({ default: null, min: 1, type: Number })
+  fromKstnYear!: number | null;
 
-  @Prop({ min: 1, required: true, type: Number })
-  toKstnYear!: number;
+  /** @deprecated Historical data only. Reviews no longer change the KSTN year. */
+  @Prop({ default: null, min: 1, type: Number })
+  toKstnYear!: number | null;
 
   createdAt!: Date;
 }

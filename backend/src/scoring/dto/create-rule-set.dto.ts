@@ -3,6 +3,7 @@ import {
   ArrayUnique,
   IsArray,
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
   Matches,
@@ -12,6 +13,10 @@ import {
 import { PublicationScope } from '../schemas/scoring-set.schema';
 
 export class CreateRuleSetDto {
+  /** Which kind of review cycle this rule set may be selected for. */
+  @IsIn(['ADMISSION', 'PROMOTION', 'COMPLETION'])
+  templateKind!: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+
   @IsString()
   @Matches(/^K\d+$/, {
     message: 'Khóa áp dụng phải có dạng K theo sau bởi chữ số, ví dụ K18.',
