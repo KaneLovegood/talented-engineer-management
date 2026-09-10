@@ -2,17 +2,20 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Briefcase,
   Building2,
   Calendar,
   CheckCircle2,
   ExternalLink,
   GraduationCap,
-  Lock,
+  Layers,
   Mail,
+  MapPin,
   Phone,
   Save,
   Shield,
   ShieldCheck,
+  Sparkles,
   User,
   Users,
 } from 'lucide-react';
@@ -26,6 +29,7 @@ import type { RoleCode } from '@/features/auth/types/auth.types';
 import { listProgramClasses, updateMyStudentProfile } from '@/features/programs/api/programs.api';
 import {
   myProfileQueryOptions,
+  programCreationOptionsQueryOptions,
   programQueryKeys,
   programsQueryOptions,
 } from '@/features/programs/hooks/programs.queries';
@@ -67,36 +71,30 @@ const ROLE_COLORS: Record<RoleCode, { bg: string; border: string; text: string }
   SYSTEM_ADMINISTRATOR: { bg: 'bg-slate-900', border: 'border-slate-800', text: 'text-white' },
 };
 
-function formatDate(dateString?: string | null) {
-  if (!dateString) {
-    return 'Chưa cập nhật';
-  }
-  try {
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) {
-      return dateString;
-    }
-    return d.toLocaleDateString('vi-VN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  } catch {
-    return dateString;
-  }
-}
-
 export function ProfileView() {
   const { user } = useRbac();
   const queryClient = useQueryClient();
   const roleCode = user?.roleCodes?.[0] ?? ('STUDENT' as RoleCode);
   const isStudent = roleCode === 'STUDENT';
+  const isCoordinator = roleCode === 'KSTN_PROGRAM_COORDINATOR';
 
   // Student specific queries
   const profileQuery = useQuery(myProfileQueryOptions(isStudent));
   const programsQuery = useQuery({
     ...programsQueryOptions(),
     enabled: isStudent,
+  });
+
+  // For coordinators or staff with program assignments: fetch programs to show program names
+  const staffProgramsQuery = useQuery({
+    ...programsQueryOptions(),
+    enabled: !isStudent && (user?.programIds?.length ?? 0) > 0,
+  });
+
+  // Query options metadata for faculty/major full names
+  const creationOptionsQuery = useQuery({
+    ...programCreationOptionsQueryOptions(),
+    enabled: !isStudent,
   });
 
   const studentProfile = profileQuery.data;
@@ -112,21 +110,36 @@ export function ProfileView() {
   const myClasses = classesQuery.data ?? [];
   const myClass = myClasses[0];
 
+  // Assigned programs for staff role (coordinator etc.)
+  const allStaffPrograms = staffProgramsQuery.data ?? [];
+  const assignedPrograms = allStaffPrograms.filter((p) => (user?.programIds ?? []).includes(p.id));
+
+  // Metadata mappings for faculties & majors
+  const creationOptions = creationOptionsQuery.data;
+  const facultyMap = new Map((creationOptions?.faculties ?? []).map((f) => [f.code, f.name]));
+  const majorMap = new Map((creationOptions?.majors ?? []).map((m) => [m.code, m]));
+
   // Student profile form state
   const [phone, setPhone] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
+  const [placeOfBirth, setPlaceOfBirth] = useState('');
+  const [className, setClassName] = useState('');
   const [publishEmail, setPublishEmail] = useState(false);
   const [publishPhone, setPublishPhone] = useState(false);
   const [publishDob, setPublishDob] = useState(false);
+  const [publishPlaceOfBirth, setPublishPlaceOfBirth] = useState(false);
 
   useEffect(() => {
     if (studentProfile) {
       setPhone(studentProfile.phone ?? '');
       setDateOfBirth(studentProfile.dateOfBirth ?? '');
+      setPlaceOfBirth(studentProfile.placeOfBirth ?? '');
+      setClassName(studentProfile.className ?? '');
       const published = new Set(studentProfile.publishedFields ?? []);
       setPublishEmail(published.has('institutionalEmail'));
       setPublishPhone(published.has('phone'));
       setPublishDob(published.has('dateOfBirth'));
+      setPublishPlaceOfBirth(published.has('placeOfBirth'));
     }
   }, [studentProfile]);
 
@@ -155,10 +168,15 @@ export function ProfileView() {
     if (publishDob) {
       publishedFields.push('dateOfBirth');
     }
+    if (publishPlaceOfBirth) {
+      publishedFields.push('placeOfBirth');
+    }
 
     updateProfileMutation.mutate({
+      className: className.trim() || undefined,
       dateOfBirth: dateOfBirth ? dateOfBirth : undefined,
       phone: phone.trim() || undefined,
+      placeOfBirth: placeOfBirth.trim() || undefined,
       publishedFields,
     });
   }
@@ -191,7 +209,7 @@ export function ProfileView() {
             Trang cá nhân
           </h1>
           <p className="mt-1 text-xs text-slate-500">
-            Quản lý thông tin tài khoản, quyền hạn và cài đặt cá nhân của bạn trên hệ thống
+            Xem và quản lý thông tin tài khoản của bạn trên hệ thống
           </p>
         </div>
 
@@ -231,304 +249,441 @@ export function ProfileView() {
                 </div>
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {isStudent ? (
-                <Link href="/dashboard/my-class">
-                  <Button variant="outline" className="text-xs">
-                    <GraduationCap className="mr-1.5 size-3.5" /> Lớp của tôi
-                  </Button>
-                </Link>
-              ) : (
-                <Link href="/dashboard">
-                  <Button variant="outline" className="text-xs">
-                    <ShieldCheck className="mr-1.5 size-3.5" /> Tổng quan quản trị
-                  </Button>
-                </Link>
-              )}
-            </div>
           </div>
         </div>
 
         {/* Details Grid */}
-        <div className="grid gap-6 lg:grid-cols-3">
-          {/* Left Column: Account Details */}
-          <div className="space-y-6 lg:col-span-1">
-            <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
-              <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-sm font-bold text-slate-900">
-                <User className="size-4 text-[#002b6b]" />
-                Thông tin định danh
+        {isStudent ? (
+          /* ===== STUDENT LAYOUT ===== */
+          <div className="space-y-6">
+            {/* Class info */}
+            <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+              <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-base font-bold text-slate-900">
+                <Users className="size-5 text-[#002b6b]" />
+                Lớp sinh hoạt KSTN
               </h3>
 
-              <div className="space-y-3 text-xs">
-                <div>
-                  <span className="font-semibold text-slate-500">Mã định danh (MSSV / MSG)</span>
-                  <p className="mt-0.5 font-mono font-bold text-slate-800">
-                    {user.institutionalCode}
+              {myClass && enrolledProgram ? (
+                <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-md border border-emerald-300 bg-emerald-100 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800">
+                          {myClass.code}
+                        </span>
+                        <span className="text-sm font-bold text-slate-900">{myClass.name}</span>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-600">
+                        Chương trình: <strong>{enrolledProgram.name}</strong> (
+                        {enrolledProgram.code})
+                      </p>
+                    </div>
+                    <Link href={`/dashboard/programs/${enrolledProgram.id}/classes/${myClass.id}`}>
+                      <Button
+                        size="sm"
+                        className="bg-[#002b6b] text-xs text-white hover:bg-[#1a428a]"
+                      >
+                        <ExternalLink className="mr-1.5 size-3" /> Xem danh sách lớp
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+                  <GraduationCap className="mx-auto mb-1 size-7 text-slate-400" />
+                  Chưa có thông tin phân lớp KSTN chính thức.
+                </div>
+              )}
+            </div>
+
+            {/* Editable: contact & privacy */}
+            <div className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+              <div className="border-b border-slate-100 pb-3">
+                <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                  <ShieldCheck className="size-5 text-[#002b6b]" />
+                  Thông tin liên hệ &amp; Quyền riêng tư
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Thiết lập các thông tin muốn hiển thị hoặc bảo mật với bạn cùng lớp KSTN
+                </p>
+              </div>
+
+              <form onSubmit={handleSaveStudentProfile} className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Lớp học phần (Lớp chuyên ngành)
+                    </label>
+                    <div className="relative">
+                      <GraduationCap className="absolute top-2.5 left-3 size-4 text-slate-400" />
+                      <input
+                        type="text"
+                        value={className}
+                        onChange={(e) => setClassName(e.target.value)}
+                        placeholder="Ví dụ: DHKTPM19A"
+                        className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Số điện thoại cá nhân
+                    </label>
+                    <div className="relative">
+                      <Phone className="absolute top-2.5 left-3 size-4 text-slate-400" />
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="Ví dụ: 0912345678"
+                        className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Ngày sinh
+                    </label>
+                    <div className="relative">
+                      <Calendar className="absolute top-2.5 left-3 size-4 text-slate-400" />
+                      <input
+                        type="date"
+                        value={dateOfBirth}
+                        onChange={(e) => setDateOfBirth(e.target.value)}
+                        className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Nơi sinh
+                    </label>
+                    <div className="relative">
+                      <MapPin className="absolute top-2.5 left-3 size-4 text-slate-400" />
+                      <input
+                        type="text"
+                        value={placeOfBirth}
+                        onChange={(e) => setPlaceOfBirth(e.target.value)}
+                        placeholder="Ví dụ: TP. Hồ Chí Minh"
+                        className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-3 pt-2">
+                  <p className="text-xs font-bold text-slate-700">
+                    Công khai thông tin cho bạn cùng lớp:
                   </p>
+
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      checked={publishEmail}
+                      onChange={(e) => setPublishEmail(e.target.checked)}
+                      className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+                    />
+                    <div className="text-xs">
+                      <span className="font-semibold text-slate-800">Hiển thị Email trường</span>
+                      <p className="text-[11px] text-slate-500">
+                        Cho phép các bạn cùng lớp nhìn thấy email của bạn
+                      </p>
+                    </div>
+                  </label>
+
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      checked={publishPhone}
+                      onChange={(e) => setPublishPhone(e.target.checked)}
+                      className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+                    />
+                    <div className="text-xs">
+                      <span className="font-semibold text-slate-800">Hiển thị Số điện thoại</span>
+                      <p className="text-[11px] text-slate-500">
+                        Cho phép các bạn cùng lớp nhìn thấy số điện thoại
+                      </p>
+                    </div>
+                  </label>
+
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      checked={publishDob}
+                      onChange={(e) => setPublishDob(e.target.checked)}
+                      className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+                    />
+                    <div className="text-xs">
+                      <span className="font-semibold text-slate-800">Hiển thị Ngày sinh</span>
+                      <p className="text-[11px] text-slate-500">
+                        Cho phép các bạn cùng lớp nhìn thấy ngày sinh
+                      </p>
+                    </div>
+                  </label>
+
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      checked={publishPlaceOfBirth}
+                      onChange={(e) => setPublishPlaceOfBirth(e.target.checked)}
+                      className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+                    />
+                    <div className="text-xs">
+                      <span className="font-semibold text-slate-800">Hiển thị Nơi sinh</span>
+                      <p className="text-[11px] text-slate-500">
+                        Cho phép các bạn cùng lớp nhìn thấy nơi sinh
+                      </p>
+                    </div>
+                  </label>
                 </div>
-                <div>
-                  <span className="font-semibold text-slate-500">Họ và tên</span>
-                  <p className="mt-0.5 font-medium text-slate-800">{user.name}</p>
+
+                <div className="flex justify-end pt-2">
+                  <Button
+                    type="submit"
+                    disabled={updateProfileMutation.isPending}
+                    className="bg-[#002b6b] text-xs font-semibold text-white hover:bg-[#1a428a]"
+                  >
+                    <Save className="mr-1.5 size-3.5" />
+                    {updateProfileMutation.isPending ? 'Đang lưu...' : 'Lưu cài đặt hồ sơ'}
+                  </Button>
                 </div>
-                <div>
-                  <span className="font-semibold text-slate-500">Email trường</span>
-                  <p className="mt-0.5 font-medium text-slate-800">{user.email}</p>
+              </form>
+            </div>
+          </div>
+        ) : (
+          /* ===== STAFF / OTHER ROLES LAYOUT ===== */
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Left Column: Account Details (4 cols) */}
+            <div className="space-y-6 lg:col-span-4">
+              {/* Account Card */}
+              <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+                <div className="border-b border-slate-100 bg-slate-50/50 px-5 py-4">
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <User className="size-4 text-[#002b6b]" />
+                    Thông tin tài khoản
+                  </h3>
                 </div>
-                <div>
-                  <span className="font-semibold text-slate-500">Vai trò hệ thống</span>
-                  <p className="mt-0.5 font-medium text-slate-800">
-                    {ROLE_LABELS[roleCode] ?? roleCode}
-                  </p>
-                </div>
-                <div>
-                  <span className="font-semibold text-slate-500">Ngày tạo tài khoản</span>
-                  <p className="mt-0.5 text-slate-700">{formatDate(user.createdAt)}</p>
+
+                <div className="space-y-4 p-5 text-xs">
+                  {/* System Role Badge */}
+                  <div>
+                    <span className="font-semibold text-slate-500">Vai trò hệ thống</span>
+                    <div className="mt-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-2xs ${roleStyle.bg} ${roleStyle.border} ${roleStyle.text}`}
+                      >
+                        <Shield className="size-3.5" />
+                        {ROLE_LABELS[roleCode] ?? roleCode}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-slate-100 pt-3">
+                    <span className="font-semibold text-slate-500">Họ và tên cán bộ</span>
+                    <p className="mt-1 text-sm font-bold text-slate-800">{user.name}</p>
+                  </div>
+
+                  <div className="border-t border-slate-100 pt-3">
+                    <span className="font-semibold text-slate-500">Email trường IUH</span>
+                    <p className="mt-1 flex items-center gap-1.5 font-medium break-all text-slate-800">
+                      <Mail className="size-3.5 shrink-0 text-slate-400" />
+                      {user.email}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Scope Information for Staff */}
-            {!isStudent && (
-              <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
-                <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-sm font-bold text-slate-900">
-                  <Building2 className="size-4 text-[#002b6b]" />
-                  Phạm vi quản lý
-                </h3>
-
-                <div className="space-y-3 text-xs">
-                  <div>
-                    <span className="font-semibold text-slate-500">Khoa trực thuộc</span>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {user.facultyCodes && user.facultyCodes.length > 0 ? (
-                        user.facultyCodes.map((f) => (
-                          <span
-                            key={f}
-                            className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700"
-                          >
-                            {f}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-slate-500 italic">Toàn trường / Không giới hạn</span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="font-semibold text-slate-500">Ngành quản lý</span>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {user.majorCodes && user.majorCodes.length > 0 ? (
-                        user.majorCodes.map((m) => (
-                          <span
-                            key={m}
-                            className="rounded-md border border-purple-200 bg-purple-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-purple-700"
-                          >
-                            {m}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-slate-500 italic">Tất cả các ngành</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Right Column: Role Specific Content */}
-          <div className="space-y-6 lg:col-span-2">
-            {isStudent ? (
-              <>
-                {/* Student Class Info Card */}
-                <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-                  <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-base font-bold text-slate-900">
-                    <Users className="size-5 text-[#002b6b]" />
-                    Lớp sinh hoạt KSTN
+            {/* Right Column: Scope & Programs (8 cols) */}
+            <div className="space-y-6 lg:col-span-8">
+              {/* Management Scope Card */}
+              <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+                <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-6 py-4">
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <Building2 className="size-4.5 text-[#002b6b]" />
+                    Phạm vi quản lý &amp; Chuyên môn
                   </h3>
-
-                  {myClass && enrolledProgram ? (
-                    <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
-                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="rounded-md border border-emerald-300 bg-emerald-100 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800">
-                              {myClass.code}
-                            </span>
-                            <span className="text-sm font-bold text-slate-900">{myClass.name}</span>
-                          </div>
-                          <p className="mt-1 text-xs text-slate-600">
-                            Chương trình: <strong>{enrolledProgram.name}</strong> (
-                            {enrolledProgram.code})
-                          </p>
-                        </div>
-                        <Link
-                          href={`/dashboard/programs/${enrolledProgram.id}/classes/${myClass.id}`}
-                        >
-                          <Button
-                            size="sm"
-                            className="bg-[#002b6b] text-xs text-white hover:bg-[#1a428a]"
-                          >
-                            <ExternalLink className="mr-1.5 size-3" /> Xem danh sách lớp
-                          </Button>
-                        </Link>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
-                      <GraduationCap className="mx-auto mb-1 size-7 text-slate-400" />
-                      Chưa có thông tin phân lớp KSTN chính thức.
-                    </div>
-                  )}
+                  <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                    Phân công chức năng
+                  </span>
                 </div>
 
-                {/* Student Profile & Privacy Settings */}
-                <div className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-                  <div className="border-b border-slate-100 pb-3">
-                    <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                      <ShieldCheck className="size-5 text-[#002b6b]" />
-                      Thông tin liên hệ & Quyền riêng tư
-                    </h3>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Thiết lập các thông tin muốn hiển thị hoặc bảo mật với bạn cùng lớp KSTN
-                    </p>
+                <div className="grid gap-4 p-6 sm:grid-cols-2">
+                  {/* Faculty Scope */}
+                  <div className="rounded-xl border border-indigo-100 bg-gradient-to-br from-indigo-50/50 to-white p-4">
+                    <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
+                      <Building2 className="size-4 text-indigo-600" />
+                      Khoa trực thuộc
+                    </div>
+                    <div className="mt-2.5">
+                      {user.facultyCodes && user.facultyCodes.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {user.facultyCodes.map((code) => {
+                            const fullName = facultyMap.get(code);
+                            return (
+                              <div
+                                key={code}
+                                className="flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs shadow-2xs"
+                              >
+                                <span className="font-mono font-bold text-indigo-700">{code}</span>
+                                {fullName && (
+                                  <span className="font-medium text-slate-600">({fullName})</span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-500 italic">
+                          Toàn trường / Toàn quyền theo phân cấp
+                        </p>
+                      )}
+                    </div>
                   </div>
 
-                  <form onSubmit={handleSaveStudentProfile} className="space-y-4">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-700">
-                          Số điện thoại cá nhân
-                        </label>
-                        <div className="relative">
-                          <Phone className="absolute top-2.5 left-3 size-4 text-slate-400" />
-                          <input
-                            type="tel"
-                            value={phone}
-                            onChange={(e) => setPhone(e.target.value)}
-                            placeholder="Ví dụ: 0912345678"
-                            className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-700">
-                          Ngày sinh
-                        </label>
-                        <div className="relative">
-                          <Calendar className="absolute top-2.5 left-3 size-4 text-slate-400" />
-                          <input
-                            type="date"
-                            value={dateOfBirth}
-                            onChange={(e) => setDateOfBirth(e.target.value)}
-                            className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
-                          />
-                        </div>
-                      </div>
+                  {/* Major Scope */}
+                  <div className="rounded-xl border border-purple-100 bg-gradient-to-br from-purple-50/50 to-white p-4">
+                    <div className="flex items-center gap-2 text-xs font-bold text-purple-900">
+                      <Layers className="size-4 text-purple-600" />
+                      Ngành quản lý
                     </div>
-
-                    <div className="space-y-3 pt-2">
-                      <p className="text-xs font-bold text-slate-700">
-                        Công khai thông tin cho bạn cùng lớp:
-                      </p>
-
-                      <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-                        <input
-                          type="checkbox"
-                          checked={publishEmail}
-                          onChange={(e) => setPublishEmail(e.target.checked)}
-                          className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
-                        />
-                        <div className="text-xs">
-                          <span className="font-semibold text-slate-800">
-                            Hiển thị Email trường
-                          </span>
-                          <p className="text-[11px] text-slate-500">
-                            Cho phép các bạn cùng lớp nhìn thấy email của bạn
-                          </p>
+                    <div className="mt-2.5">
+                      {user.majorCodes && user.majorCodes.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {user.majorCodes.map((code) => {
+                            const major = majorMap.get(code);
+                            return (
+                              <div
+                                key={code}
+                                className="flex items-center gap-1.5 rounded-lg border border-purple-200 bg-white px-2.5 py-1.5 text-xs shadow-2xs"
+                              >
+                                <span className="font-mono font-bold text-purple-700">{code}</span>
+                                {major?.name && (
+                                  <span className="font-medium text-slate-600">({major.name})</span>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
-                      </label>
-
-                      <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-                        <input
-                          type="checkbox"
-                          checked={publishPhone}
-                          onChange={(e) => setPublishPhone(e.target.checked)}
-                          className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
-                        />
-                        <div className="text-xs">
-                          <span className="font-semibold text-slate-800">
-                            Hiển thị Số điện thoại
-                          </span>
-                          <p className="text-[11px] text-slate-500">
-                            Cho phép các bạn cùng lớp nhìn thấy số điện thoại
-                          </p>
-                        </div>
-                      </label>
-
-                      <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-                        <input
-                          type="checkbox"
-                          checked={publishDob}
-                          onChange={(e) => setPublishDob(e.target.checked)}
-                          className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
-                        />
-                        <div className="text-xs">
-                          <span className="font-semibold text-slate-800">Hiển thị Ngày sinh</span>
-                          <p className="text-[11px] text-slate-500">
-                            Cho phép các bạn cùng lớp nhìn thấy ngày sinh
-                          </p>
-                        </div>
-                      </label>
+                      ) : (
+                        <p className="text-xs text-slate-500 italic">Tất cả các ngành</p>
+                      )}
                     </div>
+                  </div>
 
-                    <div className="flex justify-end pt-2">
-                      <Button
-                        type="submit"
-                        disabled={updateProfileMutation.isPending}
-                        className="bg-[#002b6b] text-xs font-semibold text-white hover:bg-[#1a428a]"
-                      >
-                        <Save className="mr-1.5 size-3.5" />
-                        {updateProfileMutation.isPending ? 'Đang lưu...' : 'Lưu cài đặt hồ sơ'}
-                      </Button>
+                  {/* Specialization / Department */}
+                  <div className="rounded-xl border border-teal-100 bg-gradient-to-br from-teal-50/50 to-white p-4 sm:col-span-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-teal-900">
+                      <Briefcase className="size-4 text-teal-600" />
+                      Chuyên ngành phụ trách
                     </div>
-                  </form>
-                </div>
-              </>
-            ) : (
-              /* Staff Permissions & Privileges Card */
-              <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-                <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-base font-bold text-slate-900">
-                  <Lock className="size-5 text-[#002b6b]" />
-                  Quyền hạn hiệu lực trên hệ thống
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Danh sách các quyền thao tác (Permissions) được cấp cho vai trò{' '}
-                  <strong>{ROLE_LABELS[roleCode] ?? roleCode}</strong>:
-                </p>
-
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {user.permissions && user.permissions.length > 0 ? (
-                    user.permissions.map((perm) => (
-                      <span
-                        key={perm}
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-700 shadow-2xs"
-                      >
-                        {perm}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-xs text-slate-500 italic">
-                      Quyền hạn theo mặc định của vai trò {ROLE_LABELS[roleCode] ?? roleCode}
-                    </span>
-                  )}
+                    <div className="mt-2.5">
+                      {user.majorCodes && user.majorCodes.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {user.majorCodes.map((code) => {
+                            const major = majorMap.get(code);
+                            return (
+                              <div
+                                key={code}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-white px-2.5 py-1 text-xs text-teal-800 shadow-2xs"
+                              >
+                                <span className="font-mono font-semibold">{code}</span>
+                                <span className="font-medium text-slate-700">
+                                  {major?.name ? `- ${major.name}` : ''}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-500 italic">Không có chuyên ngành riêng</p>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
-            )}
+
+              {/* Assigned KSTN Programs - Only display when user is assigned to at least 1 program */}
+              {(user.programIds?.length ?? 0) > 0 && assignedPrograms.length > 0 && (
+                <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-6 py-4">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="size-4.5 text-amber-500" />
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">
+                          Chương trình Kỹ sư tài năng phụ trách
+                        </h3>
+                        <p className="text-[11px] text-slate-500">
+                          Các chương trình KSTN đang được phân công trực tiếp quản lý hoặc điều phối
+                        </p>
+                      </div>
+                    </div>
+                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                      {assignedPrograms.length} chương trình
+                    </span>
+                  </div>
+
+                  <div className="p-6">
+                    <div className="grid gap-3">
+                      {assignedPrograms.map((program) => (
+                        <div
+                          key={program.id}
+                          className="group relative flex flex-col gap-3 rounded-xl border border-emerald-200 bg-gradient-to-r from-emerald-50/40 via-white to-white p-4 transition-all duration-150 hover:border-emerald-300 hover:shadow-xs sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-md border border-emerald-300 bg-emerald-100 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800">
+                                {program.code}
+                              </span>
+                              <h4 className="text-sm font-bold text-slate-900 group-hover:text-emerald-900">
+                                {program.name}
+                              </h4>
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                              <span>
+                                Ngành:{' '}
+                                <strong className="text-slate-700">
+                                  {program.majorName || program.majorCode}
+                                </strong>
+                              </span>
+                              {program.facultyName && (
+                                <span>
+                                  &bull; Khoa:{' '}
+                                  <strong className="text-slate-700">{program.facultyName}</strong>
+                                </span>
+                              )}
+                              {program.entryYear && (
+                                <span>
+                                  &bull; Khóa tuyển:{' '}
+                                  <strong className="text-slate-700">{program.entryYear}</strong>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 pt-2 sm:pt-0">
+                            <Link href={`/dashboard/programs/${program.id}`}>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-emerald-200 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900"
+                              >
+                                <ExternalLink className="mr-1.5 size-3" />
+                                Vào chương trình
+                              </Button>
+                            </Link>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </main>
   );

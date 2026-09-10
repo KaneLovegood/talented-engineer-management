@@ -109,6 +109,20 @@ export class RolesService implements OnModuleInit {
         }
       }
     }
+
+    for (const roleCode of ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR']) {
+      await this.rolePermissionModel.updateOne(
+        { permissionCode: 'PROGRAM_INCREMENT_TALENTED_ENGINEER_YEAR', roleCode },
+        {
+          $setOnInsert: {
+            permissionCode: 'PROGRAM_INCREMENT_TALENTED_ENGINEER_YEAR',
+            roleCode,
+            scope: roleCode === 'MAJOR_HEAD' ? 'MAJOR' : 'OWN',
+          },
+        },
+        { upsert: true },
+      );
+    }
   }
 
   async listRoles(user?: AuthUser) {

@@ -28,6 +28,7 @@ import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   createProgramClass,
   deleteProgramClass,
+  incrementTalentedEngineerYear,
   updateProgramClass,
   updateProgramClassCapacity,
 } from '@/features/programs/api/programs.api';
@@ -106,6 +107,7 @@ export function ProgramDetailView() {
   }, [user, program]);
 
   const [isCapacityModalOpen, setIsCapacityModalOpen] = useState(false);
+  const [isIncrementYearModalOpen, setIsIncrementYearModalOpen] = useState(false);
   const [capacityInput, setCapacityInput] = useState('');
 
   const updateCapacityMutation = useMutation({
@@ -121,6 +123,17 @@ export function ProgramDetailView() {
     onError: (error) => {
       notification.error(admissionCycleErrorMessage(error));
     },
+  });
+
+  const incrementYearMutation = useMutation({
+    mutationFn: () => incrementTalentedEngineerYear(programId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      notification.success('Đã tăng năm Kỹ sư tài năng.');
+      setIsIncrementYearModalOpen(false);
+    },
+    onError: (error) => notification.error(getApiErrorMessage(error)),
   });
 
   const capacityStats = useMemo(() => {
@@ -373,6 +386,17 @@ export function ProgramDetailView() {
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {canManageClasses && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={incrementYearMutation.isPending}
+                  onClick={() => setIsIncrementYearModalOpen(true)}
+                  className="h-10 border-slate-300 text-slate-700 hover:bg-slate-50"
+                >
+                  Tăng năm Kỹ sư tài năng
+                </Button>
+              )}
               {canUpdateCapacity && (
                 <Button
                   type="button"
@@ -408,6 +432,14 @@ export function ProgramDetailView() {
 
           {/* Capacity Summary Stats Strip */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+              <span className="block text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                Năm Kỹ sư tài năng
+              </span>
+              <span className="mt-0.5 block text-base font-bold text-slate-900">
+                Năm {program.talentedEngineerYear}
+              </span>
+            </div>
             <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
               <span className="block text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                 Sĩ số tối đa / lớp
@@ -772,6 +804,18 @@ export function ProgramDetailView() {
               : ''
           }
           confirmText="Xác nhận xóa lớp"
+        />
+
+        {/* Increment Talented Engineer Year Modal */}
+        <ConfirmationModal
+          isOpen={isIncrementYearModalOpen}
+          onClose={() => setIsIncrementYearModalOpen(false)}
+          onConfirm={() => incrementYearMutation.mutate()}
+          isLoading={incrementYearMutation.isPending}
+          variant="warning"
+          title="Tăng năm Kỹ sư tài năng"
+          description="Bạn có chắc chắn muốn tăng năm Kỹ sư tài năng của chương trình này?"
+          confirmText="Xác nhận tăng năm"
         />
 
         {/* Update Capacity Modal */}

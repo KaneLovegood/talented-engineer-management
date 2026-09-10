@@ -1,19 +1,24 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import axios from 'axios';
 import {
   AlertCircle,
   ArrowLeft,
   BookOpen,
   CheckCircle2,
   Copy,
+  ExternalLink,
   Layers,
   LoaderCircle,
   Pencil,
   Plus,
+  Power,
+  RotateCcw,
   Send,
   Trash2,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -23,7 +28,9 @@ import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { DetailSkeleton, Skeleton, TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
+  activateVersion,
   cloneVersion,
+  deactivateVersion,
   deleteCriterion,
   deleteVersion,
   publishVersion,
@@ -38,11 +45,15 @@ import {
   systemTemplatesManagementQueryOptions,
   versionsQueryOptions,
 } from '@/features/scoring/hooks/scoring.queries';
-import type {
-  CriterionInput,
-  EvaluationCriterion,
-  RuleSetVersion,
-  ScoringRuleSet,
+import {
+  type BlockingCycleInfo,
+  type CreateRuleSetInput,
+  type CriterionInput,
+  type EvaluationCriterion,
+  isVersionEditableInPlace,
+  type RuleSetVersion,
+  type ScoringRuleSet,
+  type VersionDeactivateBlockedResponse,
 } from '@/features/scoring/types/scoring.types';
 import { notification, notifyApiError } from '@/lib/notification';
 
@@ -65,14 +76,17 @@ import {
 const fieldClass =
   'h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20';
 
-function versionStatusLabel(version: RuleSetVersion, ruleSet: ScoringRuleSet | null): string {
+function versionStatusLabel(version: RuleSetVersion): string {
   if (version.status === 'ARCHIVED') {
     return 'Đã lưu trữ';
   }
   if (version.status === 'DRAFT') {
     return 'Bản nháp';
   }
-  return ruleSet?.isActive === false ? 'Dừng hoạt động' : 'Hoạt động';
+  if (version.isActive === false) {
+    return 'Dừng hoạt động';
+  }
+  return 'Đang hoạt động';
 }
 
 function EvaluationCriteriaManageView({
@@ -99,6 +113,12 @@ function EvaluationCriteriaManageView({
   const [showCloneConfirmModal, setShowCloneConfirmModal] = useState(false);
   const [deleteCriterionId, setDeleteCriterionId] = useState<string | null>(null);
   const [showDeleteVersionConfirm, setShowDeleteVersionConfirm] = useState(false);
+  const [showDeactivateVersionConfirm, setShowDeactivateVersionConfirm] = useState(false);
+  const [showActivateVersionConfirm, setShowActivateVersionConfirm] = useState(false);
+  const [deactivateBlockedData, setDeactivateBlockedData] = useState<{
+    blockingCycleCount: number;
+    cycles: BlockingCycleInfo[];
+  } | null>(null);
   const [showPublishConfirm, setShowPublishConfirm] = useState(false);
   const [isScrollable, setIsScrollable] = useState(false);
   useEffect(() => {
@@ -186,9 +206,10 @@ function EvaluationCriteriaManageView({
   const selectedRuleSet = ruleSets.find((item) => item.id === selectedRuleSetId) ?? null;
   const isManageable = selectedRuleSet ? selectedRuleSet.isManageable !== false : true;
   const isDraft = selectedVersion?.status === 'DRAFT' && isManageable;
-  const isPermanentVersionDelete =
-    (selectedVersion?.status === 'DRAFT' || selectedVersion?.status === 'ARCHIVED') &&
-    !selectedVersion.publishedAt;
+  const isEditable = isManageable && isVersionEditableInPlace(selectedVersion);
+  const isPublishedAndEditable = isEditable && selectedVersion?.status === 'PUBLISHED';
+  const requiresNewVersion = isManageable && selectedVersion?.status === 'PUBLISHED' && !isEditable;
+  const isVersionUnused = selectedVersion?.usage?.isInUse === false;
   const saveMutation = useMutation({
     mutationFn: ({ id, input }: { id?: string; input: CriterionInput }) =>
       saveCriterion(selectedVersionId, input, id),
@@ -209,13 +230,20 @@ function EvaluationCriteriaManageView({
     },
   });
   const deleteVersionMutation = useMutation({ mutationFn: deleteVersion });
-  const cloneMutation = useMutation({ mutationFn: cloneVersion });
+  const cloneMutation = useMutation({
+    mutationFn: ({ ruleSetId, sourceVersionId }: { ruleSetId: string; sourceVersionId?: string }) =>
+      cloneVersion(ruleSetId, sourceVersionId),
+  });
+  const deactivateVersionMutation = useMutation({ mutationFn: deactivateVersion });
+  const activateVersionMutation = useMutation({ mutationFn: activateVersion });
   const publishMutation = useMutation({ mutationFn: publishVersion });
   const isBusy =
     saveMutation.isPending ||
     deleteMutation.isPending ||
     deleteVersionMutation.isPending ||
     cloneMutation.isPending ||
+    deactivateVersionMutation.isPending ||
+    activateVersionMutation.isPending ||
     publishMutation.isPending;
   const isLoading = isSystemTemplate
     ? systemTemplatesQuery.isPending
@@ -267,9 +295,13 @@ function EvaluationCriteriaManageView({
     }
   }
 
-  async function clone() {
+  async function clone(sourceVersionId?: string) {
     try {
-      const version = await cloneMutation.mutateAsync(selectedRuleSetId);
+      const targetSourceId = sourceVersionId ?? selectedVersionId ?? undefined;
+      const version = await cloneMutation.mutateAsync({
+        ruleSetId: selectedRuleSetId,
+        sourceVersionId: targetSourceId,
+      });
       await queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.versions(selectedRuleSetId),
       });
@@ -279,6 +311,60 @@ function EvaluationCriteriaManageView({
       notifyApiError(error, {
         fallback: 'Không thể tạo phiên bản mới. Vui lòng thử lại.',
         id: 'clone-scoring-version-error',
+      });
+    }
+  }
+
+  async function handleDeactivateVersion() {
+    if (!selectedVersion) {
+      return;
+    }
+    try {
+      const updated = await deactivateVersionMutation.mutateAsync(selectedVersion.id);
+      setShowDeactivateVersionConfirm(false);
+      queryClient.setQueryData<RuleSetVersion[]>(
+        scoringQueryKeys.versions(selectedRuleSetId),
+        (current = []) => current.map((v) => (v.id === updated.id ? updated : v)),
+      );
+      await queryClient.invalidateQueries({ queryKey: scoringQueryKeys.all });
+      notification.success(`Đã dừng hoạt động phiên bản ${selectedVersion.versionNumber}.`);
+    } catch (error) {
+      setShowDeactivateVersionConfirm(false);
+      if (
+        axios.isAxiosError(error) &&
+        error.response?.data &&
+        (error.response.data as { code?: string }).code ===
+          'SCORING_RULE_SET_VERSION_DEACTIVATE_BLOCKED'
+      ) {
+        const payload = error.response.data as VersionDeactivateBlockedResponse;
+        setDeactivateBlockedData(payload.blockers);
+        return;
+      }
+      notifyApiError(error, {
+        fallback: 'Không thể dừng hoạt động phiên bản này.',
+        id: 'deactivate-version-error',
+      });
+    }
+  }
+
+  async function handleActivateVersion() {
+    if (!selectedVersion) {
+      return;
+    }
+    try {
+      const updated = await activateVersionMutation.mutateAsync(selectedVersion.id);
+      setShowActivateVersionConfirm(false);
+      queryClient.setQueryData<RuleSetVersion[]>(
+        scoringQueryKeys.versions(selectedRuleSetId),
+        (current = []) => current.map((v) => (v.id === updated.id ? updated : v)),
+      );
+      await queryClient.invalidateQueries({ queryKey: scoringQueryKeys.all });
+      notification.success(`Đã kích hoạt lại phiên bản ${selectedVersion.versionNumber}.`);
+    } catch (error) {
+      setShowActivateVersionConfirm(false);
+      notifyApiError(error, {
+        fallback: 'Không thể kích hoạt phiên bản này.',
+        id: 'activate-version-error',
       });
     }
   }
@@ -323,14 +409,7 @@ function EvaluationCriteriaManageView({
         scoringQueryKeys.versions(selectedRuleSetId),
         (current = []) => current.map((item) => (item.id === published.id ? published : item)),
       );
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: scoringQueryKeys.systemTemplates(),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: scoringQueryKeys.systemTemplatesManagement(),
-        }),
-      ]);
+      await queryClient.invalidateQueries({ queryKey: scoringQueryKeys.all });
       notification.success(`Đã công bố phiên bản ${published.versionNumber}.`);
     } catch (error) {
       notifyApiError(error, {
@@ -345,7 +424,7 @@ function EvaluationCriteriaManageView({
     return <AccessDeniedView />;
   }
 
-  if ((showForm || Boolean(editing)) && isDraft) {
+  if ((showForm || Boolean(editing)) && isEditable) {
     return (
       <CriterionErrorBoundary>
         <ScoringCriterionForm
@@ -381,7 +460,7 @@ function EvaluationCriteriaManageView({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {selectedRuleSet && selectedVersion?.status === 'PUBLISHED' && canUpdateCriteria ? (
+          {selectedRuleSet && requiresNewVersion && canUpdateCriteria ? (
             <Button
               type="button"
               variant="outline"
@@ -475,6 +554,31 @@ function EvaluationCriteriaManageView({
                       ? 'Cấp Ngành'
                       : 'Cấp Khoa'}
                 </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold ${
+                    selectedVersion?.status === 'ARCHIVED'
+                      ? 'bg-slate-100 text-slate-600'
+                      : selectedVersion?.isActive === false
+                        ? 'bg-[#ffebee] text-[#ba1a1a]'
+                        : selectedVersion?.status === 'PUBLISHED'
+                          ? 'bg-[#e4f4e8] text-[#0b6b3e]'
+                          : 'bg-[#fff3e0] text-[#735a00]'
+                  }`}
+                >
+                  <span
+                    className={`size-1.5 rounded-full ${
+                      selectedVersion?.status === 'ARCHIVED'
+                        ? 'bg-slate-400'
+                        : selectedVersion?.isActive === false
+                          ? 'bg-[#dc2626]'
+                          : selectedVersion?.status === 'PUBLISHED'
+                            ? 'bg-[#16a34a]'
+                            : 'bg-[#f59e0b]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {selectedVersion ? versionStatusLabel(selectedVersion) : 'Hoạt động'}
+                </span>
                 {!isSystemTemplate && canUpdateCriteria ? (
                   <button
                     type="button"
@@ -525,26 +629,65 @@ function EvaluationCriteriaManageView({
                   >
                     {versions.map((item) => (
                       <option key={item.id} value={item.id}>
-                        Phiên bản {item.versionNumber} · {versionStatusLabel(item, selectedRuleSet)}
+                        Phiên bản {item.versionNumber} · {versionStatusLabel(item)}
                       </option>
                     ))}
                   </select>
                 )}
-                {versions.length > 1 &&
-                selectedVersion &&
-                selectedVersion.status !== 'PUBLISHED' &&
-                (selectedVersion.status !== 'ARCHIVED' || isPermanentVersionDelete) &&
-                canDeleteCriteria ? (
-                  <div className="mt-3 flex justify-end">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={isBusy || !selectedVersion}
-                      onClick={() => setShowDeleteVersionConfirm(true)}
-                      className="h-9 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
-                    >
-                      <Trash2 aria-hidden="true" /> Xóa phiên bản này
-                    </Button>
+                {selectedVersion ? (
+                  <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                    {canCreateCriteria && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isBusy}
+                        onClick={() => clone(selectedVersion.id)}
+                        className="h-9 border-[#395ca5]/40 text-[#002b6b] hover:bg-[#e9efff]"
+                      >
+                        <Copy aria-hidden="true" className="mr-1.5 size-3.5" />
+                        Tạo phiên bản mới từ bản này
+                      </Button>
+                    )}
+                    {selectedVersion.status === 'PUBLISHED' && canUpdateCriteria && isManageable ? (
+                      selectedVersion.isActive !== false ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={isBusy}
+                          onClick={() => setShowDeactivateVersionConfirm(true)}
+                          className="h-9 border-rose-300 text-rose-700 hover:bg-rose-50"
+                        >
+                          <Power aria-hidden="true" className="mr-1.5 size-3.5 text-rose-600" />
+                          Dừng phiên bản
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={isBusy}
+                          onClick={() => setShowActivateVersionConfirm(true)}
+                          className="h-9 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                        >
+                          <RotateCcw
+                            aria-hidden="true"
+                            className="mr-1.5 size-3.5 text-emerald-600"
+                          />
+                          Kích hoạt lại phiên bản
+                        </Button>
+                      )
+                    ) : null}
+                    {versions.length > 1 && isVersionUnused && canDeleteCriteria ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isBusy || !selectedVersion}
+                        onClick={() => setShowDeleteVersionConfirm(true)}
+                        className="h-9 border-[#ba1a1a]/45 text-[#93000a] hover:bg-[#ffdad6]"
+                      >
+                        <Trash2 aria-hidden="true" className="mr-1.5 size-3.5" />
+                        Xóa phiên bản này
+                      </Button>
+                    ) : null}
                   </div>
                 ) : null}
               </label>
@@ -567,12 +710,20 @@ function EvaluationCriteriaManageView({
                 </h2>
                 <p className="mt-1 text-sm text-[#747782]">
                   {criteria.length} tiêu chí ·{' '}
-                  {selectedVersion?.status === 'PUBLISHED'
-                    ? 'Phiên bản bất biến'
-                    : 'Đang chỉnh sửa'}
+                  {isPublishedAndEditable
+                    ? 'Đang chỉnh sửa trực tiếp bản đã công bố'
+                    : selectedVersion?.status === 'PUBLISHED'
+                      ? 'Phiên bản bất biến'
+                      : 'Đang chỉnh sửa'}
                 </p>
+                {isPublishedAndEditable ? (
+                  <p className="mt-1 text-xs text-[#735a00]">
+                    Bộ tiêu chí chưa được gắn cho chương trình hay đợt xét tuyển nào, nên mọi thay
+                    đổi có hiệu lực ngay mà không cần tạo phiên bản mới.
+                  </p>
+                ) : null}
               </div>
-              {isDraft && canCreateCriteria && (
+              {isEditable && canCreateCriteria && (
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <Button
                     type="button"
@@ -609,7 +760,7 @@ function EvaluationCriteriaManageView({
                     criterion={criterion}
                     index={index}
                     isBusy={isBusy}
-                    isDraft={isDraft}
+                    isEditable={isEditable}
                     onDelete={() => setDeleteCriterionId(criterion.id)}
                     onEdit={() => setEditing(criterion)}
                     onPreview={() => setPreviewing(criterion)}
@@ -705,11 +856,107 @@ function EvaluationCriteriaManageView({
         onClose={() => setShowDeleteVersionConfirm(false)}
         variant="danger"
         title="Xác nhận xóa phiên bản"
-        description={`Xóa phiên bản ${selectedVersion?.versionNumber} và toàn bộ tiêu chí, quy tắc đi kèm? Thao tác này không thể hoàn tác.`}
+        description={`Xóa phiên bản ${selectedVersion?.versionNumber} và toàn bộ tiêu chí, quy tắc đi kèm? Phiên bản này chưa được gắn cho chương trình hay đợt xét tuyển nào. Thao tác này không thể hoàn tác.`}
         confirmText="Xóa phiên bản"
         isLoading={deleteVersionMutation.isPending}
         onConfirm={removeSelectedVersion}
       />
+      <ConfirmationModal
+        isOpen={showDeactivateVersionConfirm}
+        onClose={() => setShowDeactivateVersionConfirm(false)}
+        variant="warning"
+        title={`Dừng hoạt động phiên bản ${selectedVersion?.versionNumber}?`}
+        description="Dừng hoạt động phiên bản này sẽ ngăn không cho gán mới vào các chương trình hay đợt xét tuyển. Các đợt đã hoàn thành hoặc đã hủy vẫn giữ dữ liệu để tra cứu. Thao tác này chỉ áp dụng riêng cho phiên bản này, không làm dừng các phiên bản khác trong bộ tiêu chí."
+        confirmText="Dừng phiên bản"
+        isLoading={deactivateVersionMutation.isPending}
+        onConfirm={handleDeactivateVersion}
+      />
+      <ConfirmationModal
+        isOpen={showActivateVersionConfirm}
+        onClose={() => setShowActivateVersionConfirm(false)}
+        variant="success"
+        title={`Kích hoạt lại phiên bản ${selectedVersion?.versionNumber}?`}
+        description="Phiên bản này sẽ có thể được chọn để áp dụng cho các chương trình và đợt xét tuyển mới."
+        confirmText="Kích hoạt lại"
+        isLoading={activateVersionMutation.isPending}
+        onConfirm={handleActivateVersion}
+      />
+      {deactivateBlockedData ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-[#191c1e]/50 p-4 backdrop-blur-xs"
+          onClick={() => setDeactivateBlockedData(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-in zoom-in-95 w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-start gap-3">
+              <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-700">
+                <AlertCircle className="size-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Không thể dừng hoạt động phiên bản
+                </h3>
+                <p className="mt-1 text-xs text-slate-600">
+                  Phiên bản này hiện còn được sử dụng bởi{' '}
+                  <strong>{deactivateBlockedData.blockingCycleCount}</strong> đợt xét tuyển chưa kết
+                  thúc. Chỉ có thể dừng phiên bản khi mọi đợt liên quan đã công bố kết quả hoặc đã
+                  hủy.
+                </p>
+              </div>
+            </div>
+
+            <div className="max-h-60 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3">
+              {deactivateBlockedData.cycles.map((cycle) => (
+                <div
+                  key={cycle.cycleId}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-white p-2.5 text-xs shadow-xs"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-slate-800">{cycle.name}</p>
+                    <span className="mt-0.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                      {cycle.status === 'OPEN'
+                        ? 'Đang nhận hồ sơ'
+                        : cycle.status === 'SCHEDULED'
+                          ? 'Đã lên lịch'
+                          : cycle.status === 'DRAFT'
+                            ? 'Bản nháp'
+                            : cycle.status === 'CLOSED'
+                              ? 'Đã đóng nhận hồ sơ'
+                              : cycle.status}
+                    </span>
+                  </div>
+                  {cycle.canReplace ? (
+                    <Link
+                      href={`/dashboard/admission-cycles/${cycle.cycleId}`}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#002b6b] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#1a428a]"
+                    >
+                      Thay tiêu chí <ExternalLink className="size-3" />
+                    </Link>
+                  ) : (
+                    <span className="text-[11px] text-slate-400 italic">
+                      Không thể thay tiêu chí
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeactivateBlockedData(null)}
+              >
+                Đóng
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       <ConfirmationModal
         isOpen={showPublishConfirm}
         onClose={() => setShowPublishConfirm(false)}
@@ -746,13 +993,34 @@ export function ScoringCriteriaView() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { user, canCreate, canUpdate, canDelete, canApprove, canRead } = useRbac();
+
+  const actionParam = searchParams.get('action') ?? searchParams.get('mode');
+  const templateKindParam = searchParams.get('templateKind') ?? searchParams.get('type');
+  const cohortParam = searchParams.get('cohort') ?? searchParams.get('applicableCohort');
+  const systemTemplateIdParam = searchParams.get('systemTemplateId');
+
   const [route, setRoute] = useState<
     | { mode: 'list' }
-    | { mode: 'create'; systemTemplateId?: string }
+    | {
+        mode: 'create';
+        systemTemplateId?: string;
+        templateKind?: CreateRuleSetInput['templateKind'];
+        applicableCohort?: string;
+      }
     | { mode: 'manage'; ruleSetId?: string; versionId?: string; openReuseLibrary?: boolean }
     | { mode: 'system-template-create' }
     | { mode: 'system-template-manage'; ruleSetId: string; versionId?: string }
-  >({ mode: 'list' });
+  >(() => {
+    if (actionParam === 'create') {
+      return {
+        mode: 'create',
+        systemTemplateId: systemTemplateIdParam ?? undefined,
+        templateKind: (templateKindParam as CreateRuleSetInput['templateKind']) ?? undefined,
+        applicableCohort: cohortParam ?? undefined,
+      };
+    }
+    return { mode: 'list' };
+  });
 
   const activeMainTab = searchParams.get('tab') === 'definitions' ? 'definitions' : 'sets';
 
@@ -814,6 +1082,8 @@ export function ScoringCriteriaView() {
     return (
       <ScoringCriteriaCreateView
         initialSystemTemplateId={route.systemTemplateId}
+        initialTemplateKind={route.templateKind}
+        initialApplicableCohort={route.applicableCohort}
         onCancel={() => setRoute({ mode: 'list' })}
         onCreated={async (ruleSet) => {
           await queryClient.invalidateQueries({

@@ -72,21 +72,67 @@ export function AdmissionCycleList({
   // 2. Khi không có đợt xét tuyển nào
   if (cycles.length === 0) {
     return (
-      <section
-        aria-labelledby="active-cycle-empty-title"
-        className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-7 text-center shadow-xs"
-      >
-        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-          <CalendarX2 className="size-7" />
+      <div className="space-y-6">
+        {/* Main notice banner */}
+        <section
+          aria-labelledby="active-cycle-empty-title"
+          className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs"
+        >
+          <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 text-[#002b6b] ring-8 ring-blue-50/50">
+            <CalendarX2 className="size-8 text-[#002b6b]" />
+          </div>
+          <h3 id="active-cycle-empty-title" className="mt-4 text-lg font-bold text-slate-900">
+            Hiện tại chưa có đợt xét tuyển KSTN nào đang mở
+          </h3>
+          <p className="mx-auto mt-1.5 max-w-xl text-xs leading-relaxed text-slate-600 sm:text-sm">
+            Hệ thống xét tuyển lớp Kỹ sư Tài năng (KSTN) theo từng đợt được công bố bởi Nhà trường
+            và Khoa. Khi đợt tuyển sinh mở, sinh viên có thể đăng ký trực tuyến, nộp minh chứng và
+            theo dõi tiến độ xét duyệt trực tiếp tại đây.
+          </p>
+        </section>
+
+        {/* Steps / Guidance Preview */}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+            <div className="flex items-center gap-3">
+              <span className="flex size-7 items-center justify-center rounded-lg bg-[#002b6b] text-xs font-bold text-white">
+                1
+              </span>
+              <h4 className="text-sm font-bold text-slate-900">Chuẩn bị thành tích</h4>
+            </div>
+            <p className="mt-2.5 text-xs leading-relaxed text-slate-500">
+              Chủ động khai báo trước các chứng chỉ ngoại ngữ, giải thưởng học thuật, nghiên cứu
+              khoa học tại mục <strong>Thành tích sinh viên</strong>.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+            <div className="flex items-center gap-3">
+              <span className="flex size-7 items-center justify-center rounded-lg bg-[#002b6b] text-xs font-bold text-white">
+                2
+              </span>
+              <h4 className="text-sm font-bold text-slate-900">Theo dõi đợt mở</h4>
+            </div>
+            <p className="mt-2.5 text-xs leading-relaxed text-slate-500">
+              Khi Khoa công bố kế hoạch tuyển sinh theo niên khóa, đợt xét tuyển tương ứng cho ngành
+              của bạn sẽ xuất hiện cùng danh sách tiêu chí.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+            <div className="flex items-center gap-3">
+              <span className="flex size-7 items-center justify-center rounded-lg bg-[#002b6b] text-xs font-bold text-white">
+                3
+              </span>
+              <h4 className="text-sm font-bold text-slate-900">Nộp hồ sơ & Điểm</h4>
+            </div>
+            <p className="mt-2.5 text-xs leading-relaxed text-slate-500">
+              Chọn đợt tuyển sinh, đính kèm các minh chứng hợp lệ và theo dõi tiến độ chấm điểm, xếp
+              hạng từ Hội đồng xét tuyển.
+            </p>
+          </div>
         </div>
-        <h3 id="active-cycle-empty-title" className="mt-3.5 text-base font-bold text-slate-900">
-          Hiện tại không có đợt xét tuyển nào
-        </h3>
-        <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
-          Khi Khoa hoặc Nhà trường mở đợt xét tuyển mới cho ngành học của bạn, thông tin đợt xét
-          tuyển và các tiêu chí đánh giá sẽ hiển thị tại đây để bạn đăng ký.
-        </p>
-      </section>
+      </div>
     );
   }
 
@@ -97,11 +143,11 @@ export function AdmissionCycleList({
         <div>
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <GraduationCap className="size-5 text-[#002b6b]" />
-            Đợt xét tuyển Kỹ sư tài năng ({cycles.length})
+            Đợt xét duyệt hồ sơ ({cycles.length})
           </h2>
           <p className="text-xs text-slate-500">
-            Các đợt xét tuyển đang mở dành cho ngành học của bạn. Hãy chọn đợt để xem tiêu chí và
-            nộp hồ sơ.
+            Các đợt đang mở dành cho bạn: tuyển đầu vào, xét lên lớp và hoàn thành chương trình. Hãy
+            chọn đợt để xem tiêu chí và khai báo hồ sơ.
           </p>
         </div>
       </div>
@@ -112,7 +158,11 @@ export function AdmissionCycleList({
           const isExpired = now > new Date(cycle.applicationEndAt).getTime();
           const isNeedsSupplement = app?.status === 'NEEDS_SUPPLEMENT';
           const isRejected = app?.status === 'REJECTED' || app?.result === 'NOT_ADMITTED';
-          const hasDraft = Boolean(app && app.status === 'DRAFT');
+          // A promotion/completion roster row starts as AWAITING_SUBMISSION and is
+          // still waiting on the student, exactly like an admission draft.
+          const hasDraft = Boolean(
+            app && (app.status === 'DRAFT' || app.status === 'AWAITING_SUBMISSION'),
+          );
           const isSubmitted = Boolean(app && !hasDraft && !isNeedsSupplement && !isRejected);
           const mandatoryCount = cycle.criteria.filter((c) => c.isMandatory).length;
           const isSupplementary = cycle.roundNumber > 1;

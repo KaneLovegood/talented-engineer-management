@@ -43,6 +43,7 @@ export const scoringQueryKeys = {
   systemTemplates: () => ['scoring', 'system-templates'] as const,
   systemTemplatesManagement: () => ['scoring', 'system-templates', 'manage'] as const,
   versions: (ruleSetId: string) => ['scoring', 'versions', ruleSetId] as const,
+  reusableSourcesRoot: () => ['scoring', 'reuse', 'sources'] as const,
   reusableSources: (params: ListReusableSourcesParams) =>
     [
       'scoring',

@@ -75,6 +75,7 @@ function createService(cycleProgramId: string) {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   );
 }
 

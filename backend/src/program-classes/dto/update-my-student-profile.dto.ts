@@ -1,4 +1,12 @@
-import { IsArray, IsDateString, IsIn, IsOptional, Matches } from 'class-validator';
+import {
+  IsArray,
+  IsDateString,
+  IsIn,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 
 import { STUDENT_PROFILE_PUBLISHABLE_FIELDS } from '../../users/schemas/student-profile.schema';
 
@@ -10,6 +18,21 @@ export class UpdateMyStudentProfileDto {
   @IsOptional()
   @IsDateString()
   dateOfBirth?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  placeOfBirth?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  className?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  specialization?: string;
 
   @IsOptional()
   @IsArray()

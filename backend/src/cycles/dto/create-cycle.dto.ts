@@ -36,22 +36,12 @@ export class CreateCycleDto {
   @MaxLength(2000)
   description?: string;
 
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  eligibleUniversityYear!: number;
-
+  /** Informational, admission cycles only. Ignored for promotion/completion. */
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  sourceKstnYear?: number;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  targetKstnYear?: number;
+  eligibleUniversityYear?: number;
 
   @IsOptional()
   @Type(() => Number)

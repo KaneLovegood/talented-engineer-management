@@ -64,6 +64,16 @@ export function CopyCriteriaDialog({
   const versions = versionsQuery.data?.items ?? [];
 
   useEffect(() => {
+    if (sources.length > 0) {
+      if (!selectedSourceId || !sources.some((s) => s.id === selectedSourceId)) {
+        setSelectedSourceId(sources[0].id);
+      }
+    } else if (!sourcesQuery.isPending) {
+      setSelectedSourceId('');
+    }
+  }, [sources, selectedSourceId, sourcesQuery.isPending]);
+
+  useEffect(() => {
     if (!selectedSourceId) {
       setSelectedVersionId('');
       return;
@@ -140,8 +150,9 @@ export function CopyCriteriaDialog({
                 Dùng lại tiêu chí cũ
               </h2>
               <p className="mt-0.5 text-xs text-[#747782]">
-                Chọn các tiêu chí cần sao chép. Bản sao có thể sửa hoặc xóa độc lập trong phiên bản
-                nháp hiện tại.
+                Chọn các tiêu chí cần sao chép. Bản sao được tạo độc lập và có thể chỉnh sửa tự do
+                trong phiên bản nháp hiện tại; mọi thay đổi trên bản sao hoặc bản nguồn không ảnh
+                hưởng lẫn nhau.
               </p>
             </div>
           </div>
@@ -214,7 +225,11 @@ export function CopyCriteriaDialog({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Tìm kiếm theo tên..."
+                  className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white pr-8 pl-9 text-sm text-[#191c1e] transition-colors outline-none placeholder:text-[#747782] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
                 />
+                {sourcesQuery.isFetching && (
+                  <LoaderCircle className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-[#395ca5]" />
+                )}
               </div>
             </div>
 
@@ -235,13 +250,20 @@ export function CopyCriteriaDialog({
                   disabled={sourcesQuery.isPending}
                   className={selectFieldClass}
                 >
-                  <option value="">-- Chọn bộ tiêu chí nguồn --</option>
-                  {sources.map((source) => (
-                    <option key={source.id} value={source.id}>
-                      {source.name} {source.programId ? `· ${source.programId}` : ''}
-                      {source.criterionCount ? ` (${source.criterionCount} tiêu chí)` : ''}
+                  {sources.length === 0 ? (
+                    <option value="">
+                      {sourcesQuery.isPending
+                        ? '-- Đang tải danh sách... --'
+                        : '-- Không tìm thấy bộ tiêu chí nguồn phù hợp --'}
                     </option>
-                  ))}
+                  ) : (
+                    sources.map((source) => (
+                      <option key={source.id} value={source.id}>
+                        {source.name} {source.programId ? `· ${source.programId}` : ''}
+                        {source.criterionCount ? ` (${source.criterionCount} tiêu chí)` : ''}
+                      </option>
+                    ))
+                  )}
                 </select>
 
                 {sourcesPagination && sourcesPagination.totalPages > 1 ? (
@@ -306,7 +328,11 @@ export function CopyCriteriaDialog({
                     versions.map((version) => (
                       <option key={version.id} value={version.id}>
                         Phiên bản {version.versionNumber} ·{' '}
-                        {version.status === 'DRAFT' ? 'Bản nháp' : 'Hoạt động'}
+                        {version.status === 'DRAFT'
+                          ? 'Bản nháp'
+                          : version.isActive === false
+                            ? 'Dừng hoạt động'
+                            : 'Hoạt động'}
                       </option>
                     ))
                   ) : (
@@ -363,11 +389,16 @@ export function CopyCriteriaDialog({
                   <FileText className="size-6" />
                 </div>
                 <p className="mt-3 text-sm font-semibold text-[#191c1e]">
-                  Chưa chọn bộ tiêu chí nguồn
+                  {sourcesQuery.isPending
+                    ? 'Đang tải danh sách bộ tiêu chí nguồn...'
+                    : sources.length === 0
+                      ? 'Không tìm thấy bộ tiêu chí nguồn nào'
+                      : 'Chưa chọn bộ tiêu chí nguồn'}
                 </p>
                 <p className="mt-1 text-xs text-[#747782]">
-                  Vui lòng chọn một mẫu hệ thống hoặc bộ tiêu chí có sẵn ở phía trên để xem các tiêu
-                  chí có thể tái sử dụng.
+                  {sources.length === 0
+                    ? 'Thử thay đổi từ khóa tìm kiếm hoặc chuyển đổi giữa Mẫu hệ thống và Bộ tiêu chí của bạn.'
+                    : 'Vui lòng chọn một mẫu hệ thống hoặc bộ tiêu chí có sẵn ở phía trên để xem các tiêu chí có thể sao chép.'}
                 </p>
               </div>
             ) : criteriaQuery.isPending && !criteriaQuery.data ? (

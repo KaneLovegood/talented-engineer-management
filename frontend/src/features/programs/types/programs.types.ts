@@ -30,7 +30,6 @@ export interface ProgramCreationOptions {
   existingCodes?: string[];
   faculties: FacultyOption[];
   majors: MajorOption[];
-  scoringRuleSetVersions: ScoringRuleSetVersionOption[];
 }
 
 export interface ProgramSummary {
@@ -45,10 +44,9 @@ export interface ProgramSummary {
   majorCode: string;
   majorName: string;
   name: string;
-  scoringRuleSetCount: number;
   status: ProgramStatus;
   studentsPerClass?: number | null;
-  totalKstnYears: number | null;
+  talentedEngineerYear: number;
 }
 
 export interface CreateProgramInput {
@@ -59,9 +57,7 @@ export interface CreateProgramInput {
   entryCohortCode: string;
   majorCode: string;
   name: string;
-  scoringRuleSetVersionIds: string[];
   studentsPerClass: number;
-  totalKstnYears: number;
 }
 
 export interface CreatedProgram {
@@ -71,10 +67,9 @@ export interface CreatedProgram {
   id: string;
   name: string;
   status: ProgramStatus;
+  talentedEngineerYear: number;
   version: {
     id: string;
-    scoringRuleSetVersionIds: string[];
-    totalKstnYears: number;
     versionCode: string;
   };
   warnings: string[];
@@ -152,17 +147,24 @@ export interface UpdateClassStudentInput {
 
 export interface StudentProfile {
   avatarUrl?: string | null;
+  className?: string | null;
+  cohort?: string | null;
   dateOfBirth?: string | null;
   id: string;
   institutionalEmail?: string;
   name: string;
   phone?: string | null;
+  placeOfBirth?: string | null;
   publishedFields?: string[];
+  specialization?: string | null;
   studentCode: string;
 }
 
 export interface UpdateMyProfileInput {
+  className?: string;
   dateOfBirth?: string;
   phone?: string;
+  placeOfBirth?: string;
   publishedFields?: string[];
+  specialization?: string;
 }

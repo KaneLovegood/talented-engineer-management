@@ -3,7 +3,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
-  BookOpenCheck,
   Building2,
   CalendarDays,
   CheckCircle2,
@@ -396,9 +395,8 @@ export function ProgramsView() {
                           Khóa {program.entryCohortCode}
                         </span>
 
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[#e8edf5] px-2.5 py-0.5 text-[10px] font-bold text-[#395ca5]">
-                          <BookOpenCheck className="size-3" />
-                          {program.scoringRuleSetCount} bộ tiêu chí
+                        <span className="rounded-md bg-[#e8f0ff] px-2.5 py-0.5 text-[10px] font-bold text-[#395ca5]">
+                          Năm Kỹ sư tài năng {program.talentedEngineerYear}
                         </span>
 
                         {program.studentsPerClass !== undefined &&

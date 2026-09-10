@@ -18,6 +18,7 @@ export class TierRuleDto {
   @IsOptional() @IsBoolean() maxInclusive?: boolean;
   @IsOptional() @IsString() optionValue?: string;
   @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) score!: number;
+  @IsOptional() @IsString() mode?: string;
 }
 
 export class LinearRuleDto {

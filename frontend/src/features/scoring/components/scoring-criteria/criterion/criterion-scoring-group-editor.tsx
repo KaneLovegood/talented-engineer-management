@@ -37,21 +37,21 @@ const METHOD_GUIDES: Record<
   }
 > = {
   TIERS: {
-    title: 'Bậc thang (Tiers)',
+    title: 'Phân bậc / Bậc thang',
     description:
       'Chia giá trị thành các khoảng số [Từ - Đến] hoặc gán mức điểm cố định cho từng phương án lựa chọn.',
     suggestion:
       'Xếp loại (Xuất sắc / Giỏi), cấp giải thưởng (Nhất / Nhì / Ba), khoảng điểm TOEIC / IELTS, điểm rèn luyện.',
   },
   LINEAR: {
-    title: 'Tuyến tính (Linear)',
+    title: 'Tuyến tính',
     description:
       'Điểm cơ bản tại mốc đầu, sau đó mỗi bước tăng giá trị sẽ tự động cộng thêm điểm (có thể thêm điểm thưởng khi vượt mốc).',
     suggestion:
       'Điểm GPA (ví dụ: từ 3.2, mỗi 0.1 cộng +0.25đ), số tín chỉ tích lũy, số giờ nghiên cứu / tập huấn.',
   },
   MATRIX: {
-    title: 'Ma trận 2 chiều (Matrix)',
+    title: 'Ma trận 2 chiều',
     description:
       'Kết hợp đồng thời 2 trường thông tin (Hàng × Cột) để tra cứu điểm tại các ô giao nhau.',
     suggestion:
@@ -147,8 +147,10 @@ export function CriterionScoringGroupEditor({
       if (bonusThreshold !== undefined && bonusScore !== undefined) {
         text += ` Đạt ≥ ${bonusThreshold}: +${bonusScore}đ thưởng.`;
       }
-      if (cap !== undefined) {
-        text += ` Tối đa ${cap}đ.`;
+      const rawCap =
+        cap !== undefined && cap !== null && String(cap).trim() !== '' ? Number(cap) : undefined;
+      if (rawCap !== undefined && !Number.isNaN(rawCap) && rawCap > 0) {
+        text += ` Tối đa ${rawCap}đ.`;
       }
       return text;
     }
@@ -173,6 +175,18 @@ export function CriterionScoringGroupEditor({
     if (group.method === 'LINEAR' && group.linear) {
       if (!group.linear.unitSize || group.linear.unitSize <= 0) {
         notification.error('Quy tắc tuyến tính: bước tăng (unitSize) phải lớn hơn 0.');
+        return;
+      }
+      const cap =
+        group.linear.cap !== undefined &&
+        group.linear.cap !== null &&
+        String(group.linear.cap).trim() !== '' &&
+        !Number.isNaN(Number(group.linear.cap)) &&
+        Number(group.linear.cap) > 0
+          ? Number(group.linear.cap)
+          : undefined;
+      if (cap !== undefined && cap < group.linear.baseScore) {
+        notification.error('Quy tắc tuyến tính: điểm trần phải lớn hơn hoặc bằng điểm cơ bản.');
         return;
       }
       if (
@@ -351,7 +365,7 @@ export function CriterionScoringGroupEditor({
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-[#002b6b]">Quy tắc chấm điểm</span>
           <span className="rounded-md bg-[#e9efff] px-2 py-0.5 text-[11px] font-medium text-[#002b6b]">
-            {field.label} ({field.key})
+            {field.label}
           </span>
         </div>
 
@@ -907,6 +921,11 @@ function LinearEditor({
   const unitSize = linear.unitSize;
   const pointsPerUnit = linear.pointsPerUnit;
   const hasBonus = linear.bonusThreshold !== undefined || linear.bonusScore !== undefined;
+  const rawCap =
+    linear.cap !== undefined && linear.cap !== null && String(linear.cap).trim() !== ''
+      ? Number(linear.cap)
+      : undefined;
+  const hasCap = rawCap !== undefined && !Number.isNaN(rawCap) && rawCap > 0;
 
   const previewDescription = useMemo(() => {
     const safeThreshold = threshold !== undefined && Number.isFinite(threshold) ? threshold : 0;
@@ -927,8 +946,8 @@ function LinearEditor({
       desc += ` Đạt từ ${linear.bonusThreshold} ${field.label} trở lên được cộng thêm +${linear.bonusScore} điểm thưởng.`;
     }
 
-    if (linear.cap !== undefined && Number.isFinite(linear.cap)) {
-      desc += ` (Tối đa ${linear.cap} điểm)`;
+    if (hasCap && rawCap !== undefined) {
+      desc += ` (Tối đa ${rawCap} điểm)`;
     }
 
     return desc;
@@ -940,7 +959,8 @@ function LinearEditor({
     pointsPerUnit,
     linear.bonusThreshold,
     linear.bonusScore,
-    linear.cap,
+    hasCap,
+    rawCap,
   ]);
 
   return (
@@ -1080,6 +1100,53 @@ function LinearEditor({
         )}
       </div>
 
+      {/* Optional cap section */}
+      <div className="space-y-2.5 rounded-lg border border-[#e2e8f0] bg-white p-3">
+        <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#002b6b]">
+          <input
+            type="checkbox"
+            checked={hasCap}
+            onChange={(e) => {
+              if (e.target.checked) {
+                onChange({
+                  ...linear,
+                  cap: rawCap !== undefined && rawCap >= (baseScore || 0) ? rawCap : baseScore || 1,
+                });
+              } else {
+                onChange({
+                  ...linear,
+                  cap: undefined,
+                });
+              }
+            }}
+            className="size-4 rounded border-[#c4c6d2] text-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+          />
+          <span>Thiết lập điểm trần cho quy tắc này (Tùy chọn)</span>
+        </label>
+
+        {hasCap && (
+          <div className="pt-1">
+            <span className="mb-1 block text-[11px] font-medium text-[#434651]">
+              Điểm trần tối đa
+            </span>
+            <NumberInput
+              className={fieldClass}
+              value={linear.cap}
+              onChange={(v) =>
+                onChange({
+                  ...linear,
+                  cap: Number.isNaN(v) ? undefined : v,
+                })
+              }
+              placeholder="Ví dụ: 100"
+            />
+            <span className="mt-0.5 block text-[10px] text-[#62656f]">
+              Điểm quy tắc tuyến tính này sẽ không vượt quá mức trần này (phải &ge; điểm cơ bản).
+            </span>
+          </div>
+        )}
+      </div>
+
       <div className="rounded-lg border border-[#d9e2ff] bg-[#f0f4ff] p-2.5 text-[11px] text-[#002b6b]">
         <strong>Mô tả trực quan:</strong> {previewDescription}
       </div>
@@ -1181,7 +1248,7 @@ function MatrixEditor({
           <option value="">-- Chọn trường thứ 2 --</option>
           {availableSecondaryFields.map((f) => (
             <option key={f.key} value={f.key}>
-              {f.label} ({f.key})
+              {f.label}
             </option>
           ))}
         </select>

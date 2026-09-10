@@ -15,7 +15,10 @@ import {
   updateCriterionTemplate,
 } from '@/features/scoring/api/scoring.api';
 import { CriterionScoringSummary } from '@/features/scoring/components/scoring-criteria/criterion/criterion-scoring-summary';
-import { CustomCriterionFieldsEditor } from '@/features/scoring/components/scoring-criteria/criterion/custom-criterion-fields-editor';
+import {
+  CustomCriterionFieldsEditor,
+  slugifyKey,
+} from '@/features/scoring/components/scoring-criteria/criterion/custom-criterion-fields-editor';
 import { NumberInput } from '@/features/scoring/components/shared/criterion-form-fields';
 import {
   criterionTemplatesQueryOptions,
@@ -176,6 +179,7 @@ export function ScoringDefinitionsLibraryView() {
       });
     } else {
       createMutation.mutate({
+        code: slugifyKey(name.trim()),
         name: name.trim(),
         description: description.trim(),
         category,

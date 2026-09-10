@@ -70,8 +70,9 @@ export function useRbac() {
       return true;
     }
 
-    // Check base permission
-    if (!hasPermission(`${resource}_${action}`)) {
+    // Map APPLICATION resource to PROGRAM_CYCLE permissions since application reviews belong to program cycle scope
+    const targetResource = resource === 'APPLICATION' ? 'PROGRAM_CYCLE' : resource;
+    if (!hasPermission(`${targetResource}_${action}`) && !hasPermission(`${resource}_${action}`)) {
       return false;
     }
 

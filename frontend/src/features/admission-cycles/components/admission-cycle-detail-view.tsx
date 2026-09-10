@@ -62,19 +62,27 @@ import {
   admissionCycleQueryKeys,
   admissionCycleQueryOptions,
   cycleApplicationsQueryOptions,
+  cycleCreationOptionsQueryOptions,
+  cyclePublicationSummaryQueryOptions,
+  cycleRosterPreviewQueryOptions,
 } from '@/features/admission-cycles/hooks/admission-cycles.queries';
-import type {
-  AdmissionCycleStatus,
-  CycleApplicationSummary,
+import {
+  type AdmissionCycleStatus,
+  type CycleApplicationSummary,
+  isRosterCycleType,
+  REVIEW_CYCLE_TYPE_LABELS,
+  type UpdateAdmissionCycleInput,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
+import { scoringQueryKeys } from '@/features/scoring/hooks/scoring.queries';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
 const statusDisplayNames: Record<string, string> = {
   APPROVED: 'Đã duyệt',
+  AWAITING_SUBMISSION: 'Chưa nộp',
   DRAFT: 'Bản nháp',
   NEEDS_SUPPLEMENT: 'Cần bổ sung',
   PENDING: 'Đang chờ duyệt',
@@ -87,6 +95,7 @@ const statusDisplayNames: Record<string, string> = {
 
 const statusClassNames: Record<string, string> = {
   APPROVED: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+  AWAITING_SUBMISSION: 'bg-slate-50 text-slate-700 border border-slate-200',
   DRAFT: 'bg-slate-100 text-slate-700',
   NEEDS_SUPPLEMENT: 'bg-orange-50 text-orange-800 border border-orange-200',
   PENDING: 'bg-amber-50 text-amber-800 border border-amber-200',
@@ -181,7 +190,7 @@ export function AdmissionCycleDetailView() {
   const { canRead, canUpdate, canApprove: canApproveRbac, user, isSystemAdmin } = useRbac();
   const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
-  const canApprove = canApproveRbac('APPLICATION');
+  const canApprove = canApproveRbac('PROGRAM_CYCLE') || canApproveRbac('APPLICATION');
 
   // Queries
   const cycleQuery = useQuery(admissionCycleQueryOptions(cycleId, hasReadPermission));
@@ -202,6 +211,28 @@ export function AdmissionCycleDetailView() {
   const cycle = cycleQuery.data;
   const program = programsQuery.data?.find((p) => p.id === cycle?.programId);
 
+  const isRosterCycle = cycle ? isRosterCycleType(cycle.type) : false;
+  const { data: cycleOptions = [] } = useQuery(
+    cycleCreationOptionsQueryOptions(
+      { academicYear: cycle?.academicYear, programId: cycle?.programId, type: cycle?.type },
+      Boolean(cycle?.academicYear) && Boolean(cycle?.type),
+    ),
+  );
+  const publicationSummaryQuery = useQuery(
+    cyclePublicationSummaryQueryOptions(
+      cycleId,
+      Boolean(cycleId) && hasReadPermission && cycle?.status === 'RESULT_READY',
+    ),
+  );
+  const rosterPreviewQuery = useQuery(
+    cycleRosterPreviewQueryOptions(
+      cycle?.programId ?? '',
+      isRosterCycle && cycle?.status === 'DRAFT',
+    ),
+  );
+  const selectedProgramOption = cycleOptions.find((opt) => opt.id === cycle?.programId);
+  const availableScoringVersions = selectedProgramOption?.scoringRuleSetVersions ?? [];
+
   // Combine application data: reviewer applications provide rich details (student name, code, score, breakdown), fallback to cycle applications
   const applications = useMemo(() => {
     const reviewerList = reviewerAppsQuery.data ?? [];
@@ -209,6 +240,7 @@ export function AdmissionCycleDetailView() {
       return reviewerList.map((app: any) => ({
         ...app,
         score: app.totalScore ?? app.score,
+        requiresCriteriaResubmission: Boolean(app.requiresCriteriaResubmission),
       }));
     }
     const cycleList = cycleApplicationsQuery.data ?? [];
@@ -223,6 +255,7 @@ export function AdmissionCycleDetailView() {
       submissionMethod: app.submissionMethod,
       submittedAt: app.submittedAt,
       score: app.totalScore ?? app.score,
+      requiresCriteriaResubmission: Boolean(app.requiresCriteriaResubmission),
     }));
   }, [reviewerAppsQuery.data, cycleApplicationsQuery.data, cycleId]);
 
@@ -287,7 +320,10 @@ export function AdmissionCycleDetailView() {
     const approved = applications.filter((a: any) => a.status === 'APPROVED').length;
     const supplement = applications.filter((a: any) => a.status === 'NEEDS_SUPPLEMENT').length;
     const rejected = applications.filter((a: any) => a.status === 'REJECTED').length;
-    return { approved, pending, rejected, supplement, total };
+    const awaiting = applications.filter(
+      (a: any) => a.status === 'AWAITING_SUBMISSION' || a.status === 'DRAFT',
+    ).length;
+    return { approved, awaiting, pending, rejected, supplement, total };
   }, [applications]);
 
   // Evaluation & Scoring Workspace State
@@ -361,16 +397,18 @@ export function AdmissionCycleDetailView() {
   const isCycleLocked = cycleStatus ? cycleStatus !== 'UNDER_REVIEW' : false;
   const isReadOnly = isCycleLocked || (isEvaluated && !isAdjusting) || !canApprove;
 
-  useEffect(() => {
-    setIsAdjusting(false);
-  }, [selectedAppId]);
-
   const [localComments, setLocalComments] = useState<Record<string, string>>({});
   const [localReviewStatuses, setLocalReviewStatuses] = useState<Record<string, string>>({});
   const [appStatus, setAppStatus] = useState<string>('');
+  const [decisionReason, setDecisionReason] = useState<string>('');
   const [autoScoring, setAutoScoring] = useState<Record<string, boolean>>({});
   const [manualScores, setManualScores] = useState<Record<string, number>>({});
   const [collapsedCards, setCollapsedCards] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setIsAdjusting(false);
+    setDecisionReason('');
+  }, [selectedAppId]);
 
   const toggleCardCollapse = (code: string) => {
     setCollapsedCards((prev) => ({
@@ -400,6 +438,7 @@ export function AdmissionCycleDetailView() {
       });
       setLocalComments(comments);
       setLocalReviewStatuses(statuses);
+      setDecisionReason(detail.decisionReason ?? '');
 
       const autoMap: Record<string, boolean> = {};
       const scoreMap: Record<string, number> = {};
@@ -544,15 +583,17 @@ export function AdmissionCycleDetailView() {
   const updateAppStatusMutation = useMutation({
     mutationFn: ({
       appId,
+      reason,
       status,
       score,
       scoreBreakdown,
     }: {
       appId: string;
+      reason?: string;
       status: ApplicationReviewDecision;
       score?: number;
       scoreBreakdown?: Array<Record<string, unknown>>;
-    }) => updateReviewerApplicationStatus(appId, status, undefined, score, scoreBreakdown),
+    }) => updateReviewerApplicationStatus(appId, status, undefined, score, scoreBreakdown, reason),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ['reviewer', 'application-detail', selectedAppId],
@@ -594,6 +635,18 @@ export function AdmissionCycleDetailView() {
       );
       return;
     }
+    if (appStatus === 'APPROVED' && detail?.status === 'AWAITING_SUBMISSION') {
+      notification.error('Không thể duyệt đạt hồ sơ chưa được nộp.');
+      return;
+    }
+    if (
+      isRosterCycle &&
+      (appStatus === 'REJECTED' || appStatus === 'NEEDS_SUPPLEMENT') &&
+      !decisionReason.trim()
+    ) {
+      notification.error('Vui lòng nhập lý do cho quyết định không đạt hoặc yêu cầu bổ sung.');
+      return;
+    }
 
     const scoreBreakdown = scoringDetails.items
       .filter((item: any) => !item.isAuto)
@@ -601,13 +654,12 @@ export function AdmissionCycleDetailView() {
         criterionCode: item.criterion.code,
         criterionName: item.criterion.name,
         score: item.activeScore,
-        maxScore: item.criterion.maxScore,
         isAutoScored: false,
-        details: item.details,
       }));
 
     updateAppStatusMutation.mutate({
       appId: detail.id,
+      reason: decisionReason.trim() || undefined,
       status: appStatus as ApplicationReviewDecision,
       score: scoringDetails.totalScore,
       scoreBreakdown,
@@ -636,6 +688,10 @@ export function AdmissionCycleDetailView() {
   const [editApplicationEndAt, setEditApplicationEndAt] = useState('');
   const [editQuota, setEditQuota] = useState('');
   const [editDescription, setEditDescription] = useState('');
+  const [editScoringRuleSetVersionId, setEditScoringRuleSetVersionId] = useState('');
+  const [editReplacementReason, setEditReplacementReason] = useState('');
+  const [confirmApplicationReset, setConfirmApplicationReset] = useState(false);
+  const [paperStudentCode, setPaperStudentCode] = useState('');
 
   const statusMutation = useMutation({
     mutationFn: (status: AdmissionCycleStatus) => updateAdmissionCycleStatus(cycleId, status),
@@ -659,7 +715,7 @@ export function AdmissionCycleDetailView() {
       void queryClient.invalidateQueries({
         queryKey: admissionCycleQueryKeys.all,
       });
-      notification.success('Đã cập nhật trạng thái đợt xét tuyển.');
+      notification.success('Đã cập nhật trạng thái đợt xét duyệt.');
       setStatusTarget(null);
       setCapacityError(null);
     },
@@ -675,7 +731,7 @@ export function AdmissionCycleDetailView() {
       void queryClient.invalidateQueries({
         queryKey: admissionCycleQueryKeys.all,
       });
-      notification.success('Đã xóa đợt xét tuyển thành công.');
+      notification.success('Đã xóa đợt xét duyệt thành công.');
       setIsDeleteModalOpen(false);
       setDeleteAdminReason('');
       router.push('/dashboard/admission-cycles');
@@ -711,8 +767,7 @@ export function AdmissionCycleDetailView() {
   });
 
   const editMutation = useMutation({
-    mutationFn: (input: { applicationEndAt?: string; description?: string; quota?: number }) =>
-      updateAdmissionCycle(cycleId, input),
+    mutationFn: (input: UpdateAdmissionCycleInput) => updateAdmissionCycle(cycleId, input),
     onError: (error) => {
       notification.error(admissionCycleErrorMessage(error));
     },
@@ -721,7 +776,13 @@ export function AdmissionCycleDetailView() {
       void queryClient.invalidateQueries({
         queryKey: admissionCycleQueryKeys.all,
       });
-      notification.success('Đã cập nhật thông tin đợt xét tuyển.');
+      void queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'applications', cycleId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: scoringQueryKeys.all,
+      });
+      notification.success('Đã cập nhật thông tin đợt xét duyệt.');
       setIsEditDialogOpen(false);
     },
   });
@@ -734,7 +795,7 @@ export function AdmissionCycleDetailView() {
     return (
       <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8">
-          <CardGridSkeleton count={2} label="Đang tải thông tin đợt xét tuyển" />
+          <CardGridSkeleton count={2} label="Đang tải thông tin đợt xét duyệt" />
         </div>
       </main>
     );
@@ -746,9 +807,9 @@ export function AdmissionCycleDetailView() {
         <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <AlertCircle className="mx-auto size-8 text-rose-500" />
-            <h2 className="mt-3 text-lg font-bold text-slate-900">Không tìm thấy đợt xét tuyển</h2>
+            <h2 className="mt-3 text-lg font-bold text-slate-900">Không tìm thấy đợt xét duyệt</h2>
             <p className="mt-1 text-xs text-slate-500">
-              Đợt xét tuyển không tồn tại hoặc bạn không có quyền truy cập.
+              Đợt xét duyệt không tồn tại hoặc bạn không có quyền truy cập.
             </p>
             <div className="mt-4">
               <Link href="/dashboard/admission-cycles">
@@ -774,6 +835,9 @@ export function AdmissionCycleDetailView() {
     setEditApplicationEndAt(cycle?.applicationEndAt ? cycle.applicationEndAt.slice(0, 16) : '');
     setEditQuota(cycle?.quota ? String(cycle.quota) : '');
     setEditDescription(cycle?.description ?? '');
+    setEditScoringRuleSetVersionId(cycle?.scoringRuleSetVersionId ?? '');
+    setEditReplacementReason('');
+    setConfirmApplicationReset(false);
     setIsEditDialogOpen(true);
   }
 
@@ -804,7 +868,7 @@ export function AdmissionCycleDetailView() {
             href="/dashboard/admission-cycles"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#002b6b] hover:underline"
           >
-            <ArrowLeft className="size-3.5" /> Quay lại danh sách đợt xét tuyển
+            <ArrowLeft className="size-3.5" /> Quay lại danh sách đợt xét duyệt
           </Link>
         </div>
 
@@ -816,6 +880,9 @@ export function AdmissionCycleDetailView() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2.5 py-0.5 font-mono text-xs font-bold text-[#002b6b]">
                   {program?.code ?? 'PROGRAM'}
+                </span>
+                <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-800">
+                  {REVIEW_CYCLE_TYPE_LABELS[cycle.type]}
                 </span>
                 <AdmissionCycleStatusBadge status={cycle.status} />
                 <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
@@ -849,6 +916,15 @@ export function AdmissionCycleDetailView() {
                       className="h-9 bg-[#002b6b] px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
                     >
                       <Play className="mr-1.5 size-3.5" /> Mở nhận hồ sơ
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={openEditDialog}
+                      className="h-9 px-3 text-xs font-medium"
+                    >
+                      <Edit className="mr-1.5 size-3.5" /> Chỉnh sửa
                     </Button>
                     <Button
                       type="button"
@@ -899,6 +975,15 @@ export function AdmissionCycleDetailView() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      onClick={openEditDialog}
+                      className="h-9 px-3 text-xs font-medium"
+                    >
+                      <Edit className="mr-1.5 size-3.5" /> Chỉnh sửa
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => setStatusTarget('CANCELLED')}
                       className="h-9 border-rose-200 px-3 text-xs font-medium text-rose-700 hover:bg-rose-50"
                     >
@@ -924,7 +1009,7 @@ export function AdmissionCycleDetailView() {
                       onClick={openEditDialog}
                       className="h-9 px-3 text-xs font-medium"
                     >
-                      <Edit className="mr-1.5 size-3.5" /> Gia hạn
+                      <Edit className="mr-1.5 size-3.5" /> Chỉnh sửa / Gia hạn
                     </Button>
                     <Button
                       type="button"
@@ -1023,7 +1108,7 @@ export function AdmissionCycleDetailView() {
           </div>
 
           {/* Horizontal Stats Bar */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {/* 1. Tổng hồ sơ */}
             <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition-all hover:border-slate-300">
               <div className="flex items-center justify-between">
@@ -1037,7 +1122,20 @@ export function AdmissionCycleDetailView() {
               </span>
             </div>
 
-            {/* 2. Chờ duyệt */}
+            {/* 2. Chưa nộp */}
+            <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5 shadow-2xs transition-all hover:border-slate-300">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold tracking-wider text-slate-600 uppercase">
+                  Chưa nộp
+                </span>
+                <Clock className="size-4 text-slate-400" />
+              </div>
+              <span className="mt-2 block font-mono text-2xl font-bold text-slate-700">
+                {stats.awaiting}
+              </span>
+            </div>
+
+            {/* 3. Chờ duyệt */}
             <div className="rounded-xl border border-blue-200/90 bg-blue-50/50 p-3.5 shadow-2xs transition-all hover:border-blue-300">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold tracking-wider text-blue-700 uppercase">
@@ -1090,6 +1188,49 @@ export function AdmissionCycleDetailView() {
             </div>
           </div>
 
+          {/* Mandatory roster preview, before the cycle is opened */}
+          {isRosterCycle && cycle.status === 'DRAFT' && (
+            <div className="rounded-xl border border-[#d2e1ff] bg-[#f4f7ff] p-4 text-xs">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#002b6b]">
+                <Users className="size-4" />
+                Danh sách sinh viên sẽ được xét duyệt
+                {!rosterPreviewQuery.isPending && ` (${rosterPreviewQuery.data?.length ?? 0})`}
+              </div>
+              {rosterPreviewQuery.isPending ? (
+                <p className="mt-2 text-[#434651]">Đang tải danh sách sinh viên...</p>
+              ) : rosterPreviewQuery.isError ? (
+                <p className="mt-2 text-rose-700">
+                  Không tải được danh sách sinh viên. Vui lòng thử lại.
+                </p>
+              ) : (rosterPreviewQuery.data?.length ?? 0) === 0 ? (
+                <p className="mt-2 text-amber-800">
+                  Chương trình chưa có sinh viên đang học. Không thể mở đợt xét duyệt bắt buộc.
+                </p>
+              ) : (
+                <>
+                  <div className="mt-2 grid max-h-48 gap-1 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+                    {rosterPreviewQuery.data?.map((entry) => (
+                      <div
+                        key={entry.enrollmentId}
+                        className="flex items-center justify-between gap-2 rounded-md bg-white px-2.5 py-1.5 text-[#434651]"
+                      >
+                        <span className="truncate">{entry.studentName ?? entry.studentId}</span>
+                        <span className="shrink-0 font-mono text-[11px] text-[#747782]">
+                          {entry.studentCode ?? '—'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[11px] leading-relaxed text-[#434651]">
+                    Toàn bộ sinh viên đang học của chương trình đều thuộc danh sách này và không thể
+                    chọn hoặc bỏ từng người. Danh sách được cố định khi đợt được mở lần đầu; sinh
+                    viên nhập học sau đó sẽ không được thêm vào.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+
           {/* Timeline & Parameters Information Bar */}
           <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-0.5">
@@ -1115,8 +1256,10 @@ export function AdmissionCycleDetailView() {
             <div className="space-y-0.5">
               <span className="text-[11px] font-medium text-slate-500">Đối tượng & Hình thức:</span>
               <p className="font-semibold text-slate-800">
-                SV Năm {cycle.eligibleUniversityYear ?? 1} ·{' '}
-                {cycle.allowPaperSubmission ? 'Có tiếp nhận hồ sơ giấy' : 'Chỉ trực tuyến'}
+                {isRosterCycle
+                  ? 'Toàn bộ sinh viên đang học'
+                  : `SV Năm ${cycle.eligibleUniversityYear ?? 1}`}{' '}
+                · {cycle.allowPaperSubmission ? 'Có tiếp nhận hồ sơ giấy' : 'Chỉ trực tuyến'}
               </p>
             </div>
           </div>
@@ -1134,7 +1277,7 @@ export function AdmissionCycleDetailView() {
             }`}
           >
             <Users className="size-4" />
-            <span>Danh sách hồ sơ ứng tuyển</span>
+            <span>Danh sách hồ sơ xét duyệt</span>
             <span
               className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                 activeCycleTab === 'APPLICATIONS'
@@ -1170,10 +1313,10 @@ export function AdmissionCycleDetailView() {
                 <div>
                   <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 sm:text-lg">
                     <Users className="size-5 text-[#002b6b]" />
-                    Danh sách hồ sơ ứng tuyển ({filteredApps.length})
+                    Danh sách hồ sơ xét duyệt ({filteredApps.length})
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Thẩm định minh chứng, chấm điểm và phê duyệt hồ sơ ứng tuyển trong đợt này
+                    Thẩm định minh chứng, chấm điểm và phê duyệt hồ sơ trong đợt này
                   </p>
                 </div>
 
@@ -1210,6 +1353,7 @@ export function AdmissionCycleDetailView() {
                     className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-[#002b6b] focus:outline-none"
                   >
                     <option value="ALL">Tất cả trạng thái</option>
+                    <option value="AWAITING_SUBMISSION">Chưa nộp</option>
                     <option value="SUBMITTED">Đang chờ duyệt</option>
                     <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
                     <option value="APPROVED">Đã duyệt đạt</option>
@@ -1332,13 +1476,20 @@ export function AdmissionCycleDetailView() {
                                 )}
                               </td>
                               <td className="px-3.5 py-3 text-center whitespace-nowrap">
-                                <span
-                                  className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
-                                    statusClassNames[app.status] || 'bg-slate-100 text-slate-600'
-                                  }`}
-                                >
-                                  {statusDisplayNames[app.status] || app.status}
-                                </span>
+                                <div className="inline-flex flex-col items-center gap-1">
+                                  <span
+                                    className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+                                      statusClassNames[app.status] || 'bg-slate-100 text-slate-600'
+                                    }`}
+                                  >
+                                    {statusDisplayNames[app.status] || app.status}
+                                  </span>
+                                  {app.requiresCriteriaResubmission && (
+                                    <span className="rounded border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-orange-800">
+                                      Cần nộp lại tiêu chí
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td className="px-3.5 py-3 text-right whitespace-nowrap">
                                 <div
@@ -1360,6 +1511,25 @@ export function AdmissionCycleDetailView() {
                                       className="h-7.5 border-amber-300 bg-amber-50 px-2.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
                                     >
                                       <FileCheck className="mr-1 size-3" /> Xác nhận nhận đơn
+                                    </Button>
+                                  )}
+
+                                  {app.requiresCriteriaResubmission && hasUpdatePermission && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => {
+                                        setPaperStudentCode(
+                                          app.studentCode && app.studentCode !== '—'
+                                            ? app.studentCode
+                                            : '',
+                                        );
+                                        setIsPaperDialogOpen(true);
+                                      }}
+                                      className="h-7.5 border-orange-300 bg-orange-50 px-2.5 text-[11px] font-semibold text-orange-900 hover:bg-orange-100"
+                                    >
+                                      <PenTool className="mr-1 size-3" /> Cập nhật đơn giấy
                                     </Button>
                                   )}
 
@@ -1411,7 +1581,18 @@ export function AdmissionCycleDetailView() {
                           isReadOnly ? 'bg-slate-100 text-slate-700' : 'bg-[#edf3ff] text-[#002b6b]'
                         }`}
                       >
-                        {isReadOnly ? 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)' : 'THẨM ĐỊNH HỒ SƠ'}
+                        {!isReadOnly
+                          ? 'THẨM ĐỊNH HỒ SƠ'
+                          : isCycleLocked && cycleStatus === 'OPEN'
+                            ? 'ĐỢT ĐANG MỞ NHẬN HỒ SƠ (CHỈ XEM)'
+                            : isCycleLocked &&
+                                (cycleStatus === 'DRAFT' || cycleStatus === 'SCHEDULED')
+                              ? 'ĐỢT CHƯA MỞ (CHỈ XEM)'
+                              : isEvaluated
+                                ? 'HỒ SƠ ĐÃ DUYỆT (CHỈ XEM)'
+                                : !canApprove
+                                  ? 'CHẾ ĐỘ XEM'
+                                  : 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)'}
                       </span>
                     )}
                     <span className="truncate text-xs font-bold text-slate-800">
@@ -2140,6 +2321,25 @@ export function AdmissionCycleDetailView() {
                           </div>
                         </label>
 
+                        {(appStatus === 'REJECTED' || appStatus === 'NEEDS_SUPPLEMENT') && (
+                          <div>
+                            <label
+                              className="block text-[11px] font-bold tracking-wider text-slate-500 uppercase"
+                              htmlFor="decision-reason"
+                            >
+                              Lý do {isRosterCycle && <span className="text-rose-600">*</span>}
+                            </label>
+                            <textarea
+                              id="decision-reason"
+                              value={decisionReason}
+                              onChange={(e) => setDecisionReason(e.target.value)}
+                              rows={3}
+                              placeholder="Nêu rõ lý do để sinh viên biết cần bổ sung gì hoặc vì sao không đạt..."
+                              className="mt-1.5 w-full rounded-xl border border-slate-200 p-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                            />
+                          </div>
+                        )}
+
                         <Button
                           type="button"
                           onClick={handleSaveEvaluation}
@@ -2195,6 +2395,26 @@ export function AdmissionCycleDetailView() {
                           <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
                             Hồ sơ đã được <strong>Phê duyệt đạt</strong> và đã hoàn tất thẩm định.
                             Nhấn &quot;Điều chỉnh&quot; nếu cần mở lại.
+                          </p>
+                        )}
+                        {!isEvaluated && isCycleLocked && cycleStatus === 'OPEN' && (
+                          <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] leading-relaxed text-amber-800">
+                            Đợt xét duyệt đang mở nhận hồ sơ. Chức năng thẩm định và chấm điểm sẽ mở
+                            khi đợt chuyển sang trạng thái <strong>Đang thẩm định</strong>{' '}
+                            (UNDER_REVIEW).
+                          </p>
+                        )}
+                        {!isEvaluated &&
+                          isCycleLocked &&
+                          (cycleStatus === 'DRAFT' || cycleStatus === 'SCHEDULED') && (
+                            <p className="mt-2 rounded-lg border border-slate-200 bg-slate-100 p-2.5 text-[11px] leading-relaxed text-slate-600">
+                              Đợt xét duyệt chưa bắt đầu hoặc chưa đến giai đoạn thẩm định.
+                            </p>
+                          )}
+                        {!isEvaluated && !isCycleLocked && !canApprove && (
+                          <p className="mt-2 rounded-lg border border-slate-200 bg-slate-100 p-2.5 text-[11px] leading-relaxed text-slate-600">
+                            Tài khoản hiện tại ở chế độ xem, không có quyền thẩm định và phê duyệt
+                            hồ sơ.
                           </p>
                         )}
                       </div>
@@ -2285,7 +2505,11 @@ export function AdmissionCycleDetailView() {
           cycleId={cycleId}
           cycleName={cycle.name}
           isOpen={isPaperDialogOpen}
-          onClose={() => setIsPaperDialogOpen(false)}
+          initialStudentCode={paperStudentCode}
+          onClose={() => {
+            setIsPaperDialogOpen(false);
+            setPaperStudentCode('');
+          }}
         />
 
         {/* ========================================================================= */}
@@ -2394,12 +2618,12 @@ export function AdmissionCycleDetailView() {
                 : statusTarget === 'UNDER_REVIEW'
                   ? 'Bắt đầu xét duyệt hồ sơ?'
                   : statusTarget === 'RESULT_READY'
-                    ? 'Chốt kết quả xét tuyển?'
+                    ? 'Chốt kết quả xét duyệt?'
                     : statusTarget === 'PUBLISHED'
-                      ? 'Công bố kết quả xét tuyển?'
+                      ? 'Công bố kết quả xét duyệt?'
                       : statusTarget === 'SCHEDULED'
-                        ? 'Lên lịch mở đợt xét tuyển?'
-                        : 'Hủy đợt xét tuyển này?'
+                        ? 'Lên lịch mở đợt xét duyệt?'
+                        : 'Hủy đợt xét duyệt này?'
           }
           description={
             statusTarget === 'OPEN'
@@ -2411,10 +2635,12 @@ export function AdmissionCycleDetailView() {
                   : statusTarget === 'RESULT_READY'
                     ? 'Sau khi chốt, kết quả duyệt sẽ được khóa cố định. Bạn có thể công bố kết quả chính thức.'
                     : statusTarget === 'PUBLISHED'
-                      ? 'Sinh viên trúng tuyển sẽ được ghi nhận và tự động xếp vào các lớp KSTN còn chỗ.'
+                      ? isRosterCycle
+                        ? 'Kết quả sẽ được áp dụng cho đúng danh sách đã chốt. Lớp và khóa của sinh viên không thay đổi.'
+                        : 'Sinh viên trúng tuyển sẽ được ghi nhận và tự động xếp vào các lớp KSTN còn chỗ.'
                       : statusTarget === 'CANCELLED'
-                        ? 'Đợt xét tuyển sẽ bị hủy bỏ và không thể mở lại.'
-                        : 'Đợt xét tuyển sẽ chuyển sang trạng thái đã lên lịch.'
+                        ? 'Đợt xét duyệt sẽ bị hủy bỏ và không thể mở lại.'
+                        : 'Đợt xét duyệt sẽ chuyển sang trạng thái đã lên lịch.'
           }
           confirmText="Xác nhận thay đổi"
         >
@@ -2438,12 +2664,66 @@ export function AdmissionCycleDetailView() {
           )}
 
           {!capacityError && statusTarget === 'RESULT_READY' && unresolvedAppsCount > 0 && (
-            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+            <div
+              className={`mt-3 rounded-xl border p-3 text-xs ${
+                isRosterCycle
+                  ? 'border-rose-200 bg-rose-50 text-rose-800'
+                  : 'border-amber-200 bg-amber-50 text-amber-800'
+              }`}
+            >
               <p>
                 Hiện có <strong>{unresolvedAppsCount}</strong> hồ sơ chưa có quyết định Đạt hoặc
-                Không đạt. Khi chốt kết quả, các hồ sơ này sẽ tự động chuyển thành{' '}
-                <strong>Không đạt</strong>.
+                Không đạt.{' '}
+                {isRosterCycle
+                  ? 'Cần xử lý hết các hồ sơ này trước khi chốt kết quả.'
+                  : 'Khi chốt kết quả, các hồ sơ này sẽ tự động chuyển thành "Không đạt".'}
               </p>
+            </div>
+          )}
+
+          {!capacityError && statusTarget === 'PUBLISHED' && publicationSummaryQuery.data && (
+            <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-3">
+              {isRosterCycle ? (
+                <>
+                  <div>
+                    <span className="block text-[11px] text-slate-500">
+                      {cycle.type === 'COMPLETION' ? 'Hoàn thành' : 'Tiếp tục học'}
+                    </span>
+                    <strong className="text-sm text-emerald-700">
+                      {cycle.type === 'COMPLETION'
+                        ? publicationSummaryQuery.data.completedCount
+                        : publicationSummaryQuery.data.continuingCount}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block text-[11px] text-slate-500">Bị loại</span>
+                    <strong className="text-sm text-rose-700">
+                      {publicationSummaryQuery.data.removedCount}
+                    </strong>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <span className="block text-[11px] text-slate-500">Trúng tuyển</span>
+                    <strong className="text-sm text-emerald-700">
+                      {publicationSummaryQuery.data.admittedCount}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block text-[11px] text-slate-500">Không trúng tuyển</span>
+                    <strong className="text-sm text-rose-700">
+                      {publicationSummaryQuery.data.notAdmittedCount}
+                    </strong>
+                  </div>
+                </>
+              )}
+              <div>
+                <span className="block text-[11px] text-slate-500">Tổng hồ sơ</span>
+                <strong className="text-sm text-slate-800">
+                  {publicationSummaryQuery.data.totalCount}
+                </strong>
+              </div>
             </div>
           )}
         </ConfirmationModal>
@@ -2466,8 +2746,8 @@ export function AdmissionCycleDetailView() {
           }}
           isLoading={deleteMutation.isPending}
           variant="danger"
-          title="Xóa đợt xét tuyển?"
-          description={`Bạn có chắc chắn muốn xóa đợt xét tuyển "${cycle.name}"? Thao tác này không thể hoàn tác.`}
+          title="Xóa đợt xét duyệt?"
+          description={`Bạn có chắc chắn muốn xóa đợt xét duyệt "${cycle.name}"? Thao tác này không thể hoàn tác.`}
           confirmText="Xác nhận xóa"
         >
           <div className="space-y-3 pt-2">
@@ -2517,14 +2797,14 @@ export function AdmissionCycleDetailView() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="animate-in zoom-in-95 w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+              className="animate-in zoom-in-95 max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
             >
               <h3 className="text-base font-bold text-slate-900">
-                Gia hạn thời gian / Chỉnh sửa đợt xét tuyển
+                Chỉnh sửa / Gia hạn đợt xét tuyển
               </h3>
               <p className="text-xs text-slate-600">
-                Đối với đợt đang mở, bạn có thể gia hạn thời gian nhận hồ sơ (muộn hơn hiện tại),
-                cập nhật chỉ tiêu tuyển hoặc mô tả.
+                Cập nhật thời hạn nhận hồ sơ, chỉ tiêu tuyển, mô tả hoặc thay đổi phiên bản bộ tiêu
+                chí xét tuyển.
               </p>
 
               <div>
@@ -2551,6 +2831,73 @@ export function AdmissionCycleDetailView() {
                 />
               </div>
 
+              {['DRAFT', 'SCHEDULED', 'OPEN'].includes(cycle.status) &&
+                availableScoringVersions.length > 0 && (
+                  <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Phiên bản bộ tiêu chí xét tuyển
+                      </label>
+                      <select
+                        value={editScoringRuleSetVersionId}
+                        onChange={(e) => setEditScoringRuleSetVersionId(e.target.value)}
+                        className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                      >
+                        {availableScoringVersions.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            Phiên bản v{v.versionNumber}{' '}
+                            {v.id === cycle.scoringRuleSetVersionId ? '(Đang áp dụng)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {editScoringRuleSetVersionId !== cycle.scoringRuleSetVersionId && (
+                      <div className="space-y-3 pt-1">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700">
+                            Lý do thay đổi bộ tiêu chí <span className="text-rose-600">*</span>
+                          </label>
+                          <textarea
+                            value={editReplacementReason}
+                            onChange={(e) => setEditReplacementReason(e.target.value)}
+                            rows={2}
+                            placeholder="Nhập lý do thay đổi phiên bản tiêu chí xét tuyển..."
+                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs focus:border-[#002b6b] focus:outline-none"
+                          />
+                        </div>
+
+                        {applications.length > 0 && (
+                          <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                            <div className="flex items-start gap-2 font-semibold">
+                              <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                              <span>
+                                Đợt xét tuyển này hiện có {applications.length} hồ sơ đã đăng ký.
+                              </span>
+                            </div>
+                            <p className="leading-relaxed text-amber-800">
+                              Khi thay đổi phiên bản bộ tiêu chí, toàn bộ tiêu chí đã chọn trong các
+                              hồ sơ sẽ được đặt lại và chuyển sang trạng thái yêu cầu thí sinh/cán
+                              bộ cập nhật lại theo bộ tiêu chí mới.
+                            </p>
+                            <label className="flex cursor-pointer items-start gap-2 pt-1 font-medium text-slate-800">
+                              <input
+                                type="checkbox"
+                                checked={confirmApplicationReset}
+                                onChange={(e) => setConfirmApplicationReset(e.target.checked)}
+                                className="mt-0.5 rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
+                              />
+                              <span>
+                                Tôi hiểu và đồng ý đặt lại lựa chọn tiêu chí của các hồ sơ hiện có
+                              </span>
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
                   Mô tả / Ghi chú
@@ -2575,12 +2922,37 @@ export function AdmissionCycleDetailView() {
                 <Button
                   type="button"
                   onClick={() => {
+                    const isChangingCriteriaVersion =
+                      Boolean(editScoringRuleSetVersionId) &&
+                      editScoringRuleSetVersionId !== cycle.scoringRuleSetVersionId;
+
+                    if (isChangingCriteriaVersion) {
+                      if (!editReplacementReason.trim()) {
+                        notification.error('Vui lòng nhập lý do thay đổi bộ tiêu chí.');
+                        return;
+                      }
+                      if (applications.length > 0 && !confirmApplicationReset) {
+                        notification.error(
+                          'Vui lòng xác nhận đồng ý đặt lại lựa chọn tiêu chí của các hồ sơ hiện có.',
+                        );
+                        return;
+                      }
+                    }
+
                     editMutation.mutate({
                       applicationEndAt: editApplicationEndAt
                         ? new Date(editApplicationEndAt).toISOString()
                         : undefined,
                       description: editDescription.trim() || undefined,
                       quota: editQuota ? Number(editQuota) : undefined,
+                      ...(isChangingCriteriaVersion
+                        ? {
+                            scoringRuleSetVersionId: editScoringRuleSetVersionId,
+                            currentScoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
+                            replacementReason: editReplacementReason.trim(),
+                            confirmApplicationReset,
+                          }
+                        : {}),
                     });
                   }}
                   disabled={editMutation.isPending}

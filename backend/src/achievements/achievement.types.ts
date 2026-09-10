@@ -1,3 +1,10 @@
+import type {
+  CreditRegulationConfigResponse,
+  CriterionScoringConfig,
+  GpaIncrementConfigResponse,
+  ProfessionalTrainingConfigResponse,
+} from '../scoring/scoring.types';
+
 export const ACHIEVEMENT_STATUSES = [
   'DRAFT',
   'PENDING',
@@ -96,12 +103,21 @@ export interface ActiveCycleCriterionResponse {
   achievementTypeId: string | null;
   code: string;
   name: string;
+  description?: string;
   inputSchema: AchievementAttributeField[];
   condition: string;
   evidence: string;
   isMandatory: boolean;
   requiresStudentSelection: boolean;
   pointsDescription: string;
+  maxScore?: number;
+  weight?: number;
+  fallbackScore?: number;
+  allowMultipleEvidence?: boolean;
+  scoring?: CriterionScoringConfig;
+  gpaConfig?: GpaIncrementConfigResponse | null;
+  creditConfig?: CreditRegulationConfigResponse | null;
+  professionalTrainingConfig?: ProfessionalTrainingConfigResponse | null;
 }
 
 export interface ActiveCycleResponse {
@@ -141,10 +157,12 @@ export interface StudentApplicationResponse {
   scoreBreakdown?: Array<Record<string, unknown>>;
   status: string;
   result?: string | null;
+  decisionReason?: string | null;
   submittedAt: string | null;
   updatedAt: string | null;
   selections: Array<{ criterionCode: string; achievementIds: string[] }>;
   applicationForm: Record<string, unknown> | null;
   submissionMethod: 'ONLINE' | 'PAPER';
   paperReceivedAt: string | null;
+  requiresCriteriaResubmission: boolean;
 }

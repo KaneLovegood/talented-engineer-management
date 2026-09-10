@@ -28,14 +28,35 @@ export class EvaluationCycleEntity {
   @Prop({ index: true, required: true, type: String })
   scoringRuleSetVersionId!: string;
 
-  @Prop({ min: 1, required: true })
-  eligibleUniversityYear!: number;
+  @Prop({ default: [], type: [Object] })
+  scoringRuleSetVersionHistory!: Array<{
+    versionId: string;
+    replacedAt: Date;
+    replacedByUserId: string;
+    reason: string;
+  }>;
 
+  @Prop({ default: null, min: 1, type: Number })
+  eligibleUniversityYear!: number | null;
+
+  /** @deprecated Historical data only. KSTN years are no longer part of the business flow. */
   @Prop({ default: null, min: 1, type: Number })
   sourceKstnYear!: number | null;
 
+  /** @deprecated Historical data only. KSTN years are no longer part of the business flow. */
   @Prop({ default: null, min: 1, type: Number })
   targetKstnYear!: number | null;
+
+  /**
+   * Set to the programId while a PROMOTION/COMPLETION cycle occupies an active
+   * status, so the partial unique index below keeps a single running cycle per
+   * program. Null in every other case.
+   */
+  @Prop({ default: null, type: String })
+  rosterLockKey!: string | null;
+
+  @Prop({ default: 0, min: 0, type: Number })
+  reviewRevision!: number;
 
   @Prop({ default: null, min: 1, type: Number })
   quota!: number | null;
@@ -108,3 +129,12 @@ EvaluationCycleSchema.index(
   { name: 'program_cycles_round_unique', unique: true },
 );
 EvaluationCycleSchema.index({ programId: 1, status: 1 });
+EvaluationCycleSchema.index({ programId: 1, type: 1, status: 1 });
+EvaluationCycleSchema.index(
+  { rosterLockKey: 1 },
+  {
+    name: 'program_cycles_active_roster_lock_unique',
+    partialFilterExpression: { rosterLockKey: { $type: 'string' } },
+    unique: true,
+  },
+);

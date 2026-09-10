@@ -7,11 +7,9 @@ import {
   BookOpen,
   Building2,
   Check,
-  CheckCircle2,
   Edit3,
   GraduationCap,
   LoaderCircle,
-  Plus,
   RefreshCw,
   Search,
   Trash2,
@@ -31,7 +29,6 @@ import { Input } from '@/components/ui/input';
 import { InputAddon, InputGroup, InputGroupInput } from '@/components/ui/input-group';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Select } from '@/components/ui/select';
-import { SelectionCard } from '@/components/ui/selection-card';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
@@ -40,10 +37,7 @@ import {
   programCreationOptionsQueryOptions,
   programQueryKeys,
 } from '@/features/programs/hooks/programs.queries';
-import type {
-  MajorOption,
-  ScoringRuleSetVersionOption,
-} from '@/features/programs/types/programs.types';
+import type { MajorOption } from '@/features/programs/types/programs.types';
 import { assignCoordinatorDelegation } from '@/features/users/api/users.api';
 import { coordinatorsQueryOptions } from '@/features/users/hooks/users.queries';
 import type { CoordinatorDelegation } from '@/features/users/types/users.types';
@@ -52,34 +46,9 @@ import { notification } from '@/lib/notification';
 
 const STEPS = [
   { id: 1 as const, title: 'Thông tin cơ bản' },
-  { id: 2 as const, title: 'Lựa chọn tiêu chí' },
-  { id: 3 as const, title: 'Quy mô & Phân công' },
-  { id: 4 as const, title: 'Xác nhận thông tin' },
+  { id: 2 as const, title: 'Quy mô & Phân công' },
+  { id: 3 as const, title: 'Xác nhận thông tin' },
 ] as const;
-
-function getEffectiveTemplateKind(
-  version: ScoringRuleSetVersionOption,
-): 'ADMISSION' | 'PROMOTION' | 'COMPLETION' {
-  if (version.templateKind) {
-    return version.templateKind;
-  }
-  const nameLower = version.name.toLowerCase();
-  if (
-    nameLower.includes('học tiếp') ||
-    nameLower.includes('chuyển tiếp') ||
-    nameLower.includes('promotion')
-  ) {
-    return 'PROMOTION';
-  }
-  if (
-    nameLower.includes('hoàn thành') ||
-    nameLower.includes('tốt nghiệp') ||
-    nameLower.includes('completion')
-  ) {
-    return 'COMPLETION';
-  }
-  return 'ADMISSION';
-}
 
 function deriveClassCodePrefix(majorName?: string): string {
   if (!majorName) {
@@ -109,17 +78,6 @@ function generateDefaultClassCode(
   return `${classCodePrefix}${cohortNumber}${letter}KSTN`;
 }
 
-function getVersionKindLabel(version: ScoringRuleSetVersionOption) {
-  const kind = getEffectiveTemplateKind(version);
-  if (kind === 'ADMISSION') {
-    return 'Xét tuyển';
-  }
-  if (kind === 'PROMOTION') {
-    return 'Xét học tiếp';
-  }
-  return 'Hoàn thành';
-}
-
 function getStepCircleClass(currentStep: number, stepId: number) {
   if (currentStep > stepId) {
     return 'bg-[#002b6b] text-white shadow-xs';
@@ -128,43 +86,6 @@ function getStepCircleClass(currentStep: number, stepId: number) {
     return 'bg-[#002b6b] text-white shadow-md ring-4 ring-[#d9e2ff]';
   }
   return 'border-2 border-[#c4c6d2] bg-white text-[#747782]';
-}
-
-function CriteriaVersionList({
-  versions,
-  emptyText,
-}: {
-  versions: ScoringRuleSetVersionOption[];
-  emptyText?: string;
-}) {
-  if (!versions.length) {
-    return (
-      <div className="mt-3 rounded-lg border border-dashed border-[#c4c6d2] bg-[#f7f9fc] p-3.5 text-center text-xs text-[#747782]">
-        {emptyText || 'Chưa chọn bộ tiêu chí nào.'}
-      </div>
-    );
-  }
-  return (
-    <ul className="mt-3 space-y-2">
-      {versions.map((v) => (
-        <li
-          key={v.id}
-          className="flex items-center justify-between rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] p-2.5 text-xs transition-colors hover:bg-[#edf3ff]"
-        >
-          <div className="min-w-0 flex-1 pr-2">
-            <p className="truncate font-semibold text-[#002b6b]">{v.name}</p>
-            <p className="mt-0.5 text-[11px] text-[#434651]">
-              Phiên bản {v.versionNumber} · {v.criterionCount} tiêu chí
-              {v.managingDepartment ? ` · ${v.managingDepartment}` : ''}
-            </p>
-          </div>
-          <span className="shrink-0 rounded-full bg-[#d9e2ff] px-2 py-0.5 text-[10px] font-semibold text-[#002b6b]">
-            {getVersionKindLabel(v)}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 function StepActions({
@@ -455,7 +376,7 @@ export function ProgramCreateView() {
   });
   const coordinatorsQuery = useQuery(coordinatorsQueryOptions());
 
-  const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
+  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [facultyCode, setFacultyCode] = useState('');
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
@@ -463,7 +384,6 @@ export function ProgramCreateView() {
   const [description, setDescription] = useState('');
   const [majorCode, setMajorCode] = useState('');
   const [entryCohortNumber, setEntryCohortNumber] = useState('18');
-  const [versionIds, setVersionIds] = useState<string[]>([]);
   const [targetStudentsPerClass, setTargetStudentsPerClass] = useState('20');
   const [targetClasses, setTargetClasses] = useState('2');
   const [customClassCodes, setCustomClassCodes] = useState<string[]>([]);
@@ -656,65 +576,9 @@ export function ProgramCreateView() {
     }
   }, [effectiveFacultyCode, majorCode, entryCohortNumber, isCodeCustomized]);
 
-  const scoringRuleSetVersions = options?.scoringRuleSetVersions;
-  const applicableVersions = useMemo(() => {
-    if (!scoringRuleSetVersions) {
-      return [];
-    }
-    if (!effectiveFacultyCode) {
-      return scoringRuleSetVersions;
-    }
-
-    const facultyNameLower = selectedFaculty?.name.toLowerCase();
-    const facultyCodeLower = effectiveFacultyCode.toLowerCase();
-
-    return scoringRuleSetVersions.filter((version) => {
-      if (version.isSystemTemplate || version.publicationScope === 'SCHOOL_WIDE') {
-        return true;
-      }
-
-      if (version.managingDepartment) {
-        const deptLower = version.managingDepartment.toLowerCase();
-        if (
-          deptLower === facultyCodeLower ||
-          (facultyNameLower &&
-            (deptLower.includes(facultyNameLower) || facultyNameLower.includes(deptLower)))
-        ) {
-          return version.publicationScope === 'SECTOR' && version.majorCode
-            ? !majorCode || version.majorCode === majorCode
-            : true;
-        }
-        return false;
-      }
-
-      return !version.majorCode || !majorCode || version.majorCode === majorCode;
-    });
-  }, [scoringRuleSetVersions, effectiveFacultyCode, selectedFaculty?.name, majorCode]);
-
-  const admissionVersions = useMemo(
-    () => applicableVersions.filter((v) => getEffectiveTemplateKind(v) === 'ADMISSION'),
-    [applicableVersions],
-  );
-  const promotionVersions = useMemo(
-    () => applicableVersions.filter((v) => getEffectiveTemplateKind(v) === 'PROMOTION'),
-    [applicableVersions],
-  );
-  const completionVersions = useMemo(
-    () => applicableVersions.filter((v) => getEffectiveTemplateKind(v) === 'COMPLETION'),
-    [applicableVersions],
-  );
-
-  const selectedVersions = useMemo(
-    () => options?.scoringRuleSetVersions.filter((v) => versionIds.includes(v.id)) ?? [],
-    [options?.scoringRuleSetVersions, versionIds],
-  );
-
   const numClasses = Number(targetClasses) || 0;
   const avgStudentsPerClass = Number(targetStudentsPerClass) || 0;
   const numStudents = numClasses * avgStudentsPerClass;
-
-  const toggleVersion = (id: string) =>
-    setVersionIds((curr) => (curr.includes(id) ? curr.filter((v) => v !== id) : [...curr, id]));
 
   const resetToAutoCode = () => {
     setIsCodeCustomized(false);
@@ -771,16 +635,6 @@ export function ProgramCreateView() {
   }
 
   function validateStep2(): boolean {
-    const hasAdmission = versionIds.some((id) => admissionVersions.some((v) => v.id === id));
-    if (!hasAdmission) {
-      setError('Vui lòng chọn ít nhất một bộ tiêu chí xét tuyển (bắt buộc).');
-      return false;
-    }
-    setError(null);
-    return true;
-  }
-
-  function validateStep3(): boolean {
     const num = Number(targetClasses);
     if (!Number.isInteger(num) || num < 1 || num > 26) {
       setError('Số lớp học phải là số nguyên từ 1 đến 26.');
@@ -816,7 +670,7 @@ export function ProgramCreateView() {
     return true;
   }
 
-  function handleGoToStep(step: 1 | 2 | 3 | 4) {
+  function handleGoToStep(step: 1 | 2 | 3) {
     if (step === currentStep) {
       return;
     }
@@ -827,14 +681,7 @@ export function ProgramCreateView() {
       if (currentStep === 2 && !validateStep2()) {
         return;
       }
-      if (currentStep === 3 && !validateStep3()) {
-        return;
-      }
-      if (currentStep === 1 && step >= 3 && !validateStep2()) {
-        setCurrentStep(2);
-        return;
-      }
-      if (step === 4 && (!validateStep1() || !validateStep2() || !validateStep3())) {
+      if (step === 3 && (!validateStep1() || !validateStep2())) {
         return;
       }
     }
@@ -852,10 +699,6 @@ export function ProgramCreateView() {
       setCurrentStep(2);
       return;
     }
-    if (!validateStep3()) {
-      setCurrentStep(3);
-      return;
-    }
 
     try {
       await mutation.mutateAsync({
@@ -865,9 +708,7 @@ export function ProgramCreateView() {
         entryCohortCode: `K${entryCohortNumber}`,
         majorCode,
         name: name.trim(),
-        scoringRuleSetVersionIds: versionIds,
         studentsPerClass: Number(targetStudentsPerClass),
-        totalKstnYears: 3,
       });
     } catch (cause) {
       setError(getApiErrorMessage(cause));
@@ -909,37 +750,6 @@ export function ProgramCreateView() {
   } else if (availableMajors.length === 0) {
     majorSelectPlaceholder = 'Không có ngành thuộc khoa này';
   }
-
-  const criteriaCategories = [
-    {
-      title: '1. TIÊU CHÍ XÉT TUYỂN',
-      badge: 'Bắt buộc',
-      badgeClass: 'bg-[#ba1a1a]/10 text-[#ba1a1a]',
-      versions: admissionVersions,
-      emptyMessage: `Chưa có bộ tiêu chí xét tuyển nào khả dụng cho ${selectedFaculty?.name || 'khoa này'}.`,
-      emptySubtext: 'Vui lòng tạo và công bố bộ tiêu chí xét tuyển trước khi tạo chương trình.',
-      showCreateButton: true,
-    },
-    {
-      title: '2. TIÊU CHÍ XÉT HỌC TIẾP',
-      badge: 'Có thể bổ sung sau',
-      badgeClass: 'bg-[#747782]/10 text-[#434651]',
-      versions: promotionVersions,
-      emptyMessage: 'Chưa có bộ tiêu chí xét học tiếp (có thể gắn sau khi tạo chương trình).',
-      emptySubtext: null,
-      showCreateButton: false,
-    },
-    {
-      title: '3. TIÊU CHÍ HOÀN THÀNH CHƯƠNG TRÌNH',
-      badge: 'Có thể bổ sung sau',
-      badgeClass: 'bg-[#747782]/10 text-[#434651]',
-      versions: completionVersions,
-      emptyMessage:
-        'Chưa có bộ tiêu chí hoàn thành chương trình (có thể gắn sau khi tạo chương trình).',
-      emptySubtext: null,
-      showCreateButton: false,
-    },
-  ];
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
@@ -1011,7 +821,7 @@ export function ProgramCreateView() {
         </nav>
 
         {/* Form or Review Card */}
-        {currentStep <= 3 ? (
+        {currentStep <= 2 ? (
           <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
             {/* Form Column */}
             <form
@@ -1171,101 +981,10 @@ export function ProgramCreateView() {
                     error={error}
                   />
                 </div>
-              ) : currentStep === 2 ? (
-                <div>
-                  <div className="border-b border-[#e0e3e6] pb-4">
-                    <h2 className="text-lg font-semibold">Bước 2: Lựa chọn bộ tiêu chí</h2>
-                  </div>
-
-                  <div className="mt-6 space-y-6">
-                    {criteriaCategories.map((cat, idx) => (
-                      <div
-                        key={cat.title}
-                        className={idx > 0 ? 'border-t border-[#e0e3e6] pt-5' : ''}
-                      >
-                        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[12px] font-semibold tracking-[0.04em] text-[#191c1e] uppercase">
-                              {cat.title}
-                            </span>
-                            <span
-                              className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${cat.badgeClass}`}
-                            >
-                              {cat.badge}
-                            </span>
-                          </div>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            nativeButton={false}
-                            render={<Link href="/dashboard/scoring" />}
-                            className="h-8 border-[#002b6b]/30 bg-white text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
-                          >
-                            <Plus className="mr-1.5 size-3.5" />
-                            Tạo bộ tiêu chí
-                          </Button>
-                        </div>
-
-                        {cat.versions.length ? (
-                          <div className="grid gap-3">
-                            {cat.versions.map((version) => (
-                              <SelectionCard
-                                key={version.id}
-                                type="checkbox"
-                                checked={versionIds.includes(version.id)}
-                                onCheckedChange={() => toggleVersion(version.id)}
-                                title={version.name}
-                                description={`Phiên bản ${version.versionNumber} · ${version.criterionCount} tiêu chí${
-                                  version.isSystemTemplate
-                                    ? ' · Mẫu hệ thống'
-                                    : version.managingDepartment
-                                      ? ` · ${version.managingDepartment}`
-                                      : ''
-                                }`}
-                              />
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="rounded-xl border border-dashed border-[#c4c6d2] bg-[#f7f9fc] p-5 text-center">
-                            <p className="text-sm font-medium text-[#191c1e]">{cat.emptyMessage}</p>
-                            {cat.emptySubtext && (
-                              <p className="mt-1 text-xs text-[#747782]">{cat.emptySubtext}</p>
-                            )}
-                            {cat.showCreateButton && (
-                              <Button
-                                type="button"
-                                nativeButton={false}
-                                render={<Link href="/dashboard/scoring" />}
-                                className="mt-3 inline-flex h-8 items-center bg-[#002b6b] px-3.5 text-xs font-semibold text-white hover:bg-[#1a428a]"
-                              >
-                                <Plus className="mr-1.5 size-3.5" />
-                                Tạo bộ tiêu chí ngay
-                              </Button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  <StepActions
-                    onBack={() => {
-                      setError(null);
-                      setCurrentStep(1);
-                    }}
-                    onNext={() => {
-                      if (validateStep2()) {
-                        setError(null);
-                        setCurrentStep(3);
-                      }
-                    }}
-                    error={error}
-                  />
-                </div>
               ) : (
                 <div>
                   <div className="border-b border-[#e0e3e6] pb-4">
-                    <h2 className="text-lg font-semibold">Bước 3: Quy mô & Phân công</h2>
+                    <h2 className="text-lg font-semibold">Bước 2: Quy mô & Phân công</h2>
                   </div>
 
                   <div className="mt-6 space-y-6">
@@ -1458,12 +1177,12 @@ export function ProgramCreateView() {
                   <StepActions
                     onBack={() => {
                       setError(null);
-                      setCurrentStep(2);
+                      setCurrentStep(1);
                     }}
                     onNext={() => {
-                      if (validateStep3()) {
+                      if (validateStep2()) {
                         setError(null);
-                        setCurrentStep(4);
+                        setCurrentStep(3);
                       }
                     }}
                     error={error}
@@ -1585,31 +1304,13 @@ export function ProgramCreateView() {
                   </div>
                 </div>
               </div>
-
-              <div className="mt-6 border-t border-[#e0e3e6] pt-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold tracking-wider text-[#434651] uppercase">
-                    Bộ tiêu chí đã chọn ({selectedVersions.length})
-                  </p>
-                  {selectedVersions.length > 0 && (
-                    <span className="flex items-center gap-1 text-xs font-semibold text-[#006e33]">
-                      <CheckCircle2 className="size-3.5" />
-                      Đã chọn
-                    </span>
-                  )}
-                </div>
-                <CriteriaVersionList
-                  versions={selectedVersions}
-                  emptyText="Chưa chọn bộ tiêu chí nào. Bạn sẽ chọn ở Bước 2."
-                />
-              </div>
             </aside>
           </div>
         ) : (
-          /* Step 4 Review Screen */
+          /* Review screen */
           <div className="mt-6 rounded-xl border border-[#c4c6d2] bg-white p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
             <div className="border-b border-[#e0e3e6] pb-4">
-              <h2 className="text-lg font-semibold text-[#191c1e]">Bước 4: Xác nhận thông tin</h2>
+              <h2 className="text-lg font-semibold text-[#191c1e]">Bước 3: Xác nhận thông tin</h2>
             </div>
 
             <div className="mt-6 space-y-5">
@@ -1670,56 +1371,21 @@ export function ProgramCreateView() {
                 )}
               </div>
 
-              {/* Section 2 & 3 Side by Side */}
-              <div className="grid items-start gap-5 lg:grid-cols-2">
-                {/* Section 2: Criteria */}
-                <div className="flex min-h-full flex-col justify-between space-y-4 rounded-lg border border-[#e0e3e6] bg-[#fbfcfe] p-4 text-xs">
-                  <div>
-                    <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-2.5">
-                      <div className="flex items-center gap-2">
-                        <BookOpen className="size-4 text-[#002b6b]" />
-                        <h3 className="font-bold tracking-wider text-[#002b6b] uppercase">
-                          2. Bộ tiêu chí áp dụng ({selectedVersions.length})
-                        </h3>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => setCurrentStep(2)}
-                        className="h-6 cursor-pointer gap-1 px-2 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
-                      >
-                        <Edit3 className="size-3" />
-                        Chỉnh sửa
-                      </Button>
-                    </div>
-                    <CriteriaVersionList versions={selectedVersions} />
-                  </div>
-
-                  <div className="rounded-md border border-[#d2e1ff] bg-[#edf3ff] p-3 text-xs text-[#002b6b]">
-                    <div className="flex items-start gap-2">
-                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#006e33]" />
-                      <p className="leading-relaxed">
-                        Chương trình sau khi tạo sẽ tự động gắn kết các tiêu chuẩn đánh giá từ các
-                        bộ tiêu chí đã chọn.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Section 3: Quota & Coordinators */}
+              {/* Section 2: Quota & Coordinators */}
+              <div className="grid items-start gap-5">
                 <div className="flex min-h-full flex-col justify-between rounded-lg border border-[#e0e3e6] bg-[#fbfcfe] p-4 text-xs">
                   <div>
                     <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-2.5">
                       <div className="flex items-center gap-2">
                         <Users className="size-4 text-[#002b6b]" />
                         <h3 className="font-bold tracking-wider text-[#002b6b] uppercase">
-                          3. Quy mô dự kiến & Cán bộ phụ trách
+                          2. Quy mô dự kiến & Cán bộ phụ trách
                         </h3>
                       </div>
                       <Button
                         type="button"
                         variant="ghost"
-                        onClick={() => setCurrentStep(3)}
+                        onClick={() => setCurrentStep(2)}
                         className="h-6 cursor-pointer gap-1 px-2 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
                       >
                         <Edit3 className="size-3" />
@@ -1799,11 +1465,11 @@ export function ProgramCreateView() {
               </div>
             </div>
 
-            {/* Step 4 Footer */}
+            {/* Review footer */}
             <StepActions
               onBack={() => {
                 setError(null);
-                setCurrentStep(3);
+                setCurrentStep(2);
               }}
               onNext={handleFinalSubmit}
               nextLabel="Tạo chương trình"

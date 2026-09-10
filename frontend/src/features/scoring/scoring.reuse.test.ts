@@ -227,6 +227,7 @@ describe('Scoring Criteria Reuse - UX & Data Flow Behaviors', () => {
           ruleSetId: selectedSourceId,
           versionNumber: 2,
           status: 'PUBLISHED',
+          isActive: true,
           createdAt: '2026-08-01T00:00:00Z',
           updatedAt: '2026-08-01T00:00:00Z',
           publishedAt: '2026-08-01T00:00:00Z',

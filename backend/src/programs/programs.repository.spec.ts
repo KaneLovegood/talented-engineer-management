@@ -52,8 +52,6 @@ describe('ProgramsRepository deletion', () => {
       authUserModel as never,
       programModel as never,
       programVersionModel as never,
-      {} as never,
-      {} as never,
       cycleModel as never,
       applicationModel as never,
       classModel as never,
@@ -123,8 +121,6 @@ describe('ProgramsRepository deletion', () => {
       { updateMany: jest.fn().mockResolvedValue(undefined) },
       programModel,
       { deleteMany: jest.fn().mockResolvedValue(undefined) },
-      {},
-      {},
       cycleModel,
       {
         deleteMany: jest.fn().mockResolvedValue(undefined),
@@ -164,8 +160,6 @@ describe('ProgramsRepository deletion', () => {
       { updateMany: jest.fn().mockResolvedValue(undefined) },
       programModel,
       { deleteMany: jest.fn().mockResolvedValue(undefined) },
-      {},
-      {},
       {
         deleteMany: jest.fn().mockResolvedValue(undefined),
         find: jest.fn().mockReturnValue(query([])),
@@ -216,8 +210,6 @@ describe('ProgramsRepository createProgram', () => {
       programVersionModel,
       {},
       {},
-      {},
-      {},
       classModel,
     );
 
@@ -234,9 +226,7 @@ describe('ProgramsRepository createProgram', () => {
       ],
       majorCode: 'KTPM',
       name: 'KSTN Kỹ thuật phần mềm K18',
-      scoringRuleSetVersionIds: ['rule-version-1'],
       studentsPerClass: 20,
-      totalKstnYears: 3,
     });
 
     expect(classModel.create).toHaveBeenCalledWith(

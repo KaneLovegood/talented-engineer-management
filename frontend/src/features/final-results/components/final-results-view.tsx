@@ -188,7 +188,7 @@ function FinalResultsContent() {
 }
 export function FinalResultsView() {
   const { canRead } = useRbac();
-  const hasPermission = canRead('APPLICATION');
+  const hasPermission = canRead('PROGRAM_CYCLE') || canRead('APPLICATION');
 
   if (!hasPermission) {
     return <AccessDeniedView />;

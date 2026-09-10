@@ -88,26 +88,46 @@ export class ProgramClassesRepository {
   findProfile(studentId: string) {
     return this.profileModel
       .findOne({ userId: studentId })
-      .select('+avatarStorageKey dateOfBirth phone publishedFields userId')
+      .select(
+        '+avatarStorageKey className cohort dateOfBirth phone placeOfBirth publishedFields specialization userId',
+      )
       .lean()
       .exec();
   }
 
+  findActiveEnrollment(studentId: string) {
+    return this.enrollmentModel.findOne({ status: 'ACTIVE', studentId }).lean().exec();
+  }
+
   updateStudent(
     studentId: string,
-    input: { dateOfBirth?: Date; name?: string; phone?: string; publishedFields?: string[] },
+    input: {
+      className?: string;
+      dateOfBirth?: Date;
+      name?: string;
+      phone?: string;
+      placeOfBirth?: string;
+      publishedFields?: string[];
+      specialization?: string;
+    },
   ) {
     const { name, ...profile } = input;
     const tasks: Array<Promise<unknown>> = [];
     if (name !== undefined) {
       tasks.push(this.userModel.updateOne({ _id: studentId }, { $set: { name } }).exec());
     }
-    if (Object.keys(profile).length) {
+    const cleanProfile: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(profile)) {
+      if (value !== undefined) {
+        cleanProfile[key] = value;
+      }
+    }
+    if (Object.keys(cleanProfile).length) {
       tasks.push(
         this.profileModel
           .findOneAndUpdate(
             { userId: studentId },
-            { $set: profile, $setOnInsert: { _id: uuidv7(), userId: studentId } },
+            { $set: cleanProfile, $setOnInsert: { _id: uuidv7(), userId: studentId } },
             { returnDocument: 'after', upsert: true },
           )
           .exec(),
@@ -174,7 +194,7 @@ export class ProgramClassesRepository {
     const visibleEnrollments = enrollments.filter((item) => usersById.has(item.studentId));
     const profiles = await this.profileModel
       .find({ userId: { $in: visibleEnrollments.map((item) => item.studentId) } })
-      .select('+avatarStorageKey dateOfBirth phone publishedFields userId')
+      .select('+avatarStorageKey dateOfBirth phone placeOfBirth publishedFields userId')
       .lean()
       .exec();
     return {

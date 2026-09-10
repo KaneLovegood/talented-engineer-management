@@ -52,6 +52,9 @@ export class EvaluationCriterionEntity {
   @Prop({ default: false, index: true, required: true, type: Boolean })
   isMandatory!: boolean;
 
+  @Prop({ default: false, type: Boolean })
+  allowMultipleEvidence?: boolean;
+
   @Prop({ default: null, type: SchemaTypes.Mixed })
   gpaConfig!: {
     scale: 4 | 10;

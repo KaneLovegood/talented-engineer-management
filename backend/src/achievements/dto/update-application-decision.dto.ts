@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 
@@ -23,12 +24,21 @@ export class ScoreBreakdownRowDto {
   @IsOptional() @IsString() criterionName?: string;
   @IsBoolean() isAutoScored!: boolean;
   @IsOptional() @IsNumber() score?: number;
+  @IsOptional() @IsNumber() maxScore?: number;
+  @IsOptional() @IsArray() details?: unknown[];
 }
 
 export class UpdateApplicationDecisionDto {
   @IsIn(APPLICATION_REVIEW_DECISIONS)
   status!: ApplicationReviewDecision;
 
+  /** Required for REJECTED/NEEDS_SUPPLEMENT on promotion and completion cycles. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  reason?: string;
+
+  /** Optional echo of the expected result; the server derives the real one. */
   @IsOptional()
   @IsString()
   result?: string;

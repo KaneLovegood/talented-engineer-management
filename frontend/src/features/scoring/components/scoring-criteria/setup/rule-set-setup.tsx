@@ -22,6 +22,7 @@ import {
   reusableSourceVersionsQueryOptions,
 } from '@/features/scoring/hooks/scoring.queries';
 import type {
+  CreateRuleSetInput,
   PublicationScope,
   ReusableSourceKind,
   ScoringRuleSet,
@@ -45,10 +46,14 @@ const ROLE_TITLE_LABELS: Record<string, string> = {
 
 export function RuleSetSetup({
   initialSystemTemplateId,
+  initialTemplateKind,
+  initialApplicableCohort,
   onCreated,
   onCancel,
 }: {
   initialSystemTemplateId?: string;
+  initialTemplateKind?: CreateRuleSetInput['templateKind'];
+  initialApplicableCohort?: string;
   onCreated: (ruleSet: ScoringRuleSet) => Promise<void>;
   onCancel?: () => void;
 }) {
@@ -56,7 +61,9 @@ export function RuleSetSetup({
   const defaultAuthorRole = user.roleCodes?.[0]
     ? (ROLE_TITLE_LABELS[user.roleCodes[0]] ?? user.roleCodes[0])
     : '';
-  const [applicableCohort, setApplicableCohort] = useState('');
+  const [applicableCohort, setApplicableCohort] = useState(
+    initialApplicableCohort ? initialApplicableCohort.replace(/^K/i, '') : '',
+  );
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [authorName, setAuthorName] = useState(user?.name ?? '');
@@ -65,6 +72,9 @@ export function RuleSetSetup({
   const [majorCode, setMajorCode] = useState<string>('');
   const [majorName, setMajorName] = useState<string>('Kỹ thuật Phần mềm');
   const [publicationScope, setPublicationScope] = useState<PublicationScope>('DEPARTMENT');
+  const [templateKind, setTemplateKind] = useState<CreateRuleSetInput['templateKind']>(
+    initialTemplateKind ?? 'ADMISSION',
+  );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -165,6 +175,16 @@ export function RuleSetSetup({
   const versions = versionsQuery.data?.items ?? [];
 
   useEffect(() => {
+    if (sources.length > 0) {
+      if (!sourceRuleSetId || !sources.some((s) => s.id === sourceRuleSetId)) {
+        setSourceRuleSetId(sources[0].id);
+      }
+    } else if (!sourcesQuery.isPending) {
+      setSourceRuleSetId('');
+    }
+  }, [sources, sourceRuleSetId, sourcesQuery.isPending]);
+
+  useEffect(() => {
     if (!sourceRuleSetId) {
       setSourceVersionId('');
       return;
@@ -223,6 +243,7 @@ export function RuleSetSetup({
             majorCode: selectedMajor?.code ?? majorCode,
             majorName: selectedMajor?.name ?? majorName,
             publicationScope,
+            templateKind,
             reuseCriterionIds: reuseEnabled ? selectedCriterionIds : [],
           });
           await onCreated(ruleSet);
@@ -346,6 +367,47 @@ export function RuleSetSetup({
             )}
           </Select>
         </FormField>
+
+        <div className="sm:col-span-2">
+          <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
+            LOẠI ĐÁNH GIÁ <span className="text-[#ba1a1a]">*</span>
+          </span>
+          <p className="mb-3 text-xs text-[#747782]">
+            Đợt xét duyệt chỉ chọn được bộ tiêu chí đúng loại. Bộ tiêu chí chưa phân loại không thể
+            dùng cho đợt mới.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <SelectionCard
+              type="radio"
+              name="templateKind"
+              value="ADMISSION"
+              checked={templateKind === 'ADMISSION'}
+              onCheckedChange={() => setTemplateKind('ADMISSION')}
+              title="Tuyển đầu vào"
+              description="Dùng cho đợt xét tuyển sinh viên vào chương trình."
+            />
+
+            <SelectionCard
+              type="radio"
+              name="templateKind"
+              value="PROMOTION"
+              checked={templateKind === 'PROMOTION'}
+              onCheckedChange={() => setTemplateKind('PROMOTION')}
+              title="Xét lên lớp"
+              description="Dùng cho đợt xét sinh viên đủ điều kiện tiếp tục học."
+            />
+
+            <SelectionCard
+              type="radio"
+              name="templateKind"
+              value="COMPLETION"
+              checked={templateKind === 'COMPLETION'}
+              onCheckedChange={() => setTemplateKind('COMPLETION')}
+              title="Hoàn thành chương trình"
+              description="Dùng cho đợt xét sinh viên hoàn thành chương trình."
+            />
+          </div>
+        </div>
 
         <div className="sm:col-span-2">
           <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
@@ -479,7 +541,11 @@ export function RuleSetSetup({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Tìm kiếm theo tên..."
+                  className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white pr-8 pl-9 text-sm text-[#191c1e] transition-colors outline-none placeholder:text-[#747782] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
                 />
+                {sourcesQuery.isFetching && (
+                  <LoaderCircle className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-[#395ca5]" />
+                )}
               </div>
             </div>
 
@@ -499,13 +565,20 @@ export function RuleSetSetup({
                   disabled={sourcesQuery.isPending}
                   className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] transition-colors outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7] disabled:text-[#747782]"
                 >
-                  <option value="">-- Chọn bộ tiêu chí nguồn --</option>
-                  {sources.map((source) => (
-                    <option key={source.id} value={source.id}>
-                      {source.name} {source.programId ? `· ${source.programId}` : ''}
-                      {source.criterionCount ? ` (${source.criterionCount} tiêu chí)` : ''}
+                  {sources.length === 0 ? (
+                    <option value="">
+                      {sourcesQuery.isPending
+                        ? '-- Đang tải danh sách... --'
+                        : '-- Không tìm thấy bộ tiêu chí nguồn phù hợp --'}
                     </option>
-                  ))}
+                  ) : (
+                    sources.map((source) => (
+                      <option key={source.id} value={source.id}>
+                        {source.name} {source.programId ? `· ${source.programId}` : ''}
+                        {source.criterionCount ? ` (${source.criterionCount} tiêu chí)` : ''}
+                      </option>
+                    ))
+                  )}
                 </select>
 
                 {sourcesPagination && sourcesPagination.totalPages > 1 ? (
@@ -619,10 +692,16 @@ export function RuleSetSetup({
                     <FileText className="size-5" />
                   </div>
                   <p className="mt-2 text-xs font-semibold text-[#191c1e]">
-                    Chưa chọn bộ tiêu chí nguồn
+                    {sourcesQuery.isPending
+                      ? 'Đang tải danh sách bộ tiêu chí nguồn...'
+                      : sources.length === 0
+                        ? 'Không tìm thấy bộ tiêu chí nguồn nào'
+                        : 'Chưa chọn bộ tiêu chí nguồn'}
                   </p>
                   <p className="mt-0.5 text-[11px] text-[#747782]">
-                    Vui lòng chọn một bộ tiêu chí nguồn ở trên để xem danh sách tiêu chí.
+                    {sources.length === 0
+                      ? 'Thử thay đổi từ khóa tìm kiếm hoặc chuyển đổi giữa Mẫu hệ thống và Bộ tiêu chí của bạn.'
+                      : 'Vui lòng chọn một bộ tiêu chí nguồn ở trên để xem danh sách tiêu chí.'}
                   </p>
                 </div>
               ) : criteriaQuery.isPending && !criteriaQuery.data ? (

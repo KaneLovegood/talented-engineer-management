@@ -131,8 +131,23 @@ export async function listVersions(ruleSetId: string): Promise<RuleSetVersion[]>
   return (await apiClient.get<RuleSetVersion[]>(`/scoring/rule-sets/${ruleSetId}/versions`)).data;
 }
 
-export async function cloneVersion(ruleSetId: string): Promise<RuleSetVersion> {
-  return (await apiClient.post<RuleSetVersion>(`/scoring/rule-sets/${ruleSetId}/versions`)).data;
+export async function cloneVersion(
+  ruleSetId: string,
+  sourceVersionId?: string,
+): Promise<RuleSetVersion> {
+  return (
+    await apiClient.post<RuleSetVersion>(`/scoring/rule-sets/${ruleSetId}/versions`, {
+      sourceVersionId,
+    })
+  ).data;
+}
+
+export async function deactivateVersion(versionId: string): Promise<RuleSetVersion> {
+  return (await apiClient.post<RuleSetVersion>(`/scoring/versions/${versionId}/deactivate`)).data;
+}
+
+export async function activateVersion(versionId: string): Promise<RuleSetVersion> {
+  return (await apiClient.post<RuleSetVersion>(`/scoring/versions/${versionId}/activate`)).data;
 }
 
 export async function listCriteria(versionId: string): Promise<EvaluationCriterion[]> {
@@ -153,12 +168,13 @@ export async function saveCriterion(
   input: CriterionInput,
   criterionId?: string,
 ): Promise<EvaluationCriterion> {
+  const { code: _code, ...payload } = input;
   if (criterionId) {
-    return (await apiClient.put<EvaluationCriterion>(`/scoring/criteria/${criterionId}`, input))
+    return (await apiClient.put<EvaluationCriterion>(`/scoring/criteria/${criterionId}`, payload))
       .data;
   }
   return (
-    await apiClient.post<EvaluationCriterion>(`/scoring/versions/${versionId}/criteria`, input)
+    await apiClient.post<EvaluationCriterion>(`/scoring/versions/${versionId}/criteria`, payload)
   ).data;
 }
 

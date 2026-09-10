@@ -12,6 +12,24 @@ export type AdmissionCycleStatus =
 
 export type AdmissionCycleType = 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
 
+export const REVIEW_CYCLE_TYPE_LABELS: Record<AdmissionCycleType, string> = {
+  ADMISSION: 'Tuyển đầu vào',
+  COMPLETION: 'Hoàn thành chương trình',
+  PROMOTION: 'Xét lên lớp',
+};
+
+/** Promotion and completion cycles review a fixed roster instead of applicants. */
+export function isRosterCycleType(type: AdmissionCycleType): boolean {
+  return type === 'PROMOTION' || type === 'COMPLETION';
+}
+
+export interface ScoringRuleSetVersionHistoryItem {
+  versionId: string;
+  replacedAt: string;
+  replacedByUserId: string;
+  reason: string;
+}
+
 export interface AdmissionCycle {
   academicYear: string;
   allowPaperSubmission: boolean;
@@ -29,26 +47,68 @@ export interface AdmissionCycle {
   reviewStartAt: string;
   roundNumber: number;
   scoringRuleSetVersionId: string;
-  sourceKstnYear?: number | null;
+  scoringRuleSetVersionHistory?: ScoringRuleSetVersionHistoryItem[];
   status: AdmissionCycleStatus;
-  targetKstnYear?: number | null;
   type: AdmissionCycleType;
   applicationFormTemplate?: ApplicationFormTemplateConfig | null;
 }
 
+export interface CycleCriteriaVersionOption {
+  criterionCount: number;
+  id: string;
+  majorCode: string | null;
+  managingDepartment: string | null;
+  name: string;
+  publicationScope: 'SECTOR' | 'DEPARTMENT' | 'SCHOOL_WIDE' | null;
+  scoringRuleSetId: string;
+  templateKind: AdmissionCycleType;
+  versionNumber: number;
+}
+
 export interface CycleCreationOption {
+  entryCohortCode: string;
   id: string;
   name: string;
   nextRoundNumber: number;
-  scoringRuleSetVersions: Array<{
-    id: string;
-    versionNumber: number;
-  }>;
+  scoringRuleSetVersions: CycleCriteriaVersionOption[];
+  studentsPerClass?: number | null;
+  targetStudentCount?: number | null;
+}
+
+export interface CycleCreationOptionsParams {
+  academicYear?: string;
+  programId?: string;
+  type?: AdmissionCycleType;
+}
+
+/** One ACTIVE student the mandatory roster of a promotion/completion cycle covers. */
+export interface CycleRosterEntry {
+  classId: string | null;
+  enrollmentId: string;
+  studentCode: string | null;
+  studentEmail: string | null;
+  studentId: string;
+  studentName: string | null;
+}
+
+export interface CyclePublicationSummary {
+  admittedCount: number;
+  completedCount: number;
+  continuingCount: number;
+  notAdmittedCount: number;
+  pendingCount: number;
+  removedCount: number;
+  totalCount: number;
+  type: AdmissionCycleType;
 }
 
 export interface CycleApplicationSummary {
+  decisionReason?: string | null;
+  enrollmentId?: string | null;
   id: string;
   paperReceivedAt: string | null;
+  requiresCriteriaResubmission?: boolean;
+  result?: string;
   status: string;
   studentId: string;
   submissionMethod: 'ONLINE' | 'PAPER';
@@ -58,6 +118,7 @@ export interface CycleApplicationSummary {
 export interface ListAdmissionCyclesParams {
   programId?: string;
   status?: AdmissionCycleStatus;
+  type?: AdmissionCycleType;
 }
 
 export interface CreateAdmissionCycleInput {
@@ -66,7 +127,7 @@ export interface CreateAdmissionCycleInput {
   applicationEndAt: string;
   applicationStartAt: string;
   description?: string;
-  eligibleUniversityYear: number;
+  eligibleUniversityYear?: number;
   minimumRequiredScore?: number;
   name: string;
   programId: string;
@@ -74,8 +135,6 @@ export interface CreateAdmissionCycleInput {
   reviewEndAt: string;
   reviewStartAt: string;
   scoringRuleSetVersionId: string;
-  sourceKstnYear?: number;
-  targetKstnYear?: number;
   type?: AdmissionCycleType;
 }
 
@@ -92,9 +151,9 @@ export interface UpdateAdmissionCycleInput {
   reviewEndAt?: string;
   reviewStartAt?: string;
   scoringRuleSetVersionId?: string;
-  sourceKstnYear?: number;
-  targetKstnYear?: number;
-  type?: AdmissionCycleType;
+  currentScoringRuleSetVersionId?: string;
+  replacementReason?: string;
+  confirmApplicationReset?: boolean;
 }
 
 export interface ApplicationFormFields {

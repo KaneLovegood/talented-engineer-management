@@ -3,16 +3,29 @@ import { queryOptions } from '@tanstack/react-query';
 import {
   getAdmissionCycle,
   getCycleCreationOptions,
+  getCyclePublicationSummary,
+  getCycleRosterPreview,
   listAdmissionCycles,
   listCycleApplications,
 } from '@/features/admission-cycles/api/admission-cycles.api';
-import type { ListAdmissionCyclesParams } from '@/features/admission-cycles/types/admission-cycle.types';
+import type {
+  CycleCreationOptionsParams,
+  ListAdmissionCyclesParams,
+} from '@/features/admission-cycles/types/admission-cycle.types';
 
 export const admissionCycleQueryKeys = {
   all: ['admission-cycles'] as const,
   applications: (cycleId: string) => ['admission-cycles', cycleId, 'applications'] as const,
-  creationOptions: (academicYear?: string) =>
-    ['admission-cycles', 'creation-options', academicYear ?? ''] as const,
+  creationOptions: (params: CycleCreationOptionsParams = {}) =>
+    [
+      'admission-cycles',
+      'creation-options',
+      {
+        academicYear: params.academicYear ?? '',
+        programId: params.programId ?? null,
+        type: params.type ?? null,
+      },
+    ] as const,
   detail: (cycleId: string) => ['admission-cycles', 'detail', cycleId] as const,
   list: (params: ListAdmissionCyclesParams = {}) =>
     [
@@ -21,16 +34,39 @@ export const admissionCycleQueryKeys = {
       {
         programId: params.programId ?? null,
         status: params.status ?? null,
+        type: params.type ?? null,
       },
     ] as const,
+  publicationSummary: (cycleId: string) =>
+    ['admission-cycles', cycleId, 'publication-summary'] as const,
+  rosterPreview: (programId: string) => ['admission-cycles', 'roster-preview', programId] as const,
 };
 
-export const cycleCreationOptionsQueryOptions = (academicYear?: string, enabled = true) =>
+export const cycleCreationOptionsQueryOptions = (
+  params: CycleCreationOptionsParams = {},
+  enabled = true,
+) =>
   queryOptions({
     enabled,
-    queryFn: () => getCycleCreationOptions(academicYear),
-    queryKey: admissionCycleQueryKeys.creationOptions(academicYear),
+    queryFn: () => getCycleCreationOptions(params),
+    queryKey: admissionCycleQueryKeys.creationOptions(params),
     staleTime: 30_000,
+  });
+
+export const cycleRosterPreviewQueryOptions = (programId: string, enabled = true) =>
+  queryOptions({
+    enabled: enabled && Boolean(programId),
+    queryFn: () => getCycleRosterPreview(programId),
+    queryKey: admissionCycleQueryKeys.rosterPreview(programId),
+    staleTime: 30_000,
+  });
+
+export const cyclePublicationSummaryQueryOptions = (cycleId: string, enabled = true) =>
+  queryOptions({
+    enabled: enabled && Boolean(cycleId),
+    queryFn: () => getCyclePublicationSummary(cycleId),
+    queryKey: admissionCycleQueryKeys.publicationSummary(cycleId),
+    staleTime: 10_000,
   });
 
 export const admissionCyclesQueryOptions = (

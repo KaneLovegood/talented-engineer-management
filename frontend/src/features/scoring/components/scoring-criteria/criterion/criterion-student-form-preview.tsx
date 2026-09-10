@@ -10,9 +10,11 @@ import {
   ListFilter,
   Type,
   Upload,
+  X,
 } from 'lucide-react';
-import { useState } from 'react';
+import React, { useState } from 'react';
 
+import { InfoTooltip } from '@/components/ui/form-field';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 
 const fieldClass =
@@ -37,51 +39,79 @@ function getFieldIcon(type: AchievementAttributeField['type']) {
 }
 
 export function CriterionStudentFormPreview({
+  allowMultipleEvidence = false,
   criterionDescription,
   criterionName,
   fields,
   isMandatory,
   maxScore,
+  weight = 1,
 }: {
+  allowMultipleEvidence?: boolean;
   criterionDescription?: string;
   criterionName: string;
   fields: AchievementAttributeField[];
   isMandatory?: boolean;
   maxScore?: number;
+  weight?: number;
 }) {
   const [testValues, setTestValues] = useState<Record<string, string>>({});
-  const [testFileName, setTestFileName] = useState<string | null>(null);
+  const [testFiles, setTestFiles] = useState<File[]>([]);
 
   const handleValueChange = (key: string, value: string) => {
     setTestValues((prev) => ({ ...prev, [key]: value }));
   };
 
   return (
-    <div className="space-y-5 rounded-xl border border-[#c4c6d2] bg-[#fcfdff] p-5 shadow-xs">
+    <div
+      className={`space-y-5 rounded-xl border p-5 shadow-xs transition-colors duration-200 ${
+        isMandatory ? 'border-red-300 bg-[#fffbfc]' : 'border-[#c4c6d2] bg-[#fcfdff]'
+      }`}
+    >
       {/* Header Info */}
       <div className="border-b border-[#e0e3e6] pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span
-              className={`rounded-md px-2.5 py-1 text-xs font-bold ${
-                isMandatory ? 'bg-[#ffdad6] text-[#93000a]' : 'bg-[#e9efff] text-[#002b6b]'
-              }`}
-            >
-              {isMandatory ? 'Tiêu chí bắt buộc' : 'Tiêu chí tự chọn'}
-            </span>
+        {/* Title & Mandatory / Optional Badge */}
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="text-base font-bold text-[#191c1e] sm:text-lg">
+            {criterionName || 'Tên tiêu chí'}
+          </h3>
+          <span
+            className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+              isMandatory ? 'bg-[#ffdad6] text-[#93000a]' : 'bg-[#e9efff] text-[#002b6b]'
+            }`}
+          >
+            {isMandatory ? 'Tiêu chí bắt buộc' : 'Tiêu chí cộng thêm'}
+          </span>
+        </div>
+
+        {/* Scoring Meta Badges (Max Score & Weight) */}
+        {((maxScore !== undefined && !isNaN(maxScore) && maxScore > 0) ||
+          (weight !== undefined && !isNaN(weight) && weight > 0)) && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
             {maxScore !== undefined && !isNaN(maxScore) && maxScore > 0 ? (
-              <span className="rounded-md bg-[#e8edf5] px-2.5 py-1 text-xs font-semibold text-[#395ca5]">
-                Điểm tối đa: {maxScore} điểm
+              <span className="inline-flex items-center rounded-md bg-[#e8edf5] px-2.5 py-1 text-xs font-medium text-[#395ca5]">
+                Điểm tối đa: <strong className="ml-1 font-bold">{maxScore} điểm</strong>
+              </span>
+            ) : null}
+            {weight !== undefined && !isNaN(weight) && weight > 0 ? (
+              <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
+                <span>
+                  Trọng số: <strong className="font-bold text-slate-800">{weight}</strong>
+                </span>
+                <InfoTooltip description="Trọng số đại diện cho mức độ quan trọng của tiêu chí này (Điểm thực nhận = Điểm tiêu chí × Trọng số)." />
               </span>
             ) : null}
           </div>
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#747782]">
-            <Info className="size-3.5" /> Giao diện sinh viên nhìn thấy khi nộp
-          </span>
-        </div>
-        <h3 className="mt-2 text-lg font-bold text-[#191c1e]">{criterionName || 'Tên tiêu chí'}</h3>
+        )}
+
+        {/* Description & Guidelines Card */}
         {criterionDescription ? (
-          <p className="mt-1 text-xs leading-relaxed text-[#434651]">{criterionDescription}</p>
+          <div className="mt-3 rounded-lg border border-[#e0e3e6] bg-[#f8fafc] p-3 text-xs leading-relaxed text-[#434651]">
+            <div className="flex items-start gap-2">
+              <Info className="mt-0.5 size-4 shrink-0 text-[#002b6b]" />
+              <p className="flex-1 whitespace-pre-line">{criterionDescription}</p>
+            </div>
+          </div>
         ) : null}
       </div>
 
@@ -195,31 +225,77 @@ export function CriterionStudentFormPreview({
       {/* Mock Evidence Upload */}
       <div className="rounded-xl border border-[#c4c6d2] bg-white p-4">
         <label className="block">
-          <span className="mb-2 block text-xs font-semibold text-[#191c1e]">
-            MINH CHỨNG KÈM THEO <span className="text-[#ba1a1a]">*</span>
-          </span>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#191c1e]">
+              MINH CHỨNG KÈM THEO <span className="text-[#ba1a1a]">*</span>
+            </span>
+            <span className="text-[11px] font-medium text-[#62656f]">
+              {allowMultipleEvidence ? 'Cho phép nộp nhiều tệp' : 'Tối đa 1 tệp'}
+            </span>
+          </div>
           <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#c4c6d2] p-6 text-center transition hover:bg-[#f7f9fc]">
             <Upload className="size-8 text-[#395ca5]" />
             <p className="mt-2 text-xs font-semibold text-[#002b6b]">
-              Kéo thả hoặc nhấn để chọn tệp minh chứng
+              {allowMultipleEvidence
+                ? 'Kéo thả hoặc nhấn để chọn các tệp minh chứng'
+                : 'Kéo thả hoặc nhấn để chọn tệp minh chứng'}
             </p>
             <p className="mt-1 text-[11px] text-[#747782]">
-              Hỗ trợ tệp PDF, PNG, JPG, JPEG (tối đa 10MB)
+              Hỗ trợ tệp PDF, PNG, JPG, JPEG (tối đa 10MB/tệp)
             </p>
             <input
               type="file"
+              multiple={allowMultipleEvidence}
               onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  setTestFileName(file.name);
+                const files = Array.from(e.target.files ?? []);
+                if (files.length) {
+                  setTestFiles(allowMultipleEvidence ? (prev) => [...prev, ...files] : files);
                 }
               }}
               className="mt-3 cursor-pointer text-xs"
             />
-            {testFileName ? (
-              <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#0b6b3e]">
-                <CheckCircle2 className="size-4" /> Đã chọn thử: {testFileName}
-              </p>
+            {testFiles.length > 0 ? (
+              <div className="mt-3 w-full max-w-md text-left">
+                <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-[#0b6b3e]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="size-4" />
+                    Đã chọn thử ({testFiles.length} tệp):
+                  </span>
+                  {allowMultipleEvidence && testFiles.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setTestFiles([])}
+                      className="text-[11px] text-red-600 hover:underline"
+                    >
+                      Xóa tất cả
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-36 space-y-1.5 overflow-y-auto">
+                  {testFiles.map((file, idx) => (
+                    <div
+                      key={`${file.name}-${idx}`}
+                      className="flex items-center justify-between rounded-lg border border-[#c4c6d2]/60 bg-[#f7f9fc] px-2.5 py-1.5 text-xs text-[#191c1e]"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <FileText className="size-3.5 shrink-0 text-[#395ca5]" />
+                        <span className="truncate font-medium">{file.name}</span>
+                        <span className="shrink-0 text-[10px] text-[#747782]">
+                          ({(file.size / 1024).toFixed(1)} KB)
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setTestFiles((prev) => prev.filter((_, i) => i !== idx))}
+                        className="ml-2 shrink-0 rounded p-1 text-[#747782] hover:bg-[#eceef1] hover:text-red-600"
+                        title="Xóa tệp này"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
             ) : null}
           </div>
         </label>

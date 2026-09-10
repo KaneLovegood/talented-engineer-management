@@ -228,8 +228,11 @@ export function ScoringCriterionScoreExampleDialog({
                     className="flex items-center justify-between rounded border border-[#e2e8f0] bg-white px-3 py-1.5 text-[11px]"
                   >
                     <span>
-                      Trường <strong>{String(dt.fieldKey)}</strong>: nhận diện &quot;
-                      {String(dt.recognizedValue ?? 'Trống')}&quot;
+                      Trường{' '}
+                      <strong>
+                        {fields.find((f) => f.key === dt.fieldKey)?.label ?? String(dt.fieldKey)}
+                      </strong>
+                      : nhận diện &quot;{String(dt.recognizedValue ?? 'Trống')}&quot;
                     </span>
                     <strong className="text-[#002b6b]">
                       {dt.score !== undefined ? `${dt.score} đ` : 'Chưa có điểm'}

@@ -51,12 +51,9 @@ export class ProgramsService {
         : user.facultyCodes;
 
     const facultyCodes = isSystemAdministrator ? undefined : effectiveFacultyCodes;
-    const [faculties, majors, scoringRuleSetVersions, existingPrograms] = await Promise.all([
+    const [faculties, majors, existingPrograms] = await Promise.all([
       this.programsRepository.findActiveFaculties(facultyCodes),
       this.programsRepository.findActiveMajors(facultyCodes),
-      this.programsRepository.findPublishedScoringRuleSetVersionsByOwner(
-        isSystemAdministrator ? undefined : user.id,
-      ),
       this.programsRepository.findPrograms({}),
     ]);
 
@@ -69,7 +66,6 @@ export class ProgramsService {
         facultyCode: major.facultyCode,
         name: major.name,
       })),
-      scoringRuleSetVersions,
     };
   }
 
@@ -79,19 +75,14 @@ export class ProgramsService {
       return [];
     }
 
-    const [majors, faculties, versions] = await Promise.all([
+    const [majors, faculties] = await Promise.all([
       this.programsRepository.findActiveMajors(),
       this.programsRepository.findActiveFaculties(),
-      this.programsRepository.findProgramVersions(programs.map((program) => program._id)),
     ]);
     const majorNames = new Map(majors.map((major) => [major.code, major.name]));
     const facultyNames = new Map(faculties.map((faculty) => [faculty.code, faculty.name]));
-    const versionsById = new Map(versions.map((version) => [version._id.toString(), version]));
 
     return programs.map((program) => {
-      const version = program.currentVersionId
-        ? versionsById.get(program.currentVersionId.toString())
-        : undefined;
       return {
         code: program.code,
         createdAt: program.createdAt.toISOString(),
@@ -104,10 +95,9 @@ export class ProgramsService {
         majorCode: program.majorCode,
         majorName: majorNames.get(program.majorCode) ?? program.majorCode,
         name: program.name,
-        scoringRuleSetCount: version?.scoringRuleSetVersionIds.length ?? 0,
         status: program.status,
         studentsPerClass: program.studentsPerClass,
-        totalKstnYears: version?.totalKstnYears ?? null,
+        talentedEngineerYear: program.talentedEngineerYear,
       };
     });
   }
@@ -137,20 +127,6 @@ export class ProgramsService {
       throw new NotFoundException('Ngành áp dụng không tồn tại hoặc không thuộc phạm vi của bạn.');
     }
 
-    const versionIds = [...new Set(dto.scoringRuleSetVersionIds)];
-    if (versionIds.length !== dto.scoringRuleSetVersionIds.length) {
-      throw new BadRequestException('Không được chọn trùng phiên bản bộ tiêu chí.');
-    }
-    const available = await this.programsRepository.findPublishedScoringRuleSetVersionsByOwner(
-      isSystemAdministrator ? undefined : user.id,
-    );
-    const availableIds = new Set(available.map((version) => version.id));
-    if (versionIds.some((id) => !availableIds.has(id))) {
-      throw new BadRequestException(
-        'Một hoặc nhiều phiên bản bộ tiêu chí không tồn tại, chưa công bố hoặc không thuộc phạm vi của bạn.',
-      );
-    }
-
     let cohortIdentity: ReturnType<typeof parseEntryCohortCode>;
     try {
       cohortIdentity = parseEntryCohortCode(dto.entryCohortCode);
@@ -173,9 +149,7 @@ export class ProgramsService {
         initialClasses,
         majorCode: major.code,
         name: dto.name,
-        scoringRuleSetVersionIds: versionIds,
         studentsPerClass: dto.studentsPerClass,
-        totalKstnYears: dto.totalKstnYears,
       });
       return {
         code: program.code,
@@ -184,10 +158,9 @@ export class ProgramsService {
         id: program._id.toString(),
         name: program.name,
         status: program.status,
+        talentedEngineerYear: program.talentedEngineerYear,
         version: {
           id: version._id.toString(),
-          scoringRuleSetVersionIds: version.scoringRuleSetVersionIds,
-          totalKstnYears: version.totalKstnYears,
           versionCode: version.versionCode,
         },
         warnings: [],
@@ -251,6 +224,26 @@ export class ProgramsService {
     }
     const updated = await this.programsRepository.updateClassCapacity(id, studentsPerClass, user);
     return { id: updated!._id.toString(), studentsPerClass: updated!.studentsPerClass };
+  }
+
+  async incrementTalentedEngineerYear(id: string, user: AuthUser) {
+    const program = await this.programsRepository.findProgramById(id);
+    if (!program) {
+      throw new NotFoundException('Không tìm thấy chương trình.');
+    }
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const isMajorHead =
+      user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
+    const isCoordinator =
+      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id);
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+      throw new NotFoundException('Không tìm thấy chương trình trong phạm vi quản lý.');
+    }
+    const updated = await this.programsRepository.incrementTalentedEngineerYear(id, user);
+    if (!updated) {
+      throw new NotFoundException('Không tìm thấy chương trình.');
+    }
+    return { id: updated._id.toString(), talentedEngineerYear: updated.talentedEngineerYear };
   }
 
   async deleteProgram(id: string, user: AuthUser, adminReason?: string) {

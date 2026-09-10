@@ -426,7 +426,7 @@ export function UsersManagementView() {
                                 !item.majorCodes?.length &&
                                 !item.programIds?.length && (
                                   <span className="text-xs whitespace-nowrap text-slate-400 italic">
-                                    Toàn trường / Mặc định
+                                    Toàn trường
                                   </span>
                                 )}
                             </div>
