@@ -45,7 +45,6 @@ export class CriterionScoringDto {
 }
 
 export class CriterionDto {
-  @IsOptional() @IsString() @Matches(/^[A-Za-z][A-Za-z0-9_]*$/) @MaxLength(80) code?: string;
   @IsString() @MaxLength(200) name!: string;
   @IsString() @MaxLength(1000) description!: string;
   @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) maxScore!: number;

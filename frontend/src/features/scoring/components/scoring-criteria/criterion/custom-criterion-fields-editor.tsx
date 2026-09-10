@@ -245,33 +245,31 @@ export function CustomCriterionFieldsEditor({
 
     let validation: AttributeFieldValidation | undefined = undefined;
     if (fieldType === 'number') {
-      const minNum = valMin.trim() !== '' ? Number(valMin) : undefined;
-      const maxNum = valMax.trim() !== '' ? Number(valMax) : undefined;
-      const stepNum = valStep.trim() !== '' ? Number(valStep) : undefined;
-      if (minNum !== undefined && isNaN(minNum)) {
+      const minNum = valMin.trim() !== '' ? Number(valMin) : 0;
+      const maxNum = valMax.trim() !== '' ? Number(valMax) : 100;
+      const stepNum = valStep.trim() !== '' ? Number(valStep) : 0.01;
+      if (isNaN(minNum)) {
         notification.error('Giá trị tối thiểu phải là số hợp lệ.');
         return;
       }
-      if (maxNum !== undefined && isNaN(maxNum)) {
+      if (isNaN(maxNum)) {
         notification.error('Giá trị tối đa phải là số hợp lệ.');
         return;
       }
-      if (minNum !== undefined && maxNum !== undefined && minNum > maxNum) {
+      if (minNum > maxNum) {
         notification.error('Giá trị tối thiểu không thể lớn hơn giá trị tối đa.');
         return;
       }
-      if (stepNum !== undefined && (isNaN(stepNum) || stepNum <= 0)) {
+      if (isNaN(stepNum) || stepNum <= 0) {
         notification.error('Bước nhảy phải là số dương lớn hơn 0.');
         return;
       }
-      if (minNum !== undefined || maxNum !== undefined || stepNum !== undefined || valInteger) {
-        validation = {
-          min: minNum,
-          max: maxNum,
-          step: stepNum,
-          integer: valInteger || undefined,
-        };
-      }
+      validation = {
+        min: minNum,
+        max: maxNum,
+        step: stepNum,
+        integer: valInteger || undefined,
+      };
     } else if (fieldType === 'text' || fieldType === 'textarea') {
       const minLen = valMinLength.trim() !== '' ? Number(valMinLength) : undefined;
       const maxLen = valMaxLength.trim() !== '' ? Number(valMaxLength) : undefined;
@@ -369,7 +367,6 @@ export function CustomCriterionFieldsEditor({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-bold text-[#191c1e]">{field.label}</span>
-                      <span className="font-mono text-[10px] text-slate-400">({field.key})</span>
                       {field.required ? (
                         <span className="rounded bg-[#ffdad6] px-1.5 py-0.5 text-[10px] font-semibold text-[#93000a]">
                           Bắt buộc
@@ -597,7 +594,7 @@ export function CustomCriterionFieldsEditor({
                       type="number"
                       value={valMax}
                       onChange={(e) => setValMax(e.target.value)}
-                      placeholder="10"
+                      placeholder="100"
                       className={fieldClass}
                     />
                   </div>

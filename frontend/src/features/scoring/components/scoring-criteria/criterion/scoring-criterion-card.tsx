@@ -333,7 +333,7 @@ export function ScoringCriterionCard({
             {criterion.templateCode && (
               <span className="inline-flex items-center gap-1 rounded bg-[#d9e2ff] px-2 py-0.5 text-[10px] font-semibold text-[#002b6b]">
                 <Sparkles className="size-2.5 text-amber-500" />
-                Mẫu: {criterion.templateCode}
+                Tiêu chí mẫu
               </span>
             )}
           </div>

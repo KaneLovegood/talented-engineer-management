@@ -46,10 +46,14 @@ const ROLE_TITLE_LABELS: Record<string, string> = {
 
 export function RuleSetSetup({
   initialSystemTemplateId,
+  initialTemplateKind,
+  initialApplicableCohort,
   onCreated,
   onCancel,
 }: {
   initialSystemTemplateId?: string;
+  initialTemplateKind?: CreateRuleSetInput['templateKind'];
+  initialApplicableCohort?: string;
   onCreated: (ruleSet: ScoringRuleSet) => Promise<void>;
   onCancel?: () => void;
 }) {
@@ -57,7 +61,9 @@ export function RuleSetSetup({
   const defaultAuthorRole = user.roleCodes?.[0]
     ? (ROLE_TITLE_LABELS[user.roleCodes[0]] ?? user.roleCodes[0])
     : '';
-  const [applicableCohort, setApplicableCohort] = useState('');
+  const [applicableCohort, setApplicableCohort] = useState(
+    initialApplicableCohort ? initialApplicableCohort.replace(/^K/i, '') : '',
+  );
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [authorName, setAuthorName] = useState(user?.name ?? '');
@@ -66,7 +72,9 @@ export function RuleSetSetup({
   const [majorCode, setMajorCode] = useState<string>('');
   const [majorName, setMajorName] = useState<string>('Kỹ thuật Phần mềm');
   const [publicationScope, setPublicationScope] = useState<PublicationScope>('DEPARTMENT');
-  const [templateKind, setTemplateKind] = useState<CreateRuleSetInput['templateKind']>('ADMISSION');
+  const [templateKind, setTemplateKind] = useState<CreateRuleSetInput['templateKind']>(
+    initialTemplateKind ?? 'ADMISSION',
+  );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 

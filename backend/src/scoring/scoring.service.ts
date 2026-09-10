@@ -461,6 +461,7 @@ export class ScoringService {
             scoringRuleSetId: 1,
             versionNumber: 1,
             status: 1,
+            isActive: 1,
             createdAt: 1,
             updatedAt: 1,
             publishedAt: 1,
@@ -993,6 +994,11 @@ export class ScoringService {
           { $set: { isActive: false } },
           { session },
         );
+        await this.versionModel.updateMany(
+          { scoringRuleSetId: ruleSetId, isActive: { $ne: false } },
+          { $set: { isActive: false } },
+          { session },
+        );
         await this.createAudit(
           user,
           'DEACTIVATE',
@@ -1028,6 +1034,11 @@ export class ScoringService {
       await session.withTransaction(async () => {
         await this.ruleSetModel.updateOne(
           { _id: ruleSetId, isActive: false },
+          { $set: { isActive: true } },
+          { session },
+        );
+        await this.versionModel.updateMany(
+          { scoringRuleSetId: ruleSetId, status: 'PUBLISHED' },
           { $set: { isActive: true } },
           { session },
         );
@@ -1601,6 +1612,11 @@ export class ScoringService {
             'Trạng thái phiên bản đã thay đổi. Vui lòng tải lại dữ liệu.',
           );
         }
+        await this.ruleSetModel.updateOne(
+          { _id: version.scoringRuleSetId, isActive: false },
+          { $set: { isActive: true } },
+          { session },
+        );
         await this.createAudit(
           user,
           'ACTIVATE',
@@ -1630,6 +1646,7 @@ export class ScoringService {
   }
 
   async archiveVersion(user: AuthUser, versionId: string): Promise<RuleSetVersionResponse> {
+    this.assertVersionArchiveManager(user);
     await this.requireVersionLifecycleScope(user, versionId);
 
     const session = await this.connection.startSession();
@@ -1830,7 +1847,7 @@ export class ScoringService {
             {
               _id: criterionId,
               scoringRuleSetVersionId: versionId,
-              code: dto.code?.trim().toUpperCase() || criterionId,
+              code: criterionId,
               name: dto.name.trim(),
               description: dto.description.trim(),
               maxScore: Types.Decimal128.fromString(String(dto.maxScore)),
@@ -1982,7 +1999,7 @@ export class ScoringService {
           { _id: criterionId },
           {
             $set: {
-              code: dto.code?.trim().toUpperCase() || criterion.code,
+              code: criterion.code,
               name: dto.name.trim(),
               description: dto.description.trim(),
               maxScore: Types.Decimal128.fromString(String(dto.maxScore)),
@@ -2207,13 +2224,22 @@ export class ScoringService {
   }
 
   private assertVersionLifecycleManager(user: AuthUser): void {
+    const canManage = user.roleCodes.some((roleCode) =>
+      ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR'].includes(roleCode),
+    );
+    if (!canManage) {
+      throw new ForbiddenException('Bạn không có quyền quản lý vòng đời phiên bản tiêu chí.');
+    }
+  }
+
+  private assertVersionArchiveManager(user: AuthUser): void {
     const canManage =
       !user.roleCodes.includes('SYSTEM_ADMINISTRATOR') &&
       user.roleCodes.some((roleCode) =>
         ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR'].includes(roleCode),
       );
     if (!canManage) {
-      throw new ForbiddenException('Bạn không có quyền quản lý vòng đời phiên bản tiêu chí.');
+      throw new ForbiddenException('Bạn không có quyền lưu trữ hoặc xóa phiên bản tiêu chí.');
     }
   }
 
@@ -2796,7 +2822,6 @@ export class ScoringService {
     return {
       code:
         definition?.code ??
-        dto.code?.trim().toUpperCase() ??
         `CUSTOM_${uuidv7().replace(/-/g, '')}`,
       categoryCode: definition?.categoryCode ?? null,
       criterionTypeCode: definition?.code ?? null,
@@ -2839,8 +2864,8 @@ export class ScoringService {
       throw new ConflictException('Không thể thay đổi loại của một tiêu chí đã tạo.');
     }
     if (!requestedTypeCode && !storedTypeCode) {
-      if (!dto.code?.trim() || !dto.name?.trim()) {
-        throw new BadRequestException('Tiêu chí dữ liệu cũ cần giữ nguyên mã và tên khi cập nhật.');
+      if (!dto.name?.trim()) {
+        throw new BadRequestException('Tiêu chí dữ liệu cũ cần giữ nguyên tên khi cập nhật.');
       }
       return undefined;
     }

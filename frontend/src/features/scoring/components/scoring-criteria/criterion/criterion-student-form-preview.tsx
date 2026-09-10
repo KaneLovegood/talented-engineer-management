@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   FileText,
   Hash,
+  Info,
   ListFilter,
   Type,
   Upload,
@@ -71,40 +72,51 @@ export function CriterionStudentFormPreview({
     >
       {/* Header Info */}
       <div className="border-b border-[#e0e3e6] pb-4">
+        {/* Title & Mandatory / Optional Badge */}
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-lg font-bold text-[#191c1e]">
-                {criterionName || 'Tên tiêu chí'}
-              </h3>
-              {maxScore !== undefined && !isNaN(maxScore) && maxScore > 0 ? (
-                <span className="rounded-md bg-[#e8edf5] px-2.5 py-0.5 text-xs font-semibold text-[#395ca5]">
-                  Điểm tối đa: {maxScore} điểm
-                </span>
-              ) : null}
-              {weight !== undefined && !isNaN(weight) && weight > 0 ? (
-                <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                  <span>Trọng số: {weight}</span>
-                  <InfoTooltip
-                    description={`Trọng số đại diện cho mức độ quan trọng của tiêu chí này (Điểm thực nhận = Điểm tiêu chí × Trọng số).`}
-                  />
-                </span>
-              ) : null}
-            </div>
-
-            {criterionDescription ? (
-              <p className="mt-1 text-xs leading-relaxed text-[#434651]">{criterionDescription}</p>
-            ) : null}
-          </div>
-
+          <h3 className="text-base font-bold text-[#191c1e] sm:text-lg">
+            {criterionName || 'Tên tiêu chí'}
+          </h3>
           <span
-            className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-bold ${
+            className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
               isMandatory ? 'bg-[#ffdad6] text-[#93000a]' : 'bg-[#e9efff] text-[#002b6b]'
             }`}
           >
             {isMandatory ? 'Tiêu chí bắt buộc' : 'Tiêu chí cộng thêm'}
           </span>
         </div>
+
+        {/* Scoring Meta Badges (Max Score & Weight) */}
+        {((maxScore !== undefined && !isNaN(maxScore) && maxScore > 0) ||
+          (weight !== undefined && !isNaN(weight) && weight > 0)) && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            {maxScore !== undefined && !isNaN(maxScore) && maxScore > 0 ? (
+              <span className="inline-flex items-center rounded-md bg-[#e8edf5] px-2.5 py-1 text-xs font-medium text-[#395ca5]">
+                Điểm tối đa: <strong className="ml-1 font-bold">{maxScore} điểm</strong>
+              </span>
+            ) : null}
+            {weight !== undefined && !isNaN(weight) && weight > 0 ? (
+              <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
+                <span>
+                  Trọng số: <strong className="font-bold text-slate-800">{weight}</strong>
+                </span>
+                <InfoTooltip
+                  description="Trọng số đại diện cho mức độ quan trọng của tiêu chí này (Điểm thực nhận = Điểm tiêu chí × Trọng số)."
+                />
+              </span>
+            ) : null}
+          </div>
+        )}
+
+        {/* Description & Guidelines Card */}
+        {criterionDescription ? (
+          <div className="mt-3 rounded-lg border border-[#e0e3e6] bg-[#f8fafc] p-3 text-xs leading-relaxed text-[#434651]">
+            <div className="flex items-start gap-2">
+              <Info className="mt-0.5 size-4 shrink-0 text-[#002b6b]" />
+              <p className="flex-1 whitespace-pre-line">{criterionDescription}</p>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {/* Dynamic Fields */}

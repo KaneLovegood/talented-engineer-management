@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import {
   AlertCircle,
-  AlertTriangle,
   ArrowLeft,
   BookOpen,
   CheckCircle2,
@@ -48,6 +47,7 @@ import {
 } from '@/features/scoring/hooks/scoring.queries';
 import {
   type BlockingCycleInfo,
+  type CreateRuleSetInput,
   type CriterionInput,
   type EvaluationCriterion,
   isVersionEditableInPlace,
@@ -76,7 +76,7 @@ import {
 const fieldClass =
   'h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20';
 
-function versionStatusLabel(version: RuleSetVersion, ruleSet: ScoringRuleSet | null): string {
+function versionStatusLabel(version: RuleSetVersion): string {
   if (version.status === 'ARCHIVED') {
     return 'Đã lưu trữ';
   }
@@ -86,7 +86,7 @@ function versionStatusLabel(version: RuleSetVersion, ruleSet: ScoringRuleSet | n
   if (version.isActive === false) {
     return 'Dừng hoạt động';
   }
-  return ruleSet?.isActive === false ? 'Bộ đã dừng' : 'Đang hoạt động';
+  return 'Đang hoạt động';
 }
 
 function EvaluationCriteriaManageView({
@@ -326,10 +326,7 @@ function EvaluationCriteriaManageView({
         scoringQueryKeys.versions(selectedRuleSetId),
         (current = []) => current.map((v) => (v.id === updated.id ? updated : v)),
       );
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: scoringQueryKeys.ruleSetsRoot() }),
-        queryClient.invalidateQueries({ queryKey: scoringQueryKeys.reusableSourcesRoot() }),
-      ]);
+      await queryClient.invalidateQueries({ queryKey: scoringQueryKeys.all });
       notification.success(`Đã dừng hoạt động phiên bản ${selectedVersion.versionNumber}.`);
     } catch (error) {
       setShowDeactivateVersionConfirm(false);
@@ -361,10 +358,7 @@ function EvaluationCriteriaManageView({
         scoringQueryKeys.versions(selectedRuleSetId),
         (current = []) => current.map((v) => (v.id === updated.id ? updated : v)),
       );
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: scoringQueryKeys.ruleSetsRoot() }),
-        queryClient.invalidateQueries({ queryKey: scoringQueryKeys.reusableSourcesRoot() }),
-      ]);
+      await queryClient.invalidateQueries({ queryKey: scoringQueryKeys.all });
       notification.success(`Đã kích hoạt lại phiên bản ${selectedVersion.versionNumber}.`);
     } catch (error) {
       setShowActivateVersionConfirm(false);
@@ -415,14 +409,7 @@ function EvaluationCriteriaManageView({
         scoringQueryKeys.versions(selectedRuleSetId),
         (current = []) => current.map((item) => (item.id === published.id ? published : item)),
       );
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: scoringQueryKeys.systemTemplates(),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: scoringQueryKeys.systemTemplatesManagement(),
-        }),
-      ]);
+      await queryClient.invalidateQueries({ queryKey: scoringQueryKeys.all });
       notification.success(`Đã công bố phiên bản ${published.versionNumber}.`);
     } catch (error) {
       notifyApiError(error, {
@@ -567,6 +554,33 @@ function EvaluationCriteriaManageView({
                       ? 'Cấp Ngành'
                       : 'Cấp Khoa'}
                 </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold ${
+                    selectedVersion?.status === 'ARCHIVED'
+                      ? 'bg-slate-100 text-slate-600'
+                      : selectedVersion?.isActive === false
+                        ? 'bg-[#ffebee] text-[#ba1a1a]'
+                        : selectedVersion?.status === 'PUBLISHED'
+                          ? 'bg-[#e4f4e8] text-[#0b6b3e]'
+                          : 'bg-[#fff3e0] text-[#735a00]'
+                  }`}
+                >
+                  <span
+                    className={`size-1.5 rounded-full ${
+                      selectedVersion?.status === 'ARCHIVED'
+                        ? 'bg-slate-400'
+                        : selectedVersion?.isActive === false
+                          ? 'bg-[#dc2626]'
+                          : selectedVersion?.status === 'PUBLISHED'
+                            ? 'bg-[#16a34a]'
+                            : 'bg-[#f59e0b]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {selectedVersion
+                    ? versionStatusLabel(selectedVersion)
+                    : 'Hoạt động'}
+                </span>
                 {!isSystemTemplate && canUpdateCriteria ? (
                   <button
                     type="button"
@@ -617,7 +631,7 @@ function EvaluationCriteriaManageView({
                   >
                     {versions.map((item) => (
                       <option key={item.id} value={item.id}>
-                        Phiên bản {item.versionNumber} · {versionStatusLabel(item, selectedRuleSet)}
+                        Phiên bản {item.versionNumber} · {versionStatusLabel(item)}
                       </option>
                     ))}
                   </select>
@@ -975,13 +989,34 @@ export function ScoringCriteriaView() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { user, canCreate, canUpdate, canDelete, canApprove, canRead } = useRbac();
+
+  const actionParam = searchParams.get('action') ?? searchParams.get('mode');
+  const templateKindParam = searchParams.get('templateKind') ?? searchParams.get('type');
+  const cohortParam = searchParams.get('cohort') ?? searchParams.get('applicableCohort');
+  const systemTemplateIdParam = searchParams.get('systemTemplateId');
+
   const [route, setRoute] = useState<
     | { mode: 'list' }
-    | { mode: 'create'; systemTemplateId?: string }
+    | {
+        mode: 'create';
+        systemTemplateId?: string;
+        templateKind?: CreateRuleSetInput['templateKind'];
+        applicableCohort?: string;
+      }
     | { mode: 'manage'; ruleSetId?: string; versionId?: string; openReuseLibrary?: boolean }
     | { mode: 'system-template-create' }
     | { mode: 'system-template-manage'; ruleSetId: string; versionId?: string }
-  >({ mode: 'list' });
+  >(() => {
+    if (actionParam === 'create') {
+      return {
+        mode: 'create',
+        systemTemplateId: systemTemplateIdParam ?? undefined,
+        templateKind: (templateKindParam as CreateRuleSetInput['templateKind']) ?? undefined,
+        applicableCohort: cohortParam ?? undefined,
+      };
+    }
+    return { mode: 'list' };
+  });
 
   const activeMainTab = searchParams.get('tab') === 'definitions' ? 'definitions' : 'sets';
 
@@ -1043,6 +1078,8 @@ export function ScoringCriteriaView() {
     return (
       <ScoringCriteriaCreateView
         initialSystemTemplateId={route.systemTemplateId}
+        initialTemplateKind={route.templateKind}
+        initialApplicableCohort={route.applicableCohort}
         onCancel={() => setRoute({ mode: 'list' })}
         onCreated={async (ruleSet) => {
           await queryClient.invalidateQueries({

@@ -158,14 +158,34 @@ export class ProgramCyclesService {
       );
     }
 
+    const classCounts = await this.connection
+      .collection('program_classes')
+      .aggregate([
+        { $match: { programId: { $in: programIds } } },
+        { $group: { _id: '$programId', count: { $sum: 1 } } },
+      ])
+      .toArray();
+    const classCountByProgramId = new Map(
+      classCounts.map((c) => [c._id.toString(), Number(c.count)]),
+    );
+
     return Promise.all(
-      programs.map(async (program) => ({
-        entryCohortCode: program.entryCohortCode,
-        id: program._id,
-        name: program.name,
-        nextRoundNumber: (highestRoundByProgramId.get(program._id) ?? 0) + 1,
-        scoringRuleSetVersions: await this.findSelectableCriteriaVersions(program, type),
-      })),
+      programs.map(async (program) => {
+        const classCount = classCountByProgramId.get(program._id.toString()) ?? 1;
+        const studentsPerClass = program.studentsPerClass ?? null;
+        const targetStudentCount =
+          studentsPerClass !== null ? studentsPerClass * Math.max(1, classCount) : null;
+
+        return {
+          entryCohortCode: program.entryCohortCode,
+          id: program._id,
+          name: program.name,
+          nextRoundNumber: (highestRoundByProgramId.get(program._id) ?? 0) + 1,
+          studentsPerClass,
+          targetStudentCount,
+          scoringRuleSetVersions: await this.findSelectableCriteriaVersions(program, type),
+        };
+      }),
     );
   }
 

@@ -76,6 +76,65 @@ describe('criterion scoring', () => {
     ).toBe(4);
   });
 
+  it('derives uncapped linear maximum when cap is null or undefined (e.g. GPA 50 base + step 0.01 + max 4.0 = 130)', () => {
+    expect(
+      theoreticalMaxScore({
+        inputSchema: [{ key: 'GPA', label: 'GPA', type: 'number', validation: { max: 4 } }],
+        scoring: {
+          groups: [
+            {
+              id: 'gpa',
+              method: 'LINEAR',
+              fieldKey: 'GPA',
+              linear: {
+                threshold: 3.2,
+                baseScore: 50,
+                unitSize: 0.01,
+                pointsPerUnit: 1,
+                cap: null as unknown as undefined,
+              },
+            },
+          ],
+        },
+      }),
+    ).toBe(130);
+  });
+
+  it('correctly sums multi-field rules: GPA (130) + Credits (15) = 145', () => {
+    expect(
+      theoreticalMaxScore({
+        inputSchema: [
+          { key: 'GPA', label: 'GPA', type: 'number', validation: { min: 0, max: 4 } },
+          { key: 'CREDITS', label: 'Số tín chỉ', type: 'number' },
+        ],
+        scoring: {
+          groups: [
+            {
+              id: 'gpa',
+              method: 'LINEAR',
+              fieldKey: 'GPA',
+              linear: {
+                threshold: 3.2,
+                baseScore: 50,
+                unitSize: 0.01,
+                pointsPerUnit: 1,
+                cap: null as unknown as undefined,
+              },
+            },
+            {
+              id: 'credits',
+              method: 'TIERS',
+              fieldKey: 'CREDITS',
+              tiers: [
+                { min: 38, max: 45, maxInclusive: false, score: 15 },
+              ],
+            },
+          ],
+        },
+      }),
+    ).toBe(145);
+  });
+
   it('derives linear maximum and evaluation with bonus score', () => {
     const linearCriterion = {
       _id: 'criterion-linear',

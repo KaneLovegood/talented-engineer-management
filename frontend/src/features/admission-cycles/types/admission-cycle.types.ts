@@ -71,6 +71,8 @@ export interface CycleCreationOption {
   name: string;
   nextRoundNumber: number;
   scoringRuleSetVersions: CycleCriteriaVersionOption[];
+  studentsPerClass?: number | null;
+  targetStudentCount?: number | null;
 }
 
 export interface CycleCreationOptionsParams {

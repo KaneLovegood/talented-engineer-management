@@ -38,12 +38,13 @@ import {
 import { CardGridSkeleton, SearchLoadingSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
-  activateRuleSet,
+  activateVersion,
   archiveRuleSet,
   archiveVersion,
   cloneVersion,
-  deactivateRuleSet,
+  deactivateVersion,
   deleteRuleSet,
+  deleteVersion,
   publishVersion,
   scoringErrorMessage,
 } from '@/features/scoring/api/scoring.api';
@@ -54,6 +55,7 @@ import {
   systemTemplatesQueryOptions,
 } from '@/features/scoring/hooks/scoring.queries';
 import {
+  type CreateRuleSetInput,
   type DeleteRuleSetBlockedResponse,
   isVersionEditableInPlace,
   type RuleSetLifecycle,
@@ -89,7 +91,7 @@ function metricLabel(metricCode: string): string {
 type RuleSetCardStatus = 'DRAFT' | 'PUBLISHED' | 'INACTIVE';
 
 function getRuleSetCardStatus(ruleSet: ScoringRuleSet): RuleSetCardStatus {
-  if (!ruleSet.isActive) {
+  if (ruleSet.latestVersion?.isActive === false) {
     return 'INACTIVE';
   }
   return ruleSet.latestVersion?.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT';
@@ -138,10 +140,14 @@ export function Page({ children }: { children: React.ReactNode }) {
 
 export function ScoringCriteriaCreateView({
   initialSystemTemplateId,
+  initialTemplateKind,
+  initialApplicableCohort,
   onCancel,
   onCreated,
 }: {
   initialSystemTemplateId?: string;
+  initialTemplateKind?: CreateRuleSetInput['templateKind'];
+  initialApplicableCohort?: string;
   onCancel: () => void;
   onCreated: (ruleSet: ScoringRuleSet) => Promise<void>;
 }) {
@@ -191,6 +197,8 @@ export function ScoringCriteriaCreateView({
       </div>
       <RuleSetSetup
         initialSystemTemplateId={initialSystemTemplateId}
+        initialTemplateKind={initialTemplateKind}
+        initialApplicableCohort={initialApplicableCohort}
         onCancel={onCancel}
         onCreated={onCreated}
       />
@@ -253,6 +261,10 @@ export function ScoringCriteriaManagerList({
   } | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{
     ruleSet: ScoringRuleSet;
+  } | null>(null);
+  const [deleteVersionConfirm, setDeleteVersionConfirm] = useState<{
+    ruleSet: ScoringRuleSet;
+    version: NonNullable<ScoringRuleSet['latestVersion']>;
   } | null>(null);
   const [deleteBlocked, setDeleteBlocked] = useState<{
     ruleSet: ScoringRuleSet;
@@ -386,41 +398,8 @@ export function ScoringCriteriaManagerList({
     );
   }
 
-  const deactivateMutation = useMutation({
-    mutationFn: deactivateRuleSet,
-    onSuccess: (ruleSet) => {
-      updateCachedRuleSets((items) =>
-        items.map((item) => (item.id === ruleSet.id ? ruleSet : item)),
-      );
-      queryClient.setQueryData<SystemScoringTemplate[]>(
-        scoringQueryKeys.systemTemplatesManagement(),
-        (current) =>
-          current?.map((item) =>
-            item.id === ruleSet.id
-              ? { ...item, ...ruleSet, templateKind: ruleSet.templateKind ?? item.templateKind }
-              : item,
-          ),
-      );
-    },
-  });
-
-  const activateMutation = useMutation({
-    mutationFn: activateRuleSet,
-    onSuccess: (ruleSet) => {
-      updateCachedRuleSets((items) =>
-        items.map((item) => (item.id === ruleSet.id ? ruleSet : item)),
-      );
-      queryClient.setQueryData<SystemScoringTemplate[]>(
-        scoringQueryKeys.systemTemplatesManagement(),
-        (current) =>
-          current?.map((item) =>
-            item.id === ruleSet.id
-              ? { ...item, ...ruleSet, templateKind: ruleSet.templateKind ?? item.templateKind }
-              : item,
-          ),
-      );
-    },
-  });
+  const deactivateVersionMutation = useMutation({ mutationFn: deactivateVersion });
+  const activateVersionMutation = useMutation({ mutationFn: activateVersion });
 
   const archiveRuleSetMutation = useMutation({
     mutationFn: archiveRuleSet,
@@ -482,6 +461,18 @@ export function ScoringCriteriaManagerList({
     },
   });
 
+  const deleteVersionMutation = useMutation({
+    mutationFn: deleteVersion,
+    onSuccess: (_, versionId) => {
+      updateCachedRuleSets((items) =>
+        items.filter((item) => item.latestVersion?.id !== versionId),
+      );
+      void queryClient.invalidateQueries({ queryKey: scoringQueryKeys.all });
+      setDeleteVersionConfirm(null);
+      notification.success('Đã xóa vĩnh viễn phiên bản tiêu chí.');
+    },
+  });
+
   function requestStatusChange(ruleSet: ScoringRuleSet, nextStatus: RuleSetCardStatus) {
     if (getRuleSetCardStatus(ruleSet) === nextStatus) {
       return;
@@ -493,26 +484,31 @@ export function ScoringCriteriaManagerList({
     if (!pendingStatusChange) {
       return;
     }
+    const version = pendingStatusChange.ruleSet.latestVersion;
+    if (!version) {
+      return;
+    }
     try {
       if (pendingStatusChange.nextStatus === 'INACTIVE') {
-        await deactivateMutation.mutateAsync(pendingStatusChange.ruleSet.id);
+        await deactivateVersionMutation.mutateAsync(version.id);
       } else {
-        if (!pendingStatusChange.ruleSet.isActive) {
-          await activateMutation.mutateAsync(pendingStatusChange.ruleSet.id);
+        if (version.isActive === false) {
+          await activateVersionMutation.mutateAsync(version.id);
         }
-        if (pendingStatusChange.ruleSet.latestVersion?.status === 'DRAFT') {
-          await publishMutation.mutateAsync(pendingStatusChange.ruleSet.latestVersion);
+        if (version.status === 'DRAFT') {
+          await publishMutation.mutateAsync(version);
         }
       }
+      void queryClient.invalidateQueries({ queryKey: scoringQueryKeys.all });
       notification.success(
         pendingStatusChange.nextStatus === 'INACTIVE'
-          ? 'Đã dừng hoạt động bộ tiêu chí.'
-          : 'Đã kích hoạt bộ tiêu chí.',
+          ? 'Đã dừng hoạt động phiên bản tiêu chí.'
+          : 'Đã kích hoạt phiên bản tiêu chí.',
       );
       setPendingStatusChange(null);
     } catch (cause) {
       notifyApiError(cause, {
-        fallback: 'Không thể cập nhật trạng thái bộ tiêu chí.',
+        fallback: 'Không thể cập nhật trạng thái phiên bản tiêu chí.',
         id: 'update-rule-set-status-error',
       });
     }
@@ -547,6 +543,20 @@ export function ScoringCriteriaManagerList({
       notifyApiError(cause, {
         fallback: 'Không thể xóa bộ tiêu chí. Vui lòng thử lại.',
         id: 'delete-rule-set-error',
+      });
+    }
+  }
+
+  async function handleConfirmDeleteVersion() {
+    if (!deleteVersionConfirm) {
+      return;
+    }
+    try {
+      await deleteVersionMutation.mutateAsync(deleteVersionConfirm.version.id);
+    } catch (cause) {
+      notifyApiError(cause, {
+        fallback: 'Không thể xóa phiên bản tiêu chí. Vui lòng thử lại.',
+        id: 'delete-scoring-version-from-list-error',
       });
     }
   }
@@ -784,7 +794,7 @@ export function ScoringCriteriaManagerList({
                   const activeStatus =
                     latestVersion?.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT';
                   const isStatusChangePending =
-                    deactivateMutation.isPending || activateMutation.isPending;
+                    deactivateVersionMutation.isPending || activateVersionMutation.isPending;
                   const isArchived = activeTab === 'ARCHIVED';
                   const hasMoreActions =
                     !isArchived && ruleSet.isManageable !== false && canDeactivate;
@@ -991,14 +1001,14 @@ export function ScoringCriteriaManagerList({
                             <Pencil aria-hidden="true" className="size-4" />
                           </Button>
                         ) : null}
-                        {ruleSet.isManageable !== false && canDelete ? (
+                        {latestVersion && ruleSet.isManageable !== false && canDelete ? (
                           <Button
                             type="button"
                             variant="outline"
-                            aria-label={`Xóa vĩnh viễn bộ tiêu chí ${ruleSet.name}`}
-                            title="Xóa vĩnh viễn nếu chưa được gắn cho chương trình hay đợt xét tuyển"
-                            disabled={deleteMutation.isPending}
-                            onClick={() => setDeleteConfirm({ ruleSet })}
+                            aria-label={`Xóa vĩnh viễn phiên bản ${latestVersion.versionNumber}`}
+                            title="Xóa vĩnh viễn phiên bản nếu chưa được gắn cho chương trình hay đợt xét tuyển"
+                            disabled={deleteVersionMutation.isPending}
+                            onClick={() => setDeleteVersionConfirm({ ruleSet, version: latestVersion })}
                             className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-rose-200 bg-rose-50 text-rose-700 transition hover:border-rose-300 hover:bg-rose-100"
                           >
                             <Trash2 aria-hidden="true" className="size-4" />
@@ -1025,7 +1035,7 @@ export function ScoringCriteriaManagerList({
                                       onClick={() => requestStatusChange(ruleSet, 'INACTIVE')}
                                     >
                                       <Power className="size-4 text-rose-600" aria-hidden="true" />
-                                      Dừng hoạt động bộ tiêu chí
+                                      Dừng hoạt động phiên bản
                                     </DropdownMenuItem>
                                   ) : status === 'DRAFT' ? (
                                     <>
@@ -1037,7 +1047,7 @@ export function ScoringCriteriaManagerList({
                                           className="size-4 text-emerald-600"
                                           aria-hidden="true"
                                         />
-                                        Kích hoạt bộ tiêu chí
+                                        Công bố phiên bản
                                       </DropdownMenuItem>
                                       <DropdownMenuItem
                                         disabled={isStatusChangePending}
@@ -1047,7 +1057,7 @@ export function ScoringCriteriaManagerList({
                                           className="size-4 text-rose-600"
                                           aria-hidden="true"
                                         />
-                                        Dừng hoạt động bộ tiêu chí
+                                        Dừng hoạt động phiên bản
                                       </DropdownMenuItem>
                                     </>
                                   ) : (
@@ -1059,7 +1069,7 @@ export function ScoringCriteriaManagerList({
                                         className="size-4 text-emerald-600"
                                         aria-hidden="true"
                                       />
-                                      Kích hoạt lại bộ tiêu chí
+                                      Kích hoạt lại phiên bản
                                     </DropdownMenuItem>
                                   )}
                                   <DropdownMenuSeparator />
@@ -1097,13 +1107,15 @@ export function ScoringCriteriaManagerList({
                                     : 'Lưu trữ bộ tiêu chí'}
                                 </DropdownMenuItem>
                               ) : null}
-                              {ruleSet.isManageable !== false && canDelete ? (
+                              {latestVersion && ruleSet.isManageable !== false && canDelete ? (
                                 <>
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem
                                     destructive
-                                    disabled={deleteMutation.isPending}
-                                    onClick={() => setDeleteConfirm({ ruleSet })}
+                                    disabled={deleteVersionMutation.isPending}
+                                    onClick={() =>
+                                      setDeleteVersionConfirm({ ruleSet, version: latestVersion })
+                                    }
                                   >
                                     <Trash2 className="size-4" aria-hidden="true" />
                                     Xóa vĩnh viễn
@@ -1379,16 +1391,16 @@ export function ScoringCriteriaManagerList({
         description={
           pendingStatusChange
             ? pendingStatusChange.nextStatus === 'INACTIVE'
-              ? `Dừng hoạt động “${pendingStatusChange.ruleSet.name}”? Bộ tiêu chí sẽ không được dùng cho cấu hình chương trình mới; các phiên bản nháp vẫn có thể chỉnh sửa.`
+              ? `Dừng hoạt động phiên bản ${pendingStatusChange.ruleSet.latestVersion?.versionNumber} của “${pendingStatusChange.ruleSet.name}”? Phiên bản này sẽ không được dùng cho cấu hình chương trình mới.`
               : getRuleSetCardStatus(pendingStatusChange.ruleSet) === 'DRAFT'
-                ? `Kích hoạt “${pendingStatusChange.ruleSet.name}”? Bộ tiêu chí sẽ được công bố và có thể sử dụng cho cấu hình chương trình.`
-                : `Kích hoạt lại “${pendingStatusChange.ruleSet.name}”? Bộ tiêu chí sẽ trở lại trạng thái hoạt động và có thể được dùng cho cấu hình chương trình mới.`
+                ? `Công bố phiên bản ${pendingStatusChange.ruleSet.latestVersion?.versionNumber} của “${pendingStatusChange.ruleSet.name}”? Phiên bản này sẽ có thể sử dụng cho cấu hình chương trình.`
+                : `Kích hoạt lại phiên bản ${pendingStatusChange.ruleSet.latestVersion?.versionNumber} của “${pendingStatusChange.ruleSet.name}”? Phiên bản này sẽ có thể được dùng cho cấu hình chương trình mới.`
             : ''
         }
         confirmText={
           pendingStatusChange?.nextStatus === 'INACTIVE' ? 'Dừng hoạt động' : 'Kích hoạt'
         }
-        isLoading={deactivateMutation.isPending || activateMutation.isPending}
+        isLoading={deactivateVersionMutation.isPending || activateVersionMutation.isPending}
         onConfirm={confirmStatusChange}
       />
 
@@ -1405,6 +1417,17 @@ export function ScoringCriteriaManagerList({
         confirmText="Xóa vĩnh viễn"
         isLoading={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}
+      />
+
+      <ConfirmationModal
+        isOpen={Boolean(deleteVersionConfirm)}
+        onClose={() => setDeleteVersionConfirm(null)}
+        variant="danger"
+        title="Xác nhận xóa phiên bản"
+        description={`Xóa vĩnh viễn phiên bản ${deleteVersionConfirm?.version.versionNumber} và toàn bộ tiêu chí, quy tắc đi kèm? Phiên bản này chưa được gắn cho chương trình hay đợt xét tuyển nào. Thao tác này không thể hoàn tác.`}
+        confirmText="Xóa phiên bản"
+        isLoading={deleteVersionMutation.isPending}
+        onConfirm={handleConfirmDeleteVersion}
       />
 
       <ConfirmationModal

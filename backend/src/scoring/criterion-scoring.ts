@@ -106,7 +106,16 @@ export function evaluateGroup(
       calculatedScore += rule.bonusScore;
     }
 
-    const score = Math.min(calculatedScore, rule.cap ?? Number.POSITIVE_INFINITY);
+    const cap =
+      rule.cap !== undefined &&
+      rule.cap !== null &&
+      String(rule.cap).trim() !== '' &&
+      !Number.isNaN(Number(rule.cap)) &&
+      Number(rule.cap) > 0
+        ? Number(rule.cap)
+        : undefined;
+
+    const score = Math.min(calculatedScore, cap ?? Number.POSITIVE_INFINITY);
     return {
       detail: { fieldKey: field.key, recognizedValue: value, score },
       disqualified: false,
@@ -231,8 +240,19 @@ export function theoreticalMaxScore(
   for (const group of criterion.scoring?.groups ?? []) {
     if (group.method === 'LINEAR') {
       const linear = group.linear;
-      if (linear?.cap === undefined) {
-        const field = criterion.inputSchema.find((item) => item.key === group.fieldKey);
+      const cap =
+        linear?.cap !== undefined &&
+        linear?.cap !== null &&
+        String(linear.cap).trim() !== '' &&
+        !Number.isNaN(Number(linear.cap)) &&
+        Number(linear.cap) > 0
+          ? Number(linear.cap)
+          : undefined;
+
+      if (cap === undefined) {
+        const field = criterion.inputSchema.find(
+          (item) => item.key.toUpperCase() === group.fieldKey.toUpperCase(),
+        );
         if (!linear || field?.validation?.max === undefined || linear.pointsPerUnit <= 0) {
           return null;
         }
@@ -251,7 +271,7 @@ export function theoreticalMaxScore(
         }
         total += score;
       } else {
-        total += linear.cap;
+        total += cap;
       }
     } else {
       total += Math.max(

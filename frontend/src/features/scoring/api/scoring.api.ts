@@ -168,12 +168,13 @@ export async function saveCriterion(
   input: CriterionInput,
   criterionId?: string,
 ): Promise<EvaluationCriterion> {
+  const { code: _code, ...payload } = input;
   if (criterionId) {
-    return (await apiClient.put<EvaluationCriterion>(`/scoring/criteria/${criterionId}`, input))
+    return (await apiClient.put<EvaluationCriterion>(`/scoring/criteria/${criterionId}`, payload))
       .data;
   }
   return (
-    await apiClient.post<EvaluationCriterion>(`/scoring/versions/${versionId}/criteria`, input)
+    await apiClient.post<EvaluationCriterion>(`/scoring/versions/${versionId}/criteria`, payload)
   ).data;
 }
 
