@@ -66,7 +66,11 @@ export class ScoringValidatorService {
       return this.invalid(issues, [index], 'Nhóm bậc thang cần ít nhất một dòng.');
     }
     if (field.type === 'number') {
-      if (group.tiers.some((tier) => tier.optionValue !== undefined || !this.validRange(tier))) {
+      if (
+        group.tiers.some(
+          (tier) => (tier.optionValue !== undefined && tier.optionValue !== null) || !this.validRange(tier),
+        )
+      ) {
         this.invalid(issues, [index], 'Bậc thang số cần khoảng hợp lệ.');
       }
       this.findRangeOverlaps(issues, index, group.tiers);
@@ -97,11 +101,19 @@ export class ScoringValidatorService {
     field: AchievementAttributeField,
   ): void {
     const rule = group.linear;
+    const cap =
+      rule?.cap !== undefined &&
+      rule?.cap !== null &&
+      String(rule.cap).trim() !== '' &&
+      !Number.isNaN(Number(rule.cap)) &&
+      Number(rule.cap) > 0
+        ? Number(rule.cap)
+        : undefined;
     if (
       field.type !== 'number' ||
       !rule ||
       rule.unitSize <= 0 ||
-      (rule.cap !== undefined && rule.cap < rule.baseScore)
+      (cap !== undefined && cap < rule.baseScore)
     ) {
       this.invalid(
         issues,
@@ -156,11 +168,11 @@ export class ScoringValidatorService {
               axis.optionValue?.trim().toLocaleUpperCase('vi'),
           ),
         )
-      : axis.optionValue === undefined && this.validRange(axis);
+      : (axis.optionValue === undefined || axis.optionValue === null) && this.validRange(axis);
   }
 
   private validRange(rule: Pick<TierRuleDto, 'min' | 'max'>): boolean {
-    return rule.min === undefined || rule.max === undefined || rule.min < rule.max;
+    return rule.min === undefined || rule.min === null || rule.max === undefined || rule.max === null || rule.min < rule.max;
   }
 
   private findRangeOverlaps(
@@ -174,7 +186,7 @@ export class ScoringValidatorService {
     );
     for (let i = 0; i < sorted.length - 1; i += 1) {
       const [left, right] = [sorted[i], sorted[i + 1]];
-      if (left.max === undefined || right.min === undefined) {
+      if (left.max === undefined || left.max === null || right.min === undefined || right.min === null) {
         continue;
       }
       if (

@@ -28,13 +28,13 @@ export interface ApiErrorMessageOptions {
 const ERROR_MESSAGES: Record<string, string> = {
   ACHIEVEMENT_LOCKED: 'Thành tích đang được sử dụng trong hồ sơ nên không thể thay đổi.',
   APPLICATION_ALREADY_EXISTS_IN_PROGRAM:
-    'Bạn đã nộp một hồ sơ xét tuyển trong chương trình này ở một đợt đang mở.',
+    'Bạn đã nộp một hồ sơ xét duyệt trong chương trình này ở một đợt đang mở.',
   APPLICATION_ALREADY_SUBMITTED: 'Hồ sơ đã được nộp và không thể chỉnh sửa.',
   APPLICATION_NOT_SUBMITTED: 'Hồ sơ chưa được nộp hoặc đã bị hủy, không thể thực hiện xét duyệt.',
   AUTH_INVALID_CREDENTIALS: 'Thông tin đăng nhập không chính xác.',
   AUTH_SESSION_EXPIRED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   CYCLE_REVIEW_NOT_ACTIVE:
-    'Chỉ có thể thực hiện thẩm định và duyệt khi đợt xét tuyển đang ở trạng thái xét duyệt.',
+    'Chỉ có thể thực hiện thẩm định và duyệt khi đợt xét duyệt đang ở trạng thái xét duyệt.',
   CYCLE_CRITERIA_VERSION_CONFLICT:
     'Trạng thái hoặc bộ tiêu chí của đợt đã thay đổi. Vui lòng tải lại dữ liệu.',
   CYCLE_CRITERIA_REPLACEMENT_REQUIRES_APPLICATION_RESET:
@@ -43,17 +43,16 @@ const ERROR_MESSAGES: Record<string, string> = {
   NETWORK_ERROR: 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.',
   PROGRAM_CODE_EXISTS: 'Mã chương trình đã tồn tại.',
   SCORING_RULE_SET_DELETE_BLOCKED:
-    'Bộ tiêu chí đã được gắn cho chương trình, đợt xét tuyển hoặc có dữ liệu liên kết nên không thể xóa vĩnh viễn.',
-  SCORING_RULE_SET_DEACTIVATE_BLOCKED:
-    'Bộ tiêu chí còn được dùng bởi đợt xét tuyển chưa kết thúc.',
+    'Bộ tiêu chí đã được gắn cho chương trình, đợt xét duyệt hoặc có dữ liệu liên kết nên không thể xóa vĩnh viễn.',
+  SCORING_RULE_SET_DEACTIVATE_BLOCKED: 'Bộ tiêu chí còn được dùng bởi đợt xét duyệt chưa kết thúc.',
   SCORING_RULE_SET_NOT_ACTIVE:
     'Bộ tiêu chí đã dừng hoạt động và không thể gán mới vào chương trình hay đợt tuyển.',
   SCORING_RULE_SET_VERSION_DELETE_BLOCKED:
     'Phiên bản đã có dữ liệu liên kết nên không thể xóa vĩnh viễn.',
   SCORING_RULE_SET_VERSION_DEACTIVATE_BLOCKED:
-    'Phiên bản còn được dùng bởi đợt xét tuyển chưa kết thúc.',
+    'Phiên bản còn được dùng bởi đợt xét duyệt chưa kết thúc.',
   SCORING_RULE_SET_VERSION_EDIT_BLOCKED:
-    'Bộ tiêu chí đã được gắn cho chương trình hoặc đợt xét tuyển. Hãy tạo phiên bản mới để chỉnh sửa.',
+    'Bộ tiêu chí đã được gắn cho chương trình hoặc đợt xét duyệt. Hãy tạo phiên bản mới để chỉnh sửa.',
   SCORING_RULE_SET_VERSION_ARCHIVE_BLOCKED:
     'Phiên bản đã được công bố hoặc có dữ liệu liên kết nên không thể lưu trữ.',
   SCORING_RULE_SET_VERSION_NOT_ACTIVE:
@@ -125,16 +124,16 @@ export function formatCycleDeleteBlockedMessage(
   }
 
   if (historyReasons.length > 0) {
-    return `Không thể xóa đợt xét tuyển vì đã có dữ liệu lịch sử (${historyReasons.join(', ')}).`;
+    return `Không thể xóa đợt xét duyệt vì đã có dữ liệu lịch sử (${historyReasons.join(', ')}).`;
   }
 
   if (status && !['DRAFT', 'CLOSED', 'CANCELLED'].includes(status)) {
     const statusLabel = CYCLE_STATUS_LABELS[status] ?? status;
-    return `Không thể xóa đợt xét tuyển ở trạng thái "${statusLabel}". Chỉ có thể xóa đợt ở trạng thái bản nháp, đã đóng hoặc đã hủy.`;
+    return `Không thể xóa đợt xét duyệt ở trạng thái "${statusLabel}". Chỉ có thể xóa đợt ở trạng thái bản nháp, đã đóng hoặc đã hủy.`;
   }
 
   return (
-    fallbackMessage || 'Không thể xóa đợt xét tuyển do trạng thái hoặc dữ liệu lịch sử đang chặn.'
+    fallbackMessage || 'Không thể xóa đợt xét duyệt do trạng thái hoặc dữ liệu lịch sử đang chặn.'
   );
 }
 
@@ -151,7 +150,7 @@ export function formatProgramDeleteBlockedMessage(
   const reasons: string[] = [];
   if (blockingCycleStatuses.length > 0) {
     const statusNames = blockingCycleStatuses.map((s) => CYCLE_STATUS_LABELS[s] ?? s).join(', ');
-    reasons.push(`đợt xét tuyển ở trạng thái (${statusNames})`);
+    reasons.push(`đợt xét duyệt ở trạng thái (${statusNames})`);
   }
   if (enrollmentCount > 0) {
     reasons.push(`${enrollmentCount} sinh viên đã trúng tuyển/nhập học`);
@@ -163,7 +162,7 @@ export function formatProgramDeleteBlockedMessage(
 
   return (
     fallbackMessage ||
-    'Không thể xóa chương trình vì còn dữ liệu lịch sử hoặc đợt xét tuyển đang chặn.'
+    'Không thể xóa chương trình vì còn dữ liệu lịch sử hoặc đợt xét duyệt đang chặn.'
   );
 }
 

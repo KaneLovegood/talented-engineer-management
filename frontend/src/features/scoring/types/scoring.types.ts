@@ -152,6 +152,8 @@ export interface UpdateCriterionTemplateInput {
 }
 
 export interface CreateRuleSetInput {
+  /** Which kind of review cycle this rule set may be selected for. */
+  templateKind: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
   programId: string;
   name: string;
   description?: string;
@@ -165,6 +167,8 @@ export interface CreateRuleSetInput {
 }
 
 export interface UpdateRuleSetInput {
+  /** Lets an unclassified legacy rule set be assigned a review-cycle kind. */
+  templateKind?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
   name?: string;
   description?: string;
   authorName?: string;
@@ -308,6 +312,8 @@ export interface ScoringRuleSet {
   authorRole?: string;
   isActive: boolean;
   publicationScope?: PublicationScope;
+  /** Null for legacy rule sets that were never classified by review-cycle kind. */
+  templateKind?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | null;
   managingDepartment?: string;
   majorName?: string;
   majorCode?: string;

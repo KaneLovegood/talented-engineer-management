@@ -25,7 +25,7 @@ describe('admissionCycleErrorMessage', () => {
   it('translates CYCLE_REVIEW_NOT_ACTIVE error code properly', () => {
     const error = createAxiosError({ code: 'CYCLE_REVIEW_NOT_ACTIVE' });
     expect(admissionCycleErrorMessage(error)).toBe(
-      'Chỉ có thể thực hiện thẩm định và duyệt khi đợt xét tuyển đang ở trạng thái xét duyệt.',
+      'Chỉ có thể thực hiện thẩm định và duyệt khi đợt xét duyệt đang ở trạng thái xét duyệt.',
     );
   });
 
@@ -40,7 +40,7 @@ describe('admissionCycleErrorMessage', () => {
 describe('getApiErrorMessage for review conflicts', () => {
   it('translates CYCLE_REVIEW_NOT_ACTIVE and APPLICATION_NOT_SUBMITTED via ERROR_MESSAGES', () => {
     expect(getApiErrorMessage(createAxiosError({ code: 'CYCLE_REVIEW_NOT_ACTIVE' }))).toBe(
-      'Chỉ có thể thực hiện thẩm định và duyệt khi đợt xét tuyển đang ở trạng thái xét duyệt.',
+      'Chỉ có thể thực hiện thẩm định và duyệt khi đợt xét duyệt đang ở trạng thái xét duyệt.',
     );
     expect(getApiErrorMessage(createAxiosError({ code: 'APPLICATION_NOT_SUBMITTED' }))).toBe(
       'Hồ sơ chưa được nộp hoặc đã bị hủy, không thể thực hiện xét duyệt.',

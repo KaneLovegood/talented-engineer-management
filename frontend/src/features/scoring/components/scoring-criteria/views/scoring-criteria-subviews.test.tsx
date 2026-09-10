@@ -13,8 +13,14 @@ import { ScoringCriteriaManagerList } from './scoring-criteria-subviews';
   true;
 
 const mocks = vi.hoisted(() => ({
+  activateRuleSet: vi.fn(),
+  activateVersion: vi.fn(),
   archiveRuleSet: vi.fn(),
   archiveVersion: vi.fn(),
+  deactivateRuleSet: vi.fn(),
+  deactivateVersion: vi.fn(),
+  deleteRuleSet: vi.fn(),
+  deleteVersion: vi.fn(),
 }));
 
 const selectedVersion: RuleSetVersion = {
@@ -76,17 +82,21 @@ vi.mock('@tanstack/react-query', () => ({
   }),
   useQueryClient: () => ({
     invalidateQueries: vi.fn(),
+    setQueryData: vi.fn(),
     setQueriesData: vi.fn(),
   }),
 }));
 
 vi.mock('@/features/scoring/api/scoring.api', () => ({
-  activateRuleSet: vi.fn(),
+  activateRuleSet: mocks.activateRuleSet,
+  activateVersion: mocks.activateVersion,
   archiveRuleSet: mocks.archiveRuleSet,
   archiveVersion: mocks.archiveVersion,
   cloneVersion: vi.fn(),
-  deactivateRuleSet: vi.fn(),
-  deleteRuleSet: vi.fn(),
+  deactivateRuleSet: mocks.deactivateRuleSet,
+  deactivateVersion: mocks.deactivateVersion,
+  deleteRuleSet: mocks.deleteRuleSet,
+  deleteVersion: mocks.deleteVersion,
   publishVersion: vi.fn(),
   scoringErrorMessage: vi.fn(() => 'Không thể tải dữ liệu.'),
 }));
@@ -173,6 +183,13 @@ describe('ScoringCriteriaManagerList archive action', () => {
   beforeEach(() => {
     mocks.archiveVersion.mockResolvedValue({ ...selectedVersion, status: 'ARCHIVED' });
     mocks.archiveRuleSet.mockResolvedValue(ruleSets.items[0]);
+    mocks.activateRuleSet.mockResolvedValue(ruleSets.items[0]);
+    mocks.activateVersion.mockResolvedValue(selectedVersion);
+    mocks.deactivateRuleSet.mockResolvedValue(ruleSets.items[0]);
+    mocks.deactivateVersion.mockResolvedValue({ ...selectedVersion, isActive: false });
+    mocks.deleteVersion.mockResolvedValue(null);
+    ruleSets.items[0].isActive = true;
+    ruleSets.items[0].latestVersion = selectedVersion;
     container = document.createElement('div');
     document.body.append(container);
     root = createRoot(container);
@@ -214,5 +231,105 @@ describe('ScoringCriteriaManagerList archive action', () => {
 
     expect(mocks.archiveVersion).toHaveBeenCalledWith('version-selected');
     expect(mocks.archiveRuleSet).not.toHaveBeenCalled();
+  });
+
+  it('deletes the selected draft version instead of its parent rule set', async () => {
+    await act(async () => {
+      root.render(
+        <ScoringCriteriaManagerList
+          canCreate={false}
+          canDeactivate
+          canDelete
+          canManage={false}
+          onCreate={vi.fn()}
+          onManage={vi.fn()}
+          onReuse={vi.fn()}
+          canManageSystemTemplates={false}
+          onCreateSystemTemplate={vi.fn()}
+          onManageSystemTemplate={vi.fn()}
+        />,
+      );
+    });
+
+    const deleteAction = [...container.querySelectorAll('button')].find((button) =>
+      button.getAttribute('aria-label')?.includes('Xóa vĩnh viễn phiên bản'),
+    );
+    expect(deleteAction).toBeDefined();
+    await act(async () => deleteAction?.click());
+
+    const confirm = container.querySelector<HTMLButtonElement>('[data-testid="confirm-archive"]');
+    expect(confirm).not.toBeNull();
+    await act(async () => confirm?.click());
+
+    expect(mocks.deleteVersion).toHaveBeenCalledWith('version-selected');
+    expect(mocks.deleteRuleSet).not.toHaveBeenCalled();
+  });
+
+  it('deactivates the selected published version without deactivating its rule set', async () => {
+    ruleSets.items[0].isActive = false;
+    ruleSets.items[0].latestVersion = { ...selectedVersion, status: 'PUBLISHED' };
+    await act(async () => {
+      root.render(
+        <ScoringCriteriaManagerList
+          canCreate={false}
+          canDeactivate
+          canDelete={false}
+          canManage={false}
+          onCreate={vi.fn()}
+          onManage={vi.fn()}
+          onReuse={vi.fn()}
+          canManageSystemTemplates={false}
+          onCreateSystemTemplate={vi.fn()}
+          onManageSystemTemplate={vi.fn()}
+        />,
+      );
+    });
+
+    const deactivateAction = [...container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Dừng hoạt động phiên bản'),
+    );
+    expect(deactivateAction).toBeDefined();
+    await act(async () => deactivateAction?.click());
+
+    const confirm = container.querySelector<HTMLButtonElement>('[data-testid="confirm-archive"]');
+    expect(confirm).not.toBeNull();
+    await act(async () => confirm?.click());
+
+    expect(mocks.deactivateVersion).toHaveBeenCalledWith('version-selected');
+    expect(mocks.deactivateRuleSet).not.toHaveBeenCalled();
+  });
+
+  it('reactivates the selected version without activating its rule set', async () => {
+    ruleSets.items[0].isActive = false;
+    ruleSets.items[0].latestVersion = { ...selectedVersion, status: 'PUBLISHED', isActive: false };
+    await act(async () => {
+      root.render(
+        <ScoringCriteriaManagerList
+          canCreate={false}
+          canDeactivate
+          canDelete={false}
+          canManage={false}
+          onCreate={vi.fn()}
+          onManage={vi.fn()}
+          onReuse={vi.fn()}
+          canManageSystemTemplates={false}
+          onCreateSystemTemplate={vi.fn()}
+          onManageSystemTemplate={vi.fn()}
+        />,
+      );
+    });
+
+    const activateAction = [...container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Kích hoạt lại phiên bản'),
+    );
+    expect(activateAction).toBeDefined();
+    await act(async () => activateAction?.click());
+
+    const confirm = container.querySelector<HTMLButtonElement>('[data-testid="confirm-archive"]');
+    expect(confirm).not.toBeNull();
+    await act(async () => confirm?.click());
+
+    expect(mocks.activateVersion).toHaveBeenCalledWith('version-selected');
+    expect(mocks.activateRuleSet).not.toHaveBeenCalled();
   });
 });

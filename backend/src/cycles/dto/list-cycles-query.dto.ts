@@ -19,4 +19,8 @@ export class ListCyclesQueryDto {
     'CANCELLED',
   ])
   status?: CycleStatus;
+
+  @IsOptional()
+  @IsEnum(['ADMISSION', 'PROMOTION', 'COMPLETION'])
+  type?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
 }

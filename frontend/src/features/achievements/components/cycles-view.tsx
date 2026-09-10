@@ -35,11 +35,11 @@ export function CyclesView() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold sm:text-[32px] sm:leading-10">
-              Đợt xét tuyển KSTN
+              Xét duyệt hồ sơ sinh viên
             </h1>
             <p className="mt-1 max-w-2xl text-sm text-[#434651]">
-              Theo dõi đợt xét tuyển, đối chiếu các tiêu chí và tiến hành nộp hồ sơ đăng ký xét
-              tuyển lớp Kỹ sư Tài năng.
+              Theo dõi các đợt xét duyệt dành cho bạn, đối chiếu tiêu chí và khai báo thành tích
+              kèm minh chứng.
             </p>
           </div>
         </div>

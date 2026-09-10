@@ -1,8 +1,13 @@
-import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 
 import { PublicationScope } from '../schemas/scoring-set.schema';
 
 export class UpdateRuleSetDto {
+  /** Lets an unclassified legacy rule set be assigned a review-cycle kind. */
+  @IsOptional()
+  @IsIn(['ADMISSION', 'PROMOTION', 'COMPLETION'])
+  templateKind?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+
   @IsOptional()
   @IsString()
   @MaxLength(200)

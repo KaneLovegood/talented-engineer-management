@@ -296,7 +296,11 @@ export class ScoringService {
         ? isSysAdmin
         : await this.isRuleSetManageableByUser(user, source, programLinkedRuleSetIds);
       const reusableVersions = source.isSystemTemplate
-        ? sourceVersions.filter((version) => isSysAdmin ? version.status !== 'ARCHIVED' : version.status === 'PUBLISHED').slice(0, 1)
+        ? sourceVersions
+            .filter((version) =>
+              isSysAdmin ? version.status !== 'ARCHIVED' : version.status === 'PUBLISHED',
+            )
+            .slice(0, 1)
         : sourceVersions.filter((version) => canManage || version.status === 'PUBLISHED');
       if (reusableVersions.length) {
         reusableSources.push(this.mapReusableSource(source));
@@ -430,6 +434,7 @@ export class ScoringService {
           authorName: 1,
           authorRole: 1,
           publicationScope: 1,
+          templateKind: 1,
           managingDepartment: 1,
           majorName: 1,
           majorCode: 1,
@@ -456,6 +461,7 @@ export class ScoringService {
             scoringRuleSetId: 1,
             versionNumber: 1,
             status: 1,
+            isActive: 1,
             createdAt: 1,
             updatedAt: 1,
             publishedAt: 1,
@@ -510,6 +516,7 @@ export class ScoringService {
               authorRole: ruleSet.authorRole ?? '',
               isActive: ruleSet.isActive !== false,
               publicationScope: ruleSet.publicationScope ?? PublicationScope.DEPARTMENT,
+              templateKind: ruleSet.templateKind ?? null,
               managingDepartment: ruleSet.managingDepartment,
               majorName: ruleSet.majorName,
               majorCode: ruleSet.majorCode,
@@ -533,6 +540,7 @@ export class ScoringService {
           authorRole: ruleSet.authorRole ?? '',
           isActive: ruleSet.isActive !== false,
           publicationScope: ruleSet.publicationScope ?? PublicationScope.DEPARTMENT,
+          templateKind: ruleSet.templateKind ?? null,
           managingDepartment: ruleSet.managingDepartment,
           majorName: ruleSet.majorName,
           majorCode: ruleSet.majorCode,
@@ -653,6 +661,7 @@ export class ScoringService {
       authorRole: ruleSet.authorRole ?? '',
       isActive: ruleSet.isActive !== false,
       publicationScope: ruleSet.publicationScope ?? PublicationScope.DEPARTMENT,
+      templateKind: ruleSet.templateKind ?? null,
       managingDepartment: ruleSet.managingDepartment,
       majorName: ruleSet.majorName,
       majorCode: ruleSet.majorCode,
@@ -985,6 +994,11 @@ export class ScoringService {
           { $set: { isActive: false } },
           { session },
         );
+        await this.versionModel.updateMany(
+          { scoringRuleSetId: ruleSetId, isActive: { $ne: false } },
+          { $set: { isActive: false } },
+          { session },
+        );
         await this.createAudit(
           user,
           'DEACTIVATE',
@@ -1020,6 +1034,11 @@ export class ScoringService {
       await session.withTransaction(async () => {
         await this.ruleSetModel.updateOne(
           { _id: ruleSetId, isActive: false },
+          { $set: { isActive: true } },
+          { session },
+        );
+        await this.versionModel.updateMany(
+          { scoringRuleSetId: ruleSetId, status: 'PUBLISHED' },
           { $set: { isActive: true } },
           { session },
         );
@@ -1279,6 +1298,7 @@ export class ScoringService {
               authorName,
               authorRole,
               publicationScope: publication.publicationScope,
+              templateKind: dto.templateKind,
               managingDepartment: publication.managingDepartment,
               majorName: publication.majorName,
               majorCode: publication.majorCode,
@@ -1320,6 +1340,7 @@ export class ScoringService {
             systemCriteriaProfileId: dto.systemCriteriaProfileId ?? null,
             systemCriterionCodes,
             publicationScope: publication.publicationScope,
+            templateKind: dto.templateKind,
             managingDepartment: publication.managingDepartment ?? null,
             majorName: publication.majorName ?? null,
             majorCode: publication.majorCode ?? null,
@@ -1344,7 +1365,7 @@ export class ScoringService {
     dto: UpdateRuleSetDto,
   ): Promise<ScoringRuleSetResponse> {
     this.assertCriteriaManager(user);
-    await this.requireOwnedRuleSet(user, ruleSetId);
+    const ruleSet = await this.requireOwnedRuleSet(user, ruleSetId);
 
     const updateFields: Record<string, any> = {};
     if (dto.name !== undefined) {
@@ -1361,6 +1382,12 @@ export class ScoringService {
     }
     if (dto.publicationScope !== undefined) {
       updateFields.publicationScope = dto.publicationScope;
+    }
+    if (dto.templateKind !== undefined) {
+      if (ruleSet.templateKind && ruleSet.templateKind !== dto.templateKind) {
+        throw new ConflictException('Không thể đổi loại của bộ tiêu chí đã được phân loại.');
+      }
+      updateFields.templateKind = dto.templateKind;
     }
     if (dto.managingDepartment !== undefined) {
       updateFields.managingDepartment = dto.managingDepartment.trim();
@@ -1484,10 +1511,7 @@ export class ScoringService {
     return this.mapVersion(version);
   }
 
-  async deactivateVersion(
-    user: AuthUser,
-    versionId: string,
-  ): Promise<RuleSetVersionResponse> {
+  async deactivateVersion(user: AuthUser, versionId: string): Promise<RuleSetVersionResponse> {
     const version = await this.requireVersionLifecycleScope(user, versionId);
     if (version.status !== 'PUBLISHED') {
       throw new ConflictException('Chỉ có thể dừng phiên bản đã công bố.');
@@ -1548,7 +1572,9 @@ export class ScoringService {
           { session },
         );
         if (result.matchedCount !== 1) {
-          throw new ConflictException('Trạng thái phiên bản đã thay đổi. Vui lòng tải lại dữ liệu.');
+          throw new ConflictException(
+            'Trạng thái phiên bản đã thay đổi. Vui lòng tải lại dữ liệu.',
+          );
         }
         await this.createAudit(
           user,
@@ -1582,8 +1608,15 @@ export class ScoringService {
           { session },
         );
         if (result.matchedCount !== 1) {
-          throw new ConflictException('Trạng thái phiên bản đã thay đổi. Vui lòng tải lại dữ liệu.');
+          throw new ConflictException(
+            'Trạng thái phiên bản đã thay đổi. Vui lòng tải lại dữ liệu.',
+          );
         }
+        await this.ruleSetModel.updateOne(
+          { _id: version.scoringRuleSetId, isActive: false },
+          { $set: { isActive: true } },
+          { session },
+        );
         await this.createAudit(
           user,
           'ACTIVATE',
@@ -1613,6 +1646,7 @@ export class ScoringService {
   }
 
   async archiveVersion(user: AuthUser, versionId: string): Promise<RuleSetVersionResponse> {
+    this.assertVersionArchiveManager(user);
     await this.requireVersionLifecycleScope(user, versionId);
 
     const session = await this.connection.startSession();
@@ -1813,7 +1847,7 @@ export class ScoringService {
             {
               _id: criterionId,
               scoringRuleSetVersionId: versionId,
-              code: dto.code?.trim().toUpperCase() || criterionId,
+              code: criterionId,
               name: dto.name.trim(),
               description: dto.description.trim(),
               maxScore: Types.Decimal128.fromString(String(dto.maxScore)),
@@ -1965,7 +1999,7 @@ export class ScoringService {
           { _id: criterionId },
           {
             $set: {
-              code: dto.code?.trim().toUpperCase() || criterion.code,
+              code: criterion.code,
               name: dto.name.trim(),
               description: dto.description.trim(),
               maxScore: Types.Decimal128.fromString(String(dto.maxScore)),
@@ -2190,13 +2224,22 @@ export class ScoringService {
   }
 
   private assertVersionLifecycleManager(user: AuthUser): void {
+    const canManage = user.roleCodes.some((roleCode) =>
+      ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR'].includes(roleCode),
+    );
+    if (!canManage) {
+      throw new ForbiddenException('Bạn không có quyền quản lý vòng đời phiên bản tiêu chí.');
+    }
+  }
+
+  private assertVersionArchiveManager(user: AuthUser): void {
     const canManage =
       !user.roleCodes.includes('SYSTEM_ADMINISTRATOR') &&
       user.roleCodes.some((roleCode) =>
         ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR'].includes(roleCode),
       );
     if (!canManage) {
-      throw new ForbiddenException('Bạn không có quyền quản lý vòng đời phiên bản tiêu chí.');
+      throw new ForbiddenException('Bạn không có quyền lưu trữ hoặc xóa phiên bản tiêu chí.');
     }
   }
 
@@ -2390,7 +2433,9 @@ export class ScoringService {
   ): Promise<ScoringRuleSetVersionDocument> {
     const version = await this.requireOwnedVersion(user, id);
     if (version.isActive === false) {
-      throw new ConflictException('Phiên bản đã dừng hoạt động. Hãy tạo phiên bản mới để chỉnh sửa.');
+      throw new ConflictException(
+        'Phiên bản đã dừng hoạt động. Hãy tạo phiên bản mới để chỉnh sửa.',
+      );
     }
     if (version.status === 'DRAFT') {
       return version;
@@ -2476,7 +2521,9 @@ export class ScoringService {
       const latestVersion = await this.versionModel
         .findOne({
           scoringRuleSetId: source._id,
-          status: user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ? { $ne: 'ARCHIVED' } : 'PUBLISHED',
+          status: user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
+            ? { $ne: 'ARCHIVED' }
+            : 'PUBLISHED',
         })
         .sort({ versionNumber: -1 })
         .exec();
@@ -2775,7 +2822,6 @@ export class ScoringService {
     return {
       code:
         definition?.code ??
-        dto.code?.trim().toUpperCase() ??
         `CUSTOM_${uuidv7().replace(/-/g, '')}`,
       categoryCode: definition?.categoryCode ?? null,
       criterionTypeCode: definition?.code ?? null,
@@ -2818,8 +2864,8 @@ export class ScoringService {
       throw new ConflictException('Không thể thay đổi loại của một tiêu chí đã tạo.');
     }
     if (!requestedTypeCode && !storedTypeCode) {
-      if (!dto.code?.trim() || !dto.name?.trim()) {
-        throw new BadRequestException('Tiêu chí dữ liệu cũ cần giữ nguyên mã và tên khi cập nhật.');
+      if (!dto.name?.trim()) {
+        throw new BadRequestException('Tiêu chí dữ liệu cũ cần giữ nguyên tên khi cập nhật.');
       }
       return undefined;
     }
@@ -3689,44 +3735,42 @@ export class ScoringService {
       criteria.map((criterion) => [criterion._id, criterion.scoringRuleSetVersionId]),
     );
 
-    const [programVersions, cycles, applicationCounts, inheritingCriteria] = await Promise.all(
-      [
-        this.programVersionModel
-          .find({ scoringRuleSetVersionIds: { $in: versionIds } })
-          .select({ scoringRuleSetVersionIds: 1 })
-          .session(session ?? null)
-          .lean()
-          .exec(),
-        this.evaluationCycleModel
-          .find({
-            $or: [
-              { scoringRuleSetVersionId: { $in: versionIds } },
-              { 'scoringRuleSetVersionHistory.versionId': { $in: versionIds } },
-            ],
-          })
-          .select({ scoringRuleSetVersionId: 1, scoringRuleSetVersionHistory: 1 })
-          .session(session ?? null)
-          .lean()
-          .exec(),
-        this.applicationModel
-          .aggregate<{ _id: string; count: number }>(
-            [
-              { $match: { scoringRuleSetVersionId: { $in: versionIds } } },
-              { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
-            ],
-            aggregateOptions,
-          )
-          .exec(),
-        versionByCriterionId.size
-          ? this.criterionModel
-              .find({ rulesSourceCriterionId: { $in: [...versionByCriterionId.keys()] } })
-              .select({ rulesSourceCriterionId: 1, scoringRuleSetVersionId: 1 })
-              .session(session ?? null)
-              .lean()
-              .exec()
-          : [],
-      ],
-    );
+    const [programVersions, cycles, applicationCounts, inheritingCriteria] = await Promise.all([
+      this.programVersionModel
+        .find({ scoringRuleSetVersionIds: { $in: versionIds } })
+        .select({ scoringRuleSetVersionIds: 1 })
+        .session(session ?? null)
+        .lean()
+        .exec(),
+      this.evaluationCycleModel
+        .find({
+          $or: [
+            { scoringRuleSetVersionId: { $in: versionIds } },
+            { 'scoringRuleSetVersionHistory.versionId': { $in: versionIds } },
+          ],
+        })
+        .select({ scoringRuleSetVersionId: 1, scoringRuleSetVersionHistory: 1 })
+        .session(session ?? null)
+        .lean()
+        .exec(),
+      this.applicationModel
+        .aggregate<{ _id: string; count: number }>(
+          [
+            { $match: { scoringRuleSetVersionId: { $in: versionIds } } },
+            { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
+          ],
+          aggregateOptions,
+        )
+        .exec(),
+      versionByCriterionId.size
+        ? this.criterionModel
+            .find({ rulesSourceCriterionId: { $in: [...versionByCriterionId.keys()] } })
+            .select({ rulesSourceCriterionId: 1, scoringRuleSetVersionId: 1 })
+            .session(session ?? null)
+            .lean()
+            .exec()
+        : [],
+    ]);
 
     for (const programVersion of programVersions) {
       for (const versionId of programVersion.scoringRuleSetVersionIds ?? []) {

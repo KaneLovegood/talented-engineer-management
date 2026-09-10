@@ -96,6 +96,8 @@ class InMemoryProgressionRepository extends InMemoryEnrollmentsRepository {
   constructor() {
     super();
     this.enrollments.push({
+      _id: 'enrollment-1',
+      classId: 'class-a',
       currentKstnYear: 1,
       programId: '01991f90-5f6b-7000-8000-000000000002',
       status: 'ACTIVE',
@@ -109,9 +111,8 @@ class InMemoryProgressionRepository extends InMemoryEnrollmentsRepository {
     );
   }
 
-  async advanceEnrollment(enrollment: Record<string, unknown>, toKstnYear: number) {
-    enrollment.currentKstnYear = toKstnYear;
-    return enrollment;
+  async findEnrollmentById(enrollmentId: string) {
+    return this.enrollments.find((enrollment) => enrollment._id === enrollmentId);
   }
 
   async createProgression(input: Record<string, unknown>) {
@@ -129,6 +130,22 @@ class InMemoryProgressionRepository extends InMemoryEnrollmentsRepository {
 
   async completeEnrollment(enrollment: Record<string, unknown>) {
     enrollment.status = 'COMPLETED';
+    return enrollment;
+  }
+
+  async completeEnrollmentById(enrollmentId: string) {
+    const enrollment = await this.findEnrollmentById(enrollmentId);
+    if (enrollment) {
+      enrollment.status = 'COMPLETED';
+    }
+    return enrollment;
+  }
+
+  async removeEnrollment(enrollmentId: string) {
+    const enrollment = await this.findEnrollmentById(enrollmentId);
+    if (enrollment) {
+      enrollment.status = 'REMOVED';
+    }
     return enrollment;
   }
 }
@@ -247,7 +264,31 @@ describe('EnrollmentsService', () => {
     });
   });
 
-  it('advances the active enrollment once for a published promotion result', async () => {
+  it('records a roster promotion without changing class or KSTN-year history', async () => {
+    const repository = new InMemoryProgressionRepository();
+    const service = new EnrollmentsService(repository as never);
+
+    await service.applyRosterOutcome({
+      cycleId: 'cycle-1',
+      decidedByUserId: 'major-head-1',
+      effectiveAt: new Date('2026-09-08T00:00:00.000Z'),
+      enrollmentId: 'enrollment-1',
+      result: 'PROMOTED',
+    });
+
+    expect(repository.enrollments[0]).toMatchObject({
+      classId: 'class-a',
+      currentKstnYear: 1,
+      status: 'ACTIVE',
+    });
+    expect(repository.progressionHistory[0]).toMatchObject({
+      fromKstnYear: null,
+      result: 'PROMOTED',
+      toKstnYear: null,
+    });
+  });
+
+  it('keeps the enrollment year unchanged for a published promotion result', async () => {
     const repository = new InMemoryProgressionRepository();
     const service = new EnrollmentsService(repository as never);
     const input = {
@@ -257,23 +298,22 @@ describe('EnrollmentsService', () => {
       programId: '01991f90-5f6b-7000-8000-000000000002',
       result: 'PROMOTED' as const,
       studentId: '01991f90-5f6b-7000-8000-000000000004',
-      targetKstnYear: 2,
       type: 'PROMOTION' as const,
     };
 
     await service.applyPublishedOutcome(input as never);
     await service.applyPublishedOutcome(input as never);
 
-    expect(repository.enrollments[0]).toMatchObject({ currentKstnYear: 2, status: 'ACTIVE' });
+    expect(repository.enrollments[0]).toMatchObject({ currentKstnYear: 1, status: 'ACTIVE' });
     expect(repository.progressionHistory).toEqual([
       {
         cycleId: '01991f90-5f6b-7000-8000-000000000005',
         decidedByUserId: '01991f90-5f6b-7000-8000-000000000099',
         effectiveAt: new Date('2027-08-31T00:00:00.000Z'),
         enrollment: repository.enrollments[0],
-        fromKstnYear: 1,
+        fromKstnYear: null,
         result: 'PROMOTED',
-        toKstnYear: 2,
+        toKstnYear: null,
       },
     ]);
   });
@@ -301,9 +341,9 @@ describe('EnrollmentsService', () => {
         decidedByUserId: '01991f90-5f6b-7000-8000-000000000099',
         effectiveAt: new Date('2028-08-31T00:00:00.000Z'),
         enrollment: repository.enrollments[0],
-        fromKstnYear: 1,
+        fromKstnYear: null,
         result: 'COMPLETED',
-        toKstnYear: 1,
+        toKstnYear: null,
       },
     ]);
   });

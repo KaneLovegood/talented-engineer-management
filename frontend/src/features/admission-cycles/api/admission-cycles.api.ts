@@ -7,6 +7,9 @@ import type {
   CreateAdmissionCycleInput,
   CycleApplicationSummary,
   CycleCreationOption,
+  CycleCreationOptionsParams,
+  CyclePublicationSummary,
+  CycleRosterEntry,
   ListAdmissionCyclesParams,
   RecordPaperApplicationInput,
   UpdateAdmissionCycleInput,
@@ -16,12 +19,36 @@ import { apiClient } from '@/features/auth/api/auth.api';
 import { formatCycleDeleteBlockedMessage } from '@/lib/api-error';
 
 export async function getCycleCreationOptions(
-  academicYear?: string,
+  params: CycleCreationOptionsParams = {},
 ): Promise<CycleCreationOption[]> {
   return (
     await apiClient.get<CycleCreationOption[]>('/program-cycles/creation-options', {
-      params: academicYear ? { academicYear } : undefined,
+      params: {
+        academicYear: params.academicYear,
+        programId: params.programId,
+        type: params.type,
+      },
     })
+  ).data;
+}
+
+/**
+ * Students a promotion/completion cycle would review. The list is a preview:
+ * the backend freezes it into applications when the cycle is first opened.
+ */
+export async function getCycleRosterPreview(programId: string): Promise<CycleRosterEntry[]> {
+  return (
+    await apiClient.get<CycleRosterEntry[]>('/program-cycles/roster-preview', {
+      params: { programId },
+    })
+  ).data;
+}
+
+export async function getCyclePublicationSummary(
+  cycleId: string,
+): Promise<CyclePublicationSummary> {
+  return (
+    await apiClient.get<CyclePublicationSummary>(`/program-cycles/${cycleId}/publication-summary`)
   ).data;
 }
 
@@ -33,6 +60,7 @@ export async function listAdmissionCycles(
       params: {
         programId: params.programId,
         status: params.status,
+        type: params.type,
       },
     })
   ).data;
@@ -118,6 +146,7 @@ export function admissionCycleErrorMessage(error: unknown): string {
         issues?: Array<{ message: string }>;
         largestClassSize?: number;
         message?: string | string[];
+        pendingCount?: number;
         progressionCount?: number;
         requiredSeats?: number;
         status?: string;
@@ -125,10 +154,43 @@ export function admissionCycleErrorMessage(error: unknown): string {
     | undefined;
 
   if (body?.code === 'CYCLE_REVIEW_NOT_ACTIVE') {
-    return 'Chỉ có thể thực hiện thẩm định và duyệt khi đợt xét tuyển đang ở trạng thái xét duyệt.';
+    return 'Chỉ có thể thực hiện thẩm định và duyệt khi đợt xét duyệt đang ở trạng thái xét duyệt.';
   }
   if (body?.code === 'APPLICATION_NOT_SUBMITTED') {
     return 'Hồ sơ chưa được nộp hoặc đã bị hủy, không thể thực hiện xét duyệt.';
+  }
+  if (body?.code === 'CYCLE_CRITERIA_KIND_MISMATCH') {
+    return 'Bộ tiêu chí không đúng loại đợt xét duyệt. Vui lòng chọn hoặc phân loại lại bộ tiêu chí.';
+  }
+  if (body?.code === 'CYCLE_CRITERIA_OUT_OF_SCOPE') {
+    return 'Bộ tiêu chí không thuộc khóa tuyển sinh hoặc phạm vi áp dụng của chương trình này.';
+  }
+  if (body?.code === 'CYCLE_CRITERIA_NOT_PUBLISHED') {
+    return 'Phiên bản bộ tiêu chí phải ở trạng thái đã công bố và còn khả dụng.';
+  }
+  if (body?.code === 'CYCLE_CRITERIA_EMPTY') {
+    return 'Phiên bản bộ tiêu chí chưa có tiêu chí nào.';
+  }
+  if (body?.code === 'CYCLE_ROSTER_EMPTY') {
+    return 'Chương trình chưa có sinh viên đang học để lập danh sách xét duyệt bắt buộc.';
+  }
+  if (body?.code === 'PROGRAM_ROSTER_CYCLE_ALREADY_ACTIVE') {
+    return 'Chương trình đã có một đợt xét lên lớp hoặc hoàn thành đang hoạt động. Hãy kết thúc đợt đó trước.';
+  }
+  if (body?.code === 'CYCLE_PENDING_APPLICATIONS') {
+    return `Còn ${body.pendingCount ?? 0} hồ sơ chưa có kết luận cuối cùng. Vui lòng xử lý trước khi chốt kết quả.`;
+  }
+  if (body?.code === 'CYCLE_ENROLLMENT_CONFLICT') {
+    return 'Một số sinh viên trong danh sách không còn ở trạng thái đang học. Vui lòng tải lại dữ liệu trước khi công bố.';
+  }
+  if (body?.code === 'CYCLE_STATUS_CONFLICT') {
+    return 'Trạng thái của đợt đã thay đổi. Vui lòng tải lại dữ liệu.';
+  }
+  if (body?.code === 'CYCLE_NOT_IN_ROSTER') {
+    return 'Sinh viên không thuộc danh sách xét duyệt của đợt này.';
+  }
+  if (body?.code === 'APPLICATION_DECISION_REASON_REQUIRED') {
+    return 'Vui lòng nhập lý do cho quyết định không đạt hoặc yêu cầu bổ sung.';
   }
   if (body?.code === 'CYCLE_CRITERIA_NOT_LINKED') {
     return 'Phiên bản bộ tiêu chí chưa được liên kết với chương trình học.';
@@ -140,7 +202,7 @@ export function admissionCycleErrorMessage(error: unknown): string {
     );
   }
   if (body?.code === 'PAPER_SUBMISSION_NOT_ALLOWED') {
-    return 'Đợt xét tuyển này không cho phép nộp hồ sơ giấy.';
+    return 'Đợt xét duyệt này không cho phép nộp hồ sơ giấy.';
   }
   if (body?.code === 'PROGRAM_CLASS_NOT_CONFIGURED') {
     return 'Chương trình chưa được cấu hình lớp hoặc sĩ số tối đa mỗi lớp.';
@@ -149,7 +211,7 @@ export function admissionCycleErrorMessage(error: unknown): string {
     return `Tổng chỗ còn lại trong các lớp (${body.availableSeats ?? 0}) không đủ cho ${body.requiredSeats ?? 0} sinh viên trúng tuyển.`;
   }
   if (body?.code === 'CYCLE_RESULTS_LOCKED') {
-    return 'Đợt xét tuyển đã chốt kết quả hoặc công bố, không thể chỉnh sửa kết quả duyệt.';
+    return 'Đợt xét duyệt đã chốt kết quả hoặc công bố, không thể chỉnh sửa kết quả duyệt.';
   }
   if (body?.code === 'PROGRAM_CLASS_CAPACITY_BELOW_ENROLLMENT') {
     return `Sĩ số tối đa không thể nhỏ hơn số sinh viên hiện có trong lớp (${body.largestClassSize ?? 0} sinh viên).`;

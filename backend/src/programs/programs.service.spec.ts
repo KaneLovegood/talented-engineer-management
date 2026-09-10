@@ -42,8 +42,6 @@ describe('ProgramsService createProgram', () => {
         },
         version: {
           _id: '01991f90-5f6b-7000-8000-000000000002',
-          scoringRuleSetVersionIds: ['rule-version-1'],
-          totalKstnYears: 3,
           versionCode: '1.0',
         },
       }),
@@ -52,9 +50,6 @@ describe('ProgramsService createProgram', () => {
         facultyCode: 'FIT',
         name: 'Kỹ thuật phần mềm',
       }),
-      findPublishedScoringRuleSetVersionsByOwner: jest
-        .fn()
-        .mockResolvedValue([{ id: 'rule-version-1' }]),
     };
     const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
 
@@ -65,9 +60,7 @@ describe('ProgramsService createProgram', () => {
         entryCohortCode: 'K18',
         majorCode: 'KTPM',
         name: 'KSTN Kỹ thuật phần mềm K18',
-        scoringRuleSetVersionIds: ['rule-version-1'],
         studentsPerClass: 20,
-        totalKstnYears: 3,
       } as unknown as CreateProgramDto,
       majorHead,
     );
@@ -96,17 +89,12 @@ describe('ProgramsService createProgram', () => {
         },
         version: {
           _id: '01991f90-5f6b-7000-8000-000000000002',
-          scoringRuleSetVersionIds: ['rule-version-1'],
-          totalKstnYears: 4,
           versionCode: '1.0',
         },
       }),
       findActiveMajorInScope: jest
         .fn()
         .mockResolvedValue({ code: 'SE', facultyCode: 'FIT', name: 'Software Engineering' }),
-      findPublishedScoringRuleSetVersionsByOwner: jest
-        .fn()
-        .mockResolvedValue([{ id: 'rule-version-1' }]),
     };
     const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
     const input = {
@@ -115,9 +103,7 @@ describe('ProgramsService createProgram', () => {
       entryCohortCode: 'k18',
       majorCode: 'SE',
       name: 'KSTN Software Engineering K18',
-      scoringRuleSetVersionIds: ['rule-version-1'],
       studentsPerClass: 20,
-      totalKstnYears: 4,
     } as unknown as CreateProgramDto;
 
     const result = await service.createProgram(input, majorHead);
@@ -137,9 +123,6 @@ describe('ProgramsService createProgram', () => {
       findActiveMajorInScope: jest
         .fn()
         .mockResolvedValue({ code: 'SE', facultyCode: 'FIT', name: 'Software Engineering' }),
-      findPublishedScoringRuleSetVersionsByOwner: jest
-        .fn()
-        .mockResolvedValue([{ id: 'rule-version-1' }]),
     };
     const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
     const input = {
@@ -148,9 +131,7 @@ describe('ProgramsService createProgram', () => {
       entryCohortCode: 'K18',
       majorCode: 'SE',
       name: 'KSTN Software Engineering K18',
-      scoringRuleSetVersionIds: ['rule-version-1'],
       studentsPerClass: 20,
-      totalKstnYears: 4,
     } as CreateProgramDto;
 
     try {
@@ -182,6 +163,31 @@ describe('ProgramsService coordinator scope', () => {
     });
 
     expect(repository.findPrograms).toHaveBeenCalledWith({ _id: { $in: [programId] } });
+  });
+});
+
+describe('ProgramsService incrementTalentedEngineerYear', () => {
+  it('allows an assigned coordinator to increment the Program year', async () => {
+    const programId = '01991f90-5f6b-7000-8000-000000000001';
+    const repository = {
+      findProgramById: jest.fn().mockResolvedValue({ _id: programId, majorCode: 'SE' }),
+      incrementTalentedEngineerYear: jest
+        .fn()
+        .mockResolvedValue({ _id: programId, talentedEngineerYear: 2 }),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const coordinator: AuthUser = {
+      ...majorHead,
+      majorCodes: [],
+      programIds: [programId],
+      roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
+    };
+
+    await expect(service.incrementTalentedEngineerYear(programId, coordinator)).resolves.toEqual({
+      id: programId,
+      talentedEngineerYear: 2,
+    });
+    expect(repository.incrementTalentedEngineerYear).toHaveBeenCalledWith(programId, coordinator);
   });
 });
 

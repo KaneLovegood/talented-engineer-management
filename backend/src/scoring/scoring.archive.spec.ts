@@ -55,6 +55,7 @@ function createFixture({
       _id: 'version-selected',
       archivedAt: null,
       createdAt: now,
+      isActive: true,
       publishedAt: published ? now : null,
       scoringRuleSetId: 'rule-set-1',
       status: published ? 'PUBLISHED' : 'DRAFT',
@@ -89,7 +90,12 @@ function createFixture({
   };
   const versionModel = {
     exists: jest.fn().mockReturnValue({ session: jest.fn().mockResolvedValue(true) }),
-    findById: jest.fn((id: string) => query(() => versions.find((version) => version._id === id))),
+    findById: jest.fn((id: string) =>
+      query(() => {
+        const version = versions.find((item) => item._id === id);
+        return version ? { ...version, toObject: () => version } : undefined;
+      }),
+    ),
     findOneAndUpdate: jest.fn(
       (filter: { _id: string }, update: { $set: { archivedAt: Date; status: string } }) =>
         query(() => {
@@ -110,6 +116,9 @@ function createFixture({
       return { deletedCount: 1 };
     }),
     updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+  };
+  const programModel = {
+    find: jest.fn().mockReturnValue(chainQuery(() => [])),
   };
   const criterionModel = {
     deleteMany: jest.fn().mockResolvedValue({ deletedCount: 0 }),
@@ -170,7 +179,7 @@ function createFixture({
     ruleModel as never,
     auditModel as never,
     programVersionModel as never,
-    {} as never,
+    programModel as never,
     {} as never,
     {} as never,
     evaluationCycleModel as never,
@@ -192,6 +201,19 @@ function createFixture({
 }
 
 describe('ScoringService version archive', () => {
+  it('allows a system administrator to deactivate a published version', async () => {
+    const fixture = createFixture({ published: true });
+    const systemAdministrator: AuthUser = { ...user, roleCodes: ['SYSTEM_ADMINISTRATOR'] };
+
+    await fixture.service.deactivateVersion(systemAdministrator, 'version-selected');
+
+    expect(fixture.versionModel.updateOne).toHaveBeenCalledWith(
+      { _id: 'version-selected', isActive: { $ne: false } },
+      { $set: { isActive: false } },
+      { session: expect.any(Object) },
+    );
+  });
+
   it('archives only the selected draft version', async () => {
     const fixture = createFixture();
 
@@ -322,6 +344,22 @@ describe('ScoringService version archive', () => {
     );
   });
 
+  it('allows a system administrator to delete an unused version', async () => {
+    const fixture = createFixture();
+    const systemAdministrator: AuthUser = { ...user, roleCodes: ['SYSTEM_ADMINISTRATOR'] };
+
+    await fixture.service.deleteVersion(systemAdministrator, 'version-selected');
+
+    expect(fixture.versionModel.deleteOne).toHaveBeenCalledWith(
+      {
+        _id: 'version-selected',
+        publishedAt: null,
+        status: 'DRAFT',
+      },
+      { session: expect.any(Object) },
+    );
+  });
+
   it.each([
     ['ProgramVersion', { programVersionCount: 1 }],
     ['EvaluationCycle', { evaluationCycleCount: 1 }],
@@ -338,31 +376,6 @@ describe('ScoringService version archive', () => {
         code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
       });
     }
-    expect(fixture.versionModel.deleteOne).not.toHaveBeenCalled();
-    expect(fixture.auditModel.create).not.toHaveBeenCalled();
-  });
-
-  it('does not grant version deletion to a system administrator', async () => {
-    const fixture = createFixture({ published: true });
-    const systemAdministrator: AuthUser = { ...user, roleCodes: ['SYSTEM_ADMINISTRATOR'] };
-
-    await expect(
-      fixture.service.deleteVersion(systemAdministrator, 'version-selected'),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(fixture.versionModel.deleteOne).not.toHaveBeenCalled();
-    expect(fixture.auditModel.create).not.toHaveBeenCalled();
-  });
-
-  it('does not grant version deletion to a system administrator with a business role', async () => {
-    const fixture = createFixture({ published: true });
-    const systemAdministrator: AuthUser = {
-      ...user,
-      roleCodes: ['SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD'],
-    };
-
-    await expect(
-      fixture.service.deleteVersion(systemAdministrator, 'version-selected'),
-    ).rejects.toBeInstanceOf(ForbiddenException);
     expect(fixture.versionModel.deleteOne).not.toHaveBeenCalled();
     expect(fixture.auditModel.create).not.toHaveBeenCalled();
   });

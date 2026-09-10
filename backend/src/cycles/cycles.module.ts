@@ -32,15 +32,13 @@ import {
   ProgramEnrollmentSchema,
 } from '../enrollments/schemas/program-enrollment.schema';
 import { ProgramsModule } from '../programs/programs.module';
+import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
-import {
-  ProgramVersionEntity,
-  ProgramVersionSchema,
-} from '../programs/schemas/program-version.schema';
 import {
   EvaluationCriterionEntity,
   EvaluationCriterionSchema,
 } from '../scoring/schemas/scoring-criteria.schema';
+import { ScoringRuleSetEntity, ScoringRuleSetSchema } from '../scoring/schemas/scoring-set.schema';
 import {
   ScoringRuleSetVersionEntity,
   ScoringRuleSetVersionSchema,
@@ -61,7 +59,8 @@ import { ProgramCyclesService } from './program-cycles.service';
       { name: AchievementFileEntity.name, schema: AchievementFileSchema },
       { name: FileEntity.name, schema: FileSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
-      { name: ProgramVersionEntity.name, schema: ProgramVersionSchema },
+      { name: FacultyEntity.name, schema: FacultySchema },
+      { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
       { name: EvaluationCriterionEntity.name, schema: EvaluationCriterionSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },

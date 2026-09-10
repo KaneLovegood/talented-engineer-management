@@ -21,7 +21,6 @@ export interface PromotionOutcome {
   programId: string;
   result: 'PROMOTED';
   studentId: string;
-  targetKstnYear: number;
   type: 'PROMOTION';
 }
 
@@ -36,6 +35,19 @@ export interface CompletionOutcome {
 }
 
 export type PublishedOutcome = AdmissionOutcome | PromotionOutcome | CompletionOutcome;
+
+/**
+ * Decision applied to a student already on a program roster. It targets the exact
+ * enrollment frozen when the review cycle opened and never changes the class or
+ * the entry cohort.
+ */
+export interface RosterOutcome {
+  cycleId: string;
+  decidedByUserId: string;
+  effectiveAt: Date;
+  enrollmentId: string;
+  result: 'PROMOTED' | 'COMPLETED' | 'REMOVED';
+}
 
 @Injectable()
 export class EnrollmentsService {
@@ -84,11 +96,7 @@ export class EnrollmentsService {
       return enrollment;
     }
 
-    const fromKstnYear = enrollment.currentKstnYear;
-    const toKstnYear = input.type === 'PROMOTION' ? input.targetKstnYear : fromKstnYear;
-    if (input.type === 'PROMOTION') {
-      await this.repository.advanceEnrollment(enrollment, toKstnYear, session);
-    } else {
+    if (input.type === 'COMPLETION') {
       await this.repository.completeEnrollment(enrollment, session);
     }
     await this.repository.createProgression(
@@ -97,9 +105,54 @@ export class EnrollmentsService {
         decidedByUserId: input.decidedByUserId,
         effectiveAt: input.effectiveAt,
         enrollment,
-        fromKstnYear,
+        fromKstnYear: null,
         result: input.result,
-        toKstnYear,
+        toKstnYear: null,
+      },
+      session,
+    );
+    return enrollment;
+  }
+
+  /**
+   * PROMOTED keeps the student enrolled, COMPLETED closes the enrollment and
+   * REMOVED drops the student from the program. Re-running the same decision for
+   * the same cycle is a no-op so a repeated publish has no extra effect.
+   */
+  async applyRosterOutcome(input: RosterOutcome, session?: ClientSession): Promise<unknown> {
+    const enrollment = await this.repository.findEnrollmentById(input.enrollmentId, session);
+    if (!enrollment) {
+      throw new ConflictException({
+        code: 'ENROLLMENT_NOT_FOUND',
+        enrollmentId: input.enrollmentId,
+      });
+    }
+    if (
+      await this.repository.findProgression(enrollment._id, input.cycleId, input.result, session)
+    ) {
+      return enrollment;
+    }
+    if (enrollment.status !== 'ACTIVE') {
+      throw new ConflictException({
+        code: 'ENROLLMENT_NOT_ACTIVE',
+        enrollmentId: enrollment._id,
+        status: enrollment.status,
+      });
+    }
+    if (input.result === 'COMPLETED') {
+      await this.repository.completeEnrollmentById(enrollment._id, session);
+    } else if (input.result === 'REMOVED') {
+      await this.repository.removeEnrollment(enrollment._id, session);
+    }
+    await this.repository.createProgression(
+      {
+        cycleId: input.cycleId,
+        decidedByUserId: input.decidedByUserId,
+        effectiveAt: input.effectiveAt,
+        enrollment,
+        fromKstnYear: null,
+        result: input.result,
+        toKstnYear: null,
       },
       session,
     );

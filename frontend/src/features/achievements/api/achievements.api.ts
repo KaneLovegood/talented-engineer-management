@@ -304,9 +304,11 @@ export async function updateReviewerApplicationStatus(
   result?: string,
   score?: number,
   scoreBreakdown?: Array<Record<string, unknown>>,
+  reason?: string,
 ): Promise<any> {
   return (
     await apiClient.put<any>(`/reviewer/applications/${id}/status`, {
+      reason,
       status,
       result,
       score,

@@ -113,7 +113,7 @@ export function CriterionTemplatePicker({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm theo tên mẫu, mã tiêu chí..."
+              placeholder="Tìm kiếm tiêu chí mẫu..."
               className="h-9 w-full rounded-lg border border-[#c4c6d2] bg-white pr-3 pl-9 text-xs outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
             />
           </div>
@@ -174,9 +174,6 @@ export function CriterionTemplatePicker({
                               </span>
                             )}
                           </div>
-                          <p className="mt-0.5 font-mono text-[11px] text-[#62656f]">
-                            {template.code}
-                          </p>
                         </div>
 
                         <span className="shrink-0 rounded-md bg-[#f0f4ff] px-2 py-0.5 text-xs font-bold text-[#002b6b]">

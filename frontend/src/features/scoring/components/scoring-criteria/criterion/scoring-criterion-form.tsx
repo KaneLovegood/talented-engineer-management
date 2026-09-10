@@ -27,6 +27,21 @@ import type {
 import { theoreticalMaxScore } from '@/features/scoring/utils/criterion-scoring';
 import { notification, notifyApiError } from '@/lib/notification';
 
+function sanitizeLinearCap(rawCap?: unknown): number | undefined {
+  if (rawCap === undefined || rawCap === null) {
+    return undefined;
+  }
+  const text = String(rawCap).trim();
+  if (!text) {
+    return undefined;
+  }
+  const num = Number(text);
+  if (Number.isNaN(num) || num <= 0) {
+    return undefined;
+  }
+  return num;
+}
+
 export function ScoringCriterionForm({
   criterion,
   existingCriteria: _existingCriteria = [],
@@ -48,10 +63,16 @@ export function ScoringCriterionForm({
   // Form State
   const [name, setName] = useState(criterion?.name ?? '');
   const [description, setDescription] = useState(criterion?.description ?? '');
-  const [hasMaxScoreCap, setHasMaxScoreCap] = useState<boolean>(
-    () =>
-      criterion?.maxScore !== undefined && criterion?.maxScore !== null && criterion.maxScore > 0,
-  );
+  const [hasMaxScoreCap, setHasMaxScoreCap] = useState<boolean>(() => {
+    if (!criterion) {
+      return false;
+    }
+    const theoretical = theoreticalMaxScore({
+      inputSchema: criterion.inputSchema ?? [],
+      scoring: criterion.scoring ?? { groups: [] },
+    });
+    return theoretical === null;
+  });
   const [maxScore, setMaxScore] = useState<number>(criterion?.maxScore ?? 10);
   const [weight, setWeight] = useState<number>(criterion?.weight ?? 1);
   const [isMandatory, setIsMandatory] = useState<boolean>(criterion?.isMandatory ?? false);
@@ -91,7 +112,11 @@ export function ScoringCriterionForm({
   const handleSelectTemplate = (template: CriterionTemplateResponse) => {
     setName(template.name);
     setDescription(template.description || '');
-    setHasMaxScoreCap(template.maxScore > 0);
+    const templateTheoretical = theoreticalMaxScore({
+      inputSchema: template.inputSchema ?? [],
+      scoring: template.scoring ?? { groups: [] },
+    });
+    setHasMaxScoreCap(templateTheoretical === null);
     setMaxScore(template.maxScore);
     setWeight(template.weight ?? 1);
     setIsMandatory(template.isMandatory ?? false);
@@ -133,6 +158,19 @@ export function ScoringCriterionForm({
         ? calculatedTheoreticalMax
         : 0;
 
+    const sanitizedGroups = scoringGroups.map((group) => {
+      if (group.method === 'LINEAR' && group.linear) {
+        return {
+          ...group,
+          linear: {
+            ...group.linear,
+            cap: sanitizeLinearCap(group.linear.cap),
+          },
+        };
+      }
+      return group;
+    });
+
     try {
       setIsSavingTemplate(true);
       await createCriterionTemplate({
@@ -146,7 +184,7 @@ export function ScoringCriterionForm({
         isMandatory,
         allowMultipleEvidence,
         inputSchema: fields,
-        scoring: { groups: scoringGroups },
+        scoring: { groups: sanitizedGroups },
       });
       notification.success(`Đã lưu tiêu chí "${name.trim()}" thành mẫu mới.`);
     } catch (err) {
@@ -180,7 +218,8 @@ export function ScoringCriterionForm({
           notification.error('Quy tắc tuyến tính: bước tăng (unitSize) phải lớn hơn 0.');
           return;
         }
-        if (group.linear.cap !== undefined && group.linear.cap < group.linear.baseScore) {
+        const cap = sanitizeLinearCap(group.linear.cap);
+        if (cap !== undefined && cap < group.linear.baseScore) {
           notification.error('Quy tắc tuyến tính: điểm trần phải lớn hơn hoặc bằng điểm cơ bản.');
           return;
         }
@@ -203,8 +242,20 @@ export function ScoringCriterionForm({
         ? calculatedTheoreticalMax
         : 0;
 
+    const sanitizedGroups = scoringGroups.map((group) => {
+      if (group.method === 'LINEAR' && group.linear) {
+        return {
+          ...group,
+          linear: {
+            ...group.linear,
+            cap: sanitizeLinearCap(group.linear.cap),
+          },
+        };
+      }
+      return group;
+    });
+
     const payload: CriterionInput = {
-      code: criterion?.code,
       name: name.trim(),
       description: description.trim(),
       maxScore: finalMaxScore,
@@ -214,7 +265,7 @@ export function ScoringCriterionForm({
       allowMultipleEvidence,
       templateCode,
       inputDefinition: { fields, allowMultipleEvidence },
-      scoring: { groups: scoringGroups },
+      scoring: { groups: sanitizedGroups },
     };
 
     try {

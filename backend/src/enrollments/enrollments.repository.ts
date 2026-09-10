@@ -40,7 +40,6 @@ export class EnrollmentsRepository {
             _id: uuidv7(),
             admittedAt: input.effectiveAt,
             classId: input.classId ?? null,
-            currentKstnYear: 1,
             entryCycleId: input.cycleId,
             programId: input.programId,
             programVersionId: input.programVersionId,
@@ -87,20 +86,6 @@ export class EnrollmentsRepository {
     return query.exec();
   }
 
-  advanceEnrollment(
-    enrollment: ProgramEnrollmentDocument,
-    toKstnYear: number,
-    session?: ClientSession,
-  ) {
-    return this.enrollmentModel
-      .findOneAndUpdate(
-        { _id: enrollment._id, status: 'ACTIVE' },
-        { $set: { currentKstnYear: toKstnYear } },
-        { returnDocument: 'after', session },
-      )
-      .exec();
-  }
-
   completeEnrollment(enrollment: ProgramEnrollmentDocument, session?: ClientSession) {
     return this.enrollmentModel
       .findOneAndUpdate(
@@ -111,10 +96,39 @@ export class EnrollmentsRepository {
       .exec();
   }
 
+  findEnrollmentById(enrollmentId: string, session?: ClientSession) {
+    const query = this.enrollmentModel.findById(enrollmentId);
+    if (session) {
+      query.session(session);
+    }
+    return query.exec();
+  }
+
+  /** Marks an enrollment as removed from the program without touching its class or cohort. */
+  removeEnrollment(enrollmentId: string, session?: ClientSession) {
+    return this.enrollmentModel
+      .findOneAndUpdate(
+        { _id: enrollmentId, status: 'ACTIVE' },
+        { $set: { status: 'REMOVED' } },
+        { returnDocument: 'after', session },
+      )
+      .exec();
+  }
+
+  completeEnrollmentById(enrollmentId: string, session?: ClientSession) {
+    return this.enrollmentModel
+      .findOneAndUpdate(
+        { _id: enrollmentId, status: 'ACTIVE' },
+        { $set: { status: 'COMPLETED' } },
+        { returnDocument: 'after', session },
+      )
+      .exec();
+  }
+
   findProgression(
     enrollmentId: string,
     cycleId: string,
-    result: 'PROMOTED' | 'COMPLETED',
+    result: 'PROMOTED' | 'COMPLETED' | 'REMOVED',
     session?: ClientSession,
   ) {
     const query = this.progressionModel.findOne({
@@ -134,9 +148,9 @@ export class EnrollmentsRepository {
       decidedByUserId: string;
       effectiveAt: Date;
       enrollment: ProgramEnrollmentDocument;
-      fromKstnYear: number;
-      result: 'PROMOTED' | 'COMPLETED';
-      toKstnYear: number;
+      fromKstnYear?: number | null;
+      result: 'PROMOTED' | 'COMPLETED' | 'REMOVED';
+      toKstnYear?: number | null;
     },
     session?: ClientSession,
   ) {
@@ -150,8 +164,8 @@ export class EnrollmentsRepository {
           effectiveAt: input.effectiveAt,
           enrollmentId: enrollment._id,
           evaluationCycleId: input.cycleId,
-          fromKstnYear: input.fromKstnYear,
-          toKstnYear: input.toKstnYear,
+          fromKstnYear: input.fromKstnYear ?? null,
+          toKstnYear: input.toKstnYear ?? null,
         },
       ],
       { session },

@@ -40,6 +40,16 @@ export async function updateProgramStatus(
   await apiClient.patch(`/programs/${id}/status`, { status });
 }
 
+export async function incrementTalentedEngineerYear(
+  programId: string,
+): Promise<{ id: string; talentedEngineerYear: number }> {
+  return (
+    await apiClient.patch<{ id: string; talentedEngineerYear: number }>(
+      `/programs/${programId}/talented-engineer-year/increment`,
+    )
+  ).data;
+}
+
 export async function deleteProgram(
   id: string,
   adminReason?: string,

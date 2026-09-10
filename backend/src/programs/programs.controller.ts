@@ -62,4 +62,10 @@ export class ProgramsController {
   ) {
     return this.programsService.updateClassCapacity(id, dto.studentsPerClass, user);
   }
+
+  @Patch(':id/talented-engineer-year/increment')
+  @RequirePermission('PROGRAM_INCREMENT_TALENTED_ENGINEER_YEAR')
+  incrementTalentedEngineerYear(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.programsService.incrementTalentedEngineerYear(id, user);
+  }
 }

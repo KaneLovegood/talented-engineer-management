@@ -13,7 +13,7 @@ studentId
 programId
 programVersionId
 entryCycleId
-currentKstnYear = 1
+currentKstnYear = 1   # historical field, no longer advanced by reviews
 status = ACTIVE
 admittedAt
 ```
@@ -23,7 +23,7 @@ admittedAt
 When a promotion result is published as `PROMOTED`:
 
 ```text
-currentKstnYear = targetKstnYear
+currentKstnYear stays unchanged   # promotion keeps the student ACTIVE only
 ```
 
 Never overwrite progression history.

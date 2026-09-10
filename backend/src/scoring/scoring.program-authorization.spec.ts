@@ -1,3 +1,5 @@
+import { ConflictException } from '@nestjs/common';
+
 import type { AuthUser } from '../auth/auth.types';
 import { ScoringService } from './scoring.service';
 
@@ -13,6 +15,46 @@ jest.mock('@nestjs/mongoose', () => ({
 }));
 
 describe('ScoringService Program authorization', () => {
+  it('does not reclassify an already classified rule set', async () => {
+    const service = new ScoringService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    jest.spyOn(service as any, 'requireOwnedRuleSet').mockResolvedValue({
+      templateKind: 'ADMISSION',
+    });
+
+    await expect(
+      service.updateRuleSet(
+        {
+          createdAt: null,
+          email: 'major-head@example.edu.vn',
+          facultyCodes: [],
+          id: 'major-head-1',
+          institutionalCode: 'major-head-1',
+          majorCodes: ['SE'],
+          name: 'Major Head',
+          programIds: [],
+          roleCodes: ['MAJOR_HEAD'],
+        },
+        'rule-set-1',
+        { templateKind: 'PROMOTION' },
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
   it('allows only rule sets linked through an assigned Program UUID', async () => {
     const programId = '01991f90-5f6b-7000-8000-000000000001';
     const query = (result: unknown) => ({

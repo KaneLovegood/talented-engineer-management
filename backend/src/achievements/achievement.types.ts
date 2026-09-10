@@ -1,3 +1,10 @@
+import type {
+  CreditRegulationConfigResponse,
+  CriterionScoringConfig,
+  GpaIncrementConfigResponse,
+  ProfessionalTrainingConfigResponse,
+} from '../scoring/scoring.types';
+
 export const ACHIEVEMENT_STATUSES = [
   'DRAFT',
   'PENDING',
@@ -92,13 +99,6 @@ export interface StudentAchievementResponse {
   updatedAt: string;
 }
 
-import type {
-  CreditRegulationConfigResponse,
-  CriterionScoringConfig,
-  GpaIncrementConfigResponse,
-  ProfessionalTrainingConfigResponse,
-} from '../scoring/scoring.types';
-
 export interface ActiveCycleCriterionResponse {
   achievementTypeId: string | null;
   code: string;
@@ -157,6 +157,7 @@ export interface StudentApplicationResponse {
   scoreBreakdown?: Array<Record<string, unknown>>;
   status: string;
   result?: string | null;
+  decisionReason?: string | null;
   submittedAt: string | null;
   updatedAt: string | null;
   selections: Array<{ criterionCode: string; achievementIds: string[] }>;
