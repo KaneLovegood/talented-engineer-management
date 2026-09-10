@@ -464,9 +464,7 @@ export function ScoringCriteriaManagerList({
   const deleteVersionMutation = useMutation({
     mutationFn: deleteVersion,
     onSuccess: (_, versionId) => {
-      updateCachedRuleSets((items) =>
-        items.filter((item) => item.latestVersion?.id !== versionId),
-      );
+      updateCachedRuleSets((items) => items.filter((item) => item.latestVersion?.id !== versionId));
       void queryClient.invalidateQueries({ queryKey: scoringQueryKeys.all });
       setDeleteVersionConfirm(null);
       notification.success('Đã xóa vĩnh viễn phiên bản tiêu chí.');
@@ -1008,7 +1006,9 @@ export function ScoringCriteriaManagerList({
                             aria-label={`Xóa vĩnh viễn phiên bản ${latestVersion.versionNumber}`}
                             title="Xóa vĩnh viễn phiên bản nếu chưa được gắn cho chương trình hay đợt xét tuyển"
                             disabled={deleteVersionMutation.isPending}
-                            onClick={() => setDeleteVersionConfirm({ ruleSet, version: latestVersion })}
+                            onClick={() =>
+                              setDeleteVersionConfirm({ ruleSet, version: latestVersion })
+                            }
                             className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-rose-200 bg-rose-50 text-rose-700 transition hover:border-rose-300 hover:bg-rose-100"
                           >
                             <Trash2 aria-hidden="true" className="size-4" />

@@ -2820,9 +2820,7 @@ export class ScoringService {
             (professionalTrainingConfig.additionalBonusScore ?? 0)
           : dto.maxScore;
     return {
-      code:
-        definition?.code ??
-        `CUSTOM_${uuidv7().replace(/-/g, '')}`,
+      code: definition?.code ?? `CUSTOM_${uuidv7().replace(/-/g, '')}`,
       categoryCode: definition?.categoryCode ?? null,
       criterionTypeCode: definition?.code ?? null,
       achievementTypeId: input.achievementTypeId,

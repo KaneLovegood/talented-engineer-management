@@ -157,7 +157,9 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
   const fields = criterion.inputSchema ?? [];
   const groups = criterion.scoring?.groups ?? [];
   const matrixGroups = groups.filter((g) => g.method === 'MATRIX');
-  const maxScore = criterion.maxScore ?? (criterion.pointsDescription ? Number(criterion.pointsDescription) : undefined);
+  const maxScore =
+    criterion.maxScore ??
+    (criterion.pointsDescription ? Number(criterion.pointsDescription) : undefined);
   const weight = criterion.weight ?? 1;
   const fallbackScore = criterion.fallbackScore ?? 0;
 
@@ -183,14 +185,14 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-blue-100 bg-gradient-to-r from-blue-50/70 to-indigo-50/40 p-3.5">
         <div className="flex flex-wrap items-center gap-2">
           {maxScore !== undefined && !isNaN(maxScore) && maxScore > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-bold text-[#002b6b] shadow-3xs">
+            <span className="shadow-3xs inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-bold text-[#002b6b]">
               <Award className="size-3.5 text-[#002b6b]" />
               Điểm tối đa: {maxScore} điểm
             </span>
           )}
 
           {weight !== undefined && !isNaN(weight) && weight !== 1 && (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 shadow-3xs">
+            <span className="shadow-3xs inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700">
               <Scale className="size-3.5 text-slate-500" />
               Trọng số: &times;{weight}
             </span>
@@ -215,21 +217,21 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
 
         {criterion.allowMultipleEvidence !== undefined && (
           <span className="text-[11px] font-medium text-slate-500">
-            {criterion.allowMultipleEvidence ? '✓ Cho phép nộp nhiều tệp minh chứng' : '✓ Tối đa 1 tệp minh chứng'}
+            {criterion.allowMultipleEvidence
+              ? '✓ Cho phép nộp nhiều tệp minh chứng'
+              : '✓ Tối đa 1 tệp minh chứng'}
           </span>
         )}
       </div>
 
       {/* Description / Policy Note */}
       {(criterion.description || criterion.condition) && (
-        <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3 text-slate-700 leading-relaxed">
+        <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3 leading-relaxed text-slate-700">
           <div className="flex items-start gap-2">
-            <Sparkles className="size-4 shrink-0 text-amber-500 mt-0.5" />
+            <Sparkles className="mt-0.5 size-4 shrink-0 text-amber-500" />
             <div className="space-y-1">
               <p className="font-semibold text-slate-900">Quy định &amp; Hướng dẫn:</p>
-              <p className="text-slate-600">
-                {criterion.description || criterion.condition}
-              </p>
+              <p className="text-slate-600">{criterion.description || criterion.condition}</p>
             </div>
           </div>
         </div>
@@ -237,7 +239,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
 
       {/* 2. Concrete Scoring Rules */}
       {hasScoringGroups ? (
-        <div className="space-y-3 rounded-xl border border-blue-200/80 bg-white p-4 shadow-3xs">
+        <div className="shadow-3xs space-y-3 rounded-xl border border-blue-200/80 bg-white p-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <h5 className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#002b6b] uppercase">
               <ListChecks className="size-4 text-[#002b6b]" />
@@ -257,7 +259,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
               return (
                 <div
                   key={field.key}
-                  className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-2.5"
+                  className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -304,7 +306,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
               {matrixGroups.map((group) => (
                 <div
                   key={group.id}
-                  className="rounded-xl border border-blue-200/80 bg-white p-3.5 shadow-3xs"
+                  className="shadow-3xs rounded-xl border border-blue-200/80 bg-white p-3.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
                     <div className="flex items-center gap-2 font-bold text-[#002b6b]">
@@ -357,7 +359,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
 
           {criterion.gpaConfig && (
             <div className="grid gap-2 sm:grid-cols-2">
-              <div className="rounded-lg border border-blue-200/80 bg-white p-3 shadow-3xs">
+              <div className="shadow-3xs rounded-lg border border-blue-200/80 bg-white p-3">
                 <span className="block text-[11px] font-semibold text-slate-500">
                   GPA tối thiểu yêu cầu
                 </span>
@@ -365,7 +367,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
                   &ge; {criterion.gpaConfig.minimumGpa} (Thang điểm {criterion.gpaConfig.scale})
                 </span>
               </div>
-              <div className="rounded-lg border border-blue-200/80 bg-white p-3 shadow-3xs">
+              <div className="shadow-3xs rounded-lg border border-blue-200/80 bg-white p-3">
                 <span className="block text-[11px] font-semibold text-slate-500">
                   Điểm sàn cơ sở
                 </span>
@@ -374,13 +376,14 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
                 </span>
               </div>
               {criterion.gpaConfig.pointsPerIncrement > 0 && (
-                <div className="sm:col-span-2 rounded-lg border border-blue-200/80 bg-white p-3 shadow-3xs">
+                <div className="shadow-3xs rounded-lg border border-blue-200/80 bg-white p-3 sm:col-span-2">
                   <span className="block text-[11px] font-semibold text-slate-500">
                     Cộng điểm lũy tiến
                   </span>
                   <span className="mt-0.5 block text-xs font-bold text-indigo-900">
                     Mỗi +{criterion.gpaConfig.gpaIncrement} điểm GPA &rarr; cộng thêm +
-                    {criterion.gpaConfig.pointsPerIncrement} điểm (tối đa {criterion.gpaConfig.maximumGpa})
+                    {criterion.gpaConfig.pointsPerIncrement} điểm (tối đa{' '}
+                    {criterion.gpaConfig.maximumGpa})
                   </span>
                 </div>
               )}
@@ -389,7 +392,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
 
           {criterion.creditConfig && (
             <div className="grid gap-2 sm:grid-cols-2">
-              <div className="rounded-lg border border-blue-200/80 bg-white p-3 shadow-3xs">
+              <div className="shadow-3xs rounded-lg border border-blue-200/80 bg-white p-3">
                 <span className="block text-[11px] font-semibold text-slate-500">
                   Số tín chỉ tích lũy tối thiểu
                 </span>
@@ -397,7 +400,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
                   &ge; {criterion.creditConfig.minimumPassedCredits} tín chỉ
                 </span>
               </div>
-              <div className="rounded-lg border border-blue-200/80 bg-white p-3 shadow-3xs">
+              <div className="shadow-3xs rounded-lg border border-blue-200/80 bg-white p-3">
                 <span className="block text-[11px] font-semibold text-slate-500">
                   Quy định nợ tín chỉ
                 </span>
@@ -412,7 +415,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
 
           {criterion.professionalTrainingConfig && (
             <div className="grid gap-2 sm:grid-cols-2">
-              <div className="rounded-lg border border-blue-200/80 bg-white p-3 shadow-3xs">
+              <div className="shadow-3xs rounded-lg border border-blue-200/80 bg-white p-3">
                 <span className="block text-[11px] font-semibold text-slate-500">
                   Thời lượng tối thiểu
                 </span>
@@ -420,13 +423,15 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
                   &ge; {criterion.professionalTrainingConfig.minimumDurationHours} giờ đào tạo
                 </span>
               </div>
-              <div className="rounded-lg border border-blue-200/80 bg-white p-3 shadow-3xs">
+              <div className="shadow-3xs rounded-lg border border-blue-200/80 bg-white p-3">
                 <span className="block text-[11px] font-semibold text-slate-500">
                   Hình thức công nhận
                 </span>
                 <span className="mt-0.5 block text-sm font-bold text-slate-900">
                   {[
-                    criterion.professionalTrainingConfig.allowOffline ? 'Trực tiếp (Offline)' : null,
+                    criterion.professionalTrainingConfig.allowOffline
+                      ? 'Trực tiếp (Offline)'
+                      : null,
                     criterion.professionalTrainingConfig.allowOnline ? 'Trực tuyến (Online)' : null,
                   ]
                     .filter(Boolean)
@@ -440,7 +445,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
 
       {/* 3. Input Fields to Submit */}
       {fields.length > 0 && (
-        <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3.5 shadow-3xs">
+        <div className="shadow-3xs space-y-2 rounded-xl border border-slate-200 bg-white p-3.5">
           <h5 className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-slate-800 uppercase">
             <BookOpen className="size-3.5 text-[#002b6b]" />
             Các thông tin sinh viên cần kê khai ({fields.length} trường)
@@ -460,19 +465,19 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
                       <span>{f.label}</span>
                       {f.required && <span className="text-rose-600">*</span>}
                     </div>
-                    <span className="text-[10px] rounded bg-white px-1.5 py-0.5 border border-slate-200 text-slate-600 font-medium">
+                    <span className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                       {FIELD_TYPE_LABELS[f.type] || f.type}
                     </span>
                   </div>
 
                   {f.placeholder && (
-                    <p className="mt-1 text-[11px] text-slate-500 italic truncate">
+                    <p className="mt-1 truncate text-[11px] text-slate-500 italic">
                       Gợi ý: {f.placeholder}
                     </p>
                   )}
 
                   {f.options && f.options.length > 0 && (
-                    <p className="mt-1 text-[11px] text-slate-600 truncate">
+                    <p className="mt-1 truncate text-[11px] text-slate-600">
                       Lựa chọn: {f.options.join(', ')}
                     </p>
                   )}
@@ -482,7 +487,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
                       {valBounds.map((b, idx) => (
                         <span
                           key={idx}
-                          className="rounded bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600 font-medium"
+                          className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
                         >
                           {b}
                         </span>
@@ -497,7 +502,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
       )}
 
       {/* 4. Evidence Requirement Box */}
-      <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3.5 shadow-3xs">
+      <div className="shadow-3xs space-y-1.5 rounded-xl border border-slate-200 bg-white p-3.5">
         <h5 className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-slate-800 uppercase">
           <FileText className="size-3.5 text-[#002b6b]" />
           Hồ sơ minh chứng cần nộp
@@ -560,7 +565,7 @@ function RuleGroupCard({ group }: { group: ScoringGroup }) {
   const hasCap = rawCap !== undefined && !isNaN(rawCap) && rawCap > 0;
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-3xs">
+    <div className="shadow-3xs rounded-lg border border-slate-200 bg-white p-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-100 pb-2">
         <div className="flex items-center gap-1.5 font-semibold text-[#002b6b]">
           {group.method === 'TIERS' && <Layers className="size-3.5 text-[#395ca5]" />}

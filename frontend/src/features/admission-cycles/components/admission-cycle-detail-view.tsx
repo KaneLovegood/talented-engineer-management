@@ -1259,8 +1259,7 @@ export function AdmissionCycleDetailView() {
                 {isRosterCycle
                   ? 'Toàn bộ sinh viên đang học'
                   : `SV Năm ${cycle.eligibleUniversityYear ?? 1}`}{' '}
-                ·{' '}
-                {cycle.allowPaperSubmission ? 'Có tiếp nhận hồ sơ giấy' : 'Chỉ trực tuyến'}
+                · {cycle.allowPaperSubmission ? 'Có tiếp nhận hồ sơ giấy' : 'Chỉ trực tuyến'}
               </p>
             </div>
           </div>

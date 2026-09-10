@@ -1110,10 +1110,7 @@ function LinearEditor({
               if (e.target.checked) {
                 onChange({
                   ...linear,
-                  cap:
-                    rawCap !== undefined && rawCap >= (baseScore || 0)
-                      ? rawCap
-                      : (baseScore || 1),
+                  cap: rawCap !== undefined && rawCap >= (baseScore || 0) ? rawCap : baseScore || 1,
                 });
               } else {
                 onChange({

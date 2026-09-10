@@ -577,9 +577,7 @@ function EvaluationCriteriaManageView({
                     }`}
                     aria-hidden="true"
                   />
-                  {selectedVersion
-                    ? versionStatusLabel(selectedVersion)
-                    : 'Hoạt động'}
+                  {selectedVersion ? versionStatusLabel(selectedVersion) : 'Hoạt động'}
                 </span>
                 {!isSystemTemplate && canUpdateCriteria ? (
                   <button
@@ -670,7 +668,10 @@ function EvaluationCriteriaManageView({
                           onClick={() => setShowActivateVersionConfirm(true)}
                           className="h-9 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
                         >
-                          <RotateCcw aria-hidden="true" className="mr-1.5 size-3.5 text-emerald-600" />
+                          <RotateCcw
+                            aria-hidden="true"
+                            className="mr-1.5 size-3.5 text-emerald-600"
+                          />
                           Kích hoạt lại phiên bản
                         </Button>
                       )
@@ -902,7 +903,8 @@ function EvaluationCriteriaManageView({
                 <p className="mt-1 text-xs text-slate-600">
                   Phiên bản này hiện còn được sử dụng bởi{' '}
                   <strong>{deactivateBlockedData.blockingCycleCount}</strong> đợt xét tuyển chưa kết
-                  thúc. Chỉ có thể dừng phiên bản khi mọi đợt liên quan đã công bố kết quả hoặc đã hủy.
+                  thúc. Chỉ có thể dừng phiên bản khi mọi đợt liên quan đã công bố kết quả hoặc đã
+                  hủy.
                 </p>
               </div>
             </div>
@@ -914,8 +916,8 @@ function EvaluationCriteriaManageView({
                   className="flex items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-white p-2.5 text-xs shadow-xs"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-slate-800 truncate">{cycle.name}</p>
-                    <span className="inline-block mt-0.5 rounded bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200">
+                    <p className="truncate font-semibold text-slate-800">{cycle.name}</p>
+                    <span className="mt-0.5 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                       {cycle.status === 'OPEN'
                         ? 'Đang nhận hồ sơ'
                         : cycle.status === 'SCHEDULED'
@@ -930,12 +932,14 @@ function EvaluationCriteriaManageView({
                   {cycle.canReplace ? (
                     <Link
                       href={`/dashboard/admission-cycles/${cycle.cycleId}`}
-                      className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#002b6b] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#1a428a]"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#002b6b] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#1a428a]"
                     >
                       Thay tiêu chí <ExternalLink className="size-3" />
                     </Link>
                   ) : (
-                    <span className="text-[11px] text-slate-400 italic">Không thể thay tiêu chí</span>
+                    <span className="text-[11px] text-slate-400 italic">
+                      Không thể thay tiêu chí
+                    </span>
                   )}
                 </div>
               ))}

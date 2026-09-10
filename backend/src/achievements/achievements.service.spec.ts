@@ -166,7 +166,9 @@ describe('AchievementsService Logic', () => {
     };
     (service as any).connection = { startSession: jest.fn().mockResolvedValue(draftSession) };
     jest.spyOn(service, 'loadCycleForStudent').mockResolvedValue(cycle as never);
-    jest.spyOn(service as any, 'validateSelections').mockResolvedValue({ profile: {}, selections: [] });
+    jest
+      .spyOn(service as any, 'validateSelections')
+      .mockResolvedValue({ profile: {}, selections: [] });
     jest.spyOn(service as any, 'replaceApplicationSelections').mockResolvedValue(undefined);
     jest.spyOn(service as any, 'mapApplication').mockResolvedValue({});
     applicationModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(existing) });
@@ -300,14 +302,17 @@ describe('AchievementsService Logic', () => {
       await service.updateApplicationStatus(systemAdmin, 'application-1', { status: 'REJECTED' });
 
       expect(auditModel.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: 'APPLICATION_DECISION_UPDATED',
-          actorRole: 'SYSTEM_ADMINISTRATOR',
-          actorUserId: systemAdmin.id,
-          entityId: 'application-1',
-          entityType: 'APPLICATION',
-          reason: null,
-        }),
+        [
+          expect.objectContaining({
+            action: 'APPLICATION_DECISION_UPDATED',
+            actorRole: 'SYSTEM_ADMINISTRATOR',
+            actorUserId: systemAdmin.id,
+            entityId: 'application-1',
+            entityType: 'APPLICATION',
+            reason: null,
+          }),
+        ],
+        { session },
       );
     });
 
@@ -336,7 +341,10 @@ describe('AchievementsService Logic', () => {
         updateMany: jest.fn().mockResolvedValue(undefined),
       };
       (service as any).studentAchievementModel = {
-        findById: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
+        findById: jest.fn().mockReturnValue({
+          session: jest.fn().mockReturnThis(),
+          exec: jest.fn().mockResolvedValue(null),
+        }),
       };
 
       await service.updateAchievementReviewStatus(systemAdmin, 'application-1', 'achievement-1', {
@@ -344,21 +352,27 @@ describe('AchievementsService Logic', () => {
       });
 
       expect(auditModel.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: 'APPLICATION_ACHIEVEMENT_REVIEWED',
-          actorRole: 'SYSTEM_ADMINISTRATOR',
-          actorUserId: systemAdmin.id,
-          entityId: 'application-achievement-1',
-          entityType: 'APPLICATION_ACHIEVEMENT',
-          reason: null,
-        }),
+        [
+          expect.objectContaining({
+            action: 'APPLICATION_ACHIEVEMENT_REVIEWED',
+            actorRole: 'SYSTEM_ADMINISTRATOR',
+            actorUserId: systemAdmin.id,
+            entityId: 'application-achievement-1',
+            entityType: 'APPLICATION_ACHIEVEMENT',
+            reason: null,
+          }),
+        ],
+        { session },
       );
       expect(auditModel.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          entityId: 'application-achievement-2',
-          beforeState: { reviewerComment: 'Missing proof', reviewStatus: 'REJECTED' },
-          afterState: { reviewerComment: null, reviewStatus: 'APPROVED' },
-        }),
+        [
+          expect.objectContaining({
+            entityId: 'application-achievement-2',
+            beforeState: { reviewerComment: 'Missing proof', reviewStatus: 'REJECTED' },
+            afterState: { reviewerComment: null, reviewStatus: 'APPROVED' },
+          }),
+        ],
+        { session },
       );
     });
 
