@@ -397,11 +397,6 @@ export function AdmissionCycleDetailView() {
   const isCycleLocked = cycleStatus ? cycleStatus !== 'UNDER_REVIEW' : false;
   const isReadOnly = isCycleLocked || (isEvaluated && !isAdjusting) || !canApprove;
 
-  useEffect(() => {
-    setIsAdjusting(false);
-    setDecisionReason('');
-  }, [selectedAppId]);
-
   const [localComments, setLocalComments] = useState<Record<string, string>>({});
   const [localReviewStatuses, setLocalReviewStatuses] = useState<Record<string, string>>({});
   const [appStatus, setAppStatus] = useState<string>('');
@@ -409,6 +404,11 @@ export function AdmissionCycleDetailView() {
   const [autoScoring, setAutoScoring] = useState<Record<string, boolean>>({});
   const [manualScores, setManualScores] = useState<Record<string, number>>({});
   const [collapsedCards, setCollapsedCards] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setIsAdjusting(false);
+    setDecisionReason('');
+  }, [selectedAppId]);
 
   const toggleCardCollapse = (code: string) => {
     setCollapsedCards((prev) => ({

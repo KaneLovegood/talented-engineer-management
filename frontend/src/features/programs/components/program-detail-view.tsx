@@ -107,6 +107,7 @@ export function ProgramDetailView() {
   }, [user, program]);
 
   const [isCapacityModalOpen, setIsCapacityModalOpen] = useState(false);
+  const [isIncrementYearModalOpen, setIsIncrementYearModalOpen] = useState(false);
   const [capacityInput, setCapacityInput] = useState('');
 
   const updateCapacityMutation = useMutation({
@@ -130,6 +131,7 @@ export function ProgramDetailView() {
       void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
       void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
       notification.success('Đã tăng năm Kỹ sư tài năng.');
+      setIsIncrementYearModalOpen(false);
     },
     onError: (error) => notification.error(getApiErrorMessage(error)),
   });
@@ -389,11 +391,7 @@ export function ProgramDetailView() {
                   type="button"
                   variant="outline"
                   disabled={incrementYearMutation.isPending}
-                  onClick={() => {
-                    if (window.confirm('Tăng năm Kỹ sư tài năng của chương trình này?')) {
-                      incrementYearMutation.mutate();
-                    }
-                  }}
+                  onClick={() => setIsIncrementYearModalOpen(true)}
                   className="h-10 border-slate-300 text-slate-700 hover:bg-slate-50"
                 >
                   Tăng năm Kỹ sư tài năng
@@ -806,6 +804,18 @@ export function ProgramDetailView() {
               : ''
           }
           confirmText="Xác nhận xóa lớp"
+        />
+
+        {/* Increment Talented Engineer Year Modal */}
+        <ConfirmationModal
+          isOpen={isIncrementYearModalOpen}
+          onClose={() => setIsIncrementYearModalOpen(false)}
+          onConfirm={() => incrementYearMutation.mutate()}
+          isLoading={incrementYearMutation.isPending}
+          variant="warning"
+          title="Tăng năm Kỹ sư tài năng"
+          description="Bạn có chắc chắn muốn tăng năm Kỹ sư tài năng của chương trình này?"
+          confirmText="Xác nhận tăng năm"
         />
 
         {/* Update Capacity Modal */}

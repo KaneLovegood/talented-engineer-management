@@ -1,16 +1,12 @@
 'use client';
 
 import {
-  ArrowRight,
   Award,
   BookOpen,
   Calendar,
-  CheckCircle2,
-  FileCheck,
   FileText,
   Grid3X3,
   Hash,
-  HelpCircle,
   Layers,
   ListChecks,
   ListFilter,

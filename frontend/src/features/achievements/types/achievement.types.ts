@@ -1,4 +1,10 @@
 import type { ApplicationFormTemplateConfig } from '@/features/admission-cycles/types/application-form-template.types';
+import type {
+  CreditRegulationConfigResponse,
+  CriterionScoringConfig,
+  GpaIncrementConfigResponse,
+  ProfessionalTrainingConfigResponse,
+} from '@/features/scoring/types/scoring.types';
 
 export type AchievementStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
 export type AchievementSourceFlow = 'MANUAL' | 'AI_ASSISTED';
@@ -77,13 +83,6 @@ export interface StudentAchievement {
   createdAt: string;
   updatedAt: string;
 }
-
-import type {
-  CreditRegulationConfigResponse,
-  CriterionScoringConfig,
-  GpaIncrementConfigResponse,
-  ProfessionalTrainingConfigResponse,
-} from '@/features/scoring/types/scoring.types';
 
 export interface ActiveCycleCriterion {
   code: string;
