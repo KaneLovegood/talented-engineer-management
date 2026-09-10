@@ -11,11 +11,15 @@ async function migrate(): Promise<void> {
   try {
     await client.connect();
     const database = client.db(process.env.MONGODB_DATABASE || undefined);
-    const result = await database.collection('programs').updateMany(
-      { talentedEngineerYear: { $exists: false } },
-      { $set: { talentedEngineerYear: 1 } },
+    const result = await database
+      .collection('programs')
+      .updateMany(
+        { talentedEngineerYear: { $exists: false } },
+        { $set: { talentedEngineerYear: 1 } },
+      );
+    console.log(
+      `Program year backfill: matched=${result.matchedCount}, modified=${result.modifiedCount}`,
     );
-    console.log(`Program year backfill: matched=${result.matchedCount}, modified=${result.modifiedCount}`);
   } finally {
     await client.close();
   }

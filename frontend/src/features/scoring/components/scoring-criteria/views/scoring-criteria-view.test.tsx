@@ -87,21 +87,30 @@ vi.mock('@/features/scoring/hooks/scoring.queries', () => ({
   versionsQueryOptions: () => ({ queryKey: ['versions'] }),
 }));
 
-vi.mock('@/features/scoring/components/scoring-criteria/criterion/criterion-error-boundary', () => ({
-  CriterionErrorBoundary: ({ children }: { children: React.ReactNode }) => children,
-}));
+vi.mock(
+  '@/features/scoring/components/scoring-criteria/criterion/criterion-error-boundary',
+  () => ({
+    CriterionErrorBoundary: ({ children }: { children: React.ReactNode }) => children,
+  }),
+);
 vi.mock('@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-card', () => ({
   ScoringCriterionCard: () => null,
 }));
 vi.mock('@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-form', () => ({
   ScoringCriterionForm: () => null,
 }));
-vi.mock('@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-score-example', () => ({
-  ScoringCriterionScoreExampleDialog: () => null,
-}));
-vi.mock('@/features/scoring/components/scoring-criteria/definitions/scoring-definitions-library-view', () => ({
-  ScoringDefinitionsLibraryView: () => null,
-}));
+vi.mock(
+  '@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-score-example',
+  () => ({
+    ScoringCriterionScoreExampleDialog: () => null,
+  }),
+);
+vi.mock(
+  '@/features/scoring/components/scoring-criteria/definitions/scoring-definitions-library-view',
+  () => ({
+    ScoringDefinitionsLibraryView: () => null,
+  }),
+);
 vi.mock('@/features/scoring/components/scoring-criteria/dialogs/copy-criteria-dialog', () => ({
   CopyCriteriaDialog: () => null,
 }));
@@ -114,15 +123,23 @@ vi.mock('@/features/scoring/components/scoring-criteria/setup/rule-set-setup', (
 vi.mock('@/features/scoring/components/scoring-criteria/setup/system-template-setup', () => ({
   SystemTemplateSetup: () => null,
 }));
-vi.mock('@/features/scoring/components/scoring-criteria/summary/criteria-summary-sticky-bar', () => ({
-  CriteriaSummaryStickyBar: () => null,
-}));
+vi.mock(
+  '@/features/scoring/components/scoring-criteria/summary/criteria-summary-sticky-bar',
+  () => ({
+    CriteriaSummaryStickyBar: () => null,
+  }),
+);
 vi.mock('./scoring-criteria-subviews', async () => {
   const React = await import('react');
   return {
-    Page: ({ children }: { children: React.ReactNode }) => React.createElement('main', null, children),
+    Page: ({ children }: { children: React.ReactNode }) =>
+      React.createElement('main', null, children),
     ScoringCriteriaCreateView: () => null,
-    ScoringCriteriaManagerList: ({ onManage }: { onManage: (id: string, versionId: string) => void }) =>
+    ScoringCriteriaManagerList: ({
+      onManage,
+    }: {
+      onManage: (id: string, versionId: string) => void;
+    }) =>
       React.createElement('button', { onClick: () => onManage('rule-set-1', 'version-1') }, 'Open'),
   };
 });
@@ -134,8 +151,7 @@ vi.mock('@/components/ui/confirmation-modal', () => ({
   }: {
     isOpen: boolean;
     onConfirm?: () => Promise<void> | void;
-  }) =>
-    isOpen ? <button onClick={() => void onConfirm?.()}>Confirm publish</button> : null,
+  }) => (isOpen ? <button onClick={() => void onConfirm?.()}>Confirm publish</button> : null),
 }));
 
 vi.mock('@/lib/notification', () => ({
@@ -147,7 +163,9 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock('next/link', () => ({
+  default: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 const draftVersion: RuleSetVersion = {
   id: 'version-1',

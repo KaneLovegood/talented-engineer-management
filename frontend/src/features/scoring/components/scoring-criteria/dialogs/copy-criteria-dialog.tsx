@@ -225,7 +225,7 @@ export function CopyCriteriaDialog({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Tìm kiếm theo tên..."
-                  className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white pl-9 pr-8 text-sm text-[#191c1e] transition-colors outline-none placeholder:text-[#747782] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                  className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white pr-8 pl-9 text-sm text-[#191c1e] transition-colors outline-none placeholder:text-[#747782] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
                 />
                 {sourcesQuery.isFetching && (
                   <LoaderCircle className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-[#395ca5]" />

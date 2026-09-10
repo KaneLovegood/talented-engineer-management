@@ -38,8 +38,8 @@ export function CyclesView() {
               Xét duyệt hồ sơ sinh viên
             </h1>
             <p className="mt-1 max-w-2xl text-sm text-[#434651]">
-              Theo dõi các đợt xét duyệt dành cho bạn, đối chiếu tiêu chí và khai báo thành tích
-              kèm minh chứng.
+              Theo dõi các đợt xét duyệt dành cho bạn, đối chiếu tiêu chí và khai báo thành tích kèm
+              minh chứng.
             </p>
           </div>
         </div>

@@ -65,9 +65,7 @@ export function CriterionStudentFormPreview({
   return (
     <div
       className={`space-y-5 rounded-xl border p-5 shadow-xs transition-colors duration-200 ${
-        isMandatory
-          ? 'border-red-300 bg-[#fffbfc]'
-          : 'border-[#c4c6d2] bg-[#fcfdff]'
+        isMandatory ? 'border-red-300 bg-[#fffbfc]' : 'border-[#c4c6d2] bg-[#fcfdff]'
       }`}
     >
       {/* Header Info */}
@@ -100,9 +98,7 @@ export function CriterionStudentFormPreview({
                 <span>
                   Trọng số: <strong className="font-bold text-slate-800">{weight}</strong>
                 </span>
-                <InfoTooltip
-                  description="Trọng số đại diện cho mức độ quan trọng của tiêu chí này (Điểm thực nhận = Điểm tiêu chí × Trọng số)."
-                />
+                <InfoTooltip description="Trọng số đại diện cho mức độ quan trọng của tiêu chí này (Điểm thực nhận = Điểm tiêu chí × Trọng số)." />
               </span>
             ) : null}
           </div>

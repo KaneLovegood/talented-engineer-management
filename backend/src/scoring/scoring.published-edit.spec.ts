@@ -104,9 +104,15 @@ function createFixture({
       ),
   };
   const evaluationCycleModel = {
-    aggregate: jest
+    find: jest
       .fn()
-      .mockReturnValue({ exec: jest.fn(async () => groupedCount(evaluationCycleCount)) }),
+      .mockReturnValue(
+        chainQuery(() =>
+          evaluationCycleCount > 0
+            ? [{ scoringRuleSetVersionId: 'version-1', scoringRuleSetVersionHistory: [] }]
+            : [],
+        ),
+      ),
   };
   const applicationModel = {
     aggregate: jest

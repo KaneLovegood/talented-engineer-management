@@ -134,10 +134,7 @@ export class ProgramsRepository {
     return updated;
   }
 
-  async incrementTalentedEngineerYear(
-    id: string,
-    user: AuthUser,
-  ): Promise<ProgramDocument | null> {
+  async incrementTalentedEngineerYear(id: string, user: AuthUser): Promise<ProgramDocument | null> {
     const session = await this.connection.startSession();
     let updated: ProgramDocument | null = null;
     try {

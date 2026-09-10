@@ -192,7 +192,11 @@ const SYSTEM_TEMPLATES = [
     maxScore: 3,
     inputSchema: [
       select('PUBLICATION_RANK', 'Xếp hạng bài báo / tạp chí', ['Q1', 'Q2', 'Q3', 'Q4', 'Khác']),
-      select('AUTHOR_ROLE', 'Vai trò tác giả', ['Tác giả chính', 'Tác giả liên hệ', 'Đồng tác giả']),
+      select('AUTHOR_ROLE', 'Vai trò tác giả', [
+        'Tác giả chính',
+        'Tác giả liên hệ',
+        'Đồng tác giả',
+      ]),
     ],
     scoring: {
       groups: [
@@ -218,8 +222,18 @@ const SYSTEM_TEMPLATES = [
     category: 'PERSONAL_ACHIEVEMENT' as const,
     maxScore: 3,
     inputSchema: [
-      select('AWARD_LEVEL', 'Cấp độ cuộc thi', ['Quốc tế', 'Quốc gia', 'Tỉnh / Thành phố', 'Cấp Trường']),
-      select('AWARD_RANK', 'Thứ hạng giải', ['Giải Nhất', 'Giải Nhì', 'Giải Ba', 'Giải Khuyến khích']),
+      select('AWARD_LEVEL', 'Cấp độ cuộc thi', [
+        'Quốc tế',
+        'Quốc gia',
+        'Tỉnh / Thành phố',
+        'Cấp Trường',
+      ]),
+      select('AWARD_RANK', 'Thứ hạng giải', [
+        'Giải Nhất',
+        'Giải Nhì',
+        'Giải Ba',
+        'Giải Khuyến khích',
+      ]),
     ],
     scoring: {
       groups: [
@@ -247,12 +261,17 @@ const SYSTEM_TEMPLATES = [
   {
     code: 'EXTRACURRICULAR_ACTIVITY',
     name: 'Hoạt động ngoại khóa',
-    description: 'Tham gia ban chủ nhiệm CLB, công tác xã hội, tình nguyện hoặc phong trào sinh viên.',
+    description:
+      'Tham gia ban chủ nhiệm CLB, công tác xã hội, tình nguyện hoặc phong trào sinh viên.',
     category: 'OTHER' as const,
     maxScore: 1,
     inputSchema: [
       select('ACTIVITY_TYPE', 'Loại hình hoạt động', ['Câu lạc bộ', 'Tình nguyện', 'Khác']),
-      select('ACTIVITY_LEVEL', 'Cấp độ tổ chức', ['Cấp Quốc gia', 'Cấp Tỉnh / Thành phố', 'Cấp Trường']),
+      select('ACTIVITY_LEVEL', 'Cấp độ tổ chức', [
+        'Cấp Quốc gia',
+        'Cấp Tỉnh / Thành phố',
+        'Cấp Trường',
+      ]),
     ],
     scoring: {
       groups: [
@@ -283,7 +302,11 @@ export class CriterionTemplateService implements OnModuleInit {
         if (oldDocs.length > 0) {
           for (const doc of oldDocs) {
             const { _id, ...rest } = doc;
-            await this.model.updateOne({ _id: String(_id) }, { $setOnInsert: rest }, { upsert: true });
+            await this.model.updateOne(
+              { _id: String(_id) },
+              { $setOnInsert: rest },
+              { upsert: true },
+            );
           }
         }
         await oldColl.drop().catch(() => {});

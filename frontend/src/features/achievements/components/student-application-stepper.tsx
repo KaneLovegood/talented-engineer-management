@@ -93,9 +93,9 @@ function applicationScreenReducer(
       );
       const isSubmitted = Boolean(
         app.status &&
-          app.status !== 'DRAFT' &&
-          app.status !== 'AWAITING_SUBMISSION' &&
-          !app.requiresCriteriaResubmission,
+        app.status !== 'DRAFT' &&
+        app.status !== 'AWAITING_SUBMISSION' &&
+        !app.requiresCriteriaResubmission,
       );
       return {
         ...state,
@@ -364,20 +364,14 @@ export function StudentApplicationStepper({
   const isRejected = application?.status === 'REJECTED' || application?.result === 'NOT_ADMITTED';
   // A promotion/completion roster row is created for the student up front and
   // behaves like a draft until they submit it.
-  const isDraft =
-    application?.status === 'DRAFT' || application?.status === 'AWAITING_SUBMISSION';
+  const isDraft = application?.status === 'DRAFT' || application?.status === 'AWAITING_SUBMISSION';
   const isUnderReview = application?.status === 'UNDER_REVIEW';
   const isResubmitted = application?.status === 'RESUBMITTED';
   const requiresCriteriaResubmission = Boolean(application?.requiresCriteriaResubmission);
   const submitted = Boolean(
-    application &&
-      !isDraft &&
-      !isSupplementMode &&
-      !isRejected &&
-      !requiresCriteriaResubmission,
+    application && !isDraft && !isSupplementMode && !isRejected && !requiresCriteriaResubmission,
   );
-  const readOnly =
-    expired || (submitted && !requiresCriteriaResubmission) || isRejected;
+  const readOnly = expired || (submitted && !requiresCriteriaResubmission) || isRejected;
 
   const mandatoryStudentCriteria = useMemo(() => {
     if (!cycle) {
@@ -802,9 +796,9 @@ export function StudentApplicationStepper({
                     Bộ tiêu chí xét tuyển của đợt này đã được cập nhật
                   </h4>
                   <p className="text-xs leading-relaxed text-orange-800">
-                    Ban chủ nhiệm đã thay đổi phiên bản tiêu chí đánh giá cho đợt xét tuyển này.
-                    Vui lòng kiểm tra lại đơn đăng ký và lựa chọn lại các thành tích / minh chứng phù hợp
-                    theo bộ tiêu chí mới để nộp lại hồ sơ xét tuyển.
+                    Ban chủ nhiệm đã thay đổi phiên bản tiêu chí đánh giá cho đợt xét tuyển này. Vui
+                    lòng kiểm tra lại đơn đăng ký và lựa chọn lại các thành tích / minh chứng phù
+                    hợp theo bộ tiêu chí mới để nộp lại hồ sơ xét tuyển.
                   </p>
                 </div>
               </div>

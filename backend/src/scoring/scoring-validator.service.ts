@@ -68,7 +68,8 @@ export class ScoringValidatorService {
     if (field.type === 'number') {
       if (
         group.tiers.some(
-          (tier) => (tier.optionValue !== undefined && tier.optionValue !== null) || !this.validRange(tier),
+          (tier) =>
+            (tier.optionValue !== undefined && tier.optionValue !== null) || !this.validRange(tier),
         )
       ) {
         this.invalid(issues, [index], 'Bậc thang số cần khoảng hợp lệ.');
@@ -172,7 +173,13 @@ export class ScoringValidatorService {
   }
 
   private validRange(rule: Pick<TierRuleDto, 'min' | 'max'>): boolean {
-    return rule.min === undefined || rule.min === null || rule.max === undefined || rule.max === null || rule.min < rule.max;
+    return (
+      rule.min === undefined ||
+      rule.min === null ||
+      rule.max === undefined ||
+      rule.max === null ||
+      rule.min < rule.max
+    );
   }
 
   private findRangeOverlaps(
@@ -186,7 +193,12 @@ export class ScoringValidatorService {
     );
     for (let i = 0; i < sorted.length - 1; i += 1) {
       const [left, right] = [sorted[i], sorted[i + 1]];
-      if (left.max === undefined || left.max === null || right.min === undefined || right.min === null) {
+      if (
+        left.max === undefined ||
+        left.max === null ||
+        right.min === undefined ||
+        right.min === null
+      ) {
         continue;
       }
       if (

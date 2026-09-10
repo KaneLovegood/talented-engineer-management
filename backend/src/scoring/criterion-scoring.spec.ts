@@ -125,9 +125,7 @@ describe('criterion scoring', () => {
               id: 'credits',
               method: 'TIERS',
               fieldKey: 'CREDITS',
-              tiers: [
-                { min: 38, max: 45, maxInclusive: false, score: 15 },
-              ],
+              tiers: [{ min: 38, max: 45, maxInclusive: false, score: 15 }],
             },
           ],
         },

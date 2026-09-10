@@ -151,8 +151,7 @@ export function AdmissionCycleCreateDialog({
     const query = criteriaSearch.toLowerCase();
     return availableVersions.filter(
       (v) =>
-        v.name.toLowerCase().includes(query) ||
-        `v${v.versionNumber}`.toLowerCase().includes(query),
+        v.name.toLowerCase().includes(query) || `v${v.versionNumber}`.toLowerCase().includes(query),
     );
   }, [availableVersions, criteriaSearch]);
 
@@ -298,7 +297,7 @@ export function AdmissionCycleCreateDialog({
   function renderCriteriaContent() {
     if (isRefreshing) {
       return (
-        <div className="relative overflow-hidden rounded-2xl border border-dashed border-[#002b6b]/30 bg-[#f4f7ff]/70 p-6 text-center animate-in fade-in duration-300">
+        <div className="animate-in fade-in relative overflow-hidden rounded-2xl border border-dashed border-[#002b6b]/30 bg-[#f4f7ff]/70 p-6 text-center duration-300">
           <div className="flex flex-col items-center justify-center">
             <div className="relative">
               <div className="grid size-12 place-items-center rounded-2xl bg-[#d9e2ff] text-[#002b6b] shadow-xs">
@@ -312,7 +311,7 @@ export function AdmissionCycleCreateDialog({
               Hệ thống đang kiểm tra danh sách bộ tiêu chí đã công bố cho chương trình
             </p>
           </div>
-          <div className="mt-4 grid gap-2.5 sm:grid-cols-2 opacity-60">
+          <div className="mt-4 grid gap-2.5 opacity-60 sm:grid-cols-2">
             <div className="animate-pulse rounded-xl border border-slate-200 bg-white p-3.5 text-left">
               <div className="h-4 w-3/4 rounded bg-slate-200" />
               <div className="mt-2 h-3 w-1/2 rounded bg-slate-200" />
@@ -332,9 +331,7 @@ export function AdmissionCycleCreateDialog({
           <span className="grid size-11 place-items-center rounded-full bg-[#f2f4f7] text-[#747782]">
             <Layers className="size-5" />
           </span>
-          <p className="mt-2 text-xs font-semibold text-[#191c1e]">
-            Chưa chọn chương trình học
-          </p>
+          <p className="mt-2 text-xs font-semibold text-[#191c1e]">Chưa chọn chương trình học</p>
           <p className="mt-0.5 text-[11px] text-[#747782]">
             Vui lòng chọn chương trình học ở trên để hệ thống tải danh sách bộ tiêu chí phù hợp.
           </p>
@@ -355,7 +352,9 @@ export function AdmissionCycleCreateDialog({
             Bộ tiêu chí phải được công bố, đúng loại &quot;
             <span className="font-semibold text-[#191c1e]">{REVIEW_CYCLE_TYPE_LABELS[type]}</span>
             &quot; và thuộc khóa{' '}
-            <span className="font-semibold text-[#191c1e]">{selectedProgram.entryCohortCode}</span>{' '}
+            <span className="font-semibold text-[#191c1e]">
+              {selectedProgram.entryCohortCode}
+            </span>{' '}
             cùng phạm vi áp dụng của chương trình.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
@@ -365,7 +364,9 @@ export function AdmissionCycleCreateDialog({
               disabled={isRefreshing}
               className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#c4c6d2] bg-white px-3.5 text-xs font-semibold text-[#191c1e] shadow-xs hover:bg-[#f7f9fc] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <RefreshCw className={`size-3.5 ${isRefreshing ? 'animate-spin text-[#002b6b]' : ''}`} />
+              <RefreshCw
+                className={`size-3.5 ${isRefreshing ? 'animate-spin text-[#002b6b]' : ''}`}
+              />
               <span>{isRefreshing ? 'Đang tải lại...' : 'Tải lại dữ liệu'}</span>
             </button>
             <a
@@ -419,9 +420,7 @@ export function AdmissionCycleCreateDialog({
                       ) : (
                         <div className="size-4 rounded-full border border-slate-300" />
                       )}
-                      <p className="truncate text-xs font-bold text-[#191c1e]">
-                        {version.name}
-                      </p>
+                      <p className="truncate text-xs font-bold text-[#191c1e]">{version.name}</p>
                     </div>
                     <p className="mt-1 text-[11px] text-[#747782]">
                       Phiên bản v{version.versionNumber} · {version.criterionCount} tiêu chí
@@ -429,9 +428,7 @@ export function AdmissionCycleCreateDialog({
                   </div>
                   <span
                     className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                      isSelected
-                        ? 'bg-[#002b6b] text-white'
-                        : 'bg-[#e4f4e8] text-[#0b6b3e]'
+                      isSelected ? 'bg-[#002b6b] text-white' : 'bg-[#e4f4e8] text-[#0b6b3e]'
                     }`}
                   >
                     {isSelected ? 'Đang chọn' : 'Đã công bố'}
@@ -546,7 +543,10 @@ export function AdmissionCycleCreateDialog({
             <div className={`grid gap-4 ${isRosterCycle ? 'sm:grid-cols-1' : 'sm:grid-cols-3'}`}>
               <div className={isRosterCycle ? 'sm:col-span-1' : 'sm:col-span-2'}>
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-semibold text-[#434651]" htmlFor="cycle-program">
+                  <label
+                    className="block text-xs font-semibold text-[#434651]"
+                    htmlFor="cycle-program"
+                  >
                     ÁP DỤNG CHO CHƯƠNG TRÌNH HỌC <span className="text-rose-600">*</span>
                   </label>
                   {isRefreshing && (
@@ -573,7 +573,10 @@ export function AdmissionCycleCreateDialog({
 
               {!isRosterCycle && (
                 <div>
-                  <label className="block text-xs font-semibold text-[#434651]" htmlFor="cycle-quota">
+                  <label
+                    className="block text-xs font-semibold text-[#434651]"
+                    htmlFor="cycle-quota"
+                  >
                     CHỈ TIÊU TUYỂN (SV)
                   </label>
                   <input
@@ -785,8 +788,12 @@ export function AdmissionCycleCreateDialog({
                     title="Tải lại danh sách bộ tiêu chí"
                     className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 shadow-2xs hover:bg-slate-100 hover:text-[#002b6b] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <RefreshCw className={`size-3.5 ${isRefreshing ? 'animate-spin text-[#002b6b]' : ''}`} />
-                    <span className="hidden sm:inline">{isRefreshing ? 'Đang tải...' : 'Làm mới'}</span>
+                    <RefreshCw
+                      className={`size-3.5 ${isRefreshing ? 'animate-spin text-[#002b6b]' : ''}`}
+                    />
+                    <span className="hidden sm:inline">
+                      {isRefreshing ? 'Đang tải...' : 'Làm mới'}
+                    </span>
                   </button>
                 </div>
               )}
