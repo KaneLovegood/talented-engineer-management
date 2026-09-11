@@ -9,6 +9,7 @@ import {
   Eye,
   FileEdit,
   FolderLock,
+  GraduationCap,
   Lock,
   MoreVertical,
   Plus,
@@ -55,13 +56,13 @@ const RESOURCE_INFO: Record<string, { label: string; description: string }> = {
     label: 'Chương trình đào tạo',
     description: 'Chương trình KSTN, khung chương trình và các học phần',
   },
-  CRITERIA: {
-    label: 'Tiêu chí đánh giá',
-    description: 'Bộ tiêu chí, quy tắc tính điểm và phiên bản tiêu chí',
-  },
   PROGRAM_CYCLE: {
     label: 'Đợt xét tuyển',
     description: 'Thiết lập đợt xét tuyển, chỉ tiêu, biểu mẫu và phê duyệt hồ sơ',
+  },
+  CRITERIA: {
+    label: 'Tiêu chí đánh giá',
+    description: 'Bộ tiêu chí, quy tắc tính điểm và phiên bản tiêu chí',
   },
   COORDINATOR: {
     label: 'Quản lý Người phụ trách',
@@ -75,6 +76,15 @@ const RESOURCE_INFO: Record<string, { label: string; description: string }> = {
     label: 'Vai trò & Phân quyền',
     description: 'Cấu hình vai trò và ma trận quyền hạn hệ thống',
   },
+};
+
+const RESOURCE_MENU_ORDER: Record<string, number> = {
+  PROGRAM: 1,
+  PROGRAM_CYCLE: 2,
+  CRITERIA: 3,
+  COORDINATOR: 4,
+  USER: 5,
+  ROLE: 6,
 };
 
 const SCOPE_LABELS: Record<RbacScope, { label: string; desc: string }> = {
@@ -229,10 +239,16 @@ export function PermissionMatrixView() {
       }
     }
 
-    return Array.from(map.entries()).map(([res, data]) => ({
-      resource: res as RbacResource,
-      ...data,
-    }));
+    return Array.from(map.entries())
+      .map(([res, data]) => ({
+        resource: res as RbacResource,
+        ...data,
+      }))
+      .sort((a, b) => {
+        const orderA = RESOURCE_MENU_ORDER[a.resource] ?? 99;
+        const orderB = RESOURCE_MENU_ORDER[b.resource] ?? 99;
+        return orderA - orderB;
+      });
   }, [catalog]);
 
   const [selectedRoleCode, setSelectedRoleCode] = useState<string>(
@@ -274,6 +290,26 @@ export function PermissionMatrixView() {
     }
     return list;
   }, [roles, debouncedSearch]);
+
+  // Group resources into Chương trình & Đào tạo vs Quản trị hệ thống (matching sidebar menu)
+  const categorizedResources = useMemo(() => {
+    const PROGRAM_RESOURCES = new Set(['PROGRAM', 'PROGRAM_CYCLE', 'CRITERIA', 'COORDINATOR']);
+    const programList: typeof dynamicResources = [];
+    const managementList: typeof dynamicResources = [];
+
+    for (const item of dynamicResources) {
+      if (PROGRAM_RESOURCES.has(item.resource)) {
+        programList.push(item);
+      } else {
+        managementList.push(item);
+      }
+    }
+
+    return {
+      programResources: programList,
+      managementResources: managementList,
+    };
+  }, [dynamicResources]);
 
   useEffect(() => {
     if (roles.length > 0) {
@@ -525,7 +561,7 @@ export function PermissionMatrixView() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm kiếm vai trò theo tên hoặc mã..."
+                placeholder="Tìm kiếm vai trò"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-8 pl-9 text-xs transition-all placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
               />
               {search && (
@@ -541,9 +577,9 @@ export function PermissionMatrixView() {
           </div>
 
           {/* Master-Detail Layout (2 Columns) */}
-          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+          <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
             {/* Left Column: Role List (4 cols) */}
-            <div className="sticky top-20 flex flex-col gap-2.5 lg:col-span-4">
+            <div className="flex flex-col gap-2.5 pr-1 pb-1 max-lg:max-h-[500px] max-lg:overflow-y-auto lg:col-span-4">
               {isLoadingRoles ? (
                 <div className="rounded-2xl border border-slate-200 bg-white p-4">
                   <TableSkeleton rows={5} />
@@ -555,6 +591,7 @@ export function PermissionMatrixView() {
               ) : (
                 filteredRoles.map((role) => {
                   const isSelected = role.code === selectedRoleCode;
+                  const badge = getRoleScopeBadge(role.scopeType);
                   return (
                     <button
                       key={role.code}
@@ -574,9 +611,6 @@ export function PermissionMatrixView() {
                             }`}
                           >
                             {role.name}
-                          </p>
-                          <p className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
-                            {role.code}
                           </p>
                         </div>
 
@@ -605,25 +639,13 @@ export function PermissionMatrixView() {
                           </span>
                         )}
 
-                        {(() => {
-                          const badge = getRoleScopeBadge(role.scopeType);
-                          if (!badge) {
-                            return null;
-                          }
-                          return (
-                            <span
-                              className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${badge.className}`}
-                            >
-                              {badge.label}
-                            </span>
-                          );
-                        })()}
-
-                        <span className="text-slate-300">•</span>
-                        <span className="text-[11px] font-medium text-slate-600">
-                          {role.permissionCount} quyền
-                        </span>
-
+                        {badge && (
+                          <span
+                            className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${badge.className}`}
+                          >
+                            {badge.label}
+                          </span>
+                        )}
                         <span className="text-slate-300">•</span>
                         <span className="inline-flex items-center gap-1 text-[11px] text-slate-600">
                           <Users className="size-3 text-slate-400" />
@@ -637,10 +659,10 @@ export function PermissionMatrixView() {
             </div>
 
             {/* Right Column: Permission Matrix for Selected Role (8 cols) */}
-            <div className="flex flex-col gap-4 lg:col-span-8">
+            <div className="flex h-full flex-col justify-between gap-4 lg:col-span-8">
               {/* Role Header Banner */}
               {roleDetail && (
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                <div className="shrink-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                   <div className="flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -666,12 +688,6 @@ export function PermissionMatrixView() {
 
                         <p className="mt-1 text-xs text-slate-600">
                           {roleDetail.description || 'Chưa có mô tả cho vai trò này'}
-                        </p>
-
-                        <p className="mt-1 text-[11px] text-slate-500 italic">
-                          {roleDetail.isSystem
-                            ? 'Vai trò hệ thống: không thể đổi tên hay xoá. Bạn vẫn chỉnh được mô tả và quyền.'
-                            : 'Vai trò tùy chỉnh: có thể chỉnh sửa tên, mô tả hoặc xóa khi không có tài khoản liên kết.'}
                         </p>
 
                         {isOwnRole && !isSystemAdmin && (
@@ -833,20 +849,20 @@ export function PermissionMatrixView() {
               )}
 
               {/* Permission Matrix Table */}
-              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+              <div className="flex flex-1 flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
                 {isLoadingRoleDetail ? (
                   <div className="p-6">
                     <TableSkeleton rows={8} />
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-left text-xs">
+                  <div className="flex flex-1 flex-col overflow-x-auto">
+                    <table className="h-full w-full border-collapse text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-100 bg-slate-50/90 font-semibold tracking-wider text-slate-700 uppercase">
-                          <th className="py-3 pr-2 pl-4">Tài nguyên</th>
-                          <th className="w-10 px-1 py-3 text-center">Xem</th>
-                          <th className="w-10 px-1 py-3 text-center">Tạo</th>
-                          <th className="w-10 px-1 py-3 text-center">Sửa</th>
+                          <th className="py-3.5 pr-2 pl-4">Tài nguyên</th>
+                          <th className="w-10 px-1 py-3.5 text-center">Xem</th>
+                          <th className="w-10 px-1 py-3.5 text-center">Tạo</th>
+                          <th className="w-10 px-1 py-3.5 text-center">Sửa</th>
                           <th className="w-10 px-1 py-3 text-center">Xóa</th>
                           <th className="w-10 px-1 py-3 text-center">Duyệt</th>
                           {canEditCurrentRole && (
@@ -855,122 +871,271 @@ export function PermissionMatrixView() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-slate-800">
-                        {dynamicResources.map((meta) => {
-                          const resource = meta.resource;
-
-                          const hasRead = meta.actions.includes('READ');
-                          const isReadChecked = matrixState.has(`${resource}_READ`);
-
-                          const hasCreate = meta.actions.includes('CREATE');
-                          const isCreateChecked = matrixState.has(`${resource}_CREATE`);
-
-                          const hasUpdate = meta.actions.includes('UPDATE');
-                          const isUpdateChecked = matrixState.has(`${resource}_UPDATE`);
-
-                          const hasDelete = meta.actions.includes('DELETE');
-                          const isDeleteChecked = matrixState.has(`${resource}_DELETE`);
-
-                          const hasApprove = meta.actions.includes('APPROVE');
-                          const isApproveChecked = matrixState.has(`${resource}_APPROVE`);
-
-                          return (
-                            <tr key={resource} className="transition-colors hover:bg-slate-50/60">
-                              {/* Resource Name */}
-                              <td className="py-3 pr-2 pl-4">
-                                <p className="leading-tight font-semibold text-slate-900">
-                                  {meta.label}
-                                </p>
-                                <p className="mt-0.5 font-mono text-[10px] font-medium text-blue-600 uppercase">
-                                  {resource}
-                                </p>
+                        {/* Nhóm 1: Chương trình & Đào tạo */}
+                        {categorizedResources.programResources.length > 0 && (
+                          <>
+                            <tr className="border-y border-slate-200 bg-[#f0f4fa] text-[11px] font-bold tracking-wider text-[#002b6b] uppercase">
+                              <td colSpan={canEditCurrentRole ? 7 : 6} className="py-2.5 pr-2 pl-4">
+                                <div className="flex items-center gap-2">
+                                  <GraduationCap className="size-4 text-[#002b6b]" />
+                                  <span>Chương trình & Đào tạo</span>
+                                </div>
                               </td>
-
-                              {/* READ */}
-                              <td className="px-1 py-3 text-center">
-                                <MatrixCell
-                                  hasAction={hasRead}
-                                  checked={isReadChecked}
-                                  editable={canEditCurrentRole}
-                                  onToggle={() => handleToggleAction(resource, 'READ')}
-                                  ariaLabel={`Quyền xem ${meta.label}`}
-                                />
-                              </td>
-
-                              {/* CREATE */}
-                              <td className="px-1 py-3 text-center">
-                                <MatrixCell
-                                  hasAction={hasCreate}
-                                  checked={isCreateChecked}
-                                  editable={canEditCurrentRole}
-                                  onToggle={() => handleToggleAction(resource, 'CREATE')}
-                                  ariaLabel={`Quyền tạo ${meta.label}`}
-                                />
-                              </td>
-
-                              {/* UPDATE */}
-                              <td className="px-1 py-3 text-center">
-                                <MatrixCell
-                                  hasAction={hasUpdate}
-                                  checked={isUpdateChecked}
-                                  editable={canEditCurrentRole}
-                                  onToggle={() => handleToggleAction(resource, 'UPDATE')}
-                                  ariaLabel={`Quyền sửa ${meta.label}`}
-                                />
-                              </td>
-
-                              {/* DELETE */}
-                              <td className="px-1 py-3 text-center">
-                                <MatrixCell
-                                  hasAction={hasDelete}
-                                  checked={isDeleteChecked}
-                                  editable={canEditCurrentRole}
-                                  onToggle={() => handleToggleAction(resource, 'DELETE')}
-                                  ariaLabel={`Quyền xóa ${meta.label}`}
-                                />
-                              </td>
-
-                              {/* APPROVE */}
-                              <td className="px-1 py-3 text-center">
-                                <MatrixCell
-                                  hasAction={hasApprove}
-                                  checked={isApproveChecked}
-                                  editable={canEditCurrentRole}
-                                  onToggle={() => handleToggleAction(resource, 'APPROVE')}
-                                  ariaLabel={`Quyền duyệt ${meta.label}`}
-                                />
-                              </td>
-
-                              {/* ROW QUICK ACTIONS */}
-                              {canEditCurrentRole && (
-                                <td className="w-28 py-3 pr-4 pl-1 text-center whitespace-nowrap">
-                                  <div className="flex items-center justify-center gap-1 text-[11px]">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleRowSelectAll(resource)}
-                                      className="rounded px-1 py-0.5 font-medium text-blue-700 hover:bg-blue-50"
-                                    >
-                                      Tất cả
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleRowSelectCrud(resource)}
-                                      className="rounded px-1 py-0.5 font-medium text-slate-600 hover:bg-slate-100"
-                                    >
-                                      CRUD
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleRowDeselectAll(resource)}
-                                      className="rounded px-1 py-0.5 font-medium text-red-600 hover:bg-red-50"
-                                    >
-                                      Bỏ
-                                    </button>
-                                  </div>
-                                </td>
-                              )}
                             </tr>
-                          );
-                        })}
+                            {categorizedResources.programResources.map((meta) => {
+                              const resource = meta.resource;
+
+                              const hasRead = meta.actions.includes('READ');
+                              const isReadChecked = matrixState.has(`${resource}_READ`);
+
+                              const hasCreate = meta.actions.includes('CREATE');
+                              const isCreateChecked = matrixState.has(`${resource}_CREATE`);
+
+                              const hasUpdate = meta.actions.includes('UPDATE');
+                              const isUpdateChecked = matrixState.has(`${resource}_UPDATE`);
+
+                              const hasDelete = meta.actions.includes('DELETE');
+                              const isDeleteChecked = matrixState.has(`${resource}_DELETE`);
+
+                              const hasApprove = meta.actions.includes('APPROVE');
+                              const isApproveChecked = matrixState.has(`${resource}_APPROVE`);
+
+                              return (
+                                <tr
+                                  key={resource}
+                                  className="transition-colors hover:bg-slate-50/60"
+                                >
+                                  {/* Resource Name */}
+                                  <td className="py-3 pr-2 pl-4">
+                                    <p className="leading-tight font-semibold text-slate-900">
+                                      {meta.label}
+                                    </p>
+                                    <p className="mt-0.5 font-mono text-[10px] font-medium text-blue-600 uppercase">
+                                      {resource}
+                                    </p>
+                                  </td>
+
+                                  {/* READ */}
+                                  <td className="px-1 py-3 text-center">
+                                    <MatrixCell
+                                      hasAction={hasRead}
+                                      checked={isReadChecked}
+                                      editable={canEditCurrentRole}
+                                      onToggle={() => handleToggleAction(resource, 'READ')}
+                                      ariaLabel={`Quyền xem ${meta.label}`}
+                                    />
+                                  </td>
+
+                                  {/* CREATE */}
+                                  <td className="px-1 py-3 text-center">
+                                    <MatrixCell
+                                      hasAction={hasCreate}
+                                      checked={isCreateChecked}
+                                      editable={canEditCurrentRole}
+                                      onToggle={() => handleToggleAction(resource, 'CREATE')}
+                                      ariaLabel={`Quyền tạo ${meta.label}`}
+                                    />
+                                  </td>
+
+                                  {/* UPDATE */}
+                                  <td className="px-1 py-3 text-center">
+                                    <MatrixCell
+                                      hasAction={hasUpdate}
+                                      checked={isUpdateChecked}
+                                      editable={canEditCurrentRole}
+                                      onToggle={() => handleToggleAction(resource, 'UPDATE')}
+                                      ariaLabel={`Quyền sửa ${meta.label}`}
+                                    />
+                                  </td>
+
+                                  {/* DELETE */}
+                                  <td className="px-1 py-3 text-center">
+                                    <MatrixCell
+                                      hasAction={hasDelete}
+                                      checked={isDeleteChecked}
+                                      editable={canEditCurrentRole}
+                                      onToggle={() => handleToggleAction(resource, 'DELETE')}
+                                      ariaLabel={`Quyền xóa ${meta.label}`}
+                                    />
+                                  </td>
+
+                                  {/* APPROVE */}
+                                  <td className="px-1 py-3 text-center">
+                                    <MatrixCell
+                                      hasAction={hasApprove}
+                                      checked={isApproveChecked}
+                                      editable={canEditCurrentRole}
+                                      onToggle={() => handleToggleAction(resource, 'APPROVE')}
+                                      ariaLabel={`Quyền duyệt ${meta.label}`}
+                                    />
+                                  </td>
+
+                                  {/* ROW QUICK ACTIONS */}
+                                  {canEditCurrentRole && (
+                                    <td className="w-28 py-3 pr-4 pl-1 text-center whitespace-nowrap">
+                                      <div className="flex items-center justify-center gap-1 text-[11px]">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRowSelectAll(resource)}
+                                          className="rounded px-1 py-0.5 font-medium text-blue-700 hover:bg-blue-50"
+                                        >
+                                          Tất cả
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRowSelectCrud(resource)}
+                                          className="rounded px-1 py-0.5 font-medium text-slate-600 hover:bg-slate-100"
+                                        >
+                                          CRUD
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRowDeselectAll(resource)}
+                                          className="rounded px-1 py-0.5 font-medium text-red-600 hover:bg-red-50"
+                                        >
+                                          Bỏ
+                                        </button>
+                                      </div>
+                                    </td>
+                                  )}
+                                </tr>
+                              );
+                            })}
+                          </>
+                        )}
+
+                        {/* Nhóm 2: Quản trị hệ thống */}
+                        {categorizedResources.managementResources.length > 0 && (
+                          <>
+                            <tr className="border-y border-slate-200 bg-[#f0f4fa] text-[11px] font-bold tracking-wider text-[#002b6b] uppercase">
+                              <td colSpan={canEditCurrentRole ? 7 : 6} className="py-2.5 pr-2 pl-4">
+                                <div className="flex items-center gap-2">
+                                  <ShieldCheck className="size-4 text-[#002b6b]" />
+                                  <span>Quản trị hệ thống</span>
+                                </div>
+                              </td>
+                            </tr>
+                            {categorizedResources.managementResources.map((meta) => {
+                              const resource = meta.resource;
+
+                              const hasRead = meta.actions.includes('READ');
+                              const isReadChecked = matrixState.has(`${resource}_READ`);
+
+                              const hasCreate = meta.actions.includes('CREATE');
+                              const isCreateChecked = matrixState.has(`${resource}_CREATE`);
+
+                              const hasUpdate = meta.actions.includes('UPDATE');
+                              const isUpdateChecked = matrixState.has(`${resource}_UPDATE`);
+
+                              const hasDelete = meta.actions.includes('DELETE');
+                              const isDeleteChecked = matrixState.has(`${resource}_DELETE`);
+
+                              const hasApprove = meta.actions.includes('APPROVE');
+                              const isApproveChecked = matrixState.has(`${resource}_APPROVE`);
+
+                              return (
+                                <tr
+                                  key={resource}
+                                  className="transition-colors hover:bg-slate-50/60"
+                                >
+                                  {/* Resource Name */}
+                                  <td className="py-3 pr-2 pl-4">
+                                    <p className="leading-tight font-semibold text-slate-900">
+                                      {meta.label}
+                                    </p>
+                                    <p className="mt-0.5 font-mono text-[10px] font-medium text-blue-600 uppercase">
+                                      {resource}
+                                    </p>
+                                  </td>
+
+                                  {/* READ */}
+                                  <td className="px-1 py-3 text-center">
+                                    <MatrixCell
+                                      hasAction={hasRead}
+                                      checked={isReadChecked}
+                                      editable={canEditCurrentRole}
+                                      onToggle={() => handleToggleAction(resource, 'READ')}
+                                      ariaLabel={`Quyền xem ${meta.label}`}
+                                    />
+                                  </td>
+
+                                  {/* CREATE */}
+                                  <td className="px-1 py-3 text-center">
+                                    <MatrixCell
+                                      hasAction={hasCreate}
+                                      checked={isCreateChecked}
+                                      editable={canEditCurrentRole}
+                                      onToggle={() => handleToggleAction(resource, 'CREATE')}
+                                      ariaLabel={`Quyền tạo ${meta.label}`}
+                                    />
+                                  </td>
+
+                                  {/* UPDATE */}
+                                  <td className="px-1 py-3 text-center">
+                                    <MatrixCell
+                                      hasAction={hasUpdate}
+                                      checked={isUpdateChecked}
+                                      editable={canEditCurrentRole}
+                                      onToggle={() => handleToggleAction(resource, 'UPDATE')}
+                                      ariaLabel={`Quyền sửa ${meta.label}`}
+                                    />
+                                  </td>
+
+                                  {/* DELETE */}
+                                  <td className="px-1 py-3 text-center">
+                                    <MatrixCell
+                                      hasAction={hasDelete}
+                                      checked={isDeleteChecked}
+                                      editable={canEditCurrentRole}
+                                      onToggle={() => handleToggleAction(resource, 'DELETE')}
+                                      ariaLabel={`Quyền xóa ${meta.label}`}
+                                    />
+                                  </td>
+
+                                  {/* APPROVE */}
+                                  <td className="px-1 py-3 text-center">
+                                    <MatrixCell
+                                      hasAction={hasApprove}
+                                      checked={isApproveChecked}
+                                      editable={canEditCurrentRole}
+                                      onToggle={() => handleToggleAction(resource, 'APPROVE')}
+                                      ariaLabel={`Quyền duyệt ${meta.label}`}
+                                    />
+                                  </td>
+
+                                  {/* ROW QUICK ACTIONS */}
+                                  {canEditCurrentRole && (
+                                    <td className="w-28 py-3 pr-4 pl-1 text-center whitespace-nowrap">
+                                      <div className="flex items-center justify-center gap-1 text-[11px]">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRowSelectAll(resource)}
+                                          className="rounded px-1 py-0.5 font-medium text-blue-700 hover:bg-blue-50"
+                                        >
+                                          Tất cả
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRowSelectCrud(resource)}
+                                          className="rounded px-1 py-0.5 font-medium text-slate-600 hover:bg-slate-100"
+                                        >
+                                          CRUD
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRowDeselectAll(resource)}
+                                          className="rounded px-1 py-0.5 font-medium text-red-600 hover:bg-red-50"
+                                        >
+                                          Bỏ
+                                        </button>
+                                      </div>
+                                    </td>
+                                  )}
+                                </tr>
+                              );
+                            })}
+                          </>
+                        )}
                       </tbody>
                     </table>
                   </div>

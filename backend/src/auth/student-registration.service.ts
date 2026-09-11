@@ -76,7 +76,7 @@ export class StudentRegistrationService {
     const studentCode = dto.studentCode.trim();
     const fullName = dto.fullName.trim();
     if (dto.password !== dto.confirmPassword) {
-      throw new BadRequestException('Password confirmation does not match.');
+      throw new BadRequestException('Mật khẩu xác nhận không khớp.');
     }
 
     const [major, existingUser, existingStudent] = await Promise.all([
@@ -85,23 +85,27 @@ export class StudentRegistrationService {
       this.studentModel.exists({ studentCode }),
     ]);
     if (!major) {
-      throw new NotFoundException('Major does not exist or is inactive.');
+      throw new NotFoundException('Ngành học không tồn tại hoặc đã bị vô hiệu hóa.');
     }
     if (existingUser || existingStudent) {
-      throw new ConflictException('Student code is already registered.');
+      throw new ConflictException('Mã số sinh viên này đã được đăng ký tài khoản.');
     }
 
     const email = dto.email.trim().toLowerCase();
     if (await this.authUserModel.exists({ institutionalEmail: email })) {
-      throw new ConflictException('Student email is already registered.');
+      throw new ConflictException('Email sinh viên này đã được đăng ký tài khoản.');
     }
     if (!(await this.store.reserveHourlyEmail(studentCode))) {
-      throw this.tooManyRequests('OTP request limit reached. Please try again in one hour.');
+      throw this.tooManyRequests('Bạn đã đạt giới hạn nhận mã OTP. Vui lòng thử lại sau 1 giờ.');
     }
+
+    const rawCohort = dto.cohort?.trim() || '';
+    const cohortDigits = rawCohort.replace(/^K/i, '');
+    const cohort = cohortDigits ? `K${cohortDigits}` : this.calculateCohort(studentCode);
 
     const token = randomBytes(32).toString('base64url');
     const registration: PendingStudentRegistration = {
-      cohort: this.calculateCohort(studentCode),
+      cohort,
       email,
       fullName,
       majorCode: major.code,
@@ -172,7 +176,7 @@ export class StudentRegistrationService {
       });
     } catch (error) {
       if (this.isDuplicateKeyError(error)) {
-        throw new ConflictException('Student account is already registered.');
+        throw new ConflictException('Tài khoản sinh viên này đã được đăng ký.');
       }
       throw error;
     } finally {

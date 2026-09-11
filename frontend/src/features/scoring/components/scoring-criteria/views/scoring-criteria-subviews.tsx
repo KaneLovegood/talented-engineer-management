@@ -584,9 +584,6 @@ export function ScoringCriteriaManagerList({
       {topNav}
       <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="max-w-3xl">
-          <p className="text-[12px] font-semibold tracking-[0.08em] text-[#395ca5] uppercase">
-            Cấu hình xét chọn KSTN
-          </p>
           <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
             Tiêu chí đánh giá
           </h1>

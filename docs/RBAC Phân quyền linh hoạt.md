@@ -37,7 +37,7 @@ Nguyễn Văn A  →  MAJOR_HEAD  →  PROGRAM_CREATE, CRITERIA_READ, ...
 ```
 
 Hệ thống KSTN mở rộng thêm 2 khái niệm:
-- **Scope (Phạm vi):** Quyền chỉ áp dụng trong phạm vi nhất định (toàn trường / khoa / ngành).
+- **Scope (Phạm vi):** Quyền chỉ áp dụng trong phạm vi nhất định (toàn trường / khoa / ngành). Trong đây có 2 role đặc biệt là System_admin (Toàn trường) và Student (cá nhân) được gán thẳng scope.
 - **Delegation (Ủy quyền):** Coordinator được cấp trên ủy quyền cho từng chương trình cụ thể.
 
 ---
@@ -76,6 +76,7 @@ Hệ thống KSTN mở rộng thêm 2 khái niệm:
 ```
 
 > **Lưu ý quan trọng:** Cả 3 lớp phải đều PASS thì mới được phép. Fail bất kỳ lớp nào → 403 Forbidden.
+> **Một lưu ý quan trọng khác:** trong kiến trúc này Role chỉ là container để chứa các Permission vì vậy không dùng role để xét tính hợp lệ cho API thay vào đó dựa vào Permission để quyết định Role đó có quyền thực thi với Resource đó hay không và dùng Scope để biết được họ có thể thao tác tới mức nào.
 
 ---
 
@@ -83,19 +84,19 @@ Hệ thống KSTN mở rộng thêm 2 khái niệm:
 
 ### 3.1 Permission (Quyền)
 
-Một quyền = một thao tác cụ thể trên một loại tài nguyên.
+Một quyền = một thao tác cụ thể trên một loại tài nguyên (Resource ở đây được xác định là các table trong cơ sở dữ liệu).
 
 **Cú pháp:** `{RESOURCE}_{ACTION}`  
 **Ví dụ:** `PROGRAM_CREATE`, `CRITERIA_READ`, `ACHIEVEMENT_DELETE`
 
 Có **5 hành động (actions):**
 
-| Action | Ý nghĩa |
-|--------|---------|
-| `READ` | Xem / đọc dữ liệu |
-| `CREATE` | Tạo mới |
-| `UPDATE` | Chỉnh sửa |
-| `DELETE` | Xóa |
+| Action    | Ý nghĩa                     |
+| --------- | --------------------------- |
+| `READ`    | Xem / đọc dữ liệu           |
+| `CREATE`  | Tạo mới                     |
+| `UPDATE`  | Chỉnh sửa                   |
+| `DELETE`  | Xóa                         |
 | `APPROVE` | Phê duyệt / công bố kết quả |
 
 Có **7 loại tài nguyên (resources):**
@@ -267,7 +268,7 @@ Bảng dưới đây thể hiện quyền mặc định khi seed DB. Admin có t
 | ROLE_UPDATE | ✅ | | | | | | | |
 | ROLE_DELETE | ✅ | | | | | | | |
 
-> **Lưu ý:** Đây là quyền mặc định khi seed. Admin có thể tuỳ chỉnh qua UI (trừ SYSTEM_ADMINISTRATOR và STUDENT).
+> **Lưu ý:** Đây là quyền mặc định khi seed. Admin có thể tuỳ chỉnh qua UI (trừ SYSTEM_ADMINISTRATOR và STUDENT được set theo bộ quyền mặc định).
 
 ---
 

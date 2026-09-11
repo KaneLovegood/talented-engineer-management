@@ -181,11 +181,9 @@ export function UsersManagementView() {
               </div>
               <div>
                 <h1 className="text-2xl font-bold tracking-tight text-[#191c1e]">
-                  Quản lý tài khoản & Phân quyền
+                  Quản lý tài khoản
                 </h1>
-                <p className="text-xs text-[#728287]">
-                  Tạo tài khoản mới, phân quyền vai trò và quản lý phạm vi toàn hệ thống KSTN
-                </p>
+                <p className="text-xs text-[#728287]">Quản lý thông tin và trạng thái tài khoản</p>
               </div>
             </div>
 
@@ -208,7 +206,7 @@ export function UsersManagementView() {
                 <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Tìm kiếm theo tên, MSSV/MSG hoặc email..."
+                  placeholder="Tìm kiếm theo tên, mã định danh hoặc email..."
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
