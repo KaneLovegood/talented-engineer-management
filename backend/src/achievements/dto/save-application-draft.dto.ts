@@ -7,13 +7,13 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 
 export class ApplicationCriterionSelectionDto {
   @IsString()
-  @Matches(/^[A-Za-z][A-Za-z0-9_]*$/)
+  @MaxLength(80)
   criterionCode!: string;
 
   @IsArray()
