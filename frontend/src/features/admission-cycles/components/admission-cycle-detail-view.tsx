@@ -690,7 +690,6 @@ export function AdmissionCycleDetailView() {
   const [editDescription, setEditDescription] = useState('');
   const [editScoringRuleSetVersionId, setEditScoringRuleSetVersionId] = useState('');
   const [editReplacementReason, setEditReplacementReason] = useState('');
-  const [confirmApplicationReset, setConfirmApplicationReset] = useState(false);
   const [paperStudentCode, setPaperStudentCode] = useState('');
 
   const statusMutation = useMutation({
@@ -837,7 +836,6 @@ export function AdmissionCycleDetailView() {
     setEditDescription(cycle?.description ?? '');
     setEditScoringRuleSetVersionId(cycle?.scoringRuleSetVersionId ?? '');
     setEditReplacementReason('');
-    setConfirmApplicationReset(false);
     setIsEditDialogOpen(true);
   }
 
@@ -2803,8 +2801,9 @@ export function AdmissionCycleDetailView() {
                 Chỉnh sửa / Gia hạn đợt xét tuyển
               </h3>
               <p className="text-xs text-slate-600">
-                Cập nhật thời hạn nhận hồ sơ, chỉ tiêu tuyển, mô tả hoặc thay đổi phiên bản bộ tiêu
-                chí xét tuyển.
+                {cycle.status === 'DRAFT'
+                  ? 'Cập nhật thông tin đợt xét tuyển hoặc thay đổi phiên bản bộ tiêu chí.'
+                  : 'Cập nhật các thông tin được phép của đợt xét tuyển. Bộ tiêu chí đã được khóa sau khi đợt hoạt động.'}
               </p>
 
               <div>
@@ -2831,28 +2830,40 @@ export function AdmissionCycleDetailView() {
                 />
               </div>
 
-              {['DRAFT', 'SCHEDULED', 'OPEN'].includes(cycle.status) &&
-                availableScoringVersions.length > 0 && (
-                  <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700">
-                        Phiên bản bộ tiêu chí xét tuyển
-                      </label>
-                      <select
-                        value={editScoringRuleSetVersionId}
-                        onChange={(e) => setEditScoringRuleSetVersionId(e.target.value)}
-                        className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs focus:border-[#002b6b] focus:outline-none"
-                      >
-                        {availableScoringVersions.map((v) => (
-                          <option key={v.id} value={v.id}>
-                            Phiên bản v{v.versionNumber}{' '}
-                            {v.id === cycle.scoringRuleSetVersionId ? '(Đang áp dụng)' : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+              {availableScoringVersions.length > 0 && (
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Phiên bản bộ tiêu chí xét tuyển
+                    </label>
+                    <select
+                      value={editScoringRuleSetVersionId}
+                      onChange={(e) => setEditScoringRuleSetVersionId(e.target.value)}
+                      disabled={cycle.status !== 'DRAFT'}
+                      className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs focus:border-[#002b6b] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+                    >
+                      {availableScoringVersions.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          Phiên bản v{v.versionNumber}{' '}
+                          {v.id === cycle.scoringRuleSetVersionId ? '(Đang áp dụng)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                    {cycle.status !== 'DRAFT' && (
+                      <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                        <div className="flex items-start gap-2 font-semibold">
+                          <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                          <span>Không thể đổi bộ tiêu chí vì đợt đã hoạt động.</span>
+                        </div>
+                        <p className="mt-1 leading-relaxed text-amber-800">
+                          Bạn có thể dừng đợt và tạo lại với bộ tiêu chí mới.
+                        </p>
+                      </div>
+                    )}
+                  </div>
 
-                    {editScoringRuleSetVersionId !== cycle.scoringRuleSetVersionId && (
+                  {cycle.status === 'DRAFT' &&
+                    editScoringRuleSetVersionId !== cycle.scoringRuleSetVersionId && (
                       <div className="space-y-3 pt-1">
                         <div>
                           <label className="block text-xs font-semibold text-slate-700">
@@ -2866,37 +2877,10 @@ export function AdmissionCycleDetailView() {
                             className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs focus:border-[#002b6b] focus:outline-none"
                           />
                         </div>
-
-                        {applications.length > 0 && (
-                          <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                            <div className="flex items-start gap-2 font-semibold">
-                              <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
-                              <span>
-                                Đợt xét tuyển này hiện có {applications.length} hồ sơ đã đăng ký.
-                              </span>
-                            </div>
-                            <p className="leading-relaxed text-amber-800">
-                              Khi thay đổi phiên bản bộ tiêu chí, toàn bộ tiêu chí đã chọn trong các
-                              hồ sơ sẽ được đặt lại và chuyển sang trạng thái yêu cầu thí sinh/cán
-                              bộ cập nhật lại theo bộ tiêu chí mới.
-                            </p>
-                            <label className="flex cursor-pointer items-start gap-2 pt-1 font-medium text-slate-800">
-                              <input
-                                type="checkbox"
-                                checked={confirmApplicationReset}
-                                onChange={(e) => setConfirmApplicationReset(e.target.checked)}
-                                className="mt-0.5 rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
-                              />
-                              <span>
-                                Tôi hiểu và đồng ý đặt lại lựa chọn tiêu chí của các hồ sơ hiện có
-                              </span>
-                            </label>
-                          </div>
-                        )}
                       </div>
                     )}
-                  </div>
-                )}
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
@@ -2926,15 +2910,15 @@ export function AdmissionCycleDetailView() {
                       Boolean(editScoringRuleSetVersionId) &&
                       editScoringRuleSetVersionId !== cycle.scoringRuleSetVersionId;
 
+                    if (isChangingCriteriaVersion && cycle.status !== 'DRAFT') {
+                      notification.error(
+                        'Không thể đổi bộ tiêu chí vì đợt đã hoạt động. Bạn có thể dừng đợt và tạo lại với bộ tiêu chí mới.',
+                      );
+                      return;
+                    }
                     if (isChangingCriteriaVersion) {
                       if (!editReplacementReason.trim()) {
                         notification.error('Vui lòng nhập lý do thay đổi bộ tiêu chí.');
-                        return;
-                      }
-                      if (applications.length > 0 && !confirmApplicationReset) {
-                        notification.error(
-                          'Vui lòng xác nhận đồng ý đặt lại lựa chọn tiêu chí của các hồ sơ hiện có.',
-                        );
                         return;
                       }
                     }
@@ -2950,7 +2934,6 @@ export function AdmissionCycleDetailView() {
                             scoringRuleSetVersionId: editScoringRuleSetVersionId,
                             currentScoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
                             replacementReason: editReplacementReason.trim(),
-                            confirmApplicationReset,
                           }
                         : {}),
                     });

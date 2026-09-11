@@ -37,8 +37,8 @@ const ERROR_MESSAGES: Record<string, string> = {
     'Chỉ có thể thực hiện thẩm định và duyệt khi đợt xét duyệt đang ở trạng thái xét duyệt.',
   CYCLE_CRITERIA_VERSION_CONFLICT:
     'Trạng thái hoặc bộ tiêu chí của đợt đã thay đổi. Vui lòng tải lại dữ liệu.',
-  CYCLE_CRITERIA_REPLACEMENT_REQUIRES_APPLICATION_RESET:
-    'Đợt đã có hồ sơ. Phải xác nhận yêu cầu các hồ sơ nộp lại theo bộ tiêu chí mới.',
+  CYCLE_CRITERIA_LOCKED:
+    'Không thể đổi bộ tiêu chí vì đợt đã hoạt động. Bạn có thể dừng đợt và tạo lại với bộ tiêu chí mới.',
   FILE_TOO_LARGE: 'Tệp tải lên vượt quá dung lượng cho phép.',
   NETWORK_ERROR: 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.',
   PROGRAM_CODE_EXISTS: 'Mã chương trình đã tồn tại.',
