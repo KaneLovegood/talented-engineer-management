@@ -2915,7 +2915,7 @@ export class AchievementsService implements OnModuleInit {
       totalScore: Number(app.totalScore.toString()),
       scoreBreakdown: app.scoreBreakdown ?? [],
       computedBreakdown: cycle?.scoringRuleSetVersionId
-        ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId)
+        ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'PREVIEW')
         : [],
       rank: app.rank,
       result: app.result,
@@ -3133,11 +3133,13 @@ export class AchievementsService implements OnModuleInit {
     const previousResult = app.result;
     const previousStatus = app.status;
     const calculatedScores = cycle.scoringRuleSetVersionId
-      ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId)
+      ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'FINAL')
       : [];
+    const manualScores = (dto.scoreBreakdown ?? []).filter((item) => item.isAutoScored === false);
+    const manualCriterionCodes = new Set(manualScores.map((item) => item.criterionCode));
     const scoreBreakdown = [
-      ...(dto.scoreBreakdown ?? []).filter((item) => item.isAutoScored === false),
-      ...calculatedScores,
+      ...manualScores,
+      ...calculatedScores.filter((item) => !manualCriterionCodes.has(item.criterionCode)),
     ];
     app.status = dto.status;
     app.result = normalizedResult;

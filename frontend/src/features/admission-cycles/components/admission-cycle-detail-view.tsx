@@ -77,6 +77,7 @@ import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 import { scoringQueryKeys } from '@/features/scoring/hooks/scoring.queries';
+import { previewEvidenceStatusCopy } from '@/features/scoring/utils/preview-evidence-status';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
@@ -503,6 +504,7 @@ export function AdmissionCycleDetailView() {
         isAuto,
         isDisqualified,
         matchedAch,
+        evidenceReviewStatus: computedRow?.evidenceReviewStatus ?? null,
         details: computedRow?.details ?? {
           explanation: computedRow?.evaluationExplanation,
         },
@@ -1805,7 +1807,7 @@ export function AdmissionCycleDetailView() {
                                       className="text-[#002b6b]"
                                     />
                                     <span className="font-medium text-slate-800">
-                                      Tự động tính ({item?.autoScore.toFixed(2)}đ)
+                                      Tự động tính dự kiến ({item?.autoScore.toFixed(2)}đ)
                                     </span>
                                   </label>
                                   <label className="ml-3 inline-flex cursor-pointer items-center gap-1.5">
@@ -1849,6 +1851,9 @@ export function AdmissionCycleDetailView() {
                                     <span className="text-slate-500">/ {crit.maxScore}đ</span>
                                   </div>
                                 )}
+                                <p className="basis-full text-[11px] text-slate-500">
+                                  {previewEvidenceStatusCopy(item?.evidenceReviewStatus)}
+                                </p>
                               </div>
 
                               {/* Student Submission Data for this Criterion */}
