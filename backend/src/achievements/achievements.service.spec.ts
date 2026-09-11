@@ -146,6 +146,90 @@ describe('AchievementsService Logic', () => {
     });
   });
 
+  describe('calculateCriterionScores', () => {
+    const criterion = {
+      _id: 'criterion-gpa',
+      code: 'GPA',
+      name: 'GPA',
+      maxScore: 10,
+      weight: 1,
+      fallbackScore: 0,
+      inputSchema: [{ key: 'GPA', type: 'number' }],
+      scoring: {
+        groups: [
+          {
+            id: 'gpa-linear',
+            fieldKey: 'GPA',
+            method: 'LINEAR',
+            linear: { threshold: 3, baseScore: 1, unitSize: 0.1, pointsPerUnit: 1, cap: 10 },
+          },
+        ],
+      },
+    };
+
+    it.each(['PENDING', 'REJECTED', 'NEEDS_SUPPLEMENT', 'APPROVED'])(
+      'includes %s evidence in PREVIEW scoring',
+      async (reviewStatus) => {
+        const findCriteria = jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([criterion]) }),
+        });
+        const findAchievements = jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([
+              {
+                criterionCode: 'GPA',
+                sourceAchievementId: 'achievement-gpa',
+                achievementSnapshot: { attributes: { GPA: 3.2 } },
+                reviewStatus,
+              },
+            ]),
+          }),
+        });
+        (service as any).criterionModel = { find: findCriteria };
+        (service as any).applicationAchievementModel = { find: findAchievements };
+
+        const [score] = await (service as any).calculateCriterionScores(
+          'application-1',
+          'version-1',
+          'PREVIEW',
+        );
+
+        expect(findAchievements).toHaveBeenCalledWith({ applicationId: 'application-1' });
+        expect(score).toMatchObject({
+          criterionCode: 'GPA',
+          evidenceReviewStatus: reviewStatus,
+          score: 3,
+          sourceAchievementId: 'achievement-gpa',
+        });
+      },
+    );
+
+    it('scores only approved evidence in FINAL without preview metadata', async () => {
+      const findAchievements = jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
+      });
+      (service as any).criterionModel = {
+        find: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([criterion]) }),
+        }),
+      };
+      (service as any).applicationAchievementModel = { find: findAchievements };
+
+      const [score] = await (service as any).calculateCriterionScores(
+        'application-1',
+        'version-1',
+        'FINAL',
+      );
+
+      expect(findAchievements).toHaveBeenCalledWith({
+        applicationId: 'application-1',
+        reviewStatus: 'APPROVED',
+      });
+      expect(score.score).toBe(0);
+      expect(score).not.toHaveProperty('evidenceReviewStatus');
+    });
+  });
+
   it('keeps a roster application in NEEDS_SUPPLEMENT while saving corrections', async () => {
     const draftSession = {
       endSession: jest.fn(),
