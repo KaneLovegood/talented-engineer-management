@@ -1,5 +1,5 @@
 import { PartialType } from '@nestjs/mapped-types';
-import { IsBoolean, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 import { CreateCycleDto } from './create-cycle.dto';
 
@@ -12,8 +12,4 @@ export class UpdateCycleDto extends PartialType(CreateCycleDto) {
   @IsString()
   @MaxLength(1000)
   replacementReason?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  confirmApplicationReset?: boolean;
 }

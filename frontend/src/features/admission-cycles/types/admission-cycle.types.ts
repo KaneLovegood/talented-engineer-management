@@ -153,7 +153,6 @@ export interface UpdateAdmissionCycleInput {
   scoringRuleSetVersionId?: string;
   currentScoringRuleSetVersionId?: string;
   replacementReason?: string;
-  confirmApplicationReset?: boolean;
 }
 
 export interface ApplicationFormFields {

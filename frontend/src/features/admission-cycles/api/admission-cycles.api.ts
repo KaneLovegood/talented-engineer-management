@@ -162,6 +162,9 @@ export function admissionCycleErrorMessage(error: unknown): string {
   if (body?.code === 'CYCLE_CRITERIA_KIND_MISMATCH') {
     return 'Bộ tiêu chí không đúng loại đợt xét duyệt. Vui lòng chọn hoặc phân loại lại bộ tiêu chí.';
   }
+  if (body?.code === 'CYCLE_CRITERIA_LOCKED') {
+    return 'Không thể đổi bộ tiêu chí vì đợt đã hoạt động. Bạn có thể dừng đợt và tạo lại với bộ tiêu chí mới.';
+  }
   if (body?.code === 'CYCLE_CRITERIA_OUT_OF_SCOPE') {
     return 'Bộ tiêu chí không thuộc khóa tuyển sinh hoặc phạm vi áp dụng của chương trình này.';
   }
