@@ -324,6 +324,8 @@ export interface EvidenceDownload {
   originalName: string;
 }
 
+type CriterionScoreMode = 'PREVIEW' | 'FINAL';
+
 @Injectable()
 export class AchievementsService implements OnModuleInit {
   private readonly uploadDirectory: string;
@@ -2913,7 +2915,7 @@ export class AchievementsService implements OnModuleInit {
       totalScore: Number(app.totalScore.toString()),
       scoreBreakdown: app.scoreBreakdown ?? [],
       computedBreakdown: cycle?.scoringRuleSetVersionId
-        ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId)
+        ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'PREVIEW')
         : [],
       rank: app.rank,
       result: app.result,
@@ -3131,11 +3133,13 @@ export class AchievementsService implements OnModuleInit {
     const previousResult = app.result;
     const previousStatus = app.status;
     const calculatedScores = cycle.scoringRuleSetVersionId
-      ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId)
+      ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'FINAL')
       : [];
+    const manualScores = (dto.scoreBreakdown ?? []).filter((item) => item.isAutoScored === false);
+    const manualCriterionCodes = new Set(manualScores.map((item) => item.criterionCode));
     const scoreBreakdown = [
-      ...(dto.scoreBreakdown ?? []).filter((item) => item.isAutoScored === false),
-      ...calculatedScores,
+      ...manualScores,
+      ...calculatedScores.filter((item) => !manualCriterionCodes.has(item.criterionCode)),
     ];
     app.status = dto.status;
     app.result = normalizedResult;
@@ -3168,7 +3172,11 @@ export class AchievementsService implements OnModuleInit {
     return this.getApplicationDetails(user, id);
   }
 
-  private async calculateCriterionScores(applicationId: string, versionId: string): Promise<any[]> {
+  private async calculateCriterionScores(
+    applicationId: string,
+    versionId: string,
+    mode: CriterionScoreMode,
+  ): Promise<any[]> {
     const criteria = await this.criterionModel
       .find({ scoringRuleSetVersionId: versionId })
       .lean()
@@ -3177,14 +3185,23 @@ export class AchievementsService implements OnModuleInit {
       return [];
     }
     const achievements = await this.applicationAchievementModel
-      .find({ applicationId, reviewStatus: 'APPROVED' })
+      .find(
+        mode === 'FINAL' ? { applicationId, reviewStatus: 'APPROVED' as const } : { applicationId },
+      )
       .lean()
       .exec();
     return criteria.map((criterion) => {
       const matches = achievements.filter(
         (achievement) => achievement.criterionCode === criterion.code,
       );
-      return scoreCriterion(criterion as any, matches as any);
+      const score = scoreCriterion(criterion as any, matches as any);
+      if (mode === 'FINAL') {
+        return score;
+      }
+      const selectedEvidence = matches.find(
+        (achievement) => achievement.sourceAchievementId === score.sourceAchievementId,
+      );
+      return { ...score, evidenceReviewStatus: selectedEvidence?.reviewStatus ?? null };
     });
   }
 

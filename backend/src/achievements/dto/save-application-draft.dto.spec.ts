@@ -1,0 +1,21 @@
+import 'reflect-metadata';
+
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+
+import { SaveApplicationDraftDto } from './save-application-draft.dto';
+
+describe('SaveApplicationDraftDto', () => {
+  it('accepts UUIDv7 criterion codes returned by admission cycles', () => {
+    const dto = plainToInstance(SaveApplicationDraftDto, {
+      selections: [
+        {
+          achievementIds: ['01a08fd3-a8da-7676-b574-d013be2f890a'],
+          criterionCode: '01A07A16-3E44-7412-A1B8-71063FBC3876',
+        },
+      ],
+    });
+
+    expect(validateSync(dto)).toEqual([]);
+  });
+});

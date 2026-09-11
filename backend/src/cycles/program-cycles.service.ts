@@ -348,20 +348,15 @@ export class ProgramCyclesService {
     const isReplacingCriteria =
       Boolean(dto.scoringRuleSetVersionId) &&
       dto.scoringRuleSetVersionId !== cycle.scoringRuleSetVersionId;
+    if (isReplacingCriteria && cycle.status !== 'DRAFT') {
+      throw new ConflictException({
+        code: 'CYCLE_CRITERIA_LOCKED',
+        message:
+          'Không thể đổi bộ tiêu chí vì đợt đã hoạt động. Hãy dừng đợt và tạo lại với bộ tiêu chí mới.',
+      });
+    }
     if (cycle.status === 'OPEN') {
-      const allowedKeys = new Set([
-        'applicationEndAt',
-        'description',
-        'quota',
-        ...(isReplacingCriteria
-          ? [
-              'scoringRuleSetVersionId',
-              'currentScoringRuleSetVersionId',
-              'replacementReason',
-              'confirmApplicationReset',
-            ]
-          : []),
-      ]);
+      const allowedKeys = new Set(['applicationEndAt', 'description', 'quota']);
       if (Object.keys(dto).some((key) => !allowedKeys.has(key))) {
         throw new ConflictException(
           'Đợt đang mở chỉ được gia hạn nhận hồ sơ hoặc sửa chỉ tiêu, mô tả.',
@@ -415,10 +410,16 @@ export class ProgramCyclesService {
         if (!currentCycle) {
           throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
         }
+        if (isReplacingCriteria && currentCycle.status !== 'DRAFT') {
+          throw new ConflictException({
+            code: 'CYCLE_CRITERIA_LOCKED',
+            message:
+              'Không thể đổi bộ tiêu chí vì đợt đã hoạt động. Hãy dừng đợt và tạo lại với bộ tiêu chí mới.',
+          });
+        }
         if (
           isReplacingCriteria &&
-          (currentCycle.scoringRuleSetVersionId !== dto.currentScoringRuleSetVersionId ||
-            !['DRAFT', 'SCHEDULED', 'OPEN'].includes(currentCycle.status))
+          currentCycle.scoringRuleSetVersionId !== dto.currentScoringRuleSetVersionId
         ) {
           throw new ConflictException({
             code: 'CYCLE_CRITERIA_VERSION_CONFLICT',
@@ -442,29 +443,6 @@ export class ProgramCyclesService {
           );
         }
 
-        const applications = isReplacingCriteria
-          ? await this.applicationModel
-              .find({ evaluationCycleId: cycleId })
-              .session(session)
-              .lean()
-              .exec()
-          : [];
-        if (applications.length && dto.confirmApplicationReset !== true) {
-          throw new ConflictException({
-            code: 'CYCLE_CRITERIA_REPLACEMENT_REQUIRES_APPLICATION_RESET',
-            message: 'Đợt đã có hồ sơ. Phải xác nhận yêu cầu các hồ sơ nộp lại.',
-            applicationCount: applications.length,
-          });
-        }
-        const applicationIds = applications.map((application) => application._id);
-        const applicationAchievements = applicationIds.length
-          ? await this.applicationAchievementModel
-              .find({ applicationId: { $in: applicationIds } })
-              .session(session)
-              .lean()
-              .exec()
-          : [];
-
         const cycleUpdate: Record<string, unknown> = { $set: update };
         if (isReplacingCriteria) {
           cycleUpdate.$push = {
@@ -480,43 +458,11 @@ export class ProgramCyclesService {
           returnDocument: 'after',
           session,
         });
-        if (applicationIds.length) {
-          const reset = {
-            rank: null,
-            result: 'PENDING',
-            scoreBreakdown: [],
-            scoringRuleSetVersionId: dto.scoringRuleSetVersionId,
-            submittedAt: null,
-            totalScore: 0,
-            publishedAt: null,
-            requiresCriteriaResubmission: true,
-          };
-          await this.applicationModel.updateMany(
-            { _id: { $in: applicationIds }, status: 'DRAFT' },
-            { $set: reset },
-            { session },
-          );
-          await this.applicationModel.updateMany(
-            { _id: { $in: applicationIds }, status: { $ne: 'DRAFT' } },
-            { $set: { ...reset, status: 'NEEDS_SUPPLEMENT' } },
-            { session },
-          );
-          await this.applicationAchievementModel.deleteMany(
-            { applicationId: { $in: applicationIds } },
-            { session },
-          );
-        }
         await this.createAudit(
           user,
           isReplacingCriteria ? 'REPLACE_SCORING_VERSION' : 'UPDATE',
           cycleId,
-          isReplacingCriteria
-            ? {
-                cycle: this.mapCycle(currentCycle),
-                applications,
-                applicationAchievements,
-              }
-            : this.mapCycle(cycle),
+          this.mapCycle(cycle),
           this.mapCycle(updated!),
           isReplacingCriteria ? dto.replacementReason!.trim() : null,
           session,
@@ -1183,7 +1129,6 @@ export class ProgramCyclesService {
     const update: Record<string, unknown> = { ...dto };
     delete update.currentScoringRuleSetVersionId;
     delete update.replacementReason;
-    delete update.confirmApplicationReset;
     for (const key of ['applicationStartAt', 'applicationEndAt', 'reviewStartAt', 'reviewEndAt']) {
       if (typeof update[key] === 'string') {
         update[key] = new Date(update[key] as string);

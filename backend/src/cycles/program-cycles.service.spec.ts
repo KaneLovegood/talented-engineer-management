@@ -16,6 +16,7 @@ jest.mock('@nestjs/mongoose', () => ({
 
 const programId = '01991f90-5f6b-7000-8000-000000000001';
 const versionId = '01991f90-5f6b-7000-8000-000000000002';
+const replacementVersionId = '01991f90-5f6b-7000-8000-000000000006';
 const cycleId = '01991f90-5f6b-7000-8000-000000000003';
 
 function query(result: unknown) {
@@ -49,6 +50,7 @@ function createService(options?: {
     submittedAt?: Date | null;
   }>;
   cycleStatus?: string;
+  currentCycleStatus?: string;
   cycleType?: string;
   enrollmentCount?: number;
   enrollmentsService?: {
@@ -80,15 +82,20 @@ function createService(options?: {
     type: options?.cycleType ?? 'ADMISSION',
     toObject: () => cycle,
   };
+  const currentCycle = { ...cycle, status: options?.currentCycleStatus ?? cycle.status };
   const cycleModel = {
     create: jest.fn().mockResolvedValue([cycle]),
-    findById: jest.fn().mockReturnValue(query(cycle)),
+    findById: options?.currentCycleStatus
+      ? jest.fn().mockReturnValueOnce(query(cycle)).mockReturnValue(query(currentCycle))
+      : jest.fn().mockReturnValue(query(cycle)),
     findByIdAndDelete: jest.fn().mockResolvedValue(cycle),
     findByIdAndUpdate: jest.fn().mockImplementation((_id, update) =>
       Promise.resolve({
         ...cycle,
         closedAt: update.$set?.closedAt ?? null,
         publishedAt: update.$set?.publishedAt ?? null,
+        scoringRuleSetVersionId:
+          update.$set?.scoringRuleSetVersionId ?? cycle.scoringRuleSetVersionId,
         status: update.$set?.status ?? cycle.status,
       }),
     ),
@@ -246,6 +253,44 @@ describe('ProgramCyclesService', () => {
     });
 
     expect(result.roundNumber).toBe(2);
+  });
+
+  it('allows replacing scoring criteria while the cycle is a draft', async () => {
+    await expect(
+      createService().updateCycle(manager, cycleId, {
+        currentScoringRuleSetVersionId: versionId,
+        replacementReason: 'Cập nhật bộ tiêu chí trước khi mở đợt.',
+        scoringRuleSetVersionId: replacementVersionId,
+      }),
+    ).resolves.toMatchObject({ scoringRuleSetVersionId: replacementVersionId });
+  });
+
+  it.each([
+    'SCHEDULED',
+    'OPEN',
+    'CLOSED',
+    'UNDER_REVIEW',
+    'RESULT_READY',
+    'PUBLISHED',
+    'CANCELLED',
+  ])('blocks replacing scoring criteria when cycle status is %s', async (cycleStatus) => {
+    await expect(
+      createService({ cycleStatus }).updateCycle(manager, cycleId, {
+        currentScoringRuleSetVersionId: versionId,
+        replacementReason: 'Cập nhật bộ tiêu chí.',
+        scoringRuleSetVersionId: replacementVersionId,
+      }),
+    ).rejects.toMatchObject({ response: { code: 'CYCLE_CRITERIA_LOCKED' } });
+  });
+
+  it('blocks replacing scoring criteria if the cycle leaves draft before the transaction', async () => {
+    await expect(
+      createService({ currentCycleStatus: 'SCHEDULED' }).updateCycle(manager, cycleId, {
+        currentScoringRuleSetVersionId: versionId,
+        replacementReason: 'Cập nhật bộ tiêu chí.',
+        scoringRuleSetVersionId: replacementVersionId,
+      }),
+    ).rejects.toMatchObject({ response: { code: 'CYCLE_CRITERIA_LOCKED' } });
   });
 
   it('rejects a criteria version that is not published', async () => {

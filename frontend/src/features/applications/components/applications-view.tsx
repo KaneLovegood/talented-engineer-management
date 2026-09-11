@@ -49,6 +49,7 @@ import { apiClient } from '@/features/auth/api/auth.api';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getPrograms } from '@/features/programs/api/programs.api';
+import { previewEvidenceStatusCopy } from '@/features/scoring/utils/preview-evidence-status';
 import { notification } from '@/lib/notification';
 
 const statusDisplayNames: Record<string, string> = APPLICATION_STATUS_LABELS;
@@ -502,6 +503,7 @@ function ApplicationsContent() {
         activeScore: Math.round(activeScore * 100) / 100,
         isAuto,
         isDisqualified,
+        evidenceReviewStatus: computedRow?.evidenceReviewStatus ?? null,
         details: computedRow?.details ?? {
           explanation: computedRow?.evaluationExplanation,
         },
@@ -901,7 +903,15 @@ function ApplicationsContent() {
                 ) : (
                   <div className="space-y-4">
                     {scoringDetails.items.map(
-                      ({ criterion, matchedAch, autoScore, activeScore, isAuto, details }: any) => {
+                      ({
+                        criterion,
+                        matchedAch,
+                        autoScore,
+                        activeScore,
+                        isAuto,
+                        evidenceReviewStatus,
+                        details,
+                      }: any) => {
                         const snap = matchedAch?.snapshot || {};
                         const currentStatus =
                           localReviewStatuses[matchedAch?.sourceAchievementId] ||
@@ -1310,7 +1320,9 @@ function ApplicationsContent() {
                                             }
                                             className="size-4 cursor-pointer rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
                                           />
-                                          <span>Tự động tính điểm</span>
+                                          <span>
+                                            Tự động tính dự kiến ({autoScore.toFixed(2)}đ)
+                                          </span>
                                         </label>
                                       )}
                                     </div>
@@ -1350,6 +1362,9 @@ function ApplicationsContent() {
                                       )}
                                     </div>
                                   </div>
+                                  <p className="text-[11px] text-slate-500">
+                                    {previewEvidenceStatusCopy(evidenceReviewStatus)}
+                                  </p>
                                 </div>
                               </div>
                             )}
