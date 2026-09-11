@@ -10,10 +10,9 @@ import {
   LoaderCircle,
   Pencil,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 
 import { Button } from '@/components/ui/button';
@@ -30,7 +29,7 @@ import type {
 } from '@/features/achievements/types/achievement.types';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { notification, notifyApiError } from '@/lib/notification';
+import { notifyApiError } from '@/lib/notification';
 
 const statusLabels: Record<AchievementStatus, string> = {
   DRAFT: 'Bản nháp',
@@ -119,7 +118,6 @@ function AchievementCard({
   const canUpdateAchievement = isSystemAdmin || canUpdate('ACHIEVEMENT');
   const canDeleteAchievement = isSystemAdmin || canDelete('ACHIEVEMENT');
 
-  const inputRef = useRef<HTMLInputElement>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [markedForRemoval, setMarkedForRemoval] = useState<AchievementEvidence[]>([]);
   const [showDetails, setShowDetails] = useState(false);
@@ -204,29 +202,6 @@ function AchievementCard({
     },
   });
 
-  async function chooseFile(file?: File) {
-    if (!file) {
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      notification.error('Tệp minh chứng không được vượt quá 10 MB.', {
-        id: 'achievement-file-too-large',
-      });
-      return;
-    }
-    try {
-      await onUpload(achievement.id, file);
-      if (inputRef.current) {
-        inputRef.current.value = '';
-      }
-    } catch (error) {
-      notifyApiError(error, {
-        fallback: 'Không thể tải minh chứng lên. Vui lòng thử lại.',
-        id: 'upload-achievement-evidence-error',
-      });
-    }
-  }
-
   return (
     <article
       className={`rounded-xl border bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] ${achievement.evidence.length === 0 ? 'border-[#ba1a1a]' : 'border-[#c4c6d2]'}`}
@@ -268,33 +243,26 @@ function AchievementCard({
             {showDetails ? 'Đóng chi tiết' : 'Xem chi tiết'}
           </Button>
           {editable && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => onEdit(achievement)}
-                className="h-9"
-              >
-                <Pencil aria-hidden="true" /> Sửa
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => inputRef.current?.click()}
-                className="h-9"
-              >
-                <Upload aria-hidden="true" /> Tải minh chứng
-              </Button>
-              <input
-                ref={inputRef}
-                type="file"
-                accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-                className="sr-only"
-                onChange={(event) => void chooseFile(event.target.files?.[0])}
-              />
-            </>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => onEdit(achievement)}
+              className="h-9"
+            >
+              <Pencil aria-hidden="true" /> Sửa
+            </Button>
+          )}
+          {deletable && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setConfirmingDelete(true)}
+              className="h-9 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+            >
+              <Trash2 aria-hidden="true" /> Xóa
+            </Button>
           )}
         </div>
       </div>
@@ -420,31 +388,19 @@ function AchievementCard({
           ))}
       </div>
       {deletable && (
-        <div className="mt-5 flex flex-col gap-3 border-t border-[#e0e3e6] pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => setConfirmingDelete(true)}
-            className="self-start text-[#93000a] hover:bg-[#ffdad6]"
-          >
-            <Trash2 aria-hidden="true" /> Xóa
-          </Button>
-
-          <ConfirmationModal
-            isOpen={confirmingDelete}
-            onClose={() => setConfirmingDelete(false)}
-            variant="danger"
-            title="Xác nhận xóa thành tích"
-            description={`Xóa vĩnh viễn "${achievement.title || achievement.achievementType?.name || 'thành tích này'}"? Thao tác này không thể hoàn tác.`}
-            confirmText="Xóa thành tích"
-            isLoading={busy}
-            onConfirm={async () => {
-              await onDelete(achievement.id);
-              setConfirmingDelete(false);
-            }}
-          />
-        </div>
+        <ConfirmationModal
+          isOpen={confirmingDelete}
+          onClose={() => setConfirmingDelete(false)}
+          variant="danger"
+          title="Xác nhận xóa thành tích"
+          description={`Xóa vĩnh viễn "${achievement.title || achievement.achievementType?.name || 'thành tích này'}"? Thao tác này không thể hoàn tác.`}
+          confirmText="Xóa thành tích"
+          isLoading={busy}
+          onConfirm={async () => {
+            await onDelete(achievement.id);
+            setConfirmingDelete(false);
+          }}
+        />
       )}
 
       {previewFile && (

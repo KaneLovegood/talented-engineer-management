@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { CalendarX2, Clock, Eye, FileText, GraduationCap } from 'lucide-react';
+import { CalendarX2, Clock, Eye, GraduationCap } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
@@ -102,7 +102,7 @@ export function AdmissionCycleList({
             </div>
             <p className="mt-2.5 text-xs leading-relaxed text-slate-500">
               Chủ động khai báo trước các chứng chỉ ngoại ngữ, giải thưởng học thuật, nghiên cứu
-              khoa học tại mục <strong>Thành tích sinh viên</strong>.
+              khoa học tại mục <strong>Quản lý thành tích cá nhân</strong>.
             </p>
           </div>
 
@@ -143,7 +143,7 @@ export function AdmissionCycleList({
         <div>
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <GraduationCap className="size-5 text-[#002b6b]" />
-            Đợt xét duyệt hồ sơ ({cycles.length})
+            Đợt xét tuyển ({cycles.length})
           </h2>
           <p className="text-xs text-slate-500">
             Các đợt đang mở dành cho bạn: tuyển đầu vào, xét lên lớp và hoàn thành chương trình. Hãy
@@ -164,7 +164,6 @@ export function AdmissionCycleList({
             app && (app.status === 'DRAFT' || app.status === 'AWAITING_SUBMISSION'),
           );
           const isSubmitted = Boolean(app && !hasDraft && !isNeedsSupplement && !isRejected);
-          const mandatoryCount = cycle.criteria.filter((c) => c.isMandatory).length;
           const isSupplementary = cycle.roundNumber > 1;
 
           return (
@@ -191,9 +190,6 @@ export function AdmissionCycleList({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff]/80 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#002b6b]">
                         {cycle.scoringRuleSet.code}
-                      </span>
-                      <span className="rounded-md border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                        {cycle.scoringRuleSet.versionCode}
                       </span>
                       <span
                         className={`rounded-md px-2.5 py-0.5 text-[11px] font-bold ${
@@ -263,21 +259,6 @@ export function AdmissionCycleList({
                           </strong>
                         </span>
                       </div>
-                      <span className="text-slate-300">•</span>
-                      <div className="flex items-center gap-1.5">
-                        <FileText className="size-3.5 text-slate-400" />
-                        <span>
-                          {cycle.criteria.length} tiêu chí ({mandatoryCount} bắt buộc)
-                        </span>
-                      </div>
-                      {cycle.allowPaperSubmission && (
-                        <>
-                          <span className="text-slate-300">•</span>
-                          <span className="font-semibold text-emerald-700">
-                            ✓ Cho phép nộp đơn giấy tại Khoa
-                          </span>
-                        </>
-                      )}
                     </div>
                   </div>
                 </div>

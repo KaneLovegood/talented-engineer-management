@@ -1,10 +1,28 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Edit2, Plus, Search, Trash2, X } from 'lucide-react';
+import {
+  Award,
+  BookOpen,
+  Edit2,
+  Eye,
+  FileText,
+  GraduationCap,
+  Grid3X3,
+  Layers,
+  Plus,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  Sliders,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
@@ -34,29 +52,54 @@ import type {
 import { notification, notifyApiError } from '@/lib/notification';
 
 const inputClass =
-  'h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] outline-none transition focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20';
+  'h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-[#191c1e] outline-none transition focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20';
 
-const labelClass = 'mb-1.5 block text-xs font-semibold text-[#191c1e]';
+const labelClass = 'mb-1.5 block text-xs font-bold text-slate-700 uppercase tracking-wider';
 
-function getScopeLabel(scope: PublicationScope): string {
+function getScopeBadge(scope: PublicationScope) {
   switch (scope) {
     case 'SCHOOL_WIDE':
-      return 'Toàn trường';
+      return {
+        label: 'Toàn trường',
+        className: 'bg-purple-50 text-purple-700 border-purple-200/80',
+      };
     case 'DEPARTMENT':
-      return 'Cấp Khoa';
+      return {
+        label: 'Cấp Khoa',
+        className: 'bg-blue-50 text-blue-700 border-blue-200/80',
+      };
     case 'SECTOR':
-      return 'Cấp Ngành';
+      return {
+        label: 'Cấp Ngành',
+        className: 'bg-amber-50 text-amber-800 border-amber-200/80',
+      };
   }
 }
 
-function getScopeBadgeColor(scope: PublicationScope): string {
-  switch (scope) {
-    case 'SCHOOL_WIDE':
-      return 'bg-[#d9e2ff] text-[#001944]';
-    case 'DEPARTMENT':
-      return 'bg-[#e8edf5] text-[#395ca5]';
-    case 'SECTOR':
-      return 'bg-[#fff3e0] text-[#735a00]';
+function getCategoryInfo(category: 'ACADEMIC' | 'PERSONAL_ACHIEVEMENT' | 'OTHER') {
+  switch (category) {
+    case 'ACADEMIC':
+      return {
+        label: 'Học tập & Điểm số',
+        icon: GraduationCap,
+        badgeClass: 'text-[#002b6b] bg-[#edf3ff] border-[#c6d7fe]',
+        iconBg: 'bg-[#edf3ff] text-[#002b6b]',
+      };
+    case 'PERSONAL_ACHIEVEMENT':
+      return {
+        label: 'Thành tích & Khen thưởng',
+        icon: Award,
+        badgeClass: 'text-amber-700 bg-amber-50 border-amber-200',
+        iconBg: 'bg-amber-50 text-amber-600',
+      };
+    case 'OTHER':
+    default:
+      return {
+        label: 'Hoạt động khác',
+        icon: Sparkles,
+        badgeClass: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+        iconBg: 'bg-emerald-50 text-emerald-600',
+      };
   }
 }
 
@@ -68,6 +111,15 @@ export function ScoringDefinitionsLibraryView() {
 
   const [search, setSearch] = useState('');
   const [scopeFilter, setScopeFilter] = useState<string>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+
+  // Preview Rules Modal
+  const [previewTemplate, setPreviewTemplate] = useState<CriterionTemplateResponse | null>(null);
+
+  // Delete Confirmation State
+  const [deletingTemplate, setDeletingTemplate] = useState<CriterionTemplateResponse | null>(null);
+
+  // Create / Edit Template Modal State
   const [editingTemplate, setEditingTemplate] = useState<CriterionTemplateResponse | null>(null);
   const [isCreatingNew, setIsCreatingNew] = useState(false);
 
@@ -115,6 +167,7 @@ export function ScoringDefinitionsLibraryView() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: scoringQueryKeys.criterionTemplates() });
       notification.success('Đã xóa mẫu tiêu chí.');
+      setDeletingTemplate(null);
     },
     onError: (err) => {
       notifyApiError(err, { fallback: 'Không thể xóa mẫu tiêu chí.' });
@@ -124,6 +177,7 @@ export function ScoringDefinitionsLibraryView() {
   const handleOpenEdit = (tpl: CriterionTemplateResponse) => {
     setEditingTemplate(tpl);
     setIsCreatingNew(false);
+    setPreviewTemplate(null);
     setName(tpl.name);
     setDescription(tpl.description || '');
     setCategory(tpl.category);
@@ -139,6 +193,7 @@ export function ScoringDefinitionsLibraryView() {
   const handleOpenCreate = () => {
     setEditingTemplate(null);
     setIsCreatingNew(true);
+    setPreviewTemplate(null);
     setName('');
     setDescription('');
     setCategory('ACADEMIC');
@@ -210,35 +265,57 @@ export function ScoringDefinitionsLibraryView() {
     setScoringGroups((prev) => prev.filter((g) => g.id !== groupId));
   };
 
+  // Summary statistics
+  const stats = useMemo(() => {
+    const total = templates.length;
+    const system = templates.filter((t) => t.isSystem).length;
+    const schoolWide = templates.filter((t) => t.publicationScope === 'SCHOOL_WIDE').length;
+    const deptSector = templates.filter((t) => t.publicationScope !== 'SCHOOL_WIDE').length;
+    return { total, system, schoolWide, deptSector };
+  }, [templates]);
+
+  // Filter logic
   const filteredTemplates = useMemo(() => {
     return templates.filter((t) => {
       const matchScope = scopeFilter === 'ALL' || t.publicationScope === scopeFilter;
+      const matchCategory = categoryFilter === 'ALL' || t.category === categoryFilter;
       const q = search.trim().toLowerCase();
       const matchSearch =
         !q ||
         t.name.toLowerCase().includes(q) ||
         t.code.toLowerCase().includes(q) ||
         t.description?.toLowerCase().includes(q);
-      return matchScope && matchSearch;
+      return matchScope && matchCategory && matchSearch;
     });
-  }, [templates, scopeFilter, search]);
+  }, [templates, scopeFilter, categoryFilter, search]);
+
+  const hasActiveFilters =
+    search.trim() !== '' || scopeFilter !== 'ALL' || categoryFilter !== 'ALL';
+
+  const resetFilters = () => {
+    setSearch('');
+    setScopeFilter('ALL');
+    setCategoryFilter('ALL');
+  };
 
   const isModalOpen = Boolean(editingTemplate) || isCreatingNew;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
+      {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5]">
-            THƯ VIỆN TIÊU CHÍ
-          </p>
-          <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold sm:text-[32px] sm:leading-10">
-            Thư viện mẫu tiêu chí
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+            <span>Tiêu chí đánh giá</span>
+            <span>•</span>
+            <span className="text-[#002b6b]">Thư viện dùng chung</span>
+          </div>
+          <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight text-[#002b6b] sm:text-3xl">
+            Thư viện tiêu chí mẫu
           </h1>
-          <p className="mt-1 text-sm text-[#434651]">
-            Quản lý các mẫu tiêu chí đánh giá và quy cách chấm điểm dùng chung cho các đợt xét
-            tuyển.
+          <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+            Quản lý các tiêu chí mẫu chuẩn hóa, cấu hình trường dữ liệu và ma trận chấm điểm dùng
+            chung cho các đợt xét tuyển.
           </p>
         </div>
 
@@ -246,136 +323,502 @@ export function ScoringDefinitionsLibraryView() {
           <Button
             type="button"
             onClick={handleOpenCreate}
-            className="h-10 gap-1.5 bg-[#002b6b] text-white hover:bg-[#002257]"
+            className="h-10 gap-2 rounded-xl bg-[#002b6b] px-4 font-semibold text-white shadow-xs hover:bg-[#1a428a]"
           >
-            <Plus className="size-4" /> Thêm mẫu tiêu chí
+            <Plus className="size-4" /> Thêm tiêu chí mẫu
           </Button>
         )}
       </div>
 
-      {/* Filter toolbar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[#c4c6d2] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative max-w-md flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm kiếm mẫu theo tên, mã..."
-            className="h-9 w-full rounded-lg border border-[#c4c6d2] pr-3 pl-9 text-xs outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
-          />
-        </div>
+      {/* Filter and Search Bar */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center">
+          {/* Search box */}
+          <div className="relative min-w-[240px] flex-[2]">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Tìm kiếm tiêu chí mẫu theo tên, mã hoặc mô tả..."
+              className="h-10 w-full rounded-xl border border-slate-200 pr-9 pl-10 text-xs text-slate-800 transition outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute top-1/2 right-2.5 grid size-5 -translate-y-1/2 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-[#62656f]">Phạm vi:</span>
-          <select
-            value={scopeFilter}
-            onChange={(e) => setScopeFilter(e.target.value)}
-            className="h-9 rounded-lg border border-[#c4c6d2] bg-white px-2.5 text-xs text-[#191c1e] outline-none"
-          >
-            <option value="ALL">Tất cả phạm vi</option>
-            <option value="SECTOR">Cấp Ngành</option>
-            <option value="DEPARTMENT">Cấp Khoa</option>
-            <option value="SCHOOL_WIDE">Toàn trường</option>
-          </select>
+          {/* Category dropdown (ở giữa) */}
+          <div className="flex min-w-[200px] flex-1 items-center gap-2">
+            <span className="shrink-0 text-xs font-semibold text-slate-600">Phân loại:</span>
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="h-10 w-full flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none hover:border-slate-300 focus:border-[#002b6b]"
+            >
+              <option value="ALL">Tất cả danh mục</option>
+              <option value="ACADEMIC">Học tập & Điểm số</option>
+              <option value="PERSONAL_ACHIEVEMENT">Thành tích & Khen thưởng</option>
+              <option value="OTHER">Hoạt động khác</option>
+            </select>
+          </div>
+
+          {/* Scope dropdown */}
+          <div className="flex min-w-[180px] flex-1 items-center gap-2">
+            <span className="shrink-0 text-xs font-semibold text-slate-600">Phạm vi:</span>
+            <select
+              value={scopeFilter}
+              onChange={(e) => setScopeFilter(e.target.value)}
+              className="h-10 w-full flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none hover:border-slate-300 focus:border-[#002b6b]"
+            >
+              <option value="ALL">Tất cả phạm vi</option>
+              <option value="SCHOOL_WIDE">Toàn trường</option>
+              <option value="DEPARTMENT">Cấp Khoa</option>
+              <option value="SECTOR">Cấp Ngành</option>
+            </select>
+          </div>
+
+          {/* Reset button */}
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              className="h-10 shrink-0 gap-1.5 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            >
+              <RotateCcw className="size-3.5" /> Đặt lại
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* Content */}
+      {/* Main Grid Content */}
       {isLoading ? (
         <TableSkeleton rows={4} label="Đang tải danh sách mẫu..." />
       ) : error ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-center text-xs text-rose-700">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-8 text-center text-xs text-rose-700">
           Không thể tải danh sách mẫu tiêu chí: {scoringErrorMessage(error)}
         </div>
       ) : filteredTemplates.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#c4c6d2] bg-white p-12 text-center text-slate-500">
-          <BookOpen className="mx-auto mb-2 size-8 text-slate-400" />
-          <p className="text-sm font-semibold">Chưa có mẫu tiêu chí nào</p>
-          <p className="mt-1 text-xs text-slate-400">
-            Nhấn &quot;Thêm mẫu tiêu chí&quot; để tạo mẫu tiêu chí dùng chung đầu tiên.
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-slate-500 shadow-xs">
+          <BookOpen className="mx-auto mb-3 size-12 text-slate-300" />
+          <h3 className="text-base font-bold text-slate-800">Không tìm thấy mẫu tiêu chí nào</h3>
+          <p className="mt-1 text-xs text-slate-500">
+            {hasActiveFilters
+              ? 'Thử thay đổi từ khóa tìm kiếm hoặc bỏ chọn các bộ lọc phía trên.'
+              : 'Nhấn "Thêm tiêu chí mẫu" để khởi tạo tiêu chí dùng chung đầu tiên.'}
           </p>
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={resetFilters}
+              className="mt-4 text-xs font-semibold"
+            >
+              <RotateCcw className="mr-1.5 size-3.5" /> Bỏ lọc
+            </Button>
+          )}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filteredTemplates.map((template) => {
             const canEdit = !template.isSystem || isSystemAdmin;
+            const scope = getScopeBadge(template.publicationScope);
+            const category = getCategoryInfo(template.category);
+            const CategoryIcon = category.icon;
+
+            const groups = template.scoring?.groups ?? [];
+            const scoringMethods = Array.from(new Set(groups.map((g) => g.method)));
+            const inputFields = template.inputSchema ?? [];
 
             return (
               <article
                 key={template.id}
-                className="flex flex-col justify-between rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-2xs transition hover:border-[#002b6b]"
+                className="group relative flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#002b6b]/40 hover:shadow-md"
               >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <h3 className="text-sm font-bold text-[#002b6b]">{template.name}</h3>
-                        {template.isSystem && (
-                          <span className="rounded bg-[#d9e2ff] px-1.5 py-0.5 text-[10px] font-semibold text-[#002b6b]">
-                            Hệ thống
-                          </span>
-                        )}
+                <div className="space-y-4">
+                  {/* Card Top: Icon, Title, Badges */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div
+                        className={`grid size-10 shrink-0 place-items-center rounded-xl border ${category.badgeClass}`}
+                      >
+                        <CategoryIcon className="size-5" />
                       </div>
-                      <p className="font-mono text-[10px] text-slate-400">{template.code}</p>
+                      <div className="min-w-0">
+                        <h3
+                          className="truncate text-base font-bold text-slate-900 transition-colors group-hover:text-[#002b6b]"
+                          title={template.name}
+                        >
+                          {template.name}
+                        </h3>
+                        <span className="block text-[11px] font-medium text-slate-500">
+                          {category.label}
+                        </span>
+                      </div>
                     </div>
 
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${getScopeBadgeColor(
-                        template.publicationScope,
-                      )}`}
-                    >
-                      {getScopeLabel(template.publicationScope)}
-                    </span>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      {template.isSystem ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
+                          <ShieldCheck className="size-3" /> Hệ thống
+                        </span>
+                      ) : (
+                        <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                          Tùy chỉnh
+                        </span>
+                      )}
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${scope.className}`}
+                      >
+                        {scope.label}
+                      </span>
+                    </div>
                   </div>
 
-                  {template.description && (
-                    <p className="line-clamp-2 text-xs text-[#434651]">{template.description}</p>
-                  )}
+                  {/* Description */}
+                  <p className="line-clamp-2 min-h-[32px] text-xs leading-relaxed text-slate-600">
+                    {template.description || 'Không có mô tả chi tiết cho mẫu tiêu chí này.'}
+                  </p>
 
-                  <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5 text-xs">
-                    <div className="mb-2 flex items-center justify-between text-[11px] text-[#62656f]">
-                      <span>
-                        Điểm tối đa:{' '}
-                        <strong className="text-[#002b6b]">{template.maxScore}đ</strong>
+                  {/* 3-Column Metrics Row */}
+                  <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-100 bg-[#f7f9fc] p-2.5 text-center">
+                    <div>
+                      <span className="block text-[10px] font-semibold text-slate-400 uppercase">
+                        Điểm tối đa
                       </span>
-                      <span>{template.inputSchema?.length ?? 0} trường dữ liệu</span>
+                      <span className="font-mono text-sm font-bold text-[#002b6b]">
+                        {template.maxScore}đ
+                      </span>
                     </div>
-                    <CriterionScoringSummary
-                      inputSchema={template.inputSchema}
-                      scoring={template.scoring}
-                    />
+                    <div className="border-x border-slate-200/60">
+                      <span className="block text-[10px] font-semibold text-slate-400 uppercase">
+                        Trọng số
+                      </span>
+                      <span className="font-mono text-xs font-bold text-slate-700">
+                        x{template.weight ?? 1}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-semibold text-slate-400 uppercase">
+                        Trường dữ liệu
+                      </span>
+                      <span className="font-mono text-xs font-bold text-slate-700">
+                        {inputFields.length}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Fields & Methods Summary Box */}
+                  <div className="space-y-2 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 text-xs">
+                    {/* Input Schema Field Tags */}
+                    <div>
+                      <span className="block text-[10px] font-bold text-slate-400 uppercase">
+                        Trường nhập liệu ({inputFields.length}):
+                      </span>
+                      {inputFields.length === 0 ? (
+                        <span className="text-[11px] text-slate-400 italic">
+                          Chưa có trường dữ liệu
+                        </span>
+                      ) : (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {inputFields.slice(0, 3).map((f) => (
+                            <span
+                              key={f.key}
+                              className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                            >
+                              {f.label}
+                            </span>
+                          ))}
+                          {inputFields.length > 3 && (
+                            <span className="rounded-md bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                              +{inputFields.length - 3} trường khác
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Scoring Methods Indicator */}
+                    <div className="border-t border-slate-200/50 pt-2">
+                      <span className="block text-[10px] font-bold text-slate-400 uppercase">
+                        Phương thức tính điểm:
+                      </span>
+                      {groups.length === 0 ? (
+                        <span className="text-[11px] text-slate-400 italic">
+                          Chưa thiết lập quy tắc tự động
+                        </span>
+                      ) : (
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          {scoringMethods.map((m) => (
+                            <span
+                              key={m}
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#002b6b]"
+                            >
+                              {m === 'TIERS' && <Layers className="size-3 text-[#002b6b]" />}
+                              {m === 'MATRIX' && <Grid3X3 className="size-3 text-[#002b6b]" />}
+                              {m === 'LINEAR' && <Sliders className="size-3 text-[#002b6b]" />}
+                              {m === 'TIERS' && 'Phân bậc'}
+                              {m === 'MATRIX' && 'Ma trận 2D'}
+                              {m === 'LINEAR' && 'Tuyến tính'}
+                            </span>
+                          ))}
+                          <span className="text-[11px] text-slate-500">
+                            ({groups.length} nhóm quy tắc)
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                {canEdit && (
-                  <div className="mt-4 flex items-center justify-end gap-2 border-t border-[#f1f5f9] pt-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleOpenEdit(template)}
-                      className="h-8 gap-1 text-xs text-[#002b6b] hover:bg-[#e9efff]"
-                    >
-                      <Edit2 className="size-3" /> Chỉnh sửa
-                    </Button>
-                    {!template.isSystem && (
+                {/* Card Actions Footer */}
+                <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPreviewTemplate(template)}
+                    className="h-8 gap-1.5 border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-2xs hover:border-[#002b6b] hover:bg-[#edf3ff] hover:text-[#002b6b]"
+                  >
+                    <Eye className="size-3.5" /> Xem quy tắc chấm
+                  </Button>
+
+                  {canEdit && (
+                    <div className="flex items-center gap-1.5">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => deleteMutation.mutate(template.id)}
-                        className="h-8 border-rose-200 text-xs text-rose-600 hover:bg-rose-50"
+                        onClick={() => handleOpenEdit(template)}
+                        className="h-8 gap-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                        title="Chỉnh sửa mẫu tiêu chí"
                       >
-                        <Trash2 className="size-3" />
+                        <Edit2 className="size-3.5" /> Sửa
                       </Button>
-                    )}
-                  </div>
-                )}
+                      {!template.isSystem && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setDeletingTemplate(template)}
+                          className="h-8 border-rose-200 text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                          title="Xóa mẫu tiêu chí"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
               </article>
             );
           })}
         </div>
+      )}
+
+      {/* PREVIEW TEMPLATE SCORING RULES MODAL */}
+      {previewTemplate && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xs sm:p-6"
+        >
+          <div className="fixed inset-0 bg-slate-900/50" onClick={() => setPreviewTemplate(null)} />
+
+          <div className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            {/* Modal Header */}
+            <div className="flex items-start justify-between border-b border-slate-200 bg-[#f7f9fc] px-6 py-4">
+              <div className="flex items-start gap-3">
+                <div
+                  className={`grid size-11 shrink-0 place-items-center rounded-xl border ${
+                    getCategoryInfo(previewTemplate.category).badgeClass
+                  }`}
+                >
+                  {React.createElement(getCategoryInfo(previewTemplate.category).icon, {
+                    className: 'size-6',
+                  })}
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg font-bold text-[#002b6b]">{previewTemplate.name}</h2>
+                    {previewTemplate.isSystem && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
+                        <ShieldCheck className="size-3" /> Hệ thống
+                      </span>
+                    )}
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
+                        getScopeBadge(previewTemplate.publicationScope).className
+                      }`}
+                    >
+                      {getScopeBadge(previewTemplate.publicationScope).label}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Phân loại: {getCategoryInfo(previewTemplate.category).label} • Điểm tối đa:{' '}
+                    <strong className="text-[#002b6b]">{previewTemplate.maxScore}đ</strong>
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPreviewTemplate(null)}
+                className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+              >
+                <X className="size-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 space-y-6 overflow-y-auto p-6 text-xs">
+              {/* Description */}
+              {previewTemplate.description && (
+                <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3.5 text-slate-700">
+                  <span className="font-bold text-[#002b6b]">Mô tả tiêu chí:</span>{' '}
+                  {previewTemplate.description}
+                </div>
+              )}
+
+              {/* General Config Specs */}
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-4">
+                <div>
+                  <span className="block text-slate-500">Điểm tối đa:</span>
+                  <span className="font-mono text-base font-bold text-[#002b6b]">
+                    {previewTemplate.maxScore}đ
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-slate-500">Trọng số:</span>
+                  <span className="font-mono text-base font-bold text-slate-800">
+                    x{previewTemplate.weight ?? 1}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-slate-500">Điểm mặc định:</span>
+                  <span className="font-mono text-base font-bold text-slate-800">
+                    {previewTemplate.fallbackScore ?? 0}đ
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-slate-500">Yêu cầu bắt buộc:</span>
+                  <span
+                    className={`inline-block font-semibold ${
+                      previewTemplate.isMandatory ? 'text-rose-600' : 'text-slate-700'
+                    }`}
+                  >
+                    {previewTemplate.isMandatory ? 'Bắt buộc nộp' : 'Không bắt buộc'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Input Schema Fields */}
+              <div className="space-y-2.5">
+                <h3 className="flex items-center gap-2 text-xs font-bold tracking-wider text-slate-800 uppercase">
+                  <FileText className="size-4 text-[#002b6b]" />
+                  Các trường thông tin sinh viên cần nhập (
+                  {previewTemplate.inputSchema?.length ?? 0})
+                </h3>
+                {!previewTemplate.inputSchema || previewTemplate.inputSchema.length === 0 ? (
+                  <p className="text-slate-400 italic">
+                    Mẫu tiêu chí này chưa có trường thông tin nào.
+                  </p>
+                ) : (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {previewTemplate.inputSchema.map((field) => (
+                      <div
+                        key={field.key}
+                        className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3 shadow-2xs"
+                      >
+                        <div>
+                          <span className="font-bold text-slate-800">{field.label}</span>
+                          <span className="block font-mono text-[10px] text-slate-400">
+                            key: {field.key}
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                            {field.type}
+                          </span>
+                          {field.required && (
+                            <span className="ml-1 text-[10px] font-bold text-rose-500">*</span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Full Scoring Rules Engine */}
+              <div className="space-y-3 border-t border-slate-200 pt-5">
+                <h3 className="flex items-center gap-2 text-xs font-bold tracking-wider text-slate-800 uppercase">
+                  <Sliders className="size-4 text-[#002b6b]" />
+                  Bảng quy tắc tính điểm chi tiết
+                </h3>
+
+                <CriterionScoringSummary
+                  inputSchema={previewTemplate.inputSchema}
+                  scoring={previewTemplate.scoring}
+                />
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-between border-t border-slate-200 bg-[#f7f9fc] px-6 py-3.5">
+              <span className="text-xs text-slate-500">
+                Mã mẫu:{' '}
+                <code className="font-mono font-bold text-slate-700">{previewTemplate.code}</code>
+              </span>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPreviewTemplate(null)}
+                >
+                  Đóng
+                </Button>
+                {canCreate('CRITERIA') && (!previewTemplate.isSystem || isSystemAdmin) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => handleOpenEdit(previewTemplate)}
+                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                  >
+                    <Edit2 className="mr-1.5 size-3.5" /> Chỉnh sửa mẫu này
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deletingTemplate && (
+        <ConfirmationModal
+          isOpen={Boolean(deletingTemplate)}
+          onClose={() => setDeletingTemplate(null)}
+          variant="danger"
+          title="Xác nhận xóa mẫu tiêu chí"
+          description={`Bạn có chắc chắn muốn xóa vĩnh viễn mẫu tiêu chí "${deletingTemplate.name}"? Hành động này không thể hoàn tác.`}
+          confirmText="Xóa mẫu tiêu chí"
+          isLoading={deleteMutation.isPending}
+          onConfirm={async () => {
+            await deleteMutation.mutateAsync(deletingTemplate.id);
+          }}
+        />
       )}
 
       {/* Create / Edit Template Modal */}
@@ -383,10 +826,10 @@ export function ScoringDefinitionsLibraryView() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xs sm:p-6"
         >
           <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-900/40"
             onClick={() => {
               setEditingTemplate(null);
               setIsCreatingNew(false);
@@ -450,7 +893,7 @@ export function ScoringDefinitionsLibraryView() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Mô tả mục đích và cách thức tính điểm của mẫu này..."
-                  className="w-full rounded-lg border border-[#c4c6d2] p-2.5 text-xs outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                  className="w-full rounded-xl border border-slate-200 p-2.5 text-xs outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
                 />
               </div>
 

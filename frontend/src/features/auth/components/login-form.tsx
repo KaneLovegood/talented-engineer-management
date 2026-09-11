@@ -43,7 +43,7 @@ const loginSchema = z.object({
   identifier: z
     .string()
     .trim()
-    .min(1, 'Vui lòng nhập email EDU hoặc mã số.')
+    .min(1, 'Vui lòng nhập mã số sinh viên.')
     .max(254, 'Tên đăng nhập quá dài.'),
   password: z.string().min(1, 'Vui lòng nhập mật khẩu.').max(128, 'Mật khẩu quá dài.'),
 });
@@ -101,13 +101,13 @@ export function LoginForm() {
             htmlFor="identifier"
             className="mb-1.5 block text-xs font-semibold tracking-[0.05em] text-[#434651]"
           >
-            Email EDU hoặc mã số
+            Mã số sinh viên
           </label>
           <input
             id="identifier"
             type="text"
             autoComplete="username"
-            placeholder="Nhập email EDU hoặc mã số"
+            placeholder="Ví dụ: 20012345"
             aria-describedby={errors.identifier ? 'identifier-error' : undefined}
             aria-invalid={Boolean(errors.identifier)}
             disabled={isSubmitting}

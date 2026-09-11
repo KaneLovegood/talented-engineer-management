@@ -1059,7 +1059,7 @@ export function ScoringCriteriaView() {
         }`}
       >
         <BookOpen className="size-4" />
-        Thư viện định nghĩa tiêu chí
+        Thư viện tiêu chí mẫu
       </button>
     </div>
   );
