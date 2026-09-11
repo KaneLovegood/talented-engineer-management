@@ -563,7 +563,7 @@ export function StudentApplicationStepper({
             className="-ml-2 inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[#002b6b] hover:bg-[#e9efff]"
           >
             <ArrowLeft className="size-4" />
-            Quay lại danh sách xét duyệt hồ sơ
+            Quay lại danh sách đợt xét tuyển
           </Button>
         )}
         <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-xs">
@@ -585,7 +585,7 @@ export function StudentApplicationStepper({
           className="-ml-2 inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[#002b6b] hover:bg-[#e9efff]"
         >
           <ArrowLeft className="size-4" />
-          Quay lại danh sách xét duyệt hồ sơ
+          Quay lại danh sách đợt xét tuyển
         </Button>
       )}
 

@@ -23,6 +23,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -1689,6 +1690,8 @@ function formatDate(dateStr?: string | null) {
 
 function StudentApplicationsView() {
   const { user } = useRbac();
+  const searchParams = useSearchParams();
+  const targetId = searchParams.get('id') || searchParams.get('cycleId');
   const [selectedApp, setSelectedApp] = useState<any | null>(null);
 
   // File Preview Lightbox State
@@ -1718,6 +1721,27 @@ function StudentApplicationsView() {
     queryKey: ['achievement-types'],
     queryFn: getAchievementTypes,
   });
+
+  useEffect(() => {
+    if (targetId && applications.length > 0) {
+      const match = applications.find(
+        (a: any) =>
+          a.id === targetId ||
+          a.cycleId === targetId ||
+          (typeof a.id === 'string' && a.id.toLowerCase() === targetId.toLowerCase()) ||
+          (typeof a.cycleId === 'string' && a.cycleId.toLowerCase() === targetId.toLowerCase()),
+      );
+      if (match) {
+        setSelectedApp(match);
+      }
+    }
+  }, [targetId, applications]);
+
+  const handleBackToList = () => {
+    setSelectedApp(null);
+    window.history.replaceState(null, '', '/dashboard/applications');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handlePreviewFile = async (file: { fileId: string; originalName: string }) => {
     try {
@@ -1788,207 +1812,99 @@ function StudentApplicationsView() {
     return cycleDetail || cycles.find((c) => c.id === selectedApp.cycleId) || null;
   }, [selectedApp, cycleDetail, cycles]);
 
-  return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Page Header */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight text-[#002b6b] sm:text-3xl">
-              Hồ sơ xét tuyển KSTN
-            </h1>
-            <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-              Theo dõi chi tiết các hồ sơ đăng ký chương trình Kỹ sư Tài năng, tiến độ thẩm định
-              minh chứng và điểm số đánh giá từ Hội đồng.
-            </p>
+  // File Preview Lightbox Modal
+  const previewLightbox = previewFile ? (
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-60 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      onClick={closePreview}
+    >
+      <div
+        className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
+          <div className="flex items-center gap-2 truncate">
+            <FileText className="size-4 shrink-0 text-[#002b6b]" />
+            <span className="truncate text-xs font-bold text-slate-800">
+              {previewFile.originalName}
+            </span>
           </div>
-
-          <Link href="/dashboard/cycles">
-            <Button className="h-10 bg-[#002b6b] px-5 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]">
-              <FileCheck2 className="mr-1.5 size-4" /> Nộp hồ sơ xét tuyển mới
-            </Button>
-          </Link>
+          <div className="flex items-center gap-2">
+            <a
+              href={previewFile.url}
+              download={previewFile.originalName}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Download className="size-3.5" /> Tải về
+            </a>
+            <button
+              type="button"
+              onClick={closePreview}
+              className="grid size-7 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
         </div>
-
-        {/* Stats Summary Cards */}
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <span className="block text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Tổng số hồ sơ
-            </span>
-            <span className="mt-1 block font-[family-name:var(--font-hanken)] text-2xl font-bold text-[#002b6b]">
-              {applications.length}
-            </span>
-          </div>
-
-          <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-4 shadow-xs">
-            <span className="block text-[11px] font-semibold tracking-wider text-blue-700 uppercase">
-              Đang chờ duyệt
-            </span>
-            <span className="mt-1 block font-[family-name:var(--font-hanken)] text-2xl font-bold text-blue-700">
-              {underReviewApps.length}
-            </span>
-          </div>
-
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-xs">
-            <span className="block text-[11px] font-semibold tracking-wider text-emerald-700 uppercase">
-              Đã duyệt đạt
-            </span>
-            <span className="mt-1 block font-[family-name:var(--font-hanken)] text-2xl font-bold text-emerald-700">
-              {approvedApps.length}
-            </span>
-          </div>
-
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 shadow-xs">
-            <span className="block text-[11px] font-semibold tracking-wider text-amber-700 uppercase">
-              Cần bổ sung minh chứng
-            </span>
-            <span className="mt-1 block font-[family-name:var(--font-hanken)] text-2xl font-bold text-amber-700">
-              {supplementApps.length}
-            </span>
-          </div>
-        </section>
-
-        {/* Applications List Table */}
-        <section className="overflow-hidden rounded-2xl border border-[#c4c6d2]/40 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
-          {isPendingApps ? (
-            <TableSkeleton label="Đang tải danh sách hồ sơ" rows={4} />
+        <div className="flex flex-1 items-center justify-center overflow-auto bg-slate-100/50 p-4">
+          {/\.(png|jpe?g|webp|svg)$/i.test(previewFile.originalName) ? (
+            <img
+              src={previewFile.url}
+              alt={previewFile.originalName}
+              className="max-h-[75vh] w-auto max-w-full rounded-lg object-contain shadow-md"
+            />
+          ) : /\.pdf$/i.test(previewFile.originalName) ? (
+            <iframe
+              src={previewFile.url}
+              title={previewFile.originalName}
+              className="h-[75vh] w-full rounded-lg border-0 bg-white shadow-md"
+            />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[850px] border-collapse text-left">
-                <thead className="border-b border-slate-200 bg-[#f7f9fc] text-[11px] font-bold tracking-[0.05em] text-[#434651] uppercase">
-                  <tr>
-                    <th className="w-12 px-4 py-3.5 text-center">STT</th>
-                    <th className="min-w-[240px] px-4 py-3.5">Đợt xét tuyển & Chương trình</th>
-                    <th className="w-44 px-4 py-3.5">Hình thức & Ngày nộp</th>
-                    <th className="w-32 px-4 py-3.5 text-center">Điểm đánh giá</th>
-                    <th className="w-36 px-4 py-3.5 text-center">Trạng thái hồ sơ</th>
-                    <th className="w-40 px-4 py-3.5 text-center">Hành động</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#c4c6d2]/20 text-xs">
-                  {applications.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-16 text-center">
-                        <div className="mx-auto max-w-md">
-                          <div className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 shadow-2xs">
-                            <FileText className="size-7" />
-                          </div>
-                          <h3 className="text-base font-bold text-slate-800">
-                            Bạn chưa có hồ sơ xét tuyển nào
-                          </h3>
-                          <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                            Hiện tại bạn chưa nộp hồ sơ đăng ký xét tuyển lớp Kỹ sư Tài năng. Hãy
-                            truy cập trang Đợt xét tuyển để xem các đợt đang mở và nộp hồ sơ.
-                          </p>
-                          <div className="mt-5">
-                            <Link href="/dashboard/cycles">
-                              <Button className="h-9 bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]">
-                                <FileCheck2 className="mr-1.5 size-3.5" /> Xem các đợt xét tuyển
-                                đang mở
-                              </Button>
-                            </Link>
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    applications.map((app, idx) => {
-                      const cycleInfo = cycles.find((c) => c.id === app.cycleId);
-                      const cycleTitle =
-                        app.cycleName && app.cycleName !== 'Đợt xét tuyển KSTN'
-                          ? app.cycleName
-                          : cycleInfo?.name || app.cycleName || 'Đợt xét tuyển KSTN';
-                      const progTitle =
-                        app.programName && app.programName !== 'Chương trình KSTN'
-                          ? app.programName
-                          : cycleInfo?.programName ||
-                            app.programName ||
-                            'Chương trình Kỹ sư Tài năng';
-                      const facultyTitle = app.facultyName || cycleInfo?.facultyName || '';
-
-                      const st = statusDisplayNames[app.status] || app.status;
-                      const stClass = statusClassNames[app.status] || 'bg-slate-100 text-slate-700';
-
-                      const hasScore =
-                        (app.status === 'APPROVED' ||
-                          app.status === 'SCORED' ||
-                          app.status === 'PUBLISHED') &&
-                        app.totalScore !== undefined &&
-                        app.totalScore !== null &&
-                        !isNaN(Number(app.totalScore));
-
-                      return (
-                        <tr
-                          key={app.id || app.cycleId || idx}
-                          className="transition-colors hover:bg-slate-50"
-                        >
-                          <td className="px-4 py-3.5 text-center text-slate-500">{idx + 1}</td>
-                          <td className="px-4 py-3.5">
-                            <div className="text-sm font-bold text-slate-900">{cycleTitle}</div>
-                            <span className="mt-0.5 block text-[11px] font-medium text-[#002b6b]">
-                              {progTitle} {facultyTitle ? `• ${facultyTitle}` : ''}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <span className="block font-medium text-slate-700">
-                              {app.submissionMethod === 'PAPER'
-                                ? 'Nộp hồ sơ giấy'
-                                : 'Nộp trực tuyến'}
-                            </span>
-                            <span className="text-[11px] text-slate-500">
-                              {app.submittedAt
-                                ? formatDate(app.submittedAt)
-                                : 'Bản nháp (chưa nộp)'}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5 text-center">
-                            {hasScore ? (
-                              <span className="inline-block rounded-lg border border-[#c6d7fe] bg-[#edf3ff] px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b]">
-                                {Number(app.totalScore).toFixed(2)}
-                              </span>
-                            ) : (
-                              <span className="font-mono text-slate-400">--</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3.5 text-center">
-                            <span
-                              className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${stClass}`}
-                            >
-                              {st}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5 text-center">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setSelectedApp(app)}
-                              className="h-8 border-[#002b6b]/30 px-3 text-xs font-semibold text-[#002b6b] shadow-2xs hover:bg-[#002b6b] hover:text-white"
-                            >
-                              <Eye className="mr-1.5 size-3.5" /> Xem chi tiết hồ sơ
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
+            <div className="p-8 text-center">
+              <FileText className="mx-auto mb-3 size-16 text-slate-400" />
+              <p className="text-sm font-semibold text-slate-700">
+                Định dạng tệp này không hỗ trợ xem trước trực tiếp.
+              </p>
+              <a
+                href={previewFile.url}
+                download={previewFile.originalName}
+                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#002b6b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a428a]"
+              >
+                <Download className="size-4" /> Tải về để xem
+              </a>
             </div>
           )}
-        </section>
+        </div>
       </div>
+    </div>
+  ) : null;
 
-      {/* STUDENT APPLICATION DETAIL MODAL */}
-      {selectedApp && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
-        >
-          <div className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-200 bg-[#f7f9fc] px-6 py-4">
+  // IN-PAGE DETAILED VIEW FOR SELECTED APPLICATION
+  if (selectedApp) {
+    return (
+      <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+        <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+          {/* Top navigation / Back to list */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleBackToList}
+              className="w-fit gap-2 border-slate-300 bg-white font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
+            >
+              <ArrowLeft className="size-4" /> Quay lại danh sách hồ sơ
+            </Button>
+            <span className="font-mono text-xs text-slate-500">
+              Mã hồ sơ: #{selectedApp.id ? selectedApp.id.slice(-6).toUpperCase() : 'N/A'}
+            </span>
+          </div>
+
+          {/* Detailed Application Card */}
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+            {/* Header */}
+            <div className="flex flex-col gap-4 border-b border-slate-200 bg-[#f7f9fc] p-6 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="flex items-center gap-2">
                   <span
@@ -1998,14 +1914,11 @@ function StudentApplicationsView() {
                   >
                     {statusDisplayNames[selectedApp.status] || selectedApp.status}
                   </span>
-                  <span className="font-mono text-xs text-slate-500">
-                    Mã hồ sơ: #{selectedApp.id ? selectedApp.id.slice(-6).toUpperCase() : 'N/A'}
-                  </span>
                 </div>
-                <h2 className="mt-1 text-lg font-bold text-[#002b6b]">
+                <h1 className="mt-2 text-xl font-bold text-[#002b6b] sm:text-2xl">
                   {selectedApp.cycleName || matchingCycle?.name || 'Chi tiết Hồ sơ xét tuyển'}
-                </h2>
-                <p className="text-xs text-slate-500">
+                </h1>
+                <p className="mt-1 text-xs text-slate-500 sm:text-sm">
                   {selectedApp.programName || matchingCycle?.programName || 'Chương trình KSTN'}
                   {selectedApp.facultyName ? ` • ${selectedApp.facultyName}` : ''}
                 </p>
@@ -2063,19 +1976,11 @@ function StudentApplicationsView() {
                     </span>
                   </div>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedApp(null)}
-                  className="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
-                >
-                  <X className="size-5" />
-                </button>
               </div>
             </div>
 
-            {/* Modal Content Body */}
-            <div className="flex-1 space-y-6 overflow-y-auto p-6">
+            {/* Application Content Body */}
+            <div className="space-y-6 p-6 sm:p-8">
               {/* Overall Evaluation Notice */}
               {selectedApp.status === 'REJECTED' && (
                 <div className="flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 text-xs text-rose-800">
@@ -2098,66 +2003,6 @@ function StudentApplicationsView() {
                       Hồ sơ cần được cập nhật hoặc bổ sung tài liệu theo nhận xét của Hội đồng thẩm
                       định bên dưới.
                     </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Application Form Info Snapshot */}
-              {(selectedApp.applicationForm || selectedApp.studentProfileSnapshot) && (
-                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <h3 className="text-xs font-bold tracking-wider text-slate-800 uppercase">
-                    Thông tin sinh viên đăng ký (Phụ lục 1)
-                  </h3>
-                  <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3 lg:grid-cols-6">
-                    <div>
-                      <span className="block text-slate-500">Họ và tên:</span>
-                      <span className="font-bold text-slate-900">
-                        {String(
-                          selectedApp.applicationForm?.fullName ||
-                            selectedApp.studentProfileSnapshot?.fullName ||
-                            selectedApp.student?.fullName ||
-                            '--',
-                        )}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="block text-slate-500">MSSV:</span>
-                      <span className="font-bold text-slate-900">
-                        {String(
-                          selectedApp.applicationForm?.studentCode ||
-                            selectedApp.student?.studentCode ||
-                            '--',
-                        )}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="block text-slate-500">Lớp sinh hoạt:</span>
-                      <span className="font-bold text-slate-900">
-                        {String(selectedApp.applicationForm?.className || '--')}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="block text-slate-500">Ngành / Khoa:</span>
-                      <span className="font-bold text-slate-900">
-                        {String(
-                          selectedApp.applicationForm?.majorName ||
-                            selectedApp.applicationForm?.facultyName ||
-                            '--',
-                        )}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="block text-slate-500">Ngày sinh:</span>
-                      <span className="font-bold text-slate-900">
-                        {String(selectedApp.applicationForm?.dateOfBirth || '--')}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="block text-slate-500">Số điện thoại:</span>
-                      <span className="font-bold text-slate-900">
-                        {String(selectedApp.applicationForm?.phone || '--')}
-                      </span>
-                    </div>
                   </div>
                 </div>
               )}
@@ -2493,8 +2338,8 @@ function StudentApplicationsView() {
               </div>
             </div>
 
-            {/* Modal Footer */}
-            <div className="flex items-center justify-between border-t border-slate-200 bg-[#f7f9fc] px-6 py-3.5">
+            {/* Bottom Footer Actions */}
+            <div className="flex flex-col gap-3 border-t border-slate-200 bg-[#f7f9fc] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
               <span className="text-xs text-slate-500">
                 Ngày nộp:{' '}
                 {selectedApp.submittedAt ? formatDate(selectedApp.submittedAt) : 'Chưa nộp'}
@@ -2510,85 +2355,175 @@ function StudentApplicationsView() {
                 )}
                 <Button
                   variant="outline"
-                  onClick={() => setSelectedApp(null)}
+                  onClick={handleBackToList}
                   className="h-9 px-4 text-xs font-semibold"
                 >
-                  Đóng
+                  Quay lại danh sách
                 </Button>
               </div>
             </div>
-          </div>
+          </section>
         </div>
-      )}
 
-      {/* File Preview Lightbox Modal */}
-      {previewFile && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-60 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={closePreview}
-        >
-          <div
-            className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
-              <div className="flex items-center gap-2 truncate">
-                <FileText className="size-4 shrink-0 text-[#002b6b]" />
-                <span className="truncate text-xs font-bold text-slate-800">
-                  {previewFile.originalName}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <a
-                  href={previewFile.url}
-                  download={previewFile.originalName}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <Download className="size-3.5" /> Tải về
-                </a>
-                <button
-                  type="button"
-                  onClick={closePreview}
-                  className="grid size-7 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-            </div>
-            <div className="flex flex-1 items-center justify-center overflow-auto bg-slate-100/50 p-4">
-              {/\.(png|jpe?g|webp|svg)$/i.test(previewFile.originalName) ? (
-                <img
-                  src={previewFile.url}
-                  alt={previewFile.originalName}
-                  className="max-h-[75vh] w-auto max-w-full rounded-lg object-contain shadow-md"
-                />
-              ) : /\.pdf$/i.test(previewFile.originalName) ? (
-                <iframe
-                  src={previewFile.url}
-                  title={previewFile.originalName}
-                  className="h-[75vh] w-full rounded-lg border-0 bg-white shadow-md"
-                />
-              ) : (
-                <div className="p-8 text-center">
-                  <FileText className="mx-auto mb-3 size-16 text-slate-400" />
-                  <p className="text-sm font-semibold text-slate-700">
-                    Định dạng tệp này không hỗ trợ xem trước trực tiếp.
-                  </p>
-                  <a
-                    href={previewFile.url}
-                    download={previewFile.originalName}
-                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#002b6b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a428a]"
-                  >
-                    <Download className="size-4" /> Tải về để xem
-                  </a>
-                </div>
-              )}
-            </div>
+        {previewLightbox}
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+        {/* Page Header */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight text-[#002b6b] sm:text-3xl">
+              Hồ sơ xét tuyển
+            </h1>
+            <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+              Theo dõi chi tiết các hồ sơ đăng ký chương trình Kỹ sư tài năng, tiến độ thẩm định
+              minh chứng và điểm số đánh giá từ Hội đồng.
+            </p>
           </div>
+
+          <Link href="/dashboard/cycles">
+            <Button className="h-10 bg-[#002b6b] px-5 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]">
+              <FileCheck2 className="mr-1.5 size-4" /> Nộp hồ sơ xét tuyển mới
+            </Button>
+          </Link>
         </div>
-      )}
+
+        {/* Applications List Table */}
+        <section className="overflow-hidden rounded-2xl border border-[#c4c6d2]/40 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
+          {isPendingApps ? (
+            <TableSkeleton label="Đang tải danh sách hồ sơ" rows={4} />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[850px] border-collapse text-left">
+                <thead className="border-b border-slate-200 bg-[#f7f9fc] text-[11px] font-bold tracking-[0.05em] text-[#434651] uppercase">
+                  <tr>
+                    <th className="w-12 px-4 py-3.5 text-center">STT</th>
+                    <th className="min-w-[240px] px-4 py-3.5">Đợt xét tuyển & Chương trình</th>
+                    <th className="w-40 px-4 py-3.5">Ngày nộp</th>
+                    <th className="w-32 px-4 py-3.5 text-center">Điểm đánh giá</th>
+                    <th className="w-36 px-4 py-3.5 text-center">Trạng thái</th>
+                    <th className="w-36 px-4 py-3.5 text-center">Hành động</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#c4c6d2]/20 text-xs">
+                  {applications.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-16 text-center">
+                        <div className="mx-auto max-w-md">
+                          <div className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 shadow-2xs">
+                            <FileText className="size-7" />
+                          </div>
+                          <h3 className="text-base font-bold text-slate-800">
+                            Bạn chưa có hồ sơ xét tuyển nào
+                          </h3>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                            Hiện tại bạn chưa nộp hồ sơ đăng ký xét tuyển lớp Kỹ sư Tài năng. Hãy
+                            truy cập trang Đợt xét tuyển để xem các đợt đang mở và nộp hồ sơ.
+                          </p>
+                          <div className="mt-5">
+                            <Link href="/dashboard/cycles">
+                              <Button className="h-9 bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]">
+                                <FileCheck2 className="mr-1.5 size-3.5" /> Xem các đợt xét tuyển
+                                đang mở
+                              </Button>
+                            </Link>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    applications.map((app, idx) => {
+                      const cycleInfo = cycles.find((c) => c.id === app.cycleId);
+                      const cycleTitle =
+                        app.cycleName && app.cycleName !== 'Đợt xét tuyển KSTN'
+                          ? app.cycleName
+                          : cycleInfo?.name || app.cycleName || 'Đợt xét tuyển KSTN';
+                      const progTitle =
+                        app.programName && app.programName !== 'Chương trình KSTN'
+                          ? app.programName
+                          : cycleInfo?.programName ||
+                            app.programName ||
+                            'Chương trình Kỹ sư Tài năng';
+                      const facultyTitle = app.facultyName || cycleInfo?.facultyName || '';
+
+                      const st = statusDisplayNames[app.status] || app.status;
+                      const stClass = statusClassNames[app.status] || 'bg-slate-100 text-slate-700';
+
+                      const hasScore =
+                        (app.status === 'APPROVED' ||
+                          app.status === 'SCORED' ||
+                          app.status === 'PUBLISHED') &&
+                        app.totalScore !== undefined &&
+                        app.totalScore !== null &&
+                        !isNaN(Number(app.totalScore));
+
+                      return (
+                        <tr
+                          key={app.id || app.cycleId || idx}
+                          className="transition-colors hover:bg-slate-50"
+                        >
+                          <td className="px-4 py-3.5 text-center text-slate-500">{idx + 1}</td>
+                          <td className="px-4 py-3.5">
+                            <div className="text-sm font-bold text-slate-900">{cycleTitle}</div>
+                            <span className="mt-0.5 block text-[11px] font-medium text-[#002b6b]">
+                              {progTitle} {facultyTitle ? `• ${facultyTitle}` : ''}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <span className="text-xs font-semibold text-slate-500">
+                              {app.submittedAt
+                                ? formatDate(app.submittedAt)
+                                : 'Bản nháp (chưa nộp)'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 text-center">
+                            {hasScore ? (
+                              <span className="inline-block rounded-lg border border-[#c6d7fe] bg-[#edf3ff] px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b]">
+                                {Number(app.totalScore).toFixed(2)}
+                              </span>
+                            ) : (
+                              <span className="font-mono text-slate-400">--</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5 text-center">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                app.status === 'SUBMITTED' || app.status === 'PENDING'
+                                  ? 'border border-[#c6d7fe] bg-[#e9efff] text-[#002b6b]'
+                                  : stClass
+                              }`}
+                            >
+                              {app.status === 'SUBMITTED' || app.status === 'PENDING'
+                                ? 'Đã nộp hồ sơ'
+                                : st}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 text-center">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setSelectedApp(app)}
+                              className="h-8 border-[#002b6b]/30 px-3 text-xs font-semibold text-[#002b6b] shadow-2xs hover:bg-[#002b6b] hover:text-white"
+                            >
+                              <Eye className="mr-1.5 size-3.5" /> Xem hồ sơ
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {previewLightbox}
     </main>
   );
 }

@@ -16,6 +16,11 @@ import { getApiErrorMessage } from '@/lib/api-error';
 
 const schema = z
   .object({
+    cohort: z
+      .string()
+      .trim()
+      .min(1, 'Vui lòng nhập khóa sinh viên.')
+      .regex(/^(?:K)?[1-9]\d*$/i, 'Khóa sinh viên chỉ gồm chữ số (Ví dụ: 19).'),
     confirmPassword: z.string().min(8, 'Mật khẩu cần có ít nhất 8 ký tự.'),
     emailLocalPart: z
       .string()
@@ -63,10 +68,12 @@ export function StudentRegistrationForm() {
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
+    setError,
     setValue,
     watch,
   } = useForm<FormValues>({
     defaultValues: {
+      cohort: '',
       confirmPassword: '',
       emailLocalPart: '',
       fullName: '',
@@ -77,7 +84,6 @@ export function StudentRegistrationForm() {
     resolver: zodResolver(schema as never),
   });
   const emailLocalPart = watch('emailLocalPart');
-  const cohort = useMemo(() => `K${18 + (new Date().getFullYear() - 2022)}`, []);
   const email = emailLocalPart ? `${emailLocalPart}@student.iuh.edu.vn` : '';
 
   useEffect(() => {
@@ -117,7 +123,10 @@ export function StudentRegistrationForm() {
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);
     try {
+      const rawCohort = values.cohort.trim().toUpperCase();
+      const formattedCohort = rawCohort.startsWith('K') ? rawCohort : `K${rawCohort}`;
       const pending = await registerStudent({
+        cohort: formattedCohort,
         confirmPassword: values.confirmPassword,
         email,
         fullName: values.fullName,
@@ -128,9 +137,15 @@ export function StudentRegistrationForm() {
       window.sessionStorage.setItem('student-registration', JSON.stringify(pending));
       router.push('/register/student/verify');
     } catch (error) {
-      setServerError(
-        getApiErrorMessage(error, { fallback: 'Không thể gửi mã OTP. Vui lòng thử lại.' }),
-      );
+      const apiMessage = getApiErrorMessage(error, {
+        fallback: 'Không thể gửi mã OTP. Vui lòng thử lại.',
+      });
+      setServerError(apiMessage);
+      if (/email/i.test(apiMessage)) {
+        setError('emailLocalPart', { type: 'manual', message: apiMessage });
+      } else if (/mã số sinh viên|mssv|student code/i.test(apiMessage)) {
+        setError('studentCode', { type: 'manual', message: apiMessage });
+      }
     }
   });
 
@@ -200,7 +215,7 @@ export function StudentRegistrationForm() {
           >
             <option value="">
               {!selectedFacultyCode
-                ? 'Chọn khoa trước'
+                ? 'Chọn ngành đào tạo'
                 : availableMajors.length === 0
                   ? 'Khoa chưa có ngành mở tuyển'
                   : 'Chọn ngành đào tạo'}
@@ -214,28 +229,47 @@ export function StudentRegistrationForm() {
         </FormField>
       </div>
 
-      <FormField
-        label="Email sinh viên"
-        required
-        error={errors.emailLocalPart?.message}
-        helper="Hệ thống tự động gắn đuôi @student.iuh.edu.vn"
-      >
-        <div className="flex">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <FormField
+          label="Khóa sinh viên"
+          required
+          error={errors.cohort?.message}
+          htmlFor="cohort"
+          className="sm:col-span-1"
+        >
           <input
-            aria-label="Phần trước @ của email sinh viên"
-            placeholder="mssv hoặc mssv.ten"
+            id="cohort"
+            inputMode="numeric"
+            placeholder="Ví dụ: 19"
             disabled={isSubmitting}
-            className="h-9.5 min-w-0 flex-1 rounded-l border border-[#c4c6d2] px-3 text-sm outline-none focus:z-10 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20"
-            {...register('emailLocalPart')}
+            className={inputClass}
+            {...register('cohort')}
           />
-          <span
-            aria-hidden="true"
-            className="flex h-9.5 shrink-0 items-center rounded-r border border-l-0 border-[#c4c6d2] bg-[#f2f4f7] px-3 text-xs font-semibold text-[#434651]"
-          >
-            @student.iuh.edu.vn
-          </span>
-        </div>
-      </FormField>
+        </FormField>
+
+        <FormField
+          label="Email sinh viên"
+          required
+          error={errors.emailLocalPart?.message}
+          className="sm:col-span-2"
+        >
+          <div className="flex">
+            <input
+              aria-label="Phần trước @ của email sinh viên"
+              placeholder="Ví dụ: 20012345.A"
+              disabled={isSubmitting}
+              className="h-9.5 min-w-0 flex-1 rounded-l border border-[#c4c6d2] px-3 text-sm outline-none focus:z-10 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20"
+              {...register('emailLocalPart')}
+            />
+            <span
+              aria-hidden="true"
+              className="flex h-9.5 shrink-0 items-center rounded-r border border-l-0 border-[#c4c6d2] bg-[#f2f4f7] px-3 text-xs font-semibold text-[#434651]"
+            >
+              @student.iuh.edu.vn
+            </span>
+          </div>
+        </FormField>
+      </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormField label="Mật khẩu" required error={errors.password?.message} htmlFor="password">
