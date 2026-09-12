@@ -425,6 +425,7 @@ export interface StudentRegistrationInput {
   fullName: string;
   majorId: string;
   password: string;
+  specialization?: string;
   studentCode: string;
 }
 

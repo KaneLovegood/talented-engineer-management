@@ -1,4 +1,12 @@
-import { IsEmail, IsMongoId, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsMongoId,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class StudentRegisterDto {
   @IsString()
@@ -38,4 +46,9 @@ export class StudentRegisterDto {
   @MinLength(8)
   @MaxLength(128)
   confirmPassword!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  specialization?: string;
 }
