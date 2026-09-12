@@ -526,7 +526,7 @@ export function AchievementForm({
     const typeCode = activeType?.code?.toUpperCase() || '';
 
     let title = achievement?.title || initialInput?.title || activeType?.name || 'Thành tích';
-    let issuer = achievement?.issuer || initialInput?.issuer || 'Chưa cập nhật';
+    let issuer = achievement?.issuer || initialInput?.issuer || '';
     let numericValue = achievement?.numericValue ?? initialInput?.numericValue ?? undefined;
     let level = achievement?.level || initialInput?.level || undefined;
 
