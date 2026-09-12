@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Copy,
   Eye,
   EyeOff,
@@ -132,8 +133,8 @@ function ruleSetStatusDotColor(status: RuleSetCardStatus): string {
 
 export function Page({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">{children}</div>
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">{children}</div>
     </main>
   );
 }
@@ -247,7 +248,7 @@ export function ScoringCriteriaManagerList({
   onManageSystemTemplate: (templateId: string) => void;
   topNav?: React.ReactNode;
 }) {
-  const [activeTab, setActiveTab] = useState<RuleSetLifecycle>('ACTIVE');
+  const [activeTab] = useState<RuleSetLifecycle>('ACTIVE');
   const [criteriaCohort, setCriteriaCohort] = useState('');
   const [page, setPage] = useState(1);
   const debouncedCriteriaCohort = useDebounce(criteriaCohort, 300);
@@ -582,14 +583,19 @@ export function ScoringCriteriaManagerList({
   return (
     <Page>
       {topNav}
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-        <div className="max-w-3xl">
-          <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
-            Tiêu chí đánh giá
-          </h1>
-          <p className="mt-2 text-sm leading-5 text-[#434651]">
-            Tạo bộ mới, chỉnh sửa phiên bản nháp hoặc dùng lại tiêu chí từ phiên bản gần nhất.
-          </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
+            <ClipboardList className="size-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+              Tiêu chí đánh giá
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Tạo bộ mới, chỉnh sửa phiên bản nháp hoặc dùng lại tiêu chí từ phiên bản gần nhất.
+            </p>
+          </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           <span className="relative flex h-10 w-28 overflow-hidden rounded-lg border border-[#aeb8ca] bg-white shadow-[0_1px_2px_rgba(25,28,30,0.05)] transition focus-within:border-[#002b6b] focus-within:ring-3 focus-within:ring-[#395ca5]/20">
@@ -661,42 +667,6 @@ export function ScoringCriteriaManagerList({
             </Button>
           ) : null}
         </div>
-      </div>
-
-      <div className="mt-6 flex border-b border-[#c4c6d2]" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'ACTIVE'}
-          onClick={() => {
-            setActiveTab('ACTIVE');
-            setPage(1);
-          }}
-          className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
-            activeTab === 'ACTIVE'
-              ? 'border-[#002b6b] text-[#002b6b]'
-              : 'border-transparent text-[#747782] hover:text-[#191c1e]'
-          }`}
-        >
-          Đang sử dụng
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'ARCHIVED'}
-          onClick={() => {
-            setActiveTab('ARCHIVED');
-            setPage(1);
-          }}
-          className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition ${
-            activeTab === 'ARCHIVED'
-              ? 'border-[#002b6b] text-[#002b6b]'
-              : 'border-transparent text-[#747782] hover:text-[#191c1e]'
-          }`}
-        >
-          <Archive aria-hidden="true" className="size-4" />
-          Lưu trữ
-        </button>
       </div>
 
       {error ? (

@@ -228,16 +228,21 @@ export function ProgramsView() {
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] px-4 pt-24 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
-              Chương trình
-            </h1>
-            <p className="mt-1 text-sm leading-5 text-[#434651]">
-              Quản lý chương trình theo ngành, khóa áp dụng, bộ tiêu chí và cán bộ phụ trách.
-            </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
+              <GraduationCap className="size-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+                Chương trình
+              </h1>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Quản lý chương trình theo ngành, khóa áp dụng, bộ tiêu chí và cán bộ phụ trách.
+              </p>
+            </div>
           </div>
           {canCreateProgram ? (
             <Button
