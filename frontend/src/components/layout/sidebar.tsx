@@ -6,14 +6,14 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardList,
-  FolderKanban,
+  FileBadge,
+  FileUser,
   GraduationCap,
   House,
   LayoutGrid,
   Lock,
   LogOut,
   type LucideIcon,
-  Medal,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -51,17 +51,11 @@ interface DashboardSidebarProps {
   roleCodes: readonly RoleCode[];
 }
 
-const studentNavigationGroups: NavigationGroup[] = [
-  {
-    id: 'student_portal',
-    label: 'CỔNG SINH VIÊN',
-    icon: GraduationCap,
-    items: [
-      { href: '/dashboard/cycles', icon: CalendarRange, label: 'Xét duyệt hồ sơ' },
-      { href: '/dashboard/applications', icon: FolderKanban, label: 'Hồ sơ xét tuyển' },
-      { href: '/dashboard/achievements', icon: Medal, label: 'Thành tích sinh viên' },
-    ],
-  },
+const studentNavigationItems: NavigationItem[] = [
+  { href: '/dashboard', icon: House, label: 'Cổng sinh viên' },
+  { href: '/dashboard/cycles', icon: CalendarRange, label: 'Đợt xét tuyển' },
+  { href: '/dashboard/applications', icon: FileUser, label: 'Hồ sơ xét tuyển' },
+  { href: '/dashboard/achievements', icon: FileBadge, label: 'Quản lý thành tích cá nhân' },
 ];
 
 const staffNavigationGroups: NavigationGroup[] = [
@@ -74,7 +68,7 @@ const staffNavigationGroups: NavigationGroup[] = [
       {
         href: '/dashboard/admission-cycles',
         icon: CalendarDays,
-        label: 'Xét duyệt hồ sơ sinh viên',
+        label: 'Đợt xét tuyển',
       },
       {
         href: '/dashboard/scoring',
@@ -108,19 +102,16 @@ export function DashboardSidebar({
   const pathname = usePathname();
   const { closeMobileSidebar, isCollapsed, isMobileOpen, openMobileSidebar, toggleSidebar } =
     useSidebar();
-  const [isHovered, setIsHovered] = useState(false);
 
-  // Automatically reset hover and mobile sidebar when navigating to a new page
+  // Automatically reset mobile sidebar when navigating to a new page
   useEffect(() => {
-    setIsHovered(false);
     closeMobileSidebar();
   }, [pathname, closeMobileSidebar]);
 
-  const isExpanded = !isCollapsed || isHovered;
+  const isExpanded = !isCollapsed;
 
   // Accordion open/close state for groups (default all open)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
-    student_portal: true,
     programs: true,
     applications: true,
     management: true,
@@ -137,11 +128,12 @@ export function DashboardSidebar({
   const isOverviewActive = pathname === '/dashboard';
   const canAccessOverview = canAccessDashboardPath(roleCodes, '/dashboard', permissions);
 
-  // Use dedicated navigation for student, or staff navigation for other roles
-  const activeNavigationGroups = isStudent ? studentNavigationGroups : staffNavigationGroups;
+  const permittedStudentItems = studentNavigationItems.filter((item) =>
+    canAccessDashboardPath(roleCodes, item.href, permissions),
+  );
 
-  // Filter groups and their permitted items
-  const filteredGroups = activeNavigationGroups
+  // Filter groups and their permitted items for staff
+  const filteredGroups = staffNavigationGroups
     .map((group) => ({
       ...group,
       items: group.items.filter((item) =>
@@ -151,28 +143,20 @@ export function DashboardSidebar({
     .filter((group) => group.items.length > 0);
 
   // Flat list for mobile navigation
-  const allPermittedItems: NavigationItem[] = [
-    ...(canAccessOverview ? [{ href: '/dashboard', icon: House, label: 'Tổng quan' }] : []),
-    ...filteredGroups.flatMap((g) => g.items),
-  ];
+  const allPermittedItems: NavigationItem[] = isStudent
+    ? permittedStudentItems
+    : [
+        ...(canAccessOverview ? [{ href: '/dashboard', icon: House, label: 'Tổng quan' }] : []),
+        ...filteredGroups.flatMap((g) => g.items),
+      ];
 
   return (
     <>
-      {/* Desktop Sidebar - MongoDB Atlas Style with IUH Brand & Hover Expand */}
+      {/* Desktop Sidebar - MongoDB Atlas Style with IUH Brand */}
       <aside
-        onMouseEnter={() => {
-          if (isCollapsed) {
-            setIsHovered(true);
-          }
-        }}
-        onMouseLeave={() => {
-          if (isCollapsed) {
-            setIsHovered(false);
-          }
-        }}
-        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-[#e0e3e6] bg-white transition-[width,box-shadow] duration-200 select-none lg:flex lg:flex-col lg:justify-between ${
+        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-[#e0e3e6] bg-white transition-[width] duration-200 select-none lg:flex lg:flex-col lg:justify-between ${
           isExpanded ? 'w-64' : 'w-16'
-        } ${isCollapsed && isHovered ? 'z-50 shadow-[0_8px_30px_rgba(0,0,0,0.16)]' : ''}`}
+        }`}
       >
         {/* Top Branding Section */}
         <div className="flex h-16 shrink-0 items-center border-b border-[#e0e3e6]/80 px-3.5">
@@ -203,129 +187,183 @@ export function DashboardSidebar({
           aria-label="Điều hướng chính"
           className="flex-1 scrollbar-thin space-y-3.5 overflow-x-hidden overflow-y-auto p-3"
         >
-          {/* Top Featured Card (Project Overview in Atlas style) */}
-          {canAccessOverview && (
-            <div className="w-full">
-              {!isExpanded ? (
-                <div className="group relative flex justify-center">
-                  <Link
-                    href="/dashboard"
-                    title="Tổng quan hệ thống"
-                    aria-current={isOverviewActive ? 'page' : undefined}
-                    className={`grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
-                      isOverviewActive
-                        ? 'border-[#b6ceff] bg-[#edf3ff] font-semibold text-[#002b6b] shadow-xs'
-                        : 'border-transparent text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                    }`}
-                  >
-                    <House className="size-[18px]" />
-                  </Link>
+          {isStudent ? (
+            <div className="space-y-1">
+              {permittedStudentItems.map((item) => {
+                const isActive = isActivePath(pathname, item.href);
+                const Icon = item.icon || House;
 
-                  {/* Tooltip on rail hover with seamless bridge */}
-                  <div className="pointer-events-none absolute top-1/2 left-full z-50 hidden -translate-y-1/2 pl-2 group-hover:flex">
-                    <div className="rounded-md bg-[#191c1e] px-2.5 py-1 text-xs whitespace-nowrap text-white shadow-md">
-                      Tổng quan hệ thống
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div
-                  className={`flex items-center justify-between rounded-lg border transition-colors ${
-                    isOverviewActive
-                      ? 'border-[#b6ceff] bg-[#edf3ff] text-[#002b6b]'
-                      : 'border-transparent text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                  }`}
-                >
-                  <Link
-                    href="/dashboard"
-                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2 text-[13px] font-semibold outline-none"
-                  >
-                    <House className="size-[18px] shrink-0 text-[#002b6b]" />
-                    <span className="truncate">Tổng quan hệ thống</span>
-                  </Link>
-                  <Link
-                    href="/dashboard/settings"
-                    title="Cài đặt"
-                    className="mr-2 grid size-6 cursor-pointer place-items-center rounded text-[#5c6b73] transition-colors hover:bg-[#d9e2ff]/50 hover:text-[#002b6b]"
-                  >
-                    <Settings className="size-3.5" />
-                  </Link>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Group Sections (MongoDB Atlas Hierarchical Accordion) */}
-          {filteredGroups.map((group) => {
-            const GroupIcon = group.icon;
-            const isOpen = openGroups[group.id] ?? true;
-            const hasActiveChild = group.items.some((item) => isActivePath(pathname, item.href));
-
-            return (
-              <div key={group.id} className="w-full">
-                {!isExpanded ? (
-                  /* Collapsed Rail Item */
-                  <div className="group relative flex justify-center py-1">
+                return !isExpanded ? (
+                  <div key={item.href} className="group relative flex justify-center py-1">
                     <Link
-                      href={group.items[0]?.href || '/dashboard'}
-                      title={group.label}
+                      href={item.href}
+                      title={item.label}
+                      aria-current={isActive ? 'page' : undefined}
                       className={`grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
-                        hasActiveChild
-                          ? 'border-[#b6ceff] bg-[#edf3ff] font-semibold text-[#002b6b]'
+                        isActive
+                          ? 'border-[#b6ceff] bg-[#edf3ff] font-semibold text-[#002b6b] shadow-xs'
                           : 'border-transparent text-[#5c6b73] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
                       }`}
                     >
-                      <GroupIcon className="size-[18px]" />
+                      <Icon className="size-[18px]" />
                     </Link>
+
+                    <div className="pointer-events-none absolute top-1/2 left-full z-50 hidden -translate-y-1/2 pl-2 group-hover:flex">
+                      <div className="rounded-md bg-[#191c1e] px-2.5 py-1 text-xs whitespace-nowrap text-white shadow-md">
+                        {item.label}
+                      </div>
+                    </div>
                   </div>
                 ) : (
-                  /* Expanded Accordion Group */
-                  <div className="space-y-1">
-                    {/* Section Header Button with MongoDB Atlas styling */}
-                    <button
-                      type="button"
-                      onClick={() => toggleGroup(group.id)}
-                      className="flex w-full cursor-pointer items-center justify-between rounded px-1.5 py-1.5 text-left text-[11px] font-bold tracking-wider text-[#002b6b] uppercase transition-colors outline-none hover:bg-[#f2f4f7] focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <GroupIcon className="size-4 shrink-0 text-[#002b6b]" />
-                        <span className="truncate">{group.label}</span>
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-all outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
+                      isActive
+                        ? 'border border-[#b6ceff] bg-[#edf3ff] text-[#002b6b] shadow-2xs'
+                        : 'border border-transparent text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                    }`}
+                  >
+                    <Icon
+                      className={`size-[18px] shrink-0 ${
+                        isActive ? 'text-[#002b6b]' : 'text-[#5c6b73]'
+                      }`}
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <>
+              {/* Top Featured Card (Project Overview in Atlas style) */}
+              {canAccessOverview && (
+                <div className="w-full">
+                  {!isExpanded ? (
+                    <div className="group relative flex justify-center">
+                      <Link
+                        href="/dashboard"
+                        title="Tổng quan hệ thống"
+                        aria-current={isOverviewActive ? 'page' : undefined}
+                        className={`grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
+                          isOverviewActive
+                            ? 'border-[#b6ceff] bg-[#edf3ff] font-semibold text-[#002b6b] shadow-xs'
+                            : 'border-transparent text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                        }`}
+                      >
+                        <House className="size-[18px]" />
+                      </Link>
+
+                      {/* Tooltip on rail hover with seamless bridge */}
+                      <div className="pointer-events-none absolute top-1/2 left-full z-50 hidden -translate-y-1/2 pl-2 group-hover:flex">
+                        <div className="rounded-md bg-[#191c1e] px-2.5 py-1 text-xs whitespace-nowrap text-white shadow-md">
+                          Tổng quan hệ thống
+                        </div>
                       </div>
-                      {isOpen ? (
-                        <ChevronUp className="size-3.5 shrink-0 text-[#002b6b]" />
-                      ) : (
-                        <ChevronDown className="size-3.5 shrink-0 text-[#5c6b73]" />
-                      )}
-                    </button>
+                    </div>
+                  ) : (
+                    <div
+                      className={`flex items-center justify-between rounded-lg border transition-colors ${
+                        isOverviewActive
+                          ? 'border-[#b6ceff] bg-[#edf3ff] text-[#002b6b]'
+                          : 'border-transparent text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                      }`}
+                    >
+                      <Link
+                        href="/dashboard"
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2 text-[13px] font-semibold outline-none"
+                      >
+                        <House className="size-[18px] shrink-0 text-[#002b6b]" />
+                        <span className="truncate">Tổng quan hệ thống</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/settings"
+                        title="Cài đặt"
+                        className="mr-2 grid size-6 cursor-pointer place-items-center rounded text-[#5c6b73] transition-colors hover:bg-[#d9e2ff]/50 hover:text-[#002b6b]"
+                      >
+                        <Settings className="size-3.5" />
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              )}
 
-                    {/* Sub-items (indented, Atlas soft pill on active) */}
-                    {isOpen && (
-                      <div className="flex flex-col gap-0.5 pt-0.5 pr-0.5 pl-6">
-                        {group.items.map((item) => {
-                          const isActive = isActivePath(pathname, item.href);
+              {/* Group Sections (MongoDB Atlas Hierarchical Accordion) */}
+              {filteredGroups.map((group) => {
+                const GroupIcon = group.icon;
+                const isOpen = openGroups[group.id] ?? true;
+                const hasActiveChild = group.items.some((item) =>
+                  isActivePath(pathname, item.href),
+                );
 
-                          return (
-                            <Link
-                              key={item.href}
-                              href={item.href}
-                              aria-current={isActive ? 'page' : undefined}
-                              className={`flex w-full cursor-pointer items-center rounded-md px-3 py-1.5 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
-                                isActive
-                                  ? 'bg-[#e2e8f0]/90 font-semibold text-[#002b6b] shadow-2xs'
-                                  : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                              }`}
-                            >
-                              <span className="truncate">{item.label}</span>
-                            </Link>
-                          );
-                        })}
+                return (
+                  <div key={group.id} className="w-full">
+                    {!isExpanded ? (
+                      /* Collapsed Rail Item */
+                      <div className="group relative flex justify-center py-1">
+                        <Link
+                          href={group.items[0]?.href || '/dashboard'}
+                          title={group.label}
+                          className={`grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
+                            hasActiveChild
+                              ? 'border-[#b6ceff] bg-[#edf3ff] font-semibold text-[#002b6b]'
+                              : 'border-transparent text-[#5c6b73] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                          }`}
+                        >
+                          <GroupIcon className="size-[18px]" />
+                        </Link>
+                      </div>
+                    ) : (
+                      /* Expanded Accordion Group */
+                      <div className="space-y-1">
+                        {/* Section Header Button with MongoDB Atlas styling */}
+                        <button
+                          type="button"
+                          onClick={() => toggleGroup(group.id)}
+                          className="flex w-full cursor-pointer items-center justify-between rounded px-1.5 py-1.5 text-left text-[11px] font-bold tracking-wider text-[#002b6b] uppercase transition-colors outline-none hover:bg-[#f2f4f7] focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <GroupIcon className="size-4 shrink-0 text-[#002b6b]" />
+                            <span className="truncate">{group.label}</span>
+                          </div>
+                          {isOpen ? (
+                            <ChevronUp className="size-3.5 shrink-0 text-[#002b6b]" />
+                          ) : (
+                            <ChevronDown className="size-3.5 shrink-0 text-[#5c6b73]" />
+                          )}
+                        </button>
+
+                        {/* Sub-items (indented, Atlas soft pill on active) */}
+                        {isOpen && (
+                          <div className="flex flex-col gap-0.5 pt-0.5 pr-0.5 pl-6">
+                            {group.items.map((item) => {
+                              const isActive = isActivePath(pathname, item.href);
+
+                              return (
+                                <Link
+                                  key={item.href}
+                                  href={item.href}
+                                  aria-current={isActive ? 'page' : undefined}
+                                  className={`flex w-full cursor-pointer items-center rounded-md px-3 py-1.5 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
+                                    isActive
+                                      ? 'bg-[#e2e8f0]/90 font-semibold text-[#002b6b] shadow-2xs'
+                                      : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                                  }`}
+                                >
+                                  <span className="truncate">{item.label}</span>
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
-                )}
-              </div>
-            );
-          })}
+                );
+              })}
+            </>
+          )}
         </nav>
 
         {/* Bottom Sidebar Footer with MongoDB Atlas Collapse Toggle */}
@@ -399,68 +437,95 @@ export function DashboardSidebar({
 
           {/* Drawer Navigation List */}
           <div className="flex-1 scrollbar-thin space-y-3.5 overflow-y-auto p-3">
-            {canAccessOverview && (
-              <Link
-                href="/dashboard"
-                onClick={closeMobileSidebar}
-                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                  isOverviewActive
-                    ? 'border border-[#b6ceff] bg-[#edf3ff] text-[#002b6b]'
-                    : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                }`}
-              >
-                <House className="size-[18px] shrink-0 text-[#002b6b]" />
-                <span>Tổng quan hệ thống</span>
-              </Link>
-            )}
+            {isStudent ? (
+              <div className="space-y-1">
+                {permittedStudentItems.map((item) => {
+                  const isActive = isActivePath(pathname, item.href);
+                  const Icon = item.icon || House;
 
-            {filteredGroups.map((group) => {
-              const GroupIcon = group.icon;
-              const isOpen = openGroups[group.id] ?? true;
-
-              return (
-                <div key={group.id} className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(group.id)}
-                    className="flex w-full cursor-pointer items-center justify-between rounded px-2 py-1.5 text-left text-[11px] font-bold tracking-wider text-[#002b6b] uppercase transition-colors outline-none hover:bg-[#f2f4f7]"
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={closeMobileSidebar}
+                      className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${
+                        isActive
+                          ? 'border border-[#b6ceff] bg-[#edf3ff] text-[#002b6b]'
+                          : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                      }`}
+                    >
+                      <Icon className="size-[18px] shrink-0 text-[#002b6b]" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : (
+              <>
+                {canAccessOverview && (
+                  <Link
+                    href="/dashboard"
+                    onClick={closeMobileSidebar}
+                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                      isOverviewActive
+                        ? 'border border-[#b6ceff] bg-[#edf3ff] text-[#002b6b]'
+                        : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                    }`}
                   >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <GroupIcon className="size-4 shrink-0 text-[#002b6b]" />
-                      <span className="truncate">{group.label}</span>
-                    </div>
-                    {isOpen ? (
-                      <ChevronUp className="size-3.5 shrink-0 text-[#002b6b]" />
-                    ) : (
-                      <ChevronDown className="size-3.5 shrink-0 text-[#5c6b73]" />
-                    )}
-                  </button>
+                    <House className="size-[18px] shrink-0 text-[#002b6b]" />
+                    <span>Tổng quan hệ thống</span>
+                  </Link>
+                )}
 
-                  {isOpen && (
-                    <div className="flex flex-col gap-0.5 pt-0.5 pr-0.5 pl-6">
-                      {group.items.map((item) => {
-                        const isActive = isActivePath(pathname, item.href);
+                {filteredGroups.map((group) => {
+                  const GroupIcon = group.icon;
+                  const isOpen = openGroups[group.id] ?? true;
 
-                        return (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            onClick={closeMobileSidebar}
-                            className={`flex w-full items-center rounded-md px-3 py-2 text-[13px] font-medium transition-all ${
-                              isActive
-                                ? 'bg-[#e2e8f0]/90 font-semibold text-[#002b6b]'
-                                : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                            }`}
-                          >
-                            <span className="truncate">{item.label}</span>
-                          </Link>
-                        );
-                      })}
+                  return (
+                    <div key={group.id} className="space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleGroup(group.id)}
+                        className="flex w-full cursor-pointer items-center justify-between rounded px-2 py-1.5 text-left text-[11px] font-bold tracking-wider text-[#002b6b] uppercase transition-colors outline-none hover:bg-[#f2f4f7]"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <GroupIcon className="size-4 shrink-0 text-[#002b6b]" />
+                          <span className="truncate">{group.label}</span>
+                        </div>
+                        {isOpen ? (
+                          <ChevronUp className="size-3.5 shrink-0 text-[#002b6b]" />
+                        ) : (
+                          <ChevronDown className="size-3.5 shrink-0 text-[#5c6b73]" />
+                        )}
+                      </button>
+
+                      {isOpen && (
+                        <div className="flex flex-col gap-0.5 pt-0.5 pr-0.5 pl-6">
+                          {group.items.map((item) => {
+                            const isActive = isActivePath(pathname, item.href);
+
+                            return (
+                              <Link
+                                key={item.href}
+                                href={item.href}
+                                onClick={closeMobileSidebar}
+                                className={`flex w-full items-center rounded-md px-3 py-2 text-[13px] font-medium transition-all ${
+                                  isActive
+                                    ? 'bg-[#e2e8f0]/90 font-semibold text-[#002b6b]'
+                                    : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                                }`}
+                              >
+                                <span className="truncate">{item.label}</span>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              );
-            })}
+                  );
+                })}
+              </>
+            )}
           </div>
 
           {/* Drawer Footer */}

@@ -16,6 +16,12 @@ export class StudentRegisterDto {
   majorId!: string;
 
   @IsString()
+  @Matches(/^(?:K)?[1-9]\d*$/i, {
+    message: 'Khóa sinh viên chỉ gồm chữ số (Ví dụ: 19 hoặc K19).',
+  })
+  cohort!: string;
+
+  @IsString()
   @IsEmail()
   @Matches(/^[^@\s]+@student\.iuh\.edu\.vn$/i, {
     message: 'Email must use the student.iuh.edu.vn domain.',

@@ -315,10 +315,10 @@ export function ProgramsView() {
             aria-label="Lọc theo trạng thái"
             className="h-10 rounded-xl border border-[#c4c6d2]/40 bg-white px-3 text-xs text-[#191c1e] focus:border-[#002b6b] focus:outline-none"
           >
-            <option value="ALL">Tất cả trạng thái ({stats.total})</option>
-            <option value="ACTIVE">Đang hoạt động ({stats.active})</option>
-            <option value="DRAFT">Bản nháp ({stats.draft})</option>
-            <option value="INACTIVE">Ngừng hoạt động ({stats.inactive})</option>
+            <option value="ALL">Tất cả trạng thái</option>
+            <option value="ACTIVE">Đang hoạt động</option>
+            <option value="DRAFT">Bản nháp</option>
+            <option value="INACTIVE">Ngừng hoạt động</option>
           </select>
         </section>
 

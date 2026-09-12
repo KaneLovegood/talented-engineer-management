@@ -172,7 +172,7 @@ export function AchievementsView() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold sm:text-[32px] sm:leading-10">
-              Thành tích đã khai báo
+              Quản lý thành tích cá nhân
             </h1>
             <p className="mt-1 max-w-2xl text-sm text-[#434651]">
               Xem, chỉnh sửa, xóa và theo dõi trạng thái phê duyệt của các thành tích học thuật bạn

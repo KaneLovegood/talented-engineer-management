@@ -378,10 +378,10 @@ export function ProgramDetailView() {
             <div>
               <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
                 <Users className="size-5 text-[#002b6b]" />
-                Danh sách các lớp KSTN ({classes.length})
+                Danh sách lớp
               </h2>
               <p className="text-xs text-slate-500">
-                Quản lý danh sách lớp và sĩ số sinh viên trúng tuyển chính thức thuộc chương trình
+                Quản lý danh sách lớp và sĩ số sinh viên trúng tuyển chính thức
               </p>
             </div>
 
@@ -430,62 +430,6 @@ export function ProgramDetailView() {
             </div>
           </div>
 
-          {/* Capacity Summary Stats Strip */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
-              <span className="block text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                Năm Kỹ sư tài năng
-              </span>
-              <span className="mt-0.5 block text-base font-bold text-slate-900">
-                Năm {program.talentedEngineerYear}
-              </span>
-            </div>
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
-              <span className="block text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                Sĩ số tối đa / lớp
-              </span>
-              <span className="mt-0.5 block text-base font-bold text-slate-900">
-                {capacityStats.studentsPerClass !== null
-                  ? `${capacityStats.studentsPerClass} SV/lớp`
-                  : 'Chưa cấu hình'}
-              </span>
-            </div>
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
-              <span className="block text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                Tổng sức chứa ({classes.length} lớp)
-              </span>
-              <span className="mt-0.5 block text-base font-bold text-slate-900">
-                {capacityStats.totalCapacity !== null
-                  ? `${capacityStats.totalCapacity} chỗ`
-                  : 'Chưa xác định'}
-              </span>
-            </div>
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
-              <span className="block text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                Đã xếp lớp
-              </span>
-              <span className="mt-0.5 block text-base font-bold text-[#002b6b]">
-                {capacityStats.totalEnrolled} sinh viên
-              </span>
-            </div>
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
-              <span className="block text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                Chỗ còn trống
-              </span>
-              <span
-                className={`mt-0.5 block text-base font-bold ${
-                  capacityStats.availableSeats !== null && capacityStats.availableSeats > 0
-                    ? 'text-emerald-700'
-                    : 'text-slate-500'
-                }`}
-              >
-                {capacityStats.availableSeats !== null
-                  ? `${capacityStats.availableSeats} chỗ`
-                  : 'Chưa xác định'}
-              </span>
-            </div>
-          </div>
-
           {/* Classes Grid */}
           {classesQuery.isLoading ? (
             <div className="py-8 text-center text-xs text-slate-500">Đang tải danh sách lớp...</div>
@@ -526,9 +470,6 @@ export function ProgramDetailView() {
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2.5 py-0.5 font-mono text-xs font-bold text-[#002b6b]">
-                        {cls.code}
-                      </span>
                       {isStudent && (
                         <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                           Lớp của bạn
@@ -536,14 +477,7 @@ export function ProgramDetailView() {
                       )}
                     </div>
 
-                    <div>
-                      <h3 className="line-clamp-2 text-base font-bold text-slate-900">
-                        {cls.name}
-                      </h3>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Chương trình: <strong className="text-slate-800">{program.name}</strong>
-                      </p>
-                    </div>
+                    <h3 className="line-clamp-2 text-base font-bold text-slate-900">{cls.name}</h3>
 
                     <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
                       <span className="flex items-center gap-1.5 text-slate-500">

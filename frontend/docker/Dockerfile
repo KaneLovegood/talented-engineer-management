@@ -9,7 +9,8 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 
 # Install all dependencies (including devDependencies for build)
-RUN pnpm install --frozen-lockfile --ignore-scripts --config.minimum-release-age=0
+# onlyBuiltDependencies in package.json whitelists esbuild/sharp/unrs-resolver
+RUN pnpm install --frozen-lockfile
 
 # Copy source code
 COPY . .
@@ -21,10 +22,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN pnpm build
 
-# Stage 2: Production runner
+# Stage 2: Production runner (lightweight — no node_modules needed)
 FROM node:22-alpine AS runner
 
-RUN npm install -g pnpm
 RUN apk add --no-cache curl
 
 WORKDIR /app
@@ -33,16 +33,16 @@ ENV NODE_ENV=production
 ENV BACKEND_URL=http://backend:3000
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=4000
+ENV HOSTNAME=0.0.0.0
 
-# Copy package info and install only production dependencies
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --prod --frozen-lockfile --ignore-scripts --config.minimum-release-age=0
-
-# Copy build artifacts and public assets
-COPY --from=builder /app/.next ./.next
+# Standalone bundle contains its own node_modules (only prod deps, tree-shaken)
+COPY --from=builder /app/.next/standalone ./
+# Static assets served by Next.js
+COPY --from=builder /app/.next/static ./.next/static
+# Public folder
 COPY --from=builder /app/public ./public
-COPY --from=builder /app/next.config.ts ./next.config.ts
 
 EXPOSE 4000
 
-CMD ["pnpm", "start", "-p", "4000"]
+# next.config.ts is baked into the standalone server — no separate copy needed
+CMD ["node", "server.js"]

@@ -419,6 +419,7 @@ export interface StudentMajor {
 }
 
 export interface StudentRegistrationInput {
+  cohort: string;
   confirmPassword: string;
   email: string;
   fullName: string;

@@ -11,6 +11,7 @@ import {
   Award,
   Bold,
   CalendarDays,
+  CaseSensitive,
   Columns2,
   Copy,
   FilePlus2,
@@ -21,7 +22,6 @@ import {
   Layers,
   Minus,
   PenTool,
-  Plus,
   RemoveFormatting,
   RotateCcw,
   Save,
@@ -527,7 +527,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
         <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 font-semibold text-slate-700">
             <FileText className="size-4 text-[#002b6b]" />
-            <span>Bản mẫu đơn chuẩn A4 (Phụ lục 1)</span>
+            <span>Bản mẫu đơn chuẩn A4</span>
           </div>
 
           {/* Nút chuyển chế độ xem: Thiết kế rỗng ↔ Xem trước với dữ liệu mẫu */}
@@ -542,7 +542,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
               }`}
             >
               <PenTool className="size-3.5" />
-              <span>Chế độ thiết kế (Khung rỗng)</span>
+              <span>Chế độ thiết kế</span>
             </button>
             <button
               type="button"
@@ -1083,7 +1083,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                 <PenTool className="size-4" />
               </span>
               <div>
-                <h3 className="text-xs font-bold text-slate-900 uppercase">Công cụ Canvas</h3>
+                <h3 className="text-xs font-bold text-slate-900 uppercase">Bộ công cụ</h3>
                 <p className="text-[11px] text-slate-500">Mẫu đơn & Biến tự động</p>
               </div>
             </div>
@@ -1097,7 +1097,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
               className="h-7 cursor-pointer px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
               title="Khôi phục mẫu chuẩn Phụ lục 1"
             >
-              <RotateCcw className="mr-1 size-3" /> Mẫu chuẩn
+              <RotateCcw className="mr-1 size-3" /> Bố cục mẫu
             </Button>
           </div>
 
@@ -1110,7 +1110,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
               className="h-9 w-full cursor-pointer bg-[#002b6b] text-xs font-bold text-white shadow-xs hover:bg-[#1a428a]"
             >
               <Save className="mr-1.5 size-4" />
-              {saveMutation.isPending ? 'Đang lưu bố cục...' : 'Lưu bố cục Canvas'}
+              {saveMutation.isPending ? 'Đang lưu bố cục...' : 'Lưu bố cục mới'}
             </Button>
           </div>
         </div>
@@ -1173,7 +1173,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   onClick={() => addNewBlock('CUSTOM_LINE_1COL')}
                   className="h-8.5 cursor-pointer justify-start px-2.5 text-xs font-medium text-slate-800 hover:border-blue-300 hover:bg-blue-50/50"
                 >
-                  <FilePlus2 className="mr-2 size-3.5 text-[#002b6b]" /> + Dòng 1 cột (Nhãn + Đường
+                  <FilePlus2 className="mr-2 size-3.5 text-[#002b6b]" /> Dòng 1 cột (Nhãn + Đường
                   chấm)
                 </Button>
                 <Button
@@ -1183,8 +1183,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   onClick={() => addNewBlock('CUSTOM_LINE_2COL')}
                   className="h-8.5 cursor-pointer justify-start px-2.5 text-xs font-medium text-slate-800 hover:border-blue-300 hover:bg-blue-50/50"
                 >
-                  <Columns2 className="mr-2 size-3.5 text-[#002b6b]" /> + Dòng 2 cột (Song song 2
-                  mục)
+                  <Columns2 className="mr-2 size-3.5 text-[#002b6b]" /> Dòng 2 cột (Song song 2 mục)
                 </Button>
                 <Button
                   type="button"
@@ -1193,8 +1192,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   onClick={() => addNewBlock('ACHIEVEMENT_CUSTOM')}
                   className="h-8.5 cursor-pointer justify-start px-2.5 text-xs font-medium text-slate-800 hover:border-blue-300 hover:bg-blue-50/50"
                 >
-                  <Award className="mr-2 size-3.5 text-amber-600" /> + Khối thành tích / tiêu chí
-                  khác
+                  <Award className="mr-2 size-3.5 text-amber-600" /> Khối thành tích & tiêu chí
                 </Button>
               </div>
             </div>
@@ -1211,7 +1209,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   onClick={() => addNewBlock('CUSTOM_TEXT')}
                   className="h-8 cursor-pointer justify-start px-2 text-xs font-medium text-slate-700"
                 >
-                  <Plus className="mr-1.5 size-3.5 text-[#002b6b]" /> + Văn bản
+                  <CaseSensitive className="mr-1.5 size-3.5 text-[#002b6b]" /> Văn bản
                 </Button>
                 <Button
                   type="button"
@@ -1220,7 +1218,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   onClick={() => addNewBlock('LOCATION_DATE')}
                   className="h-8 cursor-pointer justify-start px-2 text-xs font-medium text-slate-700"
                 >
-                  <CalendarDays className="mr-1.5 size-3.5 text-[#002b6b]" /> + Ngày tháng
+                  <CalendarDays className="mr-1.5 size-3.5 text-[#002b6b]" /> Ngày tháng
                 </Button>
                 <Button
                   type="button"
@@ -1229,7 +1227,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   onClick={() => addNewBlock('DIVIDER')}
                   className="h-8 cursor-pointer justify-start px-2 text-xs font-medium text-slate-700"
                 >
-                  <Minus className="mr-1.5 size-3.5 text-[#002b6b]" /> + Kẻ ngang
+                  <Minus className="mr-1.5 size-3.5 text-[#002b6b]" /> Kẻ ngang
                 </Button>
                 <Button
                   type="button"
@@ -1238,7 +1236,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   onClick={() => addNewBlock('SIGNATURE')}
                   className="h-8 cursor-pointer justify-start px-2 text-xs font-medium text-slate-700"
                 >
-                  <User className="mr-1.5 size-3.5 text-[#002b6b]" /> + Khối chữ ký
+                  <User className="mr-1.5 size-3.5 text-[#002b6b]" /> Khối chữ ký
                 </Button>
               </div>
             </div>
@@ -1353,15 +1351,6 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
           <div className="space-y-4">
             {activeBlock ? (
               <>
-                <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-2">
-                  <span className="rounded bg-[#002b6b] px-2 py-0.5 text-[10px] font-bold text-white uppercase">
-                    Khối #{activeBlockIndex + 1}
-                  </span>
-                  <span className="max-w-[170px] truncate text-xs font-semibold text-slate-600">
-                    {activeBlock.type}
-                  </span>
-                </div>
-
                 {/* Định dạng chữ nhanh */}
                 <div>
                   <label className="mb-1.5 block text-[11px] font-bold text-slate-700 uppercase">

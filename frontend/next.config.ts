@@ -6,6 +6,7 @@ const defaultBackendUrl =
 const backendUrl = (process.env.BACKEND_URL ?? defaultBackendUrl).replace(/\/$/, '');
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
   turbopack: {
     root: __dirname,
   },
