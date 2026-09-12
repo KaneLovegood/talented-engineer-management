@@ -110,11 +110,10 @@ export function AdmissionCyclesView() {
             </div>
             <div>
               <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
-                Xét duyệt hồ sơ sinh viên
+                Đợt xét duyệt
               </h1>
               <p className="mt-0.5 text-xs text-slate-500">
-                Quản lý các đợt tuyển đầu vào, xét lên lớp và hoàn thành chương trình theo từng bộ
-                tiêu chí
+                Quản lý các đợt xét duyệt và xét duyệt hồ sơ sinh viên
               </p>
             </div>
           </div>

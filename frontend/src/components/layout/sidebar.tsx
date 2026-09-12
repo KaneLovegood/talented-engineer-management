@@ -67,7 +67,7 @@ const staffNavigationGroups: NavigationGroup[] = [
       {
         href: '/dashboard/admission-cycles',
         icon: CalendarDays,
-        label: 'Đợt xét tuyển',
+        label: 'Đợt xét duyệt',
       },
       {
         href: '/dashboard/scoring',

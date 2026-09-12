@@ -171,17 +171,19 @@ export function ScoringCriteriaCreateView({
 
   return (
     <Page>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[12px] font-semibold tracking-[0.08em] text-[#395ca5] uppercase">
-            Cấu hình xét chọn KSTN
-          </p>
-          <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
-            Tạo bộ tiêu chí mới
-          </h1>
-          <p className="mt-2 text-sm leading-5 text-[#434651]">
-            Sau khi khởi tạo, hệ thống sẽ mở phiên bản nháp để bạn thêm các tiêu chí và quy tắc.
-          </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
+            <Plus className="size-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+              Tạo bộ tiêu chí mới
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Sau khi khởi tạo, hệ thống sẽ mở phiên bản nháp để bạn thêm các tiêu chí và quy tắc.
+            </p>
+          </div>
         </div>
         <Button
           type="button"

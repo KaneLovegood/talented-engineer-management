@@ -129,6 +129,11 @@ function getCriterionIcon(code: string) {
   return FileText;
 }
 
+function CriterionIcon({ code, className }: { code: string; className?: string }) {
+  const Icon = getCriterionIcon(code);
+  return <Icon className={className} />;
+}
+
 export function AchievementSelector({
   achievements,
   criterion,
@@ -200,7 +205,6 @@ export function AchievementSelector({
 
   const isSelected = selectedIds.length > 0;
   const isFulfilled = !criterion.isMandatory || isSelected;
-  const CriterionIcon = getCriterionIcon(criterion.code);
 
   const toggleSelect = (id: string) => {
     if (disabled) {
@@ -248,7 +252,7 @@ export function AchievementSelector({
                   : 'bg-slate-100 text-slate-700'
             }`}
           >
-            <CriterionIcon className="size-5" />
+            <CriterionIcon code={criterion.code} className="size-5" />
           </div>
 
           <div className="min-w-0 space-y-0.5">
@@ -356,11 +360,110 @@ export function AchievementSelector({
                 trường, bạn không cần phải đính kèm minh chứng thủ công.
               </span>
             </div>
+          ) : isDeclaring ? (
+            /* Inline Declaration Panel directly inside the card */
+            <div className="animate-in fade-in zoom-in-[0.99] space-y-3 duration-200">
+              {/* Mode switch pills & close button */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                <div className="inline-flex rounded-lg bg-slate-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setDeclareMode('MANUAL')}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                      declareMode === 'MANUAL'
+                        ? 'bg-white text-[#002b6b] shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <FileText className="size-3.5" /> Nhập thông tin & Tải file
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeclareMode('AI')}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                      declareMode === 'AI'
+                        ? 'bg-white text-[#002b6b] shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Sparkles className="size-3.5 text-amber-500" /> AI hỗ trợ đọc từ minh chứng ✨
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsDeclaring(false)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900"
+                >
+                  <X className="size-3.5" /> Hủy khai báo
+                </button>
+              </div>
+
+              {declareMode === 'MANUAL' ? (
+                <AchievementForm
+                  achievement={null}
+                  achievementTypes={achievementTypes}
+                  criterion={criterion}
+                  directSubmission={true}
+                  initialInput={initialManualInput}
+                  onCancel={() => setIsDeclaring(false)}
+                  onSave={async (input, _id, evidence) => {
+                    try {
+                      let created: StudentAchievement;
+                      if (evidence?.attachmentId) {
+                        created = await createSubmittedAchievement({
+                          ...input,
+                          attachmentId: evidence.attachmentId,
+                        });
+                      } else {
+                        created = await createAchievement(input);
+                      }
+                      await queryClient.invalidateQueries({
+                        queryKey: achievementQueryKeys.mine(),
+                      });
+                      if (created?.id) {
+                        onChange([...selectedIds, created.id]);
+                      }
+                      setIsDeclaring(false);
+                      notification.success('Đã khai báo thành tích và tự động chọn vào hồ sơ!');
+                    } catch (error) {
+                      notifyApiError(error, {
+                        fallback: 'Không thể tạo thành tích. Vui lòng thử lại.',
+                        id: 'create-achievement-selector-error',
+                      });
+                      throw error;
+                    }
+                  }}
+                  onUploadAttachment={(file, onProgress) =>
+                    uploadAchievementAttachment(file, { onProgress })
+                  }
+                />
+              ) : (
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <AiAchievementIntakePanel
+                    achievementTypes={achievementTypes}
+                    onClose={() => setIsDeclaring(false)}
+                    onManualFallback={() => setDeclareMode('MANUAL')}
+                    onAchievementsCreated={async (newAchievements) => {
+                      await queryClient.invalidateQueries({
+                        queryKey: achievementQueryKeys.mine(),
+                      });
+                      if (newAchievements?.length) {
+                        const newIds = newAchievements.map((a) => a.id);
+                        onChange([...selectedIds, ...newIds]);
+                      }
+                      setIsDeclaring(false);
+                      notification.success('Đã nộp thành tích qua AI thành công!');
+                    }}
+                  />
+                </div>
+              )}
+            </div>
           ) : matchingAchievements.length === 0 ? (
             /* Empty State */
             <div className="space-y-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center">
               <div className="mx-auto grid size-10 place-items-center rounded-full bg-slate-100 text-slate-400">
-                <CriterionIcon className="size-5" />
+                <CriterionIcon code={criterion.code} className="size-5" />
               </div>
               <div>
                 <p className="text-sm font-semibold text-slate-800">
@@ -528,123 +631,6 @@ export function AchievementSelector({
               </div>
             </div>
           )}
-        </div>
-      )}
-
-      {/* In-Place Declaration Modal */}
-      {isDeclaring && (
-        <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-xs duration-200 sm:p-6">
-          <div className="animate-in zoom-in-95 relative my-auto flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl duration-200">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-6 py-4">
-              <div className="flex items-center gap-3">
-                <div className="grid size-10 place-items-center rounded-xl bg-[#e9efff] text-[#002b6b]">
-                  <CriterionIcon className="size-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    Khai báo minh chứng: {criterion.name}
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Khai báo thông tin và đính kèm tệp minh chứng để hoàn thiện hồ sơ xét tuyển.
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsDeclaring(false)}
-                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
-              >
-                <X className="size-5" />
-              </button>
-            </div>
-
-            {/* Mode Switch Tabs */}
-            <div className="flex gap-2 border-b border-slate-200 bg-white px-6 pt-3">
-              <button
-                type="button"
-                onClick={() => setDeclareMode('MANUAL')}
-                className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition ${
-                  declareMode === 'MANUAL'
-                    ? 'border-[#002b6b] text-[#002b6b]'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                <FileText className="size-4" /> Nhập thông tin & Tải file
-              </button>
-              <button
-                type="button"
-                onClick={() => setDeclareMode('AI')}
-                className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition ${
-                  declareMode === 'AI'
-                    ? 'border-[#002b6b] text-[#002b6b]'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                <Sparkles className="size-4 text-amber-500" /> AI hỗ trợ đọc từ minh chứng ✨
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto bg-[#f8fafc] p-6">
-              {declareMode === 'MANUAL' ? (
-                <AchievementForm
-                  achievement={null}
-                  achievementTypes={achievementTypes}
-                  criterion={criterion}
-                  directSubmission={true}
-                  initialInput={initialManualInput}
-                  onCancel={() => setIsDeclaring(false)}
-                  onSave={async (input, _id, evidence) => {
-                    try {
-                      let created: StudentAchievement;
-                      if (evidence?.attachmentId) {
-                        created = await createSubmittedAchievement({
-                          ...input,
-                          attachmentId: evidence.attachmentId,
-                        });
-                      } else {
-                        created = await createAchievement(input);
-                      }
-                      await queryClient.invalidateQueries({
-                        queryKey: achievementQueryKeys.mine(),
-                      });
-                      if (created?.id) {
-                        onChange([...selectedIds, created.id]);
-                      }
-                      setIsDeclaring(false);
-                      notification.success('Đã khai báo thành tích và tự động chọn vào hồ sơ!');
-                    } catch (error) {
-                      notifyApiError(error, {
-                        fallback: 'Không thể tạo thành tích. Vui lòng thử lại.',
-                        id: 'create-achievement-selector-error',
-                      });
-                      throw error;
-                    }
-                  }}
-                  onUploadAttachment={(file, onProgress) =>
-                    uploadAchievementAttachment(file, { onProgress })
-                  }
-                />
-              ) : (
-                <AiAchievementIntakePanel
-                  achievementTypes={achievementTypes}
-                  onClose={() => setIsDeclaring(false)}
-                  onManualFallback={() => setDeclareMode('MANUAL')}
-                  onAchievementsCreated={async (newAchievements) => {
-                    await queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
-                    if (newAchievements?.length) {
-                      const newIds = newAchievements.map((a) => a.id);
-                      onChange([...selectedIds, ...newIds]);
-                    }
-                    setIsDeclaring(false);
-                    notification.success('Đã nộp thành tích qua AI thành công!');
-                  }}
-                />
-              )}
-            </div>
-          </div>
         </div>
       )}
     </div>

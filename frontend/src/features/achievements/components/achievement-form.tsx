@@ -615,13 +615,24 @@ export function AchievementForm({
       if (issuerKey && attrs[issuerKey]) {
         issuer = String(attrs[issuerKey]).trim();
       }
-      const numKey = Object.keys(attrs).find((k) => /score|point|value|diem/i.test(k));
+      const numKey = Object.keys(attrs).find((k) => /score|point|value|diem|gpa/i.test(k));
       if (numKey && !isNaN(Number(attrs[numKey]))) {
         numericValue = Number(attrs[numKey]);
       }
       const levelKey = Object.keys(attrs).find((k) => /level|rank|capdo|hang/i.test(k));
       if (levelKey && attrs[levelKey]) {
         level = String(attrs[levelKey]).trim();
+      }
+
+      // Xử lý riêng trường hợp tiêu chí GPA / Điểm học tập
+      const gpaKey = Object.keys(attrs).find((k) => /^gpa$/i.test(k) || /gpa|diem_tb/i.test(k));
+      if (gpaKey && !isNaN(Number(attrs[gpaKey]))) {
+        numericValue = Number(attrs[gpaKey]);
+        const creditsKey = Object.keys(attrs).find((k) => /tin_chi|credit/i.test(k));
+        const creditsVal = creditsKey ? attrs[creditsKey] : null;
+        if (!title || title === 'Thành tích' || title === activeType?.name) {
+          title = `GPA ${numericValue}${creditsVal ? ` (${creditsVal} tín chỉ)` : ''}`;
+        }
       }
     }
 
