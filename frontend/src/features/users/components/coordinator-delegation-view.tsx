@@ -109,14 +109,9 @@ export function CoordinatorDelegationView() {
                 <UserCheck className="size-5" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-2xl font-bold tracking-tight text-[#191c1e]">
-                    Quản lý Người phụ trách
-                  </h1>
-                  <span className="inline-flex items-center rounded-full border border-blue-200/60 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-[#002b6b]">
-                    {coordinators.length} người dùng
-                  </span>
-                </div>
+                <h1 className="text-2xl font-bold tracking-tight text-[#191c1e]">
+                  Quản lý Người phụ trách
+                </h1>
                 <p className="mt-0.5 text-xs text-[#728287]">
                   Xem danh sách người phụ trách trong ngành và phân quyền quản lý chương trình học &
                   bộ tiêu chí
