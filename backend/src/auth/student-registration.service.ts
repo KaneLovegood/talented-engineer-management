@@ -107,10 +107,12 @@ export class StudentRegistrationService {
     const registration: PendingStudentRegistration = {
       cohort,
       email,
+      facultyCode: major.facultyCode,
       fullName,
       majorCode: major.code,
       majorId: major._id.toString(),
       passwordHash: await hash(dto.password, 12),
+      specialization: dto.specialization?.trim() || major.name,
       studentCode,
     };
 
@@ -150,6 +152,7 @@ export class StudentRegistrationService {
         const [user] = await this.authUserModel.create(
           [
             {
+              facultyCodes: [registration.facultyCode],
               institutionalCode: registration.studentCode,
               institutionalEmail: registration.email,
               majorCodes: [registration.majorCode],
@@ -168,6 +171,7 @@ export class StudentRegistrationService {
               cohort: registration.cohort,
               fullName: registration.fullName,
               majorId: registration.majorId,
+              specialization: registration.specialization,
               studentCode: registration.studentCode,
             },
           ],

@@ -28,9 +28,11 @@ import {
 } from '@/features/achievements/api/achievements.api';
 import { myAchievementsQueryOptions } from '@/features/achievements/hooks/achievements.queries';
 import { listAdmissionCycles } from '@/features/admission-cycles/api/admission-cycles.api';
+import { getStudentMajors } from '@/features/auth/api/auth.api';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getPrograms } from '@/features/programs/api/programs.api';
+import { myProfileQueryOptions } from '@/features/programs/hooks/programs.queries';
 import type { ProgramSummary } from '@/features/programs/types/programs.types';
 
 interface Metric {
@@ -255,6 +257,30 @@ function StudentDashboardContent() {
     ...myAchievementsQueryOptions(true),
   });
 
+  const { data: majors = [] } = useQuery({
+    queryKey: ['student-majors-lookup'],
+    queryFn: getStudentMajors,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: studentProfile } = useQuery({
+    ...myProfileQueryOptions(true),
+  });
+
+  const facultyMap = useMemo(() => {
+    const map = new Map<string, string>();
+    majors.forEach((m) => {
+      if (!map.has(m.facultyCode)) {
+        map.set(m.facultyCode, m.facultyName || m.facultyCode);
+      }
+    });
+    return map;
+  }, [majors]);
+
+  const majorMap = useMemo(() => {
+    return new Map(majors.map((m) => [m.code, m.name]));
+  }, [majors]);
+
   const submittedApps = applications.filter((a) => a.status !== 'DRAFT');
   const now = Date.now();
   const openUnappliedCycles = cycles.filter((cycle) => {
@@ -265,7 +291,7 @@ function StudentDashboardContent() {
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] space-y-8 px-4 pt-20 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1440px] space-y-4 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Student Welcome Banner */}
         <section className="relative overflow-hidden rounded-3xl bg-linear-to-r from-[#002b6b] via-[#0b428d] to-[#175aa6] p-6 text-white shadow-[0_8px_30px_rgba(0,43,107,0.15)] sm:p-8">
           <div className="relative z-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
@@ -273,14 +299,30 @@ function StudentDashboardContent() {
               <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight sm:text-3xl">
                 Xin chào, {user?.name || 'Sinh viên'}!
               </h1>
-              <p className="max-w-xl text-sm text-blue-100">
-                MSSV:{' '}
-                <span className="font-mono font-bold text-white">
-                  {user?.institutionalCode || 'N/A'}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-blue-100">
+                <span>
+                  MSSV:{' '}
+                  <span className="font-mono font-bold text-white">
+                    {user?.institutionalCode || 'N/A'}
+                  </span>
                 </span>
-                {user?.facultyCodes?.length ? ` • Khoa: ${user.facultyCodes.join(', ')}` : ''}
-                {user?.majorCodes?.length ? ` • Ngành: ${user.majorCodes.join(', ')}` : ''}
-              </p>
+                {user?.facultyCodes?.length ? (
+                  <span>
+                    • Khoa:{' '}
+                    <span className="font-semibold text-white">
+                      {user.facultyCodes.map((fc) => facultyMap.get(fc) || fc).join(', ')}
+                    </span>
+                  </span>
+                ) : null}
+                {user?.majorCodes?.length ? (
+                  <span>
+                    • Ngành:{' '}
+                    <span className="font-semibold text-white">
+                      {user.majorCodes.map((mc) => majorMap.get(mc) || mc).join(', ')}
+                    </span>
+                  </span>
+                ) : null}
+              </div>
             </div>
 
             {/* Quick Summary Chips */}

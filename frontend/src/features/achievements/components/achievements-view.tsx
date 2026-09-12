@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PlusCircle, RefreshCw } from 'lucide-react';
+import { FileBadge, PlusCircle, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
@@ -166,15 +166,16 @@ export function AchievementsView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+    <main className="flex min-h-dvh flex-col bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Title & Declare Button */}
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold sm:text-[32px] sm:leading-10">
-              Quản lý thành tích cá nhân
+            <h1 className="flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight text-[#002b6b] sm:text-3xl">
+              <FileBadge className="size-7 shrink-0 text-[#002b6b] sm:size-8" />
+              <span>Quản lý thành tích cá nhân</span>
             </h1>
-            <p className="mt-1 max-w-2xl text-sm text-[#434651]">
+            <p className="mt-1 text-xs text-slate-600 sm:text-sm">
               Xem, chỉnh sửa, xóa và theo dõi trạng thái phê duyệt của các thành tích học thuật bạn
               đã gửi lên.
             </p>
@@ -183,9 +184,9 @@ export function AchievementsView() {
             <Link href="/dashboard/achievements/declare">
               <Button
                 type="button"
-                className="flex h-10 items-center gap-1.5 bg-[#002b6b] px-4 font-semibold text-white hover:bg-[#1a428a]"
+                className="h-10 bg-[#002b6b] px-5 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
               >
-                <PlusCircle className="size-4" /> Khai báo thành tích mới
+                <PlusCircle className="mr-1.5 size-4" /> Khai báo thành tích mới
               </Button>
             </Link>
           ) : null}
@@ -193,7 +194,7 @@ export function AchievementsView() {
 
         {/* Edit Achievement Form in-place */}
         {editing && (
-          <div id="achievement-edit-panel" className="mt-6 scroll-mt-24">
+          <div id="achievement-edit-panel" className="scroll-mt-24">
             <AchievementErrorBoundary>
               <AchievementForm
                 key={editing.id}
@@ -211,7 +212,7 @@ export function AchievementsView() {
         )}
 
         {/* Achievements List and filters */}
-        <section aria-labelledby="achievement-list-title" className="mt-8">
+        <section aria-labelledby="achievement-list-title" className="flex flex-1 flex-col">
           <div className="mb-4 flex items-center justify-between gap-4">
             <div>
               <h2 id="achievement-list-title" className="text-lg font-semibold">

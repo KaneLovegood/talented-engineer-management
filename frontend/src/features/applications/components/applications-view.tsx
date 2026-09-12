@@ -15,6 +15,7 @@ import {
   Eye,
   FileCheck2,
   FileText,
+  FileUser,
   LoaderCircle,
   Lock,
   Search,
@@ -2371,13 +2372,14 @@ function StudentApplicationsView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+    <main className="flex min-h-dvh flex-col bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight text-[#002b6b] sm:text-3xl">
-              Hồ sơ xét tuyển
+            <h1 className="flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight text-[#002b6b] sm:text-3xl">
+              <FileUser className="size-7 shrink-0 text-[#002b6b] sm:size-8" />
+              <span>Hồ sơ xét tuyển</span>
             </h1>
             <p className="mt-1 text-xs text-slate-600 sm:text-sm">
               Theo dõi chi tiết các hồ sơ đăng ký chương trình Kỹ sư tài năng, tiến độ thẩm định
@@ -2393,12 +2395,12 @@ function StudentApplicationsView() {
         </div>
 
         {/* Applications List Table */}
-        <section className="overflow-hidden rounded-2xl border border-[#c4c6d2]/40 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
+        <section className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-[#c4c6d2]/40 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
           {isPendingApps ? (
             <TableSkeleton label="Đang tải danh sách hồ sơ" rows={4} />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[850px] border-collapse text-left">
+            <div className="flex flex-1 flex-col overflow-x-auto">
+              <table className="h-full w-full min-w-[850px] border-collapse text-left">
                 <thead className="border-b border-slate-200 bg-[#f7f9fc] text-[11px] font-bold tracking-[0.05em] text-[#434651] uppercase">
                   <tr>
                     <th className="w-12 px-4 py-3.5 text-center">STT</th>
@@ -2409,20 +2411,20 @@ function StudentApplicationsView() {
                     <th className="w-36 px-4 py-3.5 text-center">Hành động</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#c4c6d2]/20 text-xs">
+                <tbody className="h-full divide-y divide-[#c4c6d2]/20 text-xs">
                   {applications.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-16 text-center">
+                    <tr className="h-full">
+                      <td colSpan={6} className="h-full px-4 py-16 text-center align-middle">
                         <div className="mx-auto max-w-md">
-                          <div className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 shadow-2xs">
+                          <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 text-[#002b6b] ring-8 ring-blue-50/50">
                             <FileText className="size-7" />
                           </div>
-                          <h3 className="text-base font-bold text-slate-800">
+                          <h3 className="mt-4 text-base font-bold text-slate-800">
                             Bạn chưa có hồ sơ xét tuyển nào
                           </h3>
                           <p className="mt-1 text-xs leading-relaxed text-slate-500">
                             Hiện tại bạn chưa nộp hồ sơ đăng ký xét tuyển lớp Kỹ sư Tài năng. Hãy
-                            truy cập trang Đợt xét tuyển để xem các đợt đang mở và nộp hồ sơ.
+                            truy cập trang Đợt xét tuyển để theo dõi các đợt đang mở và nộp hồ sơ.
                           </p>
                           <div className="mt-5">
                             <Link href="/dashboard/cycles">
