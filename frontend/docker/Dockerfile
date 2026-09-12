@@ -1,7 +1,7 @@
 # Stage 1: Build the Next.js application
 FROM node:22-alpine AS builder
 
-RUN npm install -g pnpm@9
+RUN npm install -g pnpm
 
 WORKDIR /app
 
@@ -22,10 +22,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN pnpm build
 
-# Stage 2: Production runner
+# Stage 2: Production runner (lightweight — no node_modules needed)
 FROM node:22-alpine AS runner
 
-RUN npm install -g pnpm@9
 RUN apk add --no-cache curl
 
 WORKDIR /app
@@ -34,19 +33,16 @@ ENV NODE_ENV=production
 ENV BACKEND_URL=http://backend:3000
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=4000
+ENV HOSTNAME=0.0.0.0
 
-# Copy package info and pre-built node_modules from builder,
-# then prune devDependencies — avoids a second install and reuses
-# already-compiled native binaries (sharp, etc.)
-COPY package.json pnpm-lock.yaml ./
-COPY --from=builder /app/node_modules ./node_modules
-RUN pnpm prune --production
-
-# Copy build artifacts and public assets
-COPY --from=builder /app/.next ./.next
+# Standalone bundle contains its own node_modules (only prod deps, tree-shaken)
+COPY --from=builder /app/.next/standalone ./
+# Static assets served by Next.js
+COPY --from=builder /app/.next/static ./.next/static
+# Public folder
 COPY --from=builder /app/public ./public
-COPY --from=builder /app/next.config.ts ./next.config.ts
 
 EXPOSE 4000
 
-CMD ["pnpm", "start", "-p", "4000"]
+# next.config.ts is baked into the standalone server — no separate copy needed
+CMD ["node", "server.js"]
