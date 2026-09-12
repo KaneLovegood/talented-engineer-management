@@ -29,7 +29,7 @@ const schema = z
       .max(230)
       .regex(/^[^@\s]+$/, 'Chỉ nhập phần trước ký tự @.'),
     fullName: z.string().trim().min(2, 'Vui lòng nhập họ và tên.').max(120),
-    majorId: z.string().min(1, 'Vui lòng chọn khoa/ngành.'),
+    majorId: z.string().min(1, 'Vui lòng chọn ngành đào tạo.'),
     password: z.string().min(8, 'Mật khẩu cần có ít nhất 8 ký tự.').max(128),
     studentCode: z
       .string()
@@ -65,6 +65,7 @@ export function StudentRegistrationForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const {
+    clearErrors,
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
@@ -72,6 +73,7 @@ export function StudentRegistrationForm() {
     setValue,
     watch,
   } = useForm<FormValues>({
+    mode: 'onChange',
     defaultValues: {
       cohort: '',
       confirmPassword: '',
@@ -85,6 +87,7 @@ export function StudentRegistrationForm() {
   });
   const emailLocalPart = watch('emailLocalPart');
   const email = emailLocalPart ? `${emailLocalPart}@student.iuh.edu.vn` : '';
+  const selectedMajorId = watch('majorId');
 
   useEffect(() => {
     void getStudentMajors()
@@ -194,7 +197,8 @@ export function StudentRegistrationForm() {
             onChange={(e) => {
               const code = e.target.value;
               setSelectedFacultyCode(code);
-              setValue('majorId', '', { shouldValidate: true });
+              setValue('majorId', '', { shouldValidate: false });
+              clearErrors('majorId');
             }}
           >
             <option value="">{loadingMajors ? 'Đang tải...' : 'Chọn khoa'}</option>
@@ -206,12 +210,25 @@ export function StudentRegistrationForm() {
           </Select>
         </FormField>
 
-        <FormField label="Ngành đào tạo" required error={errors.majorId?.message} htmlFor="majorId">
+        <FormField
+          label="Ngành đào tạo"
+          required
+          error={selectedFacultyCode ? errors.majorId?.message : undefined}
+          htmlFor="majorId"
+        >
           <Select
             id="majorId"
             disabled={isSubmitting || loadingMajors || !selectedFacultyCode}
-            error={errors.majorId?.message}
-            {...register('majorId')}
+            error={selectedFacultyCode ? errors.majorId?.message : undefined}
+            value={selectedMajorId}
+            {...register('majorId', {
+              onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                const val = e.target.value;
+                if (val) {
+                  clearErrors('majorId');
+                }
+              },
+            })}
           >
             <option value="">
               {!selectedFacultyCode

@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Sparkles,
   User,
+  UserCircle,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -183,8 +184,8 @@ export function ProfileView() {
 
   if (!user) {
     return (
-      <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+      <main className="flex min-h-dvh flex-col bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
           <CardGridSkeleton count={2} label="Đang tải thông tin tài khoản..." />
         </div>
       </main>
@@ -198,19 +199,19 @@ export function ProfileView() {
   };
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
+    <main className="flex min-h-dvh flex-col bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Header */}
-        <div>
-          <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5] uppercase">
-            HỆ THỐNG KSTN IUH
-          </p>
-          <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900 sm:text-3xl">
-            Trang cá nhân
-          </h1>
-          <p className="mt-1 text-xs text-slate-500">
-            Xem và quản lý thông tin tài khoản của bạn trên hệ thống
-          </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight text-[#002b6b] sm:text-3xl">
+              <UserCircle className="size-7 shrink-0 text-[#002b6b] sm:size-8" />
+              <span>Trang cá nhân</span>
+            </h1>
+            <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+              Xem và quản lý thông tin cá nhân của bạn.
+            </p>
+          </div>
         </div>
 
         {/* User Profile Overview Card */}
@@ -260,7 +261,7 @@ export function ProfileView() {
             <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
               <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-base font-bold text-slate-900">
                 <Users className="size-5 text-[#002b6b]" />
-                Lớp sinh hoạt KSTN
+                Lớp sinh hoạt Kỹ sư tài năng của bạn
               </h3>
 
               {myClass && enrolledProgram ? (
@@ -291,7 +292,7 @@ export function ProfileView() {
               ) : (
                 <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
                   <GraduationCap className="mx-auto mb-1 size-7 text-slate-400" />
-                  Chưa có thông tin phân lớp KSTN chính thức.
+                  Bạn chưa được phân lớp sinh hoạt Kỹ sư tài năng.
                 </div>
               )}
             </div>
@@ -301,7 +302,7 @@ export function ProfileView() {
               <div className="border-b border-slate-100 pb-3">
                 <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
                   <ShieldCheck className="size-5 text-[#002b6b]" />
-                  Thông tin liên hệ &amp; Quyền riêng tư
+                  Thông tin cá nhân &amp; liên hệ
                 </h3>
                 <p className="mt-1 text-xs text-slate-500">
                   Thiết lập các thông tin muốn hiển thị hoặc bảo mật với bạn cùng lớp KSTN
@@ -312,7 +313,7 @@ export function ProfileView() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Lớp học phần (Lớp chuyên ngành)
+                      Lớp học phần
                     </label>
                     <div className="relative">
                       <GraduationCap className="absolute top-2.5 left-3 size-4 text-slate-400" />
@@ -327,7 +328,7 @@ export function ProfileView() {
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Số điện thoại cá nhân
+                      Số điện thoại
                     </label>
                     <div className="relative">
                       <Phone className="absolute top-2.5 left-3 size-4 text-slate-400" />

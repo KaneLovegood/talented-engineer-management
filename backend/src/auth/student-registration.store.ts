@@ -5,10 +5,12 @@ import Redis from 'ioredis';
 export interface PendingStudentRegistration {
   cohort: string;
   email: string;
+  facultyCode: string;
   fullName: string;
   majorCode: string;
   majorId: string;
   passwordHash: string;
+  specialization?: string;
   studentCode: string;
 }
 
