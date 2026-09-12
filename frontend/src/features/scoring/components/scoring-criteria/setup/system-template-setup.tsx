@@ -72,9 +72,6 @@ export function SystemTemplateSetup({
           onSubmit={submit}
           className="rounded-xl border border-[#c4c6d2] bg-white p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
         >
-          <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5] uppercase">
-            THƯ VIỆN HỆ THỐNG
-          </p>
           <h1 className="mt-1 text-2xl font-bold">Tạo bộ tiêu chí mẫu</h1>
           <p className="mt-2 text-sm text-[#434651]">
             Mẫu được tạo dưới dạng bản nháp. Cấu hình tiêu chí và công bố phiên bản để người dùng

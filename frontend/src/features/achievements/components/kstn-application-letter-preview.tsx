@@ -71,15 +71,47 @@ export function KstnApplicationLetterPreview({
     [achievements],
   );
 
-  // 1. Kết quả học tập: Chỉ hiển thị số điểm (ví dụ: "3.6")
+  // 1. Kết quả học tập: Chỉ hiển thị số điểm (ví dụ: "3.6") hoặc kèm số tín chỉ
   const formatAcademicScore = (item: StudentAchievement): string => {
+    const attrs = (item.attributes || {}) as Record<string, any>;
+    const gpa =
+      attrs.GPA ??
+      attrs.gpa ??
+      attrs.SCORE_AVG_4 ??
+      attrs.gradePointAverage ??
+      attrs.score ??
+      item.numericValue;
+
+    const credits =
+      attrs.SO_TIN_CHI ??
+      attrs.so_tin_chi ??
+      attrs.credits ??
+      attrs.creditCount ??
+      attrs.totalCredits;
+
+    if (gpa !== null && gpa !== undefined && gpa !== '') {
+      if (credits !== null && credits !== undefined && credits !== '') {
+        return `GPA: ${gpa} (${credits} tín chỉ)`;
+      }
+      return `${gpa}`;
+    }
+
     if (item.numericValue !== null && item.numericValue !== undefined) {
+      if (credits !== null && credits !== undefined && credits !== '') {
+        return `GPA: ${item.numericValue} (${credits} tín chỉ)`;
+      }
       return `${item.numericValue}`;
     }
+
     if (item.textValue?.trim()) {
       return item.textValue.trim();
     }
-    return item.title.trim();
+
+    if (item.title && item.title.trim() !== 'Thành tích') {
+      return item.title.trim();
+    }
+
+    return '';
   };
 
   const formatLanguageScore = (item: StudentAchievement): string => {
@@ -131,21 +163,67 @@ export function KstnApplicationLetterPreview({
     const typeCode = item.achievementType?.code?.toUpperCase() || '';
     const attrs = (item.attributes || {}) as Record<string, any>;
 
+    // Tìm các trường giải thưởng / cuộc thi linh hoạt theo nhiều quy ước đặt tên (kể cả tiếng Việt / chữ hoa)
+    const rawRank = (
+      attrs.AWARD_RANK ||
+      attrs.awardRank ||
+      attrs.award_rank ||
+      attrs.rank ||
+      attrs.hangGiai ||
+      attrs.hang_giai ||
+      attrs.giaiThuong ||
+      attrs.giai_thuong ||
+      ''
+    )
+      .toString()
+      .trim();
+
+    const rawCompName = (
+      attrs.TEN_CUOC_THI ||
+      attrs.tenCuocThi ||
+      attrs.ten_cuoc_thi ||
+      attrs.competitionName ||
+      attrs.competition_name ||
+      attrs.cuocThi ||
+      attrs.cuoc_thi ||
+      item.title ||
+      ''
+    )
+      .toString()
+      .trim();
+
+    const rawScope = (
+      attrs.AWARD_LEVEL ||
+      attrs.awardLevel ||
+      attrs.award_level ||
+      attrs.competitionScope ||
+      attrs.competition_scope ||
+      attrs.capToChuc ||
+      attrs.cap_to_chuc ||
+      attrs.phamVi ||
+      attrs.pham_vi ||
+      (item.level && item.level !== 'Chưa cập nhật' ? item.level : '') ||
+      ''
+    )
+      .toString()
+      .trim();
+
     // 1. Nếu là Cuộc thi / Giải thưởng (COMPETITION_AWARD hoặc có thuộc tính cuộc thi)
     const isCompetition =
       typeCode === 'COMPETITION_AWARD' ||
-      Boolean(attrs.awardRank || attrs.competitionName || attrs.competitionScope);
+      typeCode.includes('COMPETITION') ||
+      typeCode.includes('AWARD') ||
+      Boolean(rawRank || (rawCompName && rawScope));
 
     if (isCompetition) {
       // Hạng giải: Nhất, Nhì, Ba, Khuyến khích, Giải Nhất...
-      const rawRank = (attrs.awardRank || item.level || '').toString().trim();
       let rankText = '';
       if (rawRank) {
         rankText = rawRank.toLowerCase().startsWith('giải') ? rawRank : `Giải ${rawRank}`;
       }
 
       // Tên cuộc thi: attributes.competitionName hoặc item.title
-      let competitionName = (attrs.competitionName || item.title || '').toString().trim();
+      let competitionName = rawCompName;
       if (rankText && competitionName.toLowerCase().startsWith(rankText.toLowerCase())) {
         competitionName = competitionName
           .slice(rankText.length)
@@ -154,11 +232,10 @@ export function KstnApplicationLetterPreview({
       }
 
       // Cấp tổ chức: Trường, Thành phố, Quốc gia, Quốc tế...
-      const scope = (attrs.competitionScope || item.issuer || '').toString().trim();
-      const scopeText = scope
-        ? scope.toLowerCase().startsWith('cấp')
-          ? `(${scope})`
-          : `(Cấp ${scope})`
+      const scopeText = rawScope
+        ? rawScope.toLowerCase().startsWith('cấp')
+          ? `(${rawScope})`
+          : `(Cấp ${rawScope})`
         : '';
 
       const parts: string[] = [];
@@ -182,15 +259,34 @@ export function KstnApplicationLetterPreview({
     // 2. Nếu là Bài báo khoa học (SCIENTIFIC_PUBLICATION hoặc có thuộc tính bài báo)
     const isPublication =
       typeCode === 'SCIENTIFIC_PUBLICATION' ||
-      Boolean(attrs.publicationName || attrs.publicationScope || attrs.authorRole);
+      typeCode.includes('PUBLICATION') ||
+      Boolean(
+        attrs.publicationName ||
+        attrs.publicationScope ||
+        attrs.authorRole ||
+        attrs.TEN_BAI_BAO ||
+        attrs.paperTitle,
+      );
 
     if (isPublication) {
-      // Tên bài báo
-      const paperTitle = (attrs.paperTitle || item.title || '').toString().trim();
-      // Tên tạp chí / hội nghị
-      const venue = (attrs.publicationName || '').toString().trim();
-      // Phạm vi công bố (Trong nước, Quốc tế, Scopus Q1/Q2...)
-      const scope = (attrs.publicationScope || item.issuer || '').toString().trim();
+      const paperTitle = (
+        attrs.TEN_BAI_BAO ||
+        attrs.paperTitle ||
+        attrs.publicationName ||
+        item.title ||
+        ''
+      )
+        .toString()
+        .trim();
+      const venue = (attrs.publicationName || attrs.TAP_CHI || '').toString().trim();
+      const scope = (
+        attrs.publicationScope ||
+        attrs.PHAM_VI ||
+        (item.issuer && item.issuer !== 'Chưa cập nhật' ? item.issuer : '') ||
+        ''
+      )
+        .toString()
+        .trim();
 
       const venueDetails: string[] = [];
       if (venue && venue.toLowerCase() !== paperTitle.toLowerCase()) {
@@ -201,17 +297,20 @@ export function KstnApplicationLetterPreview({
       }
 
       const venueStr = venueDetails.length > 0 ? ` (${venueDetails.join(' - ')})` : '';
-
       const titlePrefix = paperTitle.toLowerCase().startsWith('bài báo') ? '' : 'Bài báo: ';
       return `${titlePrefix}${paperTitle}${venueStr}`.trim();
     }
 
-    // 3. Fallback: Nếu không rơi vào 2 trường hợp trên, format có đầy đủ level, issuer nếu có
+    // 3. Fallback: Nếu không rơi vào 2 trường hợp trên, format có đầy đủ level, issuer nếu có (bỏ qua 'Chưa cập nhật')
     const parts: string[] = [item.title.trim()];
     if (item.level?.trim()) {
-      parts.push(`Hạng/Cấp: ${item.level.trim()}`);
+      parts.push(
+        item.level.trim().toLowerCase().startsWith('cấp')
+          ? item.level.trim()
+          : `Cấp: ${item.level.trim()}`,
+      );
     }
-    if (item.issuer?.trim()) {
+    if (item.issuer?.trim() && item.issuer.trim() !== 'Chưa cập nhật') {
       parts.push(`Đơn vị: ${item.issuer.trim()}`);
     }
     return parts.join(' - ');
