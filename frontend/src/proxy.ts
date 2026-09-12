@@ -63,12 +63,18 @@ export function proxy(request: NextRequest) {
     return loginRedirect(request);
   }
 
+  const defaultHome = role === 'STUDENT' ? '/dashboard' : '/dashboard/programs';
+
   if (isDashboardRoute && role && !canAccessDashboardPath([role], nextUrl.pathname)) {
-    return NextResponse.redirect(new URL('/dashboard', request.url));
+    return NextResponse.redirect(new URL(defaultHome, request.url));
+  }
+
+  if (nextUrl.pathname === '/dashboard' && role && role !== 'STUDENT') {
+    return NextResponse.redirect(new URL('/dashboard/programs', request.url));
   }
 
   if ((nextUrl.pathname === '/' || nextUrl.pathname === '/login') && role) {
-    return NextResponse.redirect(new URL('/dashboard', request.url));
+    return NextResponse.redirect(new URL(defaultHome, request.url));
   }
 
   return NextResponse.next();

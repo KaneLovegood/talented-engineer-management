@@ -1339,21 +1339,20 @@ export function ScoringDefinitionsLibraryView() {
 
   return (
     <div className="space-y-5">
-      {/* Page Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-            <span>Tiêu chí đánh giá</span>
-            <span>•</span>
-            <span className="text-[#002b6b]">Thư viện dùng chung</span>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
+            <BookOpen className="size-5" />
           </div>
-          <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight text-[#002b6b] sm:text-3xl">
-            Thư viện tiêu chí mẫu
-          </h1>
-          <p className="mt-1 max-w-2xl text-xs text-slate-600 sm:text-sm">
-            Quản lý các tiêu chí mẫu chuẩn hóa, cấu hình trường dữ liệu và ma trận chấm điểm dùng
-            chung cho các đợt xét tuyển.
-          </p>
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+              Thư viện tiêu chí mẫu
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Quản lý các tiêu chí mẫu chuẩn hóa, cấu hình trường dữ liệu và ma trận chấm điểm dùng
+              chung cho các đợt xét tuyển.
+            </p>
+          </div>
         </div>
 
         {canCreate('CRITERIA') && (
