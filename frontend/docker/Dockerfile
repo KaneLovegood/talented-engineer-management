@@ -1,7 +1,7 @@
 # Stage 1: Build the Next.js application
 FROM node:22-alpine AS builder
 
-RUN npm install -g pnpm
+RUN npm install -g pnpm@10.25.0
 
 WORKDIR /app
 
