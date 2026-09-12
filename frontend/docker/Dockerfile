@@ -36,7 +36,7 @@ ENV PORT=4000
 
 # Copy package info and install only production dependencies
 COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --prod --frozen-lockfile
+RUN pnpm install --production
 
 # Copy build artifacts and public assets
 COPY --from=builder /app/.next ./.next
