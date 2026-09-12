@@ -232,9 +232,6 @@ export function ProgramsView() {
         {/* Page Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-[12px] font-semibold tracking-[0.08em] text-[#395ca5] uppercase">
-              Quản lý chương trình KSTN
-            </p>
             <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
               Chương trình
             </h1>
@@ -540,23 +537,13 @@ export function ProgramsView() {
               <GraduationCap aria-hidden="true" className="size-6" />
             </span>
             <h2 className="mt-4 font-[family-name:var(--font-hanken)] text-lg font-semibold">
-              {programs.length ? 'Không có chương trình phù hợp' : 'Chưa có chương trình'}
+              {programs.length ? 'Không có chương trình phù hợp' : 'Chưa có chương trình nào'}
             </h2>
             <p className="mt-2 max-w-md text-sm leading-5 text-[#434651]">
               {programs.length
                 ? 'Thử thay đổi từ khóa hoặc bộ lọc trạng thái.'
-                : 'Thêm chương trình đầu tiên và gắn phiên bản bộ tiêu chí áp dụng.'}
+                : 'Thêm chương trình đầu tiên và chọn bộ tiêu chí áp dụng.'}
             </p>
-            {canCreateProgram && programs.length === 0 ? (
-              <Button
-                nativeButton={false}
-                render={<Link href="/dashboard/programs/new" />}
-                className="mt-5 h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
-              >
-                <Plus aria-hidden="true" className="size-4" />
-                Thêm chương trình
-              </Button>
-            ) : null}
           </section>
         )}
 

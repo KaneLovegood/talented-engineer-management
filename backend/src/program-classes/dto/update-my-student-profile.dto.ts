@@ -8,7 +8,7 @@ import {
   MaxLength,
 } from 'class-validator';
 
-import { STUDENT_PROFILE_PUBLISHABLE_FIELDS } from '../../users/schemas/student-profile.schema';
+import { STUDENT_PROFILE_PUBLISHABLE_FIELDS } from '../../auth/schemas/student.schema';
 
 export class UpdateMyStudentProfileDto {
   @IsOptional()
