@@ -17,7 +17,6 @@ import {
   ShieldCheck,
   Sparkles,
   User,
-  UserCircle,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -37,6 +36,7 @@ import {
 import type { UpdateMyProfileInput } from '@/features/programs/types/programs.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
+import { cn } from '@/lib/utils';
 
 const ROLE_LABELS: Record<RoleCode, string> = {
   STUDENT: 'Sinh viên',
@@ -129,6 +129,34 @@ export function ProfileView() {
   const [publishPhone, setPublishPhone] = useState(false);
   const [publishDob, setPublishDob] = useState(false);
   const [publishPlaceOfBirth, setPublishPlaceOfBirth] = useState(false);
+  const [isHighlighted, setIsHighlighted] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const hash = window.location.hash;
+    const searchParams = new URLSearchParams(window.location.search);
+    const shouldScroll = hash === '#contact-info' || searchParams.get('scroll') === 'contact-info';
+
+    if (shouldScroll) {
+      const timer = setTimeout(() => {
+        const el = document.getElementById('contact-info');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setIsHighlighted(true);
+        }
+      }, 350);
+
+      const highlightTimer = setTimeout(() => setIsHighlighted(false), 3500);
+
+      return () => {
+        clearTimeout(timer);
+        clearTimeout(highlightTimer);
+      };
+    }
+  }, [user, studentProfile]);
 
   useEffect(() => {
     if (studentProfile) {
@@ -201,19 +229,6 @@ export function ProfileView() {
   return (
     <main className="flex min-h-dvh flex-col bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Page Header */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight text-[#002b6b] sm:text-3xl">
-              <UserCircle className="size-7 shrink-0 text-[#002b6b] sm:size-8" />
-              <span>Trang cá nhân</span>
-            </h1>
-            <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-              Xem và quản lý thông tin cá nhân của bạn.
-            </p>
-          </div>
-        </div>
-
         {/* User Profile Overview Card */}
         <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
@@ -298,15 +313,31 @@ export function ProfileView() {
             </div>
 
             {/* Editable: contact & privacy */}
-            <div className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-              <div className="border-b border-slate-100 pb-3">
-                <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                  <ShieldCheck className="size-5 text-[#002b6b]" />
-                  Thông tin cá nhân &amp; liên hệ
-                </h3>
-                <p className="mt-1 text-xs text-slate-500">
-                  Thiết lập các thông tin muốn hiển thị hoặc bảo mật với bạn cùng lớp KSTN
-                </p>
+            <div
+              id="contact-info"
+              className={cn(
+                'scroll-mt-28 space-y-5 rounded-2xl border bg-white p-6 shadow-xs transition-all duration-700',
+                isHighlighted
+                  ? 'scale-[1.005] border-[#002b6b] shadow-lg ring-4 ring-[#002b6b]/20'
+                  : 'border-slate-200/90',
+              )}
+            >
+              <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                    <ShieldCheck className="size-5 text-[#002b6b]" />
+                    Thông tin cá nhân &amp; liên hệ
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Thiết lập các thông tin muốn hiển thị hoặc bảo mật với bạn cùng lớp KSTN
+                  </p>
+                </div>
+                {isHighlighted && (
+                  <span className="inline-flex animate-pulse items-center gap-1.5 self-start rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800 sm:self-auto">
+                    <span className="size-1.5 rounded-full bg-amber-500" />
+                    Vui lòng hoàn tất thông tin
+                  </span>
+                )}
               </div>
 
               <form onSubmit={handleSaveStudentProfile} className="space-y-4">

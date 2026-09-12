@@ -18,7 +18,8 @@ import {
   UsersRound,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -281,6 +282,18 @@ function StudentDashboardContent() {
     return new Map(majors.map((m) => [m.code, m.name]));
   }, [majors]);
 
+  const isProfileIncomplete = useMemo(() => {
+    if (!studentProfile) {
+      return false;
+    }
+    return (
+      !studentProfile.className?.trim() ||
+      !studentProfile.phone?.trim() ||
+      !studentProfile.dateOfBirth ||
+      !studentProfile.placeOfBirth?.trim()
+    );
+  }, [studentProfile]);
+
   const submittedApps = applications.filter((a) => a.status !== 'DRAFT');
   const now = Date.now();
   const openUnappliedCycles = cycles.filter((cycle) => {
@@ -291,7 +304,7 @@ function StudentDashboardContent() {
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] space-y-4 px-4 pt-20 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1440px] space-y-2 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Student Welcome Banner */}
         <section className="relative overflow-hidden rounded-3xl bg-linear-to-r from-[#002b6b] via-[#0b428d] to-[#175aa6] p-6 text-white shadow-[0_8px_30px_rgba(0,43,107,0.15)] sm:p-8">
           <div className="relative z-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
@@ -323,6 +336,24 @@ function StudentDashboardContent() {
                   </span>
                 ) : null}
               </div>
+
+              {isProfileIncomplete && (
+                <div className="pt-1.5">
+                  <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-amber-300/35 bg-amber-400/20 py-1 pr-1.5 pl-3 text-xs text-amber-100 backdrop-blur-md">
+                    <span className="flex items-center gap-1.5 font-medium">
+                      <span className="size-2 animate-pulse rounded-full bg-amber-300" />
+                      Hãy cập nhật thông tin cá nhân
+                    </span>
+                    <Link
+                      href="/dashboard/profile?scroll=contact-info"
+                      className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-[#002b6b] shadow-2xs transition-colors hover:bg-amber-50"
+                    >
+                      <span>Cập nhật</span>
+                      <ArrowRight className="size-3" />
+                    </Link>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Quick Summary Chips */}
@@ -349,7 +380,7 @@ function StudentDashboardContent() {
         </section>
 
         {/* SECTION 1: Active Admission Cycles for Student */}
-        <section aria-labelledby="cycles-section-title" className="space-y-4">
+        <section aria-labelledby="cycles-section-title" className="space-y-2">
           <div className="flex items-center justify-between">
             <h2
               id="cycles-section-title"
@@ -443,7 +474,7 @@ function StudentDashboardContent() {
         </section>
 
         {/* SECTION 2: My Submitted Applications Status */}
-        <section aria-labelledby="applications-section-title" className="space-y-4">
+        <section aria-labelledby="applications-section-title" className="space-y-2">
           <div className="flex items-center justify-between">
             <h2
               id="applications-section-title"
@@ -918,8 +949,15 @@ function StaffDashboardContent() {
 }
 
 export function DashboardView() {
+  const router = useRouter();
   const { user } = useRbac();
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
+
+  useEffect(() => {
+    if (user && !isStudent) {
+      router.replace('/dashboard/programs');
+    }
+  }, [isStudent, router, user]);
 
   return (
     <DashboardSession>

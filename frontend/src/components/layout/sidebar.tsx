@@ -17,7 +17,6 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings,
   ShieldCheck,
   UserCheck,
   Users,
@@ -125,8 +124,7 @@ export function DashboardSidebar({
   };
 
   const isStudent = roleCodes.includes('STUDENT');
-  const isOverviewActive = pathname === '/dashboard';
-  const canAccessOverview = canAccessDashboardPath(roleCodes, '/dashboard', permissions);
+  const homeHref = isStudent ? '/dashboard' : '/dashboard/programs';
 
   const permittedStudentItems = studentNavigationItems.filter((item) =>
     canAccessDashboardPath(roleCodes, item.href, permissions),
@@ -145,10 +143,7 @@ export function DashboardSidebar({
   // Flat list for mobile navigation
   const allPermittedItems: NavigationItem[] = isStudent
     ? permittedStudentItems
-    : [
-        ...(canAccessOverview ? [{ href: '/dashboard', icon: House, label: 'Tổng quan' }] : []),
-        ...filteredGroups.flatMap((g) => g.items),
-      ];
+    : filteredGroups.flatMap((g) => g.items);
 
   return (
     <>
@@ -162,7 +157,7 @@ export function DashboardSidebar({
         <div className="flex h-16 shrink-0 items-center border-b border-[#e0e3e6]/80 px-3.5">
           {!isExpanded ? (
             <Link
-              href="/dashboard"
+              href={homeHref}
               className="flex w-full items-center justify-center rounded-lg py-1 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
               title="IUH - KSTN Management"
             >
@@ -170,7 +165,7 @@ export function DashboardSidebar({
             </Link>
           ) : (
             <Link
-              href="/dashboard"
+              href={homeHref}
               className="flex items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
             >
               <img
@@ -237,58 +232,6 @@ export function DashboardSidebar({
             </div>
           ) : (
             <>
-              {/* Top Featured Card (Project Overview in Atlas style) */}
-              {canAccessOverview && (
-                <div className="w-full">
-                  {!isExpanded ? (
-                    <div className="group relative flex justify-center">
-                      <Link
-                        href="/dashboard"
-                        title="Tổng quan hệ thống"
-                        aria-current={isOverviewActive ? 'page' : undefined}
-                        className={`grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
-                          isOverviewActive
-                            ? 'border-[#b6ceff] bg-[#edf3ff] font-semibold text-[#002b6b] shadow-xs'
-                            : 'border-transparent text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                        }`}
-                      >
-                        <House className="size-[18px]" />
-                      </Link>
-
-                      {/* Tooltip on rail hover with seamless bridge */}
-                      <div className="pointer-events-none absolute top-1/2 left-full z-50 hidden -translate-y-1/2 pl-2 group-hover:flex">
-                        <div className="rounded-md bg-[#191c1e] px-2.5 py-1 text-xs whitespace-nowrap text-white shadow-md">
-                          Tổng quan hệ thống
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div
-                      className={`flex items-center justify-between rounded-lg border transition-colors ${
-                        isOverviewActive
-                          ? 'border-[#b6ceff] bg-[#edf3ff] text-[#002b6b]'
-                          : 'border-transparent text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                      }`}
-                    >
-                      <Link
-                        href="/dashboard"
-                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2 text-[13px] font-semibold outline-none"
-                      >
-                        <House className="size-[18px] shrink-0 text-[#002b6b]" />
-                        <span className="truncate">Tổng quan hệ thống</span>
-                      </Link>
-                      <Link
-                        href="/dashboard/settings"
-                        title="Cài đặt"
-                        className="mr-2 grid size-6 cursor-pointer place-items-center rounded text-[#5c6b73] transition-colors hover:bg-[#d9e2ff]/50 hover:text-[#002b6b]"
-                      >
-                        <Settings className="size-3.5" />
-                      </Link>
-                    </div>
-                  )}
-                </div>
-              )}
-
               {/* Group Sections (MongoDB Atlas Hierarchical Accordion) */}
               {filteredGroups.map((group) => {
                 const GroupIcon = group.icon;
@@ -462,21 +405,6 @@ export function DashboardSidebar({
               </div>
             ) : (
               <>
-                {canAccessOverview && (
-                  <Link
-                    href="/dashboard"
-                    onClick={closeMobileSidebar}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                      isOverviewActive
-                        ? 'border border-[#b6ceff] bg-[#edf3ff] text-[#002b6b]'
-                        : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
-                    }`}
-                  >
-                    <House className="size-[18px] shrink-0 text-[#002b6b]" />
-                    <span>Tổng quan hệ thống</span>
-                  </Link>
-                )}
-
                 {filteredGroups.map((group) => {
                   const GroupIcon = group.icon;
                   const isOpen = openGroups[group.id] ?? true;

@@ -172,18 +172,20 @@ export function UsersManagementView() {
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Page Header */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#002b6b] text-white shadow-md shadow-[#002b6b]/20">
+              <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
                 <Users className="size-5" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold tracking-tight text-[#191c1e]">
+                <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
                   Quản lý tài khoản
                 </h1>
-                <p className="text-xs text-[#728287]">Quản lý thông tin và trạng thái tài khoản</p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Quản lý thông tin và trạng thái tài khoản
+                </p>
               </div>
             </div>
 
