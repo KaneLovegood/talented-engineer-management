@@ -10,6 +10,7 @@ import {
   Edit3,
   GraduationCap,
   LoaderCircle,
+  Plus,
   RefreshCw,
   Search,
   Trash2,
@@ -727,7 +728,7 @@ export function ProgramCreateView() {
   if (optionsQuery.isPending) {
     return (
       <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8">
           <FormSkeleton />
         </div>
       </main>
@@ -737,7 +738,7 @@ export function ProgramCreateView() {
   if (!options) {
     return (
       <main className="min-h-dvh bg-[#f7f9fc] pb-12 transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8">
           <p className="p-6 text-sm text-[#ba1a1a]">{getApiErrorMessage(optionsQuery.error)}</p>
         </div>
       </main>
@@ -753,12 +754,22 @@ export function ProgramCreateView() {
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[28px] leading-9 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10">
-            Tạo chương trình
-          </h1>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
+              <Plus className="size-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+                Tạo chương trình
+              </h1>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Thiết lập thông tin chương trình đào tạo, ngành, khóa và chỉ tiêu tuyển sinh.
+              </p>
+            </div>
+          </div>
           <Button
             nativeButton={false}
             render={<Link href="/dashboard/programs" />}

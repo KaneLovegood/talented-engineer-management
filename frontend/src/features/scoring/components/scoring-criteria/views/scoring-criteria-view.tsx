@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
+  ClipboardList,
   Copy,
   ExternalLink,
   Layers,
@@ -443,18 +444,25 @@ function EvaluationCriteriaManageView({
     );
   }
 
+  const HeaderIcon = isSystemTemplate ? BookOpen : ClipboardList;
+
   return (
     <Page>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold sm:text-[32px] sm:leading-10">
-            {isSystemTemplate ? 'Quản lý mẫu tiêu chí hệ thống' : 'Tiêu chí đánh giá'}
-          </h1>
-          <p className="mt-1 text-sm text-[#434651]">
-            {isSystemTemplate
-              ? 'Tạo, cấu hình và công bố các mẫu dùng chung trong toàn hệ thống.'
-              : 'Quản lý bộ quy tắc có phiên bản, kiểm tra biên và công bố an toàn.'}
-          </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
+            <HeaderIcon className="size-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+              {isSystemTemplate ? 'Quản lý mẫu tiêu chí hệ thống' : 'Tiêu chí đánh giá'}
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {isSystemTemplate
+                ? 'Tạo, cấu hình và công bố các mẫu dùng chung trong toàn hệ thống.'
+                : 'Quản lý bộ quy tắc có phiên bản, kiểm tra biên và công bố an toàn.'}
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           {selectedRuleSet && requiresNewVersion && canUpdateCriteria ? (
@@ -965,22 +973,6 @@ function EvaluationCriteriaManageView({
         isLoading={publishMutation.isPending}
         onConfirm={publish}
       />
-      {isScrollable && onExit ? (
-        <div className="mt-8 flex justify-end border-t border-[#e0e3e6]/60 pt-6">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onExit}
-            className="h-10 border-[#002b6b]/35 bg-white text-[#002b6b] shadow-xs transition-all hover:border-[#002b6b]/60 hover:bg-[#002b6b]/5 hover:text-[#002b6b]"
-          >
-            <ArrowLeft
-              aria-hidden="true"
-              className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1"
-            />
-            Quay lại danh sách
-          </Button>
-        </div>
-      ) : null}
     </Page>
   );
 }
