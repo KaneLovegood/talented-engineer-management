@@ -447,9 +447,6 @@ function EvaluationCriteriaManageView({
     <Page>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5]">
-            CẤU HÌNH CHẤM ĐIỂM
-          </p>
           <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold sm:text-[32px] sm:leading-10">
             {isSystemTemplate ? 'Quản lý mẫu tiêu chí hệ thống' : 'Tiêu chí đánh giá'}
           </h1>

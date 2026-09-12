@@ -4,16 +4,13 @@ import type { Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
+import { type StudentDocument, StudentEntity } from '../auth/schemas/student.schema';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import {
   type ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
 } from '../enrollments/schemas/program-enrollment.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
-import {
-  type StudentProfileDocument,
-  StudentProfileEntity,
-} from '../users/schemas/student-profile.schema';
 import { type ProgramClassDocument, ProgramClassEntity } from './schemas/program-class.schema';
 
 @Injectable()
@@ -27,8 +24,8 @@ export class ProgramClassesRepository {
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
     @InjectModel(AuthUserEntity.name)
     private readonly userModel: Model<AuthUserDocument>,
-    @InjectModel(StudentProfileEntity.name)
-    private readonly profileModel: Model<StudentProfileDocument>,
+    @InjectModel(StudentEntity.name)
+    private readonly studentModel: Model<StudentDocument>,
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
   ) {}
@@ -86,10 +83,10 @@ export class ProgramClassesRepository {
   }
 
   findProfile(studentId: string) {
-    return this.profileModel
-      .findOne({ userId: studentId })
+    return this.studentModel
+      .findOne({ accountId: studentId })
       .select(
-        '+avatarStorageKey className cohort dateOfBirth phone placeOfBirth publishedFields specialization userId',
+        '+avatarStorageKey className cohort dateOfBirth phone placeOfBirth publishedFields specialization accountId',
       )
       .lean()
       .exec();
@@ -124,11 +121,11 @@ export class ProgramClassesRepository {
     }
     if (Object.keys(cleanProfile).length) {
       tasks.push(
-        this.profileModel
+        this.studentModel
           .findOneAndUpdate(
-            { userId: studentId },
-            { $set: cleanProfile, $setOnInsert: { _id: uuidv7(), userId: studentId } },
-            { returnDocument: 'after', upsert: true },
+            { accountId: studentId },
+            { $set: cleanProfile },
+            { returnDocument: 'after' },
           )
           .exec(),
       );
@@ -192,15 +189,15 @@ export class ProgramClassesRepository {
       .exec();
     const usersById = new Map(users.map((item) => [item._id.toString(), item]));
     const visibleEnrollments = enrollments.filter((item) => usersById.has(item.studentId));
-    const profiles = await this.profileModel
-      .find({ userId: { $in: visibleEnrollments.map((item) => item.studentId) } })
-      .select('+avatarStorageKey dateOfBirth phone placeOfBirth publishedFields userId')
+    const profiles = await this.studentModel
+      .find({ accountId: { $in: visibleEnrollments.map((item) => item.studentId) } })
+      .select('+avatarStorageKey dateOfBirth phone placeOfBirth publishedFields accountId')
       .lean()
       .exec();
     return {
       items: visibleEnrollments.map((enrollment) => ({
         enrollment,
-        profile: profiles.find((item) => item.userId === enrollment.studentId) ?? null,
+        profile: profiles.find((item) => item.accountId === enrollment.studentId) ?? null,
         user: usersById.get(enrollment.studentId)!,
       })),
       total,
