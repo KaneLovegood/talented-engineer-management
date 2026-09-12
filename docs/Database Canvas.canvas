@@ -1,924 +1,106 @@
 {
-  "nodes": [
-    {
-      "id": "group_c1",
-      "type": "group",
-      "label": "1. Identity & 3-Layer Access Control (RBAC/ABAC)",
-      "x": 0,
-      "y": 0,
-      "width": 1180,
-      "height": 1340,
-      "color": "1"
-    },
-    {
-      "id": "tbl_users",
-      "type": "text",
-      "text": "### 🗄️ `users`\n*Entity: `AuthUserEntity`*\n> Tài khoản người dùng, email trường, gán mã khoa/ngành\n\n---\n- 🔑 institutionalCode (PK, unique)\n- 🔒 institutionalEmail (unique)\n- 👤 name (string)\n- 🛡️ role (RoleCode)\n- 🏢 facultyCodes / majorCodes (array)\n- 📦 programIds (array)\n- 🟢 status (ACTIVE | DISABLED)",
-      "x": 50,
-      "y": 70,
-      "width": 340,
-      "height": 280,
-      "color": "1"
-    },
-    {
-      "id": "tbl_auth_sessions",
-      "type": "text",
-      "text": "### 🗄️ `auth_sessions`\n*Entity: `AuthSessionEntity`*\n> Phiên đăng nhập, Refresh Token Rotation\n\n---\n- 🔑 sessionId (PK, unique)\n- 🔗 userId (FK)\n- 🔐 refreshTokenHash (string)\n- ⏳ expiresAt (TTL Index)",
-      "x": 420,
-      "y": 70,
-      "width": 340,
-      "height": 280,
-      "color": "1"
-    },
-    {
-      "id": "tbl_roles",
-      "type": "text",
-      "text": "### 🗄️ `roles`\n*Entity: `RoleEntity`*\n> Danh mục vai trò (SYSTEM_ADMIN, FACULTY_ADMIN...)\n\n---\n- 🔑 code (PK, unique)\n- 📝 name (string)\n- 🌐 scopeType (ScopeType)\n- ⚙️ isSystem (boolean)\n- 🟢 status (ACTIVE | INACTIVE)",
-      "x": 790,
-      "y": 70,
-      "width": 340,
-      "height": 280,
-      "color": "1"
-    },
-    {
-      "id": "tbl_permissions",
-      "type": "text",
-      "text": "### 🗄️ `permissions`\n*Entity: `PermissionEntity`*\n> Danh mục quyền nguyên tử ({RESOURCE}_{ACTION})\n\n---\n- 🔑 code (PK, unique)\n- 🏷️ resource (RbacResource)\n- ⚡ action (RbacAction)\n- 📝 name (string)",
-      "x": 50,
-      "y": 380,
-      "width": 340,
-      "height": 280,
-      "color": "1"
-    },
-    {
-      "id": "tbl_role_permissions",
-      "type": "text",
-      "text": "### 🗄️ `role_permissions`\n*Entity: `RolePermissionEntity`*\n> Ma trận gán quyền cho vai trò kèm phạm vi (Scopes)\n\n---\n- 🔑 roleCode (PK, FK)\n- 🔑 permissionCode (PK, FK)\n- 🌐 scope (ALL | FACULTY | MAJOR | ...)\n- 🌐 scopes (array of scopes)",
-      "x": 420,
-      "y": 380,
-      "width": 340,
-      "height": 280,
-      "color": "1"
-    },
-    {
-      "id": "tbl_user_role_assignments",
-      "type": "text",
-      "text": "### 🗄️ `user_role_assignments`\n*Entity: `UserRoleAssignmentEntity`*\n> Gán vai trò cho người dùng kèm phạm vi tổ chức\n\n---\n- 🔗 userId (FK)\n- 🔗 roleCode (FK)\n- 🌐 scopeType (ScopeType)\n- 🎯 scopeId (*, FIT, SE, FIT_SE_K18)\n- 📅 validFrom -> validTo\n- 🟢 status (ACTIVE | DISABLED)",
-      "x": 790,
-      "y": 380,
-      "width": 340,
-      "height": 280,
-      "color": "1"
-    },
-    {
-      "id": "tbl_delegations",
-      "type": "text",
-      "text": "### 🗄️ `delegations`\n*Entity: `DelegationEntity`*\n> Ủy quyền quản lý chương trình cho Coordinator\n\n---\n- 🔗 roleAssignmentId (FK)\n- 🔗 userId (FK)\n- 🎯 resourceType (PROGRAM | MAJOR)\n- 🎯 resourceId (string)\n- 🛡️ permissions (array)\n- 🟢 status (ACTIVE | REVOKED | EXPIRED)",
-      "x": 50,
-      "y": 690,
-      "width": 340,
-      "height": 280,
-      "color": "1"
-    },
-    {
-      "id": "tbl_students",
-      "type": "text",
-      "text": "### 🗄️ `students`\n*Entity: `StudentEntity`*\n> Định danh học vụ sinh viên (MSSV, khóa, ngành)\n\n---\n- 🔑 accountId (PK, FK users)\n- 🎓 studentCode (MSSV, unique)\n- 👤 fullName (string)\n- 🏢 majorId (string)\n- 📅 cohort (e.g. K18)",
-      "x": 420,
-      "y": 690,
-      "width": 340,
-      "height": 280,
-      "color": "1"
-    },
-    {
-      "id": "tbl_student_profiles",
-      "type": "text",
-      "text": "### 🗄️ `student_profiles`\n*Entity: `StudentProfileEntity`*\n> Hồ sơ mở rộng sinh viên, ngày sinh, avatar, publishedFields\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 userId (FK users, unique)\n- 🎂 dateOfBirth / placeOfBirth\n- 📞 phone / className\n- 🖼️ avatarStorageKey (string)\n- 👁️ publishedFields (array)",
-      "x": 790,
-      "y": 690,
-      "width": 340,
-      "height": 280,
-      "color": "1"
-    },
-    {
-      "id": "tbl_staff_profiles",
-      "type": "text",
-      "text": "### 🗄️ `staff_profiles`\n*Entity: `StaffProfileEntity`*\n> Hồ sơ cá nhân cán bộ, giảng viên, quản trị viên\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 userId (FK users, unique)\n- 📞 phone (string)\n- 🎂 dateOfBirth (datetime)\n- 🖼️ avatarStorageKey (string)",
-      "x": 50,
-      "y": 1000,
-      "width": 340,
-      "height": 280,
-      "color": "1"
-    },
-    {
-      "id": "group_c2",
-      "type": "group",
-      "label": "2. Academic Organization & Programs",
-      "x": 1260,
-      "y": 0,
-      "width": 1180,
-      "height": 720,
-      "color": "2"
-    },
-    {
-      "id": "tbl_organizational_units",
-      "type": "text",
-      "text": "### 🗄️ `organizational_units`\n*Entity: `FacultyEntity`*\n> Khoa / Đơn vị tổ chức học thuật cấp trường\n\n---\n- 🔑 code (PK, e.g. FIT, SEEE)\n- 📝 name (string)\n- 🟢 isActive (boolean)",
-      "x": 1310,
-      "y": 70,
-      "width": 340,
-      "height": 280,
-      "color": "2"
-    },
-    {
-      "id": "tbl_majors",
-      "type": "text",
-      "text": "### 🗄️ `majors`\n*Entity: `MajorEntity`*\n> Ngành đào tạo chuyên môn trực thuộc Khoa\n\n---\n- 🔑 code (PK, e.g. SE, CS, IT)\n- 🔗 facultyCode (FK)\n- 📝 name (string)\n- 🟢 isActive (boolean)",
-      "x": 1680,
-      "y": 70,
-      "width": 340,
-      "height": 280,
-      "color": "2"
-    },
-    {
-      "id": "tbl_programs",
-      "type": "text",
-      "text": "### 🗄️ `programs`\n*Entity: `ProgramEntity`*\n> Chương trình KSTN cụ thể (MajorCode + EntryCohortCode)\n\n---\n- 🔑 _id (UUIDv7)\n- 🏷️ code (unique, e.g. FIT_SE_K18)\n- 🔗 majorCode (FK) + facultyCode (FK)\n- 🎓 entryCohortCode (K18) + entryYear\n- 👥 studentsPerClass / talentedEngineerYear\n- 🚦 status (DRAFT | ACTIVE | INACTIVE)",
-      "x": 2050,
-      "y": 70,
-      "width": 340,
-      "height": 280,
-      "color": "2"
-    },
-    {
-      "id": "tbl_program_versions",
-      "type": "text",
-      "text": "### 🗄️ `program_versions`\n*Entity: `ProgramVersionEntity`*\n> Phiên bản lộ trình cấu hình của chương trình KSTN\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 programId (FK)\n- 🔢 versionCode (string)\n- 🚦 status (DRAFT | PUBLISHED)\n- 👤 createdByUserId (FK)",
-      "x": 1310,
-      "y": 380,
-      "width": 340,
-      "height": 280,
-      "color": "2"
-    },
-    {
-      "id": "tbl_program_classes",
-      "type": "text",
-      "text": "### 🗄️ `program_classes`\n*Entity: `ProgramClassEntity`*\n> Danh sách lớp KSTN chính thức biên chế sinh viên\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 programId (FK)\n- 🏷️ code (unique per program, e.g. 01)\n- 📝 name (string)",
-      "x": 1680,
-      "y": 380,
-      "width": 340,
-      "height": 280,
-      "color": "2"
-    },
-    {
-      "id": "group_c3",
-      "type": "group",
-      "label": "3. Scoring Sets, Criteria & Rules Engine",
-      "x": 2520,
-      "y": 0,
-      "width": 1180,
-      "height": 720,
-      "color": "3"
-    },
-    {
-      "id": "tbl_scoring_sets",
-      "type": "text",
-      "text": "### 🗄️ `scoring_sets`\n*Entity: `ScoringRuleSetEntity`*\n> Bộ tiêu chí đánh giá KSTN theo chương trình / ngành\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 programId (FK) / majorCode (FK)\n- 📝 name / description\n- 🌐 publicationScope (SECTOR | DEPARTMENT | SCHOOL_WIDE)\n- 👤 ownerMajorHeadId (FK)\n- 🗑️ deletedAt (Soft delete index)",
-      "x": 2570,
-      "y": 70,
-      "width": 340,
-      "height": 280,
-      "color": "3"
-    },
-    {
-      "id": "tbl_scoring_set_versions",
-      "type": "text",
-      "text": "### 🗄️ `scoring_set_versions`\n*Entity: `ScoringRuleSetVersionEntity`*\n> Phiên bản bất biến của bộ tiêu chí (DRAFT, PUBLISHED)\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 scoringRuleSetId (FK)\n- 🔢 versionNumber (min 1, compound UK)\n- 🚦 status (DRAFT | PUBLISHED | ARCHIVED)\n- 📅 publishedAt / archivedAt",
-      "x": 2940,
-      "y": 70,
-      "width": 340,
-      "height": 280,
-      "color": "3"
-    },
-    {
-      "id": "tbl_scoring_criteria",
-      "type": "text",
-      "text": "### 🗄️ `scoring_criteria`\n*Entity: `EvaluationCriterionEntity`*\n> Tiêu chí đánh giá thành phần (GPA, NCKH, Chứng chỉ)\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 scoringRuleSetVersionId (FK)\n- 🏷️ code / criterionTypeCode\n- 🔗 achievementTypeId (FK)\n- ⚖️ maxScore / weight / fallbackScore (Decimal128)\n- 🚩 isMandatory (boolean)\n- ⚙️ gpaConfig / creditConfig (Mixed)",
-      "x": 3310,
-      "y": 70,
-      "width": 340,
-      "height": 280,
-      "color": "3"
-    },
-    {
-      "id": "tbl_scoring_rules",
-      "type": "text",
-      "text": "### 🗄️ `scoring_rules`\n*Entity: `ScoringRuleEntity`*\n> Barem quy đổi chi tiết dải điểm hoặc category ra điểm\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 evaluationCriterionId (FK)\n- 📐 ruleType / metricCode\n- 📊 minValue -> maxValue (Decimal128)\n- 🏷️ categoryValue (string)\n- 🎯 convertedScore (Decimal128)",
-      "x": 2570,
-      "y": 380,
-      "width": 340,
-      "height": 280,
-      "color": "3"
-    },
-    {
-      "id": "tbl_scoring_criterion_templates",
-      "type": "text",
-      "text": "### 🗄️ `scoring_criterion_templates`\n*Entity: `CriterionTemplateEntity`*\n> Ngân hàng tiêu chí mẫu dùng chung cấp Khoa/Trường\n\n---\n- 🔑 _id (UUIDv7)\n- 🏷️ code (unique)\n- 📝 name / category (ACADEMIC | PERSONAL | OTHER)\n- 🌐 publicationScope\n- ⚖️ maxScore / weight\n- 📋 inputSchema / scoring (Config)",
-      "x": 2940,
-      "y": 380,
-      "width": 340,
-      "height": 280,
-      "color": "3"
-    },
-    {
-      "id": "group_c4",
-      "type": "group",
-      "label": "4. Language Standards & Normalization",
-      "x": 0,
-      "y": 1440,
-      "width": 810,
-      "height": 720,
-      "color": "4"
-    },
-    {
-      "id": "tbl_languages",
-      "type": "text",
-      "text": "### 🗄️ `languages`\n*Entity: `LanguageEntity`*\n> Danh mục ngôn ngữ (Tiếng Anh, Nhật, Trung, Hàn...)\n\n---\n- 🔑 _id (String)\n- 🏷️ code (unique: EN, ZH, JA, KO, RU...)\n- 📝 name (string)\n- 🟢 isActive (boolean)",
-      "x": 50,
-      "y": 1510,
-      "width": 340,
-      "height": 280,
-      "color": "4"
-    },
-    {
-      "id": "tbl_language_certificates",
-      "type": "text",
-      "text": "### 🗄️ `language_certificates`\n*Entity: `LanguageCertificateEntity`*\n> Danh mục chứng chỉ (IELTS, TOEIC, HSK, JLPT...)\n\n---\n- 🔑 _id (String)\n- 🔗 languageCode (FK)\n- 🏷️ code (unique: IELTS, TOEIC_LR...)\n- 📝 name / issuer (IDP, ETS, Hanban...)",
-      "x": 420,
-      "y": 1510,
-      "width": 340,
-      "height": 280,
-      "color": "4"
-    },
-    {
-      "id": "tbl_language_certificate_schemes",
-      "type": "text",
-      "text": "### 🗄️ `language_certificate_schemes`\n*Entity: `LanguageCertificateSchemeEntity`*\n> Cấu trúc thang điểm từng chứng chỉ (Overall, Bậc)\n\n---\n- 🔑 _id (String)\n- 🔗 certificateCode (FK)\n- 🏷️ code (unique: IELTS_OVERALL...)\n- 📊 valueType (NUMBER | BAND | LEVEL | BOOLEAN)\n- 📏 minScore / maxScore / step / allowedLevels",
-      "x": 50,
-      "y": 1820,
-      "width": 340,
-      "height": 280,
-      "color": "4"
-    },
-    {
-      "id": "tbl_language_normalization_rules",
-      "type": "text",
-      "text": "### 🗄️ `language_normalization_rules`\n*Entity: `LanguageNormalizationRuleEntity`*\n> Bảng quy tắc quy đổi điểm chứng chỉ về chuẩn CEFR/VN6\n\n---\n- 🔑 _id (String)\n- 🔗 schemeCode (FK)\n- 🌐 targetFramework (CEFR, VN6, KSTN_LEVEL)\n- 📜 rules (MappingRuleItem array)\n- 📅 effectiveFrom -> effectiveTo\n- 🚦 status (DRAFT | ACTIVE | ARCHIVED)",
-      "x": 420,
-      "y": 1820,
-      "width": 340,
-      "height": 280,
-      "color": "4"
-    },
-    {
-      "id": "group_c5",
-      "type": "group",
-      "label": "5. Student Achievements & Evidence Files",
-      "x": 890,
-      "y": 1440,
-      "width": 1180,
-      "height": 720,
-      "color": "5"
-    },
-    {
-      "id": "tbl_files",
-      "type": "text",
-      "text": "### 🗄️ `files`\n*Entity: `FileEntity`*\n> Tệp tải lên, storageKey, băm SHA256 chống trùng\n\n---\n- 🔑 _id (UUIDv7)\n- 📁 originalName / mimeType / sizeBytes\n- ☁️ storageProvider (local | minio)\n- 🔒 storageKey (unique, private)\n- 🔍 checksum (SHA256, unique per user)\n- 👤 uploadedByUserId (FK)",
-      "x": 940,
-      "y": 1510,
-      "width": 340,
-      "height": 280,
-      "color": "5"
-    },
-    {
-      "id": "tbl_achievement_types",
-      "type": "text",
-      "text": "### 🗄️ `achievement_types`\n*Entity: `AchievementTypeEntity`*\n> Cấu hình loại thành tích & schema thuộc tính động\n\n---\n- 🔑 _id (UUIDv7)\n- 🏷️ code (unique: e.g. IELTS_CERTIFICATE)\n- 📝 name / configurationType\n- 📋 attributesSchema (dynamic fields)\n- 🌐 publicationScope (SECTOR | DEPARTMENT | ...)",
-      "x": 1310,
-      "y": 1510,
-      "width": 340,
-      "height": 280,
-      "color": "5"
-    },
-    {
-      "id": "tbl_student_achievements",
-      "type": "text",
-      "text": "### 🗄️ `student_achievements`\n*Entity: `StudentAchievementEntity`*\n> Bản ghi thành tích, chứng chỉ sở hữu bởi sinh viên\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 studentId (FK)\n- 🔗 achievementTypeId (FK)\n- 🏆 title / issuer / issuedDate\n- 📊 numericValue / textValue / attributes\n- 🚦 status (DRAFT | SUBMITTED | VERIFIED...)\n- 🤖 sourceFlow (MANUAL | AI_ASSISTED)\n- 🔗 aiJobId (FK, unique)",
-      "x": 1680,
-      "y": 1510,
-      "width": 340,
-      "height": 280,
-      "color": "5"
-    },
-    {
-      "id": "tbl_achievement_files",
-      "type": "text",
-      "text": "### 🗄️ `achievement_files`\n*Entity: `AchievementFileEntity`*\n> Liên kết N-N giữa Thành tích và Tệp (tối đa 5 slots)\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 achievementId (FK)\n- 🔗 fileId (FK)\n- 📑 documentType (string)\n- 🔢 slot (0..4, unique per achievement)\n- 🔍 verificationStatus (PENDING | VERIFIED | REJECTED)",
-      "x": 940,
-      "y": 1820,
-      "width": 340,
-      "height": 280,
-      "color": "5"
-    },
-    {
-      "id": "tbl_achievement_histories",
-      "type": "text",
-      "text": "### 🗄️ `achievement_histories`\n*Entity: `AchievementHistoryEntity`*\n> Audit trail lịch sử thay đổi trạng thái của thành tích\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 achievementId (FK)\n- 👤 actorId (FK)\n- ⚡ action (CREATE | UPDATE | SUBMIT | REVIEW)\n- 🔄 previousStatus -> newStatus\n- 🕒 timestamp (Date.now)",
-      "x": 1310,
-      "y": 1820,
-      "width": 340,
-      "height": 280,
-      "color": "5"
-    },
-    {
-      "id": "tbl_achievement_intake_batches",
-      "type": "text",
-      "text": "### 🗄️ `achievement_intake_batches`\n*Entity: `AchievementIntakeBatchEntity`*\n> Đợt tải lên hàng loạt tệp để đưa vào AI Intake\n\n---\n- 🔑 _id (UUIDv7)\n- 👤 ownerId (FK users)\n- 📦 totalItems (1..10)\n- 🕒 createdAt / updatedAt",
-      "x": 1680,
-      "y": 1820,
-      "width": 340,
-      "height": 280,
-      "color": "5"
-    },
-    {
-      "id": "group_c6",
-      "type": "group",
-      "label": "6. AI Intake & Extraction Pipeline",
-      "x": 2150,
-      "y": 1440,
-      "width": 1180,
-      "height": 1030,
-      "color": "6"
-    },
-    {
-      "id": "tbl_document_definitions",
-      "type": "text",
-      "text": "### 🗄️ `document_definitions`\n*Entity: `DocumentDefinitionEntity`*\n> Khuôn mẫu nhận dạng văn bản, regex, tọa độ cho AI\n\n---\n- 🔑 _id (UUIDv7)\n- 🆔 definitionId + version (compound UK)\n- 📑 category / achievementTypeCode (FK)\n- 🎯 classificationProfile (indicatorPatterns)\n- 🔍 fields (FieldPrimitiveConfig array)\n- 🛡️ verificationPolicy / identityPolicy",
-      "x": 2200,
-      "y": 1510,
-      "width": 340,
-      "height": 280,
-      "color": "6"
-    },
-    {
-      "id": "tbl_definition_catalog_snapshots",
-      "type": "text",
-      "text": "### 🗄️ `definition_catalog_snapshots`\n*Entity: `DefinitionCatalogSnapshotEntity`*\n> Snapshot danh mục định nghĩa đóng băng cho Worker AI\n\n---\n- 🔑 _id (UUIDv7)\n- 🏷️ snapshotId (unique)\n- 🔐 catalogHash (string)\n- 📚 definitions (CatalogDefinitionPointer array)\n- 🟢 isCurrentActive (boolean)",
-      "x": 2570,
-      "y": 1510,
-      "width": 340,
-      "height": 280,
-      "color": "6"
-    },
-    {
-      "id": "tbl_extraction_jobs",
-      "type": "text",
-      "text": "### 🗄️ `extraction_jobs`\n*Entity: `ExtractionJobEntity`*\n> Hàng đợi tác vụ trích xuất OCR/AI, lease token worker\n\n---\n- 🔑 _id (UUIDv7)\n- 👤 ownerId (FK) / fileId (FK) / batchId (FK)\n- 🚦 status (QUEUED | PROCESSING | COMPLETED...)\n- 🤖 workerId / leaseToken / leasedUntil\n- 🔄 attemptCount / nextAttemptAt\n- 🔗 confirmedAchievementId (FK)",
-      "x": 2940,
-      "y": 1510,
-      "width": 340,
-      "height": 280,
-      "color": "6"
-    },
-    {
-      "id": "tbl_extraction_results",
-      "type": "text",
-      "text": "### 🗄️ `extraction_results`\n*Entity: `ExtractionResultEntity`*\n> Kết quả bóc tách dữ liệu và cấu trúc OCR thô\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 jobId (FK, unique)\n- 🔗 fileId (FK)\n- 📋 fields (ExtractedField array)\n- ⭐ overallConfidence (0..1)\n- 📄 ocrOutput (pages, text)",
-      "x": 2200,
-      "y": 1820,
-      "width": 340,
-      "height": 280,
-      "color": "6"
-    },
-    {
-      "id": "tbl_extraction_confirmations",
-      "type": "text",
-      "text": "### 🗄️ `extraction_confirmations`\n*Entity: `ExtractionConfirmationEntity`*\n> Xác nhận của sinh viên đối với từng trường AI bóc tách\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 jobId (FK) + fieldKey (compound UK)\n- ✏️ confirmedValue (Mixed)\n- 🚦 status (ACCEPTED | EDITED | REJECTED)\n- 👤 confirmedByUserId (FK)",
-      "x": 2570,
-      "y": 1820,
-      "width": 340,
-      "height": 280,
-      "color": "6"
-    },
-    {
-      "id": "tbl_execution_manifests",
-      "type": "text",
-      "text": "### 🗄️ `execution_manifests`\n*Entity: `ExecutionManifestEntity`*\n> Hồ sơ kiểm toán runtime (Docker digest, OCR engine, models)\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 jobId (FK, unique)\n- 🔍 input (sha256, mime, size)\n- 🐳 runtime (imageDigest, pythonVersion)\n- 🧠 ocr (engine, version, modelHash)",
-      "x": 2940,
-      "y": 1820,
-      "width": 340,
-      "height": 280,
-      "color": "6"
-    },
-    {
-      "id": "tbl_verification_revisions",
-      "type": "text",
-      "text": "### 🗄️ `verification_revisions`\n*Entity: `VerificationRevisionEntity`*\n> Lịch sử đính chính dữ liệu trích xuất qua các lượt duyệt\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 jobId (FK) + revisionNumber (compound UK)\n- 📝 corrections (FieldCorrection array)\n- 👤 revisedBy (FK) / notes",
-      "x": 2200,
-      "y": 2130,
-      "width": 340,
-      "height": 280,
-      "color": "6"
-    },
-    {
-      "id": "tbl_classification_decisions",
-      "type": "text",
-      "text": "### 🗄️ `classification_decisions`\n*Entity: `ClassificationDecisionEntity`*\n> Nhật ký quyết định loại tài liệu (Machine vs Human)\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 jobId (FK)\n- 🤖 decisionSource (MACHINE | HUMAN)\n- 🏷️ selectedDefinitionId / selectedAchievementTypeId",
-      "x": 2570,
-      "y": 2130,
-      "width": 340,
-      "height": 280,
-      "color": "6"
-    },
-    {
-      "id": "group_c7",
-      "type": "group",
-      "label": "7. Program Cycles & Applications",
-      "x": 0,
-      "y": 2570,
-      "width": 1180,
-      "height": 410,
-      "color": "1"
-    },
-    {
-      "id": "tbl_program_cycles",
-      "type": "text",
-      "text": "### 🗄️ `program_cycles`\n*Entity: `EvaluationCycleEntity`*\n> Đợt tuyển sinh / sàng lọc KSTN, chỉ tiêu, lịch trình\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 programId (FK)\n- 📅 academicYear / roundNumber\n- 🎯 type (ADMISSION | PROMOTION | COMPLETION)\n- 🔗 scoringRuleSetVersionId (FK)\n- 🔒 rosterLockKey (unique lock)\n- 👥 quota / minimumRequiredScore\n- 🚦 status (DRAFT | OPEN | CLOSED | PUBLISHED)",
-      "x": 50,
-      "y": 2640,
-      "width": 340,
-      "height": 280,
-      "color": "1"
-    },
-    {
-      "id": "tbl_applications",
-      "type": "text",
-      "text": "### 🗄️ `applications`\n*Entity: `ApplicationEntity`*\n> Đơn xét tuyển của sinh viên, điểm tổng, xếp hạng rank\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 studentId (FK) + evaluationCycleId (FK) (UK)\n- 🔗 enrollmentId (FK)\n- 📊 totalScore (Decimal128) / rank\n- 🏆 result (ADMITTED | WAITLISTED | PROMOTED...)\n- 📝 submissionMethod (ONLINE | PAPER)\n- 📋 scoreBreakdown (CriterionScoreBreakdownRow array)\n- 🚦 status (SUBMITTED | UNDER_REVIEW | SCORED...)",
-      "x": 420,
-      "y": 2640,
-      "width": 340,
-      "height": 280,
-      "color": "1"
-    },
-    {
-      "id": "tbl_application_achievements",
-      "type": "text",
-      "text": "### 🗄️ `application_achievements`\n*Entity: `ApplicationAchievementEntity`*\n> Gán minh chứng vào tiêu chí xét tuyển kèm snapshot\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 applicationId (FK)\n- 🔗 sourceAchievementId (FK)\n- 🏷️ criterionCode (string)\n- 📸 achievementSnapshot (Immutable JSON)\n- 🔍 reviewStatus (PENDING | APPROVED | REJECTED...)\n- 💬 reviewerComment (string)",
-      "x": 790,
-      "y": 2640,
-      "width": 340,
-      "height": 280,
-      "color": "1"
-    },
-    {
-      "id": "group_c8",
-      "type": "group",
-      "label": "8. Enrollment & Academic Progression",
-      "x": 1260,
-      "y": 2570,
-      "width": 810,
-      "height": 410,
-      "color": "4"
-    },
-    {
-      "id": "tbl_program_enrollments",
-      "type": "text",
-      "text": "### 🗄️ `program_enrollments`\n*Entity: `ProgramEnrollmentEntity`*\n> Bản ghi công nhận sinh viên nhập học KSTN chính thức\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 studentId (FK) + programId (FK) (Partial UK ACTIVE)\n- 🔗 programVersionId (FK) / classId (FK)\n- 🔗 entryCycleId (FK)\n- 🚦 status (ACTIVE | SUSPENDED | REMOVED | COMPLETED)\n- 📅 admittedAt (datetime)",
-      "x": 1310,
-      "y": 2640,
-      "width": 340,
-      "height": 280,
-      "color": "4"
-    },
-    {
-      "id": "tbl_enrollment_progression_history",
-      "type": "text",
-      "text": "### 🗄️ `enrollment_progression_history`\n*Entity: `EnrollmentProgressionHistoryEntity`*\n> Lịch sử sàng lọc, thăng cấp, thôi học KSTN qua các năm\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 enrollmentId (FK) + evaluationCycleId (FK) (UK)\n- 📜 decision (PROMOTED | COMPLETED | REMOVED)\n- 📅 effectiveAt (datetime)\n- 👤 decidedByUserId (FK)",
-      "x": 1680,
-      "y": 2640,
-      "width": 340,
-      "height": 280,
-      "color": "4"
-    },
-    {
-      "id": "group_c9",
-      "type": "group",
-      "label": "9. System Audit Logging",
-      "x": 2150,
-      "y": 2570,
-      "width": 440,
-      "height": 410,
-      "color": "3"
-    },
-    {
-      "id": "tbl_audit_logs",
-      "type": "text",
-      "text": "### 🗄️ `audit_logs`\n*Entity: `AuditLogEntity`*\n> Nhật ký kiểm toán toàn bộ giao dịch nhạy cảm hệ thống\n\n---\n- 🔑 _id (UUIDv7)\n- 👤 actorUserId (FK) / actorRole\n- ⚡ action (string)\n- 🎯 entityType / entityId (Index)\n- 📸 beforeState / afterState (JSON Snapshot)\n- 💬 reason / metadata\n- 🕒 createdAt (datetime)",
-      "x": 2200,
-      "y": 2640,
-      "width": 340,
-      "height": 280,
-      "color": "3"
-    }
-  ],
-  "edges": [
-    {
-      "id": "edge_0_users_auth_sessions",
-      "fromNode": "tbl_users",
-      "fromSide": "right",
-      "toNode": "tbl_auth_sessions",
-      "toSide": "left",
-      "label": "1:N has"
-    },
-    {
-      "id": "edge_1_users_user_role_assignments",
-      "fromNode": "tbl_users",
-      "fromSide": "right",
-      "toNode": "tbl_user_role_assignments",
-      "toSide": "left",
-      "label": "1:N assigns"
-    },
-    {
-      "id": "edge_2_users_delegations",
-      "fromNode": "tbl_users",
-      "fromSide": "right",
-      "toNode": "tbl_delegations",
-      "toSide": "left",
-      "label": "1:N delegates"
-    },
-    {
-      "id": "edge_3_users_student_profiles",
-      "fromNode": "tbl_users",
-      "fromSide": "right",
-      "toNode": "tbl_student_profiles",
-      "toSide": "left",
-      "label": "1:1 profile"
-    },
-    {
-      "id": "edge_4_users_staff_profiles",
-      "fromNode": "tbl_users",
-      "fromSide": "right",
-      "toNode": "tbl_staff_profiles",
-      "toSide": "left",
-      "label": "1:1 profile"
-    },
-    {
-      "id": "edge_5_users_students",
-      "fromNode": "tbl_users",
-      "fromSide": "right",
-      "toNode": "tbl_students",
-      "toSide": "left",
-      "label": "1:1 identity"
-    },
-    {
-      "id": "edge_6_roles_role_permissions",
-      "fromNode": "tbl_roles",
-      "fromSide": "right",
-      "toNode": "tbl_role_permissions",
-      "toSide": "left",
-      "label": "1:N defines"
-    },
-    {
-      "id": "edge_7_permissions_role_permissions",
-      "fromNode": "tbl_permissions",
-      "fromSide": "right",
-      "toNode": "tbl_role_permissions",
-      "toSide": "left",
-      "label": "1:N mapped"
-    },
-    {
-      "id": "edge_8_roles_user_role_assignments",
-      "fromNode": "tbl_roles",
-      "fromSide": "right",
-      "toNode": "tbl_user_role_assignments",
-      "toSide": "left",
-      "label": "1:N assigned"
-    },
-    {
-      "id": "edge_9_user_role_assignments_delegations",
-      "fromNode": "tbl_user_role_assignments",
-      "fromSide": "right",
-      "toNode": "tbl_delegations",
-      "toSide": "left",
-      "label": "1:N scoped"
-    },
-    {
-      "id": "edge_10_organizational_units_majors",
-      "fromNode": "tbl_organizational_units",
-      "fromSide": "right",
-      "toNode": "tbl_majors",
-      "toSide": "left",
-      "label": "1:N manages"
-    },
-    {
-      "id": "edge_11_majors_programs",
-      "fromNode": "tbl_majors",
-      "fromSide": "right",
-      "toNode": "tbl_programs",
-      "toSide": "left",
-      "label": "1:N offers"
-    },
-    {
-      "id": "edge_12_programs_program_versions",
-      "fromNode": "tbl_programs",
-      "fromSide": "right",
-      "toNode": "tbl_program_versions",
-      "toSide": "left",
-      "label": "1:N versions"
-    },
-    {
-      "id": "edge_13_programs_program_classes",
-      "fromNode": "tbl_programs",
-      "fromSide": "right",
-      "toNode": "tbl_program_classes",
-      "toSide": "left",
-      "label": "1:N classes"
-    },
-    {
-      "id": "edge_14_scoring_sets_scoring_set_versions",
-      "fromNode": "tbl_scoring_sets",
-      "fromSide": "right",
-      "toNode": "tbl_scoring_set_versions",
-      "toSide": "left",
-      "label": "1:N versions"
-    },
-    {
-      "id": "edge_15_scoring_set_versions_scoring_criteria",
-      "fromNode": "tbl_scoring_set_versions",
-      "fromSide": "right",
-      "toNode": "tbl_scoring_criteria",
-      "toSide": "left",
-      "label": "1:N criteria"
-    },
-    {
-      "id": "edge_16_scoring_criteria_scoring_rules",
-      "fromNode": "tbl_scoring_criteria",
-      "fromSide": "right",
-      "toNode": "tbl_scoring_rules",
-      "toSide": "left",
-      "label": "1:N rules"
-    },
-    {
-      "id": "edge_17_scoring_criterion_templates_scoring_criteria",
-      "fromNode": "tbl_scoring_criterion_templates",
-      "fromSide": "right",
-      "toNode": "tbl_scoring_criteria",
-      "toSide": "left",
-      "label": "instantiates"
-    },
-    {
-      "id": "edge_18_languages_language_certificates",
-      "fromNode": "tbl_languages",
-      "fromSide": "right",
-      "toNode": "tbl_language_certificates",
-      "toSide": "left",
-      "label": "1:N classifies"
-    },
-    {
-      "id": "edge_19_language_certificates_language_certificate_schemes",
-      "fromNode": "tbl_language_certificates",
-      "fromSide": "right",
-      "toNode": "tbl_language_certificate_schemes",
-      "toSide": "left",
-      "label": "1:N schemes"
-    },
-    {
-      "id": "edge_20_language_certificate_schemes_language_normalization_rules",
-      "fromNode": "tbl_language_certificate_schemes",
-      "fromSide": "right",
-      "toNode": "tbl_language_normalization_rules",
-      "toSide": "left",
-      "label": "1:N maps"
-    },
-    {
-      "id": "edge_21_achievement_types_student_achievements",
-      "fromNode": "tbl_achievement_types",
-      "fromSide": "right",
-      "toNode": "tbl_student_achievements",
-      "toSide": "left",
-      "label": "1:N types"
-    },
-    {
-      "id": "edge_22_student_achievements_achievement_files",
-      "fromNode": "tbl_student_achievements",
-      "fromSide": "right",
-      "toNode": "tbl_achievement_files",
-      "toSide": "left",
-      "label": "1:N files"
-    },
-    {
-      "id": "edge_23_files_achievement_files",
-      "fromNode": "tbl_files",
-      "fromSide": "right",
-      "toNode": "tbl_achievement_files",
-      "toSide": "left",
-      "label": "1:N attaches"
-    },
-    {
-      "id": "edge_24_student_achievements_achievement_histories",
-      "fromNode": "tbl_student_achievements",
-      "fromSide": "right",
-      "toNode": "tbl_achievement_histories",
-      "toSide": "left",
-      "label": "1:N audit"
-    },
-    {
-      "id": "edge_25_achievement_intake_batches_files",
-      "fromNode": "tbl_achievement_intake_batches",
-      "fromSide": "right",
-      "toNode": "tbl_files",
-      "toSide": "left",
-      "label": "batches"
-    },
-    {
-      "id": "edge_26_document_definitions_definition_catalog_snapshots",
-      "fromNode": "tbl_document_definitions",
-      "fromSide": "right",
-      "toNode": "tbl_definition_catalog_snapshots",
-      "toSide": "left",
-      "label": "snapshotted"
-    },
-    {
-      "id": "edge_27_extraction_jobs_extraction_results",
-      "fromNode": "tbl_extraction_jobs",
-      "fromSide": "right",
-      "toNode": "tbl_extraction_results",
-      "toSide": "left",
-      "label": "1:1 results"
-    },
-    {
-      "id": "edge_28_extraction_jobs_execution_manifests",
-      "fromNode": "tbl_extraction_jobs",
-      "fromSide": "right",
-      "toNode": "tbl_execution_manifests",
-      "toSide": "left",
-      "label": "1:1 manifest"
-    },
-    {
-      "id": "edge_29_extraction_jobs_extraction_confirmations",
-      "fromNode": "tbl_extraction_jobs",
-      "fromSide": "right",
-      "toNode": "tbl_extraction_confirmations",
-      "toSide": "left",
-      "label": "1:N confirms"
-    },
-    {
-      "id": "edge_30_extraction_jobs_verification_revisions",
-      "fromNode": "tbl_extraction_jobs",
-      "fromSide": "right",
-      "toNode": "tbl_verification_revisions",
-      "toSide": "left",
-      "label": "1:N revisions"
-    },
-    {
-      "id": "edge_31_extraction_jobs_classification_decisions",
-      "fromNode": "tbl_extraction_jobs",
-      "fromSide": "right",
-      "toNode": "tbl_classification_decisions",
-      "toSide": "left",
-      "label": "1:1 decisions"
-    },
-    {
-      "id": "edge_32_program_cycles_applications",
-      "fromNode": "tbl_program_cycles",
-      "fromSide": "right",
-      "toNode": "tbl_applications",
-      "toSide": "left",
-      "label": "1:N receives"
-    },
-    {
-      "id": "edge_33_applications_application_achievements",
-      "fromNode": "tbl_applications",
-      "fromSide": "right",
-      "toNode": "tbl_application_achievements",
-      "toSide": "left",
-      "label": "1:N achieves"
-    },
-    {
-      "id": "edge_34_program_enrollments_enrollment_progression_history",
-      "fromNode": "tbl_program_enrollments",
-      "fromSide": "right",
-      "toNode": "tbl_enrollment_progression_history",
-      "toSide": "left",
-      "label": "1:N tracks"
-    },
-    {
-      "id": "edge_35_users_programs",
-      "fromNode": "tbl_users",
-      "fromSide": "right",
-      "toNode": "tbl_programs",
-      "toSide": "left",
-      "label": "creates",
-      "color": "2"
-    },
-    {
-      "id": "edge_36_programs_scoring_sets",
-      "fromNode": "tbl_programs",
-      "fromSide": "right",
-      "toNode": "tbl_scoring_sets",
-      "toSide": "left",
-      "label": "configures",
-      "color": "3"
-    },
-    {
-      "id": "edge_37_scoring_set_versions_program_cycles",
-      "fromNode": "tbl_scoring_set_versions",
-      "fromSide": "right",
-      "toNode": "tbl_program_cycles",
-      "toSide": "left",
-      "label": "evaluates_with",
-      "color": "3"
-    },
-    {
-      "id": "edge_38_programs_program_cycles",
-      "fromNode": "tbl_programs",
-      "fromSide": "right",
-      "toNode": "tbl_program_cycles",
-      "toSide": "left",
-      "label": "conducts",
-      "color": "2"
-    },
-    {
-      "id": "edge_39_users_files",
-      "fromNode": "tbl_users",
-      "fromSide": "right",
-      "toNode": "tbl_files",
-      "toSide": "left",
-      "label": "uploads",
-      "color": "5"
-    },
-    {
-      "id": "edge_40_users_student_achievements",
-      "fromNode": "tbl_users",
-      "fromSide": "right",
-      "toNode": "tbl_student_achievements",
-      "toSide": "left",
-      "label": "owns",
-      "color": "5"
-    },
-    {
-      "id": "edge_41_files_extraction_jobs",
-      "fromNode": "tbl_files",
-      "fromSide": "right",
-      "toNode": "tbl_extraction_jobs",
-      "toSide": "left",
-      "label": "scans",
-      "color": "6"
-    },
-    {
-      "id": "edge_42_extraction_jobs_student_achievements",
-      "fromNode": "tbl_extraction_jobs",
-      "fromSide": "right",
-      "toNode": "tbl_student_achievements",
-      "toSide": "left",
-      "label": "creates_upon_confirm",
-      "color": "5"
-    },
-    {
-      "id": "edge_43_student_achievements_application_achievements",
-      "fromNode": "tbl_student_achievements",
-      "fromSide": "right",
-      "toNode": "tbl_application_achievements",
-      "toSide": "left",
-      "label": "proves",
-      "color": "5"
-    },
-    {
-      "id": "edge_44_applications_program_enrollments",
-      "fromNode": "tbl_applications",
-      "fromSide": "right",
-      "toNode": "tbl_program_enrollments",
-      "toSide": "left",
-      "label": "admits",
-      "color": "4"
-    },
-    {
-      "id": "edge_45_program_classes_program_enrollments",
-      "fromNode": "tbl_program_classes",
-      "fromSide": "right",
-      "toNode": "tbl_program_enrollments",
-      "toSide": "left",
-      "label": "assigns_class",
-      "color": "2"
-    },
-    {
-      "id": "edge_46_program_cycles_enrollment_progression_history",
-      "fromNode": "tbl_program_cycles",
-      "fromSide": "right",
-      "toNode": "tbl_enrollment_progression_history",
-      "toSide": "left",
-      "label": "progresses_in",
-      "color": "1"
-    }
-  ]
+	"nodes":[
+		{"id":"group_c1","type":"group","x":-440,"y":0,"width":1180,"height":1340,"color":"1","label":"1. Identity & 3-Layer Access Control (RBAC/ABAC)"},
+		{"id":"group_c6","type":"group","x":2150,"y":1440,"width":1180,"height":1030,"color":"6","label":"6. AI Intake & Extraction Pipeline"},
+		{"id":"group_c2","type":"group","x":1260,"y":0,"width":1180,"height":720,"color":"2","label":"2. Academic Organization & Programs"},
+		{"id":"group_c3","type":"group","x":2520,"y":0,"width":1180,"height":720,"color":"3","label":"3. Scoring Sets, Criteria & Rules Engine"},
+		{"id":"group_c5","type":"group","x":890,"y":1440,"width":1180,"height":720,"color":"5","label":"5. Student Achievements & Evidence Files"},
+		{"id":"group_c4","type":"group","x":-360,"y":1440,"width":810,"height":720,"color":"4","label":"4. Language Standards & Normalization"},
+		{"id":"group_c7","type":"group","x":-240,"y":2640,"width":1180,"height":410,"color":"1","label":"7. Program Cycles & Applications"},
+		{"id":"group_c8","type":"group","x":1260,"y":2570,"width":810,"height":410,"color":"4","label":"8. Enrollment & Academic Progression"},
+		{"id":"group_c9","type":"group","x":2150,"y":2570,"width":440,"height":410,"color":"3","label":"9. System Audit Logging"},
+		{"id":"tbl_organizational_units","type":"text","text":"### 🗄️ `organizational_units`\n*Entity: `FacultyEntity`*\n> Khoa / Đơn vị tổ chức học thuật cấp trường\n\n---\n- 🔑 code (PK, e.g. FIT, SEEE)\n- 📝 name (string)\n- 🟢 isActive (boolean)","x":1310,"y":70,"width":340,"height":280,"color":"2"},
+		{"id":"tbl_majors","type":"text","text":"### 🗄️ `majors`\n*Entity: `MajorEntity`*\n> Ngành đào tạo chuyên môn trực thuộc Khoa\n\n---\n- 🔑 code (PK, e.g. SE, CS, IT)\n- 🔗 facultyCode (FK)\n- 📝 name (string)\n- 🟢 isActive (boolean)","x":1680,"y":70,"width":340,"height":280,"color":"2"},
+		{"id":"tbl_programs","type":"text","text":"### 🗄️ `programs`\n*Entity: `ProgramEntity`*\n> Chương trình KSTN cụ thể (MajorCode + EntryCohortCode)\n\n---\n- 🔑 _id (UUIDv7)\n- 🏷️ code (unique, e.g. FIT_SE_K18)\n- 🔗 majorCode (FK) + facultyCode (FK)\n- 🎓 entryCohortCode (K18) + entryYear\n- 👥 studentsPerClass / talentedEngineerYear\n- 🚦 status (DRAFT | ACTIVE | INACTIVE)","x":2050,"y":70,"width":340,"height":280,"color":"2"},
+		{"id":"tbl_program_versions","type":"text","text":"### 🗄️ `program_versions`\n*Entity: `ProgramVersionEntity`*\n> Phiên bản lộ trình cấu hình của chương trình KSTN\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 programId (FK)\n- 🔢 versionCode (string)\n- 🚦 status (DRAFT | PUBLISHED)\n- 👤 createdByUserId (FK)","x":1310,"y":380,"width":340,"height":280,"color":"2"},
+		{"id":"tbl_program_classes","type":"text","text":"### 🗄️ `program_classes`\n*Entity: `ProgramClassEntity`*\n> Danh sách lớp KSTN chính thức biên chế sinh viên\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 programId (FK)\n- 🏷️ code (unique per program, e.g. 01)\n- 📝 name (string)","x":1680,"y":380,"width":340,"height":280,"color":"2"},
+		{"id":"tbl_scoring_sets","type":"text","text":"### 🗄️ `scoring_sets`\n*Entity: `ScoringRuleSetEntity`*\n> Bộ tiêu chí đánh giá KSTN theo chương trình / ngành\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 programId (FK) / majorCode (FK)\n- 📝 name / description\n- 🌐 publicationScope (SECTOR | DEPARTMENT | SCHOOL_WIDE)\n- 👤 ownerMajorHeadId (FK)\n- 🗑️ deletedAt (Soft delete index)","x":2570,"y":70,"width":340,"height":280,"color":"3"},
+		{"id":"tbl_scoring_set_versions","type":"text","text":"### 🗄️ `scoring_set_versions`\n*Entity: `ScoringRuleSetVersionEntity`*\n> Phiên bản bất biến của bộ tiêu chí (DRAFT, PUBLISHED)\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 scoringRuleSetId (FK)\n- 🔢 versionNumber (min 1, compound UK)\n- 🚦 status (DRAFT | PUBLISHED | ARCHIVED)\n- 📅 publishedAt / archivedAt","x":2940,"y":70,"width":340,"height":280,"color":"3"},
+		{"id":"tbl_scoring_criteria","type":"text","text":"### 🗄️ `scoring_criteria`\n*Entity: `EvaluationCriterionEntity`*\n> Tiêu chí đánh giá thành phần (GPA, NCKH, Chứng chỉ)\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 scoringRuleSetVersionId (FK)\n- 🏷️ code / criterionTypeCode\n- 🔗 achievementTypeId (FK)\n- ⚖️ maxScore / weight / fallbackScore (Decimal128)\n- 🚩 isMandatory (boolean)\n- ⚙️ gpaConfig / creditConfig (Mixed)","x":3310,"y":70,"width":340,"height":280,"color":"3"},
+		{"id":"tbl_scoring_rules","type":"text","text":"### 🗄️ `scoring_rules`\n*Entity: `ScoringRuleEntity`*\n> Barem quy đổi chi tiết dải điểm hoặc category ra điểm\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 evaluationCriterionId (FK)\n- 📐 ruleType / metricCode\n- 📊 minValue -> maxValue (Decimal128)\n- 🏷️ categoryValue (string)\n- 🎯 convertedScore (Decimal128)","x":2570,"y":380,"width":340,"height":280,"color":"3"},
+		{"id":"tbl_scoring_criterion_templates","type":"text","text":"### 🗄️ `scoring_criterion_templates`\n*Entity: `CriterionTemplateEntity`*\n> Ngân hàng tiêu chí mẫu dùng chung cấp Khoa/Trường\n\n---\n- 🔑 _id (UUIDv7)\n- 🏷️ code (unique)\n- 📝 name / category (ACADEMIC | PERSONAL | OTHER)\n- 🌐 publicationScope\n- ⚖️ maxScore / weight\n- 📋 inputSchema / scoring (Config)","x":2940,"y":380,"width":340,"height":280,"color":"3"},
+		{"id":"tbl_files","type":"text","text":"### 🗄️ `files`\n*Entity: `FileEntity`*\n> Tệp tải lên, storageKey, băm SHA256 chống trùng\n\n---\n- 🔑 _id (UUIDv7)\n- 📁 originalName / mimeType / sizeBytes\n- ☁️ storageProvider (local | minio)\n- 🔒 storageKey (unique, private)\n- 🔍 checksum (SHA256, unique per user)\n- 👤 uploadedByUserId (FK)","x":940,"y":1510,"width":340,"height":280,"color":"5"},
+		{"id":"tbl_achievement_types","type":"text","text":"### 🗄️ `achievement_types`\n*Entity: `AchievementTypeEntity`*\n> Cấu hình loại thành tích & schema thuộc tính động\n\n---\n- 🔑 _id (UUIDv7)\n- 🏷️ code (unique: e.g. IELTS_CERTIFICATE)\n- 📝 name / configurationType\n- 📋 attributesSchema (dynamic fields)\n- 🌐 publicationScope (SECTOR | DEPARTMENT | ...)","x":1310,"y":1510,"width":340,"height":280,"color":"5"},
+		{"id":"tbl_student_achievements","type":"text","text":"### 🗄️ `student_achievements`\n*Entity: `StudentAchievementEntity`*\n> Bản ghi thành tích, chứng chỉ sở hữu bởi sinh viên\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 studentId (FK)\n- 🔗 achievementTypeId (FK)\n- 🏆 title / issuer / issuedDate\n- 📊 numericValue / textValue / attributes\n- 🚦 status (DRAFT | SUBMITTED | VERIFIED...)\n- 🤖 sourceFlow (MANUAL | AI_ASSISTED)\n- 🔗 aiJobId (FK, unique)","x":1680,"y":1510,"width":340,"height":280,"color":"5"},
+		{"id":"tbl_achievement_files","type":"text","text":"### 🗄️ `achievement_files`\n*Entity: `AchievementFileEntity`*\n> Liên kết N-N giữa Thành tích và Tệp (tối đa 5 slots)\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 achievementId (FK)\n- 🔗 fileId (FK)\n- 📑 documentType (string)\n- 🔢 slot (0..4, unique per achievement)\n- 🔍 verificationStatus (PENDING | VERIFIED | REJECTED)","x":940,"y":1820,"width":340,"height":280,"color":"5"},
+		{"id":"tbl_achievement_histories","type":"text","text":"### 🗄️ `achievement_histories`\n*Entity: `AchievementHistoryEntity`*\n> Audit trail lịch sử thay đổi trạng thái của thành tích\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 achievementId (FK)\n- 👤 actorId (FK)\n- ⚡ action (CREATE | UPDATE | SUBMIT | REVIEW)\n- 🔄 previousStatus -> newStatus\n- 🕒 timestamp (Date.now)","x":1310,"y":1820,"width":340,"height":280,"color":"5"},
+		{"id":"tbl_achievement_intake_batches","type":"text","text":"### 🗄️ `achievement_intake_batches`\n*Entity: `AchievementIntakeBatchEntity`*\n> Đợt tải lên hàng loạt tệp để đưa vào AI Intake\n\n---\n- 🔑 _id (UUIDv7)\n- 👤 ownerId (FK users)\n- 📦 totalItems (1..10)\n- 🕒 createdAt / updatedAt","x":1680,"y":1820,"width":340,"height":280,"color":"5"},
+		{"id":"tbl_document_definitions","type":"text","text":"### 🗄️ `document_definitions`\n*Entity: `DocumentDefinitionEntity`*\n> Khuôn mẫu nhận dạng văn bản, regex, tọa độ cho AI\n\n---\n- 🔑 _id (UUIDv7)\n- 🆔 definitionId + version (compound UK)\n- 📑 category / achievementTypeCode (FK)\n- 🎯 classificationProfile (indicatorPatterns)\n- 🔍 fields (FieldPrimitiveConfig array)\n- 🛡️ verificationPolicy / identityPolicy","x":2200,"y":1510,"width":340,"height":280,"color":"6"},
+		{"id":"tbl_definition_catalog_snapshots","type":"text","text":"### 🗄️ `definition_catalog_snapshots`\n*Entity: `DefinitionCatalogSnapshotEntity`*\n> Snapshot danh mục định nghĩa đóng băng cho Worker AI\n\n---\n- 🔑 _id (UUIDv7)\n- 🏷️ snapshotId (unique)\n- 🔐 catalogHash (string)\n- 📚 definitions (CatalogDefinitionPointer array)\n- 🟢 isCurrentActive (boolean)","x":2570,"y":1510,"width":340,"height":280,"color":"6"},
+		{"id":"tbl_extraction_jobs","type":"text","text":"### 🗄️ `extraction_jobs`\n*Entity: `ExtractionJobEntity`*\n> Hàng đợi tác vụ trích xuất OCR/AI, lease token worker\n\n---\n- 🔑 _id (UUIDv7)\n- 👤 ownerId (FK) / fileId (FK) / batchId (FK)\n- 🚦 status (QUEUED | PROCESSING | COMPLETED...)\n- 🤖 workerId / leaseToken / leasedUntil\n- 🔄 attemptCount / nextAttemptAt\n- 🔗 confirmedAchievementId (FK)","x":2940,"y":1510,"width":340,"height":280,"color":"6"},
+		{"id":"tbl_extraction_results","type":"text","text":"### 🗄️ `extraction_results`\n*Entity: `ExtractionResultEntity`*\n> Kết quả bóc tách dữ liệu và cấu trúc OCR thô\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 jobId (FK, unique)\n- 🔗 fileId (FK)\n- 📋 fields (ExtractedField array)\n- ⭐ overallConfidence (0..1)\n- 📄 ocrOutput (pages, text)","x":2200,"y":1820,"width":340,"height":280,"color":"6"},
+		{"id":"tbl_extraction_confirmations","type":"text","text":"### 🗄️ `extraction_confirmations`\n*Entity: `ExtractionConfirmationEntity`*\n> Xác nhận của sinh viên đối với từng trường AI bóc tách\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 jobId (FK) + fieldKey (compound UK)\n- ✏️ confirmedValue (Mixed)\n- 🚦 status (ACCEPTED | EDITED | REJECTED)\n- 👤 confirmedByUserId (FK)","x":2570,"y":1820,"width":340,"height":280,"color":"6"},
+		{"id":"tbl_execution_manifests","type":"text","text":"### 🗄️ `execution_manifests`\n*Entity: `ExecutionManifestEntity`*\n> Hồ sơ kiểm toán runtime (Docker digest, OCR engine, models)\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 jobId (FK, unique)\n- 🔍 input (sha256, mime, size)\n- 🐳 runtime (imageDigest, pythonVersion)\n- 🧠 ocr (engine, version, modelHash)","x":2940,"y":1820,"width":340,"height":280,"color":"6"},
+		{"id":"tbl_verification_revisions","type":"text","text":"### 🗄️ `verification_revisions`\n*Entity: `VerificationRevisionEntity`*\n> Lịch sử đính chính dữ liệu trích xuất qua các lượt duyệt\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 jobId (FK) + revisionNumber (compound UK)\n- 📝 corrections (FieldCorrection array)\n- 👤 revisedBy (FK) / notes","x":2200,"y":2130,"width":340,"height":280,"color":"6"},
+		{"id":"tbl_classification_decisions","type":"text","text":"### 🗄️ `classification_decisions`\n*Entity: `ClassificationDecisionEntity`*\n> Nhật ký quyết định loại tài liệu (Machine vs Human)\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 jobId (FK)\n- 🤖 decisionSource (MACHINE | HUMAN)\n- 🏷️ selectedDefinitionId / selectedAchievementTypeId","x":2570,"y":2130,"width":340,"height":280,"color":"6"},
+		{"id":"tbl_program_enrollments","type":"text","text":"### 🗄️ `program_enrollments`\n*Entity: `ProgramEnrollmentEntity`*\n> Bản ghi công nhận sinh viên nhập học KSTN chính thức\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 studentId (FK) + programId (FK) (Partial UK ACTIVE)\n- 🔗 programVersionId (FK) / classId (FK)\n- 🔗 entryCycleId (FK)\n- 🚦 status (ACTIVE | SUSPENDED | REMOVED | COMPLETED)\n- 📅 admittedAt (datetime)","x":1310,"y":2640,"width":340,"height":280,"color":"4"},
+		{"id":"tbl_enrollment_progression_history","type":"text","text":"### 🗄️ `enrollment_progression_history`\n*Entity: `EnrollmentProgressionHistoryEntity`*\n> Lịch sử sàng lọc, thăng cấp, thôi học KSTN qua các năm\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 enrollmentId (FK) + evaluationCycleId (FK) (UK)\n- 📜 decision (PROMOTED | COMPLETED | REMOVED)\n- 📅 effectiveAt (datetime)\n- 👤 decidedByUserId (FK)","x":1680,"y":2640,"width":340,"height":280,"color":"4"},
+		{"id":"tbl_audit_logs","type":"text","text":"### 🗄️ `audit_logs`\n*Entity: `AuditLogEntity`*\n> Nhật ký kiểm toán toàn bộ giao dịch nhạy cảm hệ thống\n\n---\n- 🔑 _id (UUIDv7)\n- 👤 actorUserId (FK) / actorRole\n- ⚡ action (string)\n- 🎯 entityType / entityId (Index)\n- 📸 beforeState / afterState (JSON Snapshot)\n- 💬 reason / metadata\n- 🕒 createdAt (datetime)","x":2200,"y":2640,"width":340,"height":280,"color":"3"},
+		{"id":"tbl_users","type":"text","text":"### 🗄️ `users`\n*Entity: `AuthUserEntity`*\n> Tài khoản người dùng, email trường, gán mã khoa/ngành\n\n---\n- 🔑 institutionalCode (PK, unique)\n- 🔒 institutionalEmail (unique)\n- 👤 name (string)\n- 🛡️ role (RoleCode)\n- 🏢 facultyCodes / majorCodes (array)\n- 📦 programIds (array)\n- 🟢 status (ACTIVE | DISABLED)","x":-390,"y":70,"width":340,"height":280,"color":"1"},
+		{"id":"tbl_permissions","type":"text","text":"### 🗄️ `permissions`\n*Entity: `PermissionEntity`*\n> Danh mục quyền nguyên tử ({RESOURCE}_{ACTION})\n\n---\n- 🔑 code (PK, unique)\n- 🏷️ resource (RbacResource)\n- ⚡ action (RbacAction)\n- 📝 name (string)","x":-390,"y":380,"width":340,"height":280,"color":"1"},
+		{"id":"tbl_delegations","type":"text","text":"### 🗄️ `delegations`\n*Entity: `DelegationEntity`*\n> Ủy quyền quản lý chương trình cho Coordinator\n\n---\n- 🔗 roleAssignmentId (FK)\n- 🔗 userId (FK)\n- 🎯 resourceType (PROGRAM | MAJOR)\n- 🎯 resourceId (string)\n- 🛡️ permissions (array)\n- 🟢 status (ACTIVE | REVOKED | EXPIRED)","x":-390,"y":690,"width":340,"height":280,"color":"1"},
+		{"id":"tbl_staff_profiles","type":"text","text":"### 🗄️ `staff_profiles`\n*Entity: `StaffProfileEntity`*\n> Hồ sơ cá nhân cán bộ, giảng viên, quản trị viên\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 userId (FK users, unique)\n- 📞 phone (string)\n- 🎂 dateOfBirth (datetime)\n- 🖼️ avatarStorageKey (string)","x":-390,"y":1000,"width":340,"height":280,"color":"1"},
+		{"id":"tbl_auth_sessions","type":"text","text":"### 🗄️ `auth_sessions`\n*Entity: `AuthSessionEntity`*\n> Phiên đăng nhập, Refresh Token Rotation\n\n---\n- 🔑 sessionId (PK, unique)\n- 🔗 userId (FK)\n- 🔐 refreshTokenHash (string)\n- ⏳ expiresAt (TTL Index)","x":-20,"y":70,"width":340,"height":280,"color":"1"},
+		{"id":"tbl_role_permissions","type":"text","text":"### 🗄️ `role_permissions`\n*Entity: `RolePermissionEntity`*\n> Ma trận gán quyền cho vai trò kèm phạm vi (Scopes)\n\n---\n- 🔑 roleCode (PK, FK)\n- 🔑 permissionCode (PK, FK)\n- 🌐 scope (ALL | FACULTY | MAJOR | ...)\n- 🌐 scopes (array of scopes)","x":-20,"y":380,"width":340,"height":280,"color":"1"},
+		{"id":"tbl_students","type":"text","text":"### 🗄️ `students`\n*Entity: `StudentEntity`*\n> Định danh học vụ sinh viên (MSSV, khóa, ngành)\n\n---\n- 🔑 accountId (PK, FK users)\n- 🎓 studentCode (MSSV, unique)\n- 👤 fullName (string)\n- 🏢 majorId (string)\n- 📅 cohort (e.g. K18)","x":-20,"y":690,"width":340,"height":280,"color":"1"},
+		{"id":"tbl_roles","type":"text","text":"### 🗄️ `roles`\n*Entity: `RoleEntity`*\n> Danh mục vai trò (SYSTEM_ADMIN, FACULTY_ADMIN...)\n\n---\n- 🔑 code (PK, unique)\n- 📝 name (string)\n- 🌐 scopeType (ScopeType)\n- ⚙️ isSystem (boolean)\n- 🟢 status (ACTIVE | INACTIVE)","x":350,"y":70,"width":340,"height":280,"color":"1"},
+		{"id":"tbl_user_role_assignments","type":"text","text":"### 🗄️ `user_role_assignments`\n*Entity: `UserRoleAssignmentEntity`*\n> Gán vai trò cho người dùng kèm phạm vi tổ chức\n\n---\n- 🔗 userId (FK)\n- 🔗 roleCode (FK)\n- 🌐 scopeType (ScopeType)\n- 🎯 scopeId (*, FIT, SE, FIT_SE_K18)\n- 📅 validFrom -> validTo\n- 🟢 status (ACTIVE | DISABLED)","x":350,"y":380,"width":340,"height":280,"color":"1"},
+		{"id":"tbl_student_profiles","type":"text","text":"### 🗄️ `student_profiles`\n*Entity: `StudentProfileEntity`*\n> Hồ sơ mở rộng sinh viên, ngày sinh, avatar, publishedFields\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 userId (FK users, unique)\n- 🎂 dateOfBirth / placeOfBirth\n- 📞 phone / className\n- 🖼️ avatarStorageKey (string)\n- 👁️ publishedFields (array)","x":350,"y":690,"width":340,"height":280,"color":"1"},
+		{"id":"tbl_languages","type":"text","text":"### 🗄️ `languages`\n*Entity: `LanguageEntity`*\n> Danh mục ngôn ngữ (Tiếng Anh, Nhật, Trung, Hàn...)\n\n---\n- 🔑 _id (String)\n- 🏷️ code (unique: EN, ZH, JA, KO, RU...)\n- 📝 name (string)\n- 🟢 isActive (boolean)","x":-310,"y":1510,"width":340,"height":280,"color":"4"},
+		{"id":"tbl_language_certificates","type":"text","text":"### 🗄️ `language_certificates`\n*Entity: `LanguageCertificateEntity`*\n> Danh mục chứng chỉ (IELTS, TOEIC, HSK, JLPT...)\n\n---\n- 🔑 _id (String)\n- 🔗 languageCode (FK)\n- 🏷️ code (unique: IELTS, TOEIC_LR...)\n- 📝 name / issuer (IDP, ETS, Hanban...)","x":60,"y":1510,"width":340,"height":280,"color":"4"},
+		{"id":"tbl_language_certificate_schemes","type":"text","text":"### 🗄️ `language_certificate_schemes`\n*Entity: `LanguageCertificateSchemeEntity`*\n> Cấu trúc thang điểm từng chứng chỉ (Overall, Bậc)\n\n---\n- 🔑 _id (String)\n- 🔗 certificateCode (FK)\n- 🏷️ code (unique: IELTS_OVERALL...)\n- 📊 valueType (NUMBER | BAND | LEVEL | BOOLEAN)\n- 📏 minScore / maxScore / step / allowedLevels","x":-310,"y":1820,"width":340,"height":280,"color":"4"},
+		{"id":"tbl_language_normalization_rules","type":"text","text":"### 🗄️ `language_normalization_rules`\n*Entity: `LanguageNormalizationRuleEntity`*\n> Bảng quy tắc quy đổi điểm chứng chỉ về chuẩn CEFR/VN6\n\n---\n- 🔑 _id (String)\n- 🔗 schemeCode (FK)\n- 🌐 targetFramework (CEFR, VN6, KSTN_LEVEL)\n- 📜 rules (MappingRuleItem array)\n- 📅 effectiveFrom -> effectiveTo\n- 🚦 status (DRAFT | ACTIVE | ARCHIVED)","x":60,"y":1820,"width":340,"height":280,"color":"4"},
+		{"id":"tbl_program_cycles","type":"text","text":"### 🗄️ `program_cycles`\n*Entity: `EvaluationCycleEntity`*\n> Đợt tuyển sinh / sàng lọc KSTN, chỉ tiêu, lịch trình\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 programId (FK)\n- 📅 academicYear / roundNumber\n- 🎯 type (ADMISSION | PROMOTION | COMPLETION)\n- 🔗 scoringRuleSetVersionId (FK)\n- 🔒 rosterLockKey (unique lock)\n- 👥 quota / minimumRequiredScore\n- 🚦 status (DRAFT | OPEN | CLOSED | PUBLISHED)","x":-190,"y":2710,"width":340,"height":280,"color":"1"},
+		{"id":"tbl_application_achievements","type":"text","text":"### 🗄️ `application_achievements`\n*Entity: `ApplicationAchievementEntity`*\n> Gán minh chứng vào tiêu chí xét tuyển kèm snapshot\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 applicationId (FK)\n- 🔗 sourceAchievementId (FK)\n- 🏷️ criterionCode (string)\n- 📸 achievementSnapshot (Immutable JSON)\n- 🔍 reviewStatus (PENDING | APPROVED | REJECTED...)\n- 💬 reviewerComment (string)","x":550,"y":2710,"width":340,"height":280,"color":"1"},
+		{"id":"tbl_applications","type":"text","text":"### 🗄️ `applications`\n*Entity: `ApplicationEntity`*\n> Đơn xét tuyển của sinh viên, điểm tổng, xếp hạng rank\n\n---\n- 🔑 _id (UUIDv7)\n- 🔗 studentId (FK) + evaluationCycleId (FK) (UK)\n- 🔗 enrollmentId (FK)\n- 📊 totalScore (Decimal128) / rank\n- 🏆 result (ADMITTED | WAITLISTED | PROMOTED...)\n- 📝 submissionMethod (ONLINE | PAPER)\n- 📋 scoreBreakdown (CriterionScoreBreakdownRow array)\n- 🚦 status (SUBMITTED | UNDER_REVIEW | SCORED...)","x":210,"y":2710,"width":340,"height":280,"color":"1"}
+	],
+	"edges":[
+		{"id":"edge_0_users_auth_sessions","fromNode":"tbl_users","fromSide":"right","toNode":"tbl_auth_sessions","toSide":"left","label":"1:N has"},
+		{"id":"edge_1_users_user_role_assignments","fromNode":"tbl_users","fromSide":"right","toNode":"tbl_user_role_assignments","toSide":"left","label":"1:N assigns"},
+		{"id":"edge_2_users_delegations","fromNode":"tbl_users","fromSide":"right","toNode":"tbl_delegations","toSide":"left","label":"1:N delegates"},
+		{"id":"edge_3_users_student_profiles","fromNode":"tbl_users","fromSide":"right","toNode":"tbl_student_profiles","toSide":"left","label":"1:1 profile"},
+		{"id":"edge_4_users_staff_profiles","fromNode":"tbl_users","fromSide":"right","toNode":"tbl_staff_profiles","toSide":"left","label":"1:1 profile"},
+		{"id":"edge_5_users_students","fromNode":"tbl_users","fromSide":"right","toNode":"tbl_students","toSide":"left","label":"1:1 identity"},
+		{"id":"edge_6_roles_role_permissions","fromNode":"tbl_roles","fromSide":"right","toNode":"tbl_role_permissions","toSide":"left","label":"1:N defines"},
+		{"id":"edge_7_permissions_role_permissions","fromNode":"tbl_permissions","fromSide":"right","toNode":"tbl_role_permissions","toSide":"left","label":"1:N mapped"},
+		{"id":"edge_8_roles_user_role_assignments","fromNode":"tbl_roles","fromSide":"right","toNode":"tbl_user_role_assignments","toSide":"left","label":"1:N assigned"},
+		{"id":"edge_9_user_role_assignments_delegations","fromNode":"tbl_user_role_assignments","fromSide":"right","toNode":"tbl_delegations","toSide":"left","label":"1:N scoped"},
+		{"id":"edge_10_organizational_units_majors","fromNode":"tbl_organizational_units","fromSide":"right","toNode":"tbl_majors","toSide":"left","label":"1:N manages"},
+		{"id":"edge_11_majors_programs","fromNode":"tbl_majors","fromSide":"right","toNode":"tbl_programs","toSide":"left","label":"1:N offers"},
+		{"id":"edge_12_programs_program_versions","fromNode":"tbl_programs","fromSide":"right","toNode":"tbl_program_versions","toSide":"left","label":"1:N versions"},
+		{"id":"edge_13_programs_program_classes","fromNode":"tbl_programs","fromSide":"right","toNode":"tbl_program_classes","toSide":"left","label":"1:N classes"},
+		{"id":"edge_14_scoring_sets_scoring_set_versions","fromNode":"tbl_scoring_sets","fromSide":"right","toNode":"tbl_scoring_set_versions","toSide":"left","label":"1:N versions"},
+		{"id":"edge_15_scoring_set_versions_scoring_criteria","fromNode":"tbl_scoring_set_versions","fromSide":"right","toNode":"tbl_scoring_criteria","toSide":"left","label":"1:N criteria"},
+		{"id":"edge_16_scoring_criteria_scoring_rules","fromNode":"tbl_scoring_criteria","fromSide":"right","toNode":"tbl_scoring_rules","toSide":"left","label":"1:N rules"},
+		{"id":"edge_17_scoring_criterion_templates_scoring_criteria","fromNode":"tbl_scoring_criterion_templates","fromSide":"right","toNode":"tbl_scoring_criteria","toSide":"left","label":"instantiates"},
+		{"id":"edge_18_languages_language_certificates","fromNode":"tbl_languages","fromSide":"right","toNode":"tbl_language_certificates","toSide":"left","label":"1:N classifies"},
+		{"id":"edge_19_language_certificates_language_certificate_schemes","fromNode":"tbl_language_certificates","fromSide":"right","toNode":"tbl_language_certificate_schemes","toSide":"left","label":"1:N schemes"},
+		{"id":"edge_20_language_certificate_schemes_language_normalization_rules","fromNode":"tbl_language_certificate_schemes","fromSide":"right","toNode":"tbl_language_normalization_rules","toSide":"left","label":"1:N maps"},
+		{"id":"edge_21_achievement_types_student_achievements","fromNode":"tbl_achievement_types","fromSide":"right","toNode":"tbl_student_achievements","toSide":"left","label":"1:N types"},
+		{"id":"edge_22_student_achievements_achievement_files","fromNode":"tbl_student_achievements","fromSide":"right","toNode":"tbl_achievement_files","toSide":"left","label":"1:N files"},
+		{"id":"edge_23_files_achievement_files","fromNode":"tbl_files","fromSide":"right","toNode":"tbl_achievement_files","toSide":"left","label":"1:N attaches"},
+		{"id":"edge_24_student_achievements_achievement_histories","fromNode":"tbl_student_achievements","fromSide":"right","toNode":"tbl_achievement_histories","toSide":"left","label":"1:N audit"},
+		{"id":"edge_25_achievement_intake_batches_files","fromNode":"tbl_achievement_intake_batches","fromSide":"right","toNode":"tbl_files","toSide":"left","label":"batches"},
+		{"id":"edge_26_document_definitions_definition_catalog_snapshots","fromNode":"tbl_document_definitions","fromSide":"right","toNode":"tbl_definition_catalog_snapshots","toSide":"left","label":"snapshotted"},
+		{"id":"edge_27_extraction_jobs_extraction_results","fromNode":"tbl_extraction_jobs","fromSide":"right","toNode":"tbl_extraction_results","toSide":"left","label":"1:1 results"},
+		{"id":"edge_28_extraction_jobs_execution_manifests","fromNode":"tbl_extraction_jobs","fromSide":"right","toNode":"tbl_execution_manifests","toSide":"left","label":"1:1 manifest"},
+		{"id":"edge_29_extraction_jobs_extraction_confirmations","fromNode":"tbl_extraction_jobs","fromSide":"right","toNode":"tbl_extraction_confirmations","toSide":"left","label":"1:N confirms"},
+		{"id":"edge_30_extraction_jobs_verification_revisions","fromNode":"tbl_extraction_jobs","fromSide":"right","toNode":"tbl_verification_revisions","toSide":"left","label":"1:N revisions"},
+		{"id":"edge_31_extraction_jobs_classification_decisions","fromNode":"tbl_extraction_jobs","fromSide":"right","toNode":"tbl_classification_decisions","toSide":"left","label":"1:1 decisions"},
+		{"id":"edge_32_program_cycles_applications","fromNode":"tbl_program_cycles","fromSide":"right","toNode":"tbl_applications","toSide":"left","label":"1:N receives"},
+		{"id":"edge_33_applications_application_achievements","fromNode":"tbl_applications","fromSide":"right","toNode":"tbl_application_achievements","toSide":"left","label":"1:N achieves"},
+		{"id":"edge_34_program_enrollments_enrollment_progression_history","fromNode":"tbl_program_enrollments","fromSide":"right","toNode":"tbl_enrollment_progression_history","toSide":"left","label":"1:N tracks"},
+		{"id":"edge_35_users_programs","fromNode":"tbl_users","fromSide":"right","toNode":"tbl_programs","toSide":"left","color":"2","label":"creates"},
+		{"id":"edge_36_programs_scoring_sets","fromNode":"tbl_programs","fromSide":"right","toNode":"tbl_scoring_sets","toSide":"left","color":"3","label":"configures"},
+		{"id":"edge_37_scoring_set_versions_program_cycles","fromNode":"tbl_scoring_set_versions","fromSide":"right","toNode":"tbl_program_cycles","toSide":"top","color":"3","label":"evaluates_with"},
+		{"id":"edge_38_programs_program_cycles","fromNode":"tbl_programs","fromSide":"right","toNode":"tbl_program_cycles","toSide":"top","color":"2","label":"conducts"},
+		{"id":"edge_39_users_files","fromNode":"tbl_users","fromSide":"right","toNode":"tbl_files","toSide":"left","color":"5","label":"uploads"},
+		{"id":"edge_40_users_student_achievements","fromNode":"tbl_users","fromSide":"right","toNode":"tbl_student_achievements","toSide":"left","color":"5","label":"owns"},
+		{"id":"edge_41_files_extraction_jobs","fromNode":"tbl_files","fromSide":"right","toNode":"tbl_extraction_jobs","toSide":"left","color":"6","label":"scans"},
+		{"id":"edge_42_extraction_jobs_student_achievements","fromNode":"tbl_extraction_jobs","fromSide":"right","toNode":"tbl_student_achievements","toSide":"left","color":"5","label":"creates_upon_confirm"},
+		{"id":"edge_43_student_achievements_application_achievements","fromNode":"tbl_student_achievements","fromSide":"right","toNode":"tbl_application_achievements","toSide":"left","color":"5","label":"proves"},
+		{"id":"edge_44_applications_program_enrollments","fromNode":"tbl_applications","fromSide":"right","toNode":"tbl_program_enrollments","toSide":"left","color":"4","label":"admits"},
+		{"id":"edge_45_program_classes_program_enrollments","fromNode":"tbl_program_classes","fromSide":"right","toNode":"tbl_program_enrollments","toSide":"left","color":"2","label":"assigns_class"},
+		{"id":"edge_46_program_cycles_enrollment_progression_history","fromNode":"tbl_program_cycles","fromSide":"right","toNode":"tbl_enrollment_progression_history","toSide":"left","color":"1","label":"progresses_in"}
+	]
 }

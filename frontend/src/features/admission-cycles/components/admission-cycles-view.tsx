@@ -105,9 +105,6 @@ export function AdmissionCyclesView() {
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-semibold tracking-wider text-[#395ca5] uppercase">
-              Chương trình & Đào tạo
-            </p>
             <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900 sm:text-3xl">
               Xét duyệt hồ sơ sinh viên
             </h1>

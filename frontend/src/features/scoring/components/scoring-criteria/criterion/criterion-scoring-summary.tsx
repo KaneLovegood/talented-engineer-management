@@ -269,40 +269,73 @@ export function CriterionScoringSummary({
               )}
 
               {/* MATRIX METHOD */}
-              {group.method === 'MATRIX' && (
-                <div className="space-y-2 text-xs">
-                  <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] text-[#434651]">
-                    Giao giữa <strong>{getFieldLabel(group.fieldKey)}</strong> &times;{' '}
-                    <strong>{getFieldLabel(group.secondaryFieldKey ?? '')}</strong>
-                  </div>
+              {group.method === 'MATRIX' &&
+                (() => {
+                  const matrixCells = group.matrix ?? [];
+                  // Group cells by row value (e.g. certificate type)
+                  const rowGroups = matrixCells.reduce<Record<string, typeof matrixCells>>(
+                    (acc, cell) => {
+                      const rowKey = formatAxisLabel(cell.row);
+                      if (!acc[rowKey]) {
+                        acc[rowKey] = [];
+                      }
+                      acc[rowKey].push(cell);
+                      return acc;
+                    },
+                    {},
+                  );
 
-                  <div className="grid gap-1.5 sm:grid-cols-2">
-                    {(group.matrix ?? []).map((cell, cIdx) => {
-                      const rowText = formatAxisLabel(cell.row);
-                      const colText = formatAxisLabel(cell.column);
-                      const score = Number(cell.score) || 0;
-                      return (
-                        <div
-                          key={cIdx}
-                          className="flex items-center justify-between rounded-lg border border-[#f1f5f9] bg-[#fcfdff] px-3 py-2"
-                        >
-                          <div className="flex items-center gap-1.5 font-medium text-[#191c1e]">
-                            <span>{rowText}</span>
-                            <span className="text-slate-300">&times;</span>
-                            <span>{colText}</span>
+                  return (
+                    <div className="space-y-3 text-xs">
+                      <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-[#434651]">
+                        <span>
+                          Giao giữa <strong>{getFieldLabel(group.fieldKey)}</strong> &times;{' '}
+                          <strong>{getFieldLabel(group.secondaryFieldKey ?? '')}</strong>
+                        </span>
+                        <span className="text-slate-400">
+                          {matrixCells.length} điều kiện giao cắt
+                        </span>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {Object.entries(rowGroups).map(([rowLabel, cells]) => (
+                          <div
+                            key={rowLabel}
+                            className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3"
+                          >
+                            <div className="mb-2 flex items-center justify-between">
+                              <div className="flex items-center gap-2 font-bold text-[#002b6b]">
+                                <span className="size-1.5 rounded-full bg-[#002b6b]" />
+                                <span>{rowLabel}</span>
+                              </div>
+                              <span className="text-[10px] font-medium text-slate-400">
+                                {cells.length} mốc
+                              </span>
+                            </div>
+
+                            <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
+                              {cells.map((cell, cIdx) => {
+                                const colText = formatAxisLabel(cell.column);
+                                const score = Number(cell.score) || 0;
+                                return (
+                                  <div
+                                    key={cIdx}
+                                    className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5 shadow-2xs transition hover:border-blue-200"
+                                  >
+                                    <span className="font-medium text-slate-700">{colText}</span>
+                                    <span className="rounded-md bg-[#edf3ff] px-2 py-0.5 text-xs font-bold text-[#002b6b]">
+                                      {score > 0 ? `+${score}` : score}đ
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
                           </div>
-                          <div className="flex items-center gap-1">
-                            <ArrowRight className="size-3 text-slate-400" />
-                            <span className="rounded-md bg-[#e9efff] px-2 py-0.5 font-bold text-[#002b6b]">
-                              {score > 0 ? `+${score}` : score} đ
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
             </div>
           </div>
         );

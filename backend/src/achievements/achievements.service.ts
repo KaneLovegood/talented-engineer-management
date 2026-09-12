@@ -1920,7 +1920,7 @@ export class AchievementsService implements OnModuleInit {
         .lean()
         .exec(),
       this.achievementTypeModel.find().select({ _id: 1, code: 1 }).lean().exec(),
-      this.connection.collection('student_profiles').findOne({ userId: user.id }),
+      this.connection.collection('students').findOne({ accountId: user.id }),
     ]);
     const typeById = new Map(types.map((type) => [type._id, type.code]));
     const byType = (code: string) =>

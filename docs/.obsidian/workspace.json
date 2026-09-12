@@ -11,14 +11,17 @@
             "id": "5ecb528e982c324a",
             "type": "leaf",
             "state": {
-              "type": "markdown",
+              "type": "canvas",
               "state": {
-                "file": "Database Analyst.md",
-                "mode": "source",
-                "source": false
+                "file": "Database Canvas.canvas",
+                "viewState": {
+                  "x": 510.60561093065917,
+                  "y": 445.60280035225185,
+                  "zoom": -0.8512867116938168
+                }
               },
-              "icon": "lucide-file",
-              "title": "Database Analyst"
+              "icon": "lucide-layout-dashboard",
+              "title": "Database Canvas"
             }
           }
         ]
@@ -190,20 +193,21 @@
   },
   "active": "5ecb528e982c324a",
   "lastOpenFiles": [
+    "Database Analyst.md",
+    "Database Canvas.canvas",
+    "agents/domain.md",
+    "AGENTS.md",
+    "security-audit-2026-08-29-vi.md",
+    "Rule.md",
+    "README.md",
+    "RBAC Phân quyền linh hoạt.md",
     "superpowers/plans/2026-09-11-preview-scoring-before-evidence-review.md",
     "superpowers/plans/2026-09-11-fix-application-submit-bad-request.md",
-    "Database Canvas.canvas",
     "Untitled.canvas",
-    "Database Analyst.md",
     "CONTEXT.md",
-    "RBAC Phân quyền linh hoạt.md",
     "PLAN.md",
     "Untitled.base",
     "for_agents/README.md",
-    "README.md",
-    "Rule.md",
-    "security-audit-2026-08-29-vi.md",
-    "agents/domain.md",
     "kstn/current-architecture.md",
     "adr/0002-standardize-criteria-and-program-cycles-naming.md",
     "adr/0001-rabbitmq-extraction-with-polling-fallback.md"
