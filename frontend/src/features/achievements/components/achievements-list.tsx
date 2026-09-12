@@ -25,6 +25,7 @@ import type { PendingEvidenceUpload } from '@/features/achievements/hooks/use-sa
 import type {
   AchievementEvidence,
   AchievementStatus,
+  AchievementType,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
 import { apiClient } from '@/features/auth/api/auth.api';
@@ -215,14 +216,26 @@ function AchievementCard({
             >
               {statusLabels[achievement.status]}
             </span>
-            <span className="rounded-full bg-[#eceef1] px-2.5 py-1 text-[12px] font-medium text-[#434651]">
-              {achievement.sourceFlow === 'AI_ASSISTED' ? 'AI hỗ trợ' : 'Thủ công'}
-            </span>
+            {achievement.sourceFlow === 'AI_ASSISTED' && (
+              <span className="rounded-full bg-[#eceef1] px-2.5 py-1 text-[12px] font-medium text-[#434651]">
+                AI hỗ trợ
+              </span>
+            )}
           </div>
-          <h2 className="mt-2 text-lg font-semibold">{achievement.title}</h2>
+          <h2 className="mt-2 text-lg font-semibold">
+            {achievement.title && achievement.title !== 'Thành tích'
+              ? achievement.title
+              : achievement.achievementType?.name || achievement.title}
+          </h2>
           <p className="mt-1 text-sm text-[#434651]">
-            {achievement.issuer} ·{' '}
-            {new Intl.DateTimeFormat('vi-VN').format(new Date(achievement.issuedDate))}
+            {[
+              isValidIssuer(achievement.issuer) ? achievement.issuer?.trim() : null,
+              achievement.issuedDate
+                ? new Intl.DateTimeFormat('vi-VN').format(new Date(achievement.issuedDate))
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
           {achievement.reviewerComment && (
             <p className="mt-3 rounded-lg bg-[#fff3e0] p-3 text-[13px] text-[#8a4b00]">
@@ -491,27 +504,192 @@ function AchievementCard({
   );
 }
 
+function isValidIssuer(issuer?: string | null): boolean {
+  if (!issuer) return false;
+  const trimmed = issuer.trim();
+  if (!trimmed) return false;
+  const lower = trimmed.toLowerCase();
+  return (
+    lower !== 'chưa cập nhật' &&
+    lower !== 'chua cap nhat' &&
+    lower !== '—' &&
+    lower !== '-' &&
+    lower !== 'null' &&
+    lower !== 'undefined'
+  );
+}
+
+const standardFieldLabels: Record<string, string> = {
+  ACCUMULATED_CREDITS: 'Số tín chỉ tích lũy',
+  AWARD_LEVEL: 'Cấp độ giải thưởng',
+  AWARD_RANK: 'Hạng / Giải thưởng',
+  CERTIFICATECODE: 'Số hiệu / Mã chứng chỉ',
+  CERTIFICATE_CODE: 'Số hiệu / Mã chứng chỉ',
+  CERTIFICATE_TYPE: 'Loại chứng chỉ',
+  COMPETITION_NAME: 'Tên cuộc thi',
+  COMPETITION_SCOPE: 'Cấp tổ chức',
+  CONDUCT_SCORE: 'Điểm rèn luyện',
+  COURSE_NAME: 'Tên khóa học liên quan đến ngành học',
+  CREDITS: 'Số tín chỉ',
+  CUMULATIVE_GPA_4: 'Điểm GPA tích lũy hệ 4',
+  DATE_OF_ISSUE: 'Ngày cấp chứng chỉ',
+  DIEM_REN_LUYEN: 'Điểm rèn luyện',
+  DOI: 'DOI / Đường dẫn công bố',
+  DURATION: 'Thời gian',
+  EXPIRYDATE: 'Ngày hết hạn',
+  EXPIRY_DATE: 'Ngày hết hạn',
+  FORMAT: 'Hình thức',
+  GPA: 'Điểm trung bình tích lũy (GPA)',
+  JOURNAL_NAME: 'Tên tạp chí / Hội nghị',
+  ORGANIZER: 'Đơn vị tổ chức',
+  ORGANIZATION: 'Đơn vị tổ chức',
+  OUTSTANDING_CREDITS: 'Số tín chỉ nợ / chưa đạt',
+  PROJECT_NAME: 'Tên dự án',
+  RESEARCH_TOPIC: 'Tên đề tài nghiên cứu',
+  ROLE: 'Vai trò tham gia',
+  SCORE_AVG_4: 'Điểm GPA hệ 4',
+  SEMESTER_ACADEMIC_PERFORMANCE: 'Xếp loại học lực',
+  TEN_CUOC_THI: 'Tên cuộc thi',
+  TEN_KHOA_HOC_LIEN_QUAN_DEN_NGANH_HOC: 'Tên khóa học liên quan đến ngành học',
+  THOI_GIAN: 'Thời gian',
+  HINH_THUC: 'Hình thức',
+  DON_VI_THOI_GIAN: 'Đơn vị thời gian',
+  TIME_UNIT: 'Đơn vị thời gian',
+  TOTAL_CREDITS: 'Tổng số tín chỉ',
+  TRAINING_HOURS: 'Số giờ bồi dưỡng',
+  VOLUNTEER_HOURS: 'Số giờ hoạt động tình nguyện',
+};
+
+function getFieldLabel(key: string, type?: AchievementType): string {
+  const upper = key.trim().toUpperCase();
+  if (type) {
+    const field = type.attributesSchema?.find((f) => f.key.toUpperCase() === upper);
+    if (field?.label) return field.label;
+    if (type.schemas) {
+      for (const s of type.schemas) {
+        const sf = s.fields?.find((f) => f.key.toUpperCase() === upper);
+        if (sf?.label) return sf.label;
+      }
+    }
+  }
+  if (standardFieldLabels[upper]) {
+    return standardFieldLabels[upper];
+  }
+  return key
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 function AchievementDetails({ achievement }: { achievement: StudentAchievement }) {
-  const attributes = Object.entries(achievement.attributes);
+  const hasLevel = Boolean(
+    achievement.level &&
+    achievement.level.trim() !== '' &&
+    achievement.level !== '—' &&
+    achievement.level.toLowerCase() !== 'chưa cập nhật',
+  );
+  const hasIssuer = isValidIssuer(achievement.issuer);
+  const hasValue = Boolean(
+    (achievement.numericValue !== null && achievement.numericValue !== undefined) ||
+    (achievement.textValue &&
+      achievement.textValue.trim() !== '' &&
+      achievement.textValue !== '—' &&
+      achievement.textValue.toLowerCase() !== 'chưa cập nhật'),
+  );
+
+  const attributes = Object.entries(achievement.attributes || {}).filter(([key, val]) => {
+    if (
+      val === null ||
+      val === undefined ||
+      String(val).trim() === '' ||
+      String(val).trim() === '—'
+    ) {
+      return false;
+    }
+    const upperKey = key.trim().toUpperCase();
+    const strVal = String(val).trim().toLowerCase();
+
+    // Không hiện nếu giá trị là "Chưa cập nhật", null, undefined, —
+    if (
+      strVal === 'chưa cập nhật' ||
+      strVal === 'chua cap nhat' ||
+      strVal === 'null' ||
+      strVal === 'undefined' ||
+      strVal === '—' ||
+      strVal === '-'
+    ) {
+      return false;
+    }
+
+    // Loại bỏ các trường trùng lặp thông tin đã hiển thị ở cấp trên
+    if (
+      hasLevel &&
+      (upperKey === 'AWARD_LEVEL' || upperKey === 'COMPETITION_SCOPE') &&
+      strVal === achievement.level?.trim().toLowerCase()
+    ) {
+      return false;
+    }
+    if (
+      hasIssuer &&
+      (upperKey === 'ORGANIZER' || upperKey === 'ORGANIZATION' || upperKey === 'ISSUER') &&
+      strVal === achievement.issuer?.trim().toLowerCase()
+    ) {
+      return false;
+    }
+    if (
+      (upperKey === 'TEN_CUOC_THI' || upperKey === 'COMPETITION_NAME' || upperKey === 'TITLE') &&
+      strVal === achievement.title?.trim().toLowerCase()
+    ) {
+      return false;
+    }
+    if (
+      hasValue &&
+      (upperKey === 'AWARD_RANK' || upperKey === 'RANK') &&
+      strVal === achievement.textValue?.trim().toLowerCase()
+    ) {
+      return false;
+    }
+    if (
+      hasValue &&
+      (upperKey === 'GPA' ||
+        upperKey === 'SCORE_AVG_4' ||
+        upperKey === 'DIEM_REN_LUYEN' ||
+        upperKey === 'CONDUCT_SCORE') &&
+      Number(val) === achievement.numericValue
+    ) {
+      return false;
+    }
+    return true;
+  });
+
   return (
     <div className="grid gap-3 text-sm sm:grid-cols-2">
-      <DetailValue label="Loại" value={achievement.achievementType.name} />
-      <DetailValue
-        label="Nguồn dữ liệu"
-        value={achievement.sourceFlow === 'AI_ASSISTED' ? 'AI hỗ trợ' : 'Thủ công'}
-      />
-      <DetailValue label="Đơn vị cấp" value={achievement.issuer} />
-      <DetailValue
-        label="Ngày cấp"
-        value={new Intl.DateTimeFormat('vi-VN').format(new Date(achievement.issuedDate))}
-      />
-      <DetailValue label="Cấp độ" value={achievement.level ?? '—'} />
-      <DetailValue
-        label="Giá trị"
-        value={achievement.numericValue?.toString() ?? achievement.textValue ?? '—'}
-      />
+      {achievement.achievementType?.name && (
+        <DetailValue label="Loại" value={achievement.achievementType.name} />
+      )}
+      {achievement.sourceFlow === 'AI_ASSISTED' && (
+        <DetailValue label="Nguồn dữ liệu" value="AI hỗ trợ" />
+      )}
+      {hasIssuer && <DetailValue label="Đơn vị cấp" value={achievement.issuer} />}
+      {achievement.issuedDate && (
+        <DetailValue
+          label="Ngày cấp"
+          value={new Intl.DateTimeFormat('vi-VN').format(new Date(achievement.issuedDate))}
+        />
+      )}
+      {hasLevel && <DetailValue label="Cấp độ" value={achievement.level!} />}
+      {hasValue && (
+        <DetailValue
+          label="Giá trị"
+          value={achievement.numericValue?.toString() ?? achievement.textValue!}
+        />
+      )}
       {attributes.map(([key, value]) => (
-        <DetailValue key={key} label={key} value={String(value)} />
+        <DetailValue
+          key={key}
+          label={getFieldLabel(key, achievement.achievementType)}
+          value={String(value)}
+        />
       ))}
     </div>
   );
