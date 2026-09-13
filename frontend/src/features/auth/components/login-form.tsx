@@ -14,31 +14,6 @@ import { canAccessDashboardPath } from '@/features/auth/authorization';
 import type { AuthUser } from '@/features/auth/types/auth.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 
-const demoAccounts = [
-  { label: 'Quản trị hệ thống', identifier: 'admin.demo' },
-  { label: 'Quản trị khoa', identifier: 'faculty.demo' },
-  { label: 'Chủ nhiệm ngành', identifier: 'major.demo' },
-  { label: 'Sinh viên', identifier: 'student.demo' },
-  {
-    label: 'Ban lãnh đạo nhà trường',
-    identifier: 'school-leadership.demo',
-  },
-  {
-    label: 'Đại diện phòng đào tạo',
-    identifier: 'academic-affairs.demo',
-  },
-  {
-    label: 'Người phụ trách KSTN',
-    identifier: 'kstn-coordinator.demo',
-  },
-  {
-    label: 'Đại diện ban lãnh đạo khoa',
-    identifier: 'faculty-leadership.demo',
-  },
-] as const;
-
-const DEMO_PASSWORD = 'Demo@123';
-
 const loginSchema = z.object({
   identifier: z
     .string()
@@ -75,7 +50,6 @@ export function LoginForm() {
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
-    setValue,
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema as never),
     defaultValues: {
@@ -194,30 +168,6 @@ export function LoginForm() {
           Đăng ký tại đây
         </Link>
       </p>
-      <div className="rounded-md bg-[#f2f6ff] p-3" aria-label="Tài khoản demo">
-        <p className="text-center text-xs text-[#434651]">
-          Mật khẩu chung: <strong className="text-[#002b6b]">{DEMO_PASSWORD}</strong>
-        </p>
-        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {demoAccounts.map((account) => (
-            <button
-              key={account.identifier}
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => {
-                setServerError(null);
-                setValue('identifier', account.identifier, {
-                  shouldValidate: true,
-                });
-                setValue('password', DEMO_PASSWORD, { shouldValidate: true });
-              }}
-              className="rounded border border-[#c4c6d2] bg-white px-2 py-1.5 text-left text-xs leading-4 text-[#1a428a] transition-colors hover:border-[#1a428a] hover:bg-[#e8f0ff] focus-visible:ring-2 focus-visible:ring-[#1a428a]/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {account.label}
-            </button>
-          ))}
-        </div>
-      </div>
     </form>
   );
 }

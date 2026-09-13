@@ -4,36 +4,44 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
-  Building2,
-  CalendarDays,
   Edit,
   ExternalLink,
   GraduationCap,
   Info,
+  LoaderCircle,
   Plus,
+  RefreshCw,
   Trash2,
-  UserCheck,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-import React, { useMemo, useState } from 'react';
+import { useParams } from 'next/navigation';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
+import { InputAddon, InputGroup, InputGroupInput } from '@/components/ui/input-group';
+import { SearchableSelect } from '@/components/ui/searchable-select';
+import { Select } from '@/components/ui/select';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
-import { admissionCycleErrorMessage } from '@/features/admission-cycles/api/admission-cycles.api';
+import { Textarea } from '@/components/ui/textarea';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   createProgramClass,
   deleteProgramClass,
-  incrementTalentedEngineerYear,
+  updateProgram,
   updateProgramClass,
   updateProgramClassCapacity,
 } from '@/features/programs/api/programs.api';
+import { CoordinatorModal } from '@/features/programs/components/coordinator-modal';
+import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
 import {
   programClassesQueryOptions,
+  programCreationOptionsQueryOptions,
   programDetailQueryOptions,
   programQueryKeys,
 } from '@/features/programs/hooks/programs.queries';
@@ -41,18 +49,73 @@ import type {
   CreateProgramClassInput,
   ProgramClass,
   UpdateProgramClassInput,
+  UpdateProgramInput,
 } from '@/features/programs/types/programs.types';
-import { coordinatorsQueryOptions } from '@/features/users/hooks/users.queries';
+import { assignCoordinatorDelegation } from '@/features/users/api/users.api';
+import { coordinatorsQueryOptions, usersQueryKeys } from '@/features/users/hooks/users.queries';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
+function deriveClassCodePrefix(majorName?: string): string {
+  if (!majorName) {
+    return '';
+  }
+  const abbreviation = majorName
+    .replace(/[Đđ]/g, (letter) => (letter === 'Đ' ? 'D' : 'd'))
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase();
+  return abbreviation ? `DH${abbreviation}` : '';
+}
+
+function deriveNextClassCode(
+  program: { majorName?: string; entryCohortCode: string },
+  existingClasses: ProgramClass[],
+): string {
+  const usedLetters = new Set<string>();
+  let prefix = '';
+  let suffix = '';
+
+  for (const cls of existingClasses) {
+    const match = cls.code.match(/^(.*?[0-9]+)([A-Z])(.*)$/);
+    if (match) {
+      prefix = match[1];
+      usedLetters.add(match[2].toUpperCase());
+      suffix = match[3];
+    }
+  }
+
+  if (!prefix) {
+    const classCodePrefix = deriveClassCodePrefix(program.majorName);
+    const cohortNum = program.entryCohortCode.replace(/^K/i, '');
+    prefix = `${classCodePrefix}${cohortNum}`;
+    suffix = 'KSTN';
+  }
+
+  for (let i = 0; i < 26; i++) {
+    const letter = String.fromCharCode(65 + i);
+    const candidate = `${prefix}${letter}${suffix}`.toUpperCase();
+    if (
+      !usedLetters.has(letter) &&
+      !existingClasses.some((c) => c.code.toUpperCase() === candidate)
+    ) {
+      return candidate;
+    }
+  }
+
+  return `${prefix}${existingClasses.length + 1}${suffix}`.toUpperCase();
+}
+
 export function ProgramDetailView() {
   const params = useParams();
-  const router = useRouter();
   const queryClient = useQueryClient();
   const programId = (params?.programId as string) || '';
 
-  const { canRead, canUpdate, user } = useRbac();
+  const { canUpdate, user } = useRbac();
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
   const isSystemAdmin = user?.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
 
@@ -61,16 +124,36 @@ export function ProgramDetailView() {
   const coordinatorsQuery = useQuery(coordinatorsQueryOptions());
 
   const program = programQuery.data;
-  const classes = classesQuery.data ?? [];
+  const classes = useMemo(() => classesQuery.data ?? [], [classesQuery.data]);
+  const canEditProgram =
+    !!program &&
+    canUpdate('PROGRAM', {
+      facultyCode: program.facultyCode,
+      majorCode: program.majorCode,
+    });
 
-  // Dialog states for Create / Edit class
-  const [isCreateClassOpen, setIsCreateClassOpen] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+
+  // Editable Form States
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [entryCohortNumber, setEntryCohortNumber] = useState('21');
+  const [talentedEngineerYear, setTalentedEngineerYear] = useState('1');
+  const [description, setDescription] = useState('');
+  const [selectedFacultyCode, setSelectedFacultyCode] = useState('');
+  const [selectedMajorCode, setSelectedMajorCode] = useState('');
+  const [targetStudentsPerClass, setTargetStudentsPerClass] = useState('30');
+  const [assignedCoordinatorIds, setAssignedCoordinatorIds] = useState<string[]>([]);
+  const [isCoordinatorModalOpen, setIsCoordinatorModalOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  // Dialog states for Add / Edit / Delete class
+  const [isAddClassModalOpen, setIsAddClassModalOpen] = useState(false);
+  const [newClassCode, setNewClassCode] = useState('');
   const [classToEdit, setClassToEdit] = useState<ProgramClass | null>(null);
+  const [editClassCode, setEditClassCode] = useState('');
   const [classToDelete, setClassToDelete] = useState<ProgramClass | null>(null);
-
-  // Form states
-  const [classCode, setClassCode] = useState('');
-  const [className, setClassName] = useState('');
   const [adminReason, setAdminReason] = useState('');
 
   // Capabilities
@@ -93,51 +176,147 @@ export function ProgramDetailView() {
     return false;
   }, [user, program]);
 
-  const canUpdateCapacity = useMemo(() => {
-    if (!user || !program) {
-      return false;
+  const assignedCoordinators = useMemo(() => {
+    if (!program || !coordinatorsQuery.data) {
+      return [];
     }
-    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
-      return true;
-    }
-    if (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes?.includes(program.majorCode)) {
-      return true;
-    }
-    return false;
-  }, [user, program]);
+    return coordinatorsQuery.data.filter((c) => c.programIds?.includes(program.id));
+  }, [program, coordinatorsQuery.data]);
 
-  const [isCapacityModalOpen, setIsCapacityModalOpen] = useState(false);
-  const [isIncrementYearModalOpen, setIsIncrementYearModalOpen] = useState(false);
-  const [capacityInput, setCapacityInput] = useState('');
+  // Options Query for faculties and majors (System Admin)
+  const optionsQuery = useQuery({
+    ...programCreationOptionsQueryOptions(),
+    enabled: isSystemAdmin,
+  });
+
+  const faculties = optionsQuery.data?.faculties;
+  const facultyOptions = useMemo(
+    () =>
+      faculties?.map((f) => ({
+        label: f.name,
+        sublabel: f.code,
+        value: f.code,
+      })) ?? [],
+    [faculties],
+  );
+
+  const majors = optionsQuery.data?.majors;
+  const availableMajors = useMemo(() => {
+    if (!majors) {
+      return [];
+    }
+    const faculty = selectedFacultyCode || program?.facultyCode;
+    if (!faculty) {
+      return majors;
+    }
+    return majors.filter((m) => m.facultyCode === faculty);
+  }, [majors, selectedFacultyCode, program?.facultyCode]);
+
+  // Available coordinators for the assigned major / faculty
+  const availableCoordinators = useMemo(() => {
+    if (!coordinatorsQuery.data) {
+      return [];
+    }
+    const targetMajor = selectedMajorCode || program?.majorCode;
+    const targetFaculty = selectedFacultyCode || program?.facultyCode;
+    return coordinatorsQuery.data.filter((coord) => {
+      if (targetMajor && coord.majorCodes?.length) {
+        return coord.majorCodes.includes(targetMajor);
+      }
+      if (targetFaculty && coord.facultyCodes?.length) {
+        return coord.facultyCodes.includes(targetFaculty);
+      }
+      return true;
+    });
+  }, [coordinatorsQuery.data, selectedMajorCode, selectedFacultyCode, program]);
+
+  // Coordinator objects for currently selected coordinator IDs in edit mode
+  const currentEditCoordinators = useMemo(() => {
+    if (!coordinatorsQuery.data) {
+      return [];
+    }
+    return coordinatorsQuery.data.filter((c) => assignedCoordinatorIds.includes(c.id));
+  }, [coordinatorsQuery.data, assignedCoordinatorIds]);
+
+  // Initialize form states when entering edit mode or when program loads
+  const initFormStates = () => {
+    if (!program) {
+      return;
+    }
+    setName(program.name);
+    setCode(program.code);
+    setEntryCohortNumber(
+      program.entryCohortCode ? program.entryCohortCode.replace(/^K/i, '') : '21',
+    );
+    setTalentedEngineerYear(
+      program.talentedEngineerYear ? String(program.talentedEngineerYear) : '1',
+    );
+    setDescription(program.description ?? '');
+    setSelectedFacultyCode(program.facultyCode);
+    setSelectedMajorCode(program.majorCode);
+    setTargetStudentsPerClass(program.studentsPerClass ? String(program.studentsPerClass) : '30');
+    setAssignedCoordinatorIds(assignedCoordinators.map((c) => c.id));
+    setFormError(null);
+  };
+
+  useEffect(() => {
+    if (program && !isEditing) {
+      initFormStates();
+    }
+  }, [program, isEditing]);
+
+  const handleStartEdit = () => {
+    initFormStates();
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    initFormStates();
+    setIsEditing(false);
+  };
+
+  const handleFacultyChange = (newFaculty: string) => {
+    setSelectedFacultyCode(newFaculty);
+    if (majors) {
+      const isCurrentMajorInFaculty = majors.some(
+        (m) => m.facultyCode === newFaculty && m.code === selectedMajorCode,
+      );
+      if (!isCurrentMajorInFaculty) {
+        const firstMajorInFaculty = majors.find((m) => m.facultyCode === newFaculty);
+        setSelectedMajorCode(firstMajorInFaculty?.code ?? '');
+      }
+    }
+  };
+
+  // Auto-generate program code
+  const autoGeneratedCode = useMemo(() => {
+    const fac = selectedFacultyCode || program?.facultyCode;
+    const maj = selectedMajorCode || program?.majorCode;
+    const cohort = isEditing
+      ? entryCohortNumber.trim().replace(/^K/i, '')
+      : program?.entryCohortCode?.replace(/^K/i, '');
+    return fac && maj && cohort ? `${fac}_${maj}_K${cohort}` : '';
+  }, [selectedFacultyCode, selectedMajorCode, entryCohortNumber, program, isEditing]);
+
+  const resetToAutoCode = () => {
+    if (autoGeneratedCode) {
+      setCode(autoGeneratedCode);
+    }
+  };
+
+  const updateProgramMutation = useMutation({
+    mutationFn: (input: UpdateProgramInput) => updateProgram(programId, input),
+  });
 
   const updateCapacityMutation = useMutation({
     mutationFn: (studentsPerClass: number) =>
       updateProgramClassCapacity(programId, studentsPerClass),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
-      void queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
-      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
-      notification.success('Đã cập nhật sĩ số tối đa mỗi lớp thành công.');
-      setIsCapacityModalOpen(false);
-    },
-    onError: (error) => {
-      notification.error(admissionCycleErrorMessage(error));
-    },
-  });
-
-  const incrementYearMutation = useMutation({
-    mutationFn: () => incrementTalentedEngineerYear(programId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
-      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
-      notification.success('Đã tăng năm Kỹ sư tài năng.');
-      setIsIncrementYearModalOpen(false);
-    },
-    onError: (error) => notification.error(getApiErrorMessage(error)),
   });
 
   const capacityStats = useMemo(() => {
-    const studentsPerClass = program?.studentsPerClass ?? null;
+    const studentsPerClass = isEditing
+      ? Number(targetStudentsPerClass) || program?.studentsPerClass || null
+      : (program?.studentsPerClass ?? null);
     const totalEnrolled = classes.reduce((sum, c) => sum + (c.memberCount || 0), 0);
     const totalCapacity = studentsPerClass !== null ? classes.length * studentsPerClass : null;
     const availableSeats =
@@ -148,7 +327,7 @@ export function ProgramDetailView() {
       totalCapacity,
       totalEnrolled,
     };
-  }, [program, classes]);
+  }, [program, classes, isEditing, targetStudentsPerClass]);
 
   const createClassMutation = useMutation({
     mutationFn: (input: CreateProgramClassInput) => createProgramClass(programId, input),
@@ -156,10 +335,8 @@ export function ProgramDetailView() {
       void queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
       void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
       notification.success('Đã tạo lớp KSTN mới thành công.');
-      setIsCreateClassOpen(false);
-      setClassCode('');
-      setClassName('');
-      setAdminReason('');
+      setIsAddClassModalOpen(false);
+      setNewClassCode('');
     },
     onError: (error) => {
       notification.error(getApiErrorMessage(error, { fallback: 'Không thể tạo lớp mới.' }));
@@ -171,10 +348,10 @@ export function ProgramDetailView() {
       updateProgramClass(programId, input.classId, input.data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
       notification.success('Đã cập nhật thông tin lớp.');
       setClassToEdit(null);
-      setClassCode('');
-      setClassName('');
+      setEditClassCode('');
       setAdminReason('');
     },
     onError: (error) => {
@@ -188,7 +365,7 @@ export function ProgramDetailView() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
       void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
-      notification.success('Đã xóa lớp.');
+      notification.success('Đã xóa lớp thành công.');
       setClassToDelete(null);
     },
     onError: (error) => {
@@ -202,8 +379,8 @@ export function ProgramDetailView() {
 
   if (programQuery.isLoading) {
     return (
-      <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+      <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-6 text-[#191c1e] transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+        <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
           <CardGridSkeleton count={2} label="Đang tải thông tin chương trình..." />
         </div>
       </main>
@@ -212,8 +389,8 @@ export function ProgramDetailView() {
 
   if (!program) {
     return (
-      <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+      <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-6 text-[#191c1e] transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+        <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <AlertCircle className="mx-auto size-8 text-rose-500" />
             <h2 className="mt-3 text-lg font-bold text-slate-900">Không tìm thấy chương trình</h2>
@@ -233,333 +410,789 @@ export function ProgramDetailView() {
     );
   }
 
-  const assignedCoordinators =
-    coordinatorsQuery.data?.filter((c) => c.programIds?.includes(program.id)) ?? [];
+  const isDraft = program.status === 'DRAFT';
 
-  function openEditModal(cls: ProgramClass) {
-    setClassToEdit(cls);
-    setClassCode(cls.code);
-    setClassName(cls.name);
-    setAdminReason('');
+  function handleOpenAddClassModal() {
+    if (!program) {
+      return;
+    }
+    const nextCode = deriveNextClassCode(program, classes);
+    setNewClassCode(nextCode);
+    setIsAddClassModalOpen(true);
   }
 
-  function handleCreateSubmit(e: React.FormEvent) {
+  function handleAddClassSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!classCode.trim() || !className.trim()) {
-      notification.error('Vui lòng nhập mã lớp và tên lớp.');
+    if (!newClassCode.trim()) {
+      notification.error('Vui lòng nhập mã lớp.');
       return;
     }
     createClassMutation.mutate({
-      adminReason: isSystemAdmin ? adminReason.trim() : undefined,
-      code: classCode.trim().toUpperCase(),
-      name: className.trim(),
+      adminReason: isSystemAdmin ? 'Add class via edit form' : undefined,
+      code: newClassCode.trim().toUpperCase(),
+      name: newClassCode.trim().toUpperCase(),
     });
   }
 
-  function handleEditSubmit(e: React.FormEvent) {
+  function openEditClassModal(cls: ProgramClass) {
+    setClassToEdit(cls);
+    setEditClassCode(cls.code);
+    setAdminReason('');
+  }
+
+  function handleEditClassSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!classToEdit || !classCode.trim() || !className.trim()) {
-      notification.error('Vui lòng nhập mã lớp và tên lớp.');
+    if (!classToEdit || !editClassCode.trim()) {
+      notification.error('Vui lòng nhập mã lớp.');
       return;
     }
+
+    const trimmedCode = editClassCode.trim().toUpperCase();
+    if (trimmedCode === classToEdit.code) {
+      setClassToEdit(null);
+      return;
+    }
+
     updateClassMutation.mutate({
       classId: classToEdit.id,
       data: {
         adminReason: isSystemAdmin ? adminReason.trim() : undefined,
-        code: classCode.trim().toUpperCase(),
-        name: className.trim(),
+        code: trimmedCode,
+        name: trimmedCode,
       },
     });
   }
 
+  async function handleSaveProgram(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isEditing || isSaving) {
+      return;
+    }
+    setFormError(null);
+
+    const trimmedName = name.trim();
+    const trimmedCode = code.trim().toUpperCase();
+    const parsedCapacity = targetStudentsPerClass.trim()
+      ? parseInt(targetStudentsPerClass.trim(), 10)
+      : null;
+    const parsedYear = talentedEngineerYear.trim()
+      ? parseInt(talentedEngineerYear.trim(), 10)
+      : null;
+
+    if (!trimmedName) {
+      setFormError('Vui lòng nhập tên chương trình.');
+      return;
+    }
+
+    if (!trimmedCode) {
+      setFormError('Vui lòng nhập mã chương trình.');
+      return;
+    }
+
+    if (isDraft && (!entryCohortNumber.trim() || !/^[1-9][0-9]*$/.test(entryCohortNumber.trim()))) {
+      setFormError('Vui lòng nhập khóa áp dụng hợp lệ (số nguyên dương).');
+      return;
+    }
+
+    if (parsedCapacity !== null && (isNaN(parsedCapacity) || parsedCapacity <= 0)) {
+      setFormError('Sĩ số mỗi lớp phải là số nguyên dương (> 0).');
+      return;
+    }
+
+    if (parsedYear !== null && (isNaN(parsedYear) || parsedYear <= 0 || parsedYear > 10)) {
+      setFormError('Năm KSTN phải từ 1 đến 10.');
+      return;
+    }
+
+    setIsSaving(true);
+
+    try {
+      // 1. Update Program Info (including cohort if draft, and year)
+      const updateInput: UpdateProgramInput = {
+        code: trimmedCode,
+        description: description.trim(),
+        name: trimmedName,
+        ...(isDraft && entryCohortNumber.trim()
+          ? { entryCohortCode: `K${entryCohortNumber.trim()}` }
+          : {}),
+        ...(parsedYear !== null ? { talentedEngineerYear: parsedYear } : {}),
+      };
+
+      if (isSystemAdmin) {
+        if (selectedFacultyCode) {
+          updateInput.facultyCode = selectedFacultyCode;
+        }
+        if (selectedMajorCode) {
+          updateInput.majorCode = selectedMajorCode;
+        }
+      }
+
+      await updateProgramMutation.mutateAsync(updateInput);
+
+      // 2. Update Capacity if changed
+      if (parsedCapacity !== null && parsedCapacity !== program?.studentsPerClass) {
+        await updateCapacityMutation.mutateAsync(parsedCapacity);
+      }
+
+      // 3. Sync Coordinators delegation
+      const initialCoordIds = assignedCoordinators.map((c) => c.id);
+      const addedCoordIds = assignedCoordinatorIds.filter((id) => !initialCoordIds.includes(id));
+      const removedCoordIds = initialCoordIds.filter((id) => !assignedCoordinatorIds.includes(id));
+
+      if (addedCoordIds.length > 0 || removedCoordIds.length > 0) {
+        const promises = [
+          ...addedCoordIds.map(async (coordId) => {
+            const coord = coordinatorsQuery.data?.find((c) => c.id === coordId);
+            const currentProgramIds = coord?.programIds ?? [];
+            await assignCoordinatorDelegation(coordId, {
+              programIds: Array.from(new Set([...currentProgramIds, programId])),
+            });
+          }),
+          ...removedCoordIds.map(async (coordId) => {
+            const coord = coordinatorsQuery.data?.find((c) => c.id === coordId);
+            const currentProgramIds = coord?.programIds ?? [];
+            await assignCoordinatorDelegation(coordId, {
+              programIds: currentProgramIds.filter((id) => id !== programId),
+            });
+          }),
+        ];
+        await Promise.allSettled(promises);
+      }
+
+      await queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
+      await queryClient.invalidateQueries({ queryKey: programQueryKeys.classes(programId) });
+      await queryClient.invalidateQueries({ queryKey: programQueryKeys.list() });
+      await queryClient.invalidateQueries({ queryKey: usersQueryKeys.coordinators() });
+
+      notification.success('Đã cập nhật chương trình thành công.');
+      setIsEditing(false);
+    } catch (err) {
+      setFormError(getApiErrorMessage(err, { fallback: 'Không thể cập nhật chương trình.' }));
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  const selectedMajorName =
+    majors?.find((m) => m.code === (selectedMajorCode || program.majorCode))?.name ??
+    program.majorName;
+
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
-        {/* Breadcrumb Navigation */}
-        <div>
-          <Link
-            href="/dashboard/programs"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#002b6b] hover:underline"
-          >
-            <ArrowLeft className="size-3.5" /> Quay lại danh sách chương trình
-          </Link>
-        </div>
-
-        {/* Program Header Card */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-7">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0 flex-1 space-y-3">
+    <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-6 text-[#191c1e] transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
+        {/* Page Header */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="grid size-9 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b] sm:size-10">
+              <GraduationCap className="size-4.5 sm:size-5" />
+            </div>
+            <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2.5 py-0.5 font-mono text-xs font-bold text-[#002b6b]">
-                  {program.code}
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-md bg-[#d9e2ff] px-2.5 py-0.5 text-xs font-bold text-[#001944]">
-                  <CalendarDays className="size-3" />
-                  Khóa {program.entryCohortCode} ({program.entryYear})
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    program.status === 'ACTIVE'
-                      ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : program.status === 'DRAFT'
-                        ? 'border border-amber-200 bg-amber-50 text-amber-700'
-                        : 'border border-rose-200 bg-rose-50 text-rose-700'
-                  }`}
-                >
-                  <span
-                    className={`size-1.5 rounded-full ${
-                      program.status === 'ACTIVE'
-                        ? 'bg-emerald-500'
-                        : program.status === 'DRAFT'
-                          ? 'bg-amber-500'
-                          : 'bg-rose-500'
-                    }`}
-                  />
-                  {program.status === 'ACTIVE'
-                    ? 'Đang hoạt động'
-                    : program.status === 'DRAFT'
-                      ? 'Bản nháp'
-                      : 'Ngừng hoạt động'}
-                </span>
+                <h1 className="text-lg font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+                  {isEditing ? 'Chỉnh sửa chương trình' : 'Chi tiết chương trình'}
+                </h1>
+                <ProgramStatusBadge status={program.status} />
+                {isEditing ? (
+                  <div className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                    <span>Năm KSTN:</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="10"
+                      value={talentedEngineerYear}
+                      onChange={(e) => {
+                        setTalentedEngineerYear(e.target.value);
+                        setFormError(null);
+                      }}
+                      className="h-5 w-10 rounded border border-slate-300 bg-white px-1 text-center font-mono text-xs font-bold text-[#002b6b] outline-none focus:border-[#002b6b]"
+                      aria-label="Năm KSTN"
+                    />
+                  </div>
+                ) : (
+                  <span className="rounded-md border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                    Năm KSTN: {program.talentedEngineerYear ?? 1}
+                  </span>
+                )}
               </div>
-
-              <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900 sm:text-3xl">
-                {program.name}
-              </h1>
-
-              {/* Meta: Faculty, Major, Coordinators */}
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-600">
-                <span className="inline-flex items-center gap-1.5 font-medium text-[#395ca5]">
-                  <Building2 className="size-4 shrink-0" />
-                  {program.facultyName} ({program.facultyCode})
-                </span>
-                <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                  <GraduationCap className="size-4 shrink-0" />
-                  Ngành: {program.majorName} ({program.majorCode})
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-slate-600">
-                  <UserCheck className="size-4 shrink-0 text-[#002b6b]" />
-                  Cán bộ phụ trách:{' '}
-                  <strong className="font-semibold text-slate-900">
-                    {assignedCoordinators.length > 0
-                      ? assignedCoordinators.map((c) => c.name).join(', ')
-                      : 'Chưa phân công'}
-                  </strong>
-                </span>
-              </div>
-
-              {program.description && (
-                <p className="mt-2 max-w-3xl text-xs leading-relaxed text-slate-600">
-                  {program.description}
-                </p>
-              )}
             </div>
           </div>
-        </div>
-
-        {/* Student Notice if no class assigned */}
-        {isStudent && classes.length === 0 && (
-          <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-5 text-xs text-amber-900">
-            <Info className="mt-0.5 size-5 shrink-0 text-amber-700" />
-            <div>
-              <p className="text-sm font-bold">Thông báo xếp lớp:</p>
-              <p className="mt-1">
-                Bạn đã trúng tuyển vào chương trình Kỹ sư tài năng nhưng hiện tại chưa được xếp vào
-                lớp học chính thức. Vui lòng theo dõi thông báo từ Khoa hoặc liên hệ Cán bộ phụ
-                trách để được phân lớp.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Classes Section */}
-        <div className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-                <Users className="size-5 text-[#002b6b]" />
-                Danh sách lớp
-              </h2>
-              <p className="text-xs text-slate-500">
-                Quản lý danh sách lớp và sĩ số sinh viên trúng tuyển chính thức
-              </p>
-            </div>
-
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              {canManageClasses && (
+          {!isEditing ? (
+            <div key="view-mode-actions" className="flex shrink-0 items-center gap-2">
+              <Button
+                key="btn-view-back"
+                nativeButton={false}
+                render={<Link href="/dashboard/programs" />}
+                variant="outline"
+                className="h-8.5 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:h-9 sm:px-3.5 sm:text-sm"
+              >
+                <ArrowLeft className="mr-1.5 size-3.5 sm:size-4" /> Quay lại
+              </Button>
+              {canEditProgram && (
                 <Button
+                  key="btn-view-start-edit"
                   type="button"
                   variant="outline"
-                  disabled={incrementYearMutation.isPending}
-                  onClick={() => setIsIncrementYearModalOpen(true)}
-                  className="h-10 border-slate-300 text-slate-700 hover:bg-slate-50"
-                >
-                  Tăng năm Kỹ sư tài năng
-                </Button>
-              )}
-              {canUpdateCapacity && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setCapacityInput(
-                      program?.studentsPerClass ? String(program.studentsPerClass) : '',
-                    );
-                    setIsCapacityModalOpen(true);
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleStartEdit();
                   }}
-                  className="h-10 border-slate-300 text-slate-700 hover:bg-slate-50"
+                  className="h-8.5 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:h-9 sm:px-3.5 sm:text-sm"
                 >
-                  <Edit className="mr-1.5 size-4" /> Cấu hình sĩ số tối đa
+                  <Edit className="mr-1.5 size-3.5 sm:size-4" /> Chỉnh sửa
                 </Button>
-              )}
-
-              {canManageClasses && (
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setClassCode('');
-                    setClassName('');
-                    setAdminReason('');
-                    setIsCreateClassOpen(true);
-                  }}
-                  className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
-                >
-                  <Plus className="mr-1.5 size-4" /> Tạo lớp mới
-                </Button>
-              )}
-            </div>
-          </div>
-
-          {/* Classes Grid */}
-          {classesQuery.isLoading ? (
-            <div className="py-8 text-center text-xs text-slate-500">Đang tải danh sách lớp...</div>
-          ) : classes.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
-              <Users className="mx-auto size-8 text-slate-400" />
-              <p className="mt-2 text-sm font-semibold text-slate-700">
-                Chưa có lớp nào trong chương trình
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                {canManageClasses
-                  ? 'Nhấn "Tạo lớp mới" để khởi tạo các lớp học dành cho sinh viên trúng tuyển.'
-                  : 'Chương trình hiện chưa mở lớp học.'}
-              </p>
-              {canManageClasses && (
-                <div className="mt-4">
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setClassCode('');
-                      setClassName('');
-                      setAdminReason('');
-                      setIsCreateClassOpen(true);
-                    }}
-                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
-                  >
-                    <Plus className="mr-1.5 size-4" /> Tạo lớp đầu tiên
-                  </Button>
-                </div>
               )}
             </div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {classes.map((cls) => (
-                <div
-                  key={cls.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition-all hover:border-[#395ca5]/50 hover:shadow-md"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      {isStudent && (
-                        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                          Lớp của bạn
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="line-clamp-2 text-base font-bold text-slate-900">{cls.name}</h3>
-
-                    <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-                      <span className="flex items-center gap-1.5 text-slate-500">
-                        <Users className="size-4 text-[#002b6b]" /> Sĩ số hiện tại:
-                      </span>
-                      <span className="text-sm font-bold text-slate-900">
-                        {cls.memberCount}
-                        {program.studentsPerClass ? ` / ${program.studentsPerClass}` : ''} sinh viên
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                    {canManageClasses ? (
-                      <div className="flex items-center gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openEditModal(cls)}
-                          className="h-8 px-2 text-slate-600 hover:text-[#002b6b]"
-                          title="Sửa thông tin lớp"
-                        >
-                          <Edit className="size-3.5" />
-                        </Button>
-                        {cls.memberCount === 0 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setClassToDelete(cls)}
-                            className="h-8 px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                            title="Xóa lớp (khi không còn sinh viên)"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
-                        )}
-                      </div>
-                    ) : (
-                      <div />
-                    )}
-
-                    <Link href={`/dashboard/programs/${program.id}/classes/${cls.id}`}>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="border-[#002b6b]/30 text-xs font-semibold text-[#002b6b] transition-colors hover:bg-[#002b6b] hover:text-white"
-                      >
-                        <ExternalLink className="mr-1.5 size-3.5" /> Danh sách sinh viên
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              ))}
+            <div key="edit-mode-actions" className="flex shrink-0 items-center gap-2">
+              <Button
+                key="btn-edit-cancel"
+                type="button"
+                variant="outline"
+                disabled={isSaving}
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleCancelEdit();
+                }}
+                className="h-8.5 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:h-9 sm:px-3.5 sm:text-sm"
+              >
+                Hủy
+              </Button>
+              <Button
+                key="btn-edit-save-submit"
+                type="button"
+                disabled={isSaving}
+                onClick={(e) => {
+                  e.preventDefault();
+                  const form = document.getElementById(
+                    'program-edit-form',
+                  ) as HTMLFormElement | null;
+                  if (form && !form.reportValidity()) {
+                    return;
+                  }
+                  handleSaveProgram(e as unknown as React.FormEvent);
+                }}
+                className="h-8.5 bg-[#002b6b] px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#1a428a] sm:h-9 sm:px-4 sm:text-sm"
+              >
+                {isSaving && <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />}
+                {isSaving ? 'Đang lưu...' : 'Lưu thay đổi'}
+              </Button>
             </div>
           )}
         </div>
 
-        {/* Create Class Modal */}
-        {isCreateClassOpen && (
+        {isEditing && formError && (
+          <div
+            role="alert"
+            className="mt-3 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2 text-xs font-medium text-rose-700 sm:text-sm"
+          >
+            {formError}
+          </div>
+        )}
+
+        {/* 2-Column Form / View */}
+        <form
+          id="program-edit-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (isEditing) {
+              handleSaveProgram(e);
+            }
+          }}
+          className="mt-4"
+        >
+          <div className="grid grid-cols-1 items-stretch gap-5 sm:gap-6 lg:grid-cols-12">
+            {/* Left Column: Thông tin chương trình (7 cols) */}
+            <div className="flex h-full flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6 lg:col-span-7">
+              <div className="flex flex-1 flex-col justify-between gap-4 sm:gap-5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
+                  <FormField
+                    label="TÊN CHƯƠNG TRÌNH"
+                    required={isEditing}
+                    className="sm:col-span-2"
+                  >
+                    {isEditing ? (
+                      <Input
+                        required
+                        value={name}
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          setFormError(null);
+                        }}
+                        placeholder="Ví dụ: Chương trình KSTN Kỹ thuật Phần mềm K21"
+                        className="h-10 text-sm font-semibold"
+                      />
+                    ) : (
+                      <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-semibold text-slate-900">
+                        {program.name}
+                      </div>
+                    )}
+                  </FormField>
+
+                  <FormField
+                    label="KHOA / ĐƠN VỊ QUẢN LÝ"
+                    required={isEditing && isSystemAdmin}
+                    error={
+                      isEditing && isSystemAdmin && optionsQuery.error
+                        ? getApiErrorMessage(optionsQuery.error)
+                        : null
+                    }
+                  >
+                    {isEditing && isSystemAdmin ? (
+                      <SearchableSelect
+                        options={facultyOptions}
+                        value={selectedFacultyCode}
+                        onChange={handleFacultyChange}
+                        placeholder="Chọn khoa / viện"
+                        searchPlaceholder="Tìm kiếm khoa / viện..."
+                        required
+                      />
+                    ) : (
+                      <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
+                        {program.facultyName} ({program.facultyCode})
+                      </div>
+                    )}
+                  </FormField>
+
+                  <FormField label="NGÀNH ÁP DỤNG" required={isEditing && isSystemAdmin}>
+                    {isEditing && isSystemAdmin ? (
+                      <Select
+                        required
+                        value={selectedMajorCode}
+                        onChange={(e) => {
+                          setSelectedMajorCode(e.target.value);
+                          setFormError(null);
+                        }}
+                        disabled={!selectedFacultyCode || availableMajors.length === 0}
+                        className="h-10 text-sm"
+                      >
+                        <option
+                          value=""
+                          disabled={!selectedFacultyCode || availableMajors.length === 0}
+                        >
+                          {availableMajors.length === 0
+                            ? 'Không có ngành thuộc khoa này'
+                            : 'Chọn ngành'}
+                        </option>
+                        {availableMajors.map((major) => (
+                          <option key={major.code} value={major.code}>
+                            {major.name} ({major.code})
+                          </option>
+                        ))}
+                      </Select>
+                    ) : (
+                      <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
+                        {program.majorName} ({program.majorCode})
+                      </div>
+                    )}
+                  </FormField>
+
+                  <FormField
+                    label="KHÓA ÁP DỤNG"
+                    required={isEditing}
+                    helper={
+                      isEditing && !isDraft
+                        ? 'Chỉ có thể chỉnh sửa khóa khi chương trình ở bản nháp'
+                        : undefined
+                    }
+                  >
+                    {isEditing ? (
+                      <InputGroup>
+                        <InputAddon className="text-sm font-semibold">K</InputAddon>
+                        <InputGroupInput
+                          type="number"
+                          min="1"
+                          required
+                          disabled={!isDraft}
+                          value={entryCohortNumber}
+                          onChange={(e) => {
+                            setEntryCohortNumber(e.target.value);
+                            setFormError(null);
+                          }}
+                          placeholder="21"
+                          aria-label="Khóa áp dụng"
+                          className={`h-10 text-sm font-semibold ${
+                            !isDraft ? 'cursor-not-allowed bg-[#f8fafc] text-slate-500' : ''
+                          }`}
+                        />
+                      </InputGroup>
+                    ) : (
+                      <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
+                        {program.entryCohortCode}
+                      </div>
+                    )}
+                  </FormField>
+
+                  <FormField label="MÃ CHƯƠNG TRÌNH" required={isEditing}>
+                    {isEditing ? (
+                      <div className="relative">
+                        <Input
+                          required
+                          value={code}
+                          onChange={(e) => {
+                            setCode(e.target.value.toUpperCase().replace(/\s+/g, '_'));
+                            setFormError(null);
+                          }}
+                          placeholder="Mã chương trình"
+                          className="h-10 pr-9 font-mono text-sm font-bold tracking-wider text-[#002b6b]"
+                        />
+                        {code !== autoGeneratedCode && Boolean(autoGeneratedCode) && (
+                          <button
+                            type="button"
+                            onClick={resetToAutoCode}
+                            title="Đặt lại mã tự động sinh (Khoa_Ngành_K)"
+                            className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-[#002b6b]"
+                          >
+                            <RefreshCw className="size-4" />
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 font-mono text-sm font-bold tracking-wider text-[#002b6b]">
+                        {program.code}
+                      </div>
+                    )}
+                  </FormField>
+                </div>
+
+                <FormField label="MÔ TẢ" className="flex flex-1 flex-col">
+                  {isEditing ? (
+                    <Textarea
+                      rows={3}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Mô tả mục tiêu đào tạo, đối tượng tuyển sinh và các yêu cầu cơ bản..."
+                      className="min-h-[80px] flex-1 text-sm leading-relaxed"
+                    />
+                  ) : (
+                    <div className="min-h-[80px] flex-1 rounded-lg border border-slate-200/80 bg-[#f8fafc] p-3 text-sm leading-relaxed font-medium whitespace-pre-line text-slate-800">
+                      {program.description || (
+                        <span className="font-normal text-slate-400 italic">
+                          Chưa có mô tả cho chương trình này.
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </FormField>
+              </div>
+            </div>
+
+            {/* Right Column: Quy mô & Người phụ trách (5 cols) */}
+            <div className="flex h-full flex-col gap-5 lg:col-span-5">
+              {/* Section 2: Scale & Classes */}
+              <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                    <FormField label={isEditing ? 'SỐ LỚP HIỆN CÓ' : 'SỐ LỚP HIỆN CÓ'}>
+                      <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-bold text-slate-900">
+                        {classes.length} lớp
+                      </div>
+                    </FormField>
+
+                    <FormField
+                      label={isEditing ? 'SỐ SV MỖI LỚP' : 'SĨ SỐ MỖI LỚP'}
+                      required={isEditing}
+                    >
+                      {isEditing ? (
+                        <Input
+                          type="number"
+                          min="1"
+                          required
+                          value={targetStudentsPerClass}
+                          onChange={(e) => {
+                            setTargetStudentsPerClass(e.target.value);
+                            setFormError(null);
+                          }}
+                          placeholder="Ví dụ: 30"
+                          className="h-10 text-sm font-semibold"
+                        />
+                      ) : (
+                        <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-bold text-slate-900">
+                          {program.studentsPerClass
+                            ? `${program.studentsPerClass} SV / lớp`
+                            : 'Chưa đặt'}
+                        </div>
+                      )}
+                    </FormField>
+                  </div>
+
+                  {/* Quota Banner */}
+                  <div className="flex items-center gap-2.5 rounded-xl bg-[#f4f7ff] px-3.5 py-2 text-xs font-medium text-[#002b6b] sm:text-sm">
+                    <Users className="size-4 shrink-0 text-[#395ca5]" />
+                    <span>
+                      {capacityStats.totalCapacity !== null ? (
+                        <>
+                          Chỉ tiêu:{' '}
+                          <strong className="font-bold">
+                            {capacityStats.totalEnrolled}/{capacityStats.totalCapacity} sinh viên
+                          </strong>
+                        </>
+                      ) : (
+                        <>
+                          Sinh viên hiện tại:{' '}
+                          <strong className="font-bold">
+                            {capacityStats.totalEnrolled} sinh viên
+                          </strong>
+                        </>
+                      )}
+                    </span>
+                  </div>
+
+                  {/* Student Notice if no class assigned */}
+                  {isStudent && classes.length === 0 && (
+                    <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
+                      <Info className="mt-0.5 size-4 shrink-0 text-amber-700" />
+                      <div>
+                        <p className="font-bold">Thông báo xếp lớp:</p>
+                        <p className="mt-0.5 leading-relaxed">
+                          Bạn đã trúng tuyển vào chương trình KSTN nhưng hiện chưa được xếp lớp. Vui
+                          lòng theo dõi thông báo từ Khoa.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Class List & Actions Header */}
+                  <div className="border-t border-slate-100 pt-3">
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                        DANH SÁCH LỚP HỌC ({classes.length})
+                      </span>
+                      {isEditing && canManageClasses && (
+                        <button
+                          type="button"
+                          onClick={handleOpenAddClassModal}
+                          className="flex items-center gap-1 rounded bg-[#002b6b] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1a428a]"
+                        >
+                          <Plus className="size-3" /> Thêm lớp
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Classes Scrollable List */}
+                    {classesQuery.isLoading && (
+                      <div className="flex h-[108px] items-center justify-center text-xs text-slate-500">
+                        Đang tải danh sách lớp...
+                      </div>
+                    )}
+
+                    {!classesQuery.isLoading && classes.length === 0 && (
+                      <div className="flex h-[108px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-3 text-center text-xs text-slate-500 sm:text-sm">
+                        Chưa có lớp nào trong chương trình.
+                      </div>
+                    )}
+
+                    {!classesQuery.isLoading && classes.length > 0 && (
+                      <div className="flex h-[108px] [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] flex-col gap-2 overflow-y-auto pr-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 [&::-webkit-scrollbar-track]:bg-transparent">
+                        {classes.map((cls) => {
+                          const currentPerClassLimit = isEditing
+                            ? Number(targetStudentsPerClass) || program.studentsPerClass
+                            : program.studentsPerClass;
+
+                          return (
+                            <div
+                              key={cls.id}
+                              className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/60 px-3 py-2 text-xs"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-mono text-xs font-bold text-[#002b6b]">
+                                    {cls.code}
+                                  </span>
+                                  {isStudent && (
+                                    <span className="py-0.2 rounded bg-emerald-100 px-1 text-[10px] font-bold text-emerald-800">
+                                      Lớp của bạn
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-0.5 text-[11px] text-slate-600">
+                                  Sĩ số:{' '}
+                                  <strong className="text-slate-800">
+                                    {cls.memberCount}
+                                    {currentPerClassLimit ? `/${currentPerClassLimit}` : ''} SV
+                                  </strong>
+                                </p>
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-1">
+                                {isEditing && canManageClasses && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditClassModal(cls)}
+                                      title="Chỉnh sửa mã lớp"
+                                      className="rounded p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-800"
+                                    >
+                                      <Edit className="size-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={cls.memberCount > 0}
+                                      onClick={() => {
+                                        if (cls.memberCount === 0) {
+                                          setClassToDelete(cls);
+                                        }
+                                      }}
+                                      title={
+                                        cls.memberCount > 0
+                                          ? 'Không thể xóa lớp đã có sinh viên'
+                                          : 'Xóa lớp'
+                                      }
+                                      className={`rounded p-1 ${
+                                        cls.memberCount > 0
+                                          ? 'cursor-not-allowed text-slate-300'
+                                          : 'text-rose-500 hover:bg-rose-100 hover:text-rose-700'
+                                      }`}
+                                    >
+                                      <Trash2 className="size-3.5" />
+                                    </button>
+                                  </>
+                                )}
+                                <Link href={`/dashboard/programs/${program.id}/classes/${cls.id}`}>
+                                  <button
+                                    type="button"
+                                    title="Danh sách sinh viên"
+                                    className="flex items-center gap-1 rounded border border-[#002b6b]/30 bg-white px-2 py-1 text-[11px] font-semibold text-[#002b6b] hover:bg-[#002b6b] hover:text-white"
+                                  >
+                                    <ExternalLink className="size-3" /> SV
+                                  </button>
+                                </Link>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 3: Coordinators */}
+              <div className="flex flex-1 flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+                <div>
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                      NGƯỜI PHỤ TRÁCH{' '}
+                      {isEditing
+                        ? `(${currentEditCoordinators.length})`
+                        : `(${assignedCoordinators.length})`}
+                    </span>
+                    {isEditing && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setIsCoordinatorModalOpen(true)}
+                        className="h-7.5 border-slate-300 px-2.5 text-xs font-semibold text-[#002b6b] hover:bg-slate-50"
+                      >
+                        <UserPlus className="mr-1 size-3.5" />
+                        {currentEditCoordinators.length > 0 ? 'Thay đổi' : '+ Phân công'}
+                      </Button>
+                    )}
+                  </div>
+
+                  {isEditing ? (
+                    currentEditCoordinators.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {currentEditCoordinators.map((c) => (
+                          <span
+                            key={c.id}
+                            className="inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-slate-50 py-1 pr-2.5 pl-1.5 text-xs font-medium text-slate-800 shadow-2xs"
+                          >
+                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#002b6b] text-[10px] font-bold text-white">
+                              {c.name.charAt(0)}
+                            </span>
+                            <span className="max-w-[150px] truncate font-semibold" title={c.name}>
+                              {c.name}
+                            </span>
+                            {c.institutionalCode && (
+                              <span className="py-0.2 rounded bg-slate-200/80 px-1 font-mono text-[10px] text-slate-700">
+                                {c.institutionalCode}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAssignedCoordinatorIds((prev) =>
+                                  prev.filter((id) => id !== c.id),
+                                )
+                              }
+                              title="Xóa người phụ trách này"
+                              className="cursor-pointer rounded-full p-0.5 text-slate-400 transition-colors hover:bg-rose-100 hover:text-rose-600"
+                            >
+                              <X className="size-3.5" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-xs text-slate-400 sm:text-sm">
+                        <span className="flex items-center gap-2">
+                          <Users className="size-4 text-slate-400" />
+                          Chưa phân công cán bộ phụ trách
+                        </span>
+                      </div>
+                    )
+                  ) : assignedCoordinators.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {assignedCoordinators.map((c) => (
+                        <span
+                          key={c.id}
+                          className="inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-slate-50 py-1 pr-3 pl-1.5 text-xs font-medium text-slate-800 shadow-2xs"
+                        >
+                          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#002b6b] text-[10px] font-bold text-white">
+                            {c.name.charAt(0)}
+                          </span>
+                          <span
+                            className="max-w-[150px] truncate font-semibold text-slate-900"
+                            title={c.name}
+                          >
+                            {c.name}
+                          </span>
+                          {c.institutionalCode && (
+                            <span className="py-0.2 rounded bg-slate-200/80 px-1.5 font-mono text-[10px] text-slate-700">
+                              {c.institutionalCode}
+                            </span>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-xs text-slate-400 sm:text-sm">
+                      <span className="flex items-center gap-2">
+                        <Users className="size-4 text-slate-400" />
+                        Chưa phân công cán bộ phụ trách
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        {/* Add Class Modal */}
+        {isAddClassModalOpen && (
           <div
             role="dialog"
             aria-modal="true"
             className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
-            onClick={() => setIsCreateClassOpen(false)}
+            onClick={() => setIsAddClassModalOpen(false)}
           >
             <div
               onClick={(e) => e.stopPropagation()}
               className="animate-in zoom-in-95 w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
             >
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                <h3 className="text-base font-bold text-slate-900">Tạo lớp KSTN mới</h3>
+                <h3 className="text-base font-bold text-slate-900">Thêm lớp KSTN mới</h3>
                 <button
                   type="button"
-                  onClick={() => setIsCreateClassOpen(false)}
+                  onClick={() => setIsAddClassModalOpen(false)}
                   className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                 >
                   <X className="size-4" />
                 </button>
               </div>
 
-              <form onSubmit={handleCreateSubmit} className="space-y-4">
+              <form onSubmit={handleAddClassSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
                     MÃ LỚP <span className="text-rose-600">*</span>
@@ -567,51 +1200,23 @@ export function ProgramDetailView() {
                   <input
                     type="text"
                     required
-                    value={classCode}
-                    onChange={(e) => setClassCode(e.target.value)}
-                    placeholder="VD: KSTN-K19-SE01"
-                    className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm focus:border-[#002b6b] focus:outline-none"
+                    value={newClassCode}
+                    onChange={(e) =>
+                      setNewClassCode(e.target.value.toUpperCase().replace(/\s+/g, '_'))
+                    }
+                    placeholder="VD: DHKTPM21AKSTN"
+                    className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm uppercase focus:border-[#002b6b] focus:outline-none"
                   />
                   <p className="mt-1 text-[11px] text-slate-500">
-                    Mã lớp là duy nhất trong chương trình.
+                    Mã lớp được tạo trực tiếp vào chương trình hiện tại.
                   </p>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    TÊN LỚP <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={className}
-                    onChange={(e) => setClassName(e.target.value)}
-                    placeholder="VD: Lớp Kỹ sư tài năng Phần mềm K19 - Lớp 1"
-                    className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-[#002b6b] focus:outline-none"
-                  />
-                </div>
-
-                {isSystemAdmin && (
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700">
-                      LÝ DO THỰC HIỆN (ADMIN BẮT BUỘC) <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={adminReason}
-                      onChange={(e) => setAdminReason(e.target.value)}
-                      placeholder="Nhập lý do tạo lớp..."
-                      className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
-                    />
-                  </div>
-                )}
 
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setIsCreateClassOpen(false)}
+                    onClick={() => setIsAddClassModalOpen(false)}
                     disabled={createClassMutation.isPending}
                   >
                     Hủy
@@ -629,7 +1234,7 @@ export function ProgramDetailView() {
           </div>
         )}
 
-        {/* Edit Class Modal */}
+        {/* Edit / Customize Class Modal */}
         {classToEdit && (
           <div
             role="dialog"
@@ -642,7 +1247,7 @@ export function ProgramDetailView() {
               className="animate-in zoom-in-95 w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
             >
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                <h3 className="text-base font-bold text-slate-900">Sửa thông tin lớp KSTN</h3>
+                <h3 className="text-base font-bold text-slate-900">Tùy chỉnh lớp KSTN</h3>
                 <button
                   type="button"
                   onClick={() => setClassToEdit(null)}
@@ -652,7 +1257,7 @@ export function ProgramDetailView() {
                 </button>
               </div>
 
-              <form onSubmit={handleEditSubmit} className="space-y-4">
+              <form onSubmit={handleEditClassSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
                     MÃ LỚP <span className="text-rose-600">*</span>
@@ -660,23 +1265,15 @@ export function ProgramDetailView() {
                   <input
                     type="text"
                     required
-                    value={classCode}
-                    onChange={(e) => setClassCode(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm focus:border-[#002b6b] focus:outline-none"
+                    value={editClassCode}
+                    onChange={(e) =>
+                      setEditClassCode(e.target.value.toUpperCase().replace(/\s+/g, '_'))
+                    }
+                    className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm uppercase focus:border-[#002b6b] focus:outline-none"
                   />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    TÊN LỚP <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={className}
-                    onChange={(e) => setClassName(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-[#002b6b] focus:outline-none"
-                  />
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Mã lớp là định danh duy nhất của lớp học.
+                  </p>
                 </div>
 
                 {isSystemAdmin && (
@@ -734,59 +1331,21 @@ export function ProgramDetailView() {
           title="Xóa lớp KSTN"
           description={
             classToDelete
-              ? `Bạn có chắc chắn muốn xóa lớp "${classToDelete.name}" (${classToDelete.code})? Chỉ có thể xóa lớp khi lớp không còn sinh viên nào.`
+              ? `Bạn có chắc chắn muốn xóa lớp "${classToDelete.code}"? Chỉ có thể xóa lớp khi lớp không còn sinh viên nào.`
               : ''
           }
           confirmText="Xác nhận xóa lớp"
         />
 
-        {/* Increment Talented Engineer Year Modal */}
-        <ConfirmationModal
-          isOpen={isIncrementYearModalOpen}
-          onClose={() => setIsIncrementYearModalOpen(false)}
-          onConfirm={() => incrementYearMutation.mutate()}
-          isLoading={incrementYearMutation.isPending}
-          variant="warning"
-          title="Tăng năm Kỹ sư tài năng"
-          description="Bạn có chắc chắn muốn tăng năm Kỹ sư tài năng của chương trình này?"
-          confirmText="Xác nhận tăng năm"
+        {/* Coordinator Selection Modal */}
+        <CoordinatorModal
+          isOpen={isCoordinatorModalOpen}
+          onClose={() => setIsCoordinatorModalOpen(false)}
+          onSave={(ids) => setAssignedCoordinatorIds(ids)}
+          selectedIds={assignedCoordinatorIds}
+          coordinators={availableCoordinators}
+          majorName={selectedMajorName}
         />
-
-        {/* Update Capacity Modal */}
-        <ConfirmationModal
-          isOpen={isCapacityModalOpen}
-          onClose={() => setIsCapacityModalOpen(false)}
-          onConfirm={() => {
-            const num = parseInt(capacityInput, 10);
-            if (isNaN(num) || num <= 0) {
-              notification.error('Vui lòng nhập sĩ số tối đa hợp lệ (> 0).');
-              return;
-            }
-            updateCapacityMutation.mutate(num);
-          }}
-          isLoading={updateCapacityMutation.isPending}
-          title="Cấu hình sĩ số tối đa mỗi lớp"
-          description="Quy định số lượng sinh viên tối đa được phân bổ vào mỗi lớp KSTN thuộc chương trình này."
-          confirmText="Lưu cấu hình"
-        >
-          <div className="space-y-3 pt-3">
-            <label className="block text-xs font-semibold text-slate-700">
-              Sĩ số tối đa mỗi lớp:
-              <input
-                type="number"
-                min="1"
-                value={capacityInput}
-                onChange={(e) => setCapacityInput(e.target.value)}
-                placeholder="VD: 30"
-                className="mt-1.5 h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold outline-none focus:border-[#002b6b]"
-              />
-            </label>
-            <p className="text-[11px] leading-relaxed text-slate-500">
-              * Lưu ý: Sĩ số tối đa không thể nhỏ hơn số sinh viên hiện có trong bất kỳ lớp nào của
-              chương trình.
-            </p>
-          </div>
-        </ConfirmationModal>
       </div>
     </main>
   );
