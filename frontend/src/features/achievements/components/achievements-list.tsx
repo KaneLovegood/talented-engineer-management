@@ -505,9 +505,13 @@ function AchievementCard({
 }
 
 function isValidIssuer(issuer?: string | null): boolean {
-  if (!issuer) return false;
+  if (!issuer) {
+    return false;
+  }
   const trimmed = issuer.trim();
-  if (!trimmed) return false;
+  if (!trimmed) {
+    return false;
+  }
   const lower = trimmed.toLowerCase();
   return (
     lower !== 'chưa cập nhật' &&
@@ -564,11 +568,15 @@ function getFieldLabel(key: string, type?: AchievementType): string {
   const upper = key.trim().toUpperCase();
   if (type) {
     const field = type.attributesSchema?.find((f) => f.key.toUpperCase() === upper);
-    if (field?.label) return field.label;
+    if (field?.label) {
+      return field.label;
+    }
     if (type.schemas) {
       for (const s of type.schemas) {
         const sf = s.fields?.find((f) => f.key.toUpperCase() === upper);
-        if (sf?.label) return sf.label;
+        if (sf?.label) {
+          return sf.label;
+        }
       }
     }
   }

@@ -14,6 +14,7 @@ import type {
   UpdateClassStudentInput,
   UpdateMyProfileInput,
   UpdateProgramClassInput,
+  UpdateProgramInput,
 } from '@/features/programs/types/programs.types';
 
 export async function getProgramCreationOptions(): Promise<ProgramCreationOptions> {
@@ -33,11 +34,30 @@ export async function createProgram(input: CreateProgramInput): Promise<CreatedP
   return (await apiClient.post<CreatedProgram>('/programs', input)).data;
 }
 
+export async function updateProgram(
+  programId: string,
+  input: UpdateProgramInput,
+): Promise<ProgramSummary> {
+  return (await apiClient.patch<ProgramSummary>(`/programs/${programId}`, input)).data;
+}
+
 export async function updateProgramStatus(
   id: string,
   status: 'DRAFT' | 'ACTIVE' | 'INACTIVE',
 ): Promise<void> {
   await apiClient.patch(`/programs/${id}/status`, { status });
+}
+
+export async function updateTalentedEngineerYear(
+  programId: string,
+  talentedEngineerYear: number,
+): Promise<{ id: string; talentedEngineerYear: number }> {
+  return (
+    await apiClient.patch<{ id: string; talentedEngineerYear: number }>(
+      `/programs/${programId}/talented-engineer-year`,
+      { talentedEngineerYear },
+    )
+  ).data;
 }
 
 export async function incrementTalentedEngineerYear(

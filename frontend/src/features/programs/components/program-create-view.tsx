@@ -1,27 +1,10 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  Building2,
-  Check,
-  Edit3,
-  GraduationCap,
-  LoaderCircle,
-  Plus,
-  RefreshCw,
-  Search,
-  Trash2,
-  UserCheck,
-  UserPlus,
-  Users,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, LoaderCircle, Plus, RefreshCw, UserPlus, Users, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
@@ -34,6 +17,7 @@ import { FormSkeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { createProgram } from '@/features/programs/api/programs.api';
+import { CoordinatorModal } from '@/features/programs/components/coordinator-modal';
 import {
   programCreationOptionsQueryOptions,
   programQueryKeys,
@@ -41,15 +25,8 @@ import {
 import type { MajorOption } from '@/features/programs/types/programs.types';
 import { assignCoordinatorDelegation } from '@/features/users/api/users.api';
 import { coordinatorsQueryOptions } from '@/features/users/hooks/users.queries';
-import type { CoordinatorDelegation } from '@/features/users/types/users.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
-
-const STEPS = [
-  { id: 1 as const, title: 'Thông tin cơ bản' },
-  { id: 2 as const, title: 'Quy mô & Phân công' },
-  { id: 3 as const, title: 'Xác nhận thông tin' },
-] as const;
 
 function deriveClassCodePrefix(majorName?: string): string {
   if (!majorName) {
@@ -79,292 +56,6 @@ function generateDefaultClassCode(
   return `${classCodePrefix}${cohortNumber}${letter}KSTN`;
 }
 
-function getStepCircleClass(currentStep: number, stepId: number) {
-  if (currentStep > stepId) {
-    return 'bg-[#002b6b] text-white shadow-xs';
-  }
-  if (currentStep === stepId) {
-    return 'bg-[#002b6b] text-white shadow-md ring-4 ring-[#d9e2ff]';
-  }
-  return 'border-2 border-[#c4c6d2] bg-white text-[#747782]';
-}
-
-function StepActions({
-  onBack,
-  onNext,
-  nextLabel = 'Tiếp tục',
-  isPending = false,
-  error,
-}: {
-  onBack?: () => void;
-  onNext: () => void;
-  nextLabel?: string;
-  isPending?: boolean;
-  error?: string | null;
-}) {
-  return (
-    <div className="mt-6 border-t border-[#e0e3e6]/80 pt-5">
-      {error && (
-        <p role="alert" className="mb-3 text-right text-sm text-[#ba1a1a]">
-          {error}
-        </p>
-      )}
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        {onBack ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onBack}
-            disabled={isPending}
-            className="h-10"
-          >
-            <ArrowLeft className="mr-2 size-4" />
-            Quay lại
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="outline"
-            nativeButton={false}
-            render={<Link href="/dashboard/programs" />}
-            className="h-10"
-          >
-            Hủy
-          </Button>
-        )}
-        <Button
-          type="button"
-          disabled={isPending}
-          onClick={(e) => {
-            e.preventDefault();
-            onNext();
-          }}
-          className="h-10 cursor-pointer bg-[#002b6b] px-5 font-semibold text-white hover:bg-[#1a428a]"
-        >
-          {isPending && <LoaderCircle className="mr-2 size-4 animate-spin" />}
-          {nextLabel}
-          {!isPending && nextLabel === 'Tiếp tục' && <ArrowRight className="ml-2 size-4" />}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-interface CoordinatorModalProps {
-  coordinators: CoordinatorDelegation[];
-  isOpen: boolean;
-  majorName: string;
-  onClose: () => void;
-  onSave: (ids: string[]) => void;
-  selectedIds: string[];
-}
-
-function CoordinatorModal({
-  isOpen,
-  onClose,
-  onSave,
-  selectedIds,
-  coordinators,
-  majorName,
-}: CoordinatorModalProps) {
-  const [tempSelected, setTempSelected] = useState<string[]>(selectedIds);
-  const [searchTerm, setSearchTerm] = useState('');
-
-  useEffect(() => {
-    if (isOpen) {
-      setTempSelected(selectedIds);
-      setSearchTerm('');
-    }
-  }, [isOpen, selectedIds]);
-
-  if (!isOpen) {
-    return null;
-  }
-
-  const term = searchTerm.toLowerCase().trim();
-  const filtered = coordinators.filter(
-    (c) =>
-      !term ||
-      c.name.toLowerCase().includes(term) ||
-      c.institutionalCode?.toLowerCase().includes(term) ||
-      c.email?.toLowerCase().includes(term),
-  );
-
-  const toggleSelect = (id: string) => {
-    setTempSelected((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  };
-
-  const handleSelectAll = () => {
-    const allFilteredIds = filtered.map((c) => c.id);
-    const isAllSelected = allFilteredIds.every((id) => tempSelected.includes(id));
-    setTempSelected((prev) =>
-      isAllSelected
-        ? prev.filter((id) => !allFilteredIds.includes(id))
-        : Array.from(new Set([...prev, ...allFilteredIds])),
-    );
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6">
-      <div
-        className="fixed inset-0 bg-black/45 backdrop-blur-xs transition-opacity"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-[#c4c6d2] bg-white shadow-[0_12px_40px_rgba(0,0,0,0.18)]"
-      >
-        <div className="flex items-center justify-between border-b border-[#e0e3e6] px-4 py-3.5 sm:px-6 sm:py-4">
-          <div className="flex min-w-0 items-center gap-2.5 pr-2 sm:gap-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#d9e2ff] text-[#002b6b] sm:size-10">
-              <Users className="size-4.5 sm:size-5" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="truncate text-sm font-bold text-[#191c1e] sm:text-base">
-                Chọn người phụ trách chương trình
-              </h3>
-              <p className="truncate text-xs text-[#747782]">
-                Các cán bộ / giảng viên thuộc ngành {majorName || 'đã chọn'}.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="shrink-0 rounded-lg p-1.5 text-[#747782] hover:bg-[#f1f3f9] hover:text-[#191c1e]"
-            aria-label="Đóng"
-          >
-            <X className="size-5" />
-          </button>
-        </div>
-
-        <div className="border-b border-[#e0e3e6] bg-[#f7f9fc] px-4 py-3 sm:px-6">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#747782]" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Tìm kiếm theo tên, mã cán bộ, email..."
-                className="h-9 w-full rounded-lg border border-[#c4c6d2] bg-white pr-3 pl-9 text-xs placeholder:text-[#747782] focus:border-[#002b6b] focus:outline-none"
-              />
-            </div>
-            {filtered.length > 0 && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleSelectAll}
-                className="h-9 w-full shrink-0 text-xs font-semibold sm:w-auto"
-              >
-                {filtered.every((c) => tempSelected.includes(c.id))
-                  ? 'Bỏ chọn tất cả'
-                  : 'Chọn tất cả'}
-              </Button>
-            )}
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-3 sm:p-6">
-          {filtered.length > 0 ? (
-            <div className="grid gap-2 sm:gap-2.5">
-              {filtered.map((coordinator) => {
-                const isSelected = tempSelected.includes(coordinator.id);
-                return (
-                  <div
-                    key={coordinator.id}
-                    onClick={() => toggleSelect(coordinator.id)}
-                    className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition-all sm:p-3.5 ${
-                      isSelected
-                        ? 'border-[#002b6b] bg-[#f4f7ff] shadow-xs'
-                        : 'border-[#e0e3e6] bg-white hover:border-[#c4c6d2] hover:bg-[#fbfcfe]'
-                    }`}
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => {}}
-                        aria-label={`Chọn ${coordinator.name}`}
-                        className="size-4.5 shrink-0 rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                          <span className="truncate text-sm font-bold text-[#191c1e]">
-                            {coordinator.name}
-                          </span>
-                          {coordinator.institutionalCode && (
-                            <span className="shrink-0 rounded bg-[#e0e3e6] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#434651]">
-                              {coordinator.institutionalCode}
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 truncate text-xs text-[#747782]">
-                          {coordinator.email}
-                        </p>
-                      </div>
-                    </div>
-                    {Boolean(coordinator.assignedPrograms?.length) && (
-                      <div className="hidden shrink-0 text-right sm:block">
-                        <span className="rounded-full bg-[#e8edff] px-2 py-0.5 text-[10px] font-medium text-[#002b6b]">
-                          {coordinator.assignedPrograms.length} CT đang quản lý
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-[#c4c6d2] p-6 text-center sm:p-8">
-              <Users className="mx-auto size-8 text-[#747782]" />
-              <p className="mt-2 text-sm font-semibold text-[#191c1e]">
-                Không tìm thấy cán bộ phụ trách nào
-              </p>
-              <p className="mt-0.5 text-xs text-[#747782]">
-                {searchTerm
-                  ? 'Thử tìm kiếm với từ khóa khác.'
-                  : `Chưa có cán bộ phụ trách nào được gán cho ngành ${majorName || 'này'}.`}
-              </p>
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-col-reverse gap-3 border-t border-[#e0e3e6] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
-          <p className="text-center text-xs font-semibold text-[#434651] sm:text-left">
-            Đã chọn: <span className="font-bold text-[#002b6b]">{tempSelected.length}</span> người
-            phụ trách
-          </p>
-          <div className="flex w-full gap-2 sm:w-auto">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              className="h-9 flex-1 px-3 text-xs sm:flex-none"
-            >
-              Hủy
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                onSave(tempSelected);
-                onClose();
-              }}
-              className="h-9 flex-1 bg-[#002b6b] px-4 text-xs font-semibold text-white hover:bg-[#1a428a] sm:flex-none"
-            >
-              Xác nhận ({tempSelected.length})
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function ProgramCreateView() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -377,34 +68,27 @@ export function ProgramCreateView() {
   });
   const coordinatorsQuery = useQuery(coordinatorsQueryOptions());
 
-  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [facultyCode, setFacultyCode] = useState('');
   const [name, setName] = useState('');
-  const [code, setCode] = useState('');
-  const [isCodeCustomized, setIsCodeCustomized] = useState(false);
+  const [customCode, setCustomCode] = useState<string | null>(null);
   const [description, setDescription] = useState('');
   const [majorCode, setMajorCode] = useState('');
-  const [entryCohortNumber, setEntryCohortNumber] = useState('18');
-  const [targetStudentsPerClass, setTargetStudentsPerClass] = useState('20');
+  const [entryCohortNumber, setEntryCohortNumber] = useState('21');
+  const [targetStudentsPerClass, setTargetStudentsPerClass] = useState('30');
   const [targetClasses, setTargetClasses] = useState('2');
   const [customClassCodes, setCustomClassCodes] = useState<string[]>([]);
   const [isClassCodesCustomized, setIsClassCodesCustomized] = useState(false);
   const [assignedCoordinatorIds, setAssignedCoordinatorIds] = useState<string[]>([]);
   const [isCoordinatorModalOpen, setIsCoordinatorModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<{
-    name?: boolean;
-    code?: boolean;
-    entryCohortNumber?: boolean;
-    facultyCode?: boolean;
-    majorCode?: boolean;
-  }>({});
 
   const nameInputRef = useRef<HTMLInputElement>(null);
   const codeInputRef = useRef<HTMLInputElement>(null);
   const cohortInputRef = useRef<HTMLInputElement>(null);
   const facultySelectRef = useRef<HTMLButtonElement>(null);
   const majorSelectRef = useRef<HTMLSelectElement>(null);
+  const targetClassesRef = useRef<HTMLInputElement>(null);
+  const targetStudentsRef = useRef<HTMLInputElement>(null);
 
   const mutation = useMutation({
     mutationFn: createProgram,
@@ -422,7 +106,7 @@ export function ProgramCreateView() {
       }
       await queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
       notification.success('Đã tạo chương trình KSTN mới.');
-      router.push('/dashboard/programs');
+      router.push(`/dashboard/programs/${created.id}`);
       router.refresh();
     },
   });
@@ -430,64 +114,61 @@ export function ProgramCreateView() {
   const options = optionsQuery.data;
   const isSystemAdministrator = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
 
+  const faculties = options?.faculties;
   const facultyOptions = useMemo(
     () =>
-      options?.faculties.map((f) => ({
+      faculties?.map((f) => ({
         value: f.code,
         label: f.name,
         sublabel: f.code,
       })) ?? [],
-    [options?.faculties],
+    [faculties],
   );
 
   const effectiveFacultyCode = useMemo(() => {
     if (facultyCode) {
       return facultyCode;
     }
-    if (!options?.faculties?.length) {
+    if (!faculties?.length) {
       return '';
     }
 
     if (isSystemAdministrator) {
-      const fit = options.faculties.find(
+      const fit = faculties.find(
         (f) => f.code === 'FIT' || f.name.toLowerCase().includes('công nghệ thông tin'),
       );
-      return fit?.code ?? options.faculties[0].code;
+      return fit?.code ?? faculties[0]?.code ?? '';
     }
 
     const userFacCode = user.facultyCodes?.[0];
-    const match = options.faculties.find(
+    const match = faculties.find(
       (f) =>
         (userFacCode && f.code === userFacCode) ||
         f.code === 'FIT' ||
         f.name.toLowerCase().includes('công nghệ thông tin'),
     );
-    return match?.code ?? options.faculties[0]?.code ?? 'FIT';
-  }, [facultyCode, options?.faculties, isSystemAdministrator, user.facultyCodes]);
+    return match?.code ?? faculties[0]?.code ?? 'FIT';
+  }, [facultyCode, faculties, isSystemAdministrator, user.facultyCodes]);
 
-  const selectedFaculty = useMemo(
-    () => options?.faculties.find((f) => f.code === effectiveFacultyCode),
-    [options?.faculties, effectiveFacultyCode],
-  );
-
+  const majors = options?.majors;
   const availableMajors = useMemo<MajorOption[]>(() => {
-    if (!options?.majors) {
+    if (!majors) {
       return [];
     }
     if (!effectiveFacultyCode) {
-      return options.majors;
+      return majors;
     }
-    return options.majors.filter((major) => major.facultyCode === effectiveFacultyCode);
-  }, [options?.majors, effectiveFacultyCode]);
+    return majors.filter((major) => major.facultyCode === effectiveFacultyCode);
+  }, [majors, effectiveFacultyCode]);
 
   const selectedMajor = useMemo(
-    () => options?.majors.find((m) => m.code === majorCode),
-    [options?.majors, majorCode],
+    () => majors?.find((m) => m.code === majorCode),
+    [majors, majorCode],
   );
 
-  const selectedMajorName = selectedMajor?.name || majorCode || '';
+  const selectedMajorName = selectedMajor?.name ?? majorCode ?? '';
   const effectiveClassCodePrefix = useMemo(
-    () => selectedMajor?.classCodePrefix || deriveClassCodePrefix(selectedMajor?.name),
+    () => selectedMajor?.classCodePrefix ?? deriveClassCodePrefix(selectedMajor?.name),
     [selectedMajor],
   );
   const effectiveCohortNumber = useMemo(
@@ -566,138 +247,113 @@ export function ProgramCreateView() {
     [availableCoordinators, assignedCoordinatorIds],
   );
 
-  // Auto-generate program code e.g. FIT_SE_K18
-  useEffect(() => {
-    if (!isCodeCustomized) {
-      setCode(
-        effectiveFacultyCode && majorCode && entryCohortNumber
-          ? `${effectiveFacultyCode}_${majorCode}_K${entryCohortNumber}`
-          : '',
-      );
-    }
-  }, [effectiveFacultyCode, majorCode, entryCohortNumber, isCodeCustomized]);
+  // Auto-generate program code e.g. FIT_SE_K21
+  const autoGeneratedCode = useMemo(() => {
+    return effectiveFacultyCode && majorCode && entryCohortNumber
+      ? `${effectiveFacultyCode}_${majorCode}_K${entryCohortNumber}`
+      : '';
+  }, [effectiveFacultyCode, majorCode, entryCohortNumber]);
+
+  const code = customCode ?? autoGeneratedCode;
+  const isCodeCustomized = customCode !== null;
 
   const numClasses = Number(targetClasses) || 0;
   const avgStudentsPerClass = Number(targetStudentsPerClass) || 0;
   const numStudents = numClasses * avgStudentsPerClass;
 
   const resetToAutoCode = () => {
-    setIsCodeCustomized(false);
-    setCode(
-      effectiveFacultyCode && majorCode && entryCohortNumber
-        ? `${effectiveFacultyCode}_${majorCode}_K${entryCohortNumber}`
-        : '',
-    );
-    if (fieldErrors.code) {
-      setFieldErrors((prev) => ({ ...prev, code: false }));
-    }
+    setCustomCode(null);
+    setError(null);
   };
 
-  function validateStep1(): boolean {
-    const errs: typeof fieldErrors = {};
-    let msg: string | null = null;
-    let focusEl: { focus: () => void } | null = null;
-
+  function validateBusinessRules(): boolean {
     if (!name.trim()) {
-      errs.name = true;
-      msg = 'Vui lòng nhập tên chương trình.';
-      focusEl = nameInputRef.current;
-    } else if (!effectiveFacultyCode) {
-      errs.facultyCode = true;
-      msg = 'Vui lòng chọn khoa / đơn vị quản lý.';
-      focusEl = facultySelectRef.current;
-    } else if (!majorCode) {
-      errs.majorCode = true;
-      msg = 'Vui lòng chọn ngành áp dụng.';
-      focusEl = majorSelectRef.current;
-    } else if (!/^[1-9][0-9]*$/.test(entryCohortNumber)) {
-      errs.entryCohortNumber = true;
-      msg = 'Vui lòng nhập khóa áp dụng hợp lệ.';
-      focusEl = cohortInputRef.current;
-    } else {
-      const normalizedCode = code.trim().toUpperCase();
-      if (!normalizedCode) {
-        errs.code = true;
-        msg = 'Vui lòng nhập mã chương trình.';
-        focusEl = codeInputRef.current;
-      } else if (options?.existingCodes?.some((c) => c.toUpperCase() === normalizedCode)) {
-        errs.code = true;
-        msg = `Mã chương trình "${normalizedCode}" đã tồn tại trên hệ thống.`;
-        focusEl = codeInputRef.current;
-      }
+      setError('Vui lòng nhập tên chương trình.');
+      nameInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      nameInputRef.current?.focus();
+      return false;
+    }
+    if (!effectiveFacultyCode) {
+      setError('Vui lòng chọn khoa / đơn vị quản lý.');
+      facultySelectRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      facultySelectRef.current?.focus();
+      return false;
+    }
+    if (!majorCode) {
+      setError('Vui lòng chọn ngành áp dụng.');
+      majorSelectRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      majorSelectRef.current?.focus();
+      return false;
+    }
+    if (!/^[1-9][0-9]*$/.test(entryCohortNumber)) {
+      setError('Vui lòng nhập khóa áp dụng hợp lệ.');
+      cohortInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      cohortInputRef.current?.focus();
+      return false;
     }
 
-    setFieldErrors(errs);
-    setError(msg);
-    if (focusEl) {
-      setTimeout(() => focusEl?.focus(), 0);
+    const normalizedCode = code.trim().toUpperCase();
+    if (!normalizedCode) {
+      setError('Vui lòng nhập mã chương trình.');
+      codeInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      codeInputRef.current?.focus();
+      return false;
     }
-    return !msg;
-  }
+    if (options?.existingCodes?.some((c) => c.toUpperCase() === normalizedCode)) {
+      setError(`Mã chương trình "${normalizedCode}" đã tồn tại trên hệ thống.`);
+      codeInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      codeInputRef.current?.focus();
+      return false;
+    }
 
-  function validateStep2(): boolean {
     const num = Number(targetClasses);
     if (!Number.isInteger(num) || num < 1 || num > 26) {
       setError('Số lớp học phải là số nguyên từ 1 đến 26.');
+      targetClassesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetClassesRef.current?.focus();
       return false;
     }
     const perClass = Number(targetStudentsPerClass);
     if (!Number.isInteger(perClass) || perClass < 1) {
       setError('Số sinh viên mỗi lớp phải là số nguyên dương.');
+      targetStudentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetStudentsRef.current?.focus();
       return false;
     }
     if (!effectiveClassCodes.length) {
-      setError(
-        'Chưa có danh sách mã lớp. Vui lòng kiểm tra lại ngành và khóa tuyển sinh ở Bước 1.',
-      );
+      setError('Chưa có danh sách mã lớp. Vui lòng kiểm tra lại ngành và khóa tuyển sinh.');
       return false;
     }
     const CLASS_CODE_PATTERN = /^[A-Z0-9]+(?:[_-][A-Z0-9]+)*$/;
     for (let i = 0; i < effectiveClassCodes.length; i++) {
-      const code = effectiveClassCodes[i]?.trim();
-      if (!code || code.length < 2 || code.length > 50 || !CLASS_CODE_PATTERN.test(code)) {
+      const classCode = effectiveClassCodes[i]?.trim();
+      if (
+        !classCode ||
+        classCode.length < 2 ||
+        classCode.length > 50 ||
+        !CLASS_CODE_PATTERN.test(classCode)
+      ) {
         setError(
-          `Mã lớp thứ ${i + 1} ("${code || ''}") không hợp lệ. Chỉ gồm chữ in hoa, số, dấu gạch dưới và gạch nối (2-50 ký tự).`,
+          `Mã lớp thứ ${i + 1} ("${classCode || ''}") không hợp lệ. Chỉ gồm chữ in hoa, số, dấu gạch dưới và gạch nối (2-50 ký tự).`,
         );
         return false;
       }
     }
-    const uniqueSet = new Set(effectiveClassCodes.map((c) => c.trim().toUpperCase()));
-    if (uniqueSet.size !== effectiveClassCodes.length) {
+    const normalizedClassCodes = effectiveClassCodes.map((c) => c.trim().toUpperCase());
+    if (new Set(normalizedClassCodes).size !== normalizedClassCodes.length) {
       setError('Mã các lớp học không được trùng nhau.');
       return false;
     }
+
     setError(null);
     return true;
   }
 
-  function handleGoToStep(step: 1 | 2 | 3) {
-    if (step === currentStep) {
-      return;
-    }
-    if (step > currentStep) {
-      if (currentStep === 1 && !validateStep1()) {
-        return;
-      }
-      if (currentStep === 2 && !validateStep2()) {
-        return;
-      }
-      if (step === 3 && (!validateStep1() || !validateStep2())) {
-        return;
-      }
-    }
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setError(null);
-    setCurrentStep(step);
-  }
 
-  async function handleFinalSubmit() {
-    setError(null);
-    if (!validateStep1()) {
-      setCurrentStep(1);
-      return;
-    }
-    if (!validateStep2()) {
-      setCurrentStep(2);
+    if (!validateBusinessRules()) {
       return;
     }
 
@@ -727,8 +383,8 @@ export function ProgramCreateView() {
 
   if (optionsQuery.isPending) {
     return (
-      <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8">
+      <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-3 text-[#191c1e] transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
+        <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 lg:px-8">
           <FormSkeleton />
         </div>
       </main>
@@ -737,8 +393,8 @@ export function ProgramCreateView() {
 
   if (!options) {
     return (
-      <main className="min-h-dvh bg-[#f7f9fc] pb-12 transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8">
+      <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-3 transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
+        <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 lg:px-8">
           <p className="p-6 text-sm text-[#ba1a1a]">{getApiErrorMessage(optionsQuery.error)}</p>
         </div>
       </main>
@@ -753,742 +409,359 @@ export function ProgramCreateView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8">
+    <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-6 text-[#191c1e] transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
-              <Plus className="size-5" />
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="grid size-9 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b] sm:size-10">
+              <Plus className="size-4.5 sm:size-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+              <h1 className="text-lg font-bold tracking-tight text-[#002b6b] sm:text-2xl">
                 Tạo chương trình
               </h1>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Thiết lập thông tin chương trình đào tạo, ngành, khóa và chỉ tiêu tuyển sinh.
-              </p>
             </div>
           </div>
           <Button
             nativeButton={false}
             render={<Link href="/dashboard/programs" />}
             variant="outline"
-            className="h-10 border-[#002b6b]/35 bg-white text-[#002b6b] shadow-xs hover:bg-[#002b6b]/5"
+            className="h-8.5 shrink-0 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:h-9 sm:px-3.5 sm:text-sm"
           >
-            <ArrowLeft className="mr-2 size-4" />
-            Quay lại danh sách
+            <ArrowLeft className="mr-1.5 size-3.5 sm:size-4" />
+            Quay lại
           </Button>
         </div>
 
-        {/* Stepper Bar */}
-        <nav
-          aria-label="Các bước tạo chương trình"
-          className="no-scrollbar mt-6 overflow-x-auto rounded-xl border border-[#c4c6d2]/60 bg-white p-3 shadow-[0_2px_8px_rgba(0,0,0,0.04)] sm:p-4 md:p-5"
-        >
-          <ol className="flex min-w-max items-center justify-between gap-1 sm:min-w-0 sm:justify-center sm:gap-3 md:gap-6">
-            {STEPS.map(({ id, title }, idx) => (
-              <li key={id} className="flex shrink-0 items-center">
-                {idx > 0 && (
-                  <ArrowRight
-                    className={`mr-2 size-3 sm:mr-4 sm:size-4 ${
-                      currentStep > id - 1 ? 'text-[#002b6b]' : 'text-[#c4c6d2]'
-                    }`}
-                  />
-                )}
-                <button
-                  type="button"
-                  onClick={() => handleGoToStep(id)}
-                  className="group flex cursor-pointer items-center gap-1.5 rounded-lg text-left focus:outline-none sm:gap-2"
-                >
-                  <div
-                    className={`flex size-7.5 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all sm:size-9 sm:text-sm ${getStepCircleClass(
-                      currentStep,
-                      id,
-                    )}`}
-                  >
-                    {currentStep > id ? <Check className="size-3.5 sm:size-4" /> : id}
-                  </div>
-                  <div className="min-w-0">
-                    <p
-                      className={`text-[10px] font-bold tracking-wider uppercase sm:text-xs ${
-                        currentStep === id ? 'text-[#002b6b]' : 'text-[#747782]'
-                      }`}
-                    >
-                      Bước {id}
-                    </p>
-                    <p
-                      className={`hidden truncate text-xs font-semibold sm:text-sm md:block ${
-                        currentStep === id ? 'text-[#191c1e]' : 'text-[#434651]'
-                      }`}
-                    >
-                      {title}
-                    </p>
-                  </div>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </nav>
-
-        {/* Form or Review Card */}
-        {currentStep <= 2 ? (
-          <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-            {/* Form Column */}
-            <form
-              onSubmit={(e) => e.preventDefault()}
-              className="rounded-xl border border-[#c4c6d2] bg-white p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)] lg:col-span-7"
-            >
-              {currentStep === 1 ? (
-                <div>
-                  <div className="border-b border-[#e0e3e6] pb-4">
-                    <h2 className="text-lg font-semibold">Bước 1: Thông tin cơ bản</h2>
-                  </div>
-
-                  <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                    <FormField label="TÊN CHƯƠNG TRÌNH" required className="sm:col-span-2">
-                      <Input
-                        ref={nameInputRef}
-                        required
-                        error={fieldErrors.name}
-                        value={name}
-                        onChange={(e) => {
-                          setName(e.target.value);
-                          if (fieldErrors.name) {
-                            setFieldErrors((prev) => ({ ...prev, name: false }));
-                          }
-                        }}
-                        placeholder="Ví dụ: Chương trình KSTN Kỹ thuật Phần mềm K18"
-                      />
-                    </FormField>
-
-                    <FormField
-                      label="KHOA / ĐƠN VỊ QUẢN LÝ"
+        {/* 2-Column Balanced Minimalist Form */}
+        <form onSubmit={handleSubmit} className="mt-5">
+          <div className="grid grid-cols-1 items-stretch gap-5 sm:gap-6 lg:grid-cols-12">
+            {/* Left Column: Thông tin chương trình (7 cols) */}
+            <div className="flex h-full flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6 lg:col-span-7">
+              <div className="flex flex-1 flex-col justify-between gap-4 sm:gap-5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
+                  <FormField label="TÊN CHƯƠNG TRÌNH" required className="sm:col-span-2">
+                    <Input
+                      ref={nameInputRef}
                       required
-                      error={optionsQuery.error ? getApiErrorMessage(optionsQuery.error) : null}
-                    >
-                      <SearchableSelect
-                        ref={facultySelectRef}
-                        options={facultyOptions}
-                        value={effectiveFacultyCode}
-                        error={fieldErrors.facultyCode}
-                        onChange={(newFaculty) => {
-                          setFacultyCode(newFaculty);
-                          if (fieldErrors.facultyCode) {
-                            setFieldErrors((prev) => ({ ...prev, facultyCode: false }));
-                          }
-                          if (
-                            options &&
-                            !options.majors.some(
-                              (m) => m.facultyCode === newFaculty && m.code === majorCode,
-                            )
-                          ) {
-                            setMajorCode('');
-                          }
-                        }}
-                        disabled={!isSystemAdministrator}
-                        placeholder="Chọn khoa / viện"
-                        searchPlaceholder="Tìm kiếm khoa / viện..."
-                        required
-                      />
-                    </FormField>
+                      value={name}
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        setError(null);
+                      }}
+                      placeholder="Ví dụ: Chương trình KSTN Kỹ thuật Phần mềm K21"
+                      className="h-10 text-sm"
+                    />
+                  </FormField>
 
-                    <FormField label="NGÀNH ÁP DỤNG" required>
-                      <Select
-                        ref={majorSelectRef}
-                        required
-                        error={fieldErrors.majorCode}
-                        value={majorCode}
-                        onChange={(e) => {
-                          setMajorCode(e.target.value);
-                          if (fieldErrors.majorCode) {
-                            setFieldErrors((prev) => ({ ...prev, majorCode: false }));
-                          }
-                        }}
+                  <FormField
+                    label="KHOA / ĐƠN VỊ QUẢN LÝ"
+                    required
+                    error={optionsQuery.error ? getApiErrorMessage(optionsQuery.error) : null}
+                  >
+                    <SearchableSelect
+                      ref={facultySelectRef}
+                      options={facultyOptions}
+                      value={effectiveFacultyCode}
+                      onChange={(newFaculty) => {
+                        setFacultyCode(newFaculty);
+                        setError(null);
+                        if (
+                          options &&
+                          !options.majors.some(
+                            (m) => m.facultyCode === newFaculty && m.code === majorCode,
+                          )
+                        ) {
+                          setMajorCode('');
+                        }
+                      }}
+                      disabled={!isSystemAdministrator}
+                      placeholder="Chọn khoa / viện"
+                      searchPlaceholder="Tìm kiếm khoa / viện..."
+                      required
+                    />
+                  </FormField>
+
+                  <FormField label="NGÀNH ÁP DỤNG" required>
+                    <Select
+                      ref={majorSelectRef}
+                      required
+                      value={majorCode}
+                      onChange={(e) => {
+                        setMajorCode(e.target.value);
+                        setError(null);
+                      }}
+                      disabled={!effectiveFacultyCode || availableMajors.length === 0}
+                      className="h-10 text-sm"
+                    >
+                      <option
+                        value=""
                         disabled={!effectiveFacultyCode || availableMajors.length === 0}
                       >
-                        <option
-                          value=""
-                          disabled={!effectiveFacultyCode || availableMajors.length === 0}
-                        >
-                          {majorSelectPlaceholder}
+                        {majorSelectPlaceholder}
+                      </option>
+                      {availableMajors.map((major) => (
+                        <option key={major.code} value={major.code}>
+                          {major.name} ({major.code})
                         </option>
-                        {availableMajors.map((major) => (
-                          <option key={major.code} value={major.code}>
-                            {major.name} ({major.code})
-                          </option>
-                        ))}
-                      </Select>
+                      ))}
+                    </Select>
+                  </FormField>
+
+                  <FormField label="KHÓA ÁP DỤNG" required>
+                    <InputGroup>
+                      <InputAddon className="text-sm font-semibold">K</InputAddon>
+                      <InputGroupInput
+                        ref={cohortInputRef}
+                        required
+                        type="number"
+                        min="1"
+                        value={entryCohortNumber}
+                        onChange={(e) => {
+                          setEntryCohortNumber(e.target.value);
+                          setError(null);
+                        }}
+                        placeholder="21"
+                        aria-label="Số khóa áp dụng"
+                        className="h-10 text-sm"
+                      />
+                    </InputGroup>
+                  </FormField>
+
+                  <FormField label="MÃ CHƯƠNG TRÌNH" required>
+                    <div className="relative">
+                      <Input
+                        ref={codeInputRef}
+                        required
+                        value={code}
+                        onChange={(e) => {
+                          setCustomCode(e.target.value.toUpperCase().replace(/\s+/g, '_'));
+                          setError(null);
+                        }}
+                        placeholder="Tự sinh khi đủ thông tin"
+                        className={`h-10 font-mono text-sm font-semibold tracking-wider ${isCodeCustomized ? 'pr-9' : ''}`}
+                      />
+                      {isCodeCustomized && (
+                        <button
+                          type="button"
+                          onClick={resetToAutoCode}
+                          title="Đặt lại mã tự động sinh (Khoa_Ngành_K)"
+                          className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-[#002b6b]"
+                        >
+                          <RefreshCw className="size-4" />
+                        </button>
+                      )}
+                    </div>
+                  </FormField>
+                </div>
+
+                <FormField label="MÔ TẢ" className="flex flex-1 flex-col">
+                  <Textarea
+                    rows={3}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Mô tả mục tiêu đào tạo, đối tượng tuyển sinh và các yêu cầu cơ bản..."
+                    className="min-h-[80px] flex-1 text-sm"
+                  />
+                </FormField>
+              </div>
+            </div>
+
+            {/* Right Column: Quy mô & Người phụ trách (5 cols) */}
+            <div className="flex h-full flex-col gap-5 lg:col-span-5">
+              {/* Section 2: Scale & Classes */}
+              <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                    <FormField label="SỐ LỚP DỰ KIẾN" required>
+                      <Input
+                        ref={targetClassesRef}
+                        type="number"
+                        min="1"
+                        max="26"
+                        required
+                        value={targetClasses}
+                        onChange={(e) => {
+                          setTargetClasses(e.target.value);
+                          setError(null);
+                        }}
+                        placeholder="Ví dụ: 2"
+                        className="h-10 text-sm"
+                      />
                     </FormField>
 
-                    <FormField label="KHÓA ÁP DỤNG" required>
-                      <InputGroup error={fieldErrors.entryCohortNumber}>
-                        <InputAddon>K</InputAddon>
-                        <InputGroupInput
-                          ref={cohortInputRef}
-                          required
-                          type="number"
-                          min="1"
-                          value={entryCohortNumber}
-                          onChange={(e) => {
-                            setEntryCohortNumber(e.target.value);
-                            if (fieldErrors.entryCohortNumber) {
-                              setFieldErrors((prev) => ({ ...prev, entryCohortNumber: false }));
-                            }
-                          }}
-                          placeholder="18"
-                          aria-label="Số khóa áp dụng"
-                        />
-                      </InputGroup>
-                    </FormField>
-
-                    <FormField label="MÃ CHƯƠNG TRÌNH" required>
-                      <div className="relative">
-                        <Input
-                          ref={codeInputRef}
-                          required
-                          error={fieldErrors.code}
-                          value={code}
-                          onChange={(e) => {
-                            setCode(e.target.value.toUpperCase().replace(/\s+/g, '_'));
-                            setIsCodeCustomized(true);
-                            if (fieldErrors.code) {
-                              setFieldErrors((prev) => ({ ...prev, code: false }));
-                            }
-                          }}
-                          placeholder="Tự sinh sau khi chọn khoa và ngành"
-                          className={isCodeCustomized ? 'pr-8' : ''}
-                        />
-                        {isCodeCustomized && (
-                          <button
-                            type="button"
-                            onClick={resetToAutoCode}
-                            title="Đặt lại mã tự động sinh (Khoa_Ngành_K)"
-                            className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#747782] hover:text-[#002b6b]"
-                          >
-                            <RefreshCw className="size-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </FormField>
-
-                    <FormField label="MÔ TẢ" className="sm:col-span-2">
-                      <Textarea
-                        rows={3}
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                        placeholder="Mô tả mục tiêu đào tạo, đối tượng tuyển sinh và các yêu cầu cơ bản..."
+                    <FormField label="SỐ SV MỖI LỚP" required>
+                      <Input
+                        ref={targetStudentsRef}
+                        type="number"
+                        min="1"
+                        required
+                        value={targetStudentsPerClass}
+                        onChange={(e) => {
+                          setTargetStudentsPerClass(e.target.value);
+                          setError(null);
+                        }}
+                        placeholder="Ví dụ: 30"
+                        className="h-10 text-sm"
                       />
                     </FormField>
                   </div>
 
-                  <StepActions
-                    onNext={() => {
-                      if (validateStep1()) {
-                        setError(null);
-                        setCurrentStep(2);
-                      }
-                    }}
-                    error={error}
-                  />
-                </div>
-              ) : (
-                <div>
-                  <div className="border-b border-[#e0e3e6] pb-4">
-                    <h2 className="text-lg font-semibold">Bước 2: Quy mô & Phân công</h2>
-                  </div>
+                  {numStudents > 0 && (
+                    <div className="flex items-center gap-2.5 rounded-xl bg-[#f4f7ff] px-3.5 py-2 text-xs font-medium text-[#002b6b] sm:text-sm">
+                      <Users className="size-4 shrink-0 text-[#395ca5]" />
+                      <span>
+                        Chỉ tiêu dự kiến:{' '}
+                        <strong className="font-bold">{numStudents} sinh viên</strong>
+                      </span>
+                    </div>
+                  )}
 
-                  <div className="mt-6 space-y-6">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <FormField label="SỐ LỚP HỌC DỰ KIẾN (1–26)" required>
-                        <Input
-                          type="number"
-                          min="1"
-                          max="26"
-                          value={targetClasses}
-                          onChange={(e) => setTargetClasses(e.target.value)}
-                          placeholder="Ví dụ: 2"
-                        />
-                      </FormField>
-
-                      <FormField label="SỐ SINH VIÊN MỖI LỚP" required>
-                        <Input
-                          type="number"
-                          min="1"
-                          value={targetStudentsPerClass}
-                          onChange={(e) => setTargetStudentsPerClass(e.target.value)}
-                          placeholder="Ví dụ: 20"
-                        />
-                      </FormField>
+                  {/* Class Codes List */}
+                  <div className="border-t border-slate-100 pt-3">
+                    <div className="mb-2.5 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                          DANH SÁCH MÃ LỚP ({effectiveClassCodes.length})
+                        </span>
+                        {isClassCodesCustomized && (
+                          <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+                            Đã sửa
+                          </span>
+                        )}
+                      </div>
+                      {isClassCodesCustomized && (
+                        <button
+                          type="button"
+                          onClick={handleResetClassCodes}
+                          className="flex items-center gap-1 text-xs font-semibold text-[#002b6b] hover:underline"
+                        >
+                          <RefreshCw className="size-3" />
+                          Đặt lại
+                        </button>
+                      )}
                     </div>
 
-                    {numStudents > 0 && numClasses > 0 && (
-                      <div className="flex items-center gap-3 rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] p-3.5 text-xs text-[#002b6b]">
-                        <Users className="size-4 shrink-0 text-[#395ca5]" />
-                        <div>
-                          <p className="font-semibold">
-                            Tổng quy mô tuyển sinh:{' '}
-                            <span className="text-sm font-bold">{numStudents}</span> sinh viên
-                          </p>
-                          <p className="mt-0.5 text-[#434651]">
-                            Dự kiến chia đều cho {numClasses} lớp học (~{avgStudentsPerClass} sinh
-                            viên / lớp).
-                          </p>
-                        </div>
+                    {effectiveClassCodes.length > 0 ? (
+                      <div className="grid h-[108px] [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] grid-cols-1 content-start gap-2 overflow-y-auto pr-1 sm:grid-cols-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 [&::-webkit-scrollbar-track]:bg-transparent">
+                        {effectiveClassCodes.map((classCode, index) => (
+                          <div key={index} className="flex items-center gap-2">
+                            <span className="w-12 shrink-0 font-mono text-xs font-semibold text-slate-500">
+                              Lớp {index + 1}:
+                            </span>
+                            <Input
+                              value={classCode}
+                              onChange={(e) => handleClassCodeChange(index, e.target.value)}
+                              placeholder={generateDefaultClassCode(
+                                effectiveClassCodePrefix,
+                                effectiveCohortNumber,
+                                index,
+                              )}
+                              className="h-9 font-mono text-xs font-semibold tracking-wider uppercase sm:text-sm"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="flex h-[108px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-3 text-center text-xs text-slate-500 sm:text-sm">
+                        {!selectedMajor
+                          ? 'Vui lòng chọn ngành để hiển thị mã lớp.'
+                          : 'Nhập số lớp hợp lệ (1–26) để hiển thị danh sách mã lớp.'}
                       </div>
                     )}
-
-                    {/* Class Codes Configuration */}
-                    <div className="border-t border-[#e0e3e6] pt-5">
-                      <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[12px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
-                              DANH SÁCH MÃ LỚP HỌC ({effectiveClassCodes.length})
-                            </span>
-                            {isClassCodesCustomized && (
-                              <span className="rounded bg-[#ffdad6] px-1.5 py-0.5 text-[10px] font-semibold text-[#93000a]">
-                                Đã tùy chỉnh
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-0.5 text-xs text-[#747782]">
-                            Hệ thống tự động gợi ý mã lớp theo ngành và khóa. Bạn có thể giữ nguyên
-                            hoặc tùy chỉnh từng mã lớp.
-                          </p>
-                        </div>
-                        {isClassCodesCustomized && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={handleResetClassCodes}
-                            className="h-7 shrink-0 cursor-pointer self-start border-[#002b6b]/30 bg-white text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5 sm:self-auto"
-                          >
-                            <RefreshCw className="mr-1.5 size-3" />
-                            Đặt lại mã gợi ý
-                          </Button>
-                        )}
-                      </div>
-
-                      {effectiveClassCodes.length > 0 ? (
-                        <div className="grid gap-2.5 sm:grid-cols-2">
-                          {effectiveClassCodes.map((classCode, index) => (
-                            <div
-                              key={index}
-                              className="flex flex-col gap-1.5 rounded-lg border border-[#e0e3e6] bg-[#fbfcfe] p-3 text-xs"
-                            >
-                              <div className="flex items-center justify-between text-[#747782]">
-                                <span className="font-semibold text-[#191c1e]">
-                                  Lớp {index + 1}:{' '}
-                                  <span className="text-[#002b6b]">{`Lớp ${classCode || '...'}`}</span>
-                                </span>
-                                <span className="font-mono text-[10px] font-bold text-[#747782]">
-                                  #{String.fromCharCode(65 + index)}
-                                </span>
-                              </div>
-                              <Input
-                                value={classCode}
-                                onChange={(e) => handleClassCodeChange(index, e.target.value)}
-                                placeholder={`Ví dụ: ${generateDefaultClassCode(effectiveClassCodePrefix, effectiveCohortNumber, index)}`}
-                                className="h-8 font-mono text-xs font-semibold tracking-wider uppercase"
-                              />
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="rounded-xl border border-dashed border-[#c4c6d2] bg-[#f7f9fc] p-4 text-center text-xs text-[#747782]">
-                          {!selectedMajor
-                            ? 'Vui lòng chọn ngành áp dụng ở Bước 1 để hiển thị danh sách lớp.'
-                            : 'Nhập số lớp hợp lệ (1–26) để hiển thị danh sách mã lớp.'}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="border-t border-[#e0e3e6] pt-5">
-                      <div className="mb-3 flex items-center justify-between">
-                        <div>
-                          <span className="block text-[12px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
-                            NGƯỜI PHỤ TRÁCH CHƯƠNG TRÌNH (CÙNG NGÀNH)
-                          </span>
-                          <p className="mt-0.5 text-xs text-[#747782]">
-                            Phân công một hoặc nhiều cán bộ phụ trách chương trình (tùy chọn).
-                          </p>
-                        </div>
-                        {selectedCoordinators.length > 0 && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setIsCoordinatorModalOpen(true)}
-                            className="h-8 border-[#002b6b]/30 bg-white text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
-                          >
-                            <UserPlus className="mr-1.5 size-3.5" />
-                            Thay đổi danh sách ({selectedCoordinators.length})
-                          </Button>
-                        )}
-                      </div>
-
-                      {selectedCoordinators.length > 0 ? (
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          {selectedCoordinators.map((c) => (
-                            <div
-                              key={c.id}
-                              className="flex items-center justify-between rounded-lg border border-[#e0e3e6] bg-white p-2.5 text-xs"
-                            >
-                              <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                                <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#002b6b] text-[11px] font-bold text-white">
-                                  {c.name.charAt(0)}
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <p className="truncate font-semibold text-[#191c1e]">{c.name}</p>
-                                  <p className="truncate text-[10px] text-[#747782]">
-                                    {c.institutionalCode ? `${c.institutionalCode} · ` : ''}
-                                    {c.email}
-                                  </p>
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setAssignedCoordinatorIds((prev) =>
-                                    prev.filter((id) => id !== c.id),
-                                  )
-                                }
-                                title="Xóa người phụ trách này"
-                                className="rounded p-1 text-[#747782] hover:bg-[#f1f3f9] hover:text-[#ba1a1a]"
-                              >
-                                <Trash2 className="size-4" />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="rounded-xl border border-dashed border-[#c4c6d2] bg-[#f7f9fc] p-6 text-center">
-                          <Users className="mx-auto size-7 text-[#747782]" />
-                          <p className="mt-2 text-sm font-semibold text-[#191c1e]">
-                            Chưa phân công người phụ trách
-                          </p>
-                          <p className="mt-0.5 text-xs text-[#747782]">
-                            Bạn có thể chọn một hoặc nhiều cán bộ cùng ngành để phụ trách hoặc phân
-                            công sau.
-                          </p>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setIsCoordinatorModalOpen(true)}
-                            className="mt-3.5 inline-flex h-9 items-center border-[#002b6b]/35 bg-white text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
-                          >
-                            <UserPlus className="mr-1.5 size-4" />
-                            Chọn người phụ trách
-                          </Button>
-                        </div>
-                      )}
-                    </div>
                   </div>
-
-                  <StepActions
-                    onBack={() => {
-                      setError(null);
-                      setCurrentStep(1);
-                    }}
-                    onNext={() => {
-                      if (validateStep2()) {
-                        setError(null);
-                        setCurrentStep(3);
-                      }
-                    }}
-                    error={error}
-                  />
                 </div>
-              )}
-            </form>
-
-            {/* Live Preview Panel */}
-            <aside className="sticky top-24 rounded-xl border border-[#c4c6d2] bg-white p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)] lg:col-span-5">
-              <div className="border-b border-[#e0e3e6] pb-4">
-                <h3 className="text-lg font-semibold text-[#191c1e]">Xem trước thông tin</h3>
               </div>
 
-              <div className="mt-5 rounded-lg border border-[#e0e3e6] bg-[#f7f9fc] p-4">
-                <p
-                  className={`text-base font-bold sm:text-lg ${
-                    name.trim() ? 'text-[#002b6b]' : 'text-[#747782] italic'
-                  }`}
-                >
-                  {name.trim() || 'Chưa nhập tên chương trình...'}
-                </p>
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                  {[`Mã: ${code.trim() || '—'}`, `Khóa K${entryCohortNumber || '—'}`].map(
-                    (text) => (
-                      <span
-                        key={text}
-                        className="inline-flex items-center rounded-md bg-white px-2.5 py-1 font-medium text-[#434651] shadow-xs ring-1 ring-[#c4c6d2]/60"
-                      >
-                        {text}
+              {/* Section 3: Coordinators */}
+              <div className="flex flex-1 flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+                <div>
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                      NGƯỜI PHỤ TRÁCH{' '}
+                      {selectedCoordinators.length > 0 ? `(${selectedCoordinators.length})` : ''}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setIsCoordinatorModalOpen(true)}
+                      className="h-7.5 border-slate-300 px-2.5 text-xs font-semibold text-[#002b6b] hover:bg-slate-50"
+                    >
+                      <UserPlus className="mr-1 size-3.5" />
+                      {selectedCoordinators.length > 0 ? 'Thay đổi' : '+ Phân công'}
+                    </Button>
+                  </div>
+
+                  {selectedCoordinators.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {selectedCoordinators.map((c) => (
+                        <span
+                          key={c.id}
+                          className="inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-slate-50 py-1 pr-2.5 pl-1.5 text-xs font-medium text-slate-800 shadow-2xs"
+                        >
+                          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#002b6b] text-[10px] font-bold text-white">
+                            {c.name.charAt(0)}
+                          </span>
+                          <span className="max-w-[150px] truncate" title={c.name}>
+                            {c.name}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAssignedCoordinatorIds((prev) => prev.filter((id) => id !== c.id))
+                            }
+                            title="Xóa người phụ trách này"
+                            className="cursor-pointer rounded-full p-0.5 text-slate-400 transition-colors hover:bg-rose-100 hover:text-rose-600"
+                          >
+                            <X className="size-3.5" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-xs text-slate-400 sm:text-sm">
+                      <span className="flex items-center gap-2">
+                        <Users className="size-4 text-slate-400" />
+                        Chưa phân công cán bộ phụ trách
                       </span>
-                    ),
+                    </div>
                   )}
                 </div>
               </div>
-
-              <div className="mt-5 space-y-3.5 text-sm">
-                <div className="flex items-start gap-3">
-                  <Building2 className="mt-0.5 size-4 shrink-0 text-[#395ca5]" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-[#747782]">Khoa / Đơn vị quản lý</p>
-                    <p className="font-semibold text-[#191c1e]">
-                      {selectedFaculty?.name || effectiveFacultyCode || 'Chưa chọn'}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <GraduationCap className="mt-0.5 size-4 shrink-0 text-[#395ca5]" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-[#747782]">Ngành đào tạo</p>
-                    <p
-                      className={`font-semibold ${selectedMajorName ? 'text-[#191c1e]' : 'text-[#747782] italic'}`}
-                    >
-                      {selectedMajorName || 'Chưa chọn ngành áp dụng'}
-                    </p>
-                  </div>
-                </div>
-
-                {(numStudents > 0 || numClasses > 0) && (
-                  <div className="flex items-start gap-3">
-                    <Users className="mt-0.5 size-4 shrink-0 text-[#395ca5]" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-[#747782]">Quy mô dự kiến</p>
-                      <p className="font-semibold text-[#191c1e]">
-                        {numStudents > 0 ? `${numStudents} sinh viên` : ''}
-                        {numStudents > 0 && numClasses > 0 ? ' · ' : ''}
-                        {numClasses > 0 ? `${numClasses} lớp` : ''}
-                        {avgStudentsPerClass > 0 ? ` (~${avgStudentsPerClass} SV/lớp)` : ''}
-                      </p>
-                      {effectiveClassCodes.length > 0 && (
-                        <div className="mt-1.5 flex flex-wrap gap-1">
-                          {effectiveClassCodes.slice(0, 6).map((c, i) => (
-                            <span
-                              key={i}
-                              className="rounded bg-[#e8edff] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#002b6b]"
-                            >
-                              {c}
-                            </span>
-                          ))}
-                          {effectiveClassCodes.length > 6 && (
-                            <span className="self-center text-[10px] text-[#747782]">
-                              +{effectiveClassCodes.length - 6} lớp khác
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-start gap-3">
-                  <UserCheck className="mt-0.5 size-4 shrink-0 text-[#395ca5]" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-[#747782]">
-                      Người phụ trách ({selectedCoordinators.length})
-                    </p>
-                    {selectedCoordinators.length > 0 ? (
-                      <p className="font-semibold text-[#191c1e]">
-                        {selectedCoordinators.map((c) => c.name).join(', ')}
-                      </p>
-                    ) : (
-                      <p className="text-xs text-[#747782] italic">Chưa phân công (tùy chọn)</p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <BookOpen className="mt-0.5 size-4 shrink-0 text-[#395ca5]" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-[#747782]">Mô tả đào tạo</p>
-                    <p
-                      className={`line-clamp-3 text-xs leading-5 ${
-                        description.trim() ? 'text-[#434651]' : 'text-[#747782] italic'
-                      }`}
-                    >
-                      {description.trim() || 'Chưa có mô tả mục tiêu và đối tượng đào tạo.'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </aside>
-          </div>
-        ) : (
-          /* Review screen */
-          <div className="mt-6 rounded-xl border border-[#c4c6d2] bg-white p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
-            <div className="border-b border-[#e0e3e6] pb-4">
-              <h2 className="text-lg font-semibold text-[#191c1e]">Bước 3: Xác nhận thông tin</h2>
             </div>
-
-            <div className="mt-6 space-y-5">
-              {/* Section 1: Basic Info */}
-              <div className="rounded-lg border border-[#e0e3e6] bg-[#fbfcfe] p-4 text-xs">
-                <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <Building2 className="size-4 text-[#002b6b]" />
-                    <h3 className="font-bold tracking-wider text-[#002b6b] uppercase">
-                      1. Thông tin cơ sở & Ngành đào tạo
-                    </h3>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setCurrentStep(1)}
-                    className="h-6 cursor-pointer gap-1 px-2 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
-                  >
-                    <Edit3 className="size-3" />
-                    Chỉnh sửa
-                  </Button>
-                </div>
-
-                <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-                  <div>
-                    <p className="font-medium text-[#747782]">Tên chương trình:</p>
-                    <p className="mt-0.5 text-sm font-bold text-[#191c1e]">{name.trim() || '—'}</p>
-                  </div>
-                  <div>
-                    <p className="font-medium text-[#747782]">Khoa / Viện quản lý:</p>
-                    <p className="mt-0.5 text-sm font-bold text-[#191c1e]">
-                      {selectedFaculty?.name || effectiveFacultyCode || '—'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-medium text-[#747782]">Ngành đào tạo:</p>
-                    <p className="mt-0.5 text-sm font-bold text-[#191c1e]">
-                      {selectedMajorName || '—'} ({majorCode || '—'})
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-medium text-[#747782]">Khóa áp dụng:</p>
-                    <p className="mt-0.5 text-sm font-bold text-[#191c1e]">
-                      K{entryCohortNumber || '—'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-medium text-[#747782]">Mã chương trình:</p>
-                    <p className="mt-0.5 text-sm font-bold text-[#002b6b]">{code.trim() || '—'}</p>
-                  </div>
-                </div>
-
-                {description.trim() && (
-                  <div className="mt-3 border-t border-[#e0e3e6]/70 pt-2.5">
-                    <p className="font-medium text-[#747782]">Mô tả chương trình:</p>
-                    <p className="mt-0.5 leading-relaxed text-[#434651]">{description}</p>
-                  </div>
-                )}
-              </div>
-
-              {/* Section 2: Quota & Coordinators */}
-              <div className="grid items-start gap-5">
-                <div className="flex min-h-full flex-col justify-between rounded-lg border border-[#e0e3e6] bg-[#fbfcfe] p-4 text-xs">
-                  <div>
-                    <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-2.5">
-                      <div className="flex items-center gap-2">
-                        <Users className="size-4 text-[#002b6b]" />
-                        <h3 className="font-bold tracking-wider text-[#002b6b] uppercase">
-                          2. Quy mô dự kiến & Cán bộ phụ trách
-                        </h3>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => setCurrentStep(2)}
-                        className="h-6 cursor-pointer gap-1 px-2 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
-                      >
-                        <Edit3 className="size-3" />
-                        Chỉnh sửa
-                      </Button>
-                    </div>
-
-                    <div className="mt-3 grid grid-cols-3 gap-3">
-                      <div className="rounded-md border border-[#e0e3e6] bg-white p-2.5 text-center">
-                        <p className="font-medium text-[#747782]">Chỉ tiêu SV</p>
-                        <p className="mt-1 text-sm font-bold text-[#191c1e]">
-                          {numStudents > 0 ? `${numStudents} SV` : 'Chưa nhập'}
-                        </p>
-                      </div>
-                      <div className="rounded-md border border-[#e0e3e6] bg-white p-2.5 text-center">
-                        <p className="font-medium text-[#747782]">Số lớp</p>
-                        <p className="mt-1 text-sm font-bold text-[#191c1e]">
-                          {numClasses > 0 ? `${numClasses} lớp` : 'Chưa nhập'}
-                        </p>
-                      </div>
-                      <div className="rounded-md border border-[#d9e2ff] bg-[#f4f7ff] p-2.5 text-center">
-                        <p className="font-semibold text-[#002b6b]">Ước tính quy mô</p>
-                        <p className="mt-1 text-sm font-bold text-[#002b6b]">
-                          {avgStudentsPerClass > 0 ? `~${avgStudentsPerClass} SV/lớp` : '—'}
-                        </p>
-                      </div>
-                    </div>
-
-                    {effectiveClassCodes.length > 0 && (
-                      <div className="mt-3 border-t border-[#e0e3e6]/70 pt-2.5">
-                        <p className="font-medium text-[#747782]">
-                          Danh sách {effectiveClassCodes.length} lớp học sẽ được tạo:
-                        </p>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          {effectiveClassCodes.map((c, i) => (
-                            <span
-                              key={i}
-                              className="inline-flex items-center gap-1.5 rounded-md border border-[#d9e2ff] bg-[#f4f7ff] px-2.5 py-1 text-xs font-medium text-[#002b6b]"
-                            >
-                              <span className="font-semibold">{`Lớp ${c}`}</span>
-                              <span className="font-mono text-[10px] text-[#395ca5]">({c})</span>
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="mt-3 border-t border-[#e0e3e6]/70 pt-2.5">
-                      <p className="font-medium text-[#747782]">
-                        Cán bộ phụ trách ({selectedCoordinators.length}):
-                      </p>
-                      {selectedCoordinators.length > 0 ? (
-                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                          {selectedCoordinators.map((c) => (
-                            <div
-                              key={c.id}
-                              className="flex items-center gap-2 rounded-md border border-[#e0e3e6] bg-white p-2 text-xs"
-                            >
-                              <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#002b6b] text-[10px] font-bold text-white">
-                                {c.name.charAt(0)}
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate font-semibold text-[#191c1e]">{c.name}</p>
-                                <p className="truncate text-[10px] text-[#747782]">{c.email}</p>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="mt-1 text-xs text-[#747782] italic">
-                          Chưa phân công cán bộ phụ trách (có thể bổ sung sau).
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Review footer */}
-            <StepActions
-              onBack={() => {
-                setError(null);
-                setCurrentStep(2);
-              }}
-              onNext={handleFinalSubmit}
-              nextLabel="Tạo chương trình"
-              isPending={mutation.isPending}
-              error={error}
-            />
           </div>
-        )}
+
+          {/* Action Footer */}
+          <div className="mt-5 flex flex-col-reverse gap-3 border-t border-slate-200/80 pt-4 sm:flex-row sm:items-center sm:justify-end">
+            {error && (
+              <p
+                role="alert"
+                className="self-center text-xs font-medium text-rose-600 sm:mr-auto sm:text-sm"
+              >
+                {error}
+              </p>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              nativeButton={false}
+              render={<Link href="/dashboard/programs" />}
+              disabled={mutation.isPending}
+              className="h-10 px-5 text-sm font-semibold text-slate-700"
+            >
+              Hủy
+            </Button>
+            <Button
+              type="submit"
+              disabled={mutation.isPending}
+              className="h-10 bg-[#002b6b] px-6 text-sm font-semibold text-white hover:bg-[#1a428a]"
+            >
+              {mutation.isPending && <LoaderCircle className="mr-2 size-4 animate-spin" />}
+              Tạo chương trình
+            </Button>
+          </div>
+        </form>
       </div>
 
       <CoordinatorModal

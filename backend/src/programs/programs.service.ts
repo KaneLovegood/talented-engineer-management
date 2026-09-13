@@ -9,6 +9,7 @@ import {
 import { AchievementsService } from '../achievements/achievements.service';
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import type { CreateProgramDto } from './dto/create-program.dto';
+import type { UpdateProgramDto } from './dto/update-program.dto';
 import { parseEntryCohortCode } from './program-cohort';
 import { type ProgramScopeFilter, ProgramsRepository } from './programs.repository';
 import type { ProgramStatus } from './schemas/program.schema';
@@ -202,6 +203,109 @@ export class ProgramsService {
     };
   }
 
+  async updateProgramDetails(id: string, dto: UpdateProgramDto, user: AuthUser) {
+    const program = await this.programsRepository.findProgramById(id);
+    if (!program) {
+      throw new NotFoundException('Chương trình không tồn tại.');
+    }
+
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const isMajorHead =
+      user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
+    const isCoordinator =
+      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id);
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+      throw new ForbiddenException('Bạn không có quyền cập nhật chương trình này.');
+    }
+
+    const isChangingFaculty =
+      dto.facultyCode !== undefined && dto.facultyCode !== program.facultyCode;
+    const isChangingMajor = dto.majorCode !== undefined && dto.majorCode !== program.majorCode;
+
+    if (!isSystemAdmin && (isChangingFaculty || isChangingMajor)) {
+      throw new ForbiddenException(
+        'Chỉ Quản trị hệ thống (Admin) mới có quyền thay đổi Khoa hoặc Ngành của chương trình.',
+      );
+    }
+
+    let newFacultyCode: string | undefined;
+    let newMajorCode: string | undefined;
+
+    if (isSystemAdmin) {
+      if (dto.majorCode) {
+        const major = await this.programsRepository.findActiveMajorInScope(dto.majorCode);
+        if (!major) {
+          throw new NotFoundException('Ngành áp dụng không tồn tại.');
+        }
+        if (dto.facultyCode && major.facultyCode !== dto.facultyCode) {
+          throw new BadRequestException('Ngành áp dụng không thuộc khoa đã chọn.');
+        }
+        newMajorCode = major.code;
+        newFacultyCode = major.facultyCode;
+      } else if (dto.facultyCode) {
+        newFacultyCode = dto.facultyCode;
+      }
+    }
+
+    let newEntryCohortCode: string | undefined;
+    let newEntryYear: number | undefined;
+
+    if (dto.entryCohortCode !== undefined && dto.entryCohortCode !== program.entryCohortCode) {
+      if (program.status !== 'DRAFT') {
+        throw new BadRequestException(
+          'Chỉ có thể thay đổi khóa khi chương trình ở trạng thái bản nháp (DRAFT).',
+        );
+      }
+      try {
+        const cohortIdentity = parseEntryCohortCode(dto.entryCohortCode);
+        newEntryCohortCode = cohortIdentity.entryCohortCode;
+        newEntryYear = cohortIdentity.entryYear;
+      } catch {
+        throw new BadRequestException('Khóa tuyển sinh không hợp lệ.');
+      }
+    }
+
+    try {
+      const updated = await this.programsRepository.updateProgramDetails(
+        id,
+        {
+          ...(dto.code === undefined ? {} : { code: dto.code }),
+          ...(dto.description === undefined ? {} : { description: dto.description }),
+          ...(dto.name === undefined ? {} : { name: dto.name }),
+          ...(newFacultyCode === undefined ? {} : { facultyCode: newFacultyCode }),
+          ...(newMajorCode === undefined ? {} : { majorCode: newMajorCode }),
+          ...(newEntryCohortCode === undefined ? {} : { entryCohortCode: newEntryCohortCode }),
+          ...(newEntryYear === undefined ? {} : { entryYear: newEntryYear }),
+          ...(dto.talentedEngineerYear === undefined
+            ? {}
+            : { talentedEngineerYear: dto.talentedEngineerYear }),
+        },
+        user,
+      );
+      if (!updated) {
+        throw new NotFoundException('Chương trình không tồn tại.');
+      }
+      return {
+        code: updated.code,
+        description: updated.description,
+        entryCohortCode: updated.entryCohortCode,
+        entryYear: updated.entryYear,
+        id: updated._id.toString(),
+        name: updated.name,
+        talentedEngineerYear: updated.talentedEngineerYear,
+      };
+    } catch (error) {
+      if (this.isDuplicateKeyError(error)) {
+        const keyPattern = (error as { keyPattern?: Record<string, unknown> }).keyPattern;
+        if (keyPattern?.majorCode === 1 && keyPattern.entryCohortCode === 1) {
+          throw new ConflictException('Chương trình của ngành và khóa tuyển sinh này đã tồn tại.');
+        }
+        throw new ConflictException('Mã chương trình đã tồn tại.');
+      }
+      throw error;
+    }
+  }
+
   async updateClassCapacity(id: string, studentsPerClass: number, user: AuthUser) {
     const program = await this.programsRepository.findProgramById(id);
     if (!program) {
@@ -240,6 +344,33 @@ export class ProgramsService {
       throw new NotFoundException('Không tìm thấy chương trình trong phạm vi quản lý.');
     }
     const updated = await this.programsRepository.incrementTalentedEngineerYear(id, user);
+    if (!updated) {
+      throw new NotFoundException('Không tìm thấy chương trình.');
+    }
+    return { id: updated._id.toString(), talentedEngineerYear: updated.talentedEngineerYear };
+  }
+
+  async updateTalentedEngineerYear(id: string, talentedEngineerYear: number, user: AuthUser) {
+    if (!Number.isInteger(talentedEngineerYear) || talentedEngineerYear < 1) {
+      throw new BadRequestException('Năm Kỹ sư tài năng phải là số nguyên dương.');
+    }
+    const program = await this.programsRepository.findProgramById(id);
+    if (!program) {
+      throw new NotFoundException('Không tìm thấy chương trình.');
+    }
+    const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const isMajorHead =
+      user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
+    const isCoordinator =
+      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id);
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+      throw new NotFoundException('Không tìm thấy chương trình trong phạm vi quản lý.');
+    }
+    const updated = await this.programsRepository.setTalentedEngineerYear(
+      id,
+      talentedEngineerYear,
+      user,
+    );
     if (!updated) {
       throw new NotFoundException('Không tìm thấy chương trình.');
     }

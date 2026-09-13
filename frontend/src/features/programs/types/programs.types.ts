@@ -60,6 +60,16 @@ export interface CreateProgramInput {
   studentsPerClass: number;
 }
 
+export interface UpdateProgramInput {
+  code?: string;
+  description?: string;
+  entryCohortCode?: string;
+  facultyCode?: string;
+  majorCode?: string;
+  name?: string;
+  talentedEngineerYear?: number;
+}
+
 export interface CreatedProgram {
   code: string;
   entryCohortCode: string;

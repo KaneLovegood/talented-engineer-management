@@ -42,6 +42,17 @@ export interface CreateProgramPersistenceInput {
   studentsPerClass: number;
 }
 
+export interface UpdateProgramDetailsInput {
+  code?: string;
+  description?: string;
+  entryCohortCode?: string;
+  entryYear?: number;
+  facultyCode?: string;
+  majorCode?: string;
+  name?: string;
+  talentedEngineerYear?: number;
+}
+
 export interface ProgramScopeFilter {
   _id?: { $in: string[] };
   facultyCode?: { $in: string[] };
@@ -84,6 +95,75 @@ export class ProgramsRepository {
 
   updateProgramStatus(id: string, status: ProgramStatus): Promise<ProgramDocument | null> {
     return this.programModel.findByIdAndUpdate(id, { status }, { returnDocument: 'after' }).exec();
+  }
+
+  async updateProgramDetails(
+    id: string,
+    input: UpdateProgramDetailsInput,
+    user: AuthUser,
+  ): Promise<ProgramDocument | null> {
+    const session = await this.connection.startSession();
+    let updated: ProgramDocument | null = null;
+    try {
+      await session.withTransaction(async () => {
+        const before = await this.programModel.findById(id).session(session).lean().exec();
+        if (!before) {
+          return;
+        }
+        updated = await this.programModel
+          .findByIdAndUpdate(id, { $set: input }, { returnDocument: 'after', session })
+          .exec();
+        if (!updated) {
+          return;
+        }
+        await this.auditModel.create(
+          [
+            {
+              action: 'UPDATE_PROGRAM',
+              actorRole: user.roleCodes[0] ?? 'MAJOR_HEAD',
+              actorUserId: user.id,
+              afterState: {
+                code: updated.code,
+                description: updated.description,
+                name: updated.name,
+                ...(input.facultyCode !== undefined ? { facultyCode: updated.facultyCode } : {}),
+                ...(input.majorCode !== undefined ? { majorCode: updated.majorCode } : {}),
+                ...(input.entryCohortCode !== undefined
+                  ? { entryCohortCode: updated.entryCohortCode, entryYear: updated.entryYear }
+                  : {}),
+                ...(input.talentedEngineerYear !== undefined
+                  ? { talentedEngineerYear: updated.talentedEngineerYear }
+                  : {}),
+              },
+              beforeState: {
+                code: before.code,
+                description: before.description,
+                name: before.name,
+                ...(input.facultyCode !== undefined ? { facultyCode: before.facultyCode } : {}),
+                ...(input.majorCode !== undefined ? { majorCode: before.majorCode } : {}),
+                ...(input.entryCohortCode !== undefined
+                  ? { entryCohortCode: before.entryCohortCode, entryYear: before.entryYear }
+                  : {}),
+                ...(input.talentedEngineerYear !== undefined
+                  ? { talentedEngineerYear: before.talentedEngineerYear }
+                  : {}),
+              },
+              entityId: id,
+              entityType: 'PROGRAM',
+            },
+          ],
+          { session },
+        );
+      });
+    } catch (error) {
+      if (this.isDuplicateKeyError(error)) {
+        throw new ConflictException('Mã chương trình đã tồn tại.');
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+    return updated;
   }
 
   async findLargestClassSize(programId: string): Promise<number> {
@@ -155,6 +235,50 @@ export class ProgramsRepository {
               actorUserId: user.id,
               afterState: { talentedEngineerYear: updated.talentedEngineerYear },
               beforeState: { talentedEngineerYear: updated.talentedEngineerYear - 1 },
+              entityId: id,
+              entityType: 'PROGRAM',
+            },
+          ],
+          { session },
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+    return updated;
+  }
+
+  async setTalentedEngineerYear(
+    id: string,
+    talentedEngineerYear: number,
+    user: AuthUser,
+  ): Promise<ProgramDocument | null> {
+    const session = await this.connection.startSession();
+    let updated: ProgramDocument | null = null;
+    try {
+      await session.withTransaction(async () => {
+        const before = await this.programModel.findById(id).session(session).lean().exec();
+        if (!before) {
+          return;
+        }
+        updated = await this.programModel
+          .findByIdAndUpdate(
+            id,
+            { $set: { talentedEngineerYear } },
+            { returnDocument: 'after', session },
+          )
+          .exec();
+        if (!updated) {
+          return;
+        }
+        await this.auditModel.create(
+          [
+            {
+              action: 'UPDATE_TALENTED_ENGINEER_YEAR',
+              actorRole: user.roleCodes[0] ?? 'MAJOR_HEAD',
+              actorUserId: user.id,
+              afterState: { talentedEngineerYear: updated.talentedEngineerYear },
+              beforeState: { talentedEngineerYear: before.talentedEngineerYear },
               entityId: id,
               entityType: 'PROGRAM',
             },
@@ -392,5 +516,14 @@ export class ProgramsRepository {
     }
 
     return { program: createdProgram, version: createdVersion };
+  }
+
+  private isDuplicateKeyError(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error as { code?: unknown }).code === 11000
+    );
   }
 }
