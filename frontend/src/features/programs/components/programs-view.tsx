@@ -3,95 +3,44 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
-  Building2,
-  CalendarDays,
-  CheckCircle2,
+  Edit,
   Eye,
-  FileEdit,
   GraduationCap,
-  MoreVertical,
   PauseCircle,
+  PlayCircle,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
-  UserCheck,
-  Users,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { deleteProgram, updateProgramStatus } from '@/features/programs/api/programs.api';
+import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
 import {
   programCreationOptionsQueryOptions,
   programQueryKeys,
   programsQueryOptions,
 } from '@/features/programs/hooks/programs.queries';
 import type { ProgramStatus, ProgramSummary } from '@/features/programs/types/programs.types';
-import { coordinatorsQueryOptions } from '@/features/users/hooks/users.queries';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
-const statusLabels: Record<ProgramStatus, string> = {
-  ACTIVE: 'Đang hoạt động',
-  DRAFT: 'Bản nháp',
-  INACTIVE: 'Ngừng hoạt động',
-};
-
 const programFilterStatuses = ['ALL', 'DRAFT', 'ACTIVE', 'INACTIVE'] as const;
 
-function getProgramStatusTheme(status: ProgramStatus) {
-  if (status === 'ACTIVE') {
-    return {
-      badgeClass: 'border border-emerald-200/80 bg-emerald-50 text-emerald-700',
-      cardClass:
-        'border-slate-200/90 border-l-4 border-l-emerald-500 bg-white hover:border-l-emerald-600',
-      dotColor: 'bg-emerald-500',
-      iconBoxClass: 'border-emerald-200/60 bg-emerald-50/80 text-emerald-700',
-      label: statusLabels.ACTIVE,
-    };
-  }
-
-  if (status === 'DRAFT') {
-    return {
-      badgeClass: 'border border-amber-200/80 bg-amber-50 text-amber-700',
-      cardClass:
-        'border-slate-200/90 border-l-4 border-l-amber-500 bg-white hover:border-l-amber-600',
-      dotColor: 'bg-amber-500',
-      iconBoxClass: 'border-amber-200/60 bg-amber-50/80 text-amber-700',
-      label: statusLabels.DRAFT,
-    };
-  }
-
-  return {
-    badgeClass: 'border border-rose-200/80 bg-rose-50 text-rose-700',
-    cardClass: 'border-slate-200/90 border-l-4 border-l-rose-500 bg-white hover:border-l-rose-600',
-    dotColor: 'bg-rose-500',
-    iconBoxClass: 'border-rose-200/60 bg-rose-50/80 text-rose-700',
-    label: statusLabels.INACTIVE,
-  };
-}
-
 export function ProgramsView() {
-  const router = useRouter();
   const { user, isSystemAdmin, canCreate, canRead } = useRbac();
   const queryClient = useQueryClient();
   const isSystemAdministrator = isSystemAdmin;
-  const userDefaultFacultyCode = user?.facultyCodes?.[0] || 'FIT';
+  const userDefaultFacultyCode = user?.facultyCodes?.[0] ?? 'FIT';
   const canCreateProgram = canCreate('PROGRAM');
   const hasReadPermission = canRead('PROGRAM');
 
@@ -111,7 +60,6 @@ export function ProgramsView() {
     enabled: canCreateProgram,
   });
 
-  const coordinatorsQuery = useQuery(coordinatorsQueryOptions());
   const programsQuery = useQuery(programsQueryOptions());
   const programs = useMemo<ProgramSummary[]>(() => programsQuery.data ?? [], [programsQuery.data]);
   const error = programsQuery.error ? getApiErrorMessage(programsQuery.error) : null;
@@ -121,7 +69,7 @@ export function ProgramsView() {
     mutationFn: ({ id, status: newStatus }: { id: string; status: ProgramStatus }) =>
       updateProgramStatus(id, newStatus),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
       notification.success('Đã cập nhật trạng thái chương trình.');
     },
     onError: (err) => {
@@ -189,12 +137,16 @@ export function ProgramsView() {
     });
   }, [effectiveFacultyFilter, programs, query, status]);
 
-  const stats = useMemo(() => {
-    const active = programs.filter((p) => p.status === 'ACTIVE').length;
-    const draft = programs.filter((p) => p.status === 'DRAFT').length;
-    const inactive = programs.filter((p) => p.status === 'INACTIVE').length;
-    return { active, draft, inactive, total: programs.length };
-  }, [programs]);
+  const isFilterActive =
+    Boolean(query.trim()) || status !== 'ALL' || (isSystemAdministrator && faculty !== 'ALL');
+
+  const handleResetFilters = () => {
+    void setFilters({
+      faculty: 'ALL',
+      q: null,
+      status: 'ALL',
+    });
+  };
 
   function canManageProgram(program: ProgramSummary): boolean {
     if (isSystemAdministrator) {
@@ -227,8 +179,8 @@ export function ProgramsView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
+    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
+      <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
@@ -244,91 +196,108 @@ export function ProgramsView() {
               </p>
             </div>
           </div>
-          {canCreateProgram ? (
+          {canCreateProgram && (
             <Button
               nativeButton={false}
               render={<Link href="/dashboard/programs/new" />}
               className="h-10 bg-[#002b6b] px-4 text-white shadow-xs transition-all hover:bg-[#1a428a]"
             >
-              <Plus aria-hidden="true" className="size-4" />
+              <Plus aria-hidden="true" className="mr-1.5 size-4" />
               Thêm chương trình
             </Button>
-          ) : null}
+          )}
         </div>
 
-        {/* Filter Controls & Status Tabs */}
-        <section className="mt-6 flex flex-col gap-3 rounded-2xl border border-[#c4c6d2]/40 bg-white p-3 shadow-[0_4px_20px_rgba(0,0,0,0.05)] sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#747782]"
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => void setFilters({ q: event.target.value || null })}
-              placeholder="Tìm theo tên, mã, ngành hoặc khoa..."
-              aria-label="Tìm kiếm chương trình"
-              className="h-10 w-full rounded-xl border border-transparent bg-[#f2f4f7] pr-4 pl-9 text-xs transition-colors placeholder:text-[#747782] focus:border-[#002b6b] focus:bg-white focus:outline-none"
-            />
+        {/* Filter Card */}
+        <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+              Bộ lọc tìm kiếm
+            </span>
+            {isFilterActive && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleResetFilters}
+                className="h-7 cursor-pointer gap-1 px-2 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
+              >
+                <RotateCcw className="size-3" />
+                Xóa bộ lọc
+              </Button>
+            )}
           </div>
 
-          {isSystemAdministrator ? (
-            <select
-              value={effectiveFacultyFilter}
-              onChange={(event) =>
-                void setFilters({
-                  faculty: event.target.value,
-                })
-              }
-              disabled={!isSystemAdministrator}
-              title={
-                !isSystemAdministrator
-                  ? 'Chủ nhiệm ngành và các vai trò khác cố định theo khoa của mình'
-                  : 'Chọn khoa hoặc viện để lọc'
-              }
-              className={`h-10 w-full rounded-xl border border-[#c4c6d2]/40 px-3 text-xs outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 sm:w-auto ${
-                !isSystemAdministrator
-                  ? 'cursor-not-allowed bg-[#f2f4f7] text-[#5d5f68]'
-                  : 'bg-white'
-              }`}
-            >
-              <option value="ALL">Tất cả khoa</option>
-              {facultiesOptions.map((f) => (
-                <option key={f.code} value={f.code}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <div className="flex h-10 items-center rounded-xl bg-[#f2f4f7] px-3 text-xs font-semibold text-[#434651]">
-              {facultiesOptions.find((f) => f.code === effectiveFacultyFilter)?.name ??
-                effectiveFacultyFilter}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+            {/* Search Input */}
+            <div className="relative sm:col-span-2 lg:col-span-6">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => void setFilters({ q: event.target.value || null })}
+                placeholder="Tìm theo tên, mã, ngành hoặc khoa..."
+                aria-label="Tìm kiếm chương trình"
+                className="h-10 w-full rounded-lg border border-slate-200 bg-[#f8fafc] pr-4 pl-9 text-xs transition-colors placeholder:text-slate-400 focus:border-[#002b6b] focus:bg-white focus:outline-none"
+              />
             </div>
-          )}
 
-          <select
-            value={status}
-            onChange={(event) =>
-              void setFilters({
-                status: event.target.value as (typeof programFilterStatuses)[number],
-              })
-            }
-            aria-label="Lọc theo trạng thái"
-            className="h-10 rounded-xl border border-[#c4c6d2]/40 bg-white px-3 text-xs text-[#191c1e] focus:border-[#002b6b] focus:outline-none"
-          >
-            <option value="ALL">Tất cả trạng thái</option>
-            <option value="ACTIVE">Đang hoạt động</option>
-            <option value="DRAFT">Bản nháp</option>
-            <option value="INACTIVE">Ngừng hoạt động</option>
-          </select>
+            {/* Faculty Select */}
+            <div className="lg:col-span-3">
+              {isSystemAdministrator ? (
+                <select
+                  value={effectiveFacultyFilter}
+                  onChange={(event) =>
+                    void setFilters({
+                      faculty: event.target.value,
+                    })
+                  }
+                  title="Chọn khoa hoặc đơn vị để lọc"
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+                >
+                  <option value="ALL">Tất cả khoa / đơn vị</option>
+                  {facultiesOptions.map((f) => (
+                    <option key={f.code} value={f.code}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-[#f8fafc] px-3 text-xs font-medium text-slate-700">
+                  {facultiesOptions.find((f) => f.code === effectiveFacultyFilter)?.name ??
+                    effectiveFacultyFilter}
+                </div>
+              )}
+            </div>
+
+            {/* Status Select */}
+            <div className="lg:col-span-3">
+              <select
+                value={status}
+                onChange={(event) =>
+                  void setFilters({
+                    status: event.target.value as (typeof programFilterStatuses)[number],
+                  })
+                }
+                aria-label="Lọc theo trạng thái"
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+              >
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="ACTIVE">Đang hoạt động</option>
+                <option value="DRAFT">Bản nháp</option>
+                <option value="INACTIVE">Ngừng hoạt động</option>
+              </select>
+            </div>
+          </div>
         </section>
 
         {/* Error Alert */}
-        {error ? (
+        {error && (
           <div
             role="alert"
-            className="mt-6 flex flex-col gap-3 rounded-xl border border-[#ba1a1a]/30 bg-[#ffdad6] p-4 text-sm text-[#93000a] sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 rounded-xl border border-[#ba1a1a]/30 bg-[#ffdad6] p-4 text-sm text-[#93000a] sm:flex-row sm:items-center sm:justify-between"
           >
             <span className="flex gap-2">
               <AlertTriangle aria-hidden="true" className="size-5 shrink-0" />
@@ -343,220 +312,223 @@ export function ProgramsView() {
               Thử lại
             </Button>
           </div>
-        ) : null}
-
-        {/* Program Cards Grid */}
-        {isLoading && (
-          <CardGridSkeleton className="mt-6" count={4} label="Đang tải danh sách chương trình..." />
         )}
 
+        {/* Program Table View (Minimalist Design) */}
+        {isLoading && <TableSkeleton rows={5} label="Đang tải danh sách chương trình..." />}
+
         {!isLoading && visiblePrograms.length > 0 && (
-          <div className="mt-6 space-y-4">
-            {visiblePrograms.map((program) => {
-              const hasManagePermission = canManageProgram(program);
-              const hasDeletePermission = canDeleteProgram(program);
-              const theme = getProgramStatusTheme(program.status);
+          <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                  <tr>
+                    <th scope="col" className="w-12 px-4 py-3 text-center">
+                      STT
+                    </th>
+                    <th scope="col" className="w-36 px-4 py-3">
+                      Mã chương trình
+                    </th>
+                    <th scope="col" className="min-w-[200px] px-4 py-3">
+                      Tên chương trình
+                    </th>
+                    <th scope="col" className="min-w-[180px] px-4 py-3">
+                      Khoa / Ngành
+                    </th>
+                    <th scope="col" className="w-24 px-4 py-3">
+                      Khóa
+                    </th>
+                    <th scope="col" className="w-32 px-4 py-3">
+                      Trạng thái
+                    </th>
+                    <th scope="col" className="w-36 px-4 py-3 text-right">
+                      Thao tác
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {visiblePrograms.map((program, index) => {
+                    const hasManagePermission = canManageProgram(program);
+                    const hasDeletePermission = canDeleteProgram(program);
+                    const isActive = program.status === 'ACTIVE';
+                    const isDraft = program.status === 'DRAFT';
+                    const cohortLabel =
+                      program.entryCohortCode.startsWith('K') ||
+                      program.entryCohortCode.startsWith('k')
+                        ? program.entryCohortCode.toUpperCase()
+                        : `K${program.entryCohortCode}`;
 
-              const assignedCoordinators =
-                coordinatorsQuery.data?.filter((c) => c.programIds?.includes(program.id)) ?? [];
+                    const rowBgClass = isActive
+                      ? 'bg-emerald-50/30 hover:bg-emerald-50/60'
+                      : isDraft
+                        ? 'bg-amber-50/30 hover:bg-amber-50/60'
+                        : 'bg-slate-50/30 hover:bg-slate-50/60';
 
-              return (
-                <article
-                  key={program.id}
-                  onClick={() => router.push(`/dashboard/programs/${program.id}`)}
-                  className={`group relative flex cursor-pointer flex-col gap-4 rounded-2xl border p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between ${theme.cardClass}`}
-                >
-                  <div className="flex min-w-0 flex-1 items-start gap-4">
-                    {/* Icon Box */}
-                    <span
-                      className={`grid size-12 shrink-0 place-items-center rounded-2xl border shadow-2xs ${theme.iconBoxClass}`}
-                    >
-                      <GraduationCap aria-hidden="true" className="size-6" />
-                    </span>
+                    return (
+                      <tr key={program.id} className={`transition-colors ${rowBgClass}`}>
+                        {/* STT */}
+                        <td className="px-4 py-3.5 text-center text-xs text-slate-400">
+                          {index + 1}
+                        </td>
 
-                    {/* Program Information */}
-                    <div className="min-w-0 flex-1">
-                      {/* Top Badges */}
-                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${theme.badgeClass}`}
-                        >
-                          <span
-                            className={`size-1.5 rounded-full ${theme.dotColor}`}
-                            aria-hidden="true"
-                          />
-                          {theme.label}
-                        </span>
-
-                        <span className="rounded-md border border-slate-200/70 bg-slate-100/80 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
-                          {program.code}
-                        </span>
-
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[#d9e2ff] px-2.5 py-0.5 text-[10px] font-bold text-[#001944]">
-                          <CalendarDays className="size-3" />
-                          Khóa {program.entryCohortCode}
-                        </span>
-
-                        <span className="rounded-md bg-[#e8f0ff] px-2.5 py-0.5 text-[10px] font-bold text-[#395ca5]">
-                          Năm Kỹ sư tài năng {program.talentedEngineerYear}
-                        </span>
-
-                        {program.studentsPerClass !== undefined &&
-                        program.studentsPerClass !== null ? (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-[#e0f2fe] px-2.5 py-0.5 text-[10px] font-bold text-[#0369a1]">
-                            <Users className="size-3" />
-                            {program.studentsPerClass} SV/lớp
+                        {/* Program Code (Clean Mono Text) */}
+                        <td className="px-4 py-3.5">
+                          <span className="font-mono text-xs font-semibold text-slate-900">
+                            {program.code}
                           </span>
-                        ) : null}
-                      </div>
+                        </td>
 
-                      {/* Title */}
-                      <h3 className="mt-1.5 text-base leading-snug font-bold text-slate-900 transition-colors group-hover:text-[#002b6b] sm:text-lg">
-                        {program.name}
-                      </h3>
-
-                      {/* Meta: Faculty, Major, Coordinators */}
-                      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-[#395ca5]">
-                          <Building2 className="size-3.5 shrink-0" />
-                          {program.facultyName}
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                          <GraduationCap className="size-3.5 shrink-0" />
-                          {program.majorName}
-                        </span>
-
-                        <span className="inline-flex items-center gap-1.5 text-slate-500">
-                          <UserCheck className="size-3.5 shrink-0 text-[#002b6b]" />
-                          {assignedCoordinators.length > 0 ? (
-                            <span>
-                              Cán bộ:{' '}
-                              <strong className="font-semibold text-slate-800">
-                                {assignedCoordinators.map((c) => c.name).join(', ')}
-                              </strong>
-                            </span>
-                          ) : (
-                            <span className="text-slate-400 italic">Chưa phân công cán bộ</span>
+                        {/* Program Name */}
+                        <td className="px-4 py-3.5">
+                          <Link
+                            href={`/dashboard/programs/${program.id}`}
+                            className="font-semibold text-slate-900 transition-colors hover:text-[#002b6b] hover:underline"
+                          >
+                            {program.name}
+                          </Link>
+                          {program.description && (
+                            <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                              {program.description}
+                            </p>
                           )}
-                        </span>
-                      </div>
+                        </td>
 
-                      {/* Description if present */}
-                      {program.description ? (
-                        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-500">
-                          {program.description}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
+                        {/* Faculty & Major (Clean Hierarchy) */}
+                        <td className="px-4 py-3.5">
+                          <div className="font-medium text-slate-900">{program.majorName}</div>
+                          <div className="text-[11px] text-slate-500">{program.facultyName}</div>
+                        </td>
 
-                  {/* Actions Right Column */}
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pt-0 lg:pl-6"
-                  >
-                    <Link
-                      href={`/dashboard/programs/${program.id}`}
-                      aria-label={`Xem chi tiết chương trình ${program.name}`}
-                      title="Xem chi tiết chương trình"
-                      className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200/80 bg-slate-50/80 text-slate-700 transition hover:border-[#002b6b]/40 hover:bg-[#e9efff]/50 hover:text-[#002b6b]"
-                    >
-                      <Eye aria-hidden="true" className="size-4" />
-                    </Link>
+                        {/* Cohort */}
+                        <td className="px-4 py-3.5">
+                          <span className="font-medium text-slate-900">{cohortLabel}</span>
+                        </td>
 
-                    {hasManagePermission ? (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <button
-                              type="button"
-                              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200/80 bg-slate-50/80 text-[#747782] transition hover:bg-[#f2f4f7] hover:text-[#191c1e]"
-                              aria-label="Thao tác"
+                        {/* Status (Minimal Dot Variant) */}
+                        <td className="px-4 py-3.5">
+                          <ProgramStatusBadge status={program.status} variant="dot" />
+                        </td>
+
+                        {/* Actions (Minimalist Icon Buttons) */}
+                        <td className="px-4 py-3.5 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            {/* Toggle Pause / Resume Button (1 nút thay phiên nhau) */}
+                            {hasManagePermission && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  statusMutation.mutate({
+                                    id: program.id,
+                                    status: isActive ? 'INACTIVE' : 'ACTIVE',
+                                  })
+                                }
+                                disabled={statusMutation.isPending}
+                                title={
+                                  isActive
+                                    ? 'Ngừng hoạt động (Tạm dừng)'
+                                    : 'Kích hoạt (Tiếp tục chương trình)'
+                                }
+                                aria-label={
+                                  isActive
+                                    ? `Ngừng hoạt động chương trình ${program.name}`
+                                    : `Kích hoạt chương trình ${program.name}`
+                                }
+                                className={`grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors ${
+                                  isActive
+                                    ? 'hover:bg-amber-50 hover:text-amber-600'
+                                    : 'hover:bg-emerald-50 hover:text-emerald-600'
+                                }`}
+                              >
+                                {isActive ? (
+                                  <PauseCircle className="size-4" />
+                                ) : (
+                                  <PlayCircle className="size-4" />
+                                )}
+                              </button>
+                            )}
+
+                            {/* View Detail Button (Con mắt) */}
+                            <Link
+                              href={`/dashboard/programs/${program.id}`}
+                              title="Xem chi tiết chương trình"
+                              aria-label={`Xem chi tiết chương trình ${program.name}`}
+                              className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
                             >
-                              <MoreVertical className="size-4" />
-                            </button>
-                          }
-                        />
-                        <DropdownMenuContent align="end" className="w-52">
-                          {program.status !== 'ACTIVE' ? (
-                            <DropdownMenuItem
-                              onClick={() =>
-                                statusMutation.mutate({ id: program.id, status: 'ACTIVE' })
-                              }
-                            >
-                              <CheckCircle2 className="mr-2 size-4 text-[#0b6b3e]" />
-                              Kích hoạt chương trình
-                            </DropdownMenuItem>
-                          ) : null}
+                              <Eye className="size-4" />
+                            </Link>
 
-                          {program.status !== 'DRAFT' ? (
-                            <DropdownMenuItem
-                              onClick={() =>
-                                statusMutation.mutate({ id: program.id, status: 'DRAFT' })
-                              }
-                            >
-                              <FileEdit className="mr-2 size-4 text-[#735a00]" />
-                              Chuyển về bản nháp
-                            </DropdownMenuItem>
-                          ) : null}
+                            {/* Edit Button (Bút chì) */}
+                            {hasManagePermission && (
+                              <Link
+                                href={`/dashboard/programs/${program.id}`}
+                                title="Chỉnh sửa và quản lý lớp học"
+                                aria-label={`Chỉnh sửa chương trình ${program.name}`}
+                                className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
+                              >
+                                <Edit className="size-4" />
+                              </Link>
+                            )}
 
-                          {program.status !== 'INACTIVE' ? (
-                            <DropdownMenuItem
-                              onClick={() =>
-                                statusMutation.mutate({ id: program.id, status: 'INACTIVE' })
-                              }
-                            >
-                              <PauseCircle className="mr-2 size-4 text-[#747782]" />
-                              Ngừng hoạt động
-                            </DropdownMenuItem>
-                          ) : null}
-
-                          {hasDeletePermission ? (
-                            <>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem
-                                destructive
+                            {/* Delete Button (Thùng rác) */}
+                            {hasDeletePermission && (
+                              <button
+                                type="button"
                                 onClick={() => {
                                   setDeleteAdminReason('');
                                   setProgramToDelete(program);
                                 }}
+                                title="Xóa chương trình"
+                                aria-label={`Xóa chương trình ${program.name}`}
+                                className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
                               >
-                                <Trash2 className="mr-2 size-4" />
-                                Xóa chương trình
-                              </DropdownMenuItem>
-                            </>
-                          ) : null}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    ) : null}
-                  </div>
-                </article>
-              );
-            })}
+                                <Trash2 className="size-4" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Table Bottom Summary */}
+            <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-right text-xs text-slate-500">
+              Hiển thị{' '}
+              <span className="font-semibold text-slate-900">{visiblePrograms.length}</span> /{' '}
+              <span className="font-semibold text-slate-900">{programs.length}</span> chương trình
+            </div>
           </div>
         )}
 
+        {/* Empty State */}
         {!isLoading && visiblePrograms.length === 0 && (
-          <section className="mt-6 flex min-h-72 flex-col items-center justify-center rounded-2xl border border-dashed border-[#c4c6d2] bg-white p-6 text-center shadow-xs">
+          <section className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center shadow-xs">
             <span className="grid size-12 place-items-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
               <GraduationCap aria-hidden="true" className="size-6" />
             </span>
-            <h2 className="mt-4 font-[family-name:var(--font-hanken)] text-lg font-semibold">
+            <h2 className="mt-4 font-[family-name:var(--font-hanken)] text-lg font-semibold text-slate-900">
               {programs.length ? 'Không có chương trình phù hợp' : 'Chưa có chương trình nào'}
             </h2>
-            <p className="mt-2 max-w-md text-sm leading-5 text-[#434651]">
+            <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
               {programs.length
-                ? 'Thử thay đổi từ khóa hoặc bộ lọc trạng thái.'
-                : 'Thêm chương trình đầu tiên và chọn bộ tiêu chí áp dụng.'}
+                ? 'Thử thay đổi từ khóa hoặc bộ lọc trạng thái để tìm kiếm lại.'
+                : 'Bắt đầu bằng cách thêm chương trình đào tạo KSTN đầu tiên.'}
             </p>
+            {isFilterActive && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleResetFilters}
+                className="mt-4 h-9 gap-1.5 border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <RotateCcw className="size-3.5" />
+                Xóa bộ lọc
+              </Button>
+            )}
           </section>
         )}
-
-        {!isLoading && visiblePrograms.length > 0 ? (
-          <p className="mt-4 text-right text-[12px] text-[#747782]">
-            Hiển thị {visiblePrograms.length} / {programs.length} chương trình
-          </p>
-        ) : null}
       </div>
 
       {/* Confirmation Modal for Program Deletion */}

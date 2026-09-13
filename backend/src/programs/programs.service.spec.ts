@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import type { CreateProgramDto } from './dto/create-program.dto';
@@ -26,6 +26,12 @@ const majorHead: AuthUser = {
   name: 'Major Head',
   programIds: [],
   roleCodes: ['MAJOR_HEAD'],
+};
+
+const systemAdmin: AuthUser = {
+  ...majorHead,
+  majorCodes: [],
+  roleCodes: ['SYSTEM_ADMINISTRATOR'],
 };
 
 describe('ProgramsService createProgram', () => {
@@ -188,6 +194,180 @@ describe('ProgramsService incrementTalentedEngineerYear', () => {
       talentedEngineerYear: 2,
     });
     expect(repository.incrementTalentedEngineerYear).toHaveBeenCalledWith(programId, coordinator);
+  });
+});
+
+describe('ProgramsService updateTalentedEngineerYear', () => {
+  it('allows setting the Program year to a specific value', async () => {
+    const programId = '01991f90-5f6b-7000-8000-000000000001';
+    const repository = {
+      findProgramById: jest.fn().mockResolvedValue({ _id: programId, majorCode: 'SE' }),
+      setTalentedEngineerYear: jest
+        .fn()
+        .mockResolvedValue({ _id: programId, talentedEngineerYear: 3 }),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+
+    await expect(service.updateTalentedEngineerYear(programId, 3, majorHead)).resolves.toEqual({
+      id: programId,
+      talentedEngineerYear: 3,
+    });
+    expect(repository.setTalentedEngineerYear).toHaveBeenCalledWith(programId, 3, majorHead);
+  });
+
+  it('rejects non-positive year numbers', async () => {
+    const programId = '01991f90-5f6b-7000-8000-000000000001';
+    const service = new ProgramsService({} as never, {} as never);
+
+    await expect(service.updateTalentedEngineerYear(programId, 0, majorHead)).rejects.toThrow(
+      'Năm Kỹ sư tài năng phải là số nguyên dương.',
+    );
+  });
+});
+
+describe('ProgramsService updateProgramDetails', () => {
+  const programId = '01991f90-5f6b-7000-8000-000000000001';
+  const program = {
+    _id: programId,
+    code: 'SE_K18',
+    description: 'Before',
+    entryCohortCode: 'K18',
+    entryYear: 2022,
+    majorCode: 'SE',
+    name: 'Software Engineering K18',
+    status: 'DRAFT',
+  };
+
+  it('updates mutable metadata for the assigned Major Head', async () => {
+    const repository = {
+      findProgramById: jest.fn().mockResolvedValue(program),
+      updateProgramDetails: jest.fn().mockResolvedValue({
+        ...program,
+        code: 'SE_K18_A',
+        description: 'After',
+        entryCohortCode: 'K19',
+        entryYear: 2023,
+        name: 'Software Engineering K18 A',
+      }),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const dto = {
+      code: 'SE_K18_A',
+      description: 'After',
+      entryCohortCode: 'K19',
+      majorCode: 'SE',
+      name: 'Software Engineering K18 A',
+    };
+
+    await expect(service.updateProgramDetails(programId, dto, majorHead)).resolves.toEqual({
+      code: 'SE_K18_A',
+      description: 'After',
+      entryCohortCode: 'K19',
+      entryYear: 2023,
+      id: programId,
+      name: 'Software Engineering K18 A',
+    });
+    expect(repository.updateProgramDetails).toHaveBeenCalledWith(
+      programId,
+      {
+        code: 'SE_K18_A',
+        description: 'After',
+        entryCohortCode: 'K19',
+        entryYear: 2023,
+        name: 'Software Engineering K18 A',
+      },
+      majorHead,
+    );
+  });
+
+  it('forbids changing entryCohortCode when program is not DRAFT', async () => {
+    const repository = {
+      findProgramById: jest.fn().mockResolvedValue({
+        ...program,
+        status: 'PUBLISHED',
+      }),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+
+    await expect(
+      service.updateProgramDetails(programId, { entryCohortCode: 'K20' }, majorHead),
+    ).rejects.toThrow('Chỉ có thể thay đổi khóa khi chương trình ở trạng thái bản nháp (DRAFT).');
+  });
+
+  it('forbids a Major Head outside the Program major', async () => {
+    const repository = { findProgramById: jest.fn().mockResolvedValue(program) };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+
+    await expect(
+      service.updateProgramDetails(
+        programId,
+        { name: 'Updated name' },
+        { ...majorHead, majorCodes: ['CS'] },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('allows system admin to update facultyCode and majorCode', async () => {
+    const repository = {
+      findActiveMajorInScope: jest.fn().mockResolvedValue({ code: 'CS', facultyCode: 'FIT' }),
+      findProgramById: jest.fn().mockResolvedValue(program),
+      updateProgramDetails: jest.fn().mockResolvedValue({
+        ...program,
+        code: 'CS_K18',
+        facultyCode: 'FIT',
+        majorCode: 'CS',
+      }),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+
+    await expect(
+      service.updateProgramDetails(programId, { facultyCode: 'FIT', majorCode: 'CS' }, systemAdmin),
+    ).resolves.toEqual({
+      code: 'CS_K18',
+      description: 'Before',
+      entryCohortCode: 'K18',
+      entryYear: 2022,
+      id: programId,
+      name: 'Software Engineering K18',
+      talentedEngineerYear: undefined,
+    });
+    expect(repository.updateProgramDetails).toHaveBeenCalledWith(
+      programId,
+      { facultyCode: 'FIT', majorCode: 'CS' },
+      systemAdmin,
+    );
+  });
+
+  it('forbids non-admin from updating facultyCode or majorCode', async () => {
+    const repository = { findProgramById: jest.fn().mockResolvedValue(program) };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+
+    await expect(
+      service.updateProgramDetails(programId, { majorCode: 'CS' }, majorHead),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('returns the repository duplicate-code conflict', async () => {
+    const repository = {
+      findProgramById: jest.fn().mockResolvedValue(program),
+      updateProgramDetails: jest
+        .fn()
+        .mockRejectedValue(new ConflictException('Mã chương trình đã tồn tại.')),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+
+    await expect(
+      service.updateProgramDetails(programId, { code: 'CS_K18' }, majorHead),
+    ).rejects.toThrow('Mã chương trình đã tồn tại.');
+  });
+
+  it('returns not found when the Program does not exist', async () => {
+    const repository = { findProgramById: jest.fn().mockResolvedValue(null) };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+
+    await expect(
+      service.updateProgramDetails(programId, { name: 'Updated name' }, majorHead),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
 
