@@ -37,11 +37,10 @@ export interface ConfirmationModalProps {
 const variantConfig: Record<
   ConfirmationModalVariant,
   {
-    iconBadgeClass: string;
-    defaultIcon: React.ReactNode;
     confirmButtonClass: string;
     defaultConfirmText: string;
-    borderClass: string;
+    defaultIcon: React.ReactNode;
+    iconBadgeClass: string;
   }
 > = {
   info: {
@@ -49,49 +48,42 @@ const variantConfig: Record<
     defaultIcon: <Info aria-hidden="true" className="size-5" />,
     confirmButtonClass: 'bg-[#002b6b] text-white hover:bg-[#1a428a]',
     defaultConfirmText: 'Xác nhận',
-    borderClass: 'border-slate-100',
   },
   edit: {
     iconBadgeClass: 'bg-[#e9efff] text-[#002b6b]',
     defaultIcon: <Pencil aria-hidden="true" className="size-5" />,
     confirmButtonClass: 'bg-[#002b6b] text-white hover:bg-[#1a428a]',
     defaultConfirmText: 'Tạo phiên bản mới',
-    borderClass: 'border-slate-100',
   },
   danger: {
-    iconBadgeClass: 'bg-[#ffdad6] text-[#ba1a1a] ring-4 ring-[#ffdad6]/60 shadow-xs',
-    defaultIcon: <AlertTriangle aria-hidden="true" className="size-6 stroke-[2.2]" />,
+    iconBadgeClass: 'bg-rose-50 text-rose-600 border border-rose-100',
+    defaultIcon: <AlertTriangle aria-hidden="true" className="size-5.5 stroke-[2]" />,
     confirmButtonClass: 'bg-[#ba1a1a] text-white hover:bg-[#93000a]',
     defaultConfirmText: 'Xóa vĩnh viễn',
-    borderClass: 'border-red-200/80 shadow-red-500/10',
   },
   destructive: {
-    iconBadgeClass: 'bg-[#ffdad6] text-[#ba1a1a] ring-4 ring-[#ffdad6]/60 shadow-xs',
-    defaultIcon: <AlertOctagon aria-hidden="true" className="size-6 stroke-[2.2]" />,
+    iconBadgeClass: 'bg-rose-50 text-rose-600 border border-rose-100',
+    defaultIcon: <AlertOctagon aria-hidden="true" className="size-5.5 stroke-[2]" />,
     confirmButtonClass: 'bg-[#ba1a1a] text-white hover:bg-[#93000a]',
     defaultConfirmText: 'Xóa vĩnh viễn',
-    borderClass: 'border-red-200/80 shadow-red-500/10',
   },
   warning: {
-    iconBadgeClass: 'bg-[#fff3e0] text-[#b25900] ring-4 ring-[#ffe8cc]/70 shadow-xs',
-    defaultIcon: <AlertTriangle aria-hidden="true" className="size-6 stroke-[2.2]" />,
+    iconBadgeClass: 'bg-amber-50 text-amber-700 border border-amber-200/60',
+    defaultIcon: <AlertTriangle aria-hidden="true" className="size-5.5 stroke-[2]" />,
     confirmButtonClass: 'bg-[#002b6b] text-white hover:bg-[#1a428a]',
     defaultConfirmText: 'Tiếp tục',
-    borderClass: 'border-amber-200/80 shadow-amber-500/10',
   },
   success: {
-    iconBadgeClass: 'bg-[#d1f2d9] text-[#006e33]',
-    defaultIcon: <CheckCircle2 aria-hidden="true" className="size-5" />,
+    iconBadgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200/60',
+    defaultIcon: <CheckCircle2 aria-hidden="true" className="size-5 stroke-[2]" />,
     confirmButtonClass: 'bg-[#006e33] text-white hover:bg-[#005325]',
     defaultConfirmText: 'Đồng ý',
-    borderClass: 'border-emerald-100',
   },
   archive: {
-    iconBadgeClass: 'bg-[#d9e2ff] text-[#002b6b]',
+    iconBadgeClass: 'bg-slate-100 text-slate-700 border border-slate-200/80',
     defaultIcon: <Archive aria-hidden="true" className="size-5" />,
     confirmButtonClass: 'bg-[#002b6b] text-white hover:bg-[#1a428a]',
     defaultConfirmText: 'Lưu trữ',
-    borderClass: 'border-slate-100',
   },
 };
 
@@ -148,7 +140,7 @@ export function ConfirmationModal({
       onClick={closeOnBackdropClick ? onClose : undefined}
     >
       <section
-        className={`relative w-full ${maxWidthClasses[maxWidth]} rounded-[26px] border bg-white p-6 shadow-2xl sm:p-7 ${config.borderClass} animate-in zoom-in-95 duration-150`}
+        className={`relative w-full ${maxWidthClasses[maxWidth]} animate-in zoom-in-95 rounded-[26px] border border-slate-200/90 bg-white p-6 shadow-2xl duration-150 sm:p-7`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Header ở trên: Icon bo góc + Tiêu đề */}
@@ -165,6 +157,12 @@ export function ConfirmationModal({
         <div className="mt-4 space-y-3">
           {description ? (
             <div className="text-[14px] leading-relaxed text-[#434651]">{description}</div>
+          ) : null}
+
+          {note ? (
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-xs text-slate-600">
+              {note}
+            </div>
           ) : null}
 
           {children ? <div>{children}</div> : null}

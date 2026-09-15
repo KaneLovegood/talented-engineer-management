@@ -509,7 +509,7 @@ export function ProgramCreateView() {
                         placeholder="Ví dụ: Chương trình KSTN Kỹ thuật Phần mềm K21"
                         className={`h-10 text-sm font-semibold transition-colors ${
                           suggestions.suggestedName && suggestions.suggestedName !== name
-                            ? 'border-amber-300 bg-amber-50/40 pr-9 focus:border-amber-500 focus:bg-white'
+                            ? 'border-slate-300 bg-amber-50/20 pr-9 focus:border-[#002b6b] focus:bg-white'
                             : ''
                         }`}
                       />
@@ -522,7 +522,7 @@ export function ProgramCreateView() {
                           >
                             <Lightbulb className="size-4" />
                           </button>
-                          <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex max-w-[340px] min-w-[260px] items-center justify-between gap-2 rounded-xl border border-amber-300 bg-white p-2.5 text-xs text-amber-950 opacity-0 shadow-lg transition-all duration-150 group-focus-within/nameBulb:pointer-events-auto group-focus-within/nameBulb:opacity-100 group-hover/nameBulb:pointer-events-auto group-hover/nameBulb:opacity-100">
+                          <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex max-w-[340px] min-w-[260px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/nameBulb:pointer-events-auto group-focus-within/nameBulb:opacity-100 group-hover/nameBulb:pointer-events-auto group-hover/nameBulb:opacity-100">
                             <div className="flex min-w-0 items-center gap-1.5">
                               <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
                               <span className="truncate">
@@ -540,7 +540,7 @@ export function ProgramCreateView() {
                                   setError(null);
                                 }
                               }}
-                              className="shrink-0 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-amber-100"
+                              className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
                             >
                               Áp dụng
                             </button>
@@ -610,7 +610,7 @@ export function ProgramCreateView() {
                         className={`transition-colors ${
                           suggestions.suggestedCohort &&
                           suggestions.suggestedCohort !== entryCohortNumber
-                            ? 'border-amber-300 bg-amber-50/40'
+                            ? 'border-slate-300 bg-amber-50/20'
                             : ''
                         }`}
                       >
@@ -645,7 +645,7 @@ export function ProgramCreateView() {
                             >
                               <Lightbulb className="size-4" />
                             </button>
-                            <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex min-w-[220px] items-center justify-between gap-2 rounded-xl border border-amber-300 bg-white p-2.5 text-xs text-amber-950 opacity-0 shadow-lg transition-all duration-150 group-focus-within/cohortBulb:pointer-events-auto group-focus-within/cohortBulb:opacity-100 group-hover/cohortBulb:pointer-events-auto group-hover/cohortBulb:opacity-100">
+                            <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex min-w-[220px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/cohortBulb:pointer-events-auto group-focus-within/cohortBulb:opacity-100 group-hover/cohortBulb:pointer-events-auto group-hover/cohortBulb:opacity-100">
                               <div className="flex min-w-0 items-center gap-1.5">
                                 <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
                                 <span>
@@ -663,7 +663,7 @@ export function ProgramCreateView() {
                                     setError(null);
                                   }
                                 }}
-                                className="shrink-0 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-amber-100"
+                                className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
                               >
                                 Áp dụng
                               </button>
@@ -686,7 +686,7 @@ export function ProgramCreateView() {
                         placeholder="Tự sinh khi đủ thông tin"
                         className={`h-10 font-mono text-sm font-semibold tracking-wider transition-colors ${
                           suggestions.suggestedCode && suggestions.suggestedCode !== code
-                            ? 'border-amber-300 bg-amber-50/40 focus:border-amber-500 focus:bg-white'
+                            ? 'border-slate-300 bg-amber-50/20 focus:border-[#002b6b] focus:bg-white'
                             : ''
                         } ${
                           isCodeCustomized
@@ -718,7 +718,7 @@ export function ProgramCreateView() {
                             >
                               <Lightbulb className="size-4" />
                             </button>
-                            <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex min-w-[240px] items-center justify-between gap-2 rounded-xl border border-amber-300 bg-white p-2.5 text-xs text-amber-950 opacity-0 shadow-lg transition-all duration-150 group-focus-within/codeBulb:pointer-events-auto group-focus-within/codeBulb:opacity-100 group-hover/codeBulb:pointer-events-auto group-hover/codeBulb:opacity-100">
+                            <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex min-w-[240px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/codeBulb:pointer-events-auto group-focus-within/codeBulb:opacity-100 group-hover/codeBulb:pointer-events-auto group-hover/codeBulb:opacity-100">
                               <div className="flex min-w-0 items-center gap-1.5">
                                 <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
                                 <span className="truncate">
@@ -736,7 +736,7 @@ export function ProgramCreateView() {
                                     setError(null);
                                   }
                                 }}
-                                className="shrink-0 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-amber-100"
+                                className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
                               >
                                 Áp dụng
                               </button>
@@ -857,7 +857,7 @@ export function ProgramCreateView() {
                                   )}
                                   className={`h-9 font-mono text-xs font-semibold tracking-wider uppercase transition-colors sm:text-sm ${
                                     hasMismatch
-                                      ? 'border-amber-300 bg-amber-50/40 pr-8 focus:border-amber-500 focus:bg-white'
+                                      ? 'border-slate-300 bg-amber-50/20 pr-8 focus:border-[#002b6b] focus:bg-white'
                                       : ''
                                   }`}
                                 />
@@ -870,7 +870,7 @@ export function ProgramCreateView() {
                                     >
                                       <Lightbulb className="size-3.5" />
                                     </button>
-                                    <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex min-w-[200px] items-center justify-between gap-2 rounded-xl border border-amber-300 bg-white p-2 text-xs text-amber-950 opacity-0 shadow-lg transition-all duration-150 group-focus-within/clsBulb:pointer-events-auto group-focus-within/clsBulb:opacity-100 group-hover/clsBulb:pointer-events-auto group-hover/clsBulb:opacity-100">
+                                    <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex min-w-[200px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/clsBulb:pointer-events-auto group-focus-within/clsBulb:opacity-100 group-hover/clsBulb:pointer-events-auto group-hover/clsBulb:opacity-100">
                                       <span className="truncate">
                                         Gợi ý:{' '}
                                         <strong className="font-mono font-semibold text-slate-900">
@@ -885,7 +885,7 @@ export function ProgramCreateView() {
                                             handleClassCodeChange(index, suggested);
                                           }
                                         }}
-                                        className="shrink-0 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-amber-100"
+                                        className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
                                       >
                                         Áp dụng
                                       </button>
@@ -1014,32 +1014,34 @@ export function ProgramCreateView() {
         cancelText="Quay lại chỉnh sửa"
         maxWidth="md"
       >
-        <div className="mt-3 space-y-3 rounded-xl border border-amber-200/90 bg-amber-50/60 p-3.5 text-xs text-amber-950">
-          <div className="font-semibold text-amber-900">Chi tiết các mục chưa đồng bộ:</div>
-          <ul className="space-y-2">
+        <div className="mt-3.5 space-y-3 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 text-xs text-slate-700">
+          <div className="font-semibold text-slate-800">Chi tiết các mục chưa đồng bộ:</div>
+          <ul className="space-y-2.5">
             {suggestions.suggestedName && suggestions.suggestedName !== name.trim() && (
-              <li className="flex items-start gap-2">
-                <span className="mt-0.5 font-bold text-amber-600">•</span>
+              <li className="flex items-start gap-2.5">
+                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-slate-400" />
                 <div>
-                  <span className="text-slate-700">Tên chương trình: </span>
+                  <span className="text-slate-600">Tên chương trình: </span>
                   <strong className="text-slate-900">{name || '(Chưa nhập)'}</strong>
-                  <div className="mt-0.5 text-[11px] text-amber-800">
+                  <div className="mt-0.5 text-[11px] text-slate-500">
                     Gợi ý theo khóa {suggestions.targetCohort}:{' '}
-                    <strong className="font-semibold">{suggestions.suggestedName}</strong>
+                    <strong className="font-semibold text-slate-700">
+                      {suggestions.suggestedName}
+                    </strong>
                   </div>
                 </div>
               </li>
             )}
             {suggestions.suggestedCode &&
               suggestions.suggestedCode !== code.trim().toUpperCase() && (
-                <li className="flex items-start gap-2">
-                  <span className="mt-0.5 font-bold text-amber-600">•</span>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-slate-400" />
                   <div>
-                    <span className="text-slate-700">Mã chương trình: </span>
+                    <span className="text-slate-600">Mã chương trình: </span>
                     <strong className="font-mono text-slate-900">{code || '(Chưa có)'}</strong>
-                    <div className="mt-0.5 text-[11px] text-amber-800">
+                    <div className="mt-0.5 text-[11px] text-slate-500">
                       Gợi ý theo khóa {suggestions.targetCohort}:{' '}
-                      <strong className="font-mono font-semibold">
+                      <strong className="font-mono font-semibold text-slate-700">
                         {suggestions.suggestedCode}
                       </strong>
                     </div>
@@ -1048,14 +1050,16 @@ export function ProgramCreateView() {
               )}
             {suggestions.suggestedCohort &&
               suggestions.suggestedCohort !== entryCohortNumber.trim() && (
-                <li className="flex items-start gap-2">
-                  <span className="mt-0.5 font-bold text-amber-600">•</span>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-slate-400" />
                   <div>
-                    <span className="text-slate-700">Khóa áp dụng: </span>
+                    <span className="text-slate-600">Khóa áp dụng: </span>
                     <strong className="text-slate-900">K{entryCohortNumber}</strong>
-                    <div className="mt-0.5 text-[11px] text-amber-800">
+                    <div className="mt-0.5 text-[11px] text-slate-500">
                       Gợi ý:{' '}
-                      <strong className="font-semibold">K{suggestions.suggestedCohort}</strong>
+                      <strong className="font-semibold text-slate-700">
+                        K{suggestions.suggestedCohort}
+                      </strong>
                     </div>
                   </div>
                 </li>
@@ -1064,10 +1068,10 @@ export function ProgramCreateView() {
               effectiveClassCodes.some(
                 (c, i) => suggestedClassCodes[i] && c !== suggestedClassCodes[i],
               ) && (
-                <li className="flex items-start gap-2">
-                  <span className="mt-0.5 font-bold text-amber-600">•</span>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-slate-400" />
                   <div>
-                    <span className="text-slate-700">Mã lớp học: </span>
+                    <span className="text-slate-600">Mã lớp học: </span>
                     <strong className="text-slate-900">
                       {
                         effectiveClassCodes.filter(
@@ -1082,7 +1086,7 @@ export function ProgramCreateView() {
               )}
           </ul>
 
-          <div className="border-t border-amber-200/80 pt-2.5">
+          <div className="border-t border-slate-200/80 pt-3">
             <button
               type="button"
               onClick={async () => {
@@ -1116,9 +1120,9 @@ export function ProgramCreateView() {
                   },
                 );
               }}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-[#002b6b] shadow-2xs transition-colors hover:bg-amber-100/60"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#002b6b] shadow-2xs transition-colors hover:bg-slate-50"
             >
-              <Lightbulb className="size-3.5 text-amber-600" />
+              <Lightbulb className="size-3.5 text-amber-500" />
               Đồng bộ tất cả & Tạo ngay
             </button>
           </div>

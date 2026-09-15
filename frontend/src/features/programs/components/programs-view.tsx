@@ -563,12 +563,12 @@ export function ProgramsView() {
         isLoading={deleteMutation.isPending}
       >
         <div className="space-y-3 pt-2">
-          <div className="rounded-xl border border-amber-200/80 bg-amber-50/80 p-3.5 text-xs text-amber-900">
-            <p className="font-semibold">
+          <div className="rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 text-xs text-slate-700">
+            <p className="font-semibold text-slate-800">
               Hệ thống sẽ tự động xóa tất cả các đợt xét tuyển và hồ sơ chưa công bố kết quả thuộc
               chương trình này.
             </p>
-            <p className="mt-1 leading-relaxed text-amber-800">
+            <p className="mt-1 leading-relaxed text-slate-600">
               Dữ liệu thành tích gốc và minh chứng của sinh viên vẫn được bảo lưu an toàn. Chỉ có
               thể xóa chương trình khi không còn đợt xét tuyển nào đang mở hoặc đã công bố kết quả,
               và chưa có sinh viên nào trúng tuyển/nhập học.

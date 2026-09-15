@@ -27,6 +27,7 @@ import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { moveEnrollmentClass, updateClassStudent } from '@/features/programs/api/programs.api';
+import { ClassEditModal } from '@/features/programs/components/class-edit-modal';
 import {
   classStudentsQueryOptions,
   programClassesQueryOptions,
@@ -91,8 +92,10 @@ export function ProgramClassDetailView() {
     }
     return false;
   }, [user, program]);
+  const canManageClasses = canManageStudents;
 
   // Dialog & Modal States
+  const [isEditClassModalOpen, setIsEditClassModalOpen] = useState(false);
   const [selectedStudentForView, setSelectedStudentForView] = useState<ClassStudent | null>(null);
   const [studentToEdit, setStudentToEdit] = useState<ClassStudent | null>(null);
   const [studentToMove, setStudentToMove] = useState<ClassStudent | null>(null);
@@ -211,14 +214,16 @@ export function ProgramClassDetailView() {
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
-        {/* Navigation Breadcrumb */}
+        {/* Navigation Back Button */}
         <div>
-          <Link
-            href={`/dashboard/programs/${program.id}`}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#002b6b] hover:underline"
+          <Button
+            nativeButton={false}
+            render={<Link href={`/dashboard/programs/${program.id}`} />}
+            variant="outline"
+            className="h-8.5 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:h-9 sm:px-3.5 sm:text-sm"
           >
-            <ArrowLeft className="size-3.5" /> Quay lại thông tin chương trình {program.name}
-          </Link>
+            <ArrowLeft className="mr-1.5 size-3.5 sm:size-4" /> Quay lại
+          </Button>
         </div>
 
         {/* Header Card */}
@@ -249,6 +254,19 @@ export function ProgramClassDetailView() {
                 </strong>
               </p>
             </div>
+
+            {canManageClasses && currentClass && (
+              <div className="flex shrink-0 items-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsEditClassModalOpen(true)}
+                  className="h-8.5 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:h-9 sm:px-3.5 sm:text-sm"
+                >
+                  <Edit className="mr-1.5 size-3.5 sm:size-4" /> Tùy chỉnh thông tin lớp học
+                </Button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -783,6 +801,16 @@ export function ProgramClassDetailView() {
               : ''
           }
           confirmText="Xác nhận bỏ khỏi lớp"
+        />
+
+        {/* Edit Class Modal */}
+        <ClassEditModal
+          isOpen={isEditClassModalOpen}
+          onClose={() => setIsEditClassModalOpen(false)}
+          programId={programId}
+          classItem={currentClass ?? null}
+          targetCohort={program.entryCohortCode?.replace(/^K/i, '')}
+          isSystemAdmin={isSystemAdmin}
         />
       </div>
     </main>
