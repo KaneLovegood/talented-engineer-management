@@ -352,6 +352,7 @@ export function ProgramsView() {
                     const hasDeletePermission = canDeleteProgram(program);
                     const isActive = program.status === 'ACTIVE';
                     const isDraft = program.status === 'DRAFT';
+                    const isInactive = program.status === 'INACTIVE';
                     const cohortLabel =
                       program.entryCohortCode.startsWith('K') ||
                       program.entryCohortCode.startsWith('k')
@@ -362,7 +363,9 @@ export function ProgramsView() {
                       ? 'bg-emerald-50/30 hover:bg-emerald-50/60'
                       : isDraft
                         ? 'bg-amber-50/30 hover:bg-amber-50/60'
-                        : 'bg-slate-50/30 hover:bg-slate-50/60';
+                        : isInactive
+                          ? 'bg-rose-50/30 hover:bg-rose-50/60'
+                          : 'bg-slate-50/30 hover:bg-slate-50/60';
 
                     return (
                       <tr key={program.id} className={`transition-colors ${rowBgClass}`}>
