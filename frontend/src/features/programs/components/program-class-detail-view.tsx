@@ -5,7 +5,6 @@ import {
   AlertCircle,
   ArrowLeft,
   Calendar,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Edit,
@@ -211,6 +210,13 @@ export function ProgramClassDetailView() {
     );
   }
 
+  const isCohortInProgramName =
+    Boolean(program.entryCohortCode) &&
+    (program.name.toLowerCase().includes(program.entryCohortCode.toLowerCase()) ||
+      program.name
+        .toLowerCase()
+        .includes(program.entryCohortCode.replace(/^K/i, '').toLowerCase()));
+
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
@@ -229,30 +235,39 @@ export function ProgramClassDetailView() {
         {/* Header Card */}
         <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-7">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2.5 py-0.5 font-mono text-xs font-bold text-[#002b6b]">
-                  {currentClass?.code ?? 'CLASS'}
-                </span>
-                <span className="rounded-md border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                  {program.name}
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-md bg-[#d9e2ff] px-2.5 py-0.5 text-xs font-bold text-[#001944]">
-                  <CalendarDays className="size-3" />
-                  Khóa {program.entryCohortCode}
-                </span>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                  {currentClass?.name ?? currentClass?.code ?? 'Danh sách lớp'}
+                </h1>
+                {/* ponytail: show code badge only when distinct from class name to avoid duplicate title badge */}
+                {currentClass?.code &&
+                  currentClass.name &&
+                  currentClass.name !== currentClass.code && (
+                    <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-600">
+                      {currentClass.code}
+                    </span>
+                  )}
               </div>
 
-              <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900 sm:text-3xl">
-                {currentClass?.name ?? 'Danh sách lớp'}
-              </h1>
-
-              <p className="text-xs text-slate-600">
-                Sĩ số hiện tại:{' '}
-                <strong className="font-semibold text-slate-900">
-                  {pagination?.total ?? students.length} sinh viên trúng tuyển chính thức
-                </strong>
-              </p>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500">
+                <span className="font-medium text-slate-700">{program.name}</span>
+                {/* ponytail: skip cohort if already present in program name; upgrade: explicit model field if cohorts decouple */}
+                {!isCohortInProgramName && program.entryCohortCode && (
+                  <>
+                    <span className="text-slate-300">•</span>
+                    <span>Khóa {program.entryCohortCode}</span>
+                  </>
+                )}
+                <span className="text-slate-300">•</span>
+                <span className="inline-flex items-center gap-1.5 text-slate-600">
+                  <Users className="size-3.5 text-slate-400" />
+                  <span>Sĩ số:</span>
+                  <strong className="font-semibold text-slate-900">
+                    {pagination?.total ?? students.length} sinh viên chính thức
+                  </strong>
+                </span>
+              </div>
             </div>
 
             {canManageClasses && currentClass && (

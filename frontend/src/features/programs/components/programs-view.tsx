@@ -47,10 +47,12 @@ export function ProgramsView() {
   const [programToDelete, setProgramToDelete] = useState<ProgramSummary | null>(null);
   const [deleteAdminReason, setDeleteAdminReason] = useState('');
 
-  const [{ faculty, q: query, status }, setFilters] = useQueryStates({
+  const [{ cohort, faculty, q: query, status, year }, setFilters] = useQueryStates({
+    cohort: parseAsString.withDefault('ALL'),
     faculty: parseAsString.withDefault('ALL'),
     q: parseAsString.withDefault(''),
     status: parseAsStringLiteral(programFilterStatuses).withDefault('ALL'),
+    year: parseAsString.withDefault('ALL'),
   });
 
   const effectiveFacultyFilter = isSystemAdministrator ? faculty : userDefaultFacultyCode;
@@ -112,6 +114,36 @@ export function ProgramsView() {
       .toSorted((first, second) => first.name.localeCompare(second.name, 'vi'));
   }, [creationOptionsQuery.data, programs]);
 
+  const cohortOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of programs) {
+      if (p.entryCohortCode) {
+        set.add(p.entryCohortCode.trim().toUpperCase());
+      }
+    }
+    return Array.from(set).sort((a, b) => {
+      const numA = parseInt(a.replace(/\D/g, ''), 10) || 0;
+      const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
+      return numB - numA;
+    });
+  }, [programs]);
+
+  const academicYearOptions = useMemo(() => {
+    const set = new Set<number>();
+    for (const p of programs) {
+      if (p.entryYear) {
+        set.add(p.entryYear);
+      }
+    }
+    return Array.from(set)
+      .sort((a, b) => b - a)
+      .map((entryYear) => ({
+        entryYear,
+        label: `${entryYear} - ${entryYear + 1}`,
+        value: `${entryYear}-${entryYear + 1}`,
+      }));
+  }, [programs]);
+
   const visiblePrograms = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase('vi');
 
@@ -124,6 +156,21 @@ export function ProgramsView() {
         return false;
       }
 
+      if (cohort !== 'ALL') {
+        const normalizedCohort = cohort.trim().toUpperCase();
+        const programCohort = program.entryCohortCode.trim().toUpperCase();
+        if (programCohort !== normalizedCohort) {
+          return false;
+        }
+      }
+
+      if (year !== 'ALL') {
+        const academicYearStr = `${program.entryYear}-${program.entryYear + 1}`;
+        if (year !== academicYearStr && year !== String(program.entryYear)) {
+          return false;
+        }
+      }
+
       if (!normalizedQuery) {
         return true;
       }
@@ -132,19 +179,29 @@ export function ProgramsView() {
       const matchCode = program.code.toLocaleLowerCase('vi').includes(normalizedQuery);
       const matchMajor = program.majorName.toLocaleLowerCase('vi').includes(normalizedQuery);
       const matchFaculty = program.facultyName.toLocaleLowerCase('vi').includes(normalizedQuery);
+      const matchCohort = program.entryCohortCode.toLocaleLowerCase('vi').includes(normalizedQuery);
+      const matchYear =
+        String(program.entryYear).includes(normalizedQuery) ||
+        `${program.entryYear}-${program.entryYear + 1}`.includes(normalizedQuery);
 
-      return matchName || matchCode || matchMajor || matchFaculty;
+      return matchName || matchCode || matchMajor || matchFaculty || matchCohort || matchYear;
     });
-  }, [effectiveFacultyFilter, programs, query, status]);
+  }, [cohort, effectiveFacultyFilter, programs, query, status, year]);
 
   const isFilterActive =
-    Boolean(query.trim()) || status !== 'ALL' || (isSystemAdministrator && faculty !== 'ALL');
+    Boolean(query.trim()) ||
+    status !== 'ALL' ||
+    (isSystemAdministrator && faculty !== 'ALL') ||
+    cohort !== 'ALL' ||
+    year !== 'ALL';
 
   const handleResetFilters = () => {
     void setFilters({
+      cohort: 'ALL',
       faculty: 'ALL',
       q: null,
       status: 'ALL',
+      year: 'ALL',
     });
   };
 
@@ -229,7 +286,7 @@ export function ProgramsView() {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search Input */}
-            <div className="relative sm:col-span-2 lg:col-span-6">
+            <div className="relative sm:col-span-2 lg:col-span-4">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -245,7 +302,7 @@ export function ProgramsView() {
             </div>
 
             {/* Faculty Select */}
-            <div className="lg:col-span-3">
+            <div className="lg:col-span-2">
               {isSystemAdministrator ? (
                 <select
                   value={effectiveFacultyFilter}
@@ -272,8 +329,50 @@ export function ProgramsView() {
               )}
             </div>
 
+            {/* Cohort Select */}
+            <div className="lg:col-span-2">
+              <select
+                value={cohort}
+                onChange={(event) =>
+                  void setFilters({
+                    cohort: event.target.value,
+                  })
+                }
+                aria-label="Lọc theo khóa"
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+              >
+                <option value="ALL">Tất cả khóa</option>
+                {cohortOptions.map((c) => (
+                  <option key={c} value={c}>
+                    {c.startsWith('K') || c.startsWith('k') ? c.toUpperCase() : `K${c}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Academic Year Select */}
+            <div className="lg:col-span-2">
+              <select
+                value={year}
+                onChange={(event) =>
+                  void setFilters({
+                    year: event.target.value,
+                  })
+                }
+                aria-label="Lọc theo năm học"
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+              >
+                <option value="ALL">Tất cả năm học</option>
+                {academicYearOptions.map((y) => (
+                  <option key={y.value} value={y.value}>
+                    {y.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Status Select */}
-            <div className="lg:col-span-3">
+            <div className="lg:col-span-2">
               <select
                 value={status}
                 onChange={(event) =>
@@ -335,8 +434,8 @@ export function ProgramsView() {
                     <th scope="col" className="min-w-[180px] px-4 py-3">
                       Khoa / Ngành
                     </th>
-                    <th scope="col" className="w-24 px-4 py-3">
-                      Khóa
+                    <th scope="col" className="w-32 px-4 py-3">
+                      Khóa / Năm học
                     </th>
                     <th scope="col" className="w-32 px-4 py-3">
                       Trạng thái
@@ -402,9 +501,14 @@ export function ProgramsView() {
                           <div className="text-[11px] text-slate-500">{program.facultyName}</div>
                         </td>
 
-                        {/* Cohort */}
+                        {/* Cohort & Academic Year */}
                         <td className="px-4 py-3.5">
                           <span className="font-medium text-slate-900">{cohortLabel}</span>
+                          {program.entryYear && (
+                            <div className="text-[11px] text-slate-500">
+                              {program.entryYear} - {program.entryYear + 1}
+                            </div>
+                          )}
                         </td>
 
                         {/* Status (Minimal Dot Variant) */}
@@ -516,7 +620,7 @@ export function ProgramsView() {
             </h2>
             <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
               {programs.length
-                ? 'Thử thay đổi từ khóa hoặc bộ lọc trạng thái để tìm kiếm lại.'
+                ? 'Thử thay đổi từ khóa hoặc bộ lọc để tìm kiếm lại.'
                 : 'Bắt đầu bằng cách thêm chương trình đào tạo KSTN đầu tiên.'}
             </p>
             {isFilterActive && (
