@@ -8,6 +8,7 @@ import {
   ExternalLink,
   GraduationCap,
   Info,
+  Lightbulb,
   LoaderCircle,
   Plus,
   RefreshCw,
@@ -37,6 +38,7 @@ import {
   updateProgramClass,
   updateProgramClassCapacity,
 } from '@/features/programs/api/programs.api';
+import { ClassEditModal } from '@/features/programs/components/class-edit-modal';
 import { CoordinatorModal } from '@/features/programs/components/coordinator-modal';
 import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
 import {
@@ -51,6 +53,7 @@ import type {
   UpdateProgramClassInput,
   UpdateProgramInput,
 } from '@/features/programs/types/programs.types';
+import { deriveProgramSuggestions } from '@/features/programs/utils/program-sync-suggestions';
 import { assignCoordinatorDelegation } from '@/features/users/api/users.api';
 import { coordinatorsQueryOptions, usersQueryKeys } from '@/features/users/hooks/users.queries';
 import { getApiErrorMessage } from '@/lib/api-error';
@@ -124,6 +127,7 @@ export function ProgramDetailView() {
   const coordinatorsQuery = useQuery(coordinatorsQueryOptions());
 
   const program = programQuery.data;
+  const isActive = program?.status === 'ACTIVE';
   const classes = useMemo(() => classesQuery.data ?? [], [classesQuery.data]);
   const canEditProgram =
     !!program &&
@@ -152,9 +156,7 @@ export function ProgramDetailView() {
   const [isAddClassModalOpen, setIsAddClassModalOpen] = useState(false);
   const [newClassCode, setNewClassCode] = useState('');
   const [classToEdit, setClassToEdit] = useState<ProgramClass | null>(null);
-  const [editClassCode, setEditClassCode] = useState('');
   const [classToDelete, setClassToDelete] = useState<ProgramClass | null>(null);
-  const [adminReason, setAdminReason] = useState('');
 
   // Capabilities
   const canManageClasses = useMemo(() => {
@@ -304,6 +306,67 @@ export function ProgramDetailView() {
     }
   };
 
+  const [isSyncingClasses, setIsSyncingClasses] = useState(false);
+  const [isConfirmSaveModalOpen, setIsConfirmSaveModalOpen] = useState(false);
+
+  const suggestions = useMemo(() => {
+    if (!isEditing || !program) {
+      return {
+        mismatchedClasses: [],
+      };
+    }
+    const nextSuggestions = deriveProgramSuggestions({
+      cohortInput: entryCohortNumber,
+      code,
+      name,
+      classes,
+      facultyCode: selectedFacultyCode || program.facultyCode,
+      majorCode: selectedMajorCode || program.majorCode,
+      initialCohort: program.entryCohortCode,
+      initialCode: program.code,
+      initialName: program.name,
+    });
+    return isActive ? { ...nextSuggestions, suggestedCode: undefined } : nextSuggestions;
+  }, [
+    isEditing,
+    isActive,
+    program,
+    entryCohortNumber,
+    code,
+    name,
+    classes,
+    selectedFacultyCode,
+    selectedMajorCode,
+  ]);
+
+  const handleSyncAllClassCodes = async () => {
+    if (!suggestions.mismatchedClasses?.length || isSyncingClasses) {
+      return;
+    }
+    setIsSyncingClasses(true);
+    try {
+      await Promise.all(
+        suggestions.mismatchedClasses.map((cls) =>
+          updateClassMutation.mutateAsync({
+            classId: cls.id,
+            data: {
+              adminReason: isSystemAdmin ? 'Đồng bộ mã lớp theo khóa' : undefined,
+              code: cls.suggestedCode,
+              name: cls.suggestedCode,
+            },
+          }),
+        ),
+      );
+      notification.success(
+        `Đã đồng bộ mã ${suggestions.mismatchedClasses.length} lớp học theo khóa.`,
+      );
+    } catch (err) {
+      notification.error(getApiErrorMessage(err, { fallback: 'Không thể đồng bộ mã lớp.' }));
+    } finally {
+      setIsSyncingClasses(false);
+    }
+  };
+
   const updateProgramMutation = useMutation({
     mutationFn: (input: UpdateProgramInput) => updateProgram(programId, input),
   });
@@ -351,8 +414,6 @@ export function ProgramDetailView() {
       void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
       notification.success('Đã cập nhật thông tin lớp.');
       setClassToEdit(null);
-      setEditClassCode('');
-      setAdminReason('');
     },
     onError: (error) => {
       notification.error(getApiErrorMessage(error, { fallback: 'Không thể cập nhật lớp.' }));
@@ -436,42 +497,28 @@ export function ProgramDetailView() {
 
   function openEditClassModal(cls: ProgramClass) {
     setClassToEdit(cls);
-    setEditClassCode(cls.code);
-    setAdminReason('');
   }
 
-  function handleEditClassSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!classToEdit || !editClassCode.trim()) {
-      notification.error('Vui lòng nhập mã lớp.');
-      return;
+  async function handleSaveProgram(
+    e?: React.FormEvent,
+    skipSuggestionCheck = false,
+    overrides?: {
+      name?: string;
+      code?: string;
+      entryCohortNumber?: string;
+    },
+  ) {
+    if (e) {
+      e.preventDefault();
     }
-
-    const trimmedCode = editClassCode.trim().toUpperCase();
-    if (trimmedCode === classToEdit.code) {
-      setClassToEdit(null);
-      return;
-    }
-
-    updateClassMutation.mutate({
-      classId: classToEdit.id,
-      data: {
-        adminReason: isSystemAdmin ? adminReason.trim() : undefined,
-        code: trimmedCode,
-        name: trimmedCode,
-      },
-    });
-  }
-
-  async function handleSaveProgram(e: React.FormEvent) {
-    e.preventDefault();
     if (!isEditing || isSaving) {
       return;
     }
     setFormError(null);
 
-    const trimmedName = name.trim();
-    const trimmedCode = code.trim().toUpperCase();
+    const trimmedName = (overrides?.name ?? name).trim();
+    const trimmedCode = (overrides?.code ?? code).trim().toUpperCase();
+    const targetCohort = (overrides?.entryCohortNumber ?? entryCohortNumber).trim();
     const parsedCapacity = targetStudentsPerClass.trim()
       ? parseInt(targetStudentsPerClass.trim(), 10)
       : null;
@@ -489,9 +536,23 @@ export function ProgramDetailView() {
       return;
     }
 
-    if (isDraft && (!entryCohortNumber.trim() || !/^[1-9][0-9]*$/.test(entryCohortNumber.trim()))) {
+    if (isDraft && (!targetCohort || !/^[1-9][0-9]*$/.test(targetCohort))) {
       setFormError('Vui lòng nhập khóa áp dụng hợp lệ (số nguyên dương).');
       return;
+    }
+
+    if (!skipSuggestionCheck) {
+      const hasUnsynced = Boolean(
+        (suggestions.suggestedName && suggestions.suggestedName !== trimmedName) ||
+        (suggestions.suggestedCode && suggestions.suggestedCode !== trimmedCode) ||
+        (isDraft && suggestions.suggestedCohort && suggestions.suggestedCohort !== targetCohort) ||
+        (suggestions.mismatchedClasses && suggestions.mismatchedClasses.length > 0),
+      );
+
+      if (hasUnsynced) {
+        setIsConfirmSaveModalOpen(true);
+        return;
+      }
     }
 
     if (parsedCapacity !== null && (isNaN(parsedCapacity) || parsedCapacity <= 0)) {
@@ -509,16 +570,14 @@ export function ProgramDetailView() {
     try {
       // 1. Update Program Info (including cohort if draft, and year)
       const updateInput: UpdateProgramInput = {
-        code: trimmedCode,
         description: description.trim(),
         name: trimmedName,
-        ...(isDraft && entryCohortNumber.trim()
-          ? { entryCohortCode: `K${entryCohortNumber.trim()}` }
-          : {}),
+        ...(!isActive ? { code: trimmedCode } : {}),
+        ...(isDraft && targetCohort ? { entryCohortCode: `K${targetCohort}` } : {}),
         ...(parsedYear !== null ? { talentedEngineerYear: parsedYear } : {}),
       };
 
-      if (isSystemAdmin) {
+      if (isSystemAdmin && !isActive) {
         if (selectedFacultyCode) {
           updateInput.facultyCode = selectedFacultyCode;
         }
@@ -711,16 +770,56 @@ export function ProgramDetailView() {
                     className="sm:col-span-2"
                   >
                     {isEditing ? (
-                      <Input
-                        required
-                        value={name}
-                        onChange={(e) => {
-                          setName(e.target.value);
-                          setFormError(null);
-                        }}
-                        placeholder="Ví dụ: Chương trình KSTN Kỹ thuật Phần mềm K21"
-                        className="h-10 text-sm font-semibold"
-                      />
+                      <div className="relative">
+                        <Input
+                          required
+                          value={name}
+                          onChange={(e) => {
+                            setName(e.target.value);
+                            setFormError(null);
+                          }}
+                          placeholder="Ví dụ: Chương trình KSTN Kỹ thuật Phần mềm K21"
+                          className={`h-10 text-sm font-semibold transition-colors ${
+                            suggestions.suggestedName && suggestions.suggestedName !== name
+                              ? 'border-slate-300 bg-amber-50/20 pr-9 focus:border-[#002b6b] focus:bg-white'
+                              : ''
+                          }`}
+                        />
+                        {suggestions.suggestedName && suggestions.suggestedName !== name && (
+                          <div className="group/nameBulb absolute top-1/2 right-2 z-20 -translate-y-1/2">
+                            <button
+                              type="button"
+                              className="flex size-7 items-center justify-center rounded-lg text-amber-600 transition-colors hover:bg-amber-100/80"
+                              title="Xem gợi ý tên chương trình"
+                            >
+                              <Lightbulb className="size-4" />
+                            </button>
+                            <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex max-w-[340px] min-w-[260px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/nameBulb:pointer-events-auto group-focus-within/nameBulb:opacity-100 group-hover/nameBulb:pointer-events-auto group-hover/nameBulb:opacity-100">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
+                                <span className="truncate">
+                                  Gợi ý theo khóa {suggestions.targetCohort}:{' '}
+                                  <strong className="font-semibold text-slate-900">
+                                    {suggestions.suggestedName}
+                                  </strong>
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (suggestions.suggestedName) {
+                                    setName(suggestions.suggestedName);
+                                    setFormError(null);
+                                  }
+                                }}
+                                className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
+                              >
+                                Áp dụng
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     ) : (
                       <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-semibold text-slate-900">
                         {program.name}
@@ -730,14 +829,14 @@ export function ProgramDetailView() {
 
                   <FormField
                     label="KHOA / ĐƠN VỊ QUẢN LÝ"
-                    required={isEditing && isSystemAdmin}
+                    required={isEditing && isSystemAdmin && !isActive}
                     error={
-                      isEditing && isSystemAdmin && optionsQuery.error
+                      isEditing && isSystemAdmin && !isActive && optionsQuery.error
                         ? getApiErrorMessage(optionsQuery.error)
                         : null
                     }
                   >
-                    {isEditing && isSystemAdmin ? (
+                    {isEditing && isSystemAdmin && !isActive ? (
                       <SearchableSelect
                         options={facultyOptions}
                         value={selectedFacultyCode}
@@ -753,8 +852,11 @@ export function ProgramDetailView() {
                     )}
                   </FormField>
 
-                  <FormField label="NGÀNH ÁP DỤNG" required={isEditing && isSystemAdmin}>
-                    {isEditing && isSystemAdmin ? (
+                  <FormField
+                    label="NGÀNH ÁP DỤNG"
+                    required={isEditing && isSystemAdmin && !isActive}
+                  >
+                    {isEditing && isSystemAdmin && !isActive ? (
                       <Select
                         required
                         value={selectedMajorCode}
@@ -796,25 +898,77 @@ export function ProgramDetailView() {
                     }
                   >
                     {isEditing ? (
-                      <InputGroup>
-                        <InputAddon className="text-sm font-semibold">K</InputAddon>
-                        <InputGroupInput
-                          type="number"
-                          min="1"
-                          required
-                          disabled={!isDraft}
-                          value={entryCohortNumber}
-                          onChange={(e) => {
-                            setEntryCohortNumber(e.target.value);
-                            setFormError(null);
-                          }}
-                          placeholder="21"
-                          aria-label="Khóa áp dụng"
-                          className={`h-10 text-sm font-semibold ${
-                            !isDraft ? 'cursor-not-allowed bg-[#f8fafc] text-slate-500' : ''
+                      <div className="relative">
+                        <InputGroup
+                          className={`transition-colors ${
+                            isDraft &&
+                            suggestions.suggestedCohort &&
+                            suggestions.suggestedCohort !== entryCohortNumber
+                              ? 'border-slate-300 bg-amber-50/20'
+                              : ''
                           }`}
-                        />
-                      </InputGroup>
+                        >
+                          <InputAddon className="text-sm font-semibold">K</InputAddon>
+                          <InputGroupInput
+                            type="number"
+                            min="1"
+                            required
+                            disabled={!isDraft}
+                            value={entryCohortNumber}
+                            onChange={(e) => {
+                              setEntryCohortNumber(e.target.value);
+                              setFormError(null);
+                            }}
+                            placeholder="21"
+                            aria-label="Khóa áp dụng"
+                            className={`h-10 text-sm font-semibold ${
+                              !isDraft ? 'cursor-not-allowed bg-[#f8fafc] text-slate-500' : ''
+                            } ${
+                              isDraft &&
+                              suggestions.suggestedCohort &&
+                              suggestions.suggestedCohort !== entryCohortNumber
+                                ? 'bg-transparent pr-9'
+                                : ''
+                            }`}
+                          />
+                        </InputGroup>
+                        {isDraft &&
+                          suggestions.suggestedCohort &&
+                          suggestions.suggestedCohort !== entryCohortNumber && (
+                            <div className="group/cohortBulb absolute top-1/2 right-2 z-20 -translate-y-1/2">
+                              <button
+                                type="button"
+                                className="flex size-7 items-center justify-center rounded-lg text-amber-600 transition-colors hover:bg-amber-100/80"
+                                title="Xem gợi ý khóa áp dụng"
+                              >
+                                <Lightbulb className="size-4" />
+                              </button>
+                              <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex min-w-[220px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/cohortBulb:pointer-events-auto group-focus-within/cohortBulb:opacity-100 group-hover/cohortBulb:pointer-events-auto group-hover/cohortBulb:opacity-100">
+                                <div className="flex min-w-0 items-center gap-1.5">
+                                  <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
+                                  <span>
+                                    Gợi ý: Khóa{' '}
+                                    <strong className="font-semibold text-slate-900">
+                                      {suggestions.suggestedCohort}
+                                    </strong>
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (suggestions.suggestedCohort) {
+                                      setEntryCohortNumber(suggestions.suggestedCohort);
+                                      setFormError(null);
+                                    }
+                                  }}
+                                  className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
+                                >
+                                  Áp dụng
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                      </div>
                     ) : (
                       <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
                         {program.entryCohortCode}
@@ -822,29 +976,80 @@ export function ProgramDetailView() {
                     )}
                   </FormField>
 
-                  <FormField label="MÃ CHƯƠNG TRÌNH" required={isEditing}>
+                  <FormField label="MÃ CHƯƠNG TRÌNH" required={isEditing && !isActive}>
                     {isEditing ? (
                       <div className="relative">
                         <Input
                           required
+                          disabled={isActive}
                           value={code}
                           onChange={(e) => {
                             setCode(e.target.value.toUpperCase().replace(/\s+/g, '_'));
                             setFormError(null);
                           }}
                           placeholder="Mã chương trình"
-                          className="h-10 pr-9 font-mono text-sm font-bold tracking-wider text-[#002b6b]"
+                          className={`h-10 font-mono text-sm font-bold tracking-wider text-[#002b6b] transition-colors ${
+                            suggestions.suggestedCode && suggestions.suggestedCode !== code
+                              ? 'border-slate-300 bg-amber-50/20 focus:border-[#002b6b] focus:bg-white'
+                              : ''
+                          } ${
+                            code !== autoGeneratedCode && Boolean(autoGeneratedCode)
+                              ? suggestions.suggestedCode && suggestions.suggestedCode !== code
+                                ? 'pr-16'
+                                : 'pr-9'
+                              : suggestions.suggestedCode && suggestions.suggestedCode !== code
+                                ? 'pr-9'
+                                : ''
+                          }`}
                         />
-                        {code !== autoGeneratedCode && Boolean(autoGeneratedCode) && (
-                          <button
-                            type="button"
-                            onClick={resetToAutoCode}
-                            title="Đặt lại mã tự động sinh (Khoa_Ngành_K)"
-                            className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-[#002b6b]"
-                          >
-                            <RefreshCw className="size-4" />
-                          </button>
-                        )}
+                        <div className="absolute top-1/2 right-2 z-20 flex -translate-y-1/2 items-center gap-0.5">
+                          {!isActive &&
+                            code !== autoGeneratedCode &&
+                            Boolean(autoGeneratedCode) && (
+                              <button
+                                type="button"
+                                onClick={resetToAutoCode}
+                                title="Đặt lại mã tự động sinh (Khoa_Ngành_K)"
+                                className="p-1 text-slate-400 transition-colors hover:text-[#002b6b]"
+                              >
+                                <RefreshCw className="size-4" />
+                              </button>
+                            )}
+                          {suggestions.suggestedCode && suggestions.suggestedCode !== code && (
+                            <div className="group/codeBulb relative flex items-center">
+                              <button
+                                type="button"
+                                className="flex size-7 items-center justify-center rounded-lg text-amber-600 transition-colors hover:bg-amber-100/80"
+                                title="Xem gợi ý mã chương trình"
+                              >
+                                <Lightbulb className="size-4" />
+                              </button>
+                              <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex min-w-[240px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/codeBulb:pointer-events-auto group-focus-within/codeBulb:opacity-100 group-hover/codeBulb:pointer-events-auto group-hover/codeBulb:opacity-100">
+                                <div className="flex min-w-0 items-center gap-1.5">
+                                  <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
+                                  <span className="truncate">
+                                    Gợi ý:{' '}
+                                    <strong className="font-mono font-semibold text-slate-900">
+                                      {suggestions.suggestedCode}
+                                    </strong>
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (suggestions.suggestedCode) {
+                                      setCode(suggestions.suggestedCode);
+                                      setFormError(null);
+                                    }
+                                  }}
+                                  className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
+                                >
+                                  Áp dụng
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     ) : (
                       <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 font-mono text-sm font-bold tracking-wider text-[#002b6b]">
@@ -987,11 +1192,18 @@ export function ProgramDetailView() {
                           const currentPerClassLimit = isEditing
                             ? Number(targetStudentsPerClass) || program.studentsPerClass
                             : program.studentsPerClass;
+                          const clsMismatch = suggestions.mismatchedClasses?.find(
+                            (m) => m.id === cls.id,
+                          );
 
                           return (
                             <div
                               key={cls.id}
-                              className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/60 px-3 py-2 text-xs"
+                              className={`flex shrink-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition-colors ${
+                                clsMismatch
+                                  ? 'border-slate-300 bg-amber-50/25'
+                                  : 'border-slate-200/80 bg-slate-50/60'
+                              }`}
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5">
@@ -1014,6 +1226,46 @@ export function ProgramDetailView() {
                               </div>
 
                               <div className="flex shrink-0 items-center gap-1">
+                                {clsMismatch && isEditing && canManageClasses && (
+                                  <div className="group/clsBulb relative flex items-center">
+                                    <button
+                                      type="button"
+                                      className="flex size-7 items-center justify-center rounded-lg text-amber-600 transition-colors hover:bg-amber-100/80"
+                                      title="Xem gợi ý mã lớp"
+                                    >
+                                      <Lightbulb className="size-3.5" />
+                                    </button>
+                                    <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex min-w-[220px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/clsBulb:pointer-events-auto group-focus-within/clsBulb:opacity-100 group-hover/clsBulb:pointer-events-auto group-hover/clsBulb:opacity-100">
+                                      <div className="flex min-w-0 items-center gap-1.5">
+                                        <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
+                                        <span className="truncate">
+                                          Gợi ý:{' '}
+                                          <strong className="font-mono font-semibold text-slate-900">
+                                            {clsMismatch.suggestedCode}
+                                          </strong>
+                                        </span>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          updateClassMutation.mutate({
+                                            classId: cls.id,
+                                            data: {
+                                              adminReason: isSystemAdmin
+                                                ? 'Đồng bộ mã lớp theo khóa'
+                                                : undefined,
+                                              code: clsMismatch.suggestedCode,
+                                              name: clsMismatch.suggestedCode,
+                                            },
+                                          });
+                                        }}
+                                        className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
+                                      >
+                                        Áp dụng
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
                                 {isEditing && canManageClasses && (
                                   <>
                                     <button
@@ -1047,15 +1299,19 @@ export function ProgramDetailView() {
                                     </button>
                                   </>
                                 )}
-                                <Link href={`/dashboard/programs/${program.id}/classes/${cls.id}`}>
-                                  <button
-                                    type="button"
-                                    title="Danh sách sinh viên"
-                                    className="flex items-center gap-1 rounded border border-[#002b6b]/30 bg-white px-2 py-1 text-[11px] font-semibold text-[#002b6b] hover:bg-[#002b6b] hover:text-white"
+                                {!isEditing && (
+                                  <Link
+                                    href={`/dashboard/programs/${program.id}/classes/${cls.id}`}
                                   >
-                                    <ExternalLink className="size-3" /> SV
-                                  </button>
-                                </Link>
+                                    <button
+                                      type="button"
+                                      title="Danh sách sinh viên"
+                                      className="flex items-center gap-1 rounded border border-[#002b6b]/30 bg-white px-2 py-1 text-[11px] font-semibold text-[#002b6b] hover:bg-[#002b6b] hover:text-white"
+                                    >
+                                      <ExternalLink className="size-3" /> SV
+                                    </button>
+                                  </Link>
+                                )}
                               </div>
                             </div>
                           );
@@ -1235,84 +1491,133 @@ export function ProgramDetailView() {
         )}
 
         {/* Edit / Customize Class Modal */}
-        {classToEdit && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
-            onClick={() => setClassToEdit(null)}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="animate-in zoom-in-95 w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
-            >
-              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                <h3 className="text-base font-bold text-slate-900">Tùy chỉnh lớp KSTN</h3>
-                <button
-                  type="button"
-                  onClick={() => setClassToEdit(null)}
-                  className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
+        <ClassEditModal
+          isOpen={Boolean(classToEdit)}
+          onClose={() => setClassToEdit(null)}
+          programId={programId}
+          classItem={classToEdit}
+          targetCohort={suggestions.targetCohort}
+          isSystemAdmin={isSystemAdmin}
+        />
 
-              <form onSubmit={handleEditClassSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    MÃ LỚP <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editClassCode}
-                    onChange={(e) =>
-                      setEditClassCode(e.target.value.toUpperCase().replace(/\s+/g, '_'))
-                    }
-                    className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm uppercase focus:border-[#002b6b] focus:outline-none"
-                  />
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Mã lớp là định danh duy nhất của lớp học.
-                  </p>
-                </div>
-
-                {isSystemAdmin && (
+        {/* Warning Modal Before Save if suggestions unresolved */}
+        <ConfirmationModal
+          isOpen={isConfirmSaveModalOpen}
+          onClose={() => setIsConfirmSaveModalOpen(false)}
+          onConfirm={() => {
+            setIsConfirmSaveModalOpen(false);
+            void handleSaveProgram(undefined, true);
+          }}
+          isLoading={isSaving}
+          variant="warning"
+          title="Lưu ý đồng bộ thông tin"
+          description="Một số thông tin tên, mã hoặc lớp học chưa đồng bộ theo khóa tuyển sinh KSTN. Bạn có muốn tiếp tục lưu mà không áp dụng gợi ý?"
+          confirmText="Vẫn lưu thay đổi"
+          cancelText="Quay lại chỉnh sửa"
+          maxWidth="md"
+        >
+          <div className="mt-3.5 space-y-3 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 text-xs text-slate-700">
+            <div className="font-semibold text-slate-800">Chi tiết các mục chưa đồng bộ:</div>
+            <ul className="space-y-2.5">
+              {suggestions.suggestedName && suggestions.suggestedName !== name && (
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-slate-400" />
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700">
-                      LÝ DO THỰC HIỆN (ADMIN BẮT BUỘC) <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={adminReason}
-                      onChange={(e) => setAdminReason(e.target.value)}
-                      placeholder="Nhập lý do sửa lớp..."
-                      className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
-                    />
+                    <span className="text-slate-600">Tên chương trình: </span>
+                    <strong className="text-slate-900">{name}</strong>
+                    <div className="mt-0.5 text-[11px] text-slate-500">
+                      Gợi ý theo khóa {suggestions.targetCohort}:{' '}
+                      <strong className="font-semibold text-slate-700">
+                        {suggestions.suggestedName}
+                      </strong>
+                    </div>
                   </div>
+                </li>
+              )}
+              {suggestions.suggestedCode && suggestions.suggestedCode !== code && (
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-slate-400" />
+                  <div>
+                    <span className="text-slate-600">Mã chương trình: </span>
+                    <strong className="font-mono text-slate-900">{code}</strong>
+                    <div className="mt-0.5 text-[11px] text-slate-500">
+                      Gợi ý theo khóa {suggestions.targetCohort}:{' '}
+                      <strong className="font-mono font-semibold text-slate-700">
+                        {suggestions.suggestedCode}
+                      </strong>
+                    </div>
+                  </div>
+                </li>
+              )}
+              {isDraft &&
+                suggestions.suggestedCohort &&
+                suggestions.suggestedCohort !== entryCohortNumber && (
+                  <li className="flex items-start gap-2.5">
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-slate-400" />
+                    <div>
+                      <span className="text-slate-600">Khóa áp dụng: </span>
+                      <strong className="text-slate-900">K{entryCohortNumber}</strong>
+                      <div className="mt-0.5 text-[11px] text-slate-500">
+                        Gợi ý:{' '}
+                        <strong className="font-semibold text-slate-700">
+                          K{suggestions.suggestedCohort}
+                        </strong>
+                      </div>
+                    </div>
+                  </li>
                 )}
+              {suggestions.mismatchedClasses && suggestions.mismatchedClasses.length > 0 && (
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-slate-400" />
+                  <div>
+                    <span className="text-slate-600">Mã lớp học: </span>
+                    <strong className="text-slate-900">
+                      {suggestions.mismatchedClasses.length} lớp
+                    </strong>{' '}
+                    chưa đồng bộ theo khóa K{suggestions.targetCohort} (
+                    <span className="font-mono font-medium text-slate-800">
+                      {suggestions.mismatchedClasses.map((c) => c.code).join(', ')}
+                    </span>
+                    )
+                  </div>
+                </li>
+              )}
+            </ul>
 
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setClassToEdit(null)}
-                    disabled={updateClassMutation.isPending}
-                  >
-                    Hủy
-                  </Button>
-                  <Button
-                    type="submit"
-                    disabled={updateClassMutation.isPending}
-                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
-                  >
-                    {updateClassMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
-                  </Button>
-                </div>
-              </form>
+            <div className="border-t border-slate-200/80 pt-3">
+              <button
+                type="button"
+                onClick={async () => {
+                  setIsConfirmSaveModalOpen(false);
+                  const newName = suggestions.suggestedName || name;
+                  const newCode = suggestions.suggestedCode || code;
+                  const newCohort = suggestions.suggestedCohort || entryCohortNumber;
+                  if (suggestions.suggestedName) {
+                    setName(suggestions.suggestedName);
+                  }
+                  if (suggestions.suggestedCode) {
+                    setCode(suggestions.suggestedCode);
+                  }
+                  if (isDraft && suggestions.suggestedCohort) {
+                    setEntryCohortNumber(suggestions.suggestedCohort);
+                  }
+                  if (suggestions.mismatchedClasses?.length) {
+                    await handleSyncAllClassCodes();
+                  }
+                  await handleSaveProgram(undefined, true, {
+                    name: newName,
+                    code: newCode,
+                    entryCohortNumber: newCohort,
+                  });
+                }}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#002b6b] shadow-2xs transition-colors hover:bg-slate-50"
+              >
+                <Lightbulb className="size-3.5 text-amber-500" />
+                Đồng bộ tất cả & Lưu ngay
+              </button>
             </div>
           </div>
-        )}
+        </ConfirmationModal>
 
         {/* Delete Class Confirmation Modal */}
         <ConfirmationModal
