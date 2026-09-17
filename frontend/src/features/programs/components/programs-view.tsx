@@ -128,21 +128,13 @@ export function ProgramsView() {
     });
   }, [programs]);
 
-  const academicYearOptions = useMemo(() => {
-    const set = new Set<number>();
-    for (const p of programs) {
-      if (p.entryYear) {
-        set.add(p.entryYear);
-      }
-    }
-    return Array.from(set)
-      .sort((a, b) => b - a)
-      .map((entryYear) => ({
-        entryYear,
-        label: `${entryYear} - ${entryYear + 1}`,
-        value: `${entryYear}-${entryYear + 1}`,
-      }));
-  }, [programs]);
+  const academicYearOptions = useMemo(
+    () =>
+      Array.from(new Set(programs.filter((p) => p.entryYear > 0).map((p) => p.entryYear))).sort(
+        (a, b) => b - a,
+      ),
+    [programs],
+  );
 
   const visiblePrograms = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase('vi');
@@ -164,11 +156,8 @@ export function ProgramsView() {
         }
       }
 
-      if (year !== 'ALL') {
-        const academicYearStr = `${program.entryYear}-${program.entryYear + 1}`;
-        if (year !== academicYearStr && year !== String(program.entryYear)) {
-          return false;
-        }
+      if (year !== 'ALL' && String(program.entryYear) !== year) {
+        return false;
       }
 
       if (!normalizedQuery) {
@@ -180,9 +169,7 @@ export function ProgramsView() {
       const matchMajor = program.majorName.toLocaleLowerCase('vi').includes(normalizedQuery);
       const matchFaculty = program.facultyName.toLocaleLowerCase('vi').includes(normalizedQuery);
       const matchCohort = program.entryCohortCode.toLocaleLowerCase('vi').includes(normalizedQuery);
-      const matchYear =
-        String(program.entryYear).includes(normalizedQuery) ||
-        `${program.entryYear}-${program.entryYear + 1}`.includes(normalizedQuery);
+      const matchYear = String(program.entryYear).includes(normalizedQuery);
 
       return matchName || matchCode || matchMajor || matchFaculty || matchCohort || matchYear;
     });
@@ -364,8 +351,8 @@ export function ProgramsView() {
               >
                 <option value="ALL">Tất cả năm học</option>
                 {academicYearOptions.map((y) => (
-                  <option key={y.value} value={y.value}>
-                    {y.label}
+                  <option key={y} value={y}>
+                    {y}
                   </option>
                 ))}
               </select>
@@ -505,9 +492,7 @@ export function ProgramsView() {
                         <td className="px-4 py-3.5">
                           <span className="font-medium text-slate-900">{cohortLabel}</span>
                           {program.entryYear && (
-                            <div className="text-[11px] text-slate-500">
-                              {program.entryYear} - {program.entryYear + 1}
-                            </div>
+                            <div className="text-[11px] text-slate-500">{program.entryYear}</div>
                           )}
                         </td>
 

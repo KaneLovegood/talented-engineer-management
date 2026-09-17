@@ -4,12 +4,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarDays,
   CalendarPlus,
-  Clock,
-  ExternalLink,
-  GraduationCap,
+  Eye,
   PenTool,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -17,8 +16,7 @@ import React, { useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
-import { AdmissionCycleCreateDialog } from '@/features/admission-cycles/components/admission-cycle-create-dialog';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import { AdmissionCycleStatusBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import {
   admissionCycleQueryKeys,
@@ -44,7 +42,7 @@ function formatDateTime(isoString?: string | null): string {
 
 export function AdmissionCyclesView() {
   const queryClient = useQueryClient();
-  const { canCreate, canRead, canUpdate } = useRbac();
+  const { canCreate, canRead } = useRbac();
   const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
   const hasCreatePermission = canCreate('PROGRAM_CYCLE') || canCreate('PROGRAM');
 
@@ -52,7 +50,6 @@ export function AdmissionCyclesView() {
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
 
   const programsQuery = useQuery({
     ...programsQueryOptions(),
@@ -92,6 +89,19 @@ export function AdmissionCyclesView() {
     });
   }, [rawCycles, searchQuery, programMap]);
 
+  const isFilterActive =
+    Boolean(searchQuery.trim()) ||
+    selectedProgramId !== 'ALL' ||
+    selectedStatus !== 'ALL' ||
+    selectedType !== 'ALL';
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setSelectedProgramId('ALL');
+    setSelectedStatus('ALL');
+    setSelectedType('ALL');
+  };
+
   if (!hasReadPermission) {
     return <AccessDeniedView />;
   }
@@ -120,233 +130,309 @@ export function AdmissionCyclesView() {
 
           {hasCreatePermission && (
             <Button
-              type="button"
-              onClick={() => setIsCreateDialogOpen(true)}
-              className="h-10 shrink-0 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
+              nativeButton={false}
+              render={<Link href="/dashboard/admission-cycles/new" />}
+              className="h-10 shrink-0 bg-[#002b6b] px-4 text-white shadow-xs transition-all hover:bg-[#1a428a]"
             >
               <Plus className="mr-1.5 size-4" /> Tạo đợt xét duyệt
             </Button>
           )}
         </div>
 
-        {/* Filter Toolbar */}
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs md:flex-row md:items-end">
-          <div className="flex-1">
-            <label className="block text-xs font-semibold text-[#434651]">TÌM KIẾM</label>
-            <div className="relative mt-1.5">
-              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+        {/* Filter Card */}
+        <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+              Bộ lọc tìm kiếm
+            </span>
+            {isFilterActive && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleResetFilters}
+                className="h-7 cursor-pointer gap-1 px-2 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
+              >
+                <RotateCcw className="size-3" />
+                Xóa bộ lọc
+              </Button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+            {/* Search Input */}
+            <div className="relative sm:col-span-2 lg:col-span-4">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+              />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tên đợt, năm học, mã CT..."
-                className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white pr-3 pl-9 text-sm focus:border-[#002b6b] focus:outline-none"
+                placeholder="Tìm theo tên đợt, năm học, mã CT..."
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
               />
             </div>
-          </div>
 
-          <div className="w-full md:w-64">
-            <label className="block text-xs font-semibold text-[#434651]">CHƯƠNG TRÌNH</label>
-            <select
-              value={selectedProgramId}
-              onChange={(e) => setSelectedProgramId(e.target.value)}
-              className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm focus:border-[#002b6b] focus:outline-none"
-            >
-              <option value="ALL">Tất cả chương trình</option>
-              {programs.map((prog) => (
-                <option key={prog.id} value={prog.id}>
-                  {prog.name} ({prog.code})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="w-full md:w-52">
-            <label
-              className="block text-xs font-semibold text-[#434651]"
-              htmlFor="cycle-type-filter"
-            >
-              LOẠI ĐỢT
-            </label>
-            <select
-              id="cycle-type-filter"
-              value={selectedType}
-              onChange={(e) => setSelectedType(e.target.value)}
-              className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm focus:border-[#002b6b] focus:outline-none"
-            >
-              <option value="ALL">Tất cả loại đợt</option>
-              {(Object.keys(REVIEW_CYCLE_TYPE_LABELS) as AdmissionCycleType[]).map((value) => (
-                <option key={value} value={value}>
-                  {REVIEW_CYCLE_TYPE_LABELS[value]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="w-full md:w-56">
-            <label className="block text-xs font-semibold text-[#434651]">TRẠNG THÁI</label>
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm focus:border-[#002b6b] focus:outline-none"
-            >
-              <option value="ALL">Tất cả đợt hiện hành</option>
-              <option value="OPEN">Đang nhận hồ sơ</option>
-              <option value="SCHEDULED">Đã lên lịch</option>
-              <option value="DRAFT">Bản nháp</option>
-              <option value="CLOSED">Đã kết thúc nhận hồ sơ</option>
-              <option value="UNDER_REVIEW">Đang xét duyệt</option>
-              <option value="RESULT_READY">Đã có kết quả</option>
-              <option value="PUBLISHED">Đã công bố</option>
-            </select>
-          </div>
-
-          <div className="shrink-0">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isFetching}
-              onClick={() =>
-                void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all })
-              }
-              className="h-10 border-[#c4c6d2] px-3.5 text-xs font-semibold text-slate-700 hover:border-[#002b6b] hover:text-[#002b6b]"
-            >
-              <RefreshCw className={`mr-1.5 size-3.5 ${isFetching ? 'animate-spin' : ''}`} />
-              Làm mới
-            </Button>
-          </div>
-        </div>
-
-        {/* Content List */}
-        {isLoading ? (
-          <CardGridSkeleton count={4} label="Đang tải danh sách đợt xét duyệt" />
-        ) : filteredCycles.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-12 text-center shadow-xs">
-            <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-slate-100 text-slate-500">
-              <CalendarDays className="size-7" />
+            {/* Program Select */}
+            <div className="lg:col-span-3">
+              <select
+                value={selectedProgramId}
+                onChange={(e) => setSelectedProgramId(e.target.value)}
+                aria-label="Lọc theo chương trình"
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+              >
+                <option value="ALL">Tất cả chương trình</option>
+                {programs.map((prog) => (
+                  <option key={prog.id} value={prog.id}>
+                    {prog.name} ({prog.code})
+                  </option>
+                ))}
+              </select>
             </div>
-            <h2 className="mt-3 text-base font-bold text-slate-900">Chưa có đợt xét duyệt nào</h2>
-            <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-              Chủ nhiệm ngành hoặc Người phụ trách KSTN có thể nhấn &quot;Tạo đợt xét duyệt&quot; để
-              tạo đợt mới gắn với bộ tiêu chí đã công bố.
+
+            {/* Cycle Type Select */}
+            <div className="lg:col-span-2">
+              <select
+                id="cycle-type-filter"
+                value={selectedType}
+                onChange={(e) => setSelectedType(e.target.value)}
+                aria-label="Lọc theo loại đợt"
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+              >
+                <option value="ALL">Tất cả loại đợt</option>
+                {(Object.keys(REVIEW_CYCLE_TYPE_LABELS) as AdmissionCycleType[]).map((value) => (
+                  <option key={value} value={value}>
+                    {REVIEW_CYCLE_TYPE_LABELS[value]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Status Select */}
+            <div className="lg:col-span-2">
+              <select
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value)}
+                aria-label="Lọc theo trạng thái"
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+              >
+                <option value="ALL">Tất cả đợt hiện hành</option>
+                <option value="OPEN">Đang nhận hồ sơ</option>
+                <option value="SCHEDULED">Đã lên lịch</option>
+                <option value="DRAFT">Bản nháp</option>
+                <option value="CLOSED">Đã kết thúc nhận hồ sơ</option>
+                <option value="UNDER_REVIEW">Đang xét duyệt</option>
+                <option value="RESULT_READY">Đã có kết quả</option>
+                <option value="PUBLISHED">Đã công bố</option>
+              </select>
+            </div>
+
+            {/* Refresh Button */}
+            <div className="lg:col-span-1">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isFetching}
+                onClick={() =>
+                  void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all })
+                }
+                title="Tải lại dữ liệu"
+                aria-label="Tải lại dữ liệu"
+                className="h-10 w-full border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:border-[#002b6b] hover:text-[#002b6b]"
+              >
+                <RefreshCw className={`size-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+                <span className="ml-1.5 lg:hidden">Làm mới</span>
+              </Button>
+            </div>
+          </div>
+        </section>
+
+        {/* Data Table View (Minimalist Design Matching Programs) */}
+        {isLoading && <TableSkeleton rows={5} label="Đang tải danh sách đợt xét duyệt..." />}
+
+        {!isLoading && filteredCycles.length > 0 && (
+          <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                  <tr>
+                    <th scope="col" className="w-12 px-4 py-3 text-center">
+                      STT
+                    </th>
+                    <th scope="col" className="w-36 px-4 py-3">
+                      Mã chương trình
+                    </th>
+                    <th scope="col" className="min-w-[220px] px-4 py-3">
+                      Tên đợt xét duyệt
+                    </th>
+                    <th scope="col" className="min-w-[140px] px-4 py-3">
+                      Loại đợt
+                    </th>
+                    <th scope="col" className="w-32 px-4 py-3">
+                      Khóa / Năm học
+                    </th>
+                    <th scope="col" className="w-40 px-4 py-3">
+                      Hạn nhận hồ sơ
+                    </th>
+                    <th scope="col" className="w-36 px-4 py-3">
+                      Trạng thái
+                    </th>
+                    <th scope="col" className="w-24 px-4 py-3 text-right">
+                      Thao tác
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredCycles.map((cycle, index) => {
+                    const program = programMap.get(cycle.programId);
+                    const isSupplementary = cycle.roundNumber > 1;
+                    const isOpen = cycle.status === 'OPEN';
+                    const isDraft = cycle.status === 'DRAFT';
+                    const isUnderReview =
+                      cycle.status === 'UNDER_REVIEW' || cycle.status === 'SCHEDULED';
+
+                    const rowBgClass = isOpen
+                      ? 'bg-emerald-50/30 hover:bg-emerald-50/60'
+                      : isDraft
+                        ? 'bg-amber-50/30 hover:bg-amber-50/60'
+                        : isUnderReview
+                          ? 'bg-blue-50/30 hover:bg-blue-50/60'
+                          : 'bg-slate-50/30 hover:bg-slate-50/60';
+
+                    const cohortLabel = program?.entryCohortCode
+                      ? program.entryCohortCode.startsWith('K') ||
+                        program.entryCohortCode.startsWith('k')
+                        ? program.entryCohortCode.toUpperCase()
+                        : `K${program.entryCohortCode}`
+                      : '—';
+
+                    return (
+                      <tr key={cycle.id} className={`transition-colors ${rowBgClass}`}>
+                        {/* STT */}
+                        <td className="px-4 py-3.5 text-center text-xs text-slate-400">
+                          {index + 1}
+                        </td>
+
+                        {/* Mã chương trình */}
+                        <td className="px-4 py-3.5">
+                          <span className="font-mono text-xs font-semibold text-slate-900">
+                            {program?.code ?? '—'}
+                          </span>
+                        </td>
+
+                        {/* Tên đợt xét duyệt */}
+                        <td className="px-4 py-3.5">
+                          <Link
+                            href={`/dashboard/admission-cycles/${cycle.id}`}
+                            className="font-semibold text-slate-900 transition-colors hover:text-[#002b6b] hover:underline"
+                          >
+                            {cycle.name}
+                          </Link>
+                        </td>
+
+                        {/* Loại đợt */}
+                        <td className="px-4 py-3.5">
+                          <div className="font-medium text-slate-900">
+                            {REVIEW_CYCLE_TYPE_LABELS[cycle.type]}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            Đợt {cycle.roundNumber} {isSupplementary ? '(Bổ sung)' : ''}
+                          </div>
+                        </td>
+
+                        {/* Khóa / Năm học */}
+                        <td className="px-4 py-3.5">
+                          <span className="font-medium text-slate-900">{cohortLabel}</span>
+                          <div className="text-[11px] text-slate-500">{cycle.academicYear}</div>
+                        </td>
+
+                        {/* Hạn nhận hồ sơ */}
+                        <td className="px-4 py-3.5">
+                          <div className="text-xs font-medium text-slate-700">
+                            {formatDateTime(cycle.applicationEndAt)}
+                          </div>
+                        </td>
+
+                        {/* Trạng thái */}
+                        <td className="px-4 py-3.5">
+                          <AdmissionCycleStatusBadge status={cycle.status} variant="dot" />
+                        </td>
+
+                        {/* Thao tác */}
+                        <td className="px-4 py-3.5 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <Link
+                              href={`/dashboard/admission-cycles/${cycle.id}?tab=template`}
+                              title="Mẫu đơn xét duyệt"
+                              aria-label={`Mẫu đơn xét duyệt đợt ${cycle.name}`}
+                              className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
+                            >
+                              <PenTool className="size-4" />
+                            </Link>
+                            <Link
+                              href={`/dashboard/admission-cycles/${cycle.id}`}
+                              title="Xem chi tiết đợt"
+                              aria-label={`Xem chi tiết đợt ${cycle.name}`}
+                              className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
+                            >
+                              <Eye className="size-4" />
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Table Bottom Summary */}
+            <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-right text-xs text-slate-500">
+              Hiển thị <span className="font-semibold text-slate-900">{filteredCycles.length}</span>{' '}
+              / <span className="font-semibold text-slate-900">{rawCycles.length}</span> đợt xét
+              duyệt
+            </div>
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!isLoading && filteredCycles.length === 0 && (
+          <section className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center shadow-xs">
+            <span className="grid size-12 place-items-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
+              <CalendarDays aria-hidden="true" className="size-6" />
+            </span>
+            <h2 className="mt-4 text-base font-semibold text-slate-900">
+              {rawCycles.length ? 'Không có đợt xét duyệt phù hợp' : 'Chưa có đợt xét duyệt nào'}
+            </h2>
+            <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
+              {rawCycles.length
+                ? 'Thử thay đổi từ khóa hoặc bộ lọc để tìm kiếm lại.'
+                : 'Chủ nhiệm ngành hoặc Người phụ trách KSTN có thể nhấn "Tạo đợt xét duyệt" để tạo đợt mới.'}
             </p>
-            {hasCreatePermission && (
+            {isFilterActive ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleResetFilters}
+                className="mt-4 h-9 gap-1.5 border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <RotateCcw className="size-3.5" />
+                Xóa bộ lọc
+              </Button>
+            ) : hasCreatePermission ? (
               <div className="mt-4">
                 <Button
-                  type="button"
-                  onClick={() => setIsCreateDialogOpen(true)}
+                  nativeButton={false}
+                  render={<Link href="/dashboard/admission-cycles/new" />}
                   className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
                 >
                   <CalendarPlus className="mr-1.5 size-4" /> Tạo đợt xét duyệt ngay
                 </Button>
               </div>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {filteredCycles.map((cycle) => {
-              const program = programMap.get(cycle.programId);
-              const isSupplementary = cycle.roundNumber > 1;
-
-              return (
-                <div
-                  key={cycle.id}
-                  className="group flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs transition-all hover:border-[#395ca5]/50 hover:shadow-sm sm:p-5 lg:flex-row lg:items-center lg:justify-between"
-                >
-                  {/* Left: Icon, Title & Badges */}
-                  <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                    <div className="hidden size-11 shrink-0 place-items-center rounded-xl border border-[#395ca5]/20 bg-[#e9efff] text-[#002b6b] shadow-2xs sm:grid">
-                      <GraduationCap className="size-5" />
-                    </div>
-
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <h2 className="text-base font-bold text-slate-900 transition-colors group-hover:text-[#002b6b]">
-                        {cycle.name}
-                      </h2>
-
-                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                        <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff] px-2 py-0.5 font-mono text-[11px] font-bold text-[#002b6b]">
-                          {program?.code ?? 'PROGRAM'}
-                        </span>
-                        <span className="rounded-md bg-[#eef2ff] px-2 py-0.5 text-[11px] font-bold text-[#3730a3]">
-                          {REVIEW_CYCLE_TYPE_LABELS[cycle.type]}
-                        </span>
-                        <span
-                          className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                            isSupplementary
-                              ? 'bg-amber-100 text-amber-900'
-                              : 'bg-blue-100 text-blue-900'
-                          }`}
-                        >
-                          Đợt {cycle.roundNumber} {isSupplementary ? '(Bổ sung)' : ''}
-                        </span>
-                        <AdmissionCycleStatusBadge status={cycle.status} />
-                        <span className="text-xs text-slate-300">•</span>
-                        <span className="text-xs font-medium text-slate-500">
-                          Năm học:{' '}
-                          <strong className="font-semibold text-slate-700">
-                            {cycle.academicYear}
-                          </strong>
-                        </span>
-                      </div>
-
-                      {cycle.description && (
-                        <p className="line-clamp-1 pt-0.5 text-xs text-slate-500">
-                          {cycle.description}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Right: Key Info + Action Button */}
-                  <div className="flex shrink-0 flex-col gap-4 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:gap-6 lg:border-t-0 lg:pt-0">
-                    <div className="grid grid-cols-2 gap-3 text-xs text-slate-600 sm:flex sm:items-center sm:gap-5">
-                      <div className="space-y-0.5">
-                        <span className="block text-[11px] font-medium text-slate-400">
-                          Hạn nhận hồ sơ
-                        </span>
-                        <span className="flex items-center gap-1 font-semibold text-slate-800">
-                          <Clock className="size-3.5 text-slate-400" />
-                          {formatDateTime(cycle.applicationEndAt)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                      <Link
-                        href={`/dashboard/admission-cycles/${cycle.id}?tab=template`}
-                        className="shrink-0"
-                      >
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="h-9.5 w-full cursor-pointer border-slate-300 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 sm:w-auto"
-                        >
-                          <PenTool className="mr-1.5 size-3.5 text-[#002b6b]" /> Mẫu đơn xét duyệt
-                        </Button>
-                      </Link>
-
-                      <Link href={`/dashboard/admission-cycles/${cycle.id}`} className="shrink-0">
-                        <Button
-                          type="button"
-                          className="h-9.5 w-full cursor-pointer bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1a428a] sm:w-auto"
-                        >
-                          <ExternalLink className="mr-1.5 size-3.5" /> Xem chi tiết
-                        </Button>
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+            ) : null}
+          </section>
         )}
-
-        {/* Create Dialog */}
-        <AdmissionCycleCreateDialog
-          isOpen={isCreateDialogOpen}
-          onClose={() => setIsCreateDialogOpen(false)}
-        />
       </div>
     </main>
   );

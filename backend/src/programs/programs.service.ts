@@ -222,6 +222,18 @@ export class ProgramsService {
       dto.facultyCode !== undefined && dto.facultyCode !== program.facultyCode;
     const isChangingMajor = dto.majorCode !== undefined && dto.majorCode !== program.majorCode;
 
+    if (
+      program.status === 'ACTIVE' &&
+      ((dto.code !== undefined && dto.code !== program.code) ||
+        (dto.entryCohortCode !== undefined && dto.entryCohortCode !== program.entryCohortCode) ||
+        isChangingFaculty ||
+        isChangingMajor)
+    ) {
+      throw new BadRequestException(
+        'Không thể thay đổi mã chương trình, khóa áp dụng, khoa hoặc ngành khi chương trình đang hoạt động.',
+      );
+    }
+
     if (!isSystemAdmin && (isChangingFaculty || isChangingMajor)) {
       throw new ForbiddenException(
         'Chỉ Quản trị hệ thống (Admin) mới có quyền thay đổi Khoa hoặc Ngành của chương trình.',
