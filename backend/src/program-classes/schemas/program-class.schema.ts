@@ -13,6 +13,9 @@ export class ProgramClassEntity {
   @Prop({ required: true, trim: true, type: String })
   name!: string;
 
+  @Prop({ min: 1, required: true, type: Number, validate: Number.isInteger })
+  capacity!: number;
+
   @Prop({ index: true, required: true, type: String })
   programId!: string;
 

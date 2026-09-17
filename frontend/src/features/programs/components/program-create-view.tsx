@@ -3,10 +3,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  ExternalLink,
   Lightbulb,
   LoaderCircle,
+  Pencil,
   Plus,
   RefreshCw,
+  Trash2,
   UserPlus,
   Users,
   X,
@@ -85,13 +88,15 @@ export function ProgramCreateView() {
   const [description, setDescription] = useState('');
   const [majorCode, setMajorCode] = useState('');
   const [entryCohortNumber, setEntryCohortNumber] = useState('21');
-  const [targetStudentsPerClass, setTargetStudentsPerClass] = useState('30');
-  const [targetClasses, setTargetClasses] = useState('2');
-  const [customClassCodes, setCustomClassCodes] = useState<string[]>([]);
+  const [classCount, setClassCount] = useState<number>(2);
+  const [customClasses, setCustomClasses] = useState<Array<{ code: string; capacity: string }>>([]);
   const [isClassCodesCustomized, setIsClassCodesCustomized] = useState(false);
   const [assignedCoordinatorIds, setAssignedCoordinatorIds] = useState<string[]>([]);
   const [isCoordinatorModalOpen, setIsCoordinatorModalOpen] = useState(false);
   const [isConfirmSaveModalOpen, setIsConfirmSaveModalOpen] = useState(false);
+  const [editingClassIndex, setEditingClassIndex] = useState<number | null>(null);
+  const [tempClassCode, setTempClassCode] = useState('');
+  const [tempClassCapacity, setTempClassCapacity] = useState('30');
   const [error, setError] = useState<string | null>(null);
 
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -99,8 +104,6 @@ export function ProgramCreateView() {
   const cohortInputRef = useRef<HTMLInputElement>(null);
   const facultySelectRef = useRef<HTMLButtonElement>(null);
   const majorSelectRef = useRef<HTMLSelectElement>(null);
-  const targetClassesRef = useRef<HTMLInputElement>(null);
-  const targetStudentsRef = useRef<HTMLInputElement>(null);
 
   const mutation = useMutation({
     mutationFn: createProgram,
@@ -189,54 +192,134 @@ export function ProgramCreateView() {
   );
 
   const suggestedClassCodes = useMemo(() => {
-    const num = Number(targetClasses);
-    if (!Number.isInteger(num) || num < 1 || num > 26) {
+    if (classCount < 1 || classCount > 26) {
       return [];
     }
     if (!effectiveClassCodePrefix || !effectiveCohortNumber) {
       return [];
     }
-    return Array.from({ length: num }, (_, i) =>
+    return Array.from({ length: classCount }, (_, i) =>
       generateDefaultClassCode(effectiveClassCodePrefix, effectiveCohortNumber, i),
     );
-  }, [targetClasses, effectiveClassCodePrefix, effectiveCohortNumber]);
+  }, [classCount, effectiveClassCodePrefix, effectiveCohortNumber]);
 
-  const effectiveClassCodes = useMemo(() => {
-    const num = Number(targetClasses);
-    if (!Number.isInteger(num) || num < 1 || num > 26) {
+  const effectiveClasses = useMemo(() => {
+    if (classCount < 1 || classCount > 26) {
       return [];
     }
-    if (!isClassCodesCustomized) {
-      return suggestedClassCodes;
-    }
-    return Array.from({ length: num }, (_, i) => {
-      if (customClassCodes[i] !== undefined && customClassCodes[i] !== '') {
-        return customClassCodes[i];
-      }
-      return generateDefaultClassCode(effectiveClassCodePrefix, effectiveCohortNumber, i);
+    return Array.from({ length: classCount }, (_, i) => {
+      const customClass = customClasses[i];
+      return {
+        code:
+          isClassCodesCustomized && customClass?.code
+            ? customClass.code
+            : generateDefaultClassCode(effectiveClassCodePrefix, effectiveCohortNumber, i),
+        capacity: customClass?.capacity ?? '30',
+      };
     });
   }, [
     isClassCodesCustomized,
-    customClassCodes,
-    suggestedClassCodes,
-    targetClasses,
+    customClasses,
+    classCount,
     effectiveClassCodePrefix,
     effectiveCohortNumber,
   ]);
 
-  const handleClassCodeChange = (index: number, value: string) => {
-    const normalized = value.toUpperCase().replace(/\s+/g, '_');
-    const base = effectiveClassCodes.slice();
-    base[index] = normalized;
-    setCustomClassCodes(base);
+  const handleFormatClassCodes = (silent = false) => {
+    if (!effectiveClassCodePrefix || !effectiveCohortNumber) {
+      if (!silent) {
+        notification.warning('Vui lòng chọn ngành và khóa áp dụng trước khi format mã lớp.');
+      }
+      return;
+    }
+    setIsClassCodesCustomized(false);
+    setCustomClasses(
+      Array.from({ length: classCount }, (_, i) => ({
+        code: generateDefaultClassCode(effectiveClassCodePrefix, effectiveCohortNumber, i),
+        capacity: effectiveClasses[i]?.capacity ?? '30',
+      })),
+    );
+    setError(null);
+    if (!silent) {
+      notification.success('Đã format lại mã lớp theo chuẩn ngành và khóa.');
+    }
+  };
+
+  const handleResetClassCodes = () => {
+    handleFormatClassCodes(true);
+  };
+
+  const handleAddClass = () => {
+    if (effectiveClasses.length >= 26) {
+      notification.warning('Tối đa 26 lớp học trong một chương trình.');
+      return;
+    }
+    const nextCount = effectiveClasses.length + 1;
+    setClassCount(nextCount);
+    if (isClassCodesCustomized) {
+      setCustomClasses((prev) => [
+        ...prev,
+        {
+          code: generateDefaultClassCode(
+            effectiveClassCodePrefix,
+            effectiveCohortNumber,
+            effectiveClasses.length,
+          ),
+          capacity: '30',
+        },
+      ]);
+    }
+    setError(null);
+  };
+
+  const handleRemoveClass = (indexToRemove: number) => {
+    if (effectiveClasses.length <= 1) {
+      notification.warning('Chương trình cần có ít nhất 1 lớp học.');
+      return;
+    }
+    const nextClasses = effectiveClasses.filter((_, i) => i !== indexToRemove);
+    setCustomClasses(nextClasses);
+    setClassCount(nextClasses.length);
     setIsClassCodesCustomized(true);
     setError(null);
   };
 
-  const handleResetClassCodes = () => {
-    setIsClassCodesCustomized(false);
-    setCustomClassCodes([]);
+  const handleOpenEditClass = (index: number) => {
+    setEditingClassIndex(index);
+    setTempClassCode(effectiveClasses[index]?.code || '');
+    setTempClassCapacity(effectiveClasses[index]?.capacity || '30');
+  };
+
+  const handleSaveEditClass = () => {
+    if (editingClassIndex === null) {
+      return;
+    }
+    const normalized = tempClassCode.trim().toUpperCase().replace(/\s+/g, '_');
+    if (!normalized) {
+      notification.error('Vui lòng nhập mã lớp.');
+      return;
+    }
+    const cap = Number(tempClassCapacity);
+    if (!Number.isInteger(cap) || cap < 1) {
+      notification.error('Sĩ số tối đa phải là số nguyên dương.');
+      return;
+    }
+
+    const nextClasses = effectiveClasses.map((item, idx) => {
+      if (idx === editingClassIndex) {
+        return {
+          code: normalized,
+          capacity: String(cap),
+        };
+      }
+      return item;
+    });
+
+    setCustomClasses(nextClasses);
+    setIsClassCodesCustomized(true);
+    setEditingClassIndex(null);
     setError(null);
+    notification.success('Đã cập nhật thông tin lớp.');
   };
 
   const availableCoordinators = useMemo(() => {
@@ -279,9 +362,10 @@ export function ProgramCreateView() {
     });
   }, [entryCohortNumber, code, name, effectiveFacultyCode, majorCode]);
 
-  const numClasses = Number(targetClasses) || 0;
-  const avgStudentsPerClass = Number(targetStudentsPerClass) || 0;
-  const numStudents = numClasses * avgStudentsPerClass;
+  const numStudents = effectiveClasses.reduce(
+    (total, { capacity }) => total + (Number(capacity) || 0),
+    0,
+  );
 
   const resetToAutoCode = () => {
     setCustomCode(null);
@@ -328,27 +412,17 @@ export function ProgramCreateView() {
       return false;
     }
 
-    const num = Number(targetClasses);
-    if (!Number.isInteger(num) || num < 1 || num > 26) {
-      setError('Số lớp học phải là số nguyên từ 1 đến 26.');
-      targetClassesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      targetClassesRef.current?.focus();
+    if (!effectiveClasses.length || effectiveClasses.length > 26) {
+      setError('Chương trình cần có từ 1 đến 26 lớp học.');
       return false;
     }
-    const perClass = Number(targetStudentsPerClass);
-    if (!Number.isInteger(perClass) || perClass < 1) {
-      setError('Số sinh viên mỗi lớp phải là số nguyên dương.');
-      targetStudentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      targetStudentsRef.current?.focus();
-      return false;
-    }
-    if (!effectiveClassCodes.length) {
+    if (!effectiveClasses.length) {
       setError('Chưa có danh sách mã lớp. Vui lòng kiểm tra lại ngành và khóa tuyển sinh.');
       return false;
     }
     const CLASS_CODE_PATTERN = /^[A-Z0-9]+(?:[_-][A-Z0-9]+)*$/;
-    for (let i = 0; i < effectiveClassCodes.length; i++) {
-      const classCode = effectiveClassCodes[i]?.trim();
+    for (let i = 0; i < effectiveClasses.length; i++) {
+      const classCode = effectiveClasses[i]?.code.trim();
       if (
         !classCode ||
         classCode.length < 2 ||
@@ -360,8 +434,13 @@ export function ProgramCreateView() {
         );
         return false;
       }
+      const capacity = Number(effectiveClasses[i]?.capacity);
+      if (!effectiveClasses[i]?.capacity.trim() || !Number.isInteger(capacity) || capacity < 1) {
+        setError(`Sĩ số lớp thứ ${i + 1} phải là số nguyên dương.`);
+        return false;
+      }
     }
-    const normalizedClassCodes = effectiveClassCodes.map((c) => c.trim().toUpperCase());
+    const normalizedClassCodes = effectiveClasses.map(({ code }) => code.trim().toUpperCase());
     if (new Set(normalizedClassCodes).size !== normalizedClassCodes.length) {
       setError('Mã các lớp học không được trùng nhau.');
       return false;
@@ -378,7 +457,7 @@ export function ProgramCreateView() {
       name?: string;
       code?: string;
       entryCohortNumber?: string;
-      classCodes?: string[];
+      classes?: Array<{ code: string; capacity: string }>;
     },
   ) {
     event.preventDefault();
@@ -387,7 +466,7 @@ export function ProgramCreateView() {
     const targetName = (overrides?.name ?? name).trim();
     const targetCode = (overrides?.code ?? code).trim().toUpperCase();
     const targetCohort = (overrides?.entryCohortNumber ?? entryCohortNumber).trim();
-    const targetClassesList = overrides?.classCodes ?? effectiveClassCodes;
+    const targetClassesList = overrides?.classes ?? effectiveClasses;
 
     if (!validateBusinessRules()) {
       return;
@@ -395,8 +474,10 @@ export function ProgramCreateView() {
 
     if (!skipSuggestionCheck) {
       const mismatchedClassesCount = isClassCodesCustomized
-        ? targetClassesList.filter((c, i) => suggestedClassCodes[i] && c !== suggestedClassCodes[i])
-            .length
+        ? targetClassesList.filter(
+            ({ code: classCode }, i) =>
+              suggestedClassCodes[i] && classCode !== suggestedClassCodes[i],
+          ).length
         : 0;
 
       const hasUnsynced = Boolean(
@@ -414,13 +495,15 @@ export function ProgramCreateView() {
 
     try {
       await mutation.mutateAsync({
-        classes: targetClassesList.map((c) => ({ code: c.trim().toUpperCase() })),
+        classes: targetClassesList.map(({ code: classCode, capacity }) => ({
+          code: classCode.trim().toUpperCase(),
+          capacity: Number(capacity),
+        })),
         code: targetCode,
         description: description.trim(),
         entryCohortCode: `K${targetCohort}`,
         majorCode,
         name: targetName,
-        studentsPerClass: Number(targetStudentsPerClass),
       });
     } catch (cause) {
       setError(getApiErrorMessage(cause));
@@ -765,133 +848,119 @@ export function ProgramCreateView() {
               {/* Section 2: Scale & Classes */}
               <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                    <FormField label="SỐ LỚP DỰ KIẾN" required>
-                      <Input
-                        ref={targetClassesRef}
-                        type="number"
-                        min="1"
-                        max="26"
-                        required
-                        value={targetClasses}
-                        onChange={(e) => {
-                          setTargetClasses(e.target.value);
-                          setError(null);
-                        }}
-                        placeholder="Ví dụ: 2"
-                        className="h-10 text-sm"
-                      />
-                    </FormField>
-
-                    <FormField label="SỐ SV MỖI LỚP" required>
-                      <Input
-                        ref={targetStudentsRef}
-                        type="number"
-                        min="1"
-                        required
-                        value={targetStudentsPerClass}
-                        onChange={(e) => {
-                          setTargetStudentsPerClass(e.target.value);
-                          setError(null);
-                        }}
-                        placeholder="Ví dụ: 30"
-                        className="h-10 text-sm"
-                      />
-                    </FormField>
-                  </div>
-
                   {numStudents > 0 && (
                     <div className="flex items-center gap-2.5 rounded-xl bg-[#f4f7ff] px-3.5 py-2 text-xs font-medium text-[#002b6b] sm:text-sm">
                       <Users className="size-4 shrink-0 text-[#395ca5]" />
                       <span>
                         Chỉ tiêu dự kiến:{' '}
                         <strong className="font-bold">{numStudents} sinh viên</strong>
+                        <span className="ml-1 font-normal text-slate-500">
+                          ({effectiveClasses.length} lớp)
+                        </span>
                       </span>
                     </div>
                   )}
 
-                  {/* Class Codes List */}
-                  <div className="border-t border-slate-100 pt-3">
-                    <div className="mb-2.5 flex items-center justify-between">
+                  {/* Class List */}
+                  <div>
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                          DANH SÁCH MÃ LỚP ({effectiveClassCodes.length})
+                          DANH SÁCH LỚP HỌC ({effectiveClasses.length})
                         </span>
-                        {isClassCodesCustomized && (
-                          <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
-                            Đã sửa
-                          </span>
-                        )}
                       </div>
-                      {isClassCodesCustomized && (
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={handleResetClassCodes}
-                          className="flex items-center gap-1 text-xs font-semibold text-[#002b6b] hover:underline"
+                          onClick={() => handleFormatClassCodes()}
+                          title="Tự động format lại mã các lớp theo ngành và khóa"
+                          className="mr-1 flex items-center gap-1 rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-50"
                         >
                           <RefreshCw className="size-3" />
-                          Đặt lại
+                          Format mã lớp
                         </button>
-                      )}
+                        <button
+                          type="button"
+                          onClick={handleAddClass}
+                          disabled={effectiveClasses.length >= 26}
+                          title={
+                            effectiveClasses.length >= 26 ? 'Tối đa 26 lớp' : 'Thêm lớp học mới'
+                          }
+                          className="flex items-center gap-1 rounded bg-[#002b6b] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1a428a] disabled:opacity-50"
+                        >
+                          <Plus className="size-3" /> Thêm lớp
+                        </button>
+                      </div>
                     </div>
 
-                    {effectiveClassCodes.length > 0 ? (
-                      <div className="grid h-[108px] [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] grid-cols-1 content-start gap-2 overflow-y-auto pr-1 sm:grid-cols-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 [&::-webkit-scrollbar-track]:bg-transparent">
-                        {effectiveClassCodes.map((classCode, index) => {
+                    {effectiveClasses.length > 0 ? (
+                      <div className="flex max-h-[175px] min-h-[108px] [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] flex-col gap-2 overflow-y-auto pr-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 [&::-webkit-scrollbar-track]:bg-transparent">
+                        {effectiveClasses.map(({ code: classCode, capacity }, index) => {
                           const hasMismatch = Boolean(
                             suggestedClassCodes[index] && classCode !== suggestedClassCodes[index],
                           );
                           return (
-                            <div key={index} className="flex items-center gap-2">
-                              <span className="w-12 shrink-0 font-mono text-xs font-semibold text-slate-500">
-                                Lớp {index + 1}:
-                              </span>
-                              <div className="relative flex-1">
-                                <Input
-                                  value={classCode}
-                                  onChange={(e) => handleClassCodeChange(index, e.target.value)}
-                                  placeholder={generateDefaultClassCode(
-                                    effectiveClassCodePrefix,
-                                    effectiveCohortNumber,
-                                    index,
-                                  )}
-                                  className={`h-9 font-mono text-xs font-semibold tracking-wider uppercase transition-colors sm:text-sm ${
-                                    hasMismatch
-                                      ? 'border-slate-300 bg-amber-50/20 pr-8 focus:border-[#002b6b] focus:bg-white'
-                                      : ''
-                                  }`}
-                                />
-                                {hasMismatch && (
-                                  <div className="group/clsBulb absolute top-1/2 right-1 z-20 -translate-y-1/2">
-                                    <button
-                                      type="button"
-                                      className="flex size-6 items-center justify-center rounded-lg text-amber-600 transition-colors hover:bg-amber-100/80"
-                                      title="Xem gợi ý mã lớp"
-                                    >
-                                      <Lightbulb className="size-3.5" />
-                                    </button>
-                                    <div className="pointer-events-none absolute top-full right-0 z-30 mt-1 flex min-w-[200px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-700 opacity-0 shadow-lg transition-all duration-150 group-focus-within/clsBulb:pointer-events-auto group-focus-within/clsBulb:opacity-100 group-hover/clsBulb:pointer-events-auto group-hover/clsBulb:opacity-100">
-                                      <span className="truncate">
-                                        Gợi ý:{' '}
-                                        <strong className="font-mono font-semibold text-slate-900">
-                                          {suggestedClassCodes[index]}
-                                        </strong>
+                            <div
+                              key={index}
+                              className={`flex shrink-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition-colors ${
+                                hasMismatch
+                                  ? 'border-slate-300 bg-amber-50/25'
+                                  : 'border-slate-200/80 bg-slate-50/60'
+                              }`}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-mono text-xs font-bold text-[#002b6b]">
+                                    {classCode || (
+                                      <span className="font-sans text-[11px] font-normal text-slate-400 italic">
+                                        Lớp {index + 1}: Tự sinh khi chọn ngành
                                       </span>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          const suggested = suggestedClassCodes[index];
-                                          if (suggested) {
-                                            handleClassCodeChange(index, suggested);
-                                          }
-                                        }}
-                                        className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
-                                      >
-                                        Áp dụng
-                                      </button>
-                                    </div>
-                                  </div>
-                                )}
+                                    )}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 text-[11px] text-slate-600">
+                                  Sĩ số: <strong className="text-slate-800">0/{capacity} SV</strong>
+                                </p>
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditClass(index)}
+                                  title="Chỉnh sửa mã lớp và sĩ số"
+                                  className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-800"
+                                >
+                                  <Pencil className="size-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveClass(index)}
+                                  disabled={effectiveClasses.length <= 1}
+                                  title={
+                                    effectiveClasses.length <= 1
+                                      ? 'Chương trình cần có ít nhất 1 lớp học'
+                                      : `Xóa lớp ${index + 1}`
+                                  }
+                                  className={`rounded p-1 transition-colors ${
+                                    effectiveClasses.length <= 1
+                                      ? 'cursor-not-allowed text-slate-300'
+                                      : 'text-rose-500 hover:bg-rose-100 hover:text-rose-700'
+                                  }`}
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    notification.info(
+                                      'Danh sách sinh viên sẽ khả dụng sau khi chương trình được tạo thành công.',
+                                    )
+                                  }
+                                  title="Danh sách sinh viên (khả dụng sau khi tạo chương trình)"
+                                  className="flex items-center gap-1 rounded border border-[#002b6b]/30 bg-white px-2 py-1 text-[11px] font-semibold text-[#002b6b] hover:bg-[#002b6b] hover:text-white"
+                                >
+                                  <ExternalLink className="size-3" /> SV
+                                </button>
                               </div>
                             </div>
                           );
@@ -900,8 +969,8 @@ export function ProgramCreateView() {
                     ) : (
                       <div className="flex h-[108px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-3 text-center text-xs text-slate-500 sm:text-sm">
                         {!selectedMajor
-                          ? 'Vui lòng chọn ngành để hiển thị mã lớp.'
-                          : 'Nhập số lớp hợp lệ (1–26) để hiển thị danh sách mã lớp.'}
+                          ? 'Vui lòng chọn ngành để hiển thị lớp học.'
+                          : 'Chưa có lớp nào. Nhấn "+ Thêm lớp" để tạo lớp học.'}
                       </div>
                     )}
                   </div>
@@ -1065,8 +1134,9 @@ export function ProgramCreateView() {
                 </li>
               )}
             {isClassCodesCustomized &&
-              effectiveClassCodes.some(
-                (c, i) => suggestedClassCodes[i] && c !== suggestedClassCodes[i],
+              effectiveClasses.some(
+                ({ code: classCode }, i) =>
+                  suggestedClassCodes[i] && classCode !== suggestedClassCodes[i],
               ) && (
                 <li className="flex items-start gap-2.5">
                   <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-slate-400" />
@@ -1074,8 +1144,9 @@ export function ProgramCreateView() {
                     <span className="text-slate-600">Mã lớp học: </span>
                     <strong className="text-slate-900">
                       {
-                        effectiveClassCodes.filter(
-                          (c, i) => suggestedClassCodes[i] && c !== suggestedClassCodes[i],
+                        effectiveClasses.filter(
+                          ({ code: classCode }, i) =>
+                            suggestedClassCodes[i] && classCode !== suggestedClassCodes[i],
                         ).length
                       }{' '}
                       lớp
@@ -1094,9 +1165,10 @@ export function ProgramCreateView() {
                 const finalName = (suggestions.suggestedName || name).trim();
                 const finalCode = (suggestions.suggestedCode || code).trim().toUpperCase();
                 const finalCohort = (suggestions.suggestedCohort || entryCohortNumber).trim();
-                const finalClasses = suggestedClassCodes.length
-                  ? suggestedClassCodes
-                  : effectiveClassCodes;
+                const finalClasses = effectiveClasses.map((classItem, index) => ({
+                  ...classItem,
+                  code: suggestedClassCodes[index] ?? classItem.code,
+                }));
 
                 if (suggestions.suggestedName) {
                   setName(suggestions.suggestedName);
@@ -1116,7 +1188,7 @@ export function ProgramCreateView() {
                     name: finalName,
                     code: finalCode,
                     entryCohortNumber: finalCohort,
-                    classCodes: finalClasses,
+                    classes: finalClasses,
                   },
                 );
               }}
@@ -1137,6 +1209,95 @@ export function ProgramCreateView() {
         coordinators={availableCoordinators}
         majorName={selectedMajorName}
       />
+
+      {/* Edit Class Modal */}
+      {editingClassIndex !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl sm:p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-bold text-slate-900 sm:text-base">
+                Chỉnh sửa thông tin lớp {editingClassIndex + 1}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingClassIndex(null)}
+                className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <FormField label="MÃ LỚP" required>
+                  <Input
+                    value={tempClassCode}
+                    onChange={(e) =>
+                      setTempClassCode(e.target.value.toUpperCase().replace(/\s+/g, '_'))
+                    }
+                    placeholder="Ví dụ: DHKTPM21AKSTN"
+                    className="font-mono text-xs uppercase sm:text-sm"
+                    autoFocus
+                  />
+                </FormField>
+                {suggestedClassCodes[editingClassIndex] &&
+                  tempClassCode !== suggestedClassCodes[editingClassIndex] && (
+                    <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-2.5 text-xs text-amber-800">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <Lightbulb className="size-3.5 shrink-0 text-amber-600" />
+                        <span className="truncate">
+                          Gợi ý:{' '}
+                          <strong className="font-mono font-semibold">
+                            {suggestedClassCodes[editingClassIndex]}
+                          </strong>
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setTempClassCode(suggestedClassCodes[editingClassIndex])}
+                        className="shrink-0 rounded border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-amber-100"
+                      >
+                        Áp dụng
+                      </button>
+                    </div>
+                  )}
+              </div>
+
+              <div>
+                <FormField label="SĨ SỐ TỐI ĐA" required>
+                  <Input
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={tempClassCapacity}
+                    onChange={(e) => setTempClassCapacity(e.target.value)}
+                    placeholder="30"
+                    className="text-xs sm:text-sm"
+                  />
+                </FormField>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingClassIndex(null)}
+                className="h-9 text-xs sm:text-sm"
+              >
+                Hủy
+              </Button>
+              <Button
+                type="button"
+                onClick={handleSaveEditClass}
+                className="h-9 bg-[#002b6b] text-xs text-white hover:bg-[#1a428a] sm:text-sm"
+              >
+                Lưu thay đổi
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

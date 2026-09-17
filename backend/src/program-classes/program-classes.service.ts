@@ -13,10 +13,12 @@ interface ProgramRecord {
   _id: string;
   facultyCode: string;
   majorCode: string;
+  studentsPerClass?: number | null;
 }
 
 export interface ProgramClassRecord {
   _id: string;
+  capacity?: number;
   code?: string;
   name?: string;
   programId: string;
@@ -59,7 +61,12 @@ interface ProgramClassesRepositoryPort {
     entityType: string;
     reason?: string | null;
   }): Promise<unknown>;
-  createClass(programId: string, code: string, name: string): Promise<ProgramClassRecord>;
+  createClass(
+    programId: string,
+    code: string,
+    name: string,
+    capacity: number,
+  ): Promise<ProgramClassRecord>;
   deleteClass(classId: string): Promise<ProgramClassRecord | null>;
   findActiveEnrollment(studentId: string): Promise<EnrollmentRecord | null>;
   findActiveEnrollmentForStudent(
@@ -92,7 +99,7 @@ interface ProgramClassesRepositoryPort {
   ): Promise<EnrollmentRecord | null>;
   updateClass(
     classId: string,
-    input: { code?: string; name?: string },
+    input: { capacity?: number; code?: string; name?: string },
   ): Promise<ProgramClassRecord | null>;
   updateStudent(
     studentId: string,
@@ -132,7 +139,7 @@ export class ProgramClassesService {
   async createClass(
     user: AuthUser,
     programId: string,
-    input: { adminReason?: string; code: string; name: string },
+    input: { adminReason?: string; capacity: number; code: string; name: string },
   ) {
     const program = await this.getProgram(programId);
     this.assertCanManage(user, program);
@@ -141,6 +148,7 @@ export class ProgramClassesService {
       programId,
       input.code.trim().toUpperCase(),
       input.name.trim(),
+      input.capacity,
     );
     await this.audit(
       user,
@@ -158,13 +166,24 @@ export class ProgramClassesService {
     user: AuthUser,
     programId: string,
     classId: string,
-    input: { adminReason?: string; code?: string; name?: string },
+    input: { adminReason?: string; capacity?: number; code?: string; name?: string },
   ) {
     const program = await this.getProgram(programId);
     this.assertCanManage(user, program);
     this.assertAdminReason(user, input.adminReason);
     const programClass = await this.getClass(programId, classId);
+    if (input.capacity !== undefined) {
+      const memberCount = await this.repository.countEnrollmentsInClass(classId);
+      if (input.capacity < memberCount) {
+        throw new ConflictException({
+          code: 'PROGRAM_CLASS_CAPACITY_BELOW_ENROLLMENT',
+          memberCount,
+          requestedCapacity: input.capacity,
+        });
+      }
+    }
     const updated = await this.repository.updateClass(classId, {
+      capacity: input.capacity,
       code: input.code?.trim().toUpperCase(),
       name: input.name?.trim(),
     });
@@ -249,8 +268,20 @@ export class ProgramClassesService {
     if (!enrollment || enrollment.programId !== programId || enrollment.status !== 'ACTIVE') {
       throw new NotFoundException('Không tìm thấy sinh viên trúng tuyển đang hoạt động.');
     }
-    if (input.classId) {
-      await this.getClass(programId, input.classId);
+    if (input.classId && input.classId !== enrollment.classId) {
+      const programClass = await this.getClass(programId, input.classId);
+      const capacity = programClass.capacity ?? program.studentsPerClass;
+      if (typeof capacity !== 'number' || !Number.isInteger(capacity) || capacity < 1) {
+        throw new ConflictException({ code: 'PROGRAM_CLASS_NOT_CONFIGURED' });
+      }
+      // ponytail: concurrent moves can overfill; use an atomic per-class capacity reservation if contention matters.
+      if ((await this.repository.countEnrollmentsInClass(input.classId)) >= capacity) {
+        throw new ConflictException({
+          availableSeats: 0,
+          code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED',
+          requiredSeats: 1,
+        });
+      }
     }
 
     const updated = await this.repository.moveEnrollment(

@@ -36,10 +36,9 @@ export interface CreateProgramPersistenceInput {
   entryCohortCode: string;
   entryYear: number;
   facultyCode: string;
-  initialClasses: Array<{ code: string; name: string }>;
+  initialClasses: Array<{ capacity: number; code: string; name: string }>;
   majorCode: string;
   name: string;
-  studentsPerClass: number;
 }
 
 export interface UpdateProgramDetailsInput {
@@ -430,6 +429,13 @@ export class ProgramsRepository {
     return this.programModel.find(filter).sort({ createdAt: -1 }).exec();
   }
 
+  findClassCapacitiesByProgramIds(programIds: string[]) {
+    return this.programClassModel.aggregate<{ _id: string; capacities: Array<number | null> }>([
+      { $match: { programId: { $in: programIds } } },
+      { $group: { _id: '$programId', capacities: { $push: { $ifNull: ['$capacity', null] } } } },
+    ]);
+  }
+
   async createProgram(input: CreateProgramPersistenceInput): Promise<{
     program: ProgramDocument;
     version: ProgramVersionDocument;
@@ -452,7 +458,6 @@ export class ProgramsRepository {
               majorCode: input.majorCode,
               name: input.name,
               status: 'DRAFT',
-              studentsPerClass: input.studentsPerClass,
             },
           ],
           { session },
@@ -490,10 +495,12 @@ export class ProgramsRepository {
                 entryCohortCode: program.entryCohortCode,
                 entryYear: program.entryYear,
                 facultyCode: program.facultyCode,
-                initialClassCodes: input.initialClasses.map((programClass) => programClass.code),
+                initialClasses: input.initialClasses.map(({ capacity, code }) => ({
+                  capacity,
+                  code,
+                })),
                 majorCode: program.majorCode,
                 status: program.status,
-                studentsPerClass: input.studentsPerClass,
                 versionCode: version.versionCode,
               },
               entityId: program._id.toString(),

@@ -56,11 +56,11 @@ export class ProgramClassesRepository {
       .exec();
   }
 
-  createClass(programId: string, code: string, name: string) {
-    return this.classModel.create({ _id: uuidv7(), code, name, programId });
+  createClass(programId: string, code: string, name: string, capacity: number) {
+    return this.classModel.create({ _id: uuidv7(), capacity, code, name, programId });
   }
 
-  updateClass(classId: string, input: { code?: string; name?: string }) {
+  updateClass(classId: string, input: { capacity?: number; code?: string; name?: string }) {
     return this.classModel
       .findByIdAndUpdate(classId, { $set: input }, { returnDocument: 'after' })
       .exec();
@@ -159,7 +159,15 @@ export class ProgramClassesRepository {
       { $group: { _id: '$classId', memberCount: { $sum: 1 } } },
     ]);
     const countByClassId = new Map(counts.map((item) => [item._id, item.memberCount]));
-    return classes.map((item) => ({ ...item, memberCount: countByClassId.get(item._id) ?? 0 }));
+    const legacyCapacity = classes.some((item) => item.capacity === undefined)
+      ? (await this.programModel.findById(programId).select('studentsPerClass').lean().exec())
+          ?.studentsPerClass
+      : undefined;
+    return classes.map((item) => ({
+      ...item,
+      capacity: item.capacity ?? legacyCapacity,
+      memberCount: countByClassId.get(item._id) ?? 0,
+    }));
   }
 
   async listClassEnrollments(classId: string, page: number, limit: number, search?: string) {
