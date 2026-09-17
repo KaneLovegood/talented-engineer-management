@@ -4,10 +4,7 @@ import { EnrollmentsService } from './enrollments.service';
 class ClassCapacityRepository {
   readonly enrollments: Array<Record<string, unknown>> = [];
 
-  constructor(
-    readonly classes: string[],
-    readonly studentsPerClass: number,
-  ) {}
+  constructor(readonly classes: Array<{ capacity: number; classId: string }>) {}
 
   async createAdmission(input: Record<string, unknown>) {
     const existing = this.enrollments.find(
@@ -41,13 +38,14 @@ class ClassCapacityRepository {
   }
 
   async findAdmissionClass(programId: string) {
-    const classes = this.classes.map((classId) => ({
-      classId,
+    const classes = this.classes.map((programClass) => ({
+      ...programClass,
       memberCount: this.enrollments.filter(
-        (enrollment) => enrollment.programId === programId && enrollment.classId === classId,
+        (enrollment) =>
+          enrollment.programId === programId && enrollment.classId === programClass.classId,
       ).length,
     }));
-    return { classes, studentsPerClass: this.studentsPerClass };
+    return { classes };
   }
 }
 
@@ -176,26 +174,34 @@ describe('EnrollmentsService', () => {
     });
   });
 
-  it('fills class A before assigning students to class B', async () => {
-    const repository = new ClassCapacityRepository(['class-a', 'class-b'], 2);
+  it('skips a full smaller class, assigns the next class, and sums unequal available seats', async () => {
+    const repository = new ClassCapacityRepository([
+      { capacity: 1, classId: 'class-a' },
+      { capacity: 3, classId: 'class-b' },
+    ]);
+    repository.enrollments.push(
+      { classId: 'class-a', programId: 'program-1', status: 'ACTIVE', studentId: 'student-a' },
+      { classId: 'class-b', programId: 'program-1', status: 'ACTIVE', studentId: 'student-b' },
+    );
     const service = new EnrollmentsService(repository as never);
     const base = {
       cycleId: '01991f90-5f6b-7000-8000-000000000001',
       decidedByUserId: '01991f90-5f6b-7000-8000-000000000099',
       effectiveAt: new Date('2026-08-31T00:00:00.000Z'),
-      programId: '01991f90-5f6b-7000-8000-000000000002',
+      programId: 'program-1',
       programVersionId: '01991f90-5f6b-7000-8000-000000000003',
       result: 'ADMITTED' as const,
       type: 'ADMISSION' as const,
     };
 
+    await expect(service.assertAdmissionCapacity('program-1', 3)).rejects.toMatchObject({
+      response: { availableSeats: 2, code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED', requiredSeats: 3 },
+    });
     await service.applyPublishedOutcome({ ...base, studentId: 'student-1' });
-    await service.applyPublishedOutcome({ ...base, studentId: 'student-2' });
-    await service.applyPublishedOutcome({ ...base, studentId: 'student-3' });
 
     expect(repository.enrollments.map((enrollment) => enrollment.classId)).toEqual([
       'class-a',
-      'class-a',
+      'class-b',
       'class-b',
     ]);
   });
@@ -239,7 +245,7 @@ describe('EnrollmentsService', () => {
   });
 
   it('rejects an admission when every configured class is full', async () => {
-    const repository = new ClassCapacityRepository(['class-a'], 1);
+    const repository = new ClassCapacityRepository([{ capacity: 1, classId: 'class-a' }]);
     const service = new EnrollmentsService(repository as never);
     const base = {
       cycleId: '01991f90-5f6b-7000-8000-000000000001',

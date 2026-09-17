@@ -46,18 +46,18 @@ export interface ProgramSummary {
   name: string;
   status: ProgramStatus;
   studentsPerClass?: number | null;
+  totalClassCapacity?: number;
   talentedEngineerYear: number;
 }
 
 export interface CreateProgramInput {
   adminReason?: string;
-  classes: Array<{ code: string }>;
+  classes: Array<{ capacity: number; code: string }>;
   code: string;
   description: string;
   entryCohortCode: string;
   majorCode: string;
   name: string;
-  studentsPerClass: number;
 }
 
 export interface UpdateProgramInput {
@@ -93,6 +93,7 @@ export interface ProgramClass {
   _id?: string;
   code: string;
   createdAt?: string;
+  capacity: number;
   id: string;
   memberCount: number;
   name: string;
@@ -102,12 +103,14 @@ export interface ProgramClass {
 
 export interface CreateProgramClassInput {
   adminReason?: string;
+  capacity: number;
   code: string;
   name: string;
 }
 
 export interface UpdateProgramClassInput {
   adminReason?: string;
+  capacity?: number;
   code?: string;
   name?: string;
 }

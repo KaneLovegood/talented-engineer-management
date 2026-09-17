@@ -52,6 +52,15 @@ function createService(options?: {
   cycleStatus?: string;
   currentCycleStatus?: string;
   cycleType?: string;
+  creationClassCapacities?: Array<{ _id: string; capacities: Array<number | undefined> }>;
+  creationPrograms?: Array<{
+    _id: string;
+    entryCohortCode: string;
+    facultyCode: string;
+    majorCode: string;
+    name: string;
+    studentsPerClass?: number | null;
+  }>;
   enrollmentCount?: number;
   enrollmentsService?: {
     applyPublishedOutcome?: jest.Mock;
@@ -108,6 +117,7 @@ function createService(options?: {
       }),
     ),
     findOne: jest.fn().mockReturnValue(query({ roundNumber: 1 })),
+    find: jest.fn().mockReturnValue(query([])),
   };
   const programModel = {
     findById: jest.fn().mockReturnValue(
@@ -120,6 +130,7 @@ function createService(options?: {
         status: 'ACTIVE',
       }),
     ),
+    find: jest.fn().mockReturnValue(query(options?.creationPrograms ?? [])),
   };
   const facultyModel = {
     findOne: jest.fn().mockReturnValue(query({ code: 'FIT', name: 'Khoa CNTT' })),
@@ -136,6 +147,7 @@ function createService(options?: {
             },
       ),
     ),
+    find: jest.fn().mockReturnValue(query([])),
   };
   const applicationModel = {
     countDocuments: jest.fn().mockReturnValue(query(options?.applicationCount ?? 1)),
@@ -162,7 +174,14 @@ function createService(options?: {
   const auditModel = { create: jest.fn().mockResolvedValue([]) };
   const achievementsService = { removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined) };
   const service = new ProgramCyclesService(
-    { startSession: jest.fn().mockResolvedValue(session()) } as never,
+    {
+      collection: jest.fn().mockReturnValue({
+        aggregate: jest.fn().mockReturnValue({
+          toArray: jest.fn().mockResolvedValue(options?.creationClassCapacities ?? []),
+        }),
+      }),
+      startSession: jest.fn().mockResolvedValue(session()),
+    } as never,
     cycleModel as never,
     applicationModel as never,
     applicationAchievementModel as never,
@@ -212,6 +231,43 @@ const manager: AuthUser = {
 };
 
 describe('ProgramCyclesService', () => {
+  it('suggests an admission quota from the sum of individual class capacities', async () => {
+    const options = await createService({
+      creationClassCapacities: [{ _id: programId, capacities: [25, 32] }],
+      creationPrograms: [
+        {
+          _id: programId,
+          entryCohortCode: 'K18',
+          facultyCode: 'FIT',
+          majorCode: 'SE',
+          name: 'Software Engineering K18',
+          studentsPerClass: 30,
+        },
+      ],
+    }).getCreationOptions(manager);
+
+    expect(options[0]).toEqual(expect.objectContaining({ targetStudentCount: 57 }));
+    expect(options[0]).not.toHaveProperty('studentsPerClass');
+  });
+
+  it('uses legacy capacity only for an unmigrated class row', async () => {
+    const options = await createService({
+      creationClassCapacities: [{ _id: programId, capacities: [25, undefined] }],
+      creationPrograms: [
+        {
+          _id: programId,
+          entryCohortCode: 'K18',
+          facultyCode: 'FIT',
+          majorCode: 'SE',
+          name: 'Software Engineering K18',
+          studentsPerClass: 30,
+        },
+      ],
+    }).getCreationOptions(manager);
+
+    expect(options[0]).toEqual(expect.objectContaining({ targetStudentCount: 55 }));
+  });
+
   it('omits draft applications from the management list', async () => {
     const service = createService({
       applications: [

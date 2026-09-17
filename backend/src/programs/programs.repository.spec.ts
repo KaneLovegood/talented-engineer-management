@@ -186,7 +186,7 @@ describe('ProgramsRepository deletion', () => {
 });
 
 describe('ProgramsRepository createProgram', () => {
-  it('creates the generated classes and records their codes in the Program transaction audit', async () => {
+  it('persists distinct class capacities and records them in the Program transaction audit', async () => {
     const session = {
       endSession: jest.fn(),
       withTransaction: jest.fn(async (work: () => Promise<void>) => work()),
@@ -221,18 +221,27 @@ describe('ProgramsRepository createProgram', () => {
       entryYear: 2022,
       facultyCode: 'FIT',
       initialClasses: [
-        { code: 'DHKTPM18AKSTN', name: 'Lớp DHKTPM18AKSTN' },
-        { code: 'DHKTPM18BKSTN', name: 'Lớp DHKTPM18BKSTN' },
+        { capacity: 25, code: 'DHKTPM18AKSTN', name: 'Lớp DHKTPM18AKSTN' },
+        { capacity: 32, code: 'DHKTPM18BKSTN', name: 'Lớp DHKTPM18BKSTN' },
       ],
       majorCode: 'KTPM',
       name: 'KSTN Kỹ thuật phần mềm K18',
-      studentsPerClass: 20,
     });
 
     expect(classModel.create).toHaveBeenCalledWith(
       [
-        { code: 'DHKTPM18AKSTN', name: 'Lớp DHKTPM18AKSTN', programId: 'program-1' },
-        { code: 'DHKTPM18BKSTN', name: 'Lớp DHKTPM18BKSTN', programId: 'program-1' },
+        {
+          capacity: 25,
+          code: 'DHKTPM18AKSTN',
+          name: 'Lớp DHKTPM18AKSTN',
+          programId: 'program-1',
+        },
+        {
+          capacity: 32,
+          code: 'DHKTPM18BKSTN',
+          name: 'Lớp DHKTPM18BKSTN',
+          programId: 'program-1',
+        },
       ],
       { ordered: true, session },
     );
@@ -240,7 +249,10 @@ describe('ProgramsRepository createProgram', () => {
       [
         expect.objectContaining({
           afterState: expect.objectContaining({
-            initialClassCodes: ['DHKTPM18AKSTN', 'DHKTPM18BKSTN'],
+            initialClasses: [
+              { capacity: 25, code: 'DHKTPM18AKSTN' },
+              { capacity: 32, code: 'DHKTPM18BKSTN' },
+            ],
           }),
         }),
       ],

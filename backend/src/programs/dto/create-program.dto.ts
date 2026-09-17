@@ -27,6 +27,10 @@ export class CreateProgramClassDto {
   @Length(2, 50)
   @Matches(/^[A-Z0-9]+(?:[_-][A-Z0-9]+)*$/)
   code!: string;
+
+  @IsInt()
+  @Min(1)
+  capacity!: number;
 }
 
 export class CreateProgramDto {
@@ -68,10 +72,6 @@ export class CreateProgramDto {
     message: 'Khóa tuyển sinh phải có định dạng K và một số nguyên dương, ví dụ K18.',
   })
   entryCohortCode!: string;
-
-  @IsInt()
-  @Min(1)
-  studentsPerClass!: number;
 
   @Transform(trim)
   @IsOptional()

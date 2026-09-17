@@ -1,7 +1,9 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 
 import type { AuthUser } from '../auth/auth.types';
-import type { CreateProgramDto } from './dto/create-program.dto';
+import { CreateProgramClassDto, type CreateProgramDto } from './dto/create-program.dto';
 import type { ProgramsRepository } from './programs.repository';
 import { ProgramsService } from './programs.service';
 
@@ -35,7 +37,19 @@ const systemAdmin: AuthUser = {
 };
 
 describe('ProgramsService createProgram', () => {
-  it('persists the class codes supplied by the user', async () => {
+  it('requires a positive integer capacity for every initial class', async () => {
+    await expect(
+      validate(plainToInstance(CreateProgramClassDto, { code: 'KTPM18NHOM1' })),
+    ).resolves.not.toHaveLength(0);
+    await expect(
+      validate(plainToInstance(CreateProgramClassDto, { capacity: 0, code: 'KTPM18NHOM1' })),
+    ).resolves.not.toHaveLength(0);
+    await expect(
+      validate(plainToInstance(CreateProgramClassDto, { capacity: 25, code: 'KTPM18NHOM1' })),
+    ).resolves.toHaveLength(0);
+  });
+
+  it('persists the distinct class capacities supplied by the user', async () => {
     const repository = {
       createProgram: jest.fn().mockResolvedValue({
         program: {
@@ -61,12 +75,14 @@ describe('ProgramsService createProgram', () => {
 
     await service.createProgram(
       {
-        classes: [{ code: 'KTPM18NHOM1' }, { code: 'KTPM18NHOM2' }],
+        classes: [
+          { capacity: 25, code: 'KTPM18NHOM1' },
+          { capacity: 32, code: 'KTPM18NHOM2' },
+        ],
         code: 'KSTN_KTPM_K18',
         entryCohortCode: 'K18',
         majorCode: 'KTPM',
         name: 'KSTN Kỹ thuật phần mềm K18',
-        studentsPerClass: 20,
       } as unknown as CreateProgramDto,
       majorHead,
     );
@@ -74,10 +90,9 @@ describe('ProgramsService createProgram', () => {
     expect(repository.createProgram).toHaveBeenCalledWith(
       expect.objectContaining({
         initialClasses: [
-          { code: 'KTPM18NHOM1', name: 'Lớp KTPM18NHOM1' },
-          { code: 'KTPM18NHOM2', name: 'Lớp KTPM18NHOM2' },
+          { capacity: 25, code: 'KTPM18NHOM1', name: 'Lớp KTPM18NHOM1' },
+          { capacity: 32, code: 'KTPM18NHOM2', name: 'Lớp KTPM18NHOM2' },
         ],
-        studentsPerClass: 20,
       }),
     );
   });
@@ -104,12 +119,11 @@ describe('ProgramsService createProgram', () => {
     };
     const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
     const input = {
-      classes: [{ code: 'SE18A' }],
+      classes: [{ capacity: 20, code: 'SE18A' }],
       code: 'SE_K18',
       entryCohortCode: 'k18',
       majorCode: 'SE',
       name: 'KSTN Software Engineering K18',
-      studentsPerClass: 20,
     } as unknown as CreateProgramDto;
 
     const result = await service.createProgram(input, majorHead);
@@ -132,12 +146,11 @@ describe('ProgramsService createProgram', () => {
     };
     const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
     const input = {
-      classes: [{ code: 'SE18A' }],
+      classes: [{ capacity: 20, code: 'SE18A' }],
       code: 'SE_K18',
       entryCohortCode: 'K18',
       majorCode: 'SE',
       name: 'KSTN Software Engineering K18',
-      studentsPerClass: 20,
     } as CreateProgramDto;
 
     try {
@@ -154,6 +167,36 @@ describe('ProgramsService createProgram', () => {
 });
 
 describe('ProgramsService coordinator scope', () => {
+  it('exposes total capacity from individual classes for dashboard summaries', async () => {
+    const repository = {
+      findActiveFaculties: jest.fn().mockResolvedValue([]),
+      findActiveMajors: jest.fn().mockResolvedValue([]),
+      findClassCapacitiesByProgramIds: jest
+        .fn()
+        .mockResolvedValue([{ _id: 'program-1', capacities: [25, 32] }]),
+      findPrograms: jest.fn().mockResolvedValue([
+        {
+          _id: 'program-1',
+          code: 'SE_K18',
+          createdAt: new Date('2026-09-01T00:00:00.000Z'),
+          entryCohortCode: 'K18',
+          entryYear: 2022,
+          facultyCode: 'FIT',
+          majorCode: 'SE',
+          name: 'Software Engineering K18',
+          status: 'ACTIVE',
+          studentsPerClass: 30,
+          talentedEngineerYear: 1,
+        },
+      ]),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+
+    await expect(service.listPrograms(majorHead)).resolves.toEqual([
+      expect.objectContaining({ id: 'program-1', totalClassCapacity: 57 }),
+    ]);
+  });
+
   it('filters Programs by canonical Program UUIDs', async () => {
     const programId = '01991f90-5f6b-7000-8000-000000000001';
     const repository = {

@@ -66,13 +66,11 @@ export class EnrollmentsService {
 
       const assignment = await this.assertAdmissionCapacity(input.programId, 1, session);
 
-      const programClass = assignment.classes.find(
-        (item) => item.memberCount < assignment.studentsPerClass!,
-      );
+      const programClass = assignment.classes.find((item) => item.memberCount < item.capacity!);
       if (!programClass) {
         throw new ConflictException({
           availableSeats: assignment.classes.reduce(
-            (total, item) => total + Math.max(0, assignment.studentsPerClass! - item.memberCount),
+            (total, item) => total + Math.max(0, item.capacity! - item.memberCount),
             0,
           ),
           code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED',
@@ -161,11 +159,16 @@ export class EnrollmentsService {
 
   async assertAdmissionCapacity(programId: string, requiredSeats: number, session?: ClientSession) {
     const assignment = await this.repository.findAdmissionClass(programId, session);
-    if (assignment.classes.length === 0 || assignment.studentsPerClass === null) {
+    if (
+      assignment.classes.length === 0 ||
+      assignment.classes.some(
+        (item) => !Number.isInteger(item.capacity) || item.capacity === null || item.capacity < 1,
+      )
+    ) {
       throw new ConflictException({ code: 'PROGRAM_CLASS_NOT_CONFIGURED' });
     }
     const availableSeats = assignment.classes.reduce(
-      (total, item) => total + Math.max(0, assignment.studentsPerClass! - item.memberCount),
+      (total, item) => total + Math.max(0, item.capacity! - item.memberCount),
       0,
     );
     if (availableSeats < requiredSeats) {

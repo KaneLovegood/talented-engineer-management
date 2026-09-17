@@ -18,6 +18,7 @@
     "migrate:file-checksum-ownership-index": "tsx src/migrations/migrate-file-checksum-ownership-index.ts",
     "migrate:program-identity-indexes": "tsx src/migrations/create-program-identity-indexes.ts",
     "migrate:program-cycle-rounds": "tsx src/migrations/migrate-program-cycle-rounds.ts",
+    "migrate:program-class-capacities": "tsx src/migrations/backfill-program-class-capacities.ts",
     "migrate:program-enrollments": "tsx src/migrations/backfill-program-enrollments.ts",
     "migrate:program-talented-engineer-year": "tsx src/migrations/backfill-program-talented-engineer-year.ts",
     "migrate:roster-cycle-indexes": "tsx src/migrations/create-roster-cycle-indexes.ts",
