@@ -1,4 +1,4 @@
-import { IsOptional, IsString, Length, MaxLength } from 'class-validator';
+import { IsInt, IsOptional, IsString, Length, MaxLength, Min } from 'class-validator';
 
 export class UpdateProgramClassDto {
   @IsOptional()
@@ -10,6 +10,11 @@ export class UpdateProgramClassDto {
   @IsString()
   @Length(1, 120)
   name?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  capacity?: number;
 
   @IsOptional()
   @IsString()

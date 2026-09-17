@@ -59,12 +59,15 @@ export class EnrollmentsRepository {
     }
     const program = await programQuery.lean().exec();
 
-    const classesQuery = this.programClassModel.find({ programId }).sort({ code: 1 }).select('_id');
+    const classesQuery = this.programClassModel
+      .find({ programId })
+      .sort({ code: 1 })
+      .select('_id capacity');
     if (session) {
       classesQuery.session(session);
     }
     const classes = await classesQuery.lean().exec();
-    const members: Array<{ classId: string; memberCount: number }> = [];
+    const members: Array<{ capacity: number | null; classId: string; memberCount: number }> = [];
     for (const programClass of classes) {
       const countQuery = this.enrollmentModel.countDocuments({
         classId: programClass._id,
@@ -73,9 +76,13 @@ export class EnrollmentsRepository {
       if (session) {
         countQuery.session(session);
       }
-      members.push({ classId: programClass._id, memberCount: await countQuery.exec() });
+      members.push({
+        capacity: programClass.capacity ?? program?.studentsPerClass ?? null,
+        classId: programClass._id,
+        memberCount: await countQuery.exec(),
+      });
     }
-    return { classes: members, studentsPerClass: program?.studentsPerClass ?? null };
+    return { classes: members };
   }
 
   findActiveEnrollment(studentId: string, programId: string, session?: ClientSession) {

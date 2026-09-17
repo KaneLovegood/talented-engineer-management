@@ -158,30 +158,31 @@ export class ProgramCyclesService {
       );
     }
 
-    const classCounts = await this.connection
+    const classCapacities = await this.connection
       .collection('program_classes')
       .aggregate([
         { $match: { programId: { $in: programIds } } },
-        { $group: { _id: '$programId', count: { $sum: 1 } } },
+        { $group: { _id: '$programId', capacities: { $push: { $ifNull: ['$capacity', null] } } } },
       ])
       .toArray();
-    const classCountByProgramId = new Map(
-      classCounts.map((c) => [c._id.toString(), Number(c.count)]),
+    const classCapacitiesByProgramId = new Map(
+      classCapacities.map((item) => [item._id.toString(), item.capacities as Array<number | null>]),
     );
 
     return Promise.all(
       programs.map(async (program) => {
-        const classCount = classCountByProgramId.get(program._id.toString()) ?? 1;
-        const studentsPerClass = program.studentsPerClass ?? null;
-        const targetStudentCount =
-          studentsPerClass !== null ? studentsPerClass * Math.max(1, classCount) : null;
+        const targetStudentCount = (
+          classCapacitiesByProgramId.get(program._id.toString()) ?? []
+        ).reduce<number>(
+          (total, capacity) => total + (capacity ?? program.studentsPerClass ?? 0),
+          0,
+        );
 
         return {
           entryCohortCode: program.entryCohortCode,
           id: program._id,
           name: program.name,
           nextRoundNumber: (highestRoundByProgramId.get(program._id) ?? 0) + 1,
-          studentsPerClass,
           targetStudentCount,
           scoringRuleSetVersions: await this.findSelectableCriteriaVersions(program, type),
         };

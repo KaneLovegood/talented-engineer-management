@@ -155,6 +155,7 @@ export function ProgramDetailView() {
   // Dialog states for Add / Edit / Delete class
   const [isAddClassModalOpen, setIsAddClassModalOpen] = useState(false);
   const [newClassCode, setNewClassCode] = useState('');
+  const [newClassCapacity, setNewClassCapacity] = useState('30');
   const [classToEdit, setClassToEdit] = useState<ProgramClass | null>(null);
   const [classToDelete, setClassToDelete] = useState<ProgramClass | null>(null);
 
@@ -400,6 +401,7 @@ export function ProgramDetailView() {
       notification.success('Đã tạo lớp KSTN mới thành công.');
       setIsAddClassModalOpen(false);
       setNewClassCode('');
+      setNewClassCapacity('30');
     },
     onError: (error) => {
       notification.error(getApiErrorMessage(error, { fallback: 'Không thể tạo lớp mới.' }));
@@ -479,6 +481,7 @@ export function ProgramDetailView() {
     }
     const nextCode = deriveNextClassCode(program, classes);
     setNewClassCode(nextCode);
+    setNewClassCapacity('30');
     setIsAddClassModalOpen(true);
   }
 
@@ -488,8 +491,14 @@ export function ProgramDetailView() {
       notification.error('Vui lòng nhập mã lớp.');
       return;
     }
+    const capacity = Number(newClassCapacity);
+    if (!newClassCapacity.trim() || !Number.isInteger(capacity) || capacity < 1) {
+      notification.error('Sĩ số tối đa phải là số nguyên dương.');
+      return;
+    }
     createClassMutation.mutate({
       adminReason: isSystemAdmin ? 'Add class via edit form' : undefined,
+      capacity,
       code: newClassCode.trim().toUpperCase(),
       name: newClassCode.trim().toUpperCase(),
     });
@@ -1466,6 +1475,22 @@ export function ProgramDetailView() {
                   <p className="mt-1 text-[11px] text-slate-500">
                     Mã lớp được tạo trực tiếp vào chương trình hiện tại.
                   </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    SĨ SỐ TỐI ĐA <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    required
+                    value={newClassCapacity}
+                    onChange={(e) => setNewClassCapacity(e.target.value)}
+                    placeholder="Ví dụ: 30"
+                    className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-[#002b6b] focus:outline-none"
+                  />
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-2">

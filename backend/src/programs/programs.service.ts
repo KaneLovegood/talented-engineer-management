@@ -76,14 +76,23 @@ export class ProgramsService {
       return [];
     }
 
-    const [majors, faculties] = await Promise.all([
+    const [majors, faculties, classCapacities] = await Promise.all([
       this.programsRepository.findActiveMajors(),
       this.programsRepository.findActiveFaculties(),
+      this.programsRepository.findClassCapacitiesByProgramIds(
+        programs.map((program) => program._id.toString()),
+      ),
     ]);
     const majorNames = new Map(majors.map((major) => [major.code, major.name]));
     const facultyNames = new Map(faculties.map((faculty) => [faculty.code, faculty.name]));
+    const classCapacitiesByProgramId = new Map(
+      classCapacities.map((item) => [item._id.toString(), item.capacities]),
+    );
 
     return programs.map((program) => {
+      const totalClassCapacity = (
+        classCapacitiesByProgramId.get(program._id.toString()) ?? []
+      ).reduce<number>((total, capacity) => total + (capacity ?? program.studentsPerClass ?? 0), 0);
       return {
         code: program.code,
         createdAt: program.createdAt.toISOString(),
@@ -99,6 +108,7 @@ export class ProgramsService {
         status: program.status,
         studentsPerClass: program.studentsPerClass,
         talentedEngineerYear: program.talentedEngineerYear,
+        totalClassCapacity,
       };
     });
   }
@@ -135,7 +145,11 @@ export class ProgramsService {
       throw new BadRequestException('Khóa tuyển sinh không hợp lệ.');
     }
     const { entryCohortCode, entryYear } = cohortIdentity;
-    const initialClasses = dto.classes.map(({ code }) => ({ code, name: `Lớp ${code}` }));
+    const initialClasses = dto.classes.map(({ capacity, code }) => ({
+      capacity,
+      code,
+      name: `Lớp ${code}`,
+    }));
 
     try {
       const { program, version } = await this.programsRepository.createProgram({
@@ -150,7 +164,6 @@ export class ProgramsService {
         initialClasses,
         majorCode: major.code,
         name: dto.name,
-        studentsPerClass: dto.studentsPerClass,
       });
       return {
         code: program.code,

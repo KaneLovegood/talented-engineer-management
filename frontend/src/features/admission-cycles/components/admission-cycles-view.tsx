@@ -1,16 +1,7 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  CalendarDays,
-  CalendarPlus,
-  Eye,
-  PenTool,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Search,
-} from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { CalendarDays, CalendarPlus, Eye, PenTool, Plus, RotateCcw, Search } from 'lucide-react';
 import Link from 'next/link';
 import React, { useMemo, useState } from 'react';
 
@@ -18,10 +9,7 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { AdmissionCycleStatusBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
-import {
-  admissionCycleQueryKeys,
-  admissionCyclesQueryOptions,
-} from '@/features/admission-cycles/hooks/admission-cycles.queries';
+import { admissionCyclesQueryOptions } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import {
   type AdmissionCycleStatus,
   type AdmissionCycleType,
@@ -41,7 +29,6 @@ function formatDateTime(isoString?: string | null): string {
 }
 
 export function AdmissionCyclesView() {
-  const queryClient = useQueryClient();
   const { canCreate, canRead } = useRbac();
   const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
   const hasCreatePermission = canCreate('PROGRAM_CYCLE') || canCreate('PROGRAM');
@@ -107,7 +94,6 @@ export function AdmissionCyclesView() {
   }
 
   const isLoading = cyclesQuery.isPending || programsQuery.isPending;
-  const isFetching = cyclesQuery.isFetching;
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
@@ -210,7 +196,7 @@ export function AdmissionCyclesView() {
             </div>
 
             {/* Status Select */}
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-3">
               <select
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
@@ -226,24 +212,6 @@ export function AdmissionCyclesView() {
                 <option value="RESULT_READY">Đã có kết quả</option>
                 <option value="PUBLISHED">Đã công bố</option>
               </select>
-            </div>
-
-            {/* Refresh Button */}
-            <div className="lg:col-span-1">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isFetching}
-                onClick={() =>
-                  void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all })
-                }
-                title="Tải lại dữ liệu"
-                aria-label="Tải lại dữ liệu"
-                className="h-10 w-full border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:border-[#002b6b] hover:text-[#002b6b]"
-              >
-                <RefreshCw className={`size-3.5 ${isFetching ? 'animate-spin' : ''}`} />
-                <span className="ml-1.5 lg:hidden">Làm mới</span>
-              </Button>
             </div>
           </div>
         </section>

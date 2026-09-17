@@ -8,6 +8,7 @@ class InMemoryProgramClassesRepository {
   readonly classes = [
     {
       _id: '01991f90-5f6b-7000-8000-000000000002',
+      capacity: 1,
       programId: '01991f90-5f6b-7000-8000-000000000001',
     },
   ];
@@ -41,6 +42,11 @@ class InMemoryProgramClassesRepository {
 
   async createAudit() {
     return undefined;
+  }
+
+  async countEnrollmentsInClass(classId: string) {
+    return this.enrollments.filter((item) => item.classId === classId && item.status === 'ACTIVE')
+      .length;
   }
 
   async moveEnrollment(
@@ -109,6 +115,185 @@ describe('ProgramClassesService', () => {
       classId: '01991f90-5f6b-7000-8000-000000000002',
       status: 'ACTIVE',
     });
+  });
+
+  it('rejects a move into a full target class', async () => {
+    const repository = new InMemoryProgramClassesRepository();
+    repository.enrollments.push({
+      _id: '01991f90-5f6b-7000-8000-000000000004',
+      classId: '01991f90-5f6b-7000-8000-000000000002',
+      programId: '01991f90-5f6b-7000-8000-000000000001',
+      status: 'ACTIVE',
+    });
+    const service = new ProgramClassesService(repository as never);
+
+    await expect(
+      service.moveEnrollment(
+        majorHead,
+        '01991f90-5f6b-7000-8000-000000000001',
+        '01991f90-5f6b-7000-8000-000000000003',
+        {
+          classId: '01991f90-5f6b-7000-8000-000000000002',
+          expectedClassId: null,
+        },
+      ),
+    ).rejects.toMatchObject({
+      response: {
+        availableSeats: 0,
+        code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED',
+        requiredSeats: 1,
+      },
+    });
+  });
+
+  it('removes an enrollment from its class without checking capacity', async () => {
+    const repository = new InMemoryProgramClassesRepository();
+    repository.enrollments[0].classId = '01991f90-5f6b-7000-8000-000000000002';
+    const service = new ProgramClassesService(repository as never);
+
+    await expect(
+      service.moveEnrollment(
+        majorHead,
+        '01991f90-5f6b-7000-8000-000000000001',
+        '01991f90-5f6b-7000-8000-000000000003',
+        { classId: null, expectedClassId: '01991f90-5f6b-7000-8000-000000000002' },
+      ),
+    ).resolves.toMatchObject({ classId: null });
+  });
+
+  it('keeps the expected-class conflict when a move is stale', async () => {
+    const repository = new InMemoryProgramClassesRepository();
+    const service = new ProgramClassesService(repository as never);
+
+    await expect(
+      service.moveEnrollment(
+        majorHead,
+        '01991f90-5f6b-7000-8000-000000000001',
+        '01991f90-5f6b-7000-8000-000000000003',
+        {
+          classId: '01991f90-5f6b-7000-8000-000000000002',
+          expectedClassId: '01991f90-5f6b-7000-8000-000000000005',
+        },
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('uses the legacy Program capacity only for unmigrated classes in the list response', async () => {
+    const classModel = {
+      find: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        exec: jest
+          .fn()
+          .mockResolvedValue([{ _id: 'class-1', code: 'SE18A', programId: 'program-1' }]),
+      }),
+    };
+    const enrollmentModel = { aggregate: jest.fn().mockResolvedValue([]) };
+    const programModel = {
+      findById: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue({ studentsPerClass: 30 }),
+      }),
+    };
+    const repository = new ProgramClassesRepository(
+      programModel as never,
+      classModel as never,
+      enrollmentModel as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await expect(repository.listClasses('program-1')).resolves.toEqual([
+      { _id: 'class-1', capacity: 30, code: 'SE18A', memberCount: 0, programId: 'program-1' },
+    ]);
+  });
+
+  it('creates a class with capacity and audits that capacity', async () => {
+    const created = {
+      _id: 'class-1',
+      capacity: 32,
+      code: 'SE18A',
+      name: 'SE 18A',
+      programId: 'program-1',
+    };
+    const repository = {
+      createAudit: jest.fn().mockResolvedValue(undefined),
+      createClass: jest.fn().mockResolvedValue(created),
+      findProgram: jest
+        .fn()
+        .mockResolvedValue({ _id: 'program-1', facultyCode: 'FIT', majorCode: 'SE' }),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    await expect(
+      service.createClass(majorHead, 'program-1', {
+        capacity: 32,
+        code: 'se18a',
+        name: ' SE 18A ',
+      } as never),
+    ).resolves.toEqual(created);
+    expect(repository.createClass).toHaveBeenCalledWith('program-1', 'SE18A', 'SE 18A', 32);
+    expect(repository.createAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ afterState: created, beforeState: null }),
+    );
+  });
+
+  it('rejects a capacity below active enrollment and does not audit a change', async () => {
+    const repository = {
+      countEnrollmentsInClass: jest.fn().mockResolvedValue(26),
+      createAudit: jest.fn(),
+      findClass: jest.fn().mockResolvedValue({
+        _id: 'class-1',
+        capacity: 32,
+        programId: 'program-1',
+      }),
+      findProgram: jest
+        .fn()
+        .mockResolvedValue({ _id: 'program-1', facultyCode: 'FIT', majorCode: 'SE' }),
+      updateClass: jest.fn(),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    await expect(
+      service.updateClass(majorHead, 'program-1', 'class-1', { capacity: 25 } as never),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'PROGRAM_CLASS_CAPACITY_BELOW_ENROLLMENT',
+        memberCount: 26,
+        requestedCapacity: 25,
+      },
+    });
+    expect(repository.updateClass).not.toHaveBeenCalled();
+    expect(repository.createAudit).not.toHaveBeenCalled();
+  });
+
+  it('updates capacity and audits the before and after class state', async () => {
+    const before = { _id: 'class-1', capacity: 25, programId: 'program-1' };
+    const after = { ...before, capacity: 32 };
+    const repository = {
+      countEnrollmentsInClass: jest.fn().mockResolvedValue(26),
+      createAudit: jest.fn().mockResolvedValue(undefined),
+      findClass: jest.fn().mockResolvedValue(before),
+      findProgram: jest
+        .fn()
+        .mockResolvedValue({ _id: 'program-1', facultyCode: 'FIT', majorCode: 'SE' }),
+      updateClass: jest.fn().mockResolvedValue(after),
+    };
+    const service = new ProgramClassesService(repository as never);
+
+    await expect(
+      service.updateClass(majorHead, 'program-1', 'class-1', { capacity: 32 } as never),
+    ).resolves.toEqual(after);
+    expect(repository.updateClass).toHaveBeenCalledWith('class-1', {
+      capacity: 32,
+      code: undefined,
+      name: undefined,
+    });
+    expect(repository.createAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ afterState: after, beforeState: before }),
+    );
   });
 
   it('shows a student only their own private details and classmates published fields', async () => {
