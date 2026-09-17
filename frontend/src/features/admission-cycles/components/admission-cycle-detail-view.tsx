@@ -2667,13 +2667,7 @@ export function AdmissionCycleDetailView() {
           )}
 
           {!capacityError && statusTarget === 'RESULT_READY' && unresolvedAppsCount > 0 && (
-            <div
-              className={`mt-3 rounded-xl border p-3 text-xs ${
-                isRosterCycle
-                  ? 'border-rose-200 bg-rose-50 text-rose-800'
-                  : 'border-amber-200 bg-amber-50 text-amber-800'
-              }`}
-            >
+            <div className="mt-3 rounded-xl border border-slate-200/90 bg-slate-50/80 p-3.5 text-xs text-slate-700">
               <p>
                 Hiện có <strong>{unresolvedAppsCount}</strong> hồ sơ chưa có quyết định Đạt hoặc
                 Không đạt.{' '}
@@ -2754,13 +2748,13 @@ export function AdmissionCycleDetailView() {
           confirmText="Xác nhận xóa"
         >
           <div className="space-y-3 pt-2">
-            <div className="rounded-xl border border-amber-200/80 bg-amber-50/80 p-3.5 text-xs text-amber-900">
-              <p className="font-semibold">
+            <div className="rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 text-xs text-slate-700">
+              <p className="font-semibold text-slate-800">
                 {applications.length > 0
                   ? `Đợt xét tuyển này hiện có ${applications.length} hồ sơ sẽ bị xóa cùng với đợt.`
                   : 'Đợt xét tuyển này hiện chưa có hồ sơ nào.'}
               </p>
-              <p className="mt-1 leading-relaxed text-amber-800">
+              <p className="mt-1 leading-relaxed text-slate-600">
                 Thành tích gốc và minh chứng của sinh viên vẫn được bảo lưu an toàn trong hệ thống,
                 nhưng sinh viên sẽ phải nộp lại hồ sơ mới nếu tham gia xét tuyển đợt khác.
               </p>

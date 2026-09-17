@@ -159,7 +159,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
                   ))}
                 </select>
               ) : (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-600">
+                <p className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-3 text-xs text-slate-600">
                   Không tìm thấy cán bộ nào trong khoa/ngành hoặc tất cả đã là Người phụ trách. Bạn
                   có thể chuyển sang tab &quot;Tạo tài khoản mới&quot;.
                 </p>

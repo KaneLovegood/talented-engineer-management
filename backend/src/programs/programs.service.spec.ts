@@ -233,10 +233,40 @@ describe('ProgramsService updateProgramDetails', () => {
     description: 'Before',
     entryCohortCode: 'K18',
     entryYear: 2022,
+    facultyCode: 'FIT',
     majorCode: 'SE',
     name: 'Software Engineering K18',
     status: 'DRAFT',
   };
+
+  it.each([
+    ['code', { code: 'SE_K18_ACTIVE' }, majorHead],
+    ['entry cohort', { entryCohortCode: 'K19' }, majorHead],
+    ['faculty', { facultyCode: 'FME' }, systemAdmin],
+    ['major', { majorCode: 'CS' }, systemAdmin],
+  ])('forbids changing %s when the Program is active', async (_field, dto, user) => {
+    const repository = {
+      findProgramById: jest.fn().mockResolvedValue({ ...program, status: 'ACTIVE' }),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+
+    await expect(service.updateProgramDetails(programId, dto, user)).rejects.toThrow(
+      'Không thể thay đổi mã chương trình, khóa áp dụng, khoa hoặc ngành khi chương trình đang hoạt động.',
+    );
+  });
+
+  it('allows changing mutable details when the Program is active', async () => {
+    const dto = { name: 'Software Engineering K18 updated' };
+    const repository = {
+      findProgramById: jest.fn().mockResolvedValue({ ...program, status: 'ACTIVE' }),
+      updateProgramDetails: jest.fn().mockResolvedValue({ ...program, ...dto, status: 'ACTIVE' }),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+
+    await service.updateProgramDetails(programId, dto, majorHead);
+
+    expect(repository.updateProgramDetails).toHaveBeenCalledWith(programId, dto, majorHead);
+  });
 
   it('updates mutable metadata for the assigned Major Head', async () => {
     const repository = {

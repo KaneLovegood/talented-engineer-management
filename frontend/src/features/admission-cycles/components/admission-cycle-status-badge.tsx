@@ -66,12 +66,27 @@ export function getAdmissionCycleStatusTheme(status: AdmissionCycleStatus) {
 
 export function AdmissionCycleStatusBadge({
   status,
+  variant = 'pill',
   className = '',
 }: {
   className?: string;
   status: AdmissionCycleStatus;
+  variant?: 'pill' | 'dot';
 }) {
   const theme = getAdmissionCycleStatusTheme(status);
+
+  if (variant === 'dot') {
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-slate-700 ${className}`}
+      >
+        <span
+          className={`size-1.5 rounded-full ${theme.dotColor} ${status === 'OPEN' ? 'animate-pulse' : ''}`}
+        />
+        {theme.label}
+      </span>
+    );
+  }
 
   return (
     <span
