@@ -3,7 +3,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ArrowLeft,
   Award,
   Calculator,
   CheckCircle2,
@@ -27,6 +26,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
@@ -777,13 +777,7 @@ function ApplicationsContent() {
           {/* Top Header */}
           <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-xs">
             <div className="flex min-w-0 items-center gap-4">
-              <button
-                type="button"
-                onClick={() => setSelectedAppId(null)}
-                className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
-              >
-                <ArrowLeft className="size-4" /> Quay lại
-              </button>
+              <BackButton onClick={() => setSelectedAppId(null)} title="Quay lại danh sách" />
               <div className="h-6 w-px bg-slate-200" />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -1889,14 +1883,7 @@ function StudentApplicationsView() {
         <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
           {/* Top navigation / Back to list */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleBackToList}
-              className="w-fit gap-2 border-slate-300 bg-white font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
-            >
-              <ArrowLeft className="size-4" /> Quay lại danh sách hồ sơ
-            </Button>
+            <BackButton onClick={handleBackToList} title="Quay lại danh sách hồ sơ" />
             <span className="font-mono text-xs text-slate-500">
               Mã hồ sơ: #{selectedApp.id ? selectedApp.id.slice(-6).toUpperCase() : 'N/A'}
             </span>

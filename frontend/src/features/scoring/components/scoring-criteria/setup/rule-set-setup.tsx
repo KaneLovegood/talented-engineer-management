@@ -48,12 +48,16 @@ export function RuleSetSetup({
   initialSystemTemplateId,
   initialTemplateKind,
   initialApplicableCohort,
+  initialName,
+  initialDescription,
   onCreated,
   onCancel,
 }: {
   initialSystemTemplateId?: string;
   initialTemplateKind?: CreateRuleSetInput['templateKind'];
   initialApplicableCohort?: string;
+  initialName?: string;
+  initialDescription?: string;
   onCreated: (ruleSet: ScoringRuleSet) => Promise<void>;
   onCancel?: () => void;
 }) {
@@ -64,8 +68,8 @@ export function RuleSetSetup({
   const [applicableCohort, setApplicableCohort] = useState(
     initialApplicableCohort ? initialApplicableCohort.replace(/^K/i, '') : '',
   );
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
+  const [name, setName] = useState(initialName ?? '');
+  const [description, setDescription] = useState(initialDescription ?? '');
   const [authorName, setAuthorName] = useState(user?.name ?? '');
   const [authorRole, setAuthorRole] = useState(defaultAuthorRole);
   const [managingDepartment, setManagingDepartment] = useState('');

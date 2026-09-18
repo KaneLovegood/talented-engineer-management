@@ -23,6 +23,7 @@ import {
 import Link from 'next/link';
 import React, { useEffect, useMemo, useReducer, useState } from 'react';
 
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
@@ -555,17 +556,7 @@ export function StudentApplicationStepper({
   if (loading || !cycle) {
     return (
       <div className="space-y-4">
-        {onClose && (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onClose}
-            className="-ml-2 inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[#002b6b] hover:bg-[#e9efff]"
-          >
-            <ArrowLeft className="size-4" />
-            Quay lại danh sách đợt xét tuyển
-          </Button>
-        )}
+        {onClose && <BackButton onClick={onClose} title="Quay lại danh sách đợt xét tuyển" />}
         <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-xs">
           <ApplicationSkeleton />
         </div>
@@ -577,17 +568,7 @@ export function StudentApplicationStepper({
 
   return (
     <div className="animate-in fade-in space-y-4 duration-150">
-      {onClose && (
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={onClose}
-          className="-ml-2 inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[#002b6b] hover:bg-[#e9efff]"
-        >
-          <ArrowLeft className="size-4" />
-          Quay lại danh sách đợt xét tuyển
-        </Button>
-      )}
+      {onClose && <BackButton onClick={onClose} title="Quay lại danh sách đợt xét tuyển" />}
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
         {/* Page Header */}

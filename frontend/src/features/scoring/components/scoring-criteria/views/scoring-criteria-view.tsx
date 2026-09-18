@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import {
   AlertCircle,
-  ArrowLeft,
   BookOpen,
   CheckCircle2,
   ClipboardList,
@@ -24,6 +23,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { DetailSkeleton, Skeleton, TableSkeleton } from '@/components/ui/skeleton';
@@ -476,20 +476,7 @@ function EvaluationCriteriaManageView({
               <Pencil aria-hidden="true" /> Chỉnh sửa bộ tiêu chí
             </Button>
           ) : null}
-          {onExit ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onExit}
-              className="h-10 border-[#002b6b]/35 bg-white text-[#002b6b] shadow-xs transition-all hover:border-[#002b6b]/60 hover:bg-[#002b6b]/5 hover:text-[#002b6b]"
-            >
-              <ArrowLeft
-                aria-hidden="true"
-                className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1"
-              />{' '}
-              Quay lại danh sách
-            </Button>
-          ) : null}
+          {onExit ? <BackButton onClick={onExit} title="Quay lại danh sách" /> : null}
         </div>
       </div>
 
@@ -987,6 +974,8 @@ export function ScoringCriteriaView() {
   const templateKindParam = searchParams.get('templateKind') ?? searchParams.get('type');
   const cohortParam = searchParams.get('cohort') ?? searchParams.get('applicableCohort');
   const systemTemplateIdParam = searchParams.get('systemTemplateId');
+  const nameParam = searchParams.get('name') ?? searchParams.get('ruleSetName');
+  const descriptionParam = searchParams.get('description');
 
   const [route, setRoute] = useState<
     | { mode: 'list' }
@@ -995,6 +984,8 @@ export function ScoringCriteriaView() {
         systemTemplateId?: string;
         templateKind?: CreateRuleSetInput['templateKind'];
         applicableCohort?: string;
+        name?: string;
+        description?: string;
       }
     | { mode: 'manage'; ruleSetId?: string; versionId?: string; openReuseLibrary?: boolean }
     | { mode: 'system-template-create' }
@@ -1006,6 +997,8 @@ export function ScoringCriteriaView() {
         systemTemplateId: systemTemplateIdParam ?? undefined,
         templateKind: (templateKindParam as CreateRuleSetInput['templateKind']) ?? undefined,
         applicableCohort: cohortParam ?? undefined,
+        name: nameParam ?? undefined,
+        description: descriptionParam ?? undefined,
       };
     }
     return { mode: 'list' };
@@ -1073,6 +1066,8 @@ export function ScoringCriteriaView() {
         initialSystemTemplateId={route.systemTemplateId}
         initialTemplateKind={route.templateKind}
         initialApplicableCohort={route.applicableCohort}
+        initialName={route.name}
+        initialDescription={route.description}
         onCancel={() => setRoute({ mode: 'list' })}
         onCreated={async (ruleSet) => {
           await queryClient.invalidateQueries({
