@@ -2,7 +2,6 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft,
   ExternalLink,
   Lightbulb,
   LoaderCircle,
@@ -19,6 +18,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { FormField } from '@/components/ui/form-field';
@@ -561,15 +561,7 @@ export function ProgramCreateView() {
               </h1>
             </div>
           </div>
-          <Button
-            nativeButton={false}
-            render={<Link href="/dashboard/programs" />}
-            variant="outline"
-            className="h-8.5 shrink-0 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:h-9 sm:px-3.5 sm:text-sm"
-          >
-            <ArrowLeft className="mr-1.5 size-3.5 sm:size-4" />
-            Quay lại
-          </Button>
+          <BackButton fallbackUrl="/dashboard/programs" />
         </div>
 
         {/* 2-Column Balanced Minimalist Form */}

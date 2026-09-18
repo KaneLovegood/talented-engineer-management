@@ -21,6 +21,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { FormField } from '@/components/ui/form-field';
@@ -686,15 +687,7 @@ export function ProgramDetailView() {
           </div>
           {!isEditing ? (
             <div key="view-mode-actions" className="flex shrink-0 items-center gap-2">
-              <Button
-                key="btn-view-back"
-                nativeButton={false}
-                render={<Link href="/dashboard/programs" />}
-                variant="outline"
-                className="h-8.5 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:h-9 sm:px-3.5 sm:text-sm"
-              >
-                <ArrowLeft className="mr-1.5 size-3.5 sm:size-4" /> Quay lại
-              </Button>
+              <BackButton key="btn-view-back" fallbackUrl="/dashboard/programs" />
               {canEditProgram && (
                 <Button
                   key="btn-view-start-edit"
@@ -704,9 +697,11 @@ export function ProgramDetailView() {
                     e.preventDefault();
                     handleStartEdit();
                   }}
-                  className="h-8.5 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:h-9 sm:px-3.5 sm:text-sm"
+                  title="Chỉnh sửa chương trình"
+                  aria-label="Chỉnh sửa chương trình"
+                  className="grid size-9 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-[#002b6b]"
                 >
-                  <Edit className="mr-1.5 size-3.5 sm:size-4" /> Chỉnh sửa
+                  <Edit className="size-4" />
                 </Button>
               )}
             </div>

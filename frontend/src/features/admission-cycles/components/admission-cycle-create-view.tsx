@@ -3,7 +3,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ArrowLeft,
   BookOpenCheck,
   CalendarPlus,
   CheckCircle2,
@@ -19,6 +18,7 @@ import { useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import {
   admissionCycleErrorMessage,
@@ -298,15 +298,7 @@ export function AdmissionCycleCreateView() {
               </h1>
             </div>
           </div>
-          <Button
-            nativeButton={false}
-            render={<Link href="/dashboard/admission-cycles" />}
-            variant="outline"
-            className="h-8.5 shrink-0 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:h-9 sm:px-3.5 sm:text-sm"
-          >
-            <ArrowLeft className="mr-1.5 size-3.5 sm:size-4" />
-            Quay lại
-          </Button>
+          <BackButton fallbackUrl="/dashboard/admission-cycles" />
         </div>
 
         {/* Error Alert */}
@@ -337,54 +329,9 @@ export function AdmissionCycleCreateView() {
                   </h2>
 
                   <div className="mt-4 space-y-4 sm:space-y-4.5">
-                    {/* Row 1: Tên & Loại đợt */}
+                    {/* Row 1: Chương trình & Loại đợt */}
                     <div className="grid gap-4 sm:grid-cols-3">
                       <div className="sm:col-span-2">
-                        <label
-                          className="block text-xs font-semibold text-slate-700"
-                          htmlFor="cycle-name"
-                        >
-                          TÊN ĐỢT XÉT DUYỆT <span className="text-rose-600">*</span>
-                        </label>
-                        <input
-                          id="cycle-name"
-                          type="text"
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          placeholder="Tự sinh khi chọn chương trình"
-                          className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#002b6b]"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          className="block text-xs font-semibold text-slate-700"
-                          htmlFor="cycle-type"
-                        >
-                          LOẠI ĐỢT XÉT DUYỆT <span className="text-rose-600">*</span>
-                        </label>
-                        <select
-                          id="cycle-type"
-                          value={type}
-                          onChange={(e) => handleTypeChange(e.target.value as AdmissionCycleType)}
-                          className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#002b6b]"
-                        >
-                          {(Object.keys(REVIEW_CYCLE_TYPE_LABELS) as AdmissionCycleType[]).map(
-                            (value) => (
-                              <option key={value} value={value}>
-                                {REVIEW_CYCLE_TYPE_LABELS[value]}
-                              </option>
-                            ),
-                          )}
-                        </select>
-                      </div>
-                    </div>
-
-                    {/* Row 2: Chương trình & Chỉ tiêu */}
-                    <div
-                      className={`grid gap-4 ${isRosterCycle ? 'sm:grid-cols-1' : 'sm:grid-cols-3'}`}
-                    >
-                      <div className={isRosterCycle ? 'sm:col-span-1' : 'sm:col-span-2'}>
                         <div className="flex items-center justify-between">
                           <label
                             className="block text-xs font-semibold text-slate-700"
@@ -412,6 +359,51 @@ export function AdmissionCycleCreateView() {
                             </option>
                           ))}
                         </select>
+                      </div>
+
+                      <div>
+                        <label
+                          className="block text-xs font-semibold text-slate-700"
+                          htmlFor="cycle-type"
+                        >
+                          LOẠI ĐỢT XÉT DUYỆT <span className="text-rose-600">*</span>
+                        </label>
+                        <select
+                          id="cycle-type"
+                          value={type}
+                          onChange={(e) => handleTypeChange(e.target.value as AdmissionCycleType)}
+                          className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#002b6b]"
+                        >
+                          {(Object.keys(REVIEW_CYCLE_TYPE_LABELS) as AdmissionCycleType[]).map(
+                            (value) => (
+                              <option key={value} value={value}>
+                                {REVIEW_CYCLE_TYPE_LABELS[value]}
+                              </option>
+                            ),
+                          )}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Row 2: Tên & Chỉ tiêu */}
+                    <div
+                      className={`grid gap-4 ${isRosterCycle ? 'sm:grid-cols-1' : 'sm:grid-cols-3'}`}
+                    >
+                      <div className={isRosterCycle ? 'sm:col-span-1' : 'sm:col-span-2'}>
+                        <label
+                          className="block text-xs font-semibold text-slate-700"
+                          htmlFor="cycle-name"
+                        >
+                          TÊN ĐỢT XÉT DUYỆT <span className="text-rose-600">*</span>
+                        </label>
+                        <input
+                          id="cycle-name"
+                          type="text"
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          placeholder="Tự sinh khi chọn chương trình"
+                          className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#002b6b]"
+                        />
                       </div>
 
                       {!isRosterCycle && (
@@ -576,7 +568,13 @@ export function AdmissionCycleCreateView() {
                           Làm mới
                         </button>
                         <Link
-                          href={`/dashboard/scoring?action=create&templateKind=${type}&cohort=${selectedProgram.entryCohortCode?.replace(/^K/i, '')}`}
+                          href={`/dashboard/scoring?${new URLSearchParams({
+                            action: 'create',
+                            templateKind: type,
+                            cohort: selectedProgram.entryCohortCode?.replace(/^K/i, '') ?? '',
+                            name: `Bộ tiêu chí ${REVIEW_CYCLE_TYPE_LABELS[type]} - ${selectedProgram.name}`,
+                            description: `Bộ tiêu chí ${REVIEW_CYCLE_TYPE_LABELS[type].toLowerCase()} áp dụng cho ${selectedProgram.name}.`,
+                          }).toString()}`}
                           className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#002b6b] px-3 text-xs font-semibold text-white shadow-2xs hover:bg-[#1a428a]"
                         >
                           <Plus className="size-3.5" />

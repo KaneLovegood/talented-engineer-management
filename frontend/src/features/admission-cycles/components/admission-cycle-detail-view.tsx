@@ -23,6 +23,7 @@ import { useParams, useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
@@ -419,23 +420,7 @@ export function AdmissionCycleDetailView() {
 
           {!isEditing ? (
             <div key="view-mode-actions" className="flex shrink-0 flex-wrap items-center gap-2">
-              <Button
-                key="btn-view-back"
-                type="button"
-                onClick={() => {
-                  if (typeof window !== 'undefined' && window.history.length > 1) {
-                    router.back();
-                  } else {
-                    router.push('/dashboard/admission-cycles');
-                  }
-                }}
-                variant="outline"
-                title="Quay lại"
-                aria-label="Quay lại"
-                className="grid size-9 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-[#002b6b]"
-              >
-                <ArrowLeft className="size-4" />
-              </Button>
+              <BackButton key="btn-view-back" fallbackUrl="/dashboard/admission-cycles" />
 
               {canEditCycle && (
                 <Button
@@ -660,8 +645,52 @@ export function AdmissionCycleDetailView() {
                   </div>
 
                   <div className="mt-4 space-y-4 sm:space-y-4.5">
-                    {/* Row 1: Tên & Loại đợt */}
+                    {/* Row 1: Chương trình & Loại đợt */}
                     <div className="grid gap-4 sm:grid-cols-3">
+                      <div
+                        className={
+                          isRosterCycle ? 'min-w-0 sm:col-span-1' : 'min-w-0 sm:col-span-2'
+                        }
+                      >
+                        <label
+                          className="block text-xs font-semibold text-slate-700 uppercase"
+                          htmlFor="cycle-program"
+                        >
+                          ÁP DỤNG CHO CHƯƠNG TRÌNH HỌC
+                        </label>
+                        <div
+                          title={
+                            program
+                              ? `${program.name} (${program.entryCohortCode})`
+                              : cycle.programId
+                          }
+                          className="mt-1.5 flex h-10 min-w-0 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800"
+                        >
+                          <span className="truncate">
+                            {program
+                              ? `${program.name} (${program.entryCohortCode})`
+                              : cycle.programId}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          className="block text-xs font-semibold text-slate-700 uppercase"
+                          htmlFor="cycle-type"
+                        >
+                          LOẠI ĐỢT XÉT DUYỆT
+                        </label>
+                        <div className="mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
+                          {REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Row 2: Tên & Chỉ tiêu */}
+                    <div
+                      className={`grid gap-4 ${isRosterCycle ? 'sm:grid-cols-1' : 'sm:grid-cols-3'}`}
+                    >
                       <div className="min-w-0 sm:col-span-2">
                         <label
                           className="block text-xs font-semibold text-slate-700 uppercase"
@@ -688,50 +717,6 @@ export function AdmissionCycleDetailView() {
                             <span className="truncate">{name || cycle.name}</span>
                           </div>
                         )}
-                      </div>
-
-                      <div>
-                        <label
-                          className="block text-xs font-semibold text-slate-700 uppercase"
-                          htmlFor="cycle-type"
-                        >
-                          LOẠI ĐỢT XÉT DUYỆT
-                        </label>
-                        <div className="mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
-                          {REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Row 2: Chương trình & Chỉ tiêu */}
-                    <div
-                      className={`grid gap-4 ${isRosterCycle ? 'sm:grid-cols-1' : 'sm:grid-cols-3'}`}
-                    >
-                      <div
-                        className={
-                          isRosterCycle ? 'min-w-0 sm:col-span-1' : 'min-w-0 sm:col-span-2'
-                        }
-                      >
-                        <label
-                          className="block text-xs font-semibold text-slate-700 uppercase"
-                          htmlFor="cycle-program"
-                        >
-                          ÁP DỤNG CHO CHƯƠNG TRÌNH HỌC
-                        </label>
-                        <div
-                          title={
-                            program
-                              ? `${program.name} (${program.entryCohortCode})`
-                              : cycle.programId
-                          }
-                          className="mt-1.5 flex h-10 min-w-0 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800"
-                        >
-                          <span className="truncate">
-                            {program
-                              ? `${program.name} (${program.entryCohortCode})`
-                              : cycle.programId}
-                          </span>
-                        </div>
                       </div>
 
                       {!isRosterCycle && (

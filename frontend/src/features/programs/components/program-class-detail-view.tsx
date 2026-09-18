@@ -3,7 +3,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ArrowLeft,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -21,6 +20,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import React, { useMemo, useState } from 'react';
 
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { TableSkeleton } from '@/components/ui/skeleton';
@@ -222,14 +222,7 @@ export function ProgramClassDetailView() {
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
         {/* Navigation Back Button */}
         <div>
-          <Button
-            nativeButton={false}
-            render={<Link href={`/dashboard/programs/${program.id}`} />}
-            variant="outline"
-            className="h-8.5 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:h-9 sm:px-3.5 sm:text-sm"
-          >
-            <ArrowLeft className="mr-1.5 size-3.5 sm:size-4" /> Quay lại
-          </Button>
+          <BackButton fallbackUrl={`/dashboard/programs/${program.id}`} />
         </div>
 
         {/* Header Card */}

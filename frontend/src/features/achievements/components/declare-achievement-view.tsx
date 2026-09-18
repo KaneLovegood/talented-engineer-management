@@ -1,11 +1,12 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, FilePenLine, Sparkles } from 'lucide-react';
+import { FilePenLine, Sparkles } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import {
@@ -162,14 +163,7 @@ export function DeclareAchievementView() {
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         {/* Header Navigation */}
         <div className="mb-6 flex items-center justify-between">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => router.push('/dashboard/achievements')}
-            className="text-slate-650 flex items-center gap-1.5 text-sm hover:text-[#002b6b]"
-          >
-            <ArrowLeft className="size-4" /> Quay lại danh sách thành tích
-          </Button>
+          <BackButton fallbackUrl="/dashboard/achievements" title="Quay lại danh sách thành tích" />
         </div>
 
         {/* Page Titles & Mode Switch */}

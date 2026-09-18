@@ -2,7 +2,6 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft,
   Award,
   BookOpen,
   Check,
@@ -29,6 +28,7 @@ import {
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { TableSkeleton } from '@/components/ui/skeleton';
@@ -1456,15 +1456,7 @@ export function ScoringDefinitionsLibraryView() {
         /* FULL TAB VIEW (Toàn màn hình) */
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleCloseDetail}
-              className="gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#002b6b]"
-            >
-              <ArrowLeft className="size-3.5" /> Quay lại danh sách mẫu
-            </Button>
+            <BackButton onClick={handleCloseDetail} title="Quay lại danh sách mẫu" />
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">

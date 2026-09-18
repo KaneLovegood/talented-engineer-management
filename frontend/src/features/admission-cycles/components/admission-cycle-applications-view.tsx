@@ -29,6 +29,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { CardGridSkeleton, TableSkeleton } from '@/components/ui/skeleton';
@@ -700,20 +701,7 @@ export function AdmissionCycleApplicationsView() {
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              onClick={() => {
-                if (typeof window !== 'undefined' && window.history.length > 1) {
-                  router.back();
-                } else {
-                  router.push(`/dashboard/admission-cycles/${cycleId}`);
-                }
-              }}
-              variant="outline"
-              className="h-9 border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 sm:text-sm"
-            >
-              <ArrowLeft className="mr-1.5 size-4" /> Quay lại
-            </Button>
+            <BackButton fallbackUrl={`/dashboard/admission-cycles/${cycleId}`} />
 
             {cycle.allowPaperSubmission && hasUpdatePermission && (
               <Button
@@ -1063,13 +1051,7 @@ export function AdmissionCycleApplicationsView() {
             {/* Top Workspace Header */}
             <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-2xs">
               <div className="flex min-w-0 items-center gap-4">
-                <button
-                  type="button"
-                  onClick={() => setSelectedAppId(null)}
-                  className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
-                >
-                  <ArrowLeft className="size-4" /> Quay lại danh sách
-                </button>
+                <BackButton onClick={() => setSelectedAppId(null)} title="Quay lại danh sách" />
                 <div className="h-6 w-px bg-slate-200" />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
