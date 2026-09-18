@@ -5,7 +5,6 @@ import axios from 'axios';
 import {
   AlertTriangle,
   Archive,
-  ArrowLeft,
   BookOpenCheck,
   CheckCircle2,
   ChevronLeft,
@@ -26,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import {
@@ -143,12 +143,16 @@ export function ScoringCriteriaCreateView({
   initialSystemTemplateId,
   initialTemplateKind,
   initialApplicableCohort,
+  initialName,
+  initialDescription,
   onCancel,
   onCreated,
 }: {
   initialSystemTemplateId?: string;
   initialTemplateKind?: CreateRuleSetInput['templateKind'];
   initialApplicableCohort?: string;
+  initialName?: string;
+  initialDescription?: string;
   onCancel: () => void;
   onCreated: (ruleSet: ScoringRuleSet) => Promise<void>;
 }) {
@@ -185,40 +189,20 @@ export function ScoringCriteriaCreateView({
             </p>
           </div>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onCancel}
-          className="h-10 border-[#002b6b]/35 bg-white text-[#002b6b] shadow-xs transition-all hover:border-[#002b6b]/60 hover:bg-[#002b6b]/5 hover:text-[#002b6b]"
-        >
-          <ArrowLeft
-            aria-hidden="true"
-            className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1"
-          />
-          Quay lại danh sách
-        </Button>
+        <BackButton onClick={onCancel} title="Quay lại danh sách" />
       </div>
       <RuleSetSetup
         initialSystemTemplateId={initialSystemTemplateId}
         initialTemplateKind={initialTemplateKind}
         initialApplicableCohort={initialApplicableCohort}
+        initialName={initialName}
+        initialDescription={initialDescription}
         onCancel={onCancel}
         onCreated={onCreated}
       />
       {isScrollable ? (
         <div className="mt-8 flex justify-end border-t border-[#e0e3e6]/60 pt-6">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onCancel}
-            className="h-10 border-[#002b6b]/35 bg-white text-[#002b6b] shadow-xs transition-all hover:border-[#002b6b]/60 hover:bg-[#002b6b]/5 hover:text-[#002b6b]"
-          >
-            <ArrowLeft
-              aria-hidden="true"
-              className="mr-2 transition-transform duration-200 group-hover/button:-translate-x-1"
-            />
-            Quay lại danh sách
-          </Button>
+          <BackButton onClick={onCancel} title="Quay lại danh sách" />
         </div>
       ) : null}
     </Page>

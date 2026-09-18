@@ -366,8 +366,20 @@ export class ProgramCyclesService {
       if (dto.applicationEndAt && new Date(dto.applicationEndAt) <= cycle.applicationEndAt) {
         throw new BadRequestException('Thời hạn nhận hồ sơ mới phải muộn hơn thời hạn hiện tại.');
       }
+    } else if (cycle.status === 'UNDER_REVIEW' || cycle.status === 'CLOSED') {
+      const allowedKeys = new Set(['reviewEndAt', 'description', 'quota']);
+      if (Object.keys(dto).some((key) => !allowedKeys.has(key))) {
+        throw new ConflictException(
+          'Đợt chỉ được gia hạn thời gian xét duyệt hoặc sửa chỉ tiêu, mô tả.',
+        );
+      }
+      if (dto.reviewEndAt && new Date(dto.reviewEndAt) <= cycle.reviewEndAt) {
+        throw new BadRequestException('Thời hạn xét duyệt mới phải muộn hơn thời hạn hiện tại.');
+      }
     } else if (cycle.status !== 'DRAFT' && cycle.status !== 'SCHEDULED') {
-      throw new ConflictException('Chỉ có thể sửa đợt ở trạng thái nháp hoặc đã lên lịch.');
+      throw new ConflictException(
+        'Chỉ có thể sửa đợt ở trạng thái nháp, đã lên lịch, đang mở hoặc đang xét duyệt.',
+      );
     }
     if (dto.programId && dto.programId !== cycle.programId) {
       throw new BadRequestException('Không thể đổi chương trình của đợt xét duyệt.');
