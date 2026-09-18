@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useSidebar } from '@/components/layout/sidebar-context';
 import { canAccessDashboardPath } from '@/features/auth/authorization';
@@ -102,12 +102,64 @@ export function DashboardSidebar({
   const { closeMobileSidebar, isCollapsed, isMobileOpen, openMobileSidebar, toggleSidebar } =
     useSidebar();
 
+  const [isHovered, setIsHovered] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const justCollapsedRef = useRef(false);
+
+  // Reset hover state when pathname changes (official React pattern: adjusting state during render)
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
+    setIsHovered(false);
+  }
+
   // Automatically reset mobile sidebar when navigating to a new page
   useEffect(() => {
     closeMobileSidebar();
   }, [pathname, closeMobileSidebar]);
 
-  const isExpanded = !isCollapsed;
+  useEffect(() => {
+    return () => {
+      if (hoverTimeoutRef.current) {
+        clearTimeout(hoverTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const handleMouseEnter = () => {
+    if (!isCollapsed || justCollapsedRef.current) {
+      return;
+    }
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+    }
+    hoverTimeoutRef.current = setTimeout(() => {
+      setIsHovered(true);
+    }, 100);
+  };
+
+  const handleMouseLeave = () => {
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+    }
+    justCollapsedRef.current = false;
+    hoverTimeoutRef.current = setTimeout(() => {
+      setIsHovered(false);
+    }, 150);
+  };
+
+  const handleToggleSidebar = () => {
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+    }
+    if (!isCollapsed) {
+      justCollapsedRef.current = true;
+    }
+    setIsHovered(false);
+    toggleSidebar();
+  };
+
+  const isSidebarExpanded = !isCollapsed || isHovered;
 
   // Accordion open/close state for groups (default all open)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
@@ -149,13 +201,15 @@ export function DashboardSidebar({
     <>
       {/* Desktop Sidebar - MongoDB Atlas Style with IUH Brand */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-[#e0e3e6] bg-white transition-[width] duration-200 select-none lg:flex lg:flex-col lg:justify-between ${
-          isExpanded ? 'w-64' : 'w-16'
-        }`}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-[#e0e3e6] bg-white transition-[width,box-shadow] duration-200 ease-in-out select-none lg:flex lg:flex-col lg:justify-between ${
+          isSidebarExpanded ? 'w-64' : 'w-16'
+        } ${isCollapsed && isHovered ? 'shadow-xl' : ''}`}
       >
         {/* Top Branding Section */}
         <div className="flex h-16 shrink-0 items-center border-b border-[#e0e3e6]/80 px-3.5">
-          {!isExpanded ? (
+          {!isSidebarExpanded ? (
             <Link
               href={homeHref}
               className="flex w-full items-center justify-center rounded-lg py-1 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
@@ -188,7 +242,7 @@ export function DashboardSidebar({
                 const isActive = isActivePath(pathname, item.href);
                 const Icon = item.icon || House;
 
-                return !isExpanded ? (
+                return !isSidebarExpanded ? (
                   <div key={item.href} className="group relative flex justify-center py-1">
                     <Link
                       href={item.href}
@@ -242,7 +296,7 @@ export function DashboardSidebar({
 
                 return (
                   <div key={group.id} className="w-full">
-                    {!isExpanded ? (
+                    {!isSidebarExpanded ? (
                       /* Collapsed Rail Item */
                       <div className="group relative flex justify-center py-1">
                         <Link
@@ -312,12 +366,12 @@ export function DashboardSidebar({
         {/* Bottom Sidebar Footer with MongoDB Atlas Collapse Toggle */}
         <div
           className={`flex h-12 shrink-0 items-center border-t border-[#e0e3e6]/80 px-3 ${
-            !isExpanded ? 'justify-center' : 'justify-end'
+            !isSidebarExpanded ? 'justify-center' : 'justify-end'
           }`}
         >
           <button
             type="button"
-            onClick={toggleSidebar}
+            onClick={handleToggleSidebar}
             aria-label={isCollapsed ? 'Mở rộng & Ghim menu' : 'Thu gọn menu'}
             title={isCollapsed ? 'Mở rộng & Ghim menu' : 'Thu gọn menu'}
             className="grid size-8 cursor-pointer place-items-center rounded-md text-[#5c6b73] transition-colors outline-none hover:bg-[#f2f4f7] hover:text-[#002b6b] focus-visible:ring-2 focus-visible:ring-[#002b6b]"

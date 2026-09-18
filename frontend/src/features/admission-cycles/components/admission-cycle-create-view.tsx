@@ -7,7 +7,6 @@ import {
   BookOpenCheck,
   CalendarPlus,
   CheckCircle2,
-  ExternalLink,
   Layers,
   LoaderCircle,
   Plus,
@@ -576,16 +575,13 @@ export function AdmissionCycleCreateView() {
                           />
                           Làm mới
                         </button>
-                        <a
+                        <Link
                           href={`/dashboard/scoring?action=create&templateKind=${type}&cohort=${selectedProgram.entryCohortCode?.replace(/^K/i, '')}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
                           className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#002b6b] px-3 text-xs font-semibold text-white shadow-2xs hover:bg-[#1a428a]"
                         >
                           <Plus className="size-3.5" />
                           <span>Tạo mới</span>
-                          <ExternalLink className="size-3 opacity-80" />
-                        </a>
+                        </Link>
                       </div>
                     </div>
                   ) : (
