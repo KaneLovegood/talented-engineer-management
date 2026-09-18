@@ -1,7 +1,16 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, CalendarPlus, Eye, PenTool, Plus, RotateCcw, Search } from 'lucide-react';
+import {
+  CalendarDays,
+  CalendarPlus,
+  Eye,
+  PenTool,
+  Plus,
+  RotateCcw,
+  Search,
+  Users,
+} from 'lucide-react';
 import Link from 'next/link';
 import React, { useMemo, useState } from 'react';
 
@@ -331,7 +340,15 @@ export function AdmissionCyclesView() {
                         <td className="px-4 py-3.5 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <Link
-                              href={`/dashboard/admission-cycles/${cycle.id}?tab=template`}
+                              href={`/dashboard/admission-cycles/${cycle.id}/applications`}
+                              title="Danh sách hồ sơ ứng tuyển"
+                              aria-label={`Danh sách hồ sơ ứng tuyển đợt ${cycle.name}`}
+                              className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
+                            >
+                              <Users className="size-4" />
+                            </Link>
+                            <Link
+                              href={`/dashboard/admission-cycles/${cycle.id}/applications?tab=canvas`}
                               title="Mẫu đơn xét duyệt"
                               aria-label={`Mẫu đơn xét duyệt đợt ${cycle.name}`}
                               className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
