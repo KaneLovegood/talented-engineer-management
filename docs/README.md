@@ -34,6 +34,7 @@ docs/
 │   └── handoff-student-profile-review-20260908.md # Handoff màn hình duyệt hồ sơ
 │
 ├── guides/                        # Quy chuẩn phát triển, quy tắc Agent & quy trình làm việc
+│   ├── clean-code-frontend.md         # Bộ quy tắc viết code sạch cho Next.js (App Router, Clean Code)
 │   ├── agent-verification-rules.md    # Quy tắc kiểm tra build/typecheck & data loading
 │   ├── project-rules.md               # Quy chuẩn cốt lõi Superpowers (TDD, commit atomic)
 │   └── superpower-style.md            # Tiêu chuẩn phong cách giao tiếp & viết kế hoạch
