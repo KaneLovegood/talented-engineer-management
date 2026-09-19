@@ -10,9 +10,11 @@ import {
   CheckCircle2,
   ChevronUp,
   Clock,
+  Download,
   Eye,
   FileText,
   LoaderCircle,
+  Printer,
   RotateCcw,
   Save,
   Send,
@@ -26,11 +28,13 @@ import React, { useEffect, useMemo, useReducer, useState } from 'react';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview-modal';
 import { ApplicationSkeleton } from '@/components/ui/skeleton';
 import {
   reapplyApplication,
   saveApplicationDraft,
   submitApplication,
+  uploadAchievementAttachment,
   withdrawApplication,
 } from '@/features/achievements/api/achievements.api';
 import { AchievementSelector } from '@/features/achievements/components/achievement-selector';
@@ -40,6 +44,8 @@ import {
 } from '@/features/achievements/components/application-form-fields';
 import { CriterionScoringRulesView } from '@/features/achievements/components/criterion-scoring-rules-view';
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
+import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
+import { StudyPlanForm } from '@/features/achievements/components/study-plan-form';
 import {
   achievementQueryKeys,
   admissionCycleQueryOptions,
@@ -50,13 +56,17 @@ import {
 import type {
   StudentAchievement,
   StudentApplication,
+  StudyPlanData,
 } from '@/features/achievements/types/achievement.types';
+import { exportApplicationAndStudyPlanPdf } from '@/features/achievements/utils/export-application-pdf';
+import { apiClient } from '@/features/auth/api/auth.api';
 import { myProfileQueryOptions } from '@/features/programs/hooks/programs.queries';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
 interface ApplicationScreenState {
   applicationForm: Partial<ApplicationFormData>;
+  studyPlan: StudyPlanData;
   initialized: boolean;
   message: { error: boolean; text: string } | null;
   selections: Record<string, string[]>;
@@ -69,12 +79,20 @@ type ApplicationScreenAction =
   | { criterionCode: string; ids: string[]; type: 'select' }
   | { field: keyof ApplicationFormData; type: 'form_field'; value: unknown }
   | { form: Partial<ApplicationFormData>; type: 'form_prefill' }
+  | { plan: StudyPlanData; type: 'study_plan' }
   | { message: ApplicationScreenState['message']; type: 'message' }
   | { method: 'ONLINE' | 'PAPER'; type: 'submission_method' }
   | { step: number; type: 'step' };
 
 const initialScreenState: ApplicationScreenState = {
   applicationForm: {},
+  studyPlan: {
+    programName: '',
+    academicYear: '',
+    cohortCode: '',
+    studyGoals: '',
+    items: [],
+  },
   initialized: false,
   message: null,
   selections: {},
@@ -102,9 +120,10 @@ function applicationScreenReducer(
         ...state,
         applicationForm:
           (app.applicationForm as Partial<ApplicationFormData>) || state.applicationForm,
+        studyPlan: (app.studyPlan as StudyPlanData) || state.studyPlan,
         initialized: true,
         selections: selectionsMap,
-        step: isSubmitted ? 3 : app.requiresCriteriaResubmission ? 2 : state.step,
+        step: isSubmitted ? 4 : app.requiresCriteriaResubmission ? 2 : state.step,
         submissionMethod: app.submissionMethod || 'ONLINE',
       };
     }
@@ -124,6 +143,8 @@ function applicationScreenReducer(
           [action.field]: action.value,
         },
       };
+    case 'study_plan':
+      return { ...state, studyPlan: action.plan };
     case 'message':
       return { ...state, message: action.message };
     case 'select':
@@ -137,11 +158,11 @@ function applicationScreenReducer(
     case 'submission_method':
       return { ...state, submissionMethod: action.method };
     case 'step':
-      return { ...state, step: Math.max(1, Math.min(3, action.step)) };
+      return { ...state, step: Math.max(1, Math.min(4, action.step)) };
   }
 }
 
-const STEP_LABELS = ['Đơn xin xét tuyển', 'Chọn thành tích', 'Kiểm tra và nộp'];
+const STEP_LABELS = ['Đơn xin xét tuyển', 'Chọn thành tích', 'Lộ trình học tập', 'Kiểm tra và nộp'];
 
 export function StudentApplicationStepper({
   cycleId,
@@ -186,11 +207,15 @@ export function StudentApplicationStepper({
   const cycle = cycleQuery.data ?? null;
   const application = applicationQuery.data ?? null;
   const prefill = prefillQuery.data ?? null;
-  const { applicationForm, message, selections, step, submissionMethod } = screen;
+  const { applicationForm, message, selections, step, studyPlan, submissionMethod } = screen;
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfPreviewFile, setPdfPreviewFile] = useState<PreviewFile | null>(null);
 
   const saveDraftMutation = useMutation({
     mutationFn: (input: {
       applicationForm?: Record<string, unknown>;
+      studyPlan?: StudyPlanData | Record<string, unknown>;
+      applicationPdfFileId?: string;
       selections: StudentApplication['selections'];
       submissionMethod?: 'ONLINE' | 'PAPER';
     }) => saveApplicationDraft(cycleId, input),
@@ -203,6 +228,8 @@ export function StudentApplicationStepper({
   const submitMutation = useMutation({
     mutationFn: async (input: {
       applicationForm?: Record<string, unknown>;
+      studyPlan?: StudyPlanData | Record<string, unknown>;
+      applicationPdfFileId?: string;
       selections: StudentApplication['selections'];
       submissionMethod?: 'ONLINE' | 'PAPER';
     }) => {
@@ -360,6 +387,44 @@ export function StudentApplicationStepper({
     applicationForm.specialization,
   ]);
 
+  // Apply study plan defaults if not filled
+  useEffect(() => {
+    if (cycle && screen.initialized && (!studyPlan.programName || !studyPlan.academicYear)) {
+      const currentProgramName = cycle.programName || cycle.name || '';
+      const currentAcademicYear = cycle.academicYear || '';
+      const currentCohortCode = studentProfile?.cohort || '';
+      const hasExistingItems = studyPlan.items && studyPlan.items.length > 0;
+
+      dispatch({
+        plan: {
+          ...studyPlan,
+          programName: studyPlan.programName || currentProgramName,
+          academicYear: studyPlan.academicYear || currentAcademicYear,
+          cohortCode: studyPlan.cohortCode || currentCohortCode,
+          items: hasExistingItems
+            ? studyPlan.items
+            : [
+                {
+                  id: 'stage-1',
+                  stage: 'Học kỳ 5 (Năm 3)',
+                  goals: '',
+                  expectedOutcome: '',
+                  notes: '',
+                },
+                {
+                  id: 'stage-2',
+                  stage: 'Học kỳ 6 (Năm 3)',
+                  goals: '',
+                  expectedOutcome: '',
+                  notes: '',
+                },
+              ],
+        },
+        type: 'study_plan',
+      });
+    }
+  }, [cycle, screen.initialized, studentProfile, studyPlan]);
+
   const expired = cycle ? Date.now() > new Date(cycle.applicationEndAt).getTime() : false;
   const isSupplementMode = application?.status === 'NEEDS_SUPPLEMENT';
   const isRejected = application?.status === 'REJECTED' || application?.result === 'NOT_ADMITTED';
@@ -441,6 +506,15 @@ export function StudentApplicationStepper({
     return missingMandatory.length === 0;
   }, [missingMandatory]);
 
+  const isStep3Complete = useMemo(() => {
+    return Boolean(
+      studyPlan.studyGoals?.trim() &&
+      studyPlan.items &&
+      studyPlan.items.length > 0 &&
+      studyPlan.items.some((item) => item.stage?.trim() || item.goals?.trim()),
+    );
+  }, [studyPlan]);
+
   const handleNext = () => {
     if (step === 1) {
       const missing = getStep1MissingFields();
@@ -461,6 +535,18 @@ export function StudentApplicationStepper({
         return;
       }
       dispatch({ step: 3, type: 'step' });
+      return;
+    }
+    if (step === 3) {
+      if (!isStep3Complete) {
+        setShowFormErrors(true);
+        notification.error(
+          'Vui lòng nhập mục tiêu học tập và thêm ít nhất một giai đoạn trong Lộ trình học tập.',
+        );
+        return;
+      }
+      setShowFormErrors(false);
+      dispatch({ step: 4, type: 'step' });
     }
   };
 
@@ -469,13 +555,15 @@ export function StudentApplicationStepper({
     try {
       await saveDraftMutation.mutateAsync({
         applicationForm: applicationForm as Record<string, unknown>,
+        studyPlan,
+        applicationPdfFileId: application?.applicationPdfFileId || undefined,
         selections: payloadSelections,
         submissionMethod,
       });
       dispatch({
         message: {
           error: false,
-          text: 'Đã lưu hồ sơ nháp và thông tin đơn xét tuyển thành công.',
+          text: 'Đã lưu hồ sơ nháp, thông tin đơn xét tuyển và lộ trình học tập thành công.',
         },
         type: 'message',
       });
@@ -489,6 +577,24 @@ export function StudentApplicationStepper({
       notification.error(errText);
     }
   }
+
+  const handleExportPdf = async () => {
+    try {
+      setIsExportingPdf(true);
+      const letterEl = document.getElementById('kstn-application-letter');
+      const planEl = document.getElementById('kstn-study-plan-document');
+      const { download } = await exportApplicationAndStudyPlanPdf(
+        [letterEl, planEl],
+        `Don_xet_tuyen_va_Lo_trinh_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
+      );
+      download();
+      notification.success('Đã xuất và tải xuống file PDF hồ sơ.');
+    } catch (err) {
+      notification.error('Không thể xuất file PDF. Vui lòng thử lại hoặc dùng nút In hồ sơ.');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
 
   async function handleSubmit() {
     if (!isStep1Complete) {
@@ -520,21 +626,54 @@ export function StudentApplicationStepper({
       return;
     }
 
+    if (!isStep3Complete) {
+      setShowFormErrors(true);
+      dispatch({
+        message: {
+          error: true,
+          text: 'Vui lòng điền mục tiêu học tập và ít nhất một giai đoạn trong Lộ trình học tập (Bước 3).',
+        },
+        type: 'message',
+      });
+      dispatch({ step: 3, type: 'step' });
+      notification.error('Vui lòng hoàn thiện Lộ trình học tập trước khi nộp.');
+      return;
+    }
+
     dispatch({ message: null, type: 'message' });
+
+    let generatedPdfFileId = application?.applicationPdfFileId || undefined;
+    try {
+      const letterEl = document.getElementById('kstn-application-letter');
+      const planEl = document.getElementById('kstn-study-plan-document');
+      if (letterEl && planEl) {
+        const { file: pdfFile } = await exportApplicationAndStudyPlanPdf(
+          [letterEl, planEl],
+          `Don_xet_tuyen_va_Lo_trinh_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
+        );
+        const uploaded = await uploadAchievementAttachment(pdfFile);
+        generatedPdfFileId = uploaded.id;
+      }
+    } catch (pdfErr) {
+      console.warn('Could not auto-generate PDF file on submit:', pdfErr);
+    }
+
     try {
       await submitMutation.mutateAsync({
         applicationForm: applicationForm as Record<string, unknown>,
+        studyPlan,
+        applicationPdfFileId: generatedPdfFileId,
         selections: payloadSelections,
         submissionMethod,
       });
-      dispatch({ step: 3, type: 'step' });
+      dispatch({ step: 4, type: 'step' });
       dispatch({
         message: {
           error: false,
           text:
             submissionMethod === 'PAPER'
-              ? 'Đã nộp hồ sơ xét tuyển thành công! Vui lòng in đơn và nộp kèm minh chứng tại Văn phòng Khoa để được xác nhận.'
-              : 'Đã nộp hồ sơ xét tuyển trực tuyến thành công.',
+              ? 'Đã nộp hồ sơ xét tuyển thành công! Vui lòng in đơn kèm lộ trình và nộp kèm minh chứng tại Văn phòng Khoa để được xác nhận.'
+              : 'Đã nộp hồ sơ xét tuyển và lộ trình học tập trực tuyến thành công.',
         },
         type: 'message',
       });
@@ -892,6 +1031,59 @@ export function StudentApplicationStepper({
                 </Button>
               </div>
 
+              {/* 4-Step Progress Navigation Header */}
+              <nav aria-label="Tiến trình nộp hồ sơ" className="border-b border-slate-200 pb-4">
+                <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {STEP_LABELS.map((label, idx) => {
+                    const stepNum = idx + 1;
+                    const isActive = step === stepNum;
+                    const isCompleted = step > stepNum || submitted;
+                    return (
+                      <li key={label} className="min-w-0">
+                        <button
+                          type="button"
+                          disabled={!submitted && stepNum > step && !isCompleted}
+                          onClick={() => {
+                            if (submitted || stepNum < step) {
+                              dispatch({ step: stepNum, type: 'step' });
+                            }
+                          }}
+                          className={`flex w-full items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
+                            isActive
+                              ? 'shadow-3xs border-[#002b6b] bg-[#edf3ff] text-[#002b6b] ring-1 ring-[#002b6b]/30'
+                              : isCompleted
+                                ? 'cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                                : 'cursor-not-allowed border-slate-100 bg-slate-50/50 text-slate-400'
+                          }`}
+                        >
+                          <span
+                            className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
+                              isActive
+                                ? 'bg-[#002b6b] text-white'
+                                : isCompleted
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-slate-200 text-slate-500'
+                            }`}
+                          >
+                            {isCompleted && !isActive ? '✓' : stepNum}
+                          </span>
+                          <div className="min-w-0">
+                            <span className="block truncate text-[11px] font-bold">{label}</span>
+                            <span className="block text-[9px] text-slate-400 uppercase">
+                              {isActive
+                                ? 'Đang thực hiện'
+                                : isCompleted
+                                  ? 'Hoàn thành'
+                                  : `Bước ${stepNum}`}
+                            </span>
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </nav>
+
               {expired && (
                 <div
                   role="alert"
@@ -1101,18 +1293,105 @@ export function StudentApplicationStepper({
                 </div>
               )}
 
-              {/* BƯỚC 3: Kiểm tra và nộp */}
+              {/* BƯỚC 3: Lộ trình học tập */}
               {step === 3 && (
+                <StudyPlanForm
+                  data={studyPlan}
+                  onChange={(plan) => dispatch({ plan, type: 'study_plan' })}
+                  readOnly={readOnly}
+                  defaultProgramName={cycle.programName || cycle.name}
+                  defaultAcademicYear={cycle.academicYear || ''}
+                  defaultCohortCode={studentProfile?.cohort || ''}
+                  showValidationErrors={showFormErrors}
+                />
+              )}
+
+              {/* BƯỚC 4: Kiểm tra và nộp */}
+              {step === 4 && (
                 <div className="space-y-6">
-                  {/* Official KSTN Application Letter Preview (Phụ lục 1) */}
-                  <KstnApplicationLetterPreview
-                    cycle={cycle}
-                    applicationForm={applicationForm}
-                    selections={selections}
-                    achievements={effectiveAchievements}
-                    submittedAt={application?.submittedAt}
-                    readOnly={readOnly}
-                  />
+                  {/* PDF Download / Print Toolbar */}
+                  <div className="shadow-3xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900">
+                        Xem trước Hồ sơ xét tuyển & Lộ trình học tập
+                      </h4>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        Hồ sơ gồm Đơn xin xét tuyển (Phụ lục 1) và Bản Lộ trình học tập đính kèm.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleExportPdf}
+                        disabled={isExportingPdf}
+                        className="cursor-pointer border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        {isExportingPdf ? (
+                          <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
+                        ) : (
+                          <Download className="mr-1.5 size-3.5 text-[#002b6b]" />
+                        )}
+                        Tải file PDF
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => window.print()}
+                        className="cursor-pointer border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <Printer className="mr-1.5 size-3.5 text-[#002b6b]" />
+                        In hồ sơ (PDF)
+                      </Button>
+
+                      {application?.applicationPdfFileId && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setPdfPreviewFile({
+                              fileId: application.applicationPdfFileId!,
+                              originalName: `Don_dang_ky_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
+                              url: `${apiClient.defaults.baseURL}/achievement-evidence/${application.applicationPdfFileId}/download`,
+                            })
+                          }
+                          className="cursor-pointer border-[#002b6b]/40 bg-[#edf3ff] text-xs font-semibold text-[#002b6b] hover:bg-[#dbe6fd]"
+                        >
+                          <Eye className="mr-1.5 size-3.5" />
+                          Xem PDF đã lưu
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Combined printable document container */}
+                  <div id="kstn-combined-application-document" className="space-y-8">
+                    {/* 1. Official KSTN Application Letter Preview (Phụ lục 1) */}
+                    <KstnApplicationLetterPreview
+                      cycle={cycle}
+                      applicationForm={applicationForm}
+                      selections={selections}
+                      achievements={effectiveAchievements}
+                      submittedAt={application?.submittedAt}
+                      readOnly={readOnly}
+                    />
+
+                    {/* 2. Official Study Plan Document (Phụ lục đính kèm) */}
+                    <StudyPlanDocument
+                      studyPlan={studyPlan}
+                      studentName={applicationForm.fullName || studentProfile?.name || ''}
+                      studentCode={applicationForm.studentCode || studentProfile?.studentCode || ''}
+                      submittedAt={application?.submittedAt}
+                      defaultProgramName={cycle.programName || cycle.name}
+                      defaultAcademicYear={cycle.academicYear || ''}
+                      defaultCohortCode={studentProfile?.cohort || ''}
+                    />
+                  </div>
 
                   {/* If submitted */}
                   {submitted && (
@@ -1145,7 +1424,7 @@ export function StudentApplicationStepper({
               )}
 
               {/* Stepper Footer Controls */}
-              {(!readOnly || step < 3) && (
+              {(!readOnly || step < 4) && (
                 <footer className="flex flex-col gap-3 border-t border-[#e0e3e6] pt-4 sm:flex-row sm:items-center">
                   {!readOnly && step > 1 && (
                     <Button
@@ -1189,7 +1468,7 @@ export function StudentApplicationStepper({
                   )}
 
                   <div className="flex items-center gap-2 sm:ml-auto">
-                    {step < 3 ? (
+                    {step < 4 ? (
                       <Button
                         type="button"
                         onClick={handleNext}
@@ -1234,6 +1513,9 @@ export function StudentApplicationStepper({
           description="Thao tác này sẽ hủy hồ sơ nháp hiện tại của bạn trong đợt xét tuyển này. Bạn vẫn có thể đăng ký lại sau."
           confirmText="Xác nhận rút hồ sơ"
         />
+
+        {/* File Preview Modal for PDF */}
+        <FilePreviewModal file={pdfPreviewFile} onClose={() => setPdfPreviewFile(null)} />
       </div>
     </div>
   );

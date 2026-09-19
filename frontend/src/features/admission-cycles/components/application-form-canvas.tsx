@@ -727,7 +727,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   {/* Dòng 2: Ngày sinh & Nơi sinh */}
                   {block.type === 'STUDENT_DOB_POB' && (
                     <div className="grid grid-cols-12 items-baseline gap-4">
-                      <div className="col-span-5 flex items-baseline gap-1">
+                      <div className="col-span-6 flex items-baseline gap-1">
                         <span className="shrink-0">Ngày tháng năm sinh:</span>
                         {isPreviewWithSample && (
                           <strong className="font-bold text-slate-950">
@@ -736,7 +736,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                         )}
                         <span className="min-w-[30px] flex-1 border-b border-dotted border-slate-500" />
                       </div>
-                      <div className="col-span-7 flex items-baseline gap-1">
+                      <div className="col-span-6 flex items-baseline gap-1">
                         <span className="shrink-0">Nơi sinh:</span>
                         {isPreviewWithSample && (
                           <strong className="font-bold text-slate-950">
@@ -751,7 +751,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   {/* Dòng 3: MSSV - Lớp - Khóa học */}
                   {block.type === 'STUDENT_CODE_CLASS' && (
                     <div className="grid grid-cols-12 items-baseline gap-3">
-                      <div className="col-span-4 flex items-baseline gap-1">
+                      <div className="col-span-5 flex items-baseline gap-1">
                         <span className="shrink-0">Mã số sinh viên:</span>
                         {isPreviewWithSample && (
                           <strong className="font-bold text-slate-950">
@@ -769,7 +769,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                         )}
                         <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-500" />
                       </div>
-                      <div className="col-span-4 flex items-baseline gap-1">
+                      <div className="col-span-3 flex items-baseline gap-1">
                         <span className="shrink-0">Khóa học:</span>
                         {isPreviewWithSample && (
                           <strong className="font-bold text-slate-950">

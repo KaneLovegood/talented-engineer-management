@@ -31,10 +31,14 @@ function formatDateTime(isoString?: string | null): string {
   if (!isoString) {
     return '—';
   }
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    return '—';
+  }
   return new Intl.DateTimeFormat('vi-VN', {
     dateStyle: 'medium',
     timeStyle: 'short',
-  }).format(new Date(isoString));
+  }).format(date);
 }
 
 export function AdmissionCyclesView() {
@@ -77,10 +81,10 @@ export function AdmissionCyclesView() {
         return true;
       }
       return (
-        c.name.toLowerCase().includes(q) ||
-        c.academicYear.toLowerCase().includes(q) ||
-        prog?.name.toLowerCase().includes(q) ||
-        prog?.code.toLowerCase().includes(q)
+        Boolean(c.name?.toLowerCase().includes(q)) ||
+        Boolean(c.academicYear?.toLowerCase().includes(q)) ||
+        Boolean(prog?.name?.toLowerCase().includes(q)) ||
+        Boolean(prog?.code?.toLowerCase().includes(q))
       );
     });
   }, [rawCycles, searchQuery, programMap]);

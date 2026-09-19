@@ -706,7 +706,7 @@ export function KstnApplicationLetterPreview({
 
               {block.type === 'STUDENT_DOB_POB' && (
                 <div className="grid grid-cols-12 items-baseline gap-3">
-                  <div className="col-span-5 flex items-baseline gap-1">
+                  <div className="col-span-6 flex items-baseline gap-1">
                     <span className="shrink-0">Ngày tháng năm sinh:</span>
                     {rawStudentData.dateOfBirth ? (
                       <strong className="font-bold text-slate-950">
@@ -715,7 +715,7 @@ export function KstnApplicationLetterPreview({
                     ) : null}
                     <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-400" />
                   </div>
-                  <div className="col-span-7 flex items-baseline gap-1">
+                  <div className="col-span-6 flex items-baseline gap-1">
                     <span className="shrink-0">Nơi sinh:</span>
                     {rawStudentData.placeOfBirth ? (
                       <strong className="font-bold text-slate-950">
@@ -729,7 +729,7 @@ export function KstnApplicationLetterPreview({
 
               {block.type === 'STUDENT_CODE_CLASS' && (
                 <div className="grid grid-cols-12 items-baseline gap-2.5">
-                  <div className="col-span-4 flex items-baseline gap-1">
+                  <div className="col-span-5 flex items-baseline gap-1">
                     <span className="shrink-0">Mã số sinh viên:</span>
                     {rawStudentData.studentCode ? (
                       <strong className="font-bold text-slate-950">
@@ -747,7 +747,7 @@ export function KstnApplicationLetterPreview({
                     ) : null}
                     <span className="min-w-[15px] flex-1 border-b border-dotted border-slate-400" />
                   </div>
-                  <div className="col-span-4 flex items-baseline gap-1">
+                  <div className="col-span-3 flex items-baseline gap-1">
                     <span className="shrink-0">Khóa học:</span>
                     {rawStudentData.cohortCode ? (
                       <strong className="font-bold text-slate-950">
@@ -1384,54 +1384,6 @@ export function KstnApplicationLetterPreview({
           </div>
         )}
       </article>
-
-      {/* Supporting Evidence Attachments Manifest */}
-      <div className="mx-auto max-w-[820px] rounded-xl border border-slate-200 bg-white p-5 print:hidden">
-        <h4 className="flex items-center gap-2 text-xs font-bold tracking-wider text-slate-700 uppercase">
-          <FileText className="size-4 text-[#002b6b]" />
-          Bảng kê các tệp minh chứng đính kèm trong hồ sơ
-        </h4>
-        <div className="mt-3 divide-y divide-slate-100 text-xs">
-          {cycle.criteria.map((criterion: ActiveCycleCriterion) => {
-            const selectedIds = selections[criterion.code] || [];
-            if (selectedIds.length === 0) {
-              return null;
-            }
-
-            const selectedAchievements = selectedIds
-              .map((id) => achievementMap.get(id))
-              .filter((a): a is StudentAchievement => Boolean(a));
-
-            return (
-              <div key={criterion.code} className="py-2.5 first:pt-0 last:pb-0">
-                <div className="font-semibold text-slate-900">{criterion.name}:</div>
-                <div className="mt-1 space-y-1 pl-3">
-                  {selectedAchievements.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex flex-wrap items-center justify-between gap-2 text-slate-600"
-                    >
-                      <span>
-                        • <strong>{item.title}</strong>
-                        {item.numericValue !== null && item.numericValue !== undefined
-                          ? ` (${item.numericValue})`
-                          : item.textValue
-                            ? ` (${item.textValue})`
-                            : ''}
-                      </span>
-                      {item.evidence && item.evidence.length > 0 && (
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                          {item.evidence.length} tệp minh chứng đính kèm
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
     </div>
   );
 }

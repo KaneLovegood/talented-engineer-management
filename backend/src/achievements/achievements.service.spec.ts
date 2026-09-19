@@ -18,6 +18,7 @@ describe('AchievementsService Logic', () => {
   let service: AchievementsService;
   let authUserModel: any;
   let achievementFileModel: any;
+  let applicationAchievementModel: any;
   let evaluationCycleModel: any;
   let fileModel: any;
   let applicationModel: any;
@@ -36,6 +37,9 @@ describe('AchievementsService Logic', () => {
       countDocuments: jest.fn(),
       findById: jest.fn(),
       findOne: jest.fn(),
+    };
+    applicationAchievementModel = {
+      countDocuments: jest.fn().mockResolvedValue(0),
     };
     achievementFileModel = {
       countDocuments: jest.fn(),
@@ -67,7 +71,7 @@ describe('AchievementsService Logic', () => {
       achievementFileModel as never,
       {} as never,
       applicationModel as never,
-      {} as never,
+      applicationAchievementModel as never,
       evaluationCycleModel as never,
       programModel as never,
       {} as never,

@@ -29,6 +29,9 @@ export class StudentAchievementEntity {
   issuedDate!: Date;
 
   @Prop({ default: null, type: Number })
+  achievementYear?: number | null;
+
+  @Prop({ default: null, type: Number })
   numericValue!: number | null;
 
   @Prop({ default: null, trim: true, type: String })

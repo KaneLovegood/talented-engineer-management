@@ -77,6 +77,12 @@ export class ApplicationEntity {
   @Prop({ default: null, type: Object })
   applicationForm!: Record<string, unknown> | null;
 
+  @Prop({ default: null, type: Object })
+  studyPlan!: Record<string, unknown> | null;
+
+  @Prop({ default: null, ref: 'FileEntity', type: String })
+  applicationPdfFileId!: string | null;
+
   @Prop({ default: 'ONLINE', enum: ['ONLINE', 'PAPER'], type: String })
   submissionMethod!: 'ONLINE' | 'PAPER';
 

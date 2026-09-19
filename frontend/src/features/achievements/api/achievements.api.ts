@@ -9,6 +9,7 @@ import type {
   ApplicationFormPrefillResponse,
   StudentAchievement,
   StudentApplication,
+  StudyPlanData,
   SubmittedAchievementInput,
 } from '@/features/achievements/types/achievement.types';
 import { apiClient } from '@/features/auth/api/auth.api';
@@ -46,6 +47,8 @@ export async function saveApplicationDraft(
   cycleId: string,
   input: {
     applicationForm?: Record<string, unknown>;
+    studyPlan?: StudyPlanData | Record<string, unknown>;
+    applicationPdfFileId?: string;
     selections: StudentApplication['selections'];
     submissionMethod?: 'ONLINE' | 'PAPER';
   },
