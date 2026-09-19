@@ -84,6 +84,7 @@ export interface StudentAchievementResponse {
   title: string;
   issuer: string;
   issuedDate: string;
+  achievementYear?: number | null;
   numericValue: number | null;
   textValue: string | null;
   level: string | null;
@@ -95,6 +96,7 @@ export interface StudentAchievementResponse {
   reviewerComment: string | null;
   evidence: AchievementEvidenceResponse[];
   locked: boolean;
+  submittedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -160,8 +162,18 @@ export interface StudentApplicationResponse {
   decisionReason?: string | null;
   submittedAt: string | null;
   updatedAt: string | null;
-  selections: Array<{ criterionCode: string; achievementIds: string[] }>;
+  selections: Array<{
+    criterionCode: string;
+    achievementIds: string[];
+    criterionName?: string;
+    criterionCondition?: string | null;
+    isMandatory?: boolean;
+    score?: number;
+    items?: Array<Record<string, unknown>>;
+  }>;
   applicationForm: Record<string, unknown> | null;
+  studyPlan?: Record<string, unknown> | null;
+  applicationPdfFileId?: string | null;
   submissionMethod: 'ONLINE' | 'PAPER';
   paperReceivedAt: string | null;
   requiresCriteriaResubmission: boolean;

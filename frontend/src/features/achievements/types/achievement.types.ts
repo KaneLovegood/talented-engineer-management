@@ -69,6 +69,7 @@ export interface StudentAchievement {
   title: string;
   issuer: string;
   issuedDate: string;
+  achievementYear?: number | null;
   numericValue: number | null;
   textValue: string | null;
   level: string | null;
@@ -80,6 +81,7 @@ export interface StudentAchievement {
   reviewerComment: string | null;
   evidence: AchievementEvidence[];
   locked: boolean;
+  submittedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -144,12 +146,38 @@ export interface StudentApplication {
   result?: string | null;
   submittedAt: string | null;
   updatedAt: string | null;
-  selections: Array<{ criterionCode: string; achievementIds: string[] }>;
+  selections: Array<{
+    criterionCode: string;
+    achievementIds: string[];
+    criterionName?: string;
+    criterionCondition?: string | null;
+    isMandatory?: boolean;
+    score?: number;
+    items?: any[];
+  }>;
   applicationForm: Record<string, unknown> | null;
+  studyPlan?: StudyPlanData | null;
+  applicationPdfFileId?: string | null;
   submissionMethod: 'ONLINE' | 'PAPER';
   paperReceivedAt: string | null;
   requiresCriteriaResubmission?: boolean;
   reviewerComment?: string | null;
+}
+
+export interface StudyPlanItem {
+  id: string;
+  stage: string;
+  goals: string;
+  expectedOutcome: string;
+  notes?: string;
+}
+
+export interface StudyPlanData {
+  programName?: string;
+  academicYear?: string;
+  cohortCode?: string;
+  studyGoals?: string;
+  items: StudyPlanItem[];
 }
 
 export interface ApplicationFormFieldPrefill<T = string | null> {
@@ -179,6 +207,7 @@ export interface AchievementInput {
   title: string;
   issuer: string;
   issuedDate: string;
+  achievementYear?: number;
   numericValue?: number;
   textValue?: string;
   level?: string;

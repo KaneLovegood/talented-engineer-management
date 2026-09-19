@@ -653,7 +653,7 @@ export class AchievementsService implements OnModuleInit {
 
   async getAdmissionCycle(user: AuthUser, cycleId: string): Promise<ActiveCycleResponse> {
     this.assertStudent(user);
-    const cycle = await this.loadCycleForStudent(user, cycleId);
+    const cycle = await this.loadCycleForStudent(user, cycleId, { allowClosed: true });
     const profile = await this.getCycleCriteria(cycle);
     if (!profile) {
       throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
@@ -774,6 +774,8 @@ export class AchievementsService implements OnModuleInit {
                 studentId: user.id,
                 evaluationCycleId: cycle._id,
                 applicationForm: dto.applicationForm ? { ...dto.applicationForm } : null,
+                studyPlan: dto.studyPlan ? { ...dto.studyPlan } : null,
+                applicationPdfFileId: dto.applicationPdfFileId ?? null,
                 status: draftStatus,
                 submissionMethod,
               },
@@ -793,6 +795,9 @@ export class AchievementsService implements OnModuleInit {
           {
             $set: {
               applicationForm: dto.applicationForm ?? existing?.applicationForm ?? null,
+              studyPlan: dto.studyPlan ?? existing?.studyPlan ?? null,
+              applicationPdfFileId:
+                dto.applicationPdfFileId ?? existing?.applicationPdfFileId ?? null,
               status: draftStatus,
               result: 'PENDING',
               submissionMethod,
@@ -1265,6 +1270,9 @@ export class AchievementsService implements OnModuleInit {
               attributes: attrs,
               attributesSchemaVersion: schemaVersion,
               issuedDate: resolvedIssuedDate,
+              achievementYear:
+                dto.achievementYear ??
+                (resolvedIssuedDate ? new Date(resolvedIssuedDate).getFullYear() : null),
               issuer: resolvedIssuer,
               level: resolvedLevel,
               numericValue: resolvedNumeric,
@@ -1361,6 +1369,20 @@ export class AchievementsService implements OnModuleInit {
     if (dto.level !== undefined) {
       update.level = dto.level.trim() || null;
     }
+    if (dto.achievementYear !== undefined) {
+      update.achievementYear = dto.achievementYear;
+    } else if (dto.issuedDate !== undefined) {
+      update.achievementYear = new Date(dto.issuedDate).getFullYear();
+    }
+
+    const shouldResubmit = current.status === 'APPROVED' || current.status === 'REJECTED';
+    const nextStatus = shouldResubmit ? 'PENDING' : current.status;
+    if (shouldResubmit) {
+      update.status = 'PENDING';
+      update.submittedAt = new Date();
+      update.reviewerId = null;
+      update.reviewerComment = null;
+    }
 
     const session = await this.connection.startSession();
     try {
@@ -1373,8 +1395,13 @@ export class AchievementsService implements OnModuleInit {
               actorId: user.id,
               action: 'UPDATE',
               previousStatus: current.status,
-              newStatus: current.status,
-              reason: null,
+              newStatus: nextStatus,
+              reason:
+                current.status === 'APPROVED'
+                  ? 'Sinh viên cập nhật thành tích đã duyệt - chuyển trạng thái chờ duyệt lại.'
+                  : current.status === 'REJECTED'
+                    ? 'Sinh viên cập nhật thành tích bị từ chối - chuyển trạng thái chờ duyệt lại.'
+                    : null,
             },
           ],
           { session },
@@ -1475,7 +1502,7 @@ export class AchievementsService implements OnModuleInit {
     }
 
     try {
-      await this.editPolicy.assertAchievementEditable(achievementId, user.id);
+      const current = await this.editPolicy.assertAchievementEditable(achievementId, user.id);
       const mimeType = await this.detectMimeType(uploadedFile.path);
       const checksum = await this.calculateChecksum(uploadedFile.path);
       let file = await this.fileModel
@@ -1618,6 +1645,34 @@ export class AchievementsService implements OnModuleInit {
               { session },
             );
           }
+
+          if (current.status === 'APPROVED') {
+            await this.studentAchievementModel.updateOne(
+              { _id: achievementId },
+              {
+                $set: {
+                  status: 'PENDING',
+                  submittedAt: new Date(),
+                  reviewerId: null,
+                  reviewerComment: null,
+                },
+              },
+              { session },
+            );
+            await this.achievementHistoryModel.create(
+              [
+                {
+                  achievementId,
+                  actorId: user.id,
+                  action: 'UPDATE',
+                  previousStatus: 'APPROVED',
+                  newStatus: 'PENDING',
+                  reason: 'Thêm tệp minh chứng sau khi đã duyệt - chuyển trạng thái chờ duyệt lại.',
+                },
+              ],
+              { session },
+            );
+          }
         });
       } finally {
         await session.endSession();
@@ -1635,9 +1690,32 @@ export class AchievementsService implements OnModuleInit {
     if (!link) {
       throw new NotFoundException('Không tìm thấy tệp minh chứng.');
     }
-    await this.editPolicy.assertAchievementEditable(link.achievementId, user.id);
+    const current = await this.editPolicy.assertAchievementEditable(link.achievementId, user.id);
     link.deletedAt = new Date();
     await link.save();
+    if (current.status === 'APPROVED') {
+      await this.studentAchievementModel.updateOne(
+        { _id: link.achievementId },
+        {
+          $set: {
+            status: 'PENDING',
+            submittedAt: new Date(),
+            reviewerId: null,
+            reviewerComment: null,
+          },
+        },
+      );
+      await this.achievementHistoryModel.create([
+        {
+          achievementId: link.achievementId,
+          actorId: user.id,
+          action: 'UPDATE',
+          previousStatus: 'APPROVED',
+          newStatus: 'PENDING',
+          reason: 'Xóa tệp minh chứng sau khi đã duyệt - chuyển trạng thái chờ duyệt lại.',
+        },
+      ]);
+    }
     await this.removeUnreferencedFile(fileId);
     return null;
   }
@@ -1708,12 +1786,15 @@ export class AchievementsService implements OnModuleInit {
       if (candidateFile.uploadedByUserId === user.id) {
         authorized = true;
       } else {
-        const paperApp = await this.applicationModel
-          .findOne({ paperFormFileId: fileId, deletedAt: null })
+        const linkedApp = await this.applicationModel
+          .findOne({
+            $or: [{ paperFormFileId: fileId }, { applicationPdfFileId: fileId }],
+            deletedAt: null,
+          })
           .lean()
           .exec();
-        if (paperApp) {
-          if (paperApp.studentId === user.id) {
+        if (linkedApp) {
+          if (linkedApp.studentId === user.id) {
             authorized = true;
           } else if (
             user.roleCodes.some(
@@ -1887,6 +1968,9 @@ export class AchievementsService implements OnModuleInit {
         title: achievement.title,
         issuer: achievement.issuer,
         issuedDate: new Date(achievement.issuedDate).toISOString(),
+        achievementYear:
+          achievement.achievementYear ??
+          (achievement.issuedDate ? new Date(achievement.issuedDate).getFullYear() : null),
         numericValue: achievement.numericValue ?? null,
         textValue: achievement.textValue ?? null,
         level: achievement.level ?? null,
@@ -1898,6 +1982,11 @@ export class AchievementsService implements OnModuleInit {
         reviewerComment: achievement.reviewerComment ?? null,
         evidence: linksByAchievement.get(achievement._id) ?? [],
         locked: false,
+        submittedAt: achievement.submittedAt
+          ? new Date(achievement.submittedAt).toISOString()
+          : achievement.createdAt
+            ? new Date(achievement.createdAt).toISOString()
+            : null,
         createdAt: new Date(achievement.createdAt).toISOString(),
         updatedAt: new Date(achievement.updatedAt).toISOString(),
       };
@@ -2012,13 +2101,19 @@ export class AchievementsService implements OnModuleInit {
   async loadCycleForStudent(
     user: AuthUser,
     cycleId: string,
-    options?: { allowSupplement?: boolean; checkUniqueActiveProgramApplication?: boolean },
+    options?: {
+      allowSupplement?: boolean;
+      checkUniqueActiveProgramApplication?: boolean;
+      allowClosed?: boolean;
+    },
   ): Promise<EvaluationCycleDocument> {
     const cycle = await this.evaluationCycleModel.findById(cycleId).exec();
     if (!cycle) {
       throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
     }
-    this.assertCycleAcceptsApplications(cycle, options?.allowSupplement);
+    if (!options?.allowClosed) {
+      this.assertCycleAcceptsApplications(cycle, options?.allowSupplement);
+    }
     const program = await this.programModel.findById(cycle.programId).lean().exec();
     if (!program) {
       throw new ForbiddenException({
@@ -2328,10 +2423,40 @@ export class AchievementsService implements OnModuleInit {
       }
     }
 
+    const criteria = cycle?.scoringRuleSetVersionId
+      ? await this.criterionModel
+          .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
+          .select({
+            code: 1,
+            name: 1,
+            description: 1,
+            isMandatory: 1,
+            gpaConfig: 1,
+            creditConfig: 1,
+            professionalTrainingConfig: 1,
+          })
+          .lean()
+          .exec()
+      : [];
+    const criterionMap = new Map(criteria.map((c: any) => [c.code, c]));
+
     const selections = [...grouped].map(([criterionCode, items]) => {
       const critScore = scoreMap.get(criterionCode);
+      const crit = criterionMap.get(criterionCode);
+      let conditionText = crit?.description || '';
+      if (crit?.gpaConfig) {
+        conditionText = `GPA tích lũy tối thiểu: ≥ ${crit.gpaConfig.minimumGpa ?? 3.2} (thang điểm ${crit.gpaConfig.scale ?? 4}).`;
+      } else if (crit?.creditConfig) {
+        conditionText = `Số tín chỉ tích lũy tối thiểu: ≥ ${crit.creditConfig.minimumPassedCredits ?? 30} tín chỉ. ${crit.creditConfig.allowFailedCredits ? '' : 'Không nợ tín chỉ / Không có tín chỉ không đạt.'}`;
+      } else if (crit?.professionalTrainingConfig) {
+        conditionText = `Thời lượng tối thiểu: ≥ ${crit.professionalTrainingConfig.minimumDurationHours ?? 30} giờ bồi dưỡng chuyên môn.`;
+      }
+
       return {
         criterionCode,
+        criterionName: crit?.name ?? criterionCode,
+        criterionCondition: conditionText || null,
+        isMandatory: crit?.isMandatory ?? false,
         achievementIds: items.map((i) => i.sourceAchievementId),
         score:
           critScore !== undefined
@@ -2354,6 +2479,8 @@ export class AchievementsService implements OnModuleInit {
     return {
       id: application._id,
       applicationForm: application.applicationForm ?? null,
+      studyPlan: application.studyPlan ?? null,
+      applicationPdfFileId: application.applicationPdfFileId ?? null,
       cycleId: application.evaluationCycleId,
       cycleName,
       academicYear: cycle?.academicYear ?? null,
@@ -2586,11 +2713,25 @@ export class AchievementsService implements OnModuleInit {
   }
 
   private async removeUnreferencedFile(fileId: string): Promise<void> {
-    const [achievementReferenceCount, paperFormReferenceCount] = await Promise.all([
+    const [
+      achievementReferenceCount,
+      paperFormReferenceCount,
+      appPdfReferenceCount,
+      appAchievementRefCount,
+    ] = await Promise.all([
       this.achievementFileModel.countDocuments({ fileId, deletedAt: null }),
       this.applicationModel.countDocuments({ paperFormFileId: fileId }),
+      this.applicationModel.countDocuments({ applicationPdfFileId: fileId }),
+      this.applicationAchievementModel.countDocuments({
+        'achievementSnapshot.files.fileId': fileId,
+      }),
     ]);
-    if (achievementReferenceCount > 0 || paperFormReferenceCount > 0) {
+    if (
+      achievementReferenceCount > 0 ||
+      paperFormReferenceCount > 0 ||
+      appPdfReferenceCount > 0 ||
+      appAchievementRefCount > 0
+    ) {
       return;
     }
     const file = await this.fileModel.findById(fileId).select('+storageKey').exec();
@@ -2906,6 +3047,9 @@ export class AchievementsService implements OnModuleInit {
     return {
       id: app._id,
       studentId: app.studentId,
+      applicationForm: app.applicationForm ?? null,
+      studyPlan: app.studyPlan ?? null,
+      applicationPdfFileId: app.applicationPdfFileId ?? null,
       studentName: student?.name ?? 'Sinh viên',
       studentCode: student?.institutionalCode ?? 'N/A',
       evaluationCycleId: app.evaluationCycleId,
