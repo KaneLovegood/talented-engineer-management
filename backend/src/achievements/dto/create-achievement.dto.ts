@@ -29,6 +29,11 @@ export class CreateAchievementDto {
 
   @IsOptional()
   @Type(() => Number)
+  @IsNumber()
+  achievementYear?: number;
+
+  @IsOptional()
+  @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 4 })
   numericValue?: number;
 

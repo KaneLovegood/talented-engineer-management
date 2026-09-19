@@ -34,6 +34,14 @@ export class SaveApplicationDraftDto {
   applicationForm?: Record<string, unknown>;
 
   @IsOptional()
+  @IsObject()
+  studyPlan?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsString()
+  applicationPdfFileId?: string;
+
+  @IsOptional()
   @IsEnum(['ONLINE', 'PAPER'])
   submissionMethod?: 'ONLINE' | 'PAPER';
 }

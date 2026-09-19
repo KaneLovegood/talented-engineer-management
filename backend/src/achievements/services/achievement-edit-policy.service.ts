@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Model } from 'mongoose';
 
@@ -33,16 +33,6 @@ export class AchievementEditPolicyService {
       .exec();
     if (!achievement) {
       throw new NotFoundException('Không tìm thấy thành tích.');
-    }
-    if (
-      achievement.status !== 'DRAFT' &&
-      achievement.status !== 'NEEDS_SUPPLEMENT' &&
-      achievement.status !== 'PENDING'
-    ) {
-      throw new ConflictException({
-        code: 'ACHIEVEMENT_LOCKED',
-        message: 'Thành tích không còn ở trạng thái có thể chỉnh sửa.',
-      });
     }
     return achievement;
   }

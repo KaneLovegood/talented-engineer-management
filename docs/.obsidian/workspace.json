@@ -4,24 +4,17 @@
     "type": "split",
     "children": [
       {
-        "id": "d8fed9f52c62d7a2",
+        "id": "936c4cc1e3ce77e3",
         "type": "tabs",
         "children": [
           {
-            "id": "5ecb528e982c324a",
+            "id": "5ba1d46559ac7838",
             "type": "leaf",
             "state": {
-              "type": "canvas",
-              "state": {
-                "file": "Database Canvas.canvas",
-                "viewState": {
-                  "x": 510.60561093065917,
-                  "y": 445.60280035225185,
-                  "zoom": -0.8512867116938168
-                }
-              },
-              "icon": "lucide-layout-dashboard",
-              "title": "Database Canvas"
+              "type": "empty",
+              "state": {},
+              "icon": "lucide-file",
+              "title": "New tab"
             }
           }
         ]
@@ -191,10 +184,13 @@
       "bases:Create new base": false
     }
   },
-  "active": "5ecb528e982c324a",
+  "active": "5ba1d46559ac7838",
   "lastOpenFiles": [
-    "Database Analyst.md",
+    "Untitled.base",
+    "Untitled.md",
+    "Untitled",
     "Database Canvas.canvas",
+    "Database Analyst.md",
     "agents/domain.md",
     "AGENTS.md",
     "security-audit-2026-08-29-vi.md",
@@ -206,7 +202,6 @@
     "Untitled.canvas",
     "CONTEXT.md",
     "PLAN.md",
-    "Untitled.base",
     "for_agents/README.md",
     "kstn/current-architecture.md",
     "adr/0002-standardize-criteria-and-program-cycles-naming.md",

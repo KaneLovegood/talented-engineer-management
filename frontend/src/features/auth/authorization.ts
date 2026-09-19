@@ -73,8 +73,7 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/admission-cycles',
-    requiredPermission: 'PROGRAM_READ',
-    roles: STAFF_ROLES,
+    roles: ['STUDENT', ...STAFF_ROLES],
   },
   {
     path: '/dashboard/programs',
@@ -115,6 +114,8 @@ export function canAccessDashboardPath(
       '/dashboard',
       '/dashboard/profile',
       '/dashboard/cycles',
+      '/dashboard/admission-cycles',
+      '/dashboard/applications',
       '/dashboard/achievements',
       '/dashboard/achievements/declare',
     ];

@@ -297,9 +297,20 @@ function StudentDashboardContent() {
   const submittedApps = applications.filter((a) => a.status !== 'DRAFT');
   const now = Date.now();
   const openUnappliedCycles = cycles.filter((cycle) => {
-    const hasApplied = applications.some((a) => a.cycleId === cycle.id);
     const isExpired = cycle.isExpired || now > new Date(cycle.applicationEndAt).getTime();
-    return !hasApplied && !isExpired;
+    if (isExpired) {
+      return false;
+    }
+    const app = applications.find((a) => a.cycleId === cycle.id);
+    // If student has no application, the cycle is open
+    if (!app) {
+      return true;
+    }
+    // If student's application was REJECTED, the cycle re-appears so they can re-apply
+    if (app.status === 'REJECTED' || app.result === 'NOT_ADMITTED') {
+      return true;
+    }
+    return false;
   });
 
   return (
@@ -412,63 +423,74 @@ function StudentDashboardContent() {
             </div>
           ) : (
             <div className="space-y-3">
-              {openUnappliedCycles.map((cycle) => (
-                <article
-                  key={cycle.id}
-                  className="group flex flex-col gap-4 rounded-2xl border border-[#c4c6d2]/40 bg-white p-4 shadow-xs transition-all hover:border-[#395ca5]/50 hover:shadow-sm sm:p-5 lg:flex-row lg:items-center lg:justify-between"
-                >
-                  {/* Left: Icon, Title & Badges */}
-                  <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                    <div className="hidden size-11 shrink-0 place-items-center rounded-xl border border-[#395ca5]/20 bg-[#e9efff] text-[#002b6b] shadow-2xs sm:grid">
-                      <GraduationCap className="size-5" />
-                    </div>
+              {openUnappliedCycles.map((cycle) => {
+                const app = applications.find((a) => a.cycleId === cycle.id);
+                const isRejected = app?.status === 'REJECTED' || app?.result === 'NOT_ADMITTED';
 
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <h3 className="text-base font-bold text-slate-900 transition-colors group-hover:text-[#002b6b]">
-                        {cycle.name}
-                      </h3>
+                return (
+                  <article
+                    key={cycle.id}
+                    className="group flex flex-col gap-4 rounded-2xl border border-[#c4c6d2]/40 bg-white p-4 shadow-xs transition-all hover:border-[#395ca5]/50 hover:shadow-sm sm:p-5 lg:flex-row lg:items-center lg:justify-between"
+                  >
+                    {/* Left: Icon, Title & Badges */}
+                    <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                      <div className="hidden size-11 shrink-0 place-items-center rounded-xl border border-[#395ca5]/20 bg-[#e9efff] text-[#002b6b] shadow-2xs sm:grid">
+                        <GraduationCap className="size-5" />
+                      </div>
 
-                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                        <span className="inline-flex rounded-md border border-[#c6d7fe] bg-[#edf3ff] px-2 py-0.5 text-[11px] font-bold text-[#002b6b]">
-                          {cycle.type === 'ADMISSION'
-                            ? 'Tuyển sinh mới'
-                            : cycle.type === 'PROMOTION'
-                              ? 'Xét chuyển tiếp'
-                              : 'Xét tuyển KSTN'}
-                        </span>
-                        <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">
-                          Đang mở nhận hồ sơ
-                        </span>
-                        <span className="text-xs text-slate-300">•</span>
-                        <span className="text-xs font-medium text-[#002b6b]">
-                          {cycle.programName || 'Chương trình Kỹ sư Tài năng'}
-                          {cycle.facultyName ? ` • ${cycle.facultyName}` : ''}
-                        </span>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <h3 className="text-base font-bold text-slate-900 transition-colors group-hover:text-[#002b6b]">
+                          {cycle.name}
+                        </h3>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <span className="inline-flex rounded-md border border-[#c6d7fe] bg-[#edf3ff] px-2 py-0.5 text-[11px] font-bold text-[#002b6b]">
+                            {cycle.type === 'ADMISSION'
+                              ? 'Tuyển sinh mới'
+                              : cycle.type === 'PROMOTION'
+                                ? 'Xét chuyển tiếp'
+                                : 'Xét tuyển KSTN'}
+                          </span>
+                          {isRejected ? (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+                              Chưa đạt – Có thể đăng ký lại
+                            </span>
+                          ) : (
+                            <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                              Đang mở nhận hồ sơ
+                            </span>
+                          )}
+                          <span className="text-xs text-slate-300">•</span>
+                          <span className="text-xs font-medium text-[#002b6b]">
+                            {cycle.programName || 'Chương trình Kỹ sư Tài năng'}
+                            {cycle.facultyName ? ` • ${cycle.facultyName}` : ''}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Right: Key Info + Action Button */}
-                  <div className="flex shrink-0 flex-col gap-4 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:gap-6 lg:border-t-0 lg:pt-0">
-                    <div className="space-y-0.5">
-                      <span className="block text-[11px] font-medium text-slate-400">
-                        Thời gian nhận hồ sơ
-                      </span>
-                      <span className="flex items-center gap-1 font-semibold text-slate-800">
-                        <Clock className="size-3.5 text-slate-400" />
-                        {formatDate(cycle.applicationStartAt)} –{' '}
-                        {formatDate(cycle.applicationEndAt)}
-                      </span>
+                    {/* Right: Key Info + Action Button */}
+                    <div className="flex shrink-0 flex-col gap-4 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:gap-6 lg:border-t-0 lg:pt-0">
+                      <div className="space-y-0.5">
+                        <span className="block text-[11px] font-medium text-slate-400">
+                          Thời gian nhận hồ sơ
+                        </span>
+                        <span className="flex items-center gap-1 font-semibold text-slate-800">
+                          <Clock className="size-3.5 text-slate-400" />
+                          {formatDate(cycle.applicationStartAt)} –{' '}
+                          {formatDate(cycle.applicationEndAt)}
+                        </span>
+                      </div>
+                      <Link href={`/dashboard/cycles?cycleId=${cycle.id}`} className="shrink-0">
+                        <Button className="h-9.5 w-full bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1a428a] sm:w-auto">
+                          <Eye className="mr-1.5 size-3.5" />
+                          {isRejected ? 'Xem & Đăng ký lại' : 'Xem chi tiết & Nộp hồ sơ'}
+                        </Button>
+                      </Link>
                     </div>
-                    <Link href={`/dashboard/cycles?cycleId=${cycle.id}`} className="shrink-0">
-                      <Button className="h-9.5 w-full bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1a428a] sm:w-auto">
-                        <Eye className="mr-1.5 size-3.5" />
-                        Xem chi tiết & Nộp hồ sơ
-                      </Button>
-                    </Link>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
