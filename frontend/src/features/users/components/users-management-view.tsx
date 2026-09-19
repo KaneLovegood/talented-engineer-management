@@ -4,8 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Edit2,
   Filter,
   GraduationCap,
@@ -21,6 +19,8 @@ import { useEffect, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
@@ -313,25 +313,23 @@ export function UsersManagementView() {
             {usersQuery.isLoading ? (
               <TableSkeleton label="Đang tải danh sách tài khoản..." rows={6} />
             ) : items.length === 0 ? (
-              <div className="p-12 text-center">
-                <div className="mx-auto grid size-12 place-items-center rounded-xl bg-slate-100 text-slate-400">
-                  <Users className="size-6" />
-                </div>
-                <h3 className="mt-3 text-sm font-bold text-slate-900">Không tìm thấy tài khoản</h3>
-                <p className="mt-1 text-xs text-slate-500">
-                  Thử thay đổi bộ lọc tìm kiếm hoặc tạo tài khoản mới.
-                </p>
-                {hasActiveFilters && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={resetFilters}
-                    className="mt-4 h-8 gap-1.5 text-xs"
-                  >
-                    <RotateCcw className="size-3.5" /> Xóa bộ lọc
-                  </Button>
-                )}
-              </div>
+              <EmptyState
+                icon={<Users className="size-6" />}
+                title="Không tìm thấy tài khoản"
+                description="Thử thay đổi bộ lọc tìm kiếm hoặc tạo tài khoản mới."
+                action={
+                  hasActiveFilters ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={resetFilters}
+                      className="h-8 gap-1.5 text-xs"
+                    >
+                      <RotateCcw className="size-3.5" /> Xóa bộ lọc
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[960px] text-left text-sm">
@@ -510,36 +508,17 @@ export function UsersManagementView() {
 
             {/* Pagination Footer */}
             {pagination && pagination.totalPages > 1 && (
-              <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-6 py-3.5 sm:flex-row">
-                <div className="text-xs text-slate-500">
-                  Hiển thị <span className="font-medium text-slate-700">{items.length}</span> trên
-                  tổng số <span className="font-medium text-slate-700">{pagination.total}</span> tài
-                  khoản
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!pagination.hasPreviousPage}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="h-8 gap-1 rounded-lg border-slate-200 text-xs hover:bg-white"
-                  >
-                    <ChevronLeft className="size-3.5" /> Trước
-                  </Button>
-                  <span className="text-xs font-semibold text-slate-700">
-                    Trang {pagination.page} / {pagination.totalPages}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!pagination.hasNextPage}
-                    onClick={() => setPage((p) => p + 1)}
-                    className="h-8 gap-1 rounded-lg border-slate-200 text-xs hover:bg-white"
-                  >
-                    Sau <ChevronRight className="size-3.5" />
-                  </Button>
-                </div>
-              </div>
+              <Pagination
+                variant="bordered"
+                page={pagination.page}
+                totalPages={pagination.totalPages}
+                totalItems={pagination.total}
+                currentCount={items.length}
+                itemLabel="tài khoản"
+                hasPreviousPage={pagination.hasPreviousPage}
+                hasNextPage={pagination.hasNextPage}
+                onPageChange={(p) => setPage(p)}
+              />
             )}
           </div>
         </div>
@@ -548,6 +527,7 @@ export function UsersManagementView() {
       {/* Modals */}
       <CreateUserDialog isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} />
       <EditUserDialog
+        key={editingUser?.id ?? 'empty'}
         isOpen={Boolean(editingUser)}
         onClose={() => setEditingUser(null)}
         user={editingUser}

@@ -52,9 +52,9 @@ Every change requires verification evidence:
 
 ```
 .
-├── .agent/
-│   ├── skills/          # Superpowers library
-│   └── workflows/       # Slash commands
+├── .agents/
+│   ├── skills/          # Superpowers & Agent skills library
+│   └── workflows/       # Slash commands & workflows
 ├── .gemini/             # Gemini integration
 ├── adapters/            # Model-specific enhancements
 ├── agents/              # Custom agent definitions

@@ -56,4 +56,4 @@ Single-context layout shared by frontend, backend, and worker. See `docs/agents/
 
 ## Handoff documents
 
-- When creating handoff files for other agents, always save them directly in the workspace root with format `handoff-<topic>-YYYYMMDD.md` (e.g. `handoff-copy-criteria-flow-20260827.md`).
+- When creating handoff files for other agents, always save them in `docs/handoffs/` with format `handoff-<topic>-YYYYMMDD.md` (e.g. `docs/handoffs/handoff-student-profile-review-20260908.md`).

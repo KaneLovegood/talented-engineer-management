@@ -1,0 +1,61 @@
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
+
+import { DomainError } from '../errors/domain.error';
+import { ERROR_DEFINITIONS, ErrorCode } from '../errors/error-code';
+
+@Catch()
+export class DomainExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(DomainExceptionFilter.name);
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    const ctx = host.switchToHttp();
+    const response = ctx.getResponse<Response>();
+    const request = ctx.getRequest<Request>();
+
+    let statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
+    let code: string = ErrorCode.INTERNAL_ERROR;
+    let message = 'Đã xảy ra lỗi nội bộ máy chủ.';
+    let details: unknown = undefined;
+
+    if (exception instanceof DomainError) {
+      const def = ERROR_DEFINITIONS[exception.code];
+      statusCode = def?.status ?? HttpStatus.BAD_REQUEST;
+      code = exception.code;
+      message = exception.message || def?.message || 'Lỗi nghiệp vụ.';
+      details = exception.details;
+    } else if (exception instanceof HttpException) {
+      statusCode = exception.getStatus();
+      const res = exception.getResponse();
+
+      if (typeof res === 'string') {
+        message = res;
+      } else if (typeof res === 'object' && res !== null) {
+        const resObj = res as Record<string, unknown>;
+        message = (resObj.message as string) ?? exception.message;
+        details = resObj.error ?? resObj.details;
+        code = (resObj.code as string) ?? (resObj.error as string) ?? `HTTP_${statusCode}`;
+      }
+    } else if (exception instanceof Error) {
+      this.logger.error(`Unhandled Exception: ${exception.message}`, exception.stack);
+      message =
+        process.env.NODE_ENV === 'production' ? 'Đã xảy ra lỗi nội bộ máy chủ.' : exception.message;
+    }
+
+    response.status(statusCode).json({
+      statusCode,
+      code,
+      message,
+      details,
+      path: request.url,
+      timestamp: new Date().toISOString(),
+    });
+  }
+}

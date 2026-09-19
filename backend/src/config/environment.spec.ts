@@ -14,6 +14,8 @@ describe('validateEnvironment', () => {
   it('does not trust forwarded addresses by default in production', () => {
     expect(
       validateEnvironment({
+        PORT: '3000',
+        FRONTEND_URL: 'https://kstn.fit.iuh.edu.vn',
         JWT_ACCESS_SECRET: 'production-access-secret-with-at-least-32-characters',
         JWT_REFRESH_SECRET: 'production-refresh-secret-with-at-least-32-characters',
         NODE_ENV: 'production',

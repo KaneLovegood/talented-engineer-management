@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { hash } from 'bcrypt';
 import { type ClientSession, type Connection, type Model } from 'mongoose';
@@ -19,14 +13,16 @@ import {
   type RolePermissionDocument,
   RolePermissionEntity,
 } from '../auth/schemas/role-permission.schema';
-import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
-import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
-import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
-import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 import {
-  type ScoringRuleSetDocument,
-  ScoringRuleSetEntity,
-} from '../scoring/schemas/scoring-set.schema';
+  ConflictDomainError,
+  ForbiddenDomainError,
+  NotFoundDomainError,
+  ValidationDomainError,
+} from '../common/errors/domain.error';
+import { ErrorCode } from '../common/errors/error-code';
+import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
+import { ProgramsService } from '../programs/programs.service';
+import { ScoringService } from '../scoring/scoring.service';
 import { AddCoordinatorDto } from './dto/add-coordinator.dto';
 import { AssignCoordinatorDelegationDto } from './dto/assign-coordinator-delegation.dto';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -58,17 +54,13 @@ export class UsersService {
     private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(RolePermissionEntity.name)
     private readonly rolePermissionModel: Model<RolePermissionDocument>,
-    @InjectModel(ScoringRuleSetEntity.name)
-    private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
-    @InjectModel(ProgramEntity.name)
-    private readonly programModel: Model<ProgramDocument>,
-    @InjectModel(FacultyEntity.name)
-    private readonly facultyModel: Model<FacultyDocument>,
-    @InjectModel(MajorEntity.name)
-    private readonly majorModel: Model<MajorDocument>,
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
     private readonly usersRepository: UsersRepository,
+    @Inject(forwardRef(() => ProgramsService))
+    private readonly programsService: ProgramsService,
+    @Inject(forwardRef(() => ScoringService))
+    private readonly scoringService: ScoringService,
   ) {}
 
   private async hasAllScope(user: AuthUser, permissionCode: string): Promise<boolean> {
@@ -126,27 +118,17 @@ export class UsersService {
         // 1. Resolve all faculties the user belongs to (directly or via their majors)
         const userFaculties = new Set<string>(user.facultyCodes ?? []);
         if (user.majorCodes?.length) {
-          const userMajors = await this.majorModel
-            .find({ code: { $in: user.majorCodes } })
-            .select('facultyCode')
-            .lean()
-            .exec();
-          userMajors.forEach((m) => {
-            if (m.facultyCode) {
-              userFaculties.add(m.facultyCode);
-            }
-          });
+          const facultyCodesFromMajors = await this.programsService.findFacultyCodesByMajorCodes(
+            user.majorCodes,
+          );
+          facultyCodesFromMajors.forEach((fc) => userFaculties.add(fc));
         }
         const facultyList = Array.from(userFaculties);
 
         // 2. If FACULTY scope: match users by facultyCodes OR any major belonging to this faculty
         if (effectiveScopes.includes('FACULTY') && facultyList.length > 0) {
-          const facultyMajors = await this.majorModel
-            .find({ facultyCode: { $in: facultyList } })
-            .select('code')
-            .lean()
-            .exec();
-          const majorCodesInFaculty = facultyMajors.map((m) => m.code);
+          const majorCodesInFaculty =
+            await this.programsService.findMajorCodesByFacultyCodes(facultyList);
 
           scopeConditions.push({
             $or: [
@@ -209,7 +191,10 @@ export class UsersService {
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const record = await this.usersRepository.findById(id);
     if (!record) {
-      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+      throw new NotFoundDomainError(
+        ErrorCode.USER_NOT_FOUND,
+        'Không tìm thấy tài khoản người dùng.',
+      );
     }
 
     if (!isSystemAdmin) {
@@ -217,7 +202,10 @@ export class UsersService {
       const inMajor = record.majorCodes?.some((code) => user.majorCodes.includes(code));
       const inFaculty = record.facultyCodes?.some((code) => user.facultyCodes.includes(code));
       if (!isSelf && !inMajor && !inFaculty) {
-        throw new ForbiddenException('Tài khoản này không thuộc phạm vi quản lý của bạn.');
+        throw new ForbiddenDomainError(
+          ErrorCode.PERMISSION_DENIED,
+          'Tài khoản này không thuộc phạm vi quản lý của bạn.',
+        );
       }
     }
 
@@ -235,7 +223,8 @@ export class UsersService {
       const inMajorScope = dtoMajors.every((code) => user.majorCodes.includes(code));
 
       if ((dtoFaculties.length > 0 && !inFacultyScope) || (dtoMajors.length > 0 && !inMajorScope)) {
-        throw new ForbiddenException(
+        throw new ForbiddenDomainError(
+          ErrorCode.PERMISSION_DENIED,
           'Bạn chỉ có thể tạo tài khoản thuộc phạm vi khoa/ngành của mình.',
         );
       }
@@ -245,11 +234,17 @@ export class UsersService {
 
     const existingCode = await this.usersRepository.findByIdentifier(dto.institutionalCode);
     if (existingCode) {
-      throw new ConflictException('Mã định danh đã tồn tại trên hệ thống.');
+      throw new ConflictDomainError(
+        ErrorCode.USER_ALREADY_EXISTS,
+        'Mã định danh đã tồn tại trên hệ thống.',
+      );
     }
     const existingEmail = await this.usersRepository.findByIdentifier(dto.institutionalEmail);
     if (existingEmail) {
-      throw new ConflictException('Email đã tồn tại trên hệ thống.');
+      throw new ConflictDomainError(
+        ErrorCode.USER_ALREADY_EXISTS,
+        'Email đã tồn tại trên hệ thống.',
+      );
     }
 
     const passwordHash = await hash(dto.password, BCRYPT_COST);
@@ -294,7 +289,10 @@ export class UsersService {
 
     const existing = await this.usersRepository.findById(id);
     if (!existing) {
-      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+      throw new NotFoundDomainError(
+        ErrorCode.USER_NOT_FOUND,
+        'Không tìm thấy tài khoản người dùng.',
+      );
     }
     await this.assertProgramIdsExist(dto.programIds);
 
@@ -303,14 +301,20 @@ export class UsersService {
       const inMajor = existing.majorCodes?.some((code) => user.majorCodes.includes(code));
       const inFaculty = existing.facultyCodes?.some((code) => user.facultyCodes.includes(code));
       if (!isSelf && !inMajor && !inFaculty) {
-        throw new ForbiddenException('Tài khoản này không thuộc phạm vi quản lý của bạn.');
+        throw new ForbiddenDomainError(
+          ErrorCode.PERMISSION_DENIED,
+          'Tài khoản này không thuộc phạm vi quản lý của bạn.',
+        );
       }
     }
 
     if (dto.institutionalEmail) {
       const emailUser = await this.usersRepository.findByIdentifier(dto.institutionalEmail);
       if (emailUser && emailUser.id !== id) {
-        throw new ConflictException('Email đã được sử dụng bởi tài khoản khác.');
+        throw new ConflictDomainError(
+          ErrorCode.USER_ALREADY_EXISTS,
+          'Email đã được sử dụng bởi tài khoản khác.',
+        );
       }
     }
 
@@ -331,7 +335,10 @@ export class UsersService {
     });
 
     if (!updated) {
-      throw new NotFoundException('Không thể cập nhật tài khoản người dùng.');
+      throw new NotFoundDomainError(
+        ErrorCode.USER_NOT_FOUND,
+        'Không thể cập nhật tài khoản người dùng.',
+      );
     }
 
     const session = await this.connection.startSession();
@@ -382,28 +389,9 @@ export class UsersService {
 
     const [programs, delegatedRuleSets] = await Promise.all([
       allProgramIds.length
-        ? this.programModel
-            .find({ _id: { $in: allProgramIds } })
-            .select({ _id: 1, code: 1, name: 1 })
-            .lean<Array<{ _id: string; code: string; name: string }>>()
-            .exec()
+        ? this.programsService.findProgramsByIds(allProgramIds)
         : Promise.resolve([] as Array<{ _id: string; code: string; name: string }>),
-      this.ruleSetModel
-        .find({
-          allowedCoordinatorIds: { $in: coordinatorIds },
-          deletedAt: null,
-          isActive: true,
-        })
-        .select({ _id: 1, allowedCoordinatorIds: 1, name: 1, programId: 1 })
-        .lean<
-          Array<{
-            _id: string;
-            allowedCoordinatorIds?: string[];
-            name: string;
-            programId: string;
-          }>
-        >()
-        .exec(),
+      this.scoringService.findActiveRuleSetsForCoordinators(coordinatorIds),
     ]);
 
     const programById = new Map<string, { code: string; name: string }>();
@@ -443,14 +431,18 @@ export class UsersService {
 
     const coordinator = await this.usersRepository.findById(coordinatorId);
     if (!coordinator || coordinator.role !== 'KSTN_PROGRAM_COORDINATOR') {
-      throw new NotFoundException('Không tìm thấy tài khoản người phụ trách.');
+      throw new NotFoundDomainError(
+        ErrorCode.USER_NOT_FOUND,
+        'Không tìm thấy tài khoản người phụ trách.',
+      );
     }
 
     if (!isAllScope) {
       const inMajor = coordinator.majorCodes?.some((code) => user.majorCodes.includes(code));
       const inFaculty = coordinator.facultyCodes?.some((code) => user.facultyCodes.includes(code));
       if (!inMajor && !inFaculty) {
-        throw new ForbiddenException(
+        throw new ForbiddenDomainError(
+          ErrorCode.PERMISSION_DENIED,
           'Người phụ trách này không thuộc phạm vi ngành/khoa do bạn quản lý.',
         );
       }
@@ -460,21 +452,18 @@ export class UsersService {
     if (dto.programIds !== undefined) {
       const normalizedProgramIds = dto.programIds.map((id) => id.trim());
       if (!isAllScope) {
-        const programsInScope = await this.programModel
-          .find({
-            $or: [
-              ...(user.facultyCodes.length ? [{ facultyCode: { $in: user.facultyCodes } }] : []),
-              ...(user.majorCodes.length ? [{ majorCode: { $in: user.majorCodes } }] : []),
-            ],
-          })
-          .select({ _id: 1 })
-          .lean()
-          .exec();
-        const allowedProgramIds = new Set(programsInScope.map((p) => p._id.toString()));
+        const programIdsInScope = await this.programsService.findProgramIdsInScope(
+          user.facultyCodes,
+          user.majorCodes,
+        );
+        const allowedProgramIds = new Set(programIdsInScope);
 
         for (const id of normalizedProgramIds) {
           if (!allowedProgramIds.has(id)) {
-            throw new BadRequestException(`Chương trình ${id} không thuộc phạm vi do bạn quản lý.`);
+            throw new ValidationDomainError(
+              ErrorCode.PROGRAM_SCOPE_VIOLATION,
+              `Chương trình ${id} không thuộc phạm vi do bạn quản lý.`,
+            );
           }
         }
 
@@ -501,55 +490,13 @@ export class UsersService {
         }
 
         if (dto.scoringRuleSetIds !== undefined) {
-          const targetRuleSetIds = dto.scoringRuleSetIds;
-          if (!isAllScope) {
-            const ruleSetsInScope = await this.ruleSetModel
-              .find({
-                _id: { $in: targetRuleSetIds },
-                deletedAt: null,
-                $or: [
-                  ...(user.facultyCodes.length
-                    ? [{ facultyCode: { $in: user.facultyCodes } }]
-                    : []),
-                  ...(user.majorCodes.length ? [{ majorCode: { $in: user.majorCodes } }] : []),
-                  { ownerMajorHeadId: user.id },
-                ],
-              })
-              .select({ _id: 1 })
-              .session(session)
-              .lean()
-              .exec();
-            if (ruleSetsInScope.length !== targetRuleSetIds.length) {
-              throw new BadRequestException(
-                'Một hoặc nhiều bộ tiêu chí không thuộc thẩm quyền của bạn.',
-              );
-            }
-
-            // Remove coordinator from previous rule sets in this scope that are no longer assigned
-            await this.ruleSetModel.updateMany(
-              {
-                _id: { $nin: targetRuleSetIds },
-                allowedCoordinatorIds: coordinatorId,
-                $or: [
-                  ...(user.facultyCodes.length
-                    ? [{ facultyCode: { $in: user.facultyCodes } }]
-                    : []),
-                  ...(user.majorCodes.length ? [{ majorCode: { $in: user.majorCodes } }] : []),
-                  { ownerMajorHeadId: user.id },
-                ],
-              },
-              { $pull: { allowedCoordinatorIds: coordinatorId } },
-              { session },
-            );
-          }
-
-          if (targetRuleSetIds.length) {
-            await this.ruleSetModel.updateMany(
-              { _id: { $in: targetRuleSetIds } },
-              { $addToSet: { allowedCoordinatorIds: coordinatorId } },
-              { session },
-            );
-          }
+          await this.scoringService.syncCoordinatorRuleSets(
+            coordinatorId,
+            dto.scoringRuleSetIds,
+            user,
+            isAllScope,
+            session,
+          );
         }
 
         await this.createAudit(
@@ -571,7 +518,10 @@ export class UsersService {
     const coordinators = await this.listCoordinatorsForMajorHead(user);
     const updated = coordinators.find((c) => c.id === coordinatorId);
     if (!updated) {
-      throw new ConflictException('Không thể tải lại thông tin người phụ trách vừa cập nhật.');
+      throw new ConflictDomainError(
+        ErrorCode.INTERNAL_ERROR,
+        'Không thể tải lại thông tin người phụ trách vừa cập nhật.',
+      );
     }
     return updated;
   }
@@ -591,7 +541,10 @@ export class UsersService {
     if (dto.userId) {
       const existingUser = await this.usersRepository.findById(dto.userId);
       if (!existingUser) {
-        throw new NotFoundException('Không tìm thấy tài khoản người dùng được chọn.');
+        throw new NotFoundDomainError(
+          ErrorCode.USER_NOT_FOUND,
+          'Không tìm thấy tài khoản người dùng được chọn.',
+        );
       }
       coordinatorId = existingUser.id;
       // Upgrade role to KSTN_PROGRAM_COORDINATOR if not already
@@ -601,7 +554,8 @@ export class UsersService {
       );
     } else {
       if (!dto.name?.trim() || !dto.institutionalCode?.trim() || !dto.email?.trim()) {
-        throw new BadRequestException(
+        throw new ValidationDomainError(
+          ErrorCode.VALIDATION_FAILED,
           'Vui lòng cung cấp đầy đủ thông tin: Họ tên, Mã định danh và Email.',
         );
       }
@@ -609,13 +563,17 @@ export class UsersService {
         dto.institutionalCode.trim(),
       );
       if (existingCode) {
-        throw new ConflictException(
+        throw new ConflictDomainError(
+          ErrorCode.USER_ALREADY_EXISTS,
           `Mã định danh hoặc email '${dto.institutionalCode}' đã được sử dụng.`,
         );
       }
       const existingEmail = await this.usersRepository.findByIdentifier(dto.email.trim());
       if (existingEmail) {
-        throw new ConflictException(`Email hoặc mã định danh '${dto.email}' đã được sử dụng.`);
+        throw new ConflictDomainError(
+          ErrorCode.USER_ALREADY_EXISTS,
+          `Email hoặc mã định danh '${dto.email}' đã được sử dụng.`,
+        );
       }
       const passwordHash = await hash('Password@123', BCRYPT_COST);
       const createdUser = await this.usersRepository.createUser({
@@ -646,14 +604,18 @@ export class UsersService {
 
     const coordinator = await this.usersRepository.findById(coordinatorId);
     if (!coordinator) {
-      throw new NotFoundException('Không tìm thấy tài khoản người phụ trách.');
+      throw new NotFoundDomainError(
+        ErrorCode.USER_NOT_FOUND,
+        'Không tìm thấy tài khoản người phụ trách.',
+      );
     }
 
     if (!isAllScope) {
       const inMajor = coordinator.majorCodes?.some((code) => user.majorCodes.includes(code));
       const inFaculty = coordinator.facultyCodes?.some((code) => user.facultyCodes.includes(code));
       if (!inMajor && !inFaculty) {
-        throw new ForbiddenException(
+        throw new ForbiddenDomainError(
+          ErrorCode.PERMISSION_DENIED,
           'Người phụ trách này không thuộc phạm vi ngành/khoa do bạn quản lý.',
         );
       }
@@ -670,11 +632,7 @@ export class UsersService {
         );
 
         // Remove from all rule sets
-        await this.ruleSetModel.updateMany(
-          { allowedCoordinatorIds: coordinatorId },
-          { $pull: { allowedCoordinatorIds: coordinatorId } },
-          { session },
-        );
+        await this.scoringService.removeCoordinatorFromAllRuleSets(coordinatorId, session);
 
         await this.createAudit(
           user,
@@ -699,7 +657,10 @@ export class UsersService {
       ) ?? false;
 
     if (!canManage && !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
-      throw new ForbiddenException('Bạn không có quyền truy cập tùy chọn này.');
+      throw new ForbiddenDomainError(
+        ErrorCode.FORBIDDEN_ACTION,
+        'Bạn không có quyền truy cập tùy chọn này.',
+      );
     }
 
     const isAllScope =
@@ -708,68 +669,19 @@ export class UsersService {
       (await this.hasAllScope(user, 'USER_READ'));
 
     const [faculties, majors, programs, ruleSets, availableUsers] = await Promise.all([
-      this.facultyModel
-        .find({
-          isActive: true,
-          ...(!isAllScope && user.facultyCodes.length ? { code: { $in: user.facultyCodes } } : {}),
-        })
-        .sort({ name: 1 })
-        .lean()
-        .exec(),
-      this.majorModel
-        .find({
-          isActive: true,
-          ...(!isAllScope
-            ? {
-                $or: [
-                  ...(user.facultyCodes.length
-                    ? [{ facultyCode: { $in: user.facultyCodes } }]
-                    : []),
-                  ...(user.majorCodes.length ? [{ code: { $in: user.majorCodes } }] : []),
-                ],
-              }
-            : {}),
-        })
-        .sort({ name: 1 })
-        .lean()
-        .exec(),
-      this.programModel
-        .find({
-          status: { $ne: 'INACTIVE' },
-          ...(!isAllScope
-            ? {
-                $or: [
-                  ...(user.facultyCodes.length
-                    ? [{ facultyCode: { $in: user.facultyCodes } }]
-                    : []),
-                  ...(user.majorCodes.length ? [{ majorCode: { $in: user.majorCodes } }] : []),
-                ],
-              }
-            : {}),
-        })
-        .sort({ code: 1 })
-        .lean()
-        .exec(),
-      this.ruleSetModel
-        .find({
-          deletedAt: null,
-          isActive: true,
-          ...(!isAllScope
-            ? {
-                $or: [
-                  ...(user.facultyCodes.length
-                    ? [{ facultyCode: { $in: user.facultyCodes } }]
-                    : []),
-                  ...(user.majorCodes.length ? [{ majorCode: { $in: user.majorCodes } }] : []),
-                  { ownerMajorHeadId: user.id },
-                ],
-              }
-            : {}),
-        })
-        .select({ _id: 1, majorCode: 1, name: 1, programId: 1 })
-        .sort({ name: 1 })
-        .lean()
-        .exec(),
+      this.programsService.findFacultiesForCoordinator(isAllScope, user.facultyCodes),
+      this.programsService.findMajorsForCoordinator(isAllScope, user.facultyCodes, user.majorCodes),
+      this.programsService.findProgramsForCoordinatorOptions(
+        isAllScope,
+        user.facultyCodes,
+        user.majorCodes,
+      ),
+      this.scoringService.findRuleSetsForCoordinatorOptions(
+        isAllScope,
+        user.facultyCodes,
+        user.majorCodes,
+        user.id,
+      ),
       this.authUserModel
         .find({
           role: {
@@ -854,7 +766,10 @@ export class UsersService {
 
   private assertSystemAdministrator(user: AuthUser): void {
     if (!user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
-      throw new ForbiddenException('Chỉ Quản trị viên hệ thống có quyền thực hiện thao tác này.');
+      throw new ForbiddenDomainError(
+        ErrorCode.FORBIDDEN_ACTION,
+        'Chỉ Quản trị viên hệ thống có quyền thực hiện thao tác này.',
+      );
     }
   }
 
@@ -864,14 +779,10 @@ export class UsersService {
     }
 
     const ids = [...new Set(programIds.map((id) => id.trim()))];
-    const count = await this.programModel
-      .countDocuments({
-        _id: { $in: ids },
-        ...(majorCodes ? { majorCode: { $in: majorCodes } } : {}),
-      })
-      .exec();
+    const count = await this.programsService.countActiveProgramsByIds(ids, majorCodes);
     if (count !== ids.length) {
-      throw new BadRequestException(
+      throw new ValidationDomainError(
+        ErrorCode.PROGRAM_SCOPE_VIOLATION,
         'Một hoặc nhiều chương trình không tồn tại hoặc ngoài phạm vi.',
       );
     }
