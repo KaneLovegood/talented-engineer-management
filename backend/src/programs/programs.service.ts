@@ -450,6 +450,132 @@ export class ProgramsService {
     return { status: 'ACTIVE' };
   }
 
+  async findProgramsByIds(
+    ids: string[],
+  ): Promise<Array<{ _id: string; code: string; name: string }>> {
+    if (!ids.length) {
+      return [];
+    }
+    const programs = await this.programsRepository.findPrograms({ _id: { $in: ids } });
+    return programs.map((p) => ({
+      _id: p._id.toString(),
+      code: p.code,
+      name: p.name,
+    }));
+  }
+
+  async findProgramIdsInScope(facultyCodes: string[], majorCodes: string[]): Promise<string[]> {
+    const conditions: Array<Record<string, unknown>> = [];
+    if (facultyCodes.length) {
+      conditions.push({ facultyCode: { $in: facultyCodes } });
+    }
+    if (majorCodes.length) {
+      conditions.push({ majorCode: { $in: majorCodes } });
+    }
+    if (!conditions.length) {
+      return [];
+    }
+    const programs = await this.programsRepository.findPrograms({ $or: conditions });
+    return programs.map((p) => p._id.toString());
+  }
+
+  async findFacultiesForCoordinator(
+    isAllScope: boolean,
+    userFacultyCodes: string[],
+  ): Promise<Array<{ code: string; name: string }>> {
+    const facultyCodes = !isAllScope && userFacultyCodes.length ? userFacultyCodes : undefined;
+    const faculties = await this.programsRepository.findActiveFaculties(facultyCodes);
+    return faculties.map((f) => ({ code: f.code, name: f.name }));
+  }
+
+  async findMajorsForCoordinator(
+    isAllScope: boolean,
+    userFacultyCodes: string[],
+    userMajorCodes: string[],
+  ): Promise<Array<{ code: string; facultyCode: string; name: string }>> {
+    const faculties = !isAllScope && userFacultyCodes.length ? userFacultyCodes : undefined;
+    let majors = await this.programsRepository.findActiveMajors(faculties);
+    if (!isAllScope && userMajorCodes.length) {
+      majors = majors.filter(
+        (m) =>
+          userMajorCodes.includes(m.code) ||
+          (m.facultyCode && userFacultyCodes.includes(m.facultyCode)),
+      );
+    }
+    return majors.map((m) => ({ code: m.code, facultyCode: m.facultyCode, name: m.name }));
+  }
+
+  async countProgramsById(id: string): Promise<number> {
+    const program = await this.programsRepository.findProgramById(id);
+    return program ? 1 : 0;
+  }
+
+  async countActiveProgramsByIds(ids: string[], majorCodes?: string[]): Promise<number> {
+    if (!ids.length) {
+      return 0;
+    }
+    const filter: Record<string, unknown> = {
+      _id: { $in: ids },
+    };
+    if (majorCodes && majorCodes.length > 0) {
+      filter.majorCode = { $in: majorCodes };
+    }
+    const programs = await this.programsRepository.findPrograms(filter);
+    return programs.length;
+  }
+
+  async findFacultyCodesByMajorCodes(majorCodes: string[]): Promise<string[]> {
+    if (!majorCodes.length) {
+      return [];
+    }
+    const majors = await this.programsRepository.findActiveMajors();
+    return majors
+      .filter((m) => majorCodes.includes(m.code) && m.facultyCode)
+      .map((m) => m.facultyCode);
+  }
+
+  async findMajorCodesByFacultyCodes(facultyCodes: string[]): Promise<string[]> {
+    if (!facultyCodes.length) {
+      return [];
+    }
+    const majors = await this.programsRepository.findActiveMajors(facultyCodes);
+    return majors.map((m) => m.code);
+  }
+
+  async findProgramsForCoordinatorOptions(
+    isAllScope: boolean,
+    userFacultyCodes: string[],
+    userMajorCodes: string[],
+  ): Promise<
+    Array<{ _id: string; code: string; facultyCode: string; majorCode: string; name: string }>
+  > {
+    const conditions: Array<Record<string, unknown>> = [];
+    if (!isAllScope) {
+      if (userFacultyCodes.length) {
+        conditions.push({ facultyCode: { $in: userFacultyCodes } });
+      }
+      if (userMajorCodes.length) {
+        conditions.push({ majorCode: { $in: userMajorCodes } });
+      }
+    }
+    const filter: Record<string, unknown> = {
+      status: { $ne: 'INACTIVE' },
+    };
+    if (conditions.length) {
+      filter.$or = conditions;
+    }
+    const programs = await this.programsRepository.findPrograms(filter);
+    return programs
+      .sort((a, b) => a.code.localeCompare(b.code))
+      .map((p) => ({
+        _id: p._id.toString(),
+        code: p.code,
+        facultyCode: p.facultyCode,
+        majorCode: p.majorCode,
+        name: p.name,
+      }));
+  }
+
   private isDuplicateKeyError(error: unknown): boolean {
     return (
       typeof error === 'object' &&

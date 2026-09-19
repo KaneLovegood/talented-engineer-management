@@ -2,14 +2,14 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, CheckSquare, LoaderCircle, Sliders, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { notification, notifyApiError } from '@/lib/notification';
 
 import { assignCoordinatorDelegation } from '../api/users.api';
 import { userCreationOptionsQueryOptions, usersQueryKeys } from '../hooks/users.queries';
-import type { CoordinatorDelegation } from '../types/users.types';
+import type { CoordinatorDelegation, UserCreationOptions } from '../types/users.types';
 
 interface CoordinatorAssignmentDialogProps {
   coordinator: CoordinatorDelegation | null;
@@ -17,30 +17,27 @@ interface CoordinatorAssignmentDialogProps {
   onClose: () => void;
 }
 
-export function CoordinatorAssignmentDialog({
+interface CoordinatorAssignmentContentProps {
+  coordinator: CoordinatorDelegation;
+  onClose: () => void;
+  options: UserCreationOptions | undefined;
+}
+
+function CoordinatorAssignmentContent({
   coordinator,
-  isOpen,
   onClose,
-}: CoordinatorAssignmentDialogProps) {
+  options,
+}: CoordinatorAssignmentContentProps) {
   const queryClient = useQueryClient();
-  const optionsQuery = useQuery(userCreationOptionsQueryOptions());
-  const options = optionsQuery.data;
-
-  const [selectedPrograms, setSelectedPrograms] = useState<string[]>([]);
-  const [selectedRuleSets, setSelectedRuleSets] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (coordinator) {
-      setSelectedPrograms(coordinator.assignedPrograms.map((p) => p.id));
-      setSelectedRuleSets(coordinator.delegatedRuleSets.map((rs) => rs.id));
-    }
-  }, [coordinator]);
+  const [selectedPrograms, setSelectedPrograms] = useState<string[]>(() =>
+    coordinator.assignedPrograms.map((p) => p.id),
+  );
+  const [selectedRuleSets, setSelectedRuleSets] = useState<string[]>(() =>
+    coordinator.delegatedRuleSets.map((rs) => rs.id),
+  );
 
   const assignMutation = useMutation({
     mutationFn: (input: { programIds: string[]; scoringRuleSetIds: string[] }) => {
-      if (!coordinator) {
-        throw new Error('No coordinator selected');
-      }
       return assignCoordinatorDelegation(coordinator.id, input);
     },
     onSuccess: () => {
@@ -55,19 +52,11 @@ export function CoordinatorAssignmentDialog({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!coordinator) {
-      return;
-    }
-
     assignMutation.mutate({
       programIds: selectedPrograms,
       scoringRuleSetIds: selectedRuleSets,
     });
   };
-
-  if (!isOpen || !coordinator) {
-    return null;
-  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-xs">
@@ -228,5 +217,27 @@ export function CoordinatorAssignmentDialog({
         </form>
       </div>
     </div>
+  );
+}
+
+export function CoordinatorAssignmentDialog({
+  coordinator,
+  isOpen,
+  onClose,
+}: CoordinatorAssignmentDialogProps) {
+  const optionsQuery = useQuery(userCreationOptionsQueryOptions());
+  const options = optionsQuery.data;
+
+  if (!isOpen || !coordinator) {
+    return null;
+  }
+
+  return (
+    <CoordinatorAssignmentContent
+      key={coordinator.id}
+      coordinator={coordinator}
+      onClose={onClose}
+      options={options}
+    />
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { Calendar as CalendarIcon } from 'lucide-react';
-import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useRef, useState } from 'react';
 
 export interface DateInputProps extends Omit<
   React.InputHTMLAttributes<HTMLInputElement>,
@@ -56,9 +56,7 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
     { className = '', disabled, error, onChange, placeholder = 'dd/mm/yyyy', value = '', ...props },
     ref,
   ) => {
-    const textInputRef = useRef<HTMLInputElement>(null);
     const pickerInputRef = useRef<HTMLInputElement>(null);
-    useImperativeHandle(ref, () => textInputRef.current as HTMLInputElement);
 
     const [displayText, setDisplayText] = useState(() => isoToDisplay(value));
 
@@ -140,7 +138,7 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
       <div className="relative flex w-full items-center">
         <input
           {...props}
-          ref={textInputRef}
+          ref={ref}
           type="text"
           disabled={disabled}
           value={displayText}
