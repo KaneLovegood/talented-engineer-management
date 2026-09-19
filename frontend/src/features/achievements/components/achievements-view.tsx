@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileBadge, PlusCircle, RefreshCw } from 'lucide-react';
+import { Calendar, FileBadge, Filter, PlusCircle, RefreshCw, X } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
@@ -30,6 +30,16 @@ import type {
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
+import { cn } from '@/lib/utils';
+
+const statusDisplayNames: Record<string, string> = {
+  ALL: 'Tất cả',
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Bị từ chối',
+  NEEDS_SUPPLEMENT: 'Cần bổ sung',
+  DRAFT: 'Bản nháp',
+};
 
 export function AchievementsView() {
   const { user, canRead, canCreate, canUpdate, canDelete } = useRbac();
@@ -56,7 +66,13 @@ export function AchievementsView() {
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [issuedFrom, setIssuedFrom] = useState('');
   const [issuedTo, setIssuedTo] = useState('');
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const evidenceSaver = useSaveAchievement();
+
+  const activeFiltersCount =
+    (statusFilter !== 'ALL' ? 1 : 0) +
+    (typeFilter !== 'ALL' ? 1 : 0) +
+    (issuedFrom || issuedTo ? 1 : 0);
 
   const updateMutation = useMutation({
     mutationFn: ({ id, input }: { id: string; input: AchievementInput }) =>
@@ -213,70 +229,216 @@ export function AchievementsView() {
 
         {/* Achievements List and filters */}
         <section aria-labelledby="achievement-list-title" className="flex flex-1 flex-col">
-          <div className="mb-4 flex items-center justify-between gap-4">
-            <div>
-              <h2 id="achievement-list-title" className="text-lg font-semibold">
+          {/* Header row: Title & Actions */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <h2 id="achievement-list-title" className="text-lg font-bold text-slate-900">
                 Danh sách đã khai báo
               </h2>
-              <p className="text-[13px] text-[#747782]">{achievements.length} thành tích</p>
+              <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+                {filteredAchievements.length === achievements.length
+                  ? `${achievements.length} thành tích`
+                  : `${filteredAchievements.length} / ${achievements.length} thành tích`}
+              </span>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={isFetching}
-              onClick={() => void refetchAll()}
-            >
-              <RefreshCw aria-hidden="true" className={isFetching ? 'animate-spin' : ''} /> Làm mới
-            </Button>
-          </div>
-          <div className="mb-4 grid gap-3 rounded-xl border border-[#c4c6d2] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="text-xs font-semibold text-[#434651]">
-              TRẠNG THÁI
-              <select
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm font-normal"
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsFilterOpen((prev) => !prev)}
+                className={cn(
+                  'h-8.5 gap-1.5 text-xs font-semibold shadow-2xs',
+                  isFilterOpen || activeFiltersCount > 0
+                    ? 'border-[#002b6b]/40 bg-[#edf3ff] text-[#002b6b] hover:bg-[#dbe6fd]'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+                )}
               >
-                <option value="ALL">Tất cả</option>
-                <option value="PENDING">Chờ duyệt</option>
-                <option value="APPROVED">Đã duyệt</option>
-                <option value="REJECTED">Bị từ chối</option>
-                <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
-                <option value="DRAFT">Bản nháp</option>
-              </select>
-            </label>
-            <label className="text-xs font-semibold text-[#434651]">
-              LOẠI THÀNH TÍCH
-              <select
-                value={typeFilter}
-                onChange={(event) => setTypeFilter(event.target.value)}
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm font-normal"
+                <Filter className="size-3.5" />
+                <span>Bộ lọc</span>
+                {activeFiltersCount > 0 && (
+                  <span className="flex size-4.5 items-center justify-center rounded-full bg-[#002b6b] text-[10px] font-bold text-white">
+                    {activeFiltersCount}
+                  </span>
+                )}
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isFetching}
+                onClick={() => void refetchAll()}
+                className="h-8.5 gap-1.5 border-slate-300 bg-white text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
               >
-                <option value="ALL">Tất cả</option>
-                {achievementTypes.map((type) => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div>
-              <span className="mb-1.5 block text-xs font-semibold text-[#434651]">TỪ NGÀY</span>
-              <DateInput
-                value={issuedFrom}
-                onChange={(val) => setIssuedFrom(val)}
-                placeholder="dd/mm/yyyy"
-              />
-            </div>
-            <div>
-              <span className="mb-1.5 block text-xs font-semibold text-[#434651]">ĐẾN NGÀY</span>
-              <DateInput
-                value={issuedTo}
-                onChange={(val) => setIssuedTo(val)}
-                placeholder="dd/mm/yyyy"
-              />
+                <RefreshCw
+                  aria-hidden="true"
+                  className={cn('size-3.5', isFetching && 'animate-spin text-[#002b6b]')}
+                />
+                <span>Làm mới</span>
+              </Button>
             </div>
           </div>
+
+          {/* Active Filter Chips */}
+          {activeFiltersCount > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-slate-500">Đang lọc theo:</span>
+              {statusFilter !== 'ALL' && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-800">
+                  Trạng thái:{' '}
+                  <strong className="font-semibold">
+                    {statusDisplayNames[statusFilter] || statusFilter}
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={() => setStatusFilter('ALL')}
+                    className="ml-0.5 grid size-3.5 place-items-center rounded-full hover:bg-blue-200"
+                  >
+                    <X className="size-2.5" />
+                  </button>
+                </span>
+              )}
+              {typeFilter !== 'ALL' && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-800">
+                  Loại:{' '}
+                  <strong className="font-semibold">
+                    {achievementTypes.find((t) => t.id === typeFilter)?.name || typeFilter}
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={() => setTypeFilter('ALL')}
+                    className="ml-0.5 grid size-3.5 place-items-center rounded-full hover:bg-blue-200"
+                  >
+                    <X className="size-2.5" />
+                  </button>
+                </span>
+              )}
+              {(issuedFrom || issuedTo) && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-800">
+                  Thời gian:{' '}
+                  <strong className="font-semibold">
+                    {issuedFrom ? issuedFrom : '...'} — {issuedTo ? issuedTo : '...'}
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIssuedFrom('');
+                      setIssuedTo('');
+                    }}
+                    className="ml-0.5 grid size-3.5 place-items-center rounded-full hover:bg-blue-200"
+                  >
+                    <X className="size-2.5" />
+                  </button>
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('ALL');
+                  setTypeFilter('ALL');
+                  setIssuedFrom('');
+                  setIssuedTo('');
+                }}
+                className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline"
+              >
+                Xóa tất cả bộ lọc
+              </button>
+            </div>
+          )}
+
+          {/* Collapsible Compact Filter Panel */}
+          {isFilterOpen && (
+            <div className="animate-in fade-in mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs duration-150">
+              {/* Trạng thái filter */}
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-[#434651] uppercase">TRẠNG THÁI:</span>
+                <select
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                  className="h-8 rounded-lg border border-slate-300 bg-slate-50/50 px-2.5 text-xs font-medium text-slate-800 outline-none focus:border-[#002b6b]"
+                >
+                  <option value="ALL">Tất cả trạng thái</option>
+                  <option value="PENDING">Chờ duyệt</option>
+                  <option value="APPROVED">Đã duyệt</option>
+                  <option value="NEEDS_SUPPLEMENT">Cần bổ sung</option>
+                  <option value="REJECTED">Bị từ chối</option>
+                  <option value="DRAFT">Bản nháp</option>
+                </select>
+              </div>
+
+              {/* Loại thành tích filter */}
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-[#434651] uppercase">
+                  LOẠI THÀNH TÍCH:
+                </span>
+                <select
+                  value={typeFilter}
+                  onChange={(event) => setTypeFilter(event.target.value)}
+                  className="h-8 max-w-[220px] truncate rounded-lg border border-slate-300 bg-slate-50/50 px-2.5 text-xs font-medium text-slate-800 outline-none focus:border-[#002b6b]"
+                >
+                  <option value="ALL">Tất cả loại</option>
+                  {achievementTypes.map((type) => (
+                    <option key={type.id} value={type.id}>
+                      {type.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Gộp Từ ngày / Đến ngày thành 1 Date Range Control */}
+              <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50/50 px-2.5 py-1 text-xs">
+                <Calendar className="size-3.5 shrink-0 text-slate-400" />
+                <span className="text-[11px] font-semibold text-[#434651] uppercase">TỪ:</span>
+                <DateInput
+                  value={issuedFrom}
+                  onChange={(val) => setIssuedFrom(val)}
+                  placeholder="dd/mm/yyyy"
+                  className="h-7 w-26 border-none bg-transparent p-0 text-xs shadow-none focus:ring-0"
+                />
+                <span className="text-slate-400">—</span>
+                <span className="text-[11px] font-semibold text-[#434651] uppercase">ĐẾN:</span>
+                <DateInput
+                  value={issuedTo}
+                  onChange={(val) => setIssuedTo(val)}
+                  placeholder="dd/mm/yyyy"
+                  className="h-7 w-26 border-none bg-transparent p-0 text-xs shadow-none focus:ring-0"
+                />
+                {(issuedFrom || issuedTo) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIssuedFrom('');
+                      setIssuedTo('');
+                    }}
+                    className="ml-1 text-slate-400 hover:text-slate-700"
+                    title="Xóa ngày"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Reset button inside panel if active */}
+              {activeFiltersCount > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setStatusFilter('ALL');
+                    setTypeFilter('ALL');
+                    setIssuedFrom('');
+                    setIssuedTo('');
+                  }}
+                  className="h-8 text-xs font-semibold text-slate-600 hover:text-rose-600"
+                >
+                  Đặt lại
+                </Button>
+              )}
+            </div>
+          )}
           {isLoading ? (
             <CardGridSkeleton count={3} label="Đang tải thành tích" />
           ) : loadError ? (
