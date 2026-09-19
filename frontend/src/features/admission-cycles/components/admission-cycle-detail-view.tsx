@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BackButton } from '@/components/ui/back-button';
@@ -80,7 +80,13 @@ function formatDateTime(isoString?: string | null): string {
   }).format(new Date(isoString));
 }
 
-export function AdmissionCycleDetailView() {
+interface AdmissionCycleDetailViewProps {
+  initialEditMode?: boolean;
+}
+
+export function AdmissionCycleDetailView({
+  initialEditMode = false,
+}: AdmissionCycleDetailViewProps = {}) {
   const params = useParams();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -141,7 +147,8 @@ export function AdmissionCycleDetailView() {
         user.majorCodes.includes(program.majorCode)));
 
   // Editing state
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(initialEditMode);
+  const hasInitializedRef = useRef(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [quota, setQuota] = useState('');
@@ -157,7 +164,8 @@ export function AdmissionCycleDetailView() {
 
   // Sync state when cycle loads
   useEffect(() => {
-    if (cycle && !isEditing) {
+    if (cycle && (!hasInitializedRef.current || !isEditing)) {
+      hasInitializedRef.current = true;
       setName(cycle.name);
       setDescription(cycle.description ?? '');
       setQuota(cycle.quota !== null && cycle.quota !== undefined ? String(cycle.quota) : '');
@@ -201,6 +209,13 @@ export function AdmissionCycleDetailView() {
     cycle?.status !== 'PUBLISHED' &&
     cycle?.status !== 'RESULT_READY';
 
+  useEffect(() => {
+    if (cycle && initialEditMode && !canEditCycle) {
+      notification.error('Đợt xét duyệt này không thể chỉnh sửa.');
+      router.push(`/dashboard/admission-cycles/${cycleId}`);
+    }
+  }, [cycle, initialEditMode, canEditCycle, cycleId, router]);
+
   // Mutations
   const editMutation = useMutation({
     mutationFn: (input: UpdateAdmissionCycleInput) => updateAdmissionCycle(cycleId, input),
@@ -213,6 +228,9 @@ export function AdmissionCycleDetailView() {
       void queryClient.invalidateQueries({ queryKey: scoringQueryKeys.all });
       notification.success('Đã cập nhật thông tin đợt xét duyệt.');
       setIsEditing(false);
+      if (initialEditMode) {
+        router.push(`/dashboard/admission-cycles/${cycleId}`);
+      }
     },
   });
 
@@ -246,6 +264,10 @@ export function AdmissionCycleDetailView() {
   });
 
   function handleCancelEdit() {
+    if (initialEditMode) {
+      router.push(`/dashboard/admission-cycles/${cycleId}`);
+      return;
+    }
     setIsEditing(false);
     if (cycle) {
       setName(cycle.name);

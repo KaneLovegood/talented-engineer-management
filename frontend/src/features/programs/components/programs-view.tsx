@@ -413,16 +413,16 @@ export function ProgramsView() {
                       STT
                     </th>
                     <th scope="col" className="w-36 px-4 py-3">
-                      Mã chương trình
+                      Mã
                     </th>
                     <th scope="col" className="min-w-[200px] px-4 py-3">
                       Tên chương trình
                     </th>
                     <th scope="col" className="min-w-[180px] px-4 py-3">
-                      Khoa / Ngành
+                      Ngành
                     </th>
                     <th scope="col" className="w-32 px-4 py-3">
-                      Khóa / Năm học
+                      Khóa
                     </th>
                     <th scope="col" className="w-32 px-4 py-3">
                       Trạng thái

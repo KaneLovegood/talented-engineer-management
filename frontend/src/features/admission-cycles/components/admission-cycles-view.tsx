@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   CalendarDays,
   CalendarPlus,
+  Edit,
   Eye,
   PenTool,
   Plus,
@@ -38,9 +39,10 @@ function formatDateTime(isoString?: string | null): string {
 }
 
 export function AdmissionCyclesView() {
-  const { canCreate, canRead } = useRbac();
+  const { canCreate, canRead, canUpdate } = useRbac();
   const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
   const hasCreatePermission = canCreate('PROGRAM_CYCLE') || canCreate('PROGRAM');
+  const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
 
   const [selectedProgramId, setSelectedProgramId] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
@@ -238,16 +240,16 @@ export function AdmissionCyclesView() {
                       STT
                     </th>
                     <th scope="col" className="w-36 px-4 py-3">
-                      Mã chương trình
+                      Mã
                     </th>
                     <th scope="col" className="min-w-[220px] px-4 py-3">
-                      Tên đợt xét duyệt
+                      Tên
                     </th>
                     <th scope="col" className="min-w-[140px] px-4 py-3">
                       Loại đợt
                     </th>
                     <th scope="col" className="w-32 px-4 py-3">
-                      Khóa / Năm học
+                      Khóa
                     </th>
                     <th scope="col" className="w-40 px-4 py-3">
                       Hạn nhận hồ sơ
@@ -255,7 +257,7 @@ export function AdmissionCyclesView() {
                     <th scope="col" className="w-36 px-4 py-3">
                       Trạng thái
                     </th>
-                    <th scope="col" className="w-24 px-4 py-3 text-right">
+                    <th scope="col" className="w-36 px-4 py-3 text-right">
                       Thao tác
                     </th>
                   </tr>
@@ -268,6 +270,11 @@ export function AdmissionCyclesView() {
                     const isDraft = cycle.status === 'DRAFT';
                     const isUnderReview =
                       cycle.status === 'UNDER_REVIEW' || cycle.status === 'SCHEDULED';
+                    const canEditCycle =
+                      hasUpdatePermission &&
+                      cycle.status !== 'CANCELLED' &&
+                      cycle.status !== 'PUBLISHED' &&
+                      cycle.status !== 'RESULT_READY';
 
                     const rowBgClass = isOpen
                       ? 'bg-emerald-50/30 hover:bg-emerald-50/60'
@@ -355,6 +362,16 @@ export function AdmissionCyclesView() {
                             >
                               <PenTool className="size-4" />
                             </Link>
+                            {canEditCycle && (
+                              <Link
+                                href={`/dashboard/admission-cycles/${cycle.id}/edit`}
+                                title="Chỉnh sửa đợt xét duyệt"
+                                aria-label={`Chỉnh sửa đợt ${cycle.name}`}
+                                className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
+                              >
+                                <Edit className="size-4" />
+                              </Link>
+                            )}
                             <Link
                               href={`/dashboard/admission-cycles/${cycle.id}`}
                               title="Xem chi tiết đợt"
