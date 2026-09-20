@@ -19,6 +19,8 @@ const versionId = '01991f90-5f6b-7000-8000-000000000002';
 const replacementVersionId = '01991f90-5f6b-7000-8000-000000000006';
 const cycleId = '01991f90-5f6b-7000-8000-000000000003';
 
+type UpdateCycleInput = Parameters<ProgramCyclesService['updateCycle']>[2];
+
 function query(result: unknown) {
   return {
     exec: jest.fn().mockResolvedValue(result),
@@ -29,10 +31,17 @@ function query(result: unknown) {
   };
 }
 
-function session() {
+function session(onRollback?: () => void) {
   return {
     endSession: jest.fn(),
-    withTransaction: async (callback: () => Promise<void>) => callback(),
+    withTransaction: async (callback: () => Promise<void>) => {
+      try {
+        return await callback();
+      } catch (error) {
+        onRollback?.();
+        throw error;
+      }
+    },
   };
 }
 
@@ -87,38 +96,43 @@ function createService(options?: {
     reviewStartAt: new Date('2026-10-01T00:00:00.000Z'),
     roundNumber: 2,
     scoringRuleSetVersionId: versionId,
+    scoringRuleSetVersionHistory: [],
     status: options?.cycleStatus ?? 'DRAFT',
     type: options?.cycleType ?? 'ADMISSION',
     toObject: () => cycle,
   };
-  const currentCycle = { ...cycle, status: options?.currentCycleStatus ?? cycle.status };
+  const currentCycle = {
+    ...cycle,
+    status: options?.currentCycleStatus ?? cycle.status,
+    toObject: () => currentCycle,
+  };
   const cycleModel = {
     create: jest.fn().mockResolvedValue([cycle]),
     findById: options?.currentCycleStatus
       ? jest.fn().mockReturnValueOnce(query(cycle)).mockReturnValue(query(currentCycle))
       : jest.fn().mockReturnValue(query(cycle)),
     findByIdAndDelete: jest.fn().mockResolvedValue(cycle),
-    findByIdAndUpdate: jest.fn().mockImplementation((_id, update) =>
-      Promise.resolve({
-        ...cycle,
-        closedAt: update.$set?.closedAt ?? null,
-        publishedAt: update.$set?.publishedAt ?? null,
-        scoringRuleSetVersionId:
-          update.$set?.scoringRuleSetVersionId ?? cycle.scoringRuleSetVersionId,
-        status: update.$set?.status ?? cycle.status,
-      }),
-    ),
-    findOneAndUpdate: jest.fn().mockImplementation((_filter, update) =>
-      Promise.resolve({
-        ...cycle,
-        closedAt: update.$set?.closedAt ?? null,
-        publishedAt: update.$set?.publishedAt ?? null,
-        status: update.$set?.status ?? cycle.status,
-      }),
-    ),
+    findByIdAndUpdate: jest.fn().mockImplementation((_id, update) => {
+      Object.assign(cycle, update.$set ?? {});
+      if (update.$push) {
+        Object.assign(cycle, {
+          scoringRuleSetVersionHistory: [
+            ...(cycle.scoringRuleSetVersionHistory ?? []),
+            update.$push.scoringRuleSetVersionHistory,
+          ],
+        });
+      }
+      return Promise.resolve(cycle);
+    }),
+    findOneAndUpdate: jest.fn().mockImplementation((_filter, update) => {
+      Object.assign(cycle, update.$set ?? {});
+      return Promise.resolve(cycle);
+    }),
     findOne: jest.fn().mockReturnValue(query({ roundNumber: 1 })),
     find: jest.fn().mockReturnValue(query([])),
   };
+  const cycleSnapshot = { ...cycle };
+  const transactionSession = session(() => Object.assign(cycle, cycleSnapshot));
   const programModel = {
     findById: jest.fn().mockReturnValue(
       query({
@@ -180,7 +194,7 @@ function createService(options?: {
           toArray: jest.fn().mockResolvedValue(options?.creationClassCapacities ?? []),
         }),
       }),
-      startSession: jest.fn().mockResolvedValue(session()),
+      startSession: jest.fn().mockResolvedValue(transactionSession),
     } as never,
     cycleModel as never,
     applicationModel as never,
@@ -214,6 +228,7 @@ function createService(options?: {
       cycle,
       cycleModel,
       enrollmentModel,
+      auditModel,
     },
   });
 }
@@ -689,5 +704,140 @@ describe('ProgramCyclesService', () => {
         enrollmentsService: { applyRosterOutcome: jest.fn() },
       }).updateStatus(manager, cycleId, 'PUBLISHED'),
     ).rejects.toMatchObject({ response: { code: 'CYCLE_ENROLLMENT_CONFLICT' } });
+  });
+
+  it('updates all mutable fields while a cycle is under review', async () => {
+    const result = await createService({ cycleStatus: 'UNDER_REVIEW' }).updateCycle(
+      manager,
+      cycleId,
+      {
+        allowPaperSubmission: false,
+        applicationEndAt: '2026-10-02T00:00:00.000Z',
+        applicationStartAt: '2026-09-10T00:00:00.000Z',
+        description: 'Mô tả mới',
+        name: 'Đợt đã cập nhật',
+        quota: 12,
+        reviewEndAt: '2026-10-21T00:00:00.000Z',
+        reviewStartAt: '2026-10-02T00:00:00.000Z',
+      },
+    );
+
+    expect(result).toMatchObject({
+      allowPaperSubmission: false,
+      description: 'Mô tả mới',
+      name: 'Đợt đã cập nhật',
+      quota: 12,
+      reviewEndAt: '2026-10-21T00:00:00.000Z',
+      status: 'UNDER_REVIEW',
+    });
+  });
+
+  it('updates applicationStartAt and other mutable fields while a cycle is open', async () => {
+    const result = await createService({ cycleStatus: 'OPEN' }).updateCycle(manager, cycleId, {
+      applicationEndAt: '2026-10-02T00:00:00.000Z',
+      applicationStartAt: '2026-09-10T00:00:00.000Z',
+      description: 'Mô tả khi đang mở',
+      name: 'Đợt đang mở đã cập nhật',
+      reviewEndAt: '2026-10-21T00:00:00.000Z',
+      reviewStartAt: '2026-10-02T00:00:00.000Z',
+    });
+
+    expect(result).toMatchObject({
+      applicationStartAt: '2026-09-10T00:00:00.000Z',
+      name: 'Đợt đang mở đã cập nhật',
+      status: 'OPEN',
+    });
+  });
+
+  it('transitions under review to result ready through the full edit transaction', async () => {
+    const enrollmentsService = { assertAdmissionCapacity: jest.fn().mockResolvedValue(undefined) };
+    const service = createService({ cycleStatus: 'UNDER_REVIEW', enrollmentsService });
+
+    const result = await service.updateCycle(manager, cycleId, {
+      status: 'RESULT_READY',
+    } as UpdateCycleInput);
+
+    expect(result.status).toBe('RESULT_READY');
+    expect(enrollmentsService.assertAdmissionCapacity).toHaveBeenCalledWith(
+      programId,
+      1,
+      expect.anything(),
+    );
+  });
+
+  it('transitions result ready to published and runs publish side effects', async () => {
+    const enrollmentsService = { applyPublishedOutcome: jest.fn().mockResolvedValue(undefined) };
+    const service = createService({
+      applications: [
+        {
+          _id: 'application-admitted',
+          result: 'ADMITTED',
+          studentId: 'student-admitted',
+        },
+      ],
+      cycleStatus: 'RESULT_READY',
+      enrollmentsService,
+    });
+
+    const result = await service.updateCycle(manager, cycleId, {
+      status: 'PUBLISHED',
+    } as UpdateCycleInput);
+
+    expect(result.status).toBe('PUBLISHED');
+    expect(enrollmentsService.applyPublishedOutcome).toHaveBeenCalledWith(
+      expect.objectContaining({ result: 'ADMITTED', studentId: 'student-admitted' }),
+      expect.anything(),
+    );
+  });
+
+  it('rejects an invalid under-review to draft transition', async () => {
+    await expect(
+      createService({ cycleStatus: 'UNDER_REVIEW' }).updateCycle(manager, cycleId, {
+        status: 'DRAFT',
+      } as UpdateCycleInput),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rolls back mutable field changes when the requested transition fails', async () => {
+    const service = createService({ cycleStatus: 'UNDER_REVIEW' });
+
+    await expect(
+      service.updateCycle(manager, cycleId, {
+        name: 'Không được lưu',
+        status: 'DRAFT',
+      } as UpdateCycleInput),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(service.testModels.cycle.name).toBe('Đợt 2');
+    expect(service.testModels.auditModel.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects program and cycle type changes', async () => {
+    await expect(
+      createService().updateCycle(manager, cycleId, { programId: 'different-program' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      createService().updateCycle(manager, cycleId, { type: 'PROMOTION' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects an invalid schedule for a full edit', async () => {
+    await expect(
+      createService({ cycleStatus: 'UNDER_REVIEW' }).updateCycle(manager, cycleId, {
+        applicationEndAt: '2026-10-01T00:00:00.000Z',
+        applicationStartAt: '2026-10-02T00:00:00.000Z',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects a concurrent status change before applying full-edit fields', async () => {
+    await expect(
+      createService({
+        currentCycleStatus: 'CLOSED',
+        cycleStatus: 'UNDER_REVIEW',
+      }).updateCycle(manager, cycleId, {
+        status: 'RESULT_READY',
+      } as UpdateCycleInput),
+    ).rejects.toMatchObject({ response: { code: 'CYCLE_STATUS_CONFLICT' } });
   });
 });

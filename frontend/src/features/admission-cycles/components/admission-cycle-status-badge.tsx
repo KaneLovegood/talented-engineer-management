@@ -11,6 +11,27 @@ export const ADMISSION_CYCLE_STATUS_LABELS: Record<AdmissionCycleStatus, string>
   UNDER_REVIEW: 'Đang xét duyệt',
 };
 
+const ADMISSION_CYCLE_STATUS_TRANSITIONS: Record<
+  AdmissionCycleStatus,
+  readonly AdmissionCycleStatus[]
+> = {
+  CANCELLED: [],
+  CLOSED: ['OPEN', 'UNDER_REVIEW'],
+  DRAFT: ['SCHEDULED', 'OPEN', 'CANCELLED'],
+  OPEN: ['CLOSED', 'CANCELLED'],
+  PUBLISHED: [],
+  RESULT_READY: ['PUBLISHED'],
+  SCHEDULED: ['OPEN', 'CANCELLED'],
+  UNDER_REVIEW: ['RESULT_READY'],
+};
+
+export function getAdmissionCycleStatusOptions(status: AdmissionCycleStatus) {
+  return [status, ...ADMISSION_CYCLE_STATUS_TRANSITIONS[status]].map((value) => ({
+    label: ADMISSION_CYCLE_STATUS_LABELS[value],
+    value,
+  }));
+}
+
 export function getAdmissionCycleStatusTheme(status: AdmissionCycleStatus) {
   switch (status) {
     case 'OPEN':

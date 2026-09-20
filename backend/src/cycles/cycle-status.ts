@@ -1,12 +1,15 @@
-export type CycleStatus =
-  | 'DRAFT'
-  | 'SCHEDULED'
-  | 'OPEN'
-  | 'CLOSED'
-  | 'UNDER_REVIEW'
-  | 'RESULT_READY'
-  | 'PUBLISHED'
-  | 'CANCELLED';
+export const CYCLE_STATUSES = [
+  'DRAFT',
+  'SCHEDULED',
+  'OPEN',
+  'CLOSED',
+  'UNDER_REVIEW',
+  'RESULT_READY',
+  'PUBLISHED',
+  'CANCELLED',
+] as const;
+
+export type CycleStatus = (typeof CYCLE_STATUSES)[number];
 
 const TRANSITIONS: Readonly<Record<CycleStatus, readonly CycleStatus[]>> = {
   DRAFT: ['SCHEDULED', 'OPEN', 'CANCELLED'],
