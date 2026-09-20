@@ -63,7 +63,7 @@ import type {
 import { notification, notifyApiError } from '@/lib/notification';
 
 const inputClass =
-  'h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-[#191c1e] outline-none transition focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20';
+  'h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent/20';
 
 const labelClass = 'mb-1.5 block text-xs font-bold text-slate-700 uppercase tracking-wider';
 
@@ -93,8 +93,8 @@ function getCategoryInfo(category: 'ACADEMIC' | 'PERSONAL_ACHIEVEMENT' | 'OTHER'
       return {
         label: 'Học tập & Điểm số',
         icon: GraduationCap,
-        badgeClass: 'text-[#002b6b] bg-[#edf3ff] border-[#c6d7fe]',
-        iconBg: 'bg-[#edf3ff] text-[#002b6b]',
+        badgeClass: 'text-accent bg-accent-soft border-accent-line',
+        iconBg: 'bg-accent-soft text-accent',
       };
     case 'PERSONAL_ACHIEVEMENT':
       return {
@@ -388,9 +388,9 @@ export function ScoringDefinitionsLibraryView() {
 
   // Render detail panel header & view mode toggles
   const renderDetailHeader = (title: string, subtitle?: React.ReactNode) => (
-    <div className="flex items-center justify-between border-b border-slate-200 bg-[#f8fafc] px-6 py-4">
+    <div className="bg-bg flex items-center justify-between border-b border-slate-200 px-6 py-4">
       <div className="min-w-0 pr-3">
-        <h2 className="truncate text-base font-bold text-[#002b6b]">{title}</h2>
+        <h2 className="text-accent truncate text-base font-bold">{title}</h2>
         {subtitle && <div className="mt-0.5 text-xs text-slate-500">{subtitle}</div>}
       </div>
 
@@ -444,7 +444,7 @@ export function ScoringDefinitionsLibraryView() {
     return (
       <div className="flex h-full flex-col">
         {/* Detail Panel Top Header */}
-        <div className="flex items-start justify-between border-b border-slate-200 bg-[#f8fafc] px-6 py-4">
+        <div className="bg-bg flex items-start justify-between border-b border-slate-200 px-6 py-4">
           <div className="flex min-w-0 items-start gap-3.5">
             <div
               className={`grid size-11 shrink-0 place-items-center rounded-xl border ${categoryInfo.badgeClass}`}
@@ -455,7 +455,7 @@ export function ScoringDefinitionsLibraryView() {
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="truncate text-lg font-bold text-[#002b6b]" title={template.name}>
+                <h2 className="text-accent truncate text-lg font-bold" title={template.name}>
                   {template.name}
                 </h2>
                 {template.isSystem ? (
@@ -480,7 +480,7 @@ export function ScoringDefinitionsLibraryView() {
                 <button
                   type="button"
                   onClick={() => handleCopyCode(template.code)}
-                  className="inline-flex items-center gap-1 rounded font-mono text-[11px] font-medium text-slate-600 hover:text-[#002b6b] hover:underline"
+                  className="hover:text-accent inline-flex items-center gap-1 rounded font-mono text-[11px] font-medium text-slate-600 hover:underline"
                   title="Nhấn để sao chép mã tiêu chí"
                 >
                   <code>#{template.code}</code>
@@ -500,7 +500,7 @@ export function ScoringDefinitionsLibraryView() {
                 type="button"
                 size="sm"
                 onClick={() => handleOpenEdit(template)}
-                className="h-8 gap-1.5 bg-[#002b6b] px-3 text-xs font-semibold text-white shadow-2xs hover:bg-[#1a428a]"
+                className="bg-accent hover:bg-accent-strong h-8 gap-1.5 px-3 text-xs font-semibold text-white shadow-2xs"
               >
                 <Edit2 className="size-3.5" /> Sửa
               </Button>
@@ -549,13 +549,13 @@ export function ScoringDefinitionsLibraryView() {
           {/* Section 1: Score Metric Cards */}
           <div>
             <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-800 uppercase">
-              <Sliders className="size-4 text-[#002b6b]" />
+              <Sliders className="text-accent size-4" />
               Thông số tính điểm cốt lõi
             </h3>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50/50 to-white p-3.5 shadow-2xs">
                 <span className="block text-[11px] font-semibold text-slate-500">Điểm tối đa</span>
-                <span className="font-mono text-xl font-bold text-[#002b6b]">
+                <span className="text-accent font-mono text-xl font-bold">
                   {template.maxScore}đ
                 </span>
                 <span className="mt-0.5 block text-[10px] text-slate-400">Giới hạn trần</span>
@@ -605,7 +605,7 @@ export function ScoringDefinitionsLibraryView() {
                 {scoringMethods.map((m) => (
                   <span
                     key={m}
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 font-semibold text-[#002b6b]"
+                    className="text-accent inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 font-semibold"
                   >
                     {m === 'TIERS' && <Layers className="size-3" />}
                     {m === 'MATRIX' && <Grid3X3 className="size-3" />}
@@ -638,9 +638,9 @@ export function ScoringDefinitionsLibraryView() {
           {template.description && (
             <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4 text-slate-700">
               <div className="flex items-start gap-2.5">
-                <Info className="mt-0.5 size-4 shrink-0 text-[#002b6b]" />
+                <Info className="text-accent mt-0.5 size-4 shrink-0" />
                 <div>
-                  <h4 className="font-bold text-[#002b6b]">Mô tả & Hướng dẫn tiêu chí:</h4>
+                  <h4 className="text-accent font-bold">Mô tả & Hướng dẫn tiêu chí:</h4>
                   <p className="mt-1 leading-relaxed text-slate-700">{template.description}</p>
                 </div>
               </div>
@@ -651,7 +651,7 @@ export function ScoringDefinitionsLibraryView() {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-xs font-bold tracking-wider text-slate-800 uppercase">
-                <FileText className="size-4 text-[#002b6b]" />
+                <FileText className="text-accent size-4" />
                 Các trường dữ liệu sinh viên cần khai báo ({inputFields.length})
               </h3>
               <span className="text-[11px] text-slate-400">
@@ -722,7 +722,7 @@ export function ScoringDefinitionsLibraryView() {
                             {field.options!.map((opt, oIdx) => (
                               <span
                                 key={oIdx}
-                                className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[#002b6b] shadow-2xs"
+                                className="text-accent rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold shadow-2xs"
                               >
                                 {opt}
                               </span>
@@ -762,7 +762,7 @@ export function ScoringDefinitionsLibraryView() {
           <div className="space-y-3 border-t border-slate-200 pt-5">
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-xs font-bold tracking-wider text-slate-800 uppercase">
-                <FileSpreadsheet className="size-4 text-[#002b6b]" />
+                <FileSpreadsheet className="text-accent size-4" />
                 Bảng quy tắc tính điểm chi tiết
               </h3>
               <span className="text-[11px] text-slate-400">Tự động khớp điểm theo dữ liệu</span>
@@ -794,7 +794,7 @@ export function ScoringDefinitionsLibraryView() {
         </div>
 
         {/* Footer with sticky action buttons */}
-        <div className="flex items-center justify-between border-t border-slate-200 bg-[#f8fafc] px-6 py-3.5">
+        <div className="bg-bg flex items-center justify-between border-t border-slate-200 px-6 py-3.5">
           <span className="text-xs text-slate-500">
             Mã mẫu: <code className="font-mono font-bold text-slate-700">{template.code}</code>
           </span>
@@ -817,7 +817,7 @@ export function ScoringDefinitionsLibraryView() {
                 type="button"
                 size="sm"
                 onClick={() => handleOpenEdit(template)}
-                className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                className="bg-accent hover:bg-accent-strong text-white"
               >
                 <Edit2 className="mr-1.5 size-3.5" /> Chỉnh sửa mẫu này
               </Button>
@@ -879,7 +879,7 @@ export function ScoringDefinitionsLibraryView() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Mô tả mục đích và cách thức tính điểm của mẫu này..."
-              className="w-full rounded-xl border border-slate-200 p-2.5 text-xs outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+              className="focus:border-accent focus:ring-accent/20 w-full rounded-xl border border-slate-200 p-2.5 text-xs outline-none focus:ring-2"
             />
           </div>
 
@@ -926,7 +926,7 @@ export function ScoringDefinitionsLibraryView() {
           </div>
 
           {/* Fields & Inline Scoring */}
-          <div className="border-t border-[#e2e8f0] pt-4">
+          <div className="border-line border-t pt-4">
             <CustomCriterionFieldsEditor
               fields={fields}
               onChange={setFields}
@@ -938,7 +938,7 @@ export function ScoringDefinitionsLibraryView() {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2 border-t border-[#e2e8f0] bg-[#f8fafc] px-6 py-3.5">
+        <div className="border-line bg-bg flex items-center justify-end gap-2 border-t px-6 py-3.5">
           <Button type="button" variant="outline" size="sm" onClick={handleCancelEdit}>
             Hủy
           </Button>
@@ -947,7 +947,7 @@ export function ScoringDefinitionsLibraryView() {
             size="sm"
             disabled={updateMutation.isPending || createMutation.isPending}
             onClick={handleSaveForm}
-            className="bg-[#002b6b] text-white hover:bg-[#002257]"
+            className="bg-accent hover:bg-accent-strong text-white"
           >
             {editingTemplate ? 'Lưu thay đổi' : 'Tạo mẫu mới'}
           </Button>
@@ -1012,7 +1012,7 @@ export function ScoringDefinitionsLibraryView() {
                 onClick={() => handleSelectTemplate(template)}
                 className={`group relative flex cursor-pointer flex-col justify-between rounded-xl border p-3.5 transition-all duration-150 ${
                   isSelected
-                    ? 'border-l-4 border-[#002b6b] border-l-[#002b6b] bg-[#edf3ff]/50 shadow-xs ring-2 ring-[#002b6b]/20'
+                    ? 'border-accent bg-accent-soft/50 ring-accent/20 border-l-accent border-l-4 shadow-xs ring-2'
                     : 'border-slate-200 bg-white shadow-2xs hover:border-slate-300 hover:bg-slate-50/70'
                 }`}
               >
@@ -1028,9 +1028,7 @@ export function ScoringDefinitionsLibraryView() {
                       <div className="min-w-0">
                         <h4
                           className={`truncate text-xs font-bold transition-colors ${
-                            isSelected
-                              ? 'text-[#002b6b]'
-                              : 'text-slate-900 group-hover:text-[#002b6b]'
+                            isSelected ? 'text-accent' : 'group-hover:text-accent text-slate-900'
                           }`}
                           title={template.name}
                         >
@@ -1057,7 +1055,7 @@ export function ScoringDefinitionsLibraryView() {
                   {/* Compact Metrics Row */}
                   <div className="flex flex-wrap items-center justify-between gap-1 border-t border-slate-100 pt-2 text-[10px] text-slate-500">
                     <div className="flex items-center gap-2 font-mono">
-                      <span className="font-bold text-[#002b6b]">🎯 {template.maxScore}đ</span>
+                      <span className="text-accent font-bold">🎯 {template.maxScore}đ</span>
                       <span>•</span>
                       <span>⚖️ x{template.weight ?? 1}</span>
                       <span>•</span>
@@ -1068,13 +1066,13 @@ export function ScoringDefinitionsLibraryView() {
                       {scoringMethods.map((m) => (
                         <span
                           key={m}
-                          className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-[#002b6b]"
+                          className="text-accent rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold"
                         >
                           {m === 'TIERS' ? 'Bậc' : m === 'MATRIX' ? 'Ma trận' : 'T.tính'}
                         </span>
                       ))}
                       {isSelected ? (
-                        <ChevronRight className="size-3.5 text-[#002b6b]" />
+                        <ChevronRight className="text-accent size-3.5" />
                       ) : (
                         <ChevronRight className="size-3.5 text-slate-300 opacity-0 transition-opacity group-hover:opacity-100" />
                       )}
@@ -1104,7 +1102,7 @@ export function ScoringDefinitionsLibraryView() {
             <article
               key={template.id}
               onClick={() => handleSelectTemplate(template)}
-              className="group relative flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#002b6b]/40 hover:shadow-md"
+              className="group hover:border-accent/40 relative flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
             >
               <div className="space-y-3.5">
                 {/* Card Top */}
@@ -1117,7 +1115,7 @@ export function ScoringDefinitionsLibraryView() {
                     </div>
                     <div className="min-w-0">
                       <h3
-                        className="truncate text-sm font-bold text-slate-900 transition-colors group-hover:text-[#002b6b]"
+                        className="group-hover:text-accent truncate text-sm font-bold text-slate-900 transition-colors"
                         title={template.name}
                       >
                         {template.name}
@@ -1159,7 +1157,7 @@ export function ScoringDefinitionsLibraryView() {
                     <span className="block text-[10px] font-semibold text-slate-400 uppercase">
                       Điểm tối đa
                     </span>
-                    <span className="font-mono text-xs font-bold text-[#002b6b]">
+                    <span className="text-accent font-mono text-xs font-bold">
                       {template.maxScore}đ
                     </span>
                   </div>
@@ -1187,7 +1185,7 @@ export function ScoringDefinitionsLibraryView() {
                     {scoringMethods.map((m) => (
                       <span
                         key={m}
-                        className="inline-flex items-center gap-0.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-[#002b6b]"
+                        className="text-accent inline-flex items-center gap-0.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold"
                       >
                         {m === 'TIERS' && <Layers className="size-2.5" />}
                         {m === 'MATRIX' && <Grid3X3 className="size-2.5" />}
@@ -1212,7 +1210,7 @@ export function ScoringDefinitionsLibraryView() {
                   variant="outline"
                   size="sm"
                   onClick={() => handleSelectTemplate(template)}
-                  className="h-8 gap-1.5 border-slate-200 text-xs font-semibold text-slate-700 hover:border-[#002b6b] hover:bg-[#edf3ff] hover:text-[#002b6b]"
+                  className="hover:border-accent hover:bg-accent-soft hover:text-accent h-8 gap-1.5 border-slate-200 text-xs font-semibold text-slate-700"
                 >
                   <Eye className="size-3.5" /> Xem chi tiết quy tắc
                 </Button>
@@ -1276,7 +1274,7 @@ export function ScoringDefinitionsLibraryView() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm kiếm theo tên, mã hoặc mô tả..."
-                className="h-10 w-full rounded-xl border border-slate-200 pr-9 pl-10 text-xs text-slate-800 transition outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                className="focus:border-accent focus:ring-accent/20 h-10 w-full rounded-xl border border-slate-200 pr-9 pl-10 text-xs text-slate-800 transition outline-none focus:ring-2"
               />
               {search && (
                 <button
@@ -1296,7 +1294,7 @@ export function ScoringDefinitionsLibraryView() {
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="h-10 w-full flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none hover:border-slate-300 focus:border-[#002b6b]"
+                className="focus:border-accent h-10 w-full flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none hover:border-slate-300"
               >
                 <option value="ALL">Tất cả danh mục</option>
                 <option value="ACADEMIC">Học tập & Điểm số</option>
@@ -1308,7 +1306,7 @@ export function ScoringDefinitionsLibraryView() {
               <select
                 value={scopeFilter}
                 onChange={(e) => setScopeFilter(e.target.value)}
-                className="h-10 w-full flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none hover:border-slate-300 focus:border-[#002b6b]"
+                className="focus:border-accent h-10 w-full flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none hover:border-slate-300"
               >
                 <option value="ALL">Tất cả phạm vi</option>
                 <option value="SCHOOL_WIDE">Toàn trường</option>
@@ -1341,11 +1339,11 @@ export function ScoringDefinitionsLibraryView() {
     <div className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
+          <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
             <BookOpen className="size-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+            <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
               Thư viện tiêu chí mẫu
             </h1>
             <p className="mt-0.5 text-xs text-slate-500">
@@ -1359,7 +1357,7 @@ export function ScoringDefinitionsLibraryView() {
           <Button
             type="button"
             onClick={handleOpenCreate}
-            className="h-10 gap-2 rounded-xl bg-[#002b6b] px-4 font-semibold text-white shadow-xs hover:bg-[#1a428a]"
+            className="bg-accent hover:bg-accent-strong h-10 gap-2 rounded-xl px-4 font-semibold text-white shadow-xs"
           >
             <Plus className="size-4" /> Thêm tiêu chí mẫu
           </Button>
@@ -1387,7 +1385,7 @@ export function ScoringDefinitionsLibraryView() {
               Danh sách ({filteredTemplates.length})
             </button>
 
-            <div className="flex items-center gap-1.5 rounded-lg border border-[#c6d7fe] bg-[#edf3ff] px-3 py-1.5 text-xs font-semibold text-[#002b6b]">
+            <div className="border-accent-line bg-accent-soft text-accent flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold">
               {isCreatingNew ? (
                 <>
                   <Plus className="size-3.5" />

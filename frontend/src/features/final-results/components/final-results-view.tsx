@@ -24,54 +24,54 @@ const students = [
 
 function FinalResultsContent() {
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <section className="space-y-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h1 className="font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] text-[#002b6b] sm:text-[28px] sm:leading-9 md:text-[32px] md:leading-10">
+              <h1 className="text-accent font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] sm:text-[28px] sm:leading-9 md:text-[32px] md:leading-10">
                 Duyệt kết quả cuối cùng
               </h1>
-              <p className="mt-1 text-xs text-[#434651] sm:text-sm">
+              <p className="text-fg-muted mt-1 text-xs sm:text-sm">
                 Kỳ tuyển sinh: Học kỳ 1, Năm học 2024-2025 • Ngành: Công nghệ Thông tin (CNTT)
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
-                className="h-10 border-[#c4c6d2] bg-white text-xs font-semibold hover:bg-[#f2f4f7]"
+                className="border-line-strong hover:bg-surface-2 h-10 bg-white text-xs font-semibold"
               >
                 <Download className="mr-1.5 size-4" />
                 Xuất PDF
               </Button>
               <Button
                 variant="outline"
-                className="h-10 border-[#c4c6d2] bg-white text-xs font-semibold hover:bg-[#f2f4f7]"
+                className="border-line-strong hover:bg-surface-2 h-10 bg-white text-xs font-semibold"
               >
                 <FileSpreadsheet className="mr-1.5 size-4" />
                 Xuất Excel
               </Button>
-              <Button className="h-10 bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]">
+              <Button className="bg-accent hover:bg-accent-strong h-10 px-4 text-xs font-semibold text-white shadow-xs">
                 <ShieldCheck className="mr-1.5 size-4" />
                 Duyệt kết quả
               </Button>
             </div>
           </div>
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(260px,1fr)]">
-            <section className="overflow-hidden rounded-xl border border-[#e0e3e6] bg-white shadow-[0_4px_10px_rgba(0,0,0,0.05)]">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e0e3e6] bg-[#f7f9fc] p-5">
+            <section className="border-line overflow-hidden rounded-xl border bg-white shadow-[0_4px_10px_rgba(0,0,0,0.05)]">
+              <div className="border-line bg-bg flex flex-wrap items-center justify-between gap-4 border-b p-5">
                 <h2 className="text-lg font-semibold">Danh sách đề xuất trúng tuyển</h2>
                 <label className="relative">
-                  <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#747782]" />
+                  <Search className="text-fg-subtle absolute top-1/2 left-3 size-4 -translate-y-1/2" />
                   <input
                     placeholder="Tìm theo MSSV, Họ tên..."
-                    className="h-10 w-64 rounded-lg border border-[#c4c6d2] bg-[#f7f9fc] pr-3 pl-10 text-sm outline-none"
+                    className="border-line-strong bg-bg h-10 w-64 rounded-lg border pr-3 pl-10 text-sm outline-none"
                   />
                 </label>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] border-collapse text-left">
-                  <thead className="bg-[#f7f9fc] text-[12px] font-semibold tracking-[0.05em] text-[#434651]">
+                  <thead className="bg-bg text-fg-muted text-[12px] font-semibold tracking-[0.05em]">
                     <tr>
                       {[
                         'Xếp hạng',
@@ -88,30 +88,30 @@ function FinalResultsContent() {
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e0e3e6]">
+                  <tbody className="divide-line divide-y">
                     {students.map((s) => (
-                      <tr key={s.id} className={s.rank.includes('*') ? 'bg-[#f7f9fc]' : ''}>
-                        <td className="px-4 py-4 text-center font-semibold text-[#002b6b]">
+                      <tr key={s.id} className={s.rank.includes('*') ? 'bg-bg' : ''}>
+                        <td className="text-accent px-4 py-4 text-center font-semibold">
                           {s.rank}
                         </td>
-                        <td className="px-4 py-4 text-sm text-[#434651]">{s.id}</td>
+                        <td className="text-fg-muted px-4 py-4 text-sm">{s.id}</td>
                         <td className="px-4 py-4 text-sm font-semibold">{s.name}</td>
-                        <td className="px-4 py-4 text-sm text-[#434651]">KSTN - CNTT</td>
+                        <td className="text-fg-muted px-4 py-4 text-sm">KSTN - CNTT</td>
                         <td className="px-4 py-4 text-sm font-bold">{s.score}</td>
                         <td className="px-4 py-4">
                           <span
-                            className={`rounded-full px-2 py-1 text-[12px] font-semibold ${s.status.includes('Dự bị') ? 'bg-[#fef3c7] text-[#735a00]' : 'bg-[#d1fae5] text-[#047857]'}`}
+                            className={`rounded-full px-2 py-1 text-[12px] font-semibold ${s.status.includes('Dự bị') ? 'bg-warn-soft text-warn' : 'bg-ok-soft text-ok'}`}
                           >
                             {s.status}
                           </span>
                           {s.rank.includes('*') ? (
-                            <p className="mt-1 text-[10px] text-[#747782]">
+                            <p className="text-fg-subtle mt-1 text-[10px]">
                               Thành tích QG giải Nhất...
                             </p>
                           ) : null}
                         </td>
                         <td className="px-4 py-4">
-                          <button className="text-[12px] font-semibold text-[#002b6b] hover:underline">
+                          <button className="text-accent text-[12px] font-semibold hover:underline">
                             Điều chỉnh
                           </button>
                         </td>
@@ -120,20 +120,20 @@ function FinalResultsContent() {
                   </tbody>
                 </table>
               </div>
-              <footer className="flex items-center justify-between border-t border-[#e0e3e6] p-4 text-[12px] text-[#434651]">
+              <footer className="border-line text-fg-muted flex items-center justify-between border-t p-4 text-[12px]">
                 <span>Hiển thị 1-6 của 120 hồ sơ</span>
                 <span>
-                  ‹ <span className="rounded bg-[#002b6b] px-2 py-1 text-white">1</span> 2 3 … ›
+                  ‹ <span className="bg-accent rounded px-2 py-1 text-white">1</span> 2 3 … ›
                 </span>
               </footer>
             </section>
             <aside className="space-y-4">
-              <section className="rounded-xl border border-[#e0e3e6] bg-white p-4 shadow-[0_4px_10px_rgba(0,0,0,0.05)]">
-                <h2 className="flex gap-2 text-lg font-semibold text-[#191c1e]">
-                  <Info className="size-5 text-[#002b6b]" />
+              <section className="border-line rounded-xl border bg-white p-4 shadow-[0_4px_10px_rgba(0,0,0,0.05)]">
+                <h2 className="text-fg flex gap-2 text-lg font-semibold">
+                  <Info className="text-accent size-5" />
                   Tổng quan Chỉ tiêu
                 </h2>
-                <div className="mt-5 divide-y divide-[#e0e3e6]">
+                <div className="divide-line mt-5 divide-y">
                   <div className="flex justify-between py-4 text-sm">
                     <span>Chỉ tiêu khóa tuyển</span>
                     <strong className="text-2xl">30</strong>
@@ -143,22 +143,22 @@ function FinalResultsContent() {
                     <strong className="text-2xl">120</strong>
                   </div>
                 </div>
-                <div className="mt-3 rounded-lg border border-[#d9e2ff] bg-[#f7f9ff] p-3 text-sm text-[#002b6b]">
+                <div className="border-accent-line bg-bg text-accent mt-3 rounded-lg border p-3 text-sm">
                   <p>Đề xuất Trúng tuyển</p>
                   <p className="mt-1 text-2xl font-bold">
-                    30 <span className="text-sm font-normal text-[#434651]">/ 30 chỉ tiêu</span>
+                    30 <span className="text-fg-muted text-sm font-normal">/ 30 chỉ tiêu</span>
                   </p>
                 </div>
                 <p className="mt-5 text-right text-xs">
                   Tỷ lệ lấp đầy <strong>100%</strong>
                 </p>
-                <div className="mt-1 h-1.5 rounded bg-[#e0e3e6]">
-                  <div className="h-full w-full rounded bg-[#002b6b]" />
+                <div className="bg-line mt-1 h-1.5 rounded">
+                  <div className="bg-accent h-full w-full rounded" />
                 </div>
               </section>
-              <section className="rounded-xl border border-[#e0e3e6] bg-white p-4 text-[13px] leading-[18px] text-[#434651]">
-                <h2 className="flex gap-2 text-lg font-semibold text-[#191c1e]">
-                  <Info className="size-5 text-[#747782]" />
+              <section className="border-line text-fg-muted rounded-xl border bg-white p-4 text-[13px] leading-[18px]">
+                <h2 className="text-fg flex gap-2 text-lg font-semibold">
+                  <Info className="text-fg-subtle size-5" />
                   Lưu ý hệ thống
                 </h2>
                 <div className="mt-4 space-y-3">
@@ -169,9 +169,7 @@ function FinalResultsContent() {
                   </p>
                   <p>
                     Sử dụng chức năng{' '}
-                    <span className="font-semibold text-[#002b6b]">
-                      Điều chỉnh thứ hạng đặc biệt
-                    </span>{' '}
+                    <span className="text-accent font-semibold">Điều chỉnh thứ hạng đặc biệt</span>{' '}
                     để xét các trường hợp có thành tích xuất sắc.
                   </p>
                   <p>

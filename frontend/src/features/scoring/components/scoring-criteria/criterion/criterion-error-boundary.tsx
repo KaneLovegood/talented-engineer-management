@@ -19,7 +19,7 @@ export class CriterionErrorBoundary extends Component<
       return (
         <div
           role="alert"
-          className="rounded-xl border border-[#ffb4ab] bg-[#ffdad6] p-6 text-[#93000a]"
+          className="border-danger-soft bg-danger-soft text-danger rounded-xl border p-6"
         >
           <AlertTriangle aria-hidden="true" className="size-6" />
           <p className="mt-3 font-semibold">Biểu mẫu tiêu chí đang được bảo trì.</p>

@@ -111,16 +111,16 @@ export function AdmissionCyclesView() {
   const isLoading = cyclesQuery.isPending || programsQuery.isPending;
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
+            <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
               <CalendarDays className="size-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
                 Đợt xét duyệt
               </h1>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -133,7 +133,7 @@ export function AdmissionCyclesView() {
             <Button
               nativeButton={false}
               render={<Link href="/dashboard/admission-cycles/new" />}
-              className="h-10 shrink-0 bg-[#002b6b] px-4 text-white shadow-xs transition-all hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong h-10 shrink-0 px-4 text-white shadow-xs transition-all"
             >
               <Plus className="mr-1.5 size-4" /> Tạo đợt xét duyệt
             </Button>
@@ -151,7 +151,7 @@ export function AdmissionCyclesView() {
                 type="button"
                 variant="ghost"
                 onClick={handleResetFilters}
-                className="h-7 cursor-pointer gap-1 px-2 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
+                className="text-accent hover:bg-accent/5 h-7 cursor-pointer gap-1 px-2 text-xs font-semibold"
               >
                 <RotateCcw className="size-3" />
                 Xóa bộ lọc
@@ -171,7 +171,7 @@ export function AdmissionCyclesView() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm theo tên đợt, năm học, mã CT..."
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-xs text-slate-900 outline-none"
               />
             </div>
 
@@ -181,7 +181,7 @@ export function AdmissionCyclesView() {
                 value={selectedProgramId}
                 onChange={(e) => setSelectedProgramId(e.target.value)}
                 aria-label="Lọc theo chương trình"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
                 <option value="ALL">Tất cả chương trình</option>
                 {programs.map((prog) => (
@@ -199,7 +199,7 @@ export function AdmissionCyclesView() {
                 value={selectedType}
                 onChange={(e) => setSelectedType(e.target.value)}
                 aria-label="Lọc theo loại đợt"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
                 <option value="ALL">Tất cả loại đợt</option>
                 {(Object.keys(REVIEW_CYCLE_TYPE_LABELS) as AdmissionCycleType[]).map((value) => (
@@ -216,7 +216,7 @@ export function AdmissionCyclesView() {
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
                 aria-label="Lọc theo trạng thái"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
                 <option value="ALL">Tất cả đợt hiện hành</option>
                 <option value="OPEN">Đang nhận hồ sơ</option>
@@ -313,7 +313,7 @@ export function AdmissionCyclesView() {
                         <td className="px-4 py-3.5">
                           <Link
                             href={`/dashboard/admission-cycles/${cycle.id}`}
-                            className="font-semibold text-slate-900 transition-colors hover:text-[#002b6b] hover:underline"
+                            className="hover:text-accent font-semibold text-slate-900 transition-colors hover:underline"
                           >
                             {cycle.name}
                           </Link>
@@ -354,7 +354,7 @@ export function AdmissionCyclesView() {
                               href={`/dashboard/admission-cycles/${cycle.id}/applications`}
                               title="Danh sách hồ sơ ứng tuyển"
                               aria-label={`Danh sách hồ sơ ứng tuyển đợt ${cycle.name}`}
-                              className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
+                              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
                             >
                               <Users className="size-4" />
                             </Link>
@@ -362,7 +362,7 @@ export function AdmissionCyclesView() {
                               href={`/dashboard/admission-cycles/${cycle.id}/applications?tab=canvas`}
                               title="Mẫu đơn xét duyệt"
                               aria-label={`Mẫu đơn xét duyệt đợt ${cycle.name}`}
-                              className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
+                              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
                             >
                               <PenTool className="size-4" />
                             </Link>
@@ -371,7 +371,7 @@ export function AdmissionCyclesView() {
                                 href={`/dashboard/admission-cycles/${cycle.id}/edit`}
                                 title="Chỉnh sửa đợt xét duyệt"
                                 aria-label={`Chỉnh sửa đợt ${cycle.name}`}
-                                className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
+                                className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
                               >
                                 <Edit className="size-4" />
                               </Link>
@@ -380,7 +380,7 @@ export function AdmissionCyclesView() {
                               href={`/dashboard/admission-cycles/${cycle.id}`}
                               title="Xem chi tiết đợt"
                               aria-label={`Xem chi tiết đợt ${cycle.name}`}
-                              className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
+                              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
                             >
                               <Eye className="size-4" />
                             </Link>
@@ -405,7 +405,7 @@ export function AdmissionCyclesView() {
         {/* Empty State */}
         {!isLoading && filteredCycles.length === 0 && (
           <section className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center shadow-xs">
-            <span className="grid size-12 place-items-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
+            <span className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full">
               <CalendarDays aria-hidden="true" className="size-6" />
             </span>
             <h2 className="mt-4 text-base font-semibold text-slate-900">
@@ -431,7 +431,7 @@ export function AdmissionCyclesView() {
                 <Button
                   nativeButton={false}
                   render={<Link href="/dashboard/admission-cycles/new" />}
-                  className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                  className="bg-accent hover:bg-accent-strong text-white"
                 >
                   <CalendarPlus className="mr-1.5 size-4" /> Tạo đợt xét duyệt ngay
                 </Button>

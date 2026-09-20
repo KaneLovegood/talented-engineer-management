@@ -182,13 +182,13 @@ export function AchievementsView() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Title & Declare Button */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight text-[#002b6b] sm:text-3xl">
-              <FileBadge className="size-7 shrink-0 text-[#002b6b] sm:size-8" />
+            <h1 className="text-accent flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight sm:text-3xl">
+              <FileBadge className="text-accent size-7 shrink-0 sm:size-8" />
               <span>Quản lý thành tích cá nhân</span>
             </h1>
             <p className="mt-1 text-xs text-slate-600 sm:text-sm">
@@ -200,7 +200,7 @@ export function AchievementsView() {
             <Link href="/dashboard/achievements/declare">
               <Button
                 type="button"
-                className="h-10 bg-[#002b6b] px-5 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
+                className="bg-accent hover:bg-accent-strong h-10 px-5 text-xs font-semibold text-white shadow-xs"
               >
                 <PlusCircle className="mr-1.5 size-4" /> Khai báo thành tích mới
               </Button>
@@ -251,14 +251,14 @@ export function AchievementsView() {
                 className={cn(
                   'h-8.5 gap-1.5 text-xs font-semibold shadow-2xs',
                   isFilterOpen || activeFiltersCount > 0
-                    ? 'border-[#002b6b]/40 bg-[#edf3ff] text-[#002b6b] hover:bg-[#dbe6fd]'
+                    ? 'border-accent/40 bg-accent-soft text-accent hover:bg-accent-soft'
                     : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
                 )}
               >
                 <Filter className="size-3.5" />
                 <span>Bộ lọc</span>
                 {activeFiltersCount > 0 && (
-                  <span className="flex size-4.5 items-center justify-center rounded-full bg-[#002b6b] text-[10px] font-bold text-white">
+                  <span className="bg-accent flex size-4.5 items-center justify-center rounded-full text-[10px] font-bold text-white">
                     {activeFiltersCount}
                   </span>
                 )}
@@ -274,7 +274,7 @@ export function AchievementsView() {
               >
                 <RefreshCw
                   aria-hidden="true"
-                  className={cn('size-3.5', isFetching && 'animate-spin text-[#002b6b]')}
+                  className={cn('size-3.5', isFetching && 'text-accent animate-spin')}
                 />
                 <span>Làm mới</span>
               </Button>
@@ -353,11 +353,11 @@ export function AchievementsView() {
             <div className="animate-in fade-in mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs duration-150">
               {/* Trạng thái filter */}
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-[#434651] uppercase">TRẠNG THÁI:</span>
+                <span className="text-fg-muted text-xs font-semibold uppercase">TRẠNG THÁI:</span>
                 <select
                   value={statusFilter}
                   onChange={(event) => setStatusFilter(event.target.value)}
-                  className="h-8 rounded-lg border border-slate-300 bg-slate-50/50 px-2.5 text-xs font-medium text-slate-800 outline-none focus:border-[#002b6b]"
+                  className="focus:border-accent h-8 rounded-lg border border-slate-300 bg-slate-50/50 px-2.5 text-xs font-medium text-slate-800 outline-none"
                 >
                   <option value="ALL">Tất cả trạng thái</option>
                   <option value="PENDING">Chờ duyệt</option>
@@ -370,13 +370,13 @@ export function AchievementsView() {
 
               {/* Loại thành tích filter */}
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-[#434651] uppercase">
+                <span className="text-fg-muted text-xs font-semibold uppercase">
                   LOẠI THÀNH TÍCH:
                 </span>
                 <select
                   value={typeFilter}
                   onChange={(event) => setTypeFilter(event.target.value)}
-                  className="h-8 max-w-[220px] truncate rounded-lg border border-slate-300 bg-slate-50/50 px-2.5 text-xs font-medium text-slate-800 outline-none focus:border-[#002b6b]"
+                  className="focus:border-accent h-8 max-w-[220px] truncate rounded-lg border border-slate-300 bg-slate-50/50 px-2.5 text-xs font-medium text-slate-800 outline-none"
                 >
                   <option value="ALL">Tất cả loại</option>
                   {achievementTypes.map((type) => (
@@ -390,7 +390,7 @@ export function AchievementsView() {
               {/* Gộp Từ ngày / Đến ngày thành 1 Date Range Control */}
               <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50/50 px-2.5 py-1 text-xs">
                 <Calendar className="size-3.5 shrink-0 text-slate-400" />
-                <span className="text-[11px] font-semibold text-[#434651] uppercase">TỪ:</span>
+                <span className="text-fg-muted text-[11px] font-semibold uppercase">TỪ:</span>
                 <DateInput
                   value={issuedFrom}
                   onChange={(val) => setIssuedFrom(val)}
@@ -398,7 +398,7 @@ export function AchievementsView() {
                   className="h-7 w-26 border-none bg-transparent p-0 text-xs shadow-none focus:ring-0"
                 />
                 <span className="text-slate-400">—</span>
-                <span className="text-[11px] font-semibold text-[#434651] uppercase">ĐẾN:</span>
+                <span className="text-fg-muted text-[11px] font-semibold uppercase">ĐẾN:</span>
                 <DateInput
                   value={issuedTo}
                   onChange={(val) => setIssuedTo(val)}
@@ -444,7 +444,7 @@ export function AchievementsView() {
           ) : loadError ? (
             <div
               role="alert"
-              className="rounded-xl border border-[#ffb4ab] bg-[#ffdad6] p-5 text-[#93000a]"
+              className="border-danger-soft bg-danger-soft text-danger rounded-xl border p-5"
             >
               <p className="font-semibold">Không thể tải dữ liệu</p>
               <p className="mt-1 text-sm">{loadError}</p>
@@ -452,7 +452,7 @@ export function AchievementsView() {
                 type="button"
                 variant="outline"
                 onClick={() => void refetchAll()}
-                className="mt-4 border-[#93000a]"
+                className="border-danger mt-4"
               >
                 Thử lại
               </Button>

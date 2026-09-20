@@ -183,7 +183,7 @@ export function ProgramClassDetailView() {
 
   if (programQuery.isLoading || classesQuery.isLoading) {
     return (
-      <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 lg:pb-10 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <TableSkeleton />
         </div>
@@ -193,7 +193,7 @@ export function ProgramClassDetailView() {
 
   if (!program) {
     return (
-      <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 lg:pb-10 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <AlertCircle className="mx-auto size-8 text-rose-500" />
@@ -218,7 +218,7 @@ export function ProgramClassDetailView() {
         .includes(program.entryCohortCode.replace(/^K/i, '').toLowerCase()));
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
         {/* Navigation Back Button */}
         <div>
@@ -290,7 +290,7 @@ export function ProgramClassDetailView() {
                 setCurrentPage(1);
               }}
               placeholder="Tìm theo MSSV hoặc họ tên..."
-              className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs focus:border-[#002b6b] focus:outline-none"
+              className="focus:border-accent h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs focus:outline-none"
             />
           </div>
 
@@ -313,7 +313,7 @@ export function ProgramClassDetailView() {
         {/* Student Roster Table */}
         <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <Users className="size-5 text-[#002b6b]" />
+            <Users className="text-accent size-5" />
             Danh sách sinh viên trong lớp ({pagination?.total ?? students.length})
           </h2>
 
@@ -366,7 +366,7 @@ export function ProgramClassDetailView() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2.5">
-                            <span className="grid size-7 place-items-center rounded-full bg-[#e9efff] text-[11px] font-bold text-[#002b6b]">
+                            <span className="bg-accent-soft text-accent grid size-7 place-items-center rounded-full text-[11px] font-bold">
                               {initials}
                             </span>
                             <span className="font-semibold text-slate-900">{st.name}</span>
@@ -407,7 +407,7 @@ export function ProgramClassDetailView() {
                               variant="ghost"
                               size="sm"
                               onClick={() => setSelectedStudentForView(st)}
-                              className="h-8 px-2 text-[#002b6b] hover:bg-[#e9efff]"
+                              className="text-accent hover:bg-accent-soft h-8 px-2"
                               title="Xem hồ sơ"
                             >
                               <Eye className="size-3.5" />
@@ -420,7 +420,7 @@ export function ProgramClassDetailView() {
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => openEditModal(st)}
-                                  className="h-8 px-2 text-slate-600 hover:text-[#002b6b]"
+                                  className="hover:text-accent h-8 px-2 text-slate-600"
                                   title="Sửa thông tin cơ bản"
                                 >
                                   <Edit className="size-3.5" />
@@ -521,7 +521,7 @@ export function ProgramClassDetailView() {
               </div>
 
               <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-                <div className="grid size-12 place-items-center rounded-full bg-[#e9efff] text-sm font-bold text-[#002b6b]">
+                <div className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full text-sm font-bold">
                   {selectedStudentForView.name
                     ?.split(' ')
                     .filter(Boolean)
@@ -575,7 +575,7 @@ export function ProgramClassDetailView() {
                 <Button
                   type="button"
                   onClick={() => setSelectedStudentForView(null)}
-                  className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                  className="bg-accent hover:bg-accent-strong text-white"
                 >
                   Đóng
                 </Button>
@@ -629,7 +629,7 @@ export function ProgramClassDetailView() {
                     type="text"
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
-                    className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                    className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                   />
                 </div>
 
@@ -642,7 +642,7 @@ export function ProgramClassDetailView() {
                     value={editPhone}
                     onChange={(e) => setEditPhone(e.target.value)}
                     placeholder="VD: 0912345678"
-                    className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                    className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                   />
                 </div>
 
@@ -652,7 +652,7 @@ export function ProgramClassDetailView() {
                     type="date"
                     value={editDob}
                     onChange={(e) => setEditDob(e.target.value)}
-                    className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                    className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                   />
                 </div>
 
@@ -667,7 +667,7 @@ export function ProgramClassDetailView() {
                       value={adminReason}
                       onChange={(e) => setAdminReason(e.target.value)}
                       placeholder="Nhập lý do sửa thông tin sinh viên..."
-                      className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                      className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                     />
                   </div>
                 )}
@@ -684,7 +684,7 @@ export function ProgramClassDetailView() {
                   <Button
                     type="submit"
                     disabled={updateStudentMutation.isPending}
-                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                    className="bg-accent hover:bg-accent-strong text-white"
                   >
                     {updateStudentMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
                   </Button>
@@ -736,7 +736,7 @@ export function ProgramClassDetailView() {
                   <select
                     value={targetMoveClassId}
                     onChange={(e) => setTargetMoveClassId(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                    className="focus:border-accent mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs focus:outline-none"
                   >
                     {otherClasses.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -757,7 +757,7 @@ export function ProgramClassDetailView() {
                       value={adminReason}
                       onChange={(e) => setAdminReason(e.target.value)}
                       placeholder="Nhập lý do chuyển lớp..."
-                      className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                      className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                     />
                   </div>
                 )}
@@ -774,7 +774,7 @@ export function ProgramClassDetailView() {
                   <Button
                     type="submit"
                     disabled={moveEnrollmentMutation.isPending || !targetMoveClassId}
-                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                    className="bg-accent hover:bg-accent-strong text-white"
                   >
                     {moveEnrollmentMutation.isPending ? 'Đang chuyển...' : 'Xác nhận chuyển lớp'}
                   </Button>

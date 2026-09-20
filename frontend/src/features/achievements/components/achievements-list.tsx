@@ -95,7 +95,7 @@ function AchievementFileChips({
     const isLoading = loadingPreviewId === file.fileId;
     return (
       <div className="group inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50">
-        <FileText className="size-3.5 shrink-0 text-[#002b6b]" />
+        <FileText className="text-accent size-3.5 shrink-0" />
         <span
           className="max-w-[170px] truncate text-[11.5px] font-medium text-slate-800"
           title={file.originalName}
@@ -110,11 +110,11 @@ function AchievementFileChips({
               e.stopPropagation();
               void onPreview(file);
             }}
-            className="grid size-6 place-items-center rounded text-slate-500 transition-colors hover:bg-[#edf3ff] hover:text-[#002b6b]"
+            className="hover:bg-accent-soft hover:text-accent grid size-6 place-items-center rounded text-slate-500 transition-colors"
             title="Xem trước"
           >
             {isLoading ? (
-              <LoaderCircle className="size-3 animate-spin text-[#002b6b]" />
+              <LoaderCircle className="text-accent size-3 animate-spin" />
             ) : (
               <Eye className="size-3" />
             )}
@@ -140,9 +140,9 @@ function AchievementFileChips({
   const isLoading = loadingPreviewId === firstFile.fileId;
   return (
     <div className="group inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50">
-      <Paperclip className="size-3.5 shrink-0 text-[#002b6b]" />
+      <Paperclip className="text-accent size-3.5 shrink-0" />
       <span
-        className="cursor-pointer text-[11.5px] font-semibold text-[#002b6b] hover:underline"
+        className="text-accent cursor-pointer text-[11.5px] font-semibold hover:underline"
         onClick={(e) => {
           e.stopPropagation();
           onViewAll();
@@ -159,11 +159,11 @@ function AchievementFileChips({
             e.stopPropagation();
             void onPreview(firstFile);
           }}
-          className="grid size-6 place-items-center rounded text-slate-500 transition-colors hover:bg-[#edf3ff] hover:text-[#002b6b]"
+          className="hover:bg-accent-soft hover:text-accent grid size-6 place-items-center rounded text-slate-500 transition-colors"
           title="Xem nhanh tệp đầu tiên"
         >
           {isLoading ? (
-            <LoaderCircle className="size-3 animate-spin text-[#002b6b]" />
+            <LoaderCircle className="text-accent size-3 animate-spin" />
           ) : (
             <Eye className="size-3" />
           )}
@@ -252,8 +252,8 @@ export function AchievementsList(props: ListProps) {
   if (props.achievements.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs sm:p-12">
-        <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 text-[#002b6b] ring-8 ring-blue-50/50">
-          <FileCheck2 aria-hidden="true" className="size-8 text-[#002b6b]" />
+        <div className="text-accent mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 ring-8 ring-blue-50/50">
+          <FileCheck2 aria-hidden="true" className="text-accent size-8" />
         </div>
         <h2 className="mt-4 text-lg font-bold text-slate-900">
           Chưa có thành tích hoặc minh chứng nào
@@ -266,7 +266,7 @@ export function AchievementsList(props: ListProps) {
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <a
             href="/dashboard/achievements/declare"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]"
+            className="bg-accent hover:bg-accent-strong inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold text-white shadow-xs"
           >
             <FileText className="size-3.5" /> Khai báo thành tích của bạn
           </a>
@@ -283,7 +283,7 @@ export function AchievementsList(props: ListProps) {
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-[#f7f9fc] text-[11px] font-bold tracking-[0.05em] text-[#434651] uppercase">
+              <tr className="bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] uppercase">
                 <th scope="col" className="w-12 px-3.5 py-3 text-center">
                   #
                 </th>
@@ -332,7 +332,7 @@ export function AchievementsList(props: ListProps) {
                   <tr
                     key={achievement.id}
                     onClick={() => setSelectedForDetail(achievement)}
-                    className="group cursor-pointer transition-colors odd:bg-white even:bg-slate-50/35 hover:bg-[#edf3ff]/60"
+                    className="group hover:bg-accent-soft/60 cursor-pointer transition-colors odd:bg-white even:bg-slate-50/35"
                   >
                     {/* # Column */}
                     <td className="px-3.5 py-4 text-center align-middle font-mono text-xs text-slate-400">
@@ -761,7 +761,7 @@ function AchievementDetailModal({
         <div className="flex items-start justify-between border-b border-slate-100 bg-slate-50/70 p-5">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold tracking-wider text-[#002b6b] uppercase">
+              <span className="text-accent text-[11px] font-bold tracking-wider uppercase">
                 {achievement.achievementType?.name}
               </span>
               <span
@@ -851,7 +851,7 @@ function AchievementDetailModal({
           <div className="rounded-xl border border-slate-200 p-4">
             <div className="mb-3 flex items-center justify-between">
               <h4 className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-700 uppercase">
-                <Paperclip className="size-3.5 text-[#002b6b]" />
+                <Paperclip className="text-accent size-3.5" />
                 Tệp minh chứng đính kèm ({achievement.evidence.length})
               </h4>
               <span className="text-[11px] text-slate-400">Tối đa 5 tệp</span>
@@ -875,7 +875,7 @@ function AchievementDetailModal({
                       }`}
                     >
                       <div className="flex items-center gap-2 truncate">
-                        <FileText className="size-4 shrink-0 text-[#002b6b]" />
+                        <FileText className="text-accent size-4 shrink-0" />
                         <span className="truncate font-medium text-slate-800">
                           {evidence.originalName}
                         </span>
@@ -894,7 +894,7 @@ function AchievementDetailModal({
                           title="Xem trước"
                         >
                           {loadingPreviewId === evidence.fileId ? (
-                            <LoaderCircle className="size-3 animate-spin text-[#002b6b]" />
+                            <LoaderCircle className="text-accent size-3 animate-spin" />
                           ) : (
                             <Eye className="size-3 text-slate-600" />
                           )}
@@ -920,7 +920,7 @@ function AchievementDetailModal({
             {canEdit && achievement.evidence.length < 5 && (
               <div
                 {...dropzone.getRootProps()}
-                className="mt-3 cursor-pointer rounded-xl border-2 border-dashed border-slate-200 p-4 text-center transition-colors hover:border-[#002b6b] hover:bg-slate-50"
+                className="hover:border-accent mt-3 cursor-pointer rounded-xl border-2 border-dashed border-slate-200 p-4 text-center transition-colors hover:bg-slate-50"
               >
                 <input {...dropzone.getInputProps()} />
                 <Upload className="mx-auto size-5 text-slate-400" />
@@ -943,7 +943,7 @@ function AchievementDetailModal({
               type="button"
               size="sm"
               onClick={onEdit}
-              className="gap-1.5 bg-[#002b6b] text-white hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong gap-1.5 text-white"
             >
               <Pencil className="size-3.5" />
               <span>Chỉnh sửa thông tin</span>

@@ -51,7 +51,7 @@ export function ProgramReadOnlyField({ label, value, hint, className }: ProgramR
       <span className="block text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
         {label}
       </span>
-      <div className="min-h-9 rounded-md border border-slate-200/80 bg-[#f8fafc] px-3 py-1.5 text-xs font-medium text-slate-900">
+      <div className="bg-bg min-h-9 rounded-md border border-slate-200/80 px-3 py-1.5 text-xs font-medium text-slate-900">
         {value ?? <span className="font-normal text-slate-400 italic">Chưa có thông tin</span>}
       </div>
       {hint && <p className="text-[11px] text-slate-500">{hint}</p>}
@@ -69,7 +69,7 @@ export function ProgramSummaryBar({ icon, content, className }: ProgramSummaryBa
   return (
     <div
       className={cn(
-        'flex items-center gap-2.5 rounded-lg border border-[#d9e2ff] bg-[#f4f7ff] px-3 py-2 text-xs text-[#002b6b]',
+        'border-accent-line bg-accent-soft text-accent flex items-center gap-2.5 rounded-lg border px-3 py-2 text-xs',
         className,
       )}
     >

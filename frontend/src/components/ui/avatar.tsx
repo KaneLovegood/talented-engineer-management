@@ -29,19 +29,19 @@ export function getStatusDotConfig(status?: UserStatus): {
   switch (status?.toUpperCase()) {
     case 'ACTIVE':
       return {
-        colorClass: 'bg-emerald-500',
+        colorClass: 'bg-ok',
         label: 'Hoạt động',
       };
     case 'BUSY':
       return {
-        colorClass: 'bg-rose-500',
+        colorClass: 'bg-danger',
         label: 'Đang bận',
       };
     case 'DISABLED':
     case 'INACTIVE':
     default:
       return {
-        colorClass: 'bg-slate-400',
+        colorClass: 'bg-fg-subtle',
         label: status === 'DISABLED' ? 'Ngưng hoạt động' : 'Không xác định',
       };
   }
@@ -73,7 +73,7 @@ export function UserAvatar({
   return (
     <div className={`relative inline-block shrink-0 ${className}`} {...props}>
       <div
-        className={`flex items-center justify-center rounded-full border border-[#002b6b]/15 bg-gradient-to-br from-[#002b6b]/10 to-[#1a428a]/20 font-bold text-[#002b6b] shadow-2xs ${sizeClasses[size]}`}
+        className={`border-accent/15 text-accent from-accent/10 to-accent-strong/20 flex items-center justify-center rounded-full border bg-gradient-to-br font-bold shadow-2xs ${sizeClasses[size]}`}
       >
         {imageUrl ? (
           <Image

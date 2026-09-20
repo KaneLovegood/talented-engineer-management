@@ -45,7 +45,7 @@ export function Pagination({
       data-slot="pagination"
       className={cn(
         'flex flex-col items-center justify-between gap-3',
-        variant === 'bordered' && 'border-t border-slate-200 bg-slate-50/50 px-6 py-3.5',
+        variant === 'bordered' && 'border-line bg-surface-2/50 border-t px-6 py-3.5',
         variant === 'default' && 'py-3',
         variant === 'compact' && 'py-1',
         'sm:flex-row',
@@ -53,12 +53,10 @@ export function Pagination({
       )}
     >
       {totalItems !== undefined && (
-        <div className="text-xs text-slate-500">
+        <div className="text-fg-subtle text-xs">
           Hiển thị{' '}
-          <span className="font-medium text-slate-700">
-            {currentCount ?? Math.min(totalItems, 20)}
-          </span>{' '}
-          trên tổng số <span className="font-medium text-slate-700">{totalItems}</span> {itemLabel}
+          <span className="text-fg font-medium">{currentCount ?? Math.min(totalItems, 20)}</span>{' '}
+          trên tổng số <span className="text-fg font-medium">{totalItems}</span> {itemLabel}
         </div>
       )}
 
@@ -71,7 +69,7 @@ export function Pagination({
             disabled={disabled || !canGoPrev}
             onClick={() => onPageChange(1)}
             aria-label="Trang đầu"
-            className="h-8 gap-1 rounded-lg border-slate-200 text-xs hover:bg-white"
+            className="border-line text-fg hover:bg-surface-2 h-8 gap-1 rounded-lg text-xs"
           >
             <ChevronsLeft className="size-3.5" />
           </Button>
@@ -83,12 +81,12 @@ export function Pagination({
           size={btnSize}
           disabled={disabled || !canGoPrev}
           onClick={() => onPageChange(Math.max(1, page - 1))}
-          className="h-8 gap-1 rounded-lg border-slate-200 text-xs hover:bg-white"
+          className="border-line text-fg hover:bg-surface-2 h-8 gap-1 rounded-lg text-xs"
         >
           <ChevronLeft className="size-3.5" /> Trước
         </Button>
 
-        <span className="px-2 text-xs font-semibold text-slate-700">
+        <span className="text-fg px-2 text-xs font-semibold">
           Trang {page} / {Math.max(1, totalPages)}
         </span>
 
@@ -98,7 +96,7 @@ export function Pagination({
           size={btnSize}
           disabled={disabled || !canGoNext}
           onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-          className="h-8 gap-1 rounded-lg border-slate-200 text-xs hover:bg-white"
+          className="border-line text-fg hover:bg-surface-2 h-8 gap-1 rounded-lg text-xs"
         >
           Sau <ChevronRight className="size-3.5" />
         </Button>
@@ -111,7 +109,7 @@ export function Pagination({
             disabled={disabled || !canGoNext}
             onClick={() => onPageChange(totalPages)}
             aria-label="Trang cuối"
-            className="h-8 gap-1 rounded-lg border-slate-200 text-xs hover:bg-white"
+            className="border-line text-fg hover:bg-surface-2 h-8 gap-1 rounded-lg text-xs"
           >
             <ChevronsRight className="size-3.5" />
           </Button>

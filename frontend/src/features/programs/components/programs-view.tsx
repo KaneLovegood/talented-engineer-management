@@ -223,16 +223,16 @@ export function ProgramsView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
+            <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
               <GraduationCap className="size-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
                 Chương trình
               </h1>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -244,7 +244,7 @@ export function ProgramsView() {
             <Button
               nativeButton={false}
               render={<Link href="/dashboard/programs/new" />}
-              className="h-10 bg-[#002b6b] px-4 text-white shadow-xs transition-all hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong h-10 px-4 text-white shadow-xs transition-all"
             >
               <Plus aria-hidden="true" className="mr-1.5 size-4" />
               Thêm chương trình
@@ -263,7 +263,7 @@ export function ProgramsView() {
                 type="button"
                 variant="ghost"
                 onClick={handleResetFilters}
-                className="h-7 cursor-pointer gap-1 px-2 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/5"
+                className="text-accent hover:bg-accent/5 h-7 cursor-pointer gap-1 px-2 text-xs font-semibold"
               >
                 <RotateCcw className="size-3" />
                 Xóa bộ lọc
@@ -284,7 +284,7 @@ export function ProgramsView() {
                 onChange={(event) => void setFilters({ q: event.target.value || null })}
                 placeholder="Tìm theo tên, mã, ngành hoặc khoa..."
                 aria-label="Tìm kiếm chương trình"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-[#f8fafc] pr-4 pl-9 text-xs transition-colors placeholder:text-slate-400 focus:border-[#002b6b] focus:bg-white focus:outline-none"
+                className="bg-bg focus:border-accent h-10 w-full rounded-lg border border-slate-200 pr-4 pl-9 text-xs transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -299,7 +299,7 @@ export function ProgramsView() {
                     })
                   }
                   title="Chọn khoa hoặc đơn vị để lọc"
-                  className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+                  className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
                 >
                   <option value="ALL">Tất cả khoa / đơn vị</option>
                   {facultiesOptions.map((f) => (
@@ -309,7 +309,7 @@ export function ProgramsView() {
                   ))}
                 </select>
               ) : (
-                <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-[#f8fafc] px-3 text-xs font-medium text-slate-700">
+                <div className="bg-bg flex h-10 items-center rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700">
                   {facultiesOptions.find((f) => f.code === effectiveFacultyFilter)?.name ??
                     effectiveFacultyFilter}
                 </div>
@@ -326,7 +326,7 @@ export function ProgramsView() {
                   })
                 }
                 aria-label="Lọc theo khóa"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
                 <option value="ALL">Tất cả khóa</option>
                 {cohortOptions.map((c) => (
@@ -347,7 +347,7 @@ export function ProgramsView() {
                   })
                 }
                 aria-label="Lọc theo năm học"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
                 <option value="ALL">Tất cả năm học</option>
                 {academicYearOptions.map((y) => (
@@ -368,7 +368,7 @@ export function ProgramsView() {
                   })
                 }
                 aria-label="Lọc theo trạng thái"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
               >
                 <option value="ALL">Tất cả trạng thái</option>
                 <option value="ACTIVE">Đang hoạt động</option>
@@ -383,7 +383,7 @@ export function ProgramsView() {
         {error && (
           <div
             role="alert"
-            className="flex flex-col gap-3 rounded-xl border border-[#ba1a1a]/30 bg-[#ffdad6] p-4 text-sm text-[#93000a] sm:flex-row sm:items-center sm:justify-between"
+            className="border-danger/30 bg-danger-soft text-danger flex flex-col gap-3 rounded-xl border p-4 text-sm sm:flex-row sm:items-center sm:justify-between"
           >
             <span className="flex gap-2">
               <AlertTriangle aria-hidden="true" className="size-5 shrink-0" />
@@ -393,7 +393,7 @@ export function ProgramsView() {
               type="button"
               variant="outline"
               onClick={() => void programsQuery.refetch()}
-              className="h-9 border-[#ba1a1a]/40 bg-white"
+              className="border-danger/40 h-9 bg-white"
             >
               Thử lại
             </Button>
@@ -471,7 +471,7 @@ export function ProgramsView() {
                         <td className="px-4 py-3.5">
                           <Link
                             href={`/dashboard/programs/${program.id}`}
-                            className="font-semibold text-slate-900 transition-colors hover:text-[#002b6b] hover:underline"
+                            className="hover:text-accent font-semibold text-slate-900 transition-colors hover:underline"
                           >
                             {program.name}
                           </Link>
@@ -544,7 +544,7 @@ export function ProgramsView() {
                               href={`/dashboard/programs/${program.id}`}
                               title="Xem chi tiết chương trình"
                               aria-label={`Xem chi tiết chương trình ${program.name}`}
-                              className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
+                              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
                             >
                               <Eye className="size-4" />
                             </Link>
@@ -555,7 +555,7 @@ export function ProgramsView() {
                                 href={`/dashboard/programs/${program.id}`}
                                 title="Chỉnh sửa và quản lý lớp học"
                                 aria-label={`Chỉnh sửa chương trình ${program.name}`}
-                                className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
+                                className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
                               >
                                 <Edit className="size-4" />
                               </Link>
@@ -597,7 +597,7 @@ export function ProgramsView() {
         {/* Empty State */}
         {!isLoading && visiblePrograms.length === 0 && (
           <section className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center shadow-xs">
-            <span className="grid size-12 place-items-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
+            <span className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full">
               <GraduationCap aria-hidden="true" className="size-6" />
             </span>
             <h2 className="mt-4 font-[family-name:var(--font-hanken)] text-lg font-semibold text-slate-900">
@@ -682,7 +682,7 @@ export function ProgramsView() {
                 value={deleteAdminReason}
                 onChange={(e) => setDeleteAdminReason(e.target.value)}
                 placeholder="Nhập lý do xóa chương trình học..."
-                className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+                className="focus:border-accent focus:ring-accent w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:ring-1 focus:outline-none"
               />
             </div>
           )}

@@ -63,15 +63,15 @@ export function EditRuleSetDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-rule-set-title"
-      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#191c1e]/45 p-4"
+      className="bg-fg/45 fixed inset-0 z-50 grid place-items-center overflow-y-auto p-4"
     >
       <section className="my-8 w-full max-w-xl rounded-xl bg-white p-6 shadow-[0_16px_40px_rgba(0,0,0,0.2)]">
-        <div className="flex items-center justify-between border-b border-[#c4c6d2]/60 pb-3">
+        <div className="border-line-strong/60 flex items-center justify-between border-b pb-3">
           <div className="flex items-center gap-2">
-            <span className="grid size-8 place-items-center rounded-lg bg-[#d9e2ff] text-[#002b6b]">
+            <span className="bg-accent-soft text-accent grid size-8 place-items-center rounded-lg">
               <Pencil aria-hidden="true" className="size-4" />
             </span>
-            <h2 id="edit-rule-set-title" className="text-lg font-bold text-[#191c1e]">
+            <h2 id="edit-rule-set-title" className="text-fg text-lg font-bold">
               Chỉnh sửa thông tin bộ tiêu chí
             </h2>
           </div>
@@ -79,7 +79,7 @@ export function EditRuleSetDialog({
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="rounded-lg p-1.5 text-[#5d5f68] hover:bg-[#f2f4f7] hover:text-[#191c1e]"
+            className="text-fg-subtle hover:bg-surface-2 hover:text-fg rounded-lg p-1.5"
           >
             <X aria-hidden="true" className="size-5" />
           </button>
@@ -114,7 +114,7 @@ export function EditRuleSetDialog({
           </div>
 
           <div>
-            <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
+            <span className="text-fg-muted mb-1.5 block text-[12px] font-semibold tracking-[0.04em] uppercase">
               PHẠM VI CÔNG BỐ
             </span>
             <div className="grid gap-2.5 sm:grid-cols-3">
@@ -158,7 +158,7 @@ export function EditRuleSetDialog({
           </FormField>
 
           {error ? (
-            <p role="alert" className="text-sm text-[#ba1a1a]">
+            <p role="alert" className="text-danger text-sm">
               {error}
             </p>
           ) : null}
@@ -170,7 +170,7 @@ export function EditRuleSetDialog({
             <Button
               type="submit"
               disabled={isSaving}
-              className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong text-white"
             >
               {isSaving ? <LoaderCircle className="mr-1.5 size-4 animate-spin" /> : null}
               Lưu thay đổi

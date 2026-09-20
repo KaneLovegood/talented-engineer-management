@@ -143,7 +143,7 @@ function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps)
               value={className}
               onChange={(e) => setClassName(e.target.value)}
               placeholder="Ví dụ: DHKTPM19A"
-              className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+              className="focus:border-accent focus:ring-accent h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:ring-1 focus:outline-none"
             />
           </div>
         </div>
@@ -156,7 +156,7 @@ function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps)
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="Ví dụ: 0912345678"
-              className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+              className="focus:border-accent focus:ring-accent h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:ring-1 focus:outline-none"
             />
           </div>
         </div>
@@ -169,7 +169,7 @@ function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps)
               type="date"
               value={dateOfBirth}
               onChange={(e) => setDateOfBirth(e.target.value)}
-              className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+              className="focus:border-accent focus:ring-accent h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 focus:ring-1 focus:outline-none"
             />
           </div>
         </div>
@@ -183,7 +183,7 @@ function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps)
               value={placeOfBirth}
               onChange={(e) => setPlaceOfBirth(e.target.value)}
               placeholder="Ví dụ: TP. Hồ Chí Minh"
-              className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+              className="focus:border-accent focus:ring-accent h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:ring-1 focus:outline-none"
             />
           </div>
         </div>
@@ -197,7 +197,7 @@ function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps)
             type="checkbox"
             checked={publishEmail}
             onChange={(e) => setPublishEmail(e.target.checked)}
-            className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+            className="text-accent focus:ring-accent size-4 rounded"
           />
           <div className="text-xs">
             <span className="font-semibold text-slate-800">Hiển thị Email trường</span>
@@ -212,7 +212,7 @@ function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps)
             type="checkbox"
             checked={publishPhone}
             onChange={(e) => setPublishPhone(e.target.checked)}
-            className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+            className="text-accent focus:ring-accent size-4 rounded"
           />
           <div className="text-xs">
             <span className="font-semibold text-slate-800">Hiển thị Số điện thoại</span>
@@ -227,7 +227,7 @@ function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps)
             type="checkbox"
             checked={publishDob}
             onChange={(e) => setPublishDob(e.target.checked)}
-            className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+            className="text-accent focus:ring-accent size-4 rounded"
           />
           <div className="text-xs">
             <span className="font-semibold text-slate-800">Hiển thị Ngày sinh</span>
@@ -242,7 +242,7 @@ function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps)
             type="checkbox"
             checked={publishPlaceOfBirth}
             onChange={(e) => setPublishPlaceOfBirth(e.target.checked)}
-            className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+            className="text-accent focus:ring-accent size-4 rounded"
           />
           <div className="text-xs">
             <span className="font-semibold text-slate-800">Hiển thị Nơi sinh</span>
@@ -257,7 +257,7 @@ function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps)
         <Button
           type="submit"
           disabled={updateProfileMutation.isPending}
-          className="bg-[#002b6b] text-xs font-semibold text-white hover:bg-[#1a428a]"
+          className="bg-accent hover:bg-accent-strong text-xs font-semibold text-white"
         >
           <Save className="mr-1.5 size-3.5" />
           {updateProfileMutation.isPending ? 'Đang lưu...' : 'Lưu cài đặt hồ sơ'}
@@ -346,7 +346,7 @@ export function ProfileView() {
 
   if (!user) {
     return (
-      <main className="flex min-h-dvh flex-col bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
           <CardGridSkeleton count={2} label="Đang tải thông tin tài khoản..." />
         </div>
@@ -361,7 +361,7 @@ export function ProfileView() {
   };
 
   return (
-    <main className="flex min-h-dvh flex-col bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* User Profile Overview Card */}
         <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
@@ -412,7 +412,7 @@ export function ProfileView() {
             {/* Class info */}
             <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
               <h3 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-base font-bold text-slate-900">
-                <Users className="size-5 text-[#002b6b]" />
+                <Users className="text-accent size-5" />
                 Lớp sinh hoạt Kỹ sư tài năng của bạn
               </h3>
 
@@ -434,7 +434,7 @@ export function ProfileView() {
                     <Link href={`/dashboard/programs/${enrolledProgram.id}/classes/${myClass.id}`}>
                       <Button
                         size="sm"
-                        className="bg-[#002b6b] text-xs text-white hover:bg-[#1a428a]"
+                        className="bg-accent hover:bg-accent-strong text-xs text-white"
                       >
                         <ExternalLink className="mr-1.5 size-3" /> Xem danh sách lớp
                       </Button>
@@ -455,14 +455,14 @@ export function ProfileView() {
               className={cn(
                 'scroll-mt-28 space-y-5 rounded-2xl border bg-white p-6 shadow-xs transition-all duration-700',
                 isHighlighted
-                  ? 'scale-[1.005] border-[#002b6b] shadow-lg ring-4 ring-[#002b6b]/20'
+                  ? 'border-accent ring-accent/20 scale-[1.005] shadow-lg ring-4'
                   : 'border-slate-200/90',
               )}
             >
               <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                    <ShieldCheck className="size-5 text-[#002b6b]" />
+                    <ShieldCheck className="text-accent size-5" />
                     Thông tin cá nhân &amp; liên hệ
                   </h3>
                   <p className="mt-1 text-xs text-slate-500">
@@ -494,7 +494,7 @@ export function ProfileView() {
               <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
                 <div className="border-b border-slate-100 bg-slate-50/50 px-5 py-4">
                   <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                    <User className="size-4 text-[#002b6b]" />
+                    <User className="text-accent size-4" />
                     Thông tin tài khoản
                   </h3>
                 </div>
@@ -535,7 +535,7 @@ export function ProfileView() {
               <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
                 <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-6 py-4">
                   <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                    <Building2 className="size-4.5 text-[#002b6b]" />
+                    <Building2 className="text-accent size-4.5" />
                     Phạm vi quản lý &amp; Chuyên môn
                   </h3>
                   <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">

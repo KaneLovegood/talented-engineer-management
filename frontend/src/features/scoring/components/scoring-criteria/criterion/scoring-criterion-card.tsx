@@ -189,12 +189,12 @@ function FieldRuleBlock({ group }: { group: ScoringGroup }) {
   const hasCap = rawCap !== undefined && !isNaN(rawCap) && rawCap > 0;
 
   return (
-    <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-3 text-xs">
+    <div className="border-line bg-bg rounded-lg border p-3 text-xs">
       {/* Rule Header */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#e2e8f0] pb-2">
-        <div className="flex items-center gap-1.5 font-semibold text-[#002b6b]">
-          {group.method === 'TIERS' && <Layers className="size-3.5 text-[#395ca5]" />}
-          {group.method === 'LINEAR' && <Sliders className="size-3.5 text-[#395ca5]" />}
+      <div className="border-line flex flex-wrap items-center justify-between gap-1.5 border-b pb-2">
+        <div className="text-accent flex items-center gap-1.5 font-semibold">
+          {group.method === 'TIERS' && <Layers className="text-accent size-3.5" />}
+          {group.method === 'LINEAR' && <Sliders className="text-accent size-3.5" />}
           <span>Quy tắc: {getMethodLabel(group.method)}</span>
         </div>
 
@@ -215,12 +215,12 @@ function FieldRuleBlock({ group }: { group: ScoringGroup }) {
               return (
                 <div
                   key={tIdx}
-                  className="flex items-center justify-between rounded-md border border-[#e2e8f0] bg-white px-2.5 py-1.5 shadow-2xs"
+                  className="border-line flex items-center justify-between rounded-md border bg-white px-2.5 py-1.5 shadow-2xs"
                 >
-                  <span className="text-[11px] font-medium text-[#191c1e]">{condition}</span>
+                  <span className="text-fg text-[11px] font-medium">{condition}</span>
                   <span
                     className={`text-[11px] font-bold ${
-                      score < 0 ? 'text-rose-600' : 'text-[#002b6b]'
+                      score < 0 ? 'text-rose-600' : 'text-accent'
                     }`}
                   >
                     {score > 0 ? `+${score}` : score} điểm
@@ -233,14 +233,14 @@ function FieldRuleBlock({ group }: { group: ScoringGroup }) {
 
         {group.method === 'LINEAR' && (
           <div className="grid gap-2 sm:grid-cols-2">
-            <div className="rounded-md border border-[#e2e8f0] bg-white p-2 shadow-2xs">
+            <div className="border-line rounded-md border bg-white p-2 shadow-2xs">
               <div className="text-[10px] text-slate-400 uppercase">Mốc khởi điểm</div>
-              <div className="text-[11px] font-bold text-[#002b6b]">
+              <div className="text-accent text-[11px] font-bold">
                 Từ mốc &ge; {threshold} &rarr; +{baseScore} điểm
               </div>
             </div>
 
-            <div className="rounded-md border border-[#e2e8f0] bg-white p-2 shadow-2xs">
+            <div className="border-line rounded-md border bg-white p-2 shadow-2xs">
               <div className="text-[10px] text-slate-400 uppercase">Tăng theo bước</div>
               <div className="text-[11px] font-bold text-sky-800">
                 Mỗi +{unitSize} đơn vị &rarr; +{pointsPerUnit} điểm
@@ -308,7 +308,7 @@ export function ScoringCriterionCard({
   };
 
   return (
-    <article className="rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-xs transition hover:border-[#002b6b]/40">
+    <article className="border-line-strong hover:border-accent/40 rounded-xl border bg-white p-5 shadow-xs transition">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-2xl space-y-1">
@@ -316,22 +316,20 @@ export function ScoringCriterionCard({
             {index !== undefined && (
               <span className="font-mono text-xs font-bold text-slate-400">#{index + 1}</span>
             )}
-            <h3 className="font-[family-name:var(--font-hanken)] text-base font-bold text-[#002b6b]">
+            <h3 className="text-accent font-[family-name:var(--font-hanken)] text-base font-bold">
               {criterion.name}
             </h3>
 
             <span
               className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                criterion.isMandatory
-                  ? 'bg-[#ffdad6] text-[#93000a]'
-                  : 'bg-[#e9efff] text-[#002b6b]'
+                criterion.isMandatory ? 'bg-danger-soft text-danger' : 'bg-accent-soft text-accent'
               }`}
             >
               {criterion.isMandatory ? 'Bắt buộc' : 'Tự chọn'}
             </span>
 
             {criterion.templateCode && (
-              <span className="inline-flex items-center gap-1 rounded bg-[#d9e2ff] px-2 py-0.5 text-[10px] font-semibold text-[#002b6b]">
+              <span className="bg-accent-soft text-accent inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold">
                 <Sparkles className="size-2.5 text-amber-500" />
                 Tiêu chí mẫu
               </span>
@@ -339,21 +337,21 @@ export function ScoringCriterionCard({
           </div>
 
           {criterion.description && (
-            <p className="line-clamp-2 text-xs text-[#434651]">{criterion.description}</p>
+            <p className="text-fg-muted line-clamp-2 text-xs">{criterion.description}</p>
           )}
         </div>
 
         {/* Score Badges */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="rounded-lg bg-[#f0f4ff] px-3 py-1 text-center">
-            <div className="text-[10px] font-semibold text-[#62656f] uppercase">Điểm tối đa</div>
-            <div className="text-sm font-bold text-[#002b6b]">{criterion.maxScore} đ</div>
+          <div className="bg-accent-soft rounded-lg px-3 py-1 text-center">
+            <div className="text-fg-subtle text-[10px] font-semibold uppercase">Điểm tối đa</div>
+            <div className="text-accent text-sm font-bold">{criterion.maxScore} đ</div>
           </div>
 
           {criterion.weight !== 1 && (
             <div className="rounded-lg bg-slate-100 px-3 py-1 text-center">
-              <div className="text-[10px] font-semibold text-[#62656f] uppercase">Trọng số</div>
-              <div className="text-sm font-bold text-[#191c1e]">&times;{criterion.weight}</div>
+              <div className="text-fg-subtle text-[10px] font-semibold uppercase">Trọng số</div>
+              <div className="text-fg text-sm font-bold">&times;{criterion.weight}</div>
             </div>
           )}
 
@@ -369,9 +367,9 @@ export function ScoringCriterionCard({
       </div>
 
       {/* Fields & Rules Summary Toggle */}
-      <div className="mt-4 space-y-3 border-t border-[#f1f5f9] pt-3">
+      <div className="border-line mt-4 space-y-3 border-t pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-3 text-[#434651]">
+          <div className="text-fg-muted flex items-center gap-3">
             <span>
               <strong>{fields.length}</strong> trường thu thập
             </span>
@@ -384,7 +382,7 @@ export function ScoringCriterionCard({
           <button
             type="button"
             onClick={() => setIsExpanded(!isExpanded)}
-            className="flex items-center gap-1 text-[11px] font-semibold text-[#002b6b] hover:underline"
+            className="text-accent flex items-center gap-1 text-[11px] font-semibold hover:underline"
           >
             {isExpanded ? (
               <>
@@ -400,20 +398,20 @@ export function ScoringCriterionCard({
 
         {/* Expanded Details: Unified Field-to-Rule Architecture */}
         {isExpanded && (
-          <div className="space-y-4 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4">
+          <div className="border-line bg-bg space-y-4 rounded-xl border p-4">
             {/* 1. Fields & Directly Associated Scoring Rules */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                  <FileText className="size-4 text-[#002b6b]" />
-                  <h4 className="text-xs font-bold tracking-wide text-[#002b6b] uppercase">
+                  <FileText className="text-accent size-4" />
+                  <h4 className="text-accent text-xs font-bold tracking-wide uppercase">
                     Chi tiết trường nộp &amp; Quy tắc chấm điểm ({fields.length} trường)
                   </h4>
                 </div>
               </div>
 
               {fields.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-[#c4c6d2] bg-white p-4 text-center text-xs text-slate-400">
+                <p className="border-line-strong rounded-lg border border-dashed bg-white p-4 text-center text-xs text-slate-400">
                   Chưa có trường thông tin sinh viên nào được cấu hình.
                 </p>
               ) : (
@@ -426,27 +424,25 @@ export function ScoringCriterionCard({
                     return (
                       <div
                         key={f.key}
-                        className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-2xs transition hover:border-[#002b6b]/30"
+                        className="border-line hover:border-accent/30 rounded-xl border bg-white p-4 shadow-2xs transition"
                       >
                         {/* Field Header */}
-                        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#f1f5f9] pb-3">
+                        <div className="border-line flex flex-wrap items-start justify-between gap-2 border-b pb-3">
                           <div className="flex items-center gap-2">
-                            <span className="grid size-6 place-items-center rounded-md bg-[#d9e2ff] text-xs font-bold text-[#002b6b]">
+                            <span className="bg-accent-soft text-accent grid size-6 place-items-center rounded-md text-xs font-bold">
                               {fIdx + 1}
                             </span>
-                            <div className="flex items-center gap-1.5 font-bold text-[#191c1e]">
-                              {f.type === 'number' && <Hash className="size-4 text-[#395ca5]" />}
-                              {f.type === 'date' && <Calendar className="size-4 text-[#0b6b3e]" />}
-                              {f.type === 'select' && (
-                                <ListFilter className="size-4 text-[#d97706]" />
-                              )}
+                            <div className="text-fg flex items-center gap-1.5 font-bold">
+                              {f.type === 'number' && <Hash className="text-accent size-4" />}
+                              {f.type === 'date' && <Calendar className="text-ok size-4" />}
+                              {f.type === 'select' && <ListFilter className="text-warn size-4" />}
                               {f.type === 'textarea' && (
-                                <FileText className="size-4 text-[#62656f]" />
+                                <FileText className="text-fg-subtle size-4" />
                               )}
                               {(!f.type || f.type === 'text') && (
-                                <Type className="size-4 text-[#002b6b]" />
+                                <Type className="text-accent size-4" />
                               )}
-                              <span className="text-sm text-[#002b6b]">{f.label}</span>
+                              <span className="text-accent text-sm">{f.label}</span>
                             </div>
                           </div>
 
@@ -467,7 +463,7 @@ export function ScoringCriterionCard({
                         </div>
 
                         {/* Field Metadata Constraints */}
-                        <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-[#434651]">
+                        <div className="text-fg-muted mt-2.5 flex flex-wrap items-center gap-2 text-xs">
                           {f.placeholder && (
                             <span className="text-slate-500 italic">
                               Gợi ý: &ldquo;{f.placeholder}&rdquo;
@@ -497,8 +493,8 @@ export function ScoringCriterionCard({
 
                         {/* Associated Scoring Rule */}
                         <div className="mt-3.5 space-y-2">
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-[#002b6b]">
-                            <ArrowRight className="size-3.5 text-[#395ca5]" />
+                          <div className="text-accent flex items-center gap-1.5 text-xs font-bold">
+                            <ArrowRight className="text-accent size-3.5" />
                             <span>Cơ chế tính điểm cho trường này:</span>
                           </div>
 
@@ -521,8 +517,8 @@ export function ScoringCriterionCard({
             {matrixGroups.length > 0 && (
               <div className="space-y-2.5">
                 <div className="flex items-center gap-1.5">
-                  <Grid3X3 className="size-4 text-[#002b6b]" />
-                  <h4 className="text-xs font-bold tracking-wide text-[#002b6b] uppercase">
+                  <Grid3X3 className="text-accent size-4" />
+                  <h4 className="text-accent text-xs font-bold tracking-wide uppercase">
                     Quy tắc Ma trận kết hợp ({matrixGroups.length} nhóm)
                   </h4>
                 </div>
@@ -530,18 +526,18 @@ export function ScoringCriterionCard({
                 {matrixGroups.map((group) => (
                   <div
                     key={group.id}
-                    className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-2xs"
+                    className="border-line rounded-xl border bg-white p-4 shadow-2xs"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f1f5f9] pb-2.5 text-xs">
+                    <div className="border-line flex flex-wrap items-center justify-between gap-2 border-b pb-2.5 text-xs">
                       <div className="flex items-center gap-2">
-                        <span className="grid size-6 place-items-center rounded-md bg-[#d9e2ff] text-[#002b6b]">
+                        <span className="bg-accent-soft text-accent grid size-6 place-items-center rounded-md">
                           <Grid3X3 className="size-3.5" />
                         </span>
-                        <span className="font-bold text-[#002b6b]">
+                        <span className="text-accent font-bold">
                           {getFieldLabel(group.fieldKey)} &times;{' '}
                           {getFieldLabel(group.secondaryFieldKey ?? '')}
                         </span>
-                        <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-[#434651]">
+                        <span className="text-fg-muted rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold">
                           Ma trận 2 chiều
                         </span>
                       </div>
@@ -561,14 +557,14 @@ export function ScoringCriterionCard({
                         return (
                           <div
                             key={cIdx}
-                            className="flex items-center justify-between rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-xs"
+                            className="border-line bg-bg flex items-center justify-between rounded-lg border px-3 py-2 text-xs"
                           >
-                            <div className="flex items-center gap-1.5 font-medium text-[#191c1e]">
+                            <div className="text-fg flex items-center gap-1.5 font-medium">
                               <span>{rowText}</span>
                               <span className="text-slate-300">&times;</span>
                               <span>{colText}</span>
                             </div>
-                            <span className="font-bold text-[#002b6b]">
+                            <span className="text-accent font-bold">
                               {score > 0 ? `+${score}` : score} đ
                             </span>
                           </div>
@@ -581,28 +577,28 @@ export function ScoringCriterionCard({
             )}
 
             {/* 3. Global Evaluation & Evidence Configuration */}
-            <div className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-2xs">
+            <div className="border-line rounded-xl border bg-white p-4 shadow-2xs">
               <div className="mb-3 flex items-center gap-1.5">
-                <FileCheck className="size-4 text-[#002b6b]" />
-                <h4 className="text-xs font-bold tracking-wide text-[#002b6b] uppercase">
+                <FileCheck className="text-accent size-4" />
+                <h4 className="text-accent text-xs font-bold tracking-wide uppercase">
                   Cấu hình đánh giá &amp; Minh chứng tiêu chí
                 </h4>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
-                <div className="flex items-center gap-2.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#f0f4ff] text-[#002b6b]">
+                <div className="border-line bg-bg flex items-center gap-2.5 rounded-lg border p-2.5">
+                  <span className="bg-accent-soft text-accent grid size-7 shrink-0 place-items-center rounded-md">
                     <Scale className="size-3.5" />
                   </span>
                   <div className="min-w-0">
                     <div className="text-[10px] text-slate-400 uppercase">Trọng số</div>
-                    <div className="truncate font-bold text-[#002b6b]">
+                    <div className="text-accent truncate font-bold">
                       &times;{criterion.weight ?? 1}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
+                <div className="border-line bg-bg flex items-center gap-2.5 rounded-lg border p-2.5">
                   <span className="grid size-7 shrink-0 place-items-center rounded-md bg-amber-50 text-amber-700">
                     <Hash className="size-3.5" />
                   </span>
@@ -614,27 +610,27 @@ export function ScoringCriterionCard({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
+                <div className="border-line bg-bg flex items-center gap-2.5 rounded-lg border p-2.5">
                   <span className="grid size-7 shrink-0 place-items-center rounded-md bg-emerald-50 text-emerald-700">
                     <FileCheck className="size-3.5" />
                   </span>
                   <div className="min-w-0">
                     <div className="text-[10px] text-slate-400 uppercase">Minh chứng</div>
-                    <div className="truncate font-bold text-[#191c1e]">
+                    <div className="text-fg truncate font-bold">
                       {criterion.allowMultipleEvidence ? 'Nộp nhiều file' : 'Tối đa 1 file'}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#d9e2ff] text-[#002b6b]">
+                <div className="border-line bg-bg flex items-center gap-2.5 rounded-lg border p-2.5">
+                  <span className="bg-accent-soft text-accent grid size-7 shrink-0 place-items-center rounded-md">
                     <Tag className="size-3.5" />
                   </span>
                   <div className="min-w-0">
                     <div className="text-[10px] text-slate-400 uppercase">Tính chất</div>
                     <div
                       className={`truncate font-bold ${
-                        criterion.isMandatory ? 'text-rose-700' : 'text-[#002b6b]'
+                        criterion.isMandatory ? 'text-rose-700' : 'text-accent'
                       }`}
                     >
                       {criterion.isMandatory ? 'Bắt buộc đạt' : 'Cộng điểm thêm'}
@@ -648,14 +644,14 @@ export function ScoringCriterionCard({
       </div>
 
       {/* Action Footer */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#f1f5f9] pt-3">
+      <div className="border-line mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
         <div className="flex items-center gap-2">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setShowStudentPreview(true)}
-            className="h-8 gap-1.5 text-xs text-[#002b6b] hover:bg-[#e9efff]"
+            className="text-accent hover:bg-accent-soft h-8 gap-1.5 text-xs"
           >
             <Eye className="size-3.5" /> Xem form sinh viên
           </Button>
@@ -665,7 +661,7 @@ export function ScoringCriterionCard({
             variant="outline"
             size="sm"
             onClick={onPreview}
-            className="h-8 gap-1.5 text-xs text-[#002b6b] hover:bg-[#e9efff]"
+            className="text-accent hover:bg-accent-soft h-8 gap-1.5 text-xs"
           >
             <Calculator className="size-3.5" /> Thử tính điểm
           </Button>
@@ -679,7 +675,7 @@ export function ScoringCriterionCard({
               size="sm"
               disabled={isBusy}
               onClick={onEdit}
-              className="h-8 gap-1.5 text-xs text-[#002b6b] hover:bg-[#f0f4ff]"
+              className="text-accent hover:bg-accent-soft h-8 gap-1.5 text-xs"
             >
               <Pencil className="size-3.5" /> Chỉnh sửa
             </Button>

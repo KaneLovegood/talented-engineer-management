@@ -68,7 +68,7 @@ export function StudentApplicationDrawer({
           {/* Header */}
           <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-6 py-4 dark:border-slate-800 dark:bg-slate-950">
             <div className="flex items-center gap-2.5">
-              <div className="grid size-8 place-items-center rounded-lg bg-[#edf3ff] text-[#002b6b] dark:bg-blue-950 dark:text-blue-300">
+              <div className="bg-accent-soft text-accent grid size-8 place-items-center rounded-lg dark:bg-blue-950 dark:text-blue-300">
                 {isLetter ? <FileText className="size-4" /> : <GraduationCap className="size-4" />}
               </div>
               <div>
@@ -95,7 +95,7 @@ export function StudentApplicationDrawer({
                   <span className="block text-[11px] font-medium text-slate-400">
                     Nguyện vọng đăng ký:
                   </span>
-                  <p className="mt-1 text-sm font-bold text-[#002b6b] dark:text-blue-400">
+                  <p className="text-accent mt-1 text-sm font-bold dark:text-blue-400">
                     {selectedApp?.programName ||
                       matchingCycle?.programName ||
                       'Chương trình Kỹ sư tài năng'}
@@ -115,7 +115,7 @@ export function StudentApplicationDrawer({
 
                   <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
                     <span className="block text-[11px] text-slate-400">Mã số sinh viên (MSSV)</span>
-                    <span className="mt-0.5 block font-mono font-bold text-[#002b6b] dark:text-blue-400">
+                    <span className="text-accent mt-0.5 block font-mono font-bold dark:text-blue-400">
                       {applicationForm?.studentCode || selectedApp?.studentCode || '—'}
                     </span>
                   </div>
@@ -190,7 +190,7 @@ export function StudentApplicationDrawer({
                           <span className="font-bold text-slate-900 dark:text-slate-100">
                             {item.stage || `Giai đoạn ${idx + 1}`}
                           </span>
-                          <span className="font-mono text-[11px] font-semibold text-[#002b6b] dark:text-blue-400">
+                          <span className="text-accent font-mono text-[11px] font-semibold dark:text-blue-400">
                             Học kỳ {idx + 1}
                           </span>
                         </div>
@@ -234,7 +234,7 @@ export function StudentApplicationDrawer({
                 onClose();
                 onSwitchToTab(isLetter ? 'APPLICATION_FORM' : 'STUDY_PLAN');
               }}
-              className="gap-1.5 bg-[#002b6b] text-xs font-semibold text-white hover:bg-[#002052] dark:bg-blue-600 dark:hover:bg-blue-700"
+              className="bg-accent hover:bg-accent-strong gap-1.5 text-xs font-semibold text-white dark:bg-blue-600 dark:hover:bg-blue-700"
             >
               Chuyển sang Tab đầy đủ <ArrowRight className="size-3.5" />
             </Button>

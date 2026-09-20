@@ -66,23 +66,23 @@ function formatDate(dateStr?: string | null) {
 const studentStatusDisplay: Record<string, { label: string; className: string }> = {
   SUBMITTED: {
     label: 'Đã nộp hồ sơ',
-    className: 'bg-[#e9efff] text-[#002b6b] border border-[#c6d7fe]',
+    className: 'bg-accent-soft text-accent border border-accent-line',
   },
   UNDER_REVIEW: {
     label: 'Đang thẩm định',
-    className: 'bg-[#dbeafe] text-[#1d4ed8] border border-[#93c5fd]',
+    className: 'bg-accent-soft text-accent border border-accent-line',
   },
   NEEDS_SUPPLEMENT: {
     label: 'Cần bổ sung',
-    className: 'bg-[#ffedd5] text-[#c2410c] border border-[#fed7aa]',
+    className: 'bg-warn-soft text-warn border bg-warn-soft',
   },
   APPROVED: {
     label: 'Đã duyệt đạt',
-    className: 'bg-[#d1fae5] text-[#047857] border border-[#a7f3d0]',
+    className: 'bg-ok-soft text-ok border bg-ok-soft',
   },
   REJECTED: {
     label: 'Không đạt',
-    className: 'bg-[#ffdada] text-red-600 border border-[#fecaca]',
+    className: 'bg-danger-soft text-red-600 border bg-danger-soft',
   },
   DRAFT: {
     label: 'Bản nháp',
@@ -129,7 +129,14 @@ function DonutChart({
     <div className="relative size-44">
       <svg className="size-full -rotate-90" viewBox="0 0 160 160" aria-hidden="true">
         {/* Background track */}
-        <circle cx="80" cy="80" r="62" fill="none" stroke="#e2e8f0" strokeWidth="18" />
+        <circle
+          cx="80"
+          cy="80"
+          r="62"
+          fill="none"
+          stroke="var(--color-surface-2)"
+          strokeWidth="18"
+        />
 
         {total > 0 && (
           <>
@@ -140,7 +147,7 @@ function DonutChart({
                 cy="80"
                 r="62"
                 fill="none"
-                stroke="#10b981"
+                stroke="var(--color-ok)"
                 strokeWidth="18"
                 strokeDasharray={`${lenApproved} ${CIRCUMFERENCE}`}
                 strokeDashoffset={offsetApproved}
@@ -153,7 +160,7 @@ function DonutChart({
                 cy="80"
                 r="62"
                 fill="none"
-                stroke="#005db4"
+                stroke="var(--color-accent)"
                 strokeWidth="18"
                 strokeDasharray={`${lenReviewing} ${CIRCUMFERENCE}`}
                 strokeDashoffset={offsetReviewing}
@@ -166,7 +173,7 @@ function DonutChart({
                 cy="80"
                 r="62"
                 fill="none"
-                stroke="#f59e0b"
+                stroke="var(--color-warn)"
                 strokeWidth="18"
                 strokeDasharray={`${lenNeedsSupplement} ${CIRCUMFERENCE}`}
                 strokeDashoffset={offsetNeedsSupplement}
@@ -179,7 +186,7 @@ function DonutChart({
                 cy="80"
                 r="62"
                 fill="none"
-                stroke="#ef4444"
+                stroke="var(--color-danger)"
                 strokeWidth="18"
                 strokeDasharray={`${lenRejected} ${CIRCUMFERENCE}`}
                 strokeDashoffset={offsetRejected}
@@ -192,7 +199,7 @@ function DonutChart({
                 cy="80"
                 r="62"
                 fill="none"
-                stroke="#94a3b8"
+                stroke="var(--color-fg-subtle)"
                 strokeWidth="18"
                 strokeDasharray={`${lenUnprocessed} ${CIRCUMFERENCE}`}
                 strokeDashoffset={offsetUnprocessed}
@@ -202,10 +209,10 @@ function DonutChart({
         )}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="font-[family-name:var(--font-hanken)] text-3xl font-bold text-[#002b6b]">
+        <span className="text-accent font-[family-name:var(--font-hanken)] text-3xl font-bold">
           {total > 0 ? `${percent}%` : '0%'}
         </span>
-        <span className="text-xs font-medium text-[#434651]">
+        <span className="text-fg-muted text-xs font-medium">
           {total > 0 ? 'Đã xử lý' : 'Chưa có hồ sơ'}
         </span>
       </div>
@@ -219,7 +226,7 @@ function MetricCard({ metric }: { metric: Metric }) {
   return (
     <article className={`${cardClassName} flex min-h-[116px] items-center justify-between p-5`}>
       <div className="min-w-0 flex-1 pr-2">
-        <p className="text-[12px] leading-4 font-semibold tracking-[0.05em] text-[#434651] uppercase">
+        <p className="text-fg-muted text-[12px] leading-4 font-semibold tracking-[0.05em] uppercase">
           {metric.label}
         </p>
         <p
@@ -314,10 +321,10 @@ function StudentDashboardContent() {
   });
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] space-y-2 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Student Welcome Banner */}
-        <section className="relative overflow-hidden rounded-3xl bg-linear-to-r from-[#002b6b] via-[#0b428d] to-[#175aa6] p-6 text-white shadow-[0_8px_30px_rgba(0,43,107,0.15)] sm:p-8">
+        <section className="from-accent via-accent-strong to-accent-strong/90 relative overflow-hidden rounded-3xl bg-gradient-to-r p-6 text-white shadow-lg sm:p-8">
           <div className="relative z-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="space-y-2">
               <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight sm:text-3xl">
@@ -357,7 +364,7 @@ function StudentDashboardContent() {
                     </span>
                     <Link
                       href="/dashboard/profile?scroll=contact-info"
-                      className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-[#002b6b] shadow-2xs transition-colors hover:bg-amber-50"
+                      className="text-accent inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold shadow-2xs transition-colors hover:bg-amber-50"
                     >
                       <span>Cập nhật</span>
                       <ArrowRight className="size-3" />
@@ -395,16 +402,16 @@ function StudentDashboardContent() {
           <div className="flex items-center justify-between">
             <h2
               id="cycles-section-title"
-              className="flex items-center gap-2 font-[family-name:var(--font-hanken)] text-xl font-bold text-[#002b6b]"
+              className="text-accent flex items-center gap-2 font-[family-name:var(--font-hanken)] text-xl font-bold"
             >
-              <CalendarRange className="size-5 text-[#002b6b]" />
+              <CalendarRange className="text-accent size-5" />
               Các đợt xét tuyển đang mở
             </h2>
             <Link href="/dashboard/cycles">
               <Button
                 variant="outline"
                 size="sm"
-                className="border-[#002b6b]/30 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b] hover:text-white"
+                className="border-accent/30 text-accent hover:bg-accent text-xs font-semibold hover:text-white"
               >
                 Xem tất cả đợt <ArrowRight className="ml-1 size-3.5" />
               </Button>
@@ -430,21 +437,21 @@ function StudentDashboardContent() {
                 return (
                   <article
                     key={cycle.id}
-                    className="group flex flex-col gap-4 rounded-2xl border border-[#c4c6d2]/40 bg-white p-4 shadow-xs transition-all hover:border-[#395ca5]/50 hover:shadow-sm sm:p-5 lg:flex-row lg:items-center lg:justify-between"
+                    className="group border-line-strong/40 hover:border-accent/50 flex flex-col gap-4 rounded-2xl border bg-white p-4 shadow-xs transition-all hover:shadow-sm sm:p-5 lg:flex-row lg:items-center lg:justify-between"
                   >
                     {/* Left: Icon, Title & Badges */}
                     <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                      <div className="hidden size-11 shrink-0 place-items-center rounded-xl border border-[#395ca5]/20 bg-[#e9efff] text-[#002b6b] shadow-2xs sm:grid">
+                      <div className="border-accent/20 bg-accent-soft text-accent hidden size-11 shrink-0 place-items-center rounded-xl border shadow-2xs sm:grid">
                         <GraduationCap className="size-5" />
                       </div>
 
                       <div className="min-w-0 flex-1 space-y-1">
-                        <h3 className="text-base font-bold text-slate-900 transition-colors group-hover:text-[#002b6b]">
+                        <h3 className="group-hover:text-accent text-base font-bold text-slate-900 transition-colors">
                           {cycle.name}
                         </h3>
 
                         <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                          <span className="inline-flex rounded-md border border-[#c6d7fe] bg-[#edf3ff] px-2 py-0.5 text-[11px] font-bold text-[#002b6b]">
+                          <span className="border-accent-line bg-accent-soft text-accent inline-flex rounded-md border px-2 py-0.5 text-[11px] font-bold">
                             {cycle.type === 'ADMISSION'
                               ? 'Tuyển sinh mới'
                               : cycle.type === 'PROMOTION'
@@ -461,7 +468,7 @@ function StudentDashboardContent() {
                             </span>
                           )}
                           <span className="text-xs text-slate-300">•</span>
-                          <span className="text-xs font-medium text-[#002b6b]">
+                          <span className="text-accent text-xs font-medium">
                             {cycle.programName || 'Chương trình Kỹ sư Tài năng'}
                             {cycle.facultyName ? ` • ${cycle.facultyName}` : ''}
                           </span>
@@ -482,7 +489,7 @@ function StudentDashboardContent() {
                         </span>
                       </div>
                       <Link href={`/dashboard/cycles?cycleId=${cycle.id}`} className="shrink-0">
-                        <Button className="h-9.5 w-full bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1a428a] sm:w-auto">
+                        <Button className="bg-accent hover:bg-accent-strong h-9.5 w-full px-4 text-xs font-semibold text-white shadow-xs transition-colors sm:w-auto">
                           <Eye className="mr-1.5 size-3.5" />
                           {isRejected ? 'Xem & Đăng ký lại' : 'Xem chi tiết & Nộp hồ sơ'}
                         </Button>
@@ -500,9 +507,9 @@ function StudentDashboardContent() {
           <div className="flex items-center justify-between">
             <h2
               id="applications-section-title"
-              className="flex items-center gap-2 font-[family-name:var(--font-hanken)] text-xl font-bold text-[#002b6b]"
+              className="text-accent flex items-center gap-2 font-[family-name:var(--font-hanken)] text-xl font-bold"
             >
-              <FileCheck2 className="size-5 text-[#002b6b]" />
+              <FileCheck2 className="text-accent size-5" />
               Hồ sơ đã nộp
             </h2>
             <Link href="/dashboard/applications">
@@ -512,7 +519,7 @@ function StudentDashboardContent() {
             </Link>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-[#c4c6d2]/40 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
+          <div className="border-line-strong/40 overflow-hidden rounded-2xl border bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
             {applications.length === 0 ? (
               <div className="p-8 text-center">
                 <FileText className="mx-auto mb-2 size-10 text-slate-400" />
@@ -526,7 +533,7 @@ function StudentDashboardContent() {
                   <Link href="/dashboard/cycles">
                     <Button
                       size="sm"
-                      className="bg-[#002b6b] text-xs font-semibold text-white hover:bg-[#1a428a]"
+                      className="bg-accent hover:bg-accent-strong text-xs font-semibold text-white"
                     >
                       Đăng ký xét tuyển ngay
                     </Button>
@@ -536,7 +543,7 @@ function StudentDashboardContent() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[750px] border-collapse text-left">
-                  <thead className="border-b border-slate-200 bg-[#f7f9fc] text-[11px] font-bold tracking-[0.05em] text-[#434651] uppercase">
+                  <thead className="bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] uppercase">
                     <tr>
                       <th className="w-12 px-4 py-3.5 text-center">STT</th>
                       <th className="min-w-[200px] px-4 py-3.5">Đợt xét tuyển & Chương trình</th>
@@ -546,7 +553,7 @@ function StudentDashboardContent() {
                       <th className="w-36 px-4 py-3.5 text-center">Hành động</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#c4c6d2]/20 text-xs">
+                  <tbody className="divide-line-strong/20 divide-y text-xs">
                     {applications.map((app, idx) => {
                       const matchingCycle = cycles.find((c) => c.id === app.cycleId);
                       const cycleDisplayName =
@@ -585,7 +592,7 @@ function StudentDashboardContent() {
                             <div className="text-sm font-bold text-slate-900">
                               {cycleDisplayName}
                             </div>
-                            <span className="mt-0.5 block text-[11px] font-medium text-[#002b6b]">
+                            <span className="text-accent mt-0.5 block text-[11px] font-medium">
                               {programDisplayName}{' '}
                               {facultyDisplayName ? `• ${facultyDisplayName}` : ''}
                             </span>
@@ -599,7 +606,7 @@ function StudentDashboardContent() {
                           </td>
                           <td className="px-4 py-3.5 text-center">
                             {hasScore ? (
-                              <span className="inline-block rounded-lg border border-[#c6d7fe] bg-[#edf3ff] px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b]">
+                              <span className="border-accent-line bg-accent-soft text-accent inline-block rounded-lg border px-2.5 py-1 font-mono text-xs font-bold">
                                 {Number(app.totalScore).toFixed(2)}
                               </span>
                             ) : (
@@ -628,7 +635,7 @@ function StudentDashboardContent() {
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  className="h-8 border-[#002b6b]/30 px-3 text-xs font-semibold text-[#002b6b] shadow-2xs hover:bg-[#002b6b] hover:text-white"
+                                  className="border-accent/30 text-accent hover:bg-accent h-8 px-3 text-xs font-semibold shadow-2xs hover:text-white"
                                 >
                                   <Eye className="mr-1.5 size-3.5" /> Xem hồ sơ
                                 </Button>
@@ -735,8 +742,8 @@ function StaffDashboardContent() {
       value: String(activeProgramsCount),
       subtitle: `${totalProgramsCount} chương trình tổng số`,
       icon: GraduationCap,
-      iconClassName: 'bg-blue-100 text-[#002b6b]',
-      valueClassName: 'text-[#002b6b]',
+      iconClassName: 'bg-blue-100 text-accent',
+      valueClassName: 'text-accent',
     },
     {
       label: 'Đợt tuyển sinh đang mở',
@@ -765,7 +772,7 @@ function StaffDashboardContent() {
   ];
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <section aria-labelledby="dashboard-title" className="space-y-8">
           {/* Top Title & Actions Bar */}
@@ -773,18 +780,18 @@ function StaffDashboardContent() {
             <div>
               <h1
                 id="dashboard-title"
-                className="font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] text-[#002b6b] sm:text-[32px] sm:leading-10"
+                className="text-accent font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-10"
               >
                 Tổng quan hệ thống
               </h1>
-              <p className="mt-1 text-sm leading-5 text-[#434651]">
+              <p className="text-fg-muted mt-1 text-sm leading-5">
                 Theo dõi dữ liệu thực tế chương trình KSTN, đợt xét tuyển và tiến độ hồ sơ sinh viên
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
               <Link href="/dashboard/applications">
-                <Button className="gap-2 rounded-xl bg-[#002b6b] px-4 py-2 font-semibold text-white shadow-xs hover:bg-[#0b428d]">
+                <Button className="bg-accent hover:bg-accent-strong gap-2 rounded-xl px-4 py-2 font-semibold text-white shadow-xs">
                   <FileCheck2 className="size-4" />
                   <span>Thẩm định hồ sơ</span>
                   {pendingReviewCount > 0 && (
@@ -857,21 +864,21 @@ function StaffDashboardContent() {
                 <div className="mt-6 space-y-2.5 border-t border-slate-100 pt-4 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2 text-slate-700">
-                      <span className="size-2.5 rounded-full bg-[#10b981]" />
+                      <span className="bg-ok size-2.5 rounded-full" />
                       Đã duyệt đạt
                     </span>
                     <span className="font-semibold text-slate-900">{approvedCount} hồ sơ</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2 text-slate-700">
-                      <span className="size-2.5 rounded-full bg-[#005db4]" />
+                      <span className="text-accent size-2.5 rounded-full" />
                       Đang thẩm định
                     </span>
                     <span className="font-semibold text-slate-900">{reviewingCount} hồ sơ</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2 text-slate-700">
-                      <span className="size-2.5 rounded-full bg-[#f59e0b]" />
+                      <span className="bg-warn size-2.5 rounded-full" />
                       Cần bổ sung minh chứng
                     </span>
                     <span className="font-semibold text-slate-900">
@@ -880,14 +887,14 @@ function StaffDashboardContent() {
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2 text-slate-700">
-                      <span className="size-2.5 rounded-full bg-[#94a3b8]" />
+                      <span className="bg-fg-subtle size-2.5 rounded-full" />
                       Chờ tiếp nhận xử lý
                     </span>
                     <span className="font-semibold text-slate-900">{unprocessedCount} hồ sơ</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2 text-slate-700">
-                      <span className="size-2.5 rounded-full bg-[#ef4444]" />
+                      <span className="bg-danger size-2.5 rounded-full" />
                       Không đạt
                     </span>
                     <span className="font-semibold text-slate-900">{rejectedCount} hồ sơ</span>
@@ -953,7 +960,7 @@ function StaffDashboardContent() {
                         </div>
                         <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-slate-200">
                           <div
-                            className="h-full rounded-full bg-[#002b6b] transition-all duration-500"
+                            className="bg-accent h-full rounded-full transition-all duration-500"
                             style={{ width: `${program.percent}%` }}
                           />
                         </div>

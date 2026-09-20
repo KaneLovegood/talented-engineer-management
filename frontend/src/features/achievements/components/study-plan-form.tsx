@@ -120,7 +120,7 @@ export function StudyPlanForm({
           <div>
             <h3
               id="study-plan-title"
-              className="font-[family-name:var(--font-hanken)] text-base font-bold text-[#002b6b]"
+              className="text-accent font-[family-name:var(--font-hanken)] text-base font-bold"
             >
               Lộ trình & Kế hoạch học tập KSTN
             </h3>
@@ -136,9 +136,9 @@ export function StudyPlanForm({
               variant="outline"
               size="sm"
               onClick={handleApplyPresetStages}
-              className="shadow-3xs inline-flex shrink-0 cursor-pointer items-center gap-1.5 border-[#002b6b]/30 bg-white text-xs font-semibold text-[#002b6b] hover:bg-[#edf3ff]"
+              className="shadow-3xs border-accent/30 text-accent hover:bg-accent-soft inline-flex shrink-0 cursor-pointer items-center gap-1.5 bg-white text-xs font-semibold"
             >
-              <Sparkles className="size-3.5 text-[#002b6b]" />
+              <Sparkles className="text-accent size-3.5" />
               Điền khung 4 học kỳ mẫu
             </Button>
           )}
@@ -199,10 +199,10 @@ export function StudyPlanForm({
               value={data.studyGoals || ''}
               onChange={(e) => handleFieldChange('studyGoals', e.target.value)}
               placeholder="Nêu tóm tắt mục tiêu học thuật, định hướng chuyên sâu hoặc nghiên cứu khoa học (ví dụ: Tốt nghiệp loại Xuất sắc, tham gia Lab AI, công bố bài báo khoa học, đạt chuẩn ngoại ngữ IELTS...)"
-              className={`mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-xs text-slate-900 transition-colors outline-none focus:bg-white focus:ring-2 focus:ring-[#002b6b]/20 ${
+              className={`focus:ring-accent/20 mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-xs text-slate-900 transition-colors outline-none focus:bg-white focus:ring-2 ${
                 isGoalsEmpty
                   ? 'border-rose-400 bg-rose-50/40 focus:border-rose-500'
-                  : 'border-slate-200 bg-[#fbfcfd] focus:border-[#002b6b]'
+                  : 'bg-bg focus:border-accent border-slate-200'
               }`}
             />
           )}
@@ -227,7 +227,7 @@ export function StudyPlanForm({
                 type="button"
                 size="sm"
                 onClick={() => handleAddItem()}
-                className="h-8 cursor-pointer bg-[#002b6b] px-3 text-xs font-semibold text-white shadow-2xs hover:bg-[#1a428a]"
+                className="bg-accent hover:bg-accent-strong h-8 cursor-pointer px-3 text-xs font-semibold text-white shadow-2xs"
               >
                 <Plus className="mr-1 size-3.5" />
                 Thêm dòng
@@ -287,7 +287,7 @@ export function StudyPlanForm({
                           value={item.stage}
                           onChange={(e) => handleItemChange(index, 'stage', e.target.value)}
                           placeholder="Ví dụ: Học kỳ 5"
-                          className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 transition-colors outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]/30"
+                          className="focus:border-accent focus:ring-accent/30 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 transition-colors outline-none focus:ring-1"
                         />
                       )}
                     </td>
@@ -302,7 +302,7 @@ export function StudyPlanForm({
                           value={item.goals}
                           onChange={(e) => handleItemChange(index, 'goals', e.target.value)}
                           placeholder="Môn học trọng tâm, đề tài NCKH, tham gia lab, thực tập..."
-                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 transition-colors outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]/30"
+                          className="focus:border-accent focus:ring-accent/30 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 transition-colors outline-none focus:ring-1"
                         />
                       )}
                     </td>
@@ -319,7 +319,7 @@ export function StudyPlanForm({
                             handleItemChange(index, 'expectedOutcome', e.target.value)
                           }
                           placeholder="GPA >= 3.6, nộp bài báo..."
-                          className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 transition-colors outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]/30"
+                          className="focus:border-accent focus:ring-accent/30 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 transition-colors outline-none focus:ring-1"
                         />
                       )}
                     </td>
@@ -334,7 +334,7 @@ export function StudyPlanForm({
                           value={item.notes || ''}
                           onChange={(e) => handleItemChange(index, 'notes', e.target.value)}
                           placeholder="Tùy chọn..."
-                          className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 transition-colors outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]/30"
+                          className="focus:border-accent focus:ring-accent/30 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 transition-colors outline-none focus:ring-1"
                         />
                       )}
                     </td>

@@ -17,7 +17,7 @@ function DateInputInteractive(props: DateInputProps) {
       />
       <p className="mt-2 text-xs text-slate-500">
         Giá trị ISO hiện tại:{' '}
-        <code className="font-mono font-bold text-[#002b6b]">{value || '(trống)'}</code>
+        <code className="text-accent font-mono font-bold">{value || '(trống)'}</code>
       </p>
     </div>
   );

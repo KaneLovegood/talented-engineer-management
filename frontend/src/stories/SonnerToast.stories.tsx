@@ -36,7 +36,7 @@ function NotificationDemo() {
       </Button>
 
       <Button
-        className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+        className="bg-accent hover:bg-accent-strong text-white"
         onClick={() =>
           notification.info('Thông tin', {
             description: 'Đang đồng bộ hóa dữ liệu từ phòng Đào tạo.',

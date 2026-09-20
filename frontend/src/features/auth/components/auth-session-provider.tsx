@@ -57,10 +57,10 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
   if (status !== 'authenticated') {
     if (initializationError) {
       return (
-        <main className="grid min-h-dvh place-items-center bg-[#f7f9fc] p-4">
+        <main className="bg-bg grid min-h-dvh place-items-center p-4">
           <div
             role="alert"
-            className="w-full max-w-lg rounded-xl border border-[#ffb4ab] bg-[#ffdad6] p-5 text-sm text-[#93000a]"
+            className="border-danger-soft bg-danger-soft text-danger w-full max-w-lg rounded-xl border p-5 text-sm"
           >
             {initializationError}
           </div>
@@ -69,9 +69,9 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     }
 
     return (
-      <main role="status" aria-live="polite" className="min-h-dvh bg-[#f7f9fc] pb-8">
+      <main role="status" aria-live="polite" className="bg-bg min-h-dvh pb-8">
         <span className="sr-only">Đang kiểm tra phiên đăng nhập</span>
-        <div className="h-16 border-b border-[#c4c6d2]/50 bg-white px-4 py-3 sm:px-6 lg:px-8">
+        <div className="border-line-strong/50 h-16 border-b bg-white px-4 py-3 sm:px-6 lg:px-8">
           <Skeleton className="h-10 w-56" />
         </div>
         <div className="mx-auto max-w-[1440px] px-4 pt-8 sm:px-6 lg:px-8">

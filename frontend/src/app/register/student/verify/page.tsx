@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function VerifyStudentRegistrationPage() {
   return (
-    <main className="relative grid min-h-dvh place-items-center overflow-hidden bg-[#f7f9fc] px-4 py-8 sm:px-6">
+    <main className="bg-bg relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8 sm:px-6">
       <Image
         src="/login/1784728029839_7024192204240244586_7024192204240244586_4b9dcec72d8343b90f2fdbbe9b650d38.webp"
         alt=""
@@ -21,7 +21,7 @@ export default function VerifyStudentRegistrationPage() {
         sizes="100vw"
         className="object-cover"
       />
-      <div aria-hidden="true" className="absolute inset-0 bg-[#002b6b]/35" />
+      <div aria-hidden="true" className="bg-accent/35 absolute inset-0" />
       <section
         aria-labelledby="verify-title"
         className="relative z-10 w-full max-w-[420px] rounded-xl border border-white/70 bg-white px-6 py-8 shadow-[0_8px_30px_rgba(26,66,138,0.12)] sm:px-8 sm:py-10"
@@ -29,7 +29,7 @@ export default function VerifyStudentRegistrationPage() {
         <header className="text-center">
           <h1
             id="verify-title"
-            className="font-[family-name:var(--font-hanken)] text-2xl font-semibold tracking-[-0.02em] text-[#002b6b]"
+            className="text-accent font-[family-name:var(--font-hanken)] text-2xl font-semibold tracking-[-0.02em]"
           >
             Xác thực tài khoản
           </h1>

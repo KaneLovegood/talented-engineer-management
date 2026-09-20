@@ -44,7 +44,7 @@ const schema = z
 type FormValues = z.infer<typeof schema>;
 
 const inputClass =
-  'h-9.5 w-full rounded border border-[#c4c6d2] px-3 text-sm outline-none focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7]';
+  'h-9.5 w-full rounded border border-line-strong px-3 text-sm outline-none focus:border-accent-strong focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-surface-2';
 
 const FACULTY_NAMES: Record<string, string> = {
   FIT: 'Khoa Công nghệ Thông tin',
@@ -275,12 +275,12 @@ export function StudentRegistrationForm() {
               aria-label="Phần trước @ của email sinh viên"
               placeholder="Ví dụ: 20012345.A"
               disabled={isSubmitting}
-              className="h-9.5 min-w-0 flex-1 rounded-l border border-[#c4c6d2] px-3 text-sm outline-none focus:z-10 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20"
+              className="border-line-strong focus:border-accent-strong focus:ring-accent/20 h-9.5 min-w-0 flex-1 rounded-l border px-3 text-sm outline-none focus:z-10 focus:ring-2"
               {...register('emailLocalPart')}
             />
             <span
               aria-hidden="true"
-              className="flex h-9.5 shrink-0 items-center rounded-r border border-l-0 border-[#c4c6d2] bg-[#f2f4f7] px-3 text-xs font-semibold text-[#434651]"
+              className="border-line-strong bg-surface-2 text-fg-muted flex h-9.5 shrink-0 items-center rounded-r border border-l-0 px-3 text-xs font-semibold"
             >
               @student.iuh.edu.vn
             </span>
@@ -343,7 +343,7 @@ export function StudentRegistrationForm() {
       {serverError ? (
         <p
           role="alert"
-          className="rounded bg-[#ffdad6] px-3 py-2 text-xs font-semibold text-[#93000a]"
+          className="bg-danger-soft text-danger rounded px-3 py-2 text-xs font-semibold"
         >
           {serverError}
         </p>
@@ -352,7 +352,7 @@ export function StudentRegistrationForm() {
       <Button
         type="submit"
         disabled={isSubmitting || loadingMajors}
-        className="h-10 w-full rounded bg-[#1a428a] text-sm font-semibold text-white shadow-sm hover:bg-[#002b6b]"
+        className="bg-accent-strong hover:bg-accent h-10 w-full rounded text-sm font-semibold text-white shadow-sm"
       >
         {isSubmitting ? (
           <>
@@ -363,9 +363,12 @@ export function StudentRegistrationForm() {
           'Đăng ký'
         )}
       </Button>
-      <p className="text-center text-xs text-[#434651]">
+      <p className="text-fg-muted text-center text-xs">
         Đã có tài khoản?{' '}
-        <Link href="/login" className="font-bold text-[#1a428a] underline-offset-2 hover:underline">
+        <Link
+          href="/login"
+          className="text-accent-strong font-bold underline-offset-2 hover:underline"
+        >
           Đăng nhập
         </Link>
       </p>

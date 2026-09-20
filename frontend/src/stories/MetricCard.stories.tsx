@@ -11,9 +11,9 @@ interface MetricCardProps {
 
 function MetricCard({ icon: Icon, iconClassName, label, value, valueClassName }: MetricCardProps) {
   return (
-    <article className="flex min-h-[116px] max-w-sm items-center justify-between rounded-xl border border-[#c4c6d2]/30 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
+    <article className="border-line-strong/30 flex min-h-[116px] max-w-sm items-center justify-between rounded-xl border bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
       <div className="min-w-0">
-        <p className="max-w-[185px] text-[12px] leading-4 font-semibold tracking-[0.05em] text-[#434651] uppercase">
+        <p className="text-fg-muted max-w-[185px] text-[12px] leading-4 font-semibold tracking-[0.05em] uppercase">
           {label}
         </p>
         <p
@@ -43,8 +43,8 @@ export const ActivePrograms: Story = {
     label: 'Chương trình đang hoạt động',
     value: '4',
     icon: GraduationCap,
-    iconClassName: 'bg-[#d9e2ff] text-[#002b6b]',
-    valueClassName: 'text-[#002b6b]',
+    iconClassName: 'bg-accent-soft text-accent',
+    valueClassName: 'text-accent',
   },
 };
 
@@ -53,8 +53,8 @@ export const OpenAdmissions: Story = {
     label: 'Đợt tuyển sinh đang mở',
     value: '2',
     icon: Megaphone,
-    iconClassName: 'bg-[#edf7f8] text-[#4d6265]',
-    valueClassName: 'text-[#4d6265]',
+    iconClassName: 'bg-ok-soft text-fg-muted',
+    valueClassName: 'text-fg-muted',
   },
 };
 
@@ -63,8 +63,8 @@ export const ReceivedApplications: Story = {
     label: 'Tổng hồ sơ đã nhận',
     value: '185',
     icon: UsersRound,
-    iconClassName: 'bg-[#ffdad6] text-[#93000a]',
-    valueClassName: 'text-[#93000a]',
+    iconClassName: 'bg-danger-soft text-danger',
+    valueClassName: 'text-danger',
   },
 };
 
@@ -73,7 +73,7 @@ export const PendingApprovals: Story = {
     label: 'Hồ sơ chờ phê duyệt',
     value: '12',
     icon: ClipboardClock,
-    iconClassName: 'bg-[#fff0cb] text-[#7a5900]',
-    valueClassName: 'text-[#7a5900]',
+    iconClassName: 'bg-warn-soft text-warn',
+    valueClassName: 'text-warn',
   },
 };

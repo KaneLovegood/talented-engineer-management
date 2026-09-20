@@ -78,7 +78,7 @@ export function EditRoleDialog({ isOpen, onClose, role }: EditRoleDialogProps) {
               <Edit3 className="size-5" />
             </div>
             <div>
-              <h2 id="edit-role-title" className="text-lg font-bold text-[#002b6b]">
+              <h2 id="edit-role-title" className="text-accent text-lg font-bold">
                 Chỉnh sửa vai trò
               </h2>
               <p className="font-mono text-xs text-slate-500">Mã: {role.code}</p>
@@ -154,7 +154,7 @@ export function EditRoleDialog({ isOpen, onClose, role }: EditRoleDialogProps) {
             <Button
               type="submit"
               disabled={updateMutation.isPending || !name.trim()}
-              className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong text-white"
             >
               {updateMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
             </Button>

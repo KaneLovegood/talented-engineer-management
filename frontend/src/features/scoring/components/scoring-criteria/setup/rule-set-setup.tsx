@@ -258,10 +258,10 @@ export function RuleSetSetup({
           setSaving(false);
         }
       }}
-      className="mx-auto mt-8 max-w-4xl rounded-xl border border-[#c4c6d2] bg-white p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
+      className="border-line-strong mx-auto mt-8 max-w-4xl rounded-xl border bg-white p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
     >
       <h2 className="text-lg font-semibold">Khởi tạo bộ tiêu chí</h2>
-      <p className="mt-1 text-sm text-[#434651]">
+      <p className="text-fg-muted mt-1 text-sm">
         Tạo bộ quy tắc đầu tiên cho chương trình thuộc phạm vi của bạn.
       </p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -373,10 +373,10 @@ export function RuleSetSetup({
         </FormField>
 
         <div className="sm:col-span-2">
-          <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
-            LOẠI ĐÁNH GIÁ <span className="text-[#ba1a1a]">*</span>
+          <span className="text-fg-muted mb-1.5 block text-[12px] font-semibold tracking-[0.04em] uppercase">
+            LOẠI ĐÁNH GIÁ <span className="text-danger">*</span>
           </span>
-          <p className="mb-3 text-xs text-[#747782]">
+          <p className="text-fg-subtle mb-3 text-xs">
             Đợt xét duyệt chỉ chọn được bộ tiêu chí đúng loại. Bộ tiêu chí chưa phân loại không thể
             dùng cho đợt mới.
           </p>
@@ -414,8 +414,8 @@ export function RuleSetSetup({
         </div>
 
         <div className="sm:col-span-2">
-          <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
-            PHẠM VI CÔNG BỐ <span className="text-[#ba1a1a]">*</span>
+          <span className="text-fg-muted mb-1.5 block text-[12px] font-semibold tracking-[0.04em] uppercase">
+            PHẠM VI CÔNG BỐ <span className="text-danger">*</span>
           </span>
           <div className="grid gap-3 sm:grid-cols-3">
             <SelectionCard
@@ -459,12 +459,12 @@ export function RuleSetSetup({
         </FormField>
       </div>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-[#ba1a1a]">
+        <p role="alert" className="text-danger mt-3 text-sm">
           {error}
         </p>
       )}
 
-      <section className="mt-6 rounded-xl border border-[#d9e2ff] bg-[#f4f7ff] p-4">
+      <section className="border-accent-line bg-accent-soft mt-6 rounded-xl border p-4">
         <label className="flex cursor-pointer items-start gap-3">
           <input
             type="checkbox"
@@ -476,13 +476,13 @@ export function RuleSetSetup({
                 setSelectedCriterionIds([]);
               }
             }}
-            className="mt-1 size-4 accent-[#002b6b]"
+            className="accent-accent mt-1 size-4"
           />
           <span>
-            <span className="block text-sm font-semibold text-[#002b6b]">
+            <span className="text-accent block text-sm font-semibold">
               Sử dụng lại các tiêu chí từ bộ tiêu chí có sẵn
             </span>
-            <span className="mt-1 block text-[13px] text-[#434651]">
+            <span className="text-fg-muted mt-1 block text-[13px]">
               Tùy chọn. Chọn tiêu chí của bạn hoặc mẫu hệ thống để sao chép vào bộ mới trước khi
               tiếp tục chỉnh sửa.
             </span>
@@ -490,9 +490,9 @@ export function RuleSetSetup({
         </label>
 
         {reuseEnabled ? (
-          <div className="mt-4 space-y-4 border-t border-[#d9e2ff] pt-4">
+          <div className="border-accent-line mt-4 space-y-4 border-t pt-4">
             <div className="grid gap-3.5 sm:grid-cols-2">
-              <div className="grid h-10 grid-cols-2 items-center rounded-lg border border-[#d5d8df] bg-[#eceef1] p-1">
+              <div className="border-line bg-surface-2 grid h-10 grid-cols-2 items-center rounded-lg border p-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -506,8 +506,8 @@ export function RuleSetSetup({
                   }}
                   className={`flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all ${
                     sourceKind === 'SYSTEM'
-                      ? 'bg-white text-[#002b6b] shadow-xs'
-                      : 'text-[#5d5f68] hover:text-[#191c1e]'
+                      ? 'text-accent bg-white shadow-xs'
+                      : 'text-fg-subtle hover:text-fg'
                   }`}
                 >
                   <BookOpenCheck className="size-3.5" />
@@ -526,8 +526,8 @@ export function RuleSetSetup({
                   }}
                   className={`flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all ${
                     sourceKind === 'RULE_SET'
-                      ? 'bg-white text-[#002b6b] shadow-xs'
-                      : 'text-[#5d5f68] hover:text-[#191c1e]'
+                      ? 'text-accent bg-white shadow-xs'
+                      : 'text-fg-subtle hover:text-fg'
                   }`}
                 >
                   <Layers className="size-3.5" />
@@ -538,24 +538,24 @@ export function RuleSetSetup({
               <div className="relative w-full">
                 <Search
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#747782]"
+                  className="text-fg-subtle pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
                 />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Tìm kiếm theo tên..."
-                  className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white pr-8 pl-9 text-sm text-[#191c1e] transition-colors outline-none placeholder:text-[#747782] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                  className="border-line-strong text-fg placeholder:text-fg-subtle focus:border-accent focus:ring-accent/20 h-10 w-full rounded-lg border bg-white pr-8 pl-9 text-sm transition-colors outline-none focus:ring-3"
                 />
                 {sourcesQuery.isFetching && (
-                  <LoaderCircle className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-[#395ca5]" />
+                  <LoaderCircle className="text-accent pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin" />
                 )}
               </div>
             </div>
 
             <div className="grid gap-3.5 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-[11px] font-semibold tracking-wider text-[#434651] uppercase">
+                <label className="text-fg-muted mb-1.5 block text-[11px] font-semibold tracking-wider uppercase">
                   Bộ tiêu chí nguồn
                 </label>
                 <select
@@ -567,7 +567,7 @@ export function RuleSetSetup({
                     setCriteriaPage(1);
                   }}
                   disabled={sourcesQuery.isPending}
-                  className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] transition-colors outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7] disabled:text-[#747782]"
+                  className="border-line-strong text-fg focus:border-accent focus:ring-accent/20 disabled:bg-surface-2 disabled:text-fg-subtle h-10 w-full rounded-lg border bg-white px-3 text-sm transition-colors outline-none focus:ring-3 disabled:cursor-not-allowed"
                 >
                   {sources.length === 0 ? (
                     <option value="">
@@ -586,7 +586,7 @@ export function RuleSetSetup({
                 </select>
 
                 {sourcesPagination && sourcesPagination.totalPages > 1 ? (
-                  <div className="mt-2 flex items-center justify-between text-[11px] text-[#747782]">
+                  <div className="text-fg-subtle mt-2 flex items-center justify-between text-[11px]">
                     <span>
                       Trang {sourcesPagination.page} / {sourcesPagination.totalPages} (
                       {sourcesPagination.total} nguồn)
@@ -617,14 +617,14 @@ export function RuleSetSetup({
                 ) : null}
 
                 {sourcesQuery.error ? (
-                  <p role="alert" className="mt-1 text-xs text-[#ba1a1a]">
+                  <p role="alert" className="text-danger mt-1 text-xs">
                     {scoringErrorMessage(sourcesQuery.error)}
                   </p>
                 ) : null}
               </div>
 
               <div>
-                <label className="mb-1.5 block text-[11px] font-semibold tracking-wider text-[#434651] uppercase">
+                <label className="text-fg-muted mb-1.5 block text-[11px] font-semibold tracking-wider uppercase">
                   Phiên bản nguồn
                 </label>
                 <select
@@ -635,7 +635,7 @@ export function RuleSetSetup({
                     setSelectedCriterionIds([]);
                     setCriteriaPage(1);
                   }}
-                  className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] transition-colors outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7] disabled:text-[#747782]"
+                  className="border-line-strong text-fg focus:border-accent focus:ring-accent/20 disabled:bg-surface-2 disabled:text-fg-subtle h-10 w-full rounded-lg border bg-white px-3 text-sm transition-colors outline-none focus:ring-3 disabled:cursor-not-allowed"
                 >
                   {!sourceRuleSetId ? (
                     <option value="">Vui lòng chọn bộ tiêu chí nguồn trước</option>
@@ -656,22 +656,22 @@ export function RuleSetSetup({
                 </select>
 
                 {versionsQuery.error ? (
-                  <p role="alert" className="mt-1 text-xs text-[#ba1a1a]">
+                  <p role="alert" className="text-danger mt-1 text-xs">
                     {scoringErrorMessage(versionsQuery.error)}
                   </p>
                 ) : null}
               </div>
             </div>
 
-            <div className="border-t border-[#d9e2ff] pt-4">
+            <div className="border-accent-line border-t pt-4">
               <div className="flex items-center justify-between gap-3 pb-3">
                 <div className="flex items-center gap-2">
-                  <h3 className="font-semibold text-[#191c1e]">Danh sách tiêu chí</h3>
-                  <span className="rounded-full bg-[#e8eefc] px-2.5 py-0.5 text-xs font-bold text-[#002b6b]">
+                  <h3 className="text-fg font-semibold">Danh sách tiêu chí</h3>
+                  <span className="bg-accent-soft text-accent rounded-full px-2.5 py-0.5 text-xs font-bold">
                     {selectedCriterionIds.length} đã chọn
                   </span>
                   {criteriaPagination?.total ? (
-                    <span className="text-xs text-[#747782]">
+                    <span className="text-fg-subtle text-xs">
                       / {criteriaPagination.total} tiêu chí
                     </span>
                   ) : null}
@@ -683,7 +683,7 @@ export function RuleSetSetup({
                     variant="ghost"
                     size="sm"
                     onClick={toggleSelectAllCurrentPage}
-                    className="h-8 text-xs font-semibold text-[#002b6b] hover:bg-[#e9efff]"
+                    className="text-accent hover:bg-accent-soft h-8 text-xs font-semibold"
                   >
                     {allCurrentPageSelected ? 'Bỏ chọn tất cả trang này' : 'Chọn tất cả trang này'}
                   </Button>
@@ -691,18 +691,18 @@ export function RuleSetSetup({
               </div>
 
               {!sourceRuleSetId ? (
-                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#c4c6d2] bg-white px-6 py-8 text-center">
-                  <div className="grid size-10 place-items-center rounded-full bg-[#f2f4f7] text-[#747782]">
+                <div className="border-line-strong flex flex-col items-center justify-center rounded-xl border border-dashed bg-white px-6 py-8 text-center">
+                  <div className="bg-surface-2 text-fg-subtle grid size-10 place-items-center rounded-full">
                     <FileText className="size-5" />
                   </div>
-                  <p className="mt-2 text-xs font-semibold text-[#191c1e]">
+                  <p className="text-fg mt-2 text-xs font-semibold">
                     {sourcesQuery.isPending
                       ? 'Đang tải danh sách bộ tiêu chí nguồn...'
                       : sources.length === 0
                         ? 'Không tìm thấy bộ tiêu chí nguồn nào'
                         : 'Chưa chọn bộ tiêu chí nguồn'}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#747782]">
+                  <p className="text-fg-subtle mt-0.5 text-[11px]">
                     {sources.length === 0
                       ? 'Thử thay đổi từ khóa tìm kiếm hoặc chuyển đổi giữa Mẫu hệ thống và Bộ tiêu chí của bạn.'
                       : 'Vui lòng chọn một bộ tiêu chí nguồn ở trên để xem danh sách tiêu chí.'}
@@ -711,7 +711,7 @@ export function RuleSetSetup({
               ) : criteriaQuery.isPending && !criteriaQuery.data ? (
                 <DetailSkeleton className="bg-white" label="Đang tải tiêu chí nguồn" />
               ) : criteriaQuery.error ? (
-                <p role="alert" className="rounded-lg bg-[#ffdad6] p-3 text-sm text-[#93000a]">
+                <p role="alert" className="bg-danger-soft text-danger rounded-lg p-3 text-sm">
                   {scoringErrorMessage(criteriaQuery.error)}
                 </p>
               ) : criteria.length ? (
@@ -737,7 +737,7 @@ export function RuleSetSetup({
                   </div>
 
                   {criteriaPagination && criteriaPagination.totalPages > 1 ? (
-                    <div className="flex items-center justify-between border-t border-[#d9e2ff] pt-3 text-xs text-[#747782]">
+                    <div className="border-accent-line text-fg-subtle flex items-center justify-between border-t pt-3 text-xs">
                       <span>
                         Trang {criteriaPagination.page} / {criteriaPagination.totalPages} (
                         {criteriaPagination.total} tiêu chí)
@@ -768,9 +768,9 @@ export function RuleSetSetup({
                   ) : null}
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#c4c6d2] bg-white px-6 py-6 text-center">
-                  <p className="text-xs font-semibold text-[#191c1e]">Không có tiêu chí</p>
-                  <p className="mt-0.5 text-[11px] text-[#747782]">
+                <div className="border-line-strong flex flex-col items-center justify-center rounded-xl border border-dashed bg-white px-6 py-6 text-center">
+                  <p className="text-fg text-xs font-semibold">Không có tiêu chí</p>
+                  <p className="text-fg-subtle mt-0.5 text-[11px]">
                     Phiên bản được chọn chưa có tiêu chí để dùng lại.
                   </p>
                 </div>
@@ -795,7 +795,7 @@ export function RuleSetSetup({
         <Button
           type="submit"
           disabled={saving}
-          className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
+          className="bg-accent hover:bg-accent-strong h-10 px-4 text-white"
         >
           {saving ? (
             <LoaderCircle aria-hidden="true" className="animate-spin" />

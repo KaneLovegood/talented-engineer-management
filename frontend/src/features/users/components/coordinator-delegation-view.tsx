@@ -99,17 +99,17 @@ export function CoordinatorDelegationView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <div className="space-y-5">
           {/* Header */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
+              <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
                 <UserCheck className="size-5" />
               </div>
               <div>
-                <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+                <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
                   Quản lý Người phụ trách
                 </h1>
                 <p className="mt-0.5 text-xs text-slate-500">
@@ -123,7 +123,7 @@ export function CoordinatorDelegationView() {
             {canCreateCoordinator && (
               <Button
                 onClick={() => setIsAddOpen(true)}
-                className="gap-2 rounded-xl bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-md transition-colors hover:bg-[#002050]"
+                className="bg-accent hover:bg-accent-strong gap-2 rounded-xl px-4 text-xs font-semibold text-white shadow-md transition-colors"
               >
                 <UserPlus className="size-4" />
                 <span>Thêm người phụ trách</span>
@@ -142,7 +142,7 @@ export function CoordinatorDelegationView() {
                   placeholder="Tìm kiếm người phụ trách theo tên, mã định danh hoặc email..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 pr-9 pl-9 text-sm text-slate-800 transition-all outline-none placeholder:text-slate-400 focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#002b6b]/10"
+                  className="focus:border-accent focus:ring-accent/10 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 pr-9 pl-9 text-sm text-slate-800 transition-all outline-none placeholder:text-slate-400 focus:bg-white focus:ring-3"
                 />
                 {search && (
                   <button
@@ -166,7 +166,7 @@ export function CoordinatorDelegationView() {
                   <select
                     value={selectedStatus}
                     onChange={(e) => setSelectedStatus(e.target.value)}
-                    className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#002b6b]/10"
+                    className="focus:border-accent focus:ring-accent/10 h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:bg-white focus:ring-3"
                   >
                     <option value="ALL">Tất cả trạng thái</option>
                     <option value="ACTIVE">Hoạt động (Xanh)</option>
@@ -195,8 +195,8 @@ export function CoordinatorDelegationView() {
             <TableSkeleton rows={6} />
           ) : filteredCoordinators.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white p-12 text-center">
-              <div className="grid size-12 place-items-center rounded-2xl bg-blue-50 text-[#002b6b]">
-                <Users className="size-6 text-[#002b6b]" />
+              <div className="text-accent grid size-12 place-items-center rounded-2xl bg-blue-50">
+                <Users className="text-accent size-6" />
               </div>
               <h3 className="mt-4 text-base font-semibold text-slate-900">
                 Không tìm thấy người phụ trách nào
@@ -218,7 +218,7 @@ export function CoordinatorDelegationView() {
               ) : canCreateCoordinator ? (
                 <Button
                   onClick={() => setIsAddOpen(true)}
-                  className="mt-4 gap-2 rounded-xl bg-[#002b6b] text-xs font-semibold text-white shadow-md hover:bg-[#002050]"
+                  className="bg-accent hover:bg-accent-strong mt-4 gap-2 rounded-xl text-xs font-semibold text-white shadow-md"
                 >
                   <UserPlus className="size-4" />
                   <span>Phân công người phụ trách ngay</span>
@@ -247,7 +247,7 @@ export function CoordinatorDelegationView() {
                       <tr key={coordinator.id} className="transition-colors hover:bg-slate-50/80">
                         {/* Institutional Code */}
                         <td className="px-6 py-4 align-middle">
-                          <span className="inline-flex items-center rounded-md border border-slate-200/80 bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-[#002b6b]">
+                          <span className="text-accent inline-flex items-center rounded-md border border-slate-200/80 bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold">
                             {coordinator.institutionalCode}
                           </span>
                         </td>
@@ -321,9 +321,9 @@ export function CoordinatorDelegationView() {
                               coordinator.delegatedRuleSets.map((rs) => (
                                 <span
                                   key={rs.id}
-                                  className="inline-flex items-center gap-1 rounded-md border border-blue-200/80 bg-blue-50/70 px-2 py-1 text-xs font-medium text-[#002b6b]"
+                                  className="text-accent inline-flex items-center gap-1 rounded-md border border-blue-200/80 bg-blue-50/70 px-2 py-1 text-xs font-medium"
                                 >
-                                  <CheckSquare className="size-3 shrink-0 text-[#002b6b]" />
+                                  <CheckSquare className="text-accent size-3 shrink-0" />
                                   <span>{rs.name}</span>
                                 </span>
                               ))
@@ -345,7 +345,7 @@ export function CoordinatorDelegationView() {
                                   size="sm"
                                   onClick={() => setAssigningCoordinator(coordinator)}
                                   title="Chỉnh sửa phân công chương trình & tiêu chí"
-                                  className="size-8 rounded-lg p-0 text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
+                                  className="hover:text-accent size-8 rounded-lg p-0 text-slate-600 transition-colors hover:bg-slate-100"
                                 >
                                   <Edit2 className="size-4" />
                                 </Button>
@@ -389,7 +389,7 @@ export function CoordinatorDelegationView() {
                             <span>{coordinator.email}</span>
                           </div>
                           <div className="mt-1 flex items-center gap-1.5">
-                            <span className="inline-flex items-center rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#002b6b]">
+                            <span className="text-accent inline-flex items-center rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold">
                               {coordinator.institutionalCode}
                             </span>
                             {coordinator.majorCodes?.map((m) => (
@@ -408,7 +408,7 @@ export function CoordinatorDelegationView() {
                             size="sm"
                             onClick={() => setAssigningCoordinator(coordinator)}
                             title="Chỉnh sửa phân công"
-                            className="size-8 rounded-lg p-0 text-slate-600 hover:bg-slate-100 hover:text-[#002b6b]"
+                            className="hover:text-accent size-8 rounded-lg p-0 text-slate-600 hover:bg-slate-100"
                           >
                             <Edit2 className="size-4" />
                           </Button>
@@ -454,7 +454,7 @@ export function CoordinatorDelegationView() {
 
                       <div className="border-t border-slate-200/60 pt-1">
                         <span className="flex items-center gap-1 font-medium text-slate-700">
-                          <CheckSquare className="size-3 text-[#002b6b]" />
+                          <CheckSquare className="text-accent size-3" />
                           Bộ tiêu chí ủy quyền:
                         </span>
                         <div className="mt-1 flex flex-wrap gap-1">
@@ -462,7 +462,7 @@ export function CoordinatorDelegationView() {
                             coordinator.delegatedRuleSets.map((rs) => (
                               <span
                                 key={rs.id}
-                                className="rounded-md border border-blue-200 bg-blue-100/70 px-1.5 py-0.5 text-[11px] font-medium text-[#002b6b]"
+                                className="text-accent rounded-md border border-blue-200 bg-blue-100/70 px-1.5 py-0.5 text-[11px] font-medium"
                               >
                                 {rs.name}
                               </span>

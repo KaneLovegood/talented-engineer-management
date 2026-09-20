@@ -69,7 +69,7 @@ const extractionFieldToInputField: Record<string, string> = {
   title: 'title',
 };
 const inputClassName =
-  'h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] outline-none transition focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7] disabled:text-[#5d5f68]';
+  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-subtle';
 
 const batchStatusLabels: Record<AiAchievementBatchStatus, string> = {
   PROCESSING: 'Đang trích xuất',
@@ -373,17 +373,17 @@ export function AiAchievementIntakePanel({
   }
 
   return (
-    <section className="rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
+    <section className="border-line-strong rounded-xl border bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[#395ca5]">
+          <div className="text-accent flex items-center gap-2">
             <Sparkles aria-hidden="true" className="size-5" />
             <span className="text-[12px] font-semibold tracking-[0.05em]">AI HỖ TRỢ</span>
           </div>
           <h2 className="mt-1 font-[family-name:var(--font-hanken)] text-lg font-semibold">
             Tải nhiều minh chứng và trích xuất tự động
           </h2>
-          <p className="mt-1 text-[13px] text-[#434651]">
+          <p className="text-fg-muted mt-1 text-[13px]">
             Mỗi tệp tương ứng một thành tích. Bạn luôn kiểm tra và xác nhận trước khi hệ thống tạo
             bản ghi.
           </p>
@@ -392,7 +392,7 @@ export function AiAchievementIntakePanel({
           type="button"
           aria-label="Đóng luồng AI"
           onClick={onClose}
-          className="grid size-9 shrink-0 place-items-center rounded-lg text-[#747782] hover:bg-[#eceef1] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
+          className="text-fg-subtle hover:bg-surface-2 focus-visible:ring-accent/35 grid size-9 shrink-0 place-items-center rounded-lg focus-visible:ring-3"
         >
           <X aria-hidden="true" className="size-5" />
         </button>
@@ -401,7 +401,7 @@ export function AiAchievementIntakePanel({
       {!batchId ? (
         <div className="mt-5">
           {(batchesQuery.data?.length ?? 0) > 0 && (
-            <div className="mb-4 rounded-xl border border-[#c4c6d2] bg-[#f7f9fc] p-4">
+            <div className="border-line-strong bg-bg mb-4 rounded-xl border p-4">
               <p className="text-sm font-semibold">Tiếp tục lô gần đây</p>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {batchesQuery.data?.slice(0, 4).map((recentBatch) => (
@@ -409,12 +409,12 @@ export function AiAchievementIntakePanel({
                     key={recentBatch.id}
                     type="button"
                     onClick={() => resumeBatch(recentBatch.id)}
-                    className="rounded-lg border border-[#c4c6d2] bg-white p-3 text-left text-sm hover:border-[#395ca5] focus-visible:ring-3 focus-visible:ring-[#395ca5]/25"
+                    className="border-line-strong hover:border-accent focus-visible:ring-accent/25 rounded-lg border bg-white p-3 text-left text-sm focus-visible:ring-3"
                   >
                     <span className="block font-semibold">
                       {batchStatusLabels[recentBatch.status]}
                     </span>
-                    <span className="mt-1 block text-xs text-[#747782]">
+                    <span className="text-fg-subtle mt-1 block text-xs">
                       {recentBatch.progress.total} tệp ·{' '}
                       {new Intl.DateTimeFormat('vi-VN').format(new Date(recentBatch.createdAt))}
                     </span>
@@ -425,19 +425,17 @@ export function AiAchievementIntakePanel({
           )}
           <div
             {...dropzone.getRootProps()}
-            className={`grid min-h-36 cursor-pointer place-items-center rounded-xl border border-dashed p-6 text-center transition outline-none focus-visible:ring-3 focus-visible:ring-[#395ca5]/25 ${
+            className={`focus-visible:ring-accent/25 grid min-h-36 cursor-pointer place-items-center rounded-xl border border-dashed p-6 text-center transition outline-none focus-visible:ring-3 ${
               dropzone.isDragActive
-                ? 'border-[#002b6b] bg-[#f4f7ff]'
-                : 'border-[#747782] bg-[#f7f9fc] hover:bg-[#f2f4f7]'
+                ? 'border-accent bg-accent-soft'
+                : 'border-fg-subtle bg-bg hover:bg-surface-2'
             }`}
           >
             <input {...dropzone.getInputProps()} />
             <div>
-              <UploadCloud aria-hidden="true" className="mx-auto size-8 text-[#395ca5]" />
+              <UploadCloud aria-hidden="true" className="text-accent mx-auto size-8" />
               <p className="mt-3 font-semibold">Kéo thả tối đa 10 tệp vào đây</p>
-              <p className="mt-1 text-sm text-[#434651]">
-                PDF, PNG hoặc JPEG; tối đa 10 MB mỗi tệp
-              </p>
+              <p className="text-fg-muted mt-1 text-sm">PDF, PNG hoặc JPEG; tối đa 10 MB mỗi tệp</p>
             </div>
           </div>
           {files.length > 0 && (
@@ -445,15 +443,15 @@ export function AiAchievementIntakePanel({
               {files.map((file) => (
                 <li
                   key={`${file.name}:${file.size}`}
-                  className="flex items-center gap-2 rounded-lg bg-[#f2f4f7] px-3 py-2 text-sm"
+                  className="bg-surface-2 flex items-center gap-2 rounded-lg px-3 py-2 text-sm"
                 >
-                  <FileText aria-hidden="true" className="size-4 shrink-0 text-[#395ca5]" />
+                  <FileText aria-hidden="true" className="text-accent size-4 shrink-0" />
                   <span className="min-w-0 flex-1 truncate">{file.name}</span>
                   <button
                     type="button"
                     aria-label={`Bỏ ${file.name}`}
                     onClick={() => setFiles((current) => current.filter((item) => item !== file))}
-                    className="rounded p-1 text-[#747782] hover:bg-[#e0e3e6] focus-visible:ring-2 focus-visible:ring-[#395ca5]/35"
+                    className="text-fg-subtle hover:bg-line focus-visible:ring-accent/35 rounded p-1 focus-visible:ring-2"
                   >
                     <X aria-hidden="true" className="size-4" />
                   </button>
@@ -463,13 +461,13 @@ export function AiAchievementIntakePanel({
           )}
           {createMutation.isPending && (
             <div className="mt-4" aria-live="polite">
-              <div className="flex justify-between text-xs text-[#434651]">
+              <div className="text-fg-muted flex justify-between text-xs">
                 <span>Đang tải lên</span>
                 <span>{uploadProgress}%</span>
               </div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#e0e3e6]">
+              <div className="bg-line mt-1 h-2 overflow-hidden rounded-full">
                 <div
-                  className="h-full rounded-full bg-[#395ca5] transition-all"
+                  className="bg-accent h-full rounded-full transition-all"
                   style={{ width: `${uploadProgress}%` }}
                 />
               </div>
@@ -480,7 +478,7 @@ export function AiAchievementIntakePanel({
               type="button"
               disabled={!files.length || createMutation.isPending}
               onClick={() => createMutation.mutate(files)}
-              className="h-10 bg-[#002b6b] px-4 text-white hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong h-10 px-4 text-white"
             >
               {createMutation.isPending ? (
                 <LoaderCircle aria-hidden="true" className="animate-spin" />
@@ -494,7 +492,7 @@ export function AiAchievementIntakePanel({
       ) : batchQuery.isPending ? (
         <BatchSkeleton />
       ) : batchQuery.isError || !batch ? (
-        <div role="alert" className="mt-5 rounded-lg bg-[#ffdad6] p-4 text-sm text-[#93000a]">
+        <div role="alert" className="bg-danger-soft text-danger mt-5 rounded-lg p-4 text-sm">
           <p className="font-semibold">Không thể tải trạng thái lô.</p>
           <Button
             type="button"
@@ -517,7 +515,7 @@ export function AiAchievementIntakePanel({
                 type="button"
                 disabled={confirmAllMutation.isPending || confirmMutation.isPending}
                 onClick={confirmAll}
-                className="h-9 bg-[#002b6b] px-3 text-white hover:bg-[#1a428a]"
+                className="bg-accent hover:bg-accent-strong h-9 px-3 text-white"
               >
                 {confirmAllMutation.isPending ? (
                   <LoaderCircle aria-hidden="true" className="animate-spin" />
@@ -570,23 +568,23 @@ function BatchProgress({ batch }: { batch: AiAchievementBatch }) {
   const finished = batch.progress.ready + batch.progress.failed + batch.progress.confirmed;
   const percentage = batch.progress.total ? Math.round((finished / batch.progress.total) * 100) : 0;
   return (
-    <div className="rounded-xl bg-[#f2f4f7] p-4" aria-live="polite">
+    <div className="bg-surface-2 rounded-xl p-4" aria-live="polite">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="font-semibold">{batchStatusLabels[batch.status]}</p>
-          <p className="mt-0.5 text-xs text-[#434651]">
+          <p className="text-fg-muted mt-0.5 text-xs">
             {batch.progress.confirmed} đã xác nhận · {batch.progress.ready} chờ kiểm tra ·{' '}
             {batch.progress.processing + batch.progress.queued} đang xử lý · {batch.progress.failed}{' '}
             thất bại
           </p>
         </div>
-        <span className="rounded-full bg-[#d9e2ff] px-3 py-1 text-xs font-semibold text-[#1c448c]">
+        <span className="bg-accent-soft text-accent rounded-full px-3 py-1 text-xs font-semibold">
           {finished}/{batch.progress.total} tệp
         </span>
       </div>
-      <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#e0e3e6]">
+      <div className="bg-line mt-3 h-2 overflow-hidden rounded-full">
         <div
-          className="h-full rounded-full bg-[#395ca5] transition-all"
+          className="bg-accent h-full rounded-full transition-all"
           style={{ width: `${percentage}%` }}
         />
       </div>
@@ -665,15 +663,15 @@ function ReviewItem({
   }
 
   return (
-    <article className="rounded-xl border border-[#c4c6d2] bg-white p-4">
+    <article className="border-line-strong rounded-xl border bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-[#395ca5]">TỆP {index + 1}</p>
+          <p className="text-accent text-xs font-semibold">TỆP {index + 1}</p>
           <div className="mt-1 flex items-center gap-2">
-            <FileText aria-hidden="true" className="size-4 shrink-0 text-[#747782]" />
+            <FileText aria-hidden="true" className="text-fg-subtle size-4 shrink-0" />
             <h3 className="truncate font-semibold">{item.file.originalName}</h3>
           </div>
-          <p className="mt-1 text-xs text-[#747782]">
+          <p className="text-fg-subtle mt-1 text-xs">
             {(item.file.sizeBytes / 1024 / 1024).toFixed(2)} MB · Lần chạy {item.attemptCount}
           </p>
         </div>
@@ -690,7 +688,7 @@ function ReviewItem({
           {previewUrl ? 'Đóng bản xem trước' : 'Xem minh chứng'}
         </Button>
         {previewUrl && (
-          <div className="mt-3 overflow-hidden rounded-lg border border-[#c4c6d2] bg-[#f2f4f7]">
+          <div className="border-line-strong bg-surface-2 mt-3 overflow-hidden rounded-lg border">
             {item.file.mimeType === 'application/pdf' ? (
               <iframe
                 src={previewUrl}
@@ -713,12 +711,12 @@ function ReviewItem({
       {item.result && <OcrOutputPanel idPrefix={item.id} output={item.result.ocrOutput} />}
 
       {active ? (
-        <div className="mt-4 grid grid-cols-[auto_1fr] items-center gap-3 rounded-lg bg-[#f2f4f7] p-4 text-sm text-[#434651]">
-          <LoaderCircle aria-hidden="true" className="size-5 animate-spin text-[#395ca5]" />
+        <div className="bg-surface-2 text-fg-muted mt-4 grid grid-cols-[auto_1fr] items-center gap-3 rounded-lg p-4 text-sm">
+          <LoaderCircle aria-hidden="true" className="text-accent size-5 animate-spin" />
           <span>Worker đang đọc và phân loại tài liệu. Trang sẽ tự cập nhật.</span>
         </div>
       ) : failed ? (
-        <div role="alert" className="mt-4 rounded-lg bg-[#ffdad6] p-4 text-sm text-[#93000a]">
+        <div role="alert" className="bg-danger-soft text-danger mt-4 rounded-lg p-4 text-sm">
           <p className="font-semibold">Không thể trích xuất tệp này</p>
           <p className="mt-1">
             {item.error?.safeMessage ?? 'Tác vụ đã kết thúc mà không có kết quả.'}
@@ -733,14 +731,14 @@ function ReviewItem({
           </div>
         </div>
       ) : confirmed ? (
-        <div className="mt-4 flex items-center gap-3 rounded-lg bg-[#d7f5e5] p-4 text-sm text-[#0b6b3e]">
+        <div className="bg-ok-soft text-ok mt-4 flex items-center gap-3 rounded-lg p-4 text-sm">
           <CheckCircle2 aria-hidden="true" className="size-5" />
           Thành tích đã được tạo và chuyển sang chờ xét duyệt.
         </div>
       ) : draft ? (
         <>
           {(item.candidate.lowConfidenceFields.length > 0 || item.status === 'NEEDS_REVIEW') && (
-            <div className="mt-4 flex items-start gap-3 rounded-lg bg-[#fff3e0] p-3 text-sm text-[#735a00]">
+            <div className="bg-warn-soft text-warn mt-4 flex items-start gap-3 rounded-lg p-3 text-sm">
               <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               <div>
                 <p className="font-semibold">Cần kiểm tra kỹ dữ liệu trích xuất</p>
@@ -965,7 +963,7 @@ function ReviewItem({
               );
             })}
           </fieldset>
-          <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-[#e0e3e6] pt-4">
+          <div className="border-line mt-4 flex flex-wrap justify-end gap-2 border-t pt-4">
             {(item.status === 'NEEDS_REVIEW' || item.status === 'COMPLETED') && (
               <Button type="button" variant="outline" disabled={busy} onClick={onRetry}>
                 {busy ? (
@@ -980,7 +978,7 @@ function ReviewItem({
               type="button"
               disabled={busy}
               onClick={onConfirm}
-              className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong text-white"
             >
               {busy ? (
                 <LoaderCircle aria-hidden="true" className="animate-spin" />
@@ -1029,7 +1027,7 @@ function EditableReviewField({
       label={label}
       required={required}
       error={error}
-      className={`${className ?? ''} ${lowConfidence ? 'rounded-lg bg-[#fff3e0] p-2' : ''}`}
+      className={`${className ?? ''} ${lowConfidence ? 'bg-warn-soft rounded-lg p-2' : ''}`}
     >
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">{children(controlId, busy || !editing)}</div>
@@ -1038,7 +1036,7 @@ function EditableReviewField({
             type="button"
             aria-label={`Chỉnh sửa ${label.toLowerCase()}`}
             onClick={() => onEdit(fieldKey)}
-            className="grid size-9 shrink-0 place-items-center rounded-lg border border-[#c4c6d2] text-[#395ca5] hover:bg-[#f2f4f7] focus-visible:ring-3 focus-visible:ring-[#395ca5]/25"
+            className="border-line-strong text-accent hover:bg-surface-2 focus-visible:ring-accent/25 grid size-9 shrink-0 place-items-center rounded-lg border focus-visible:ring-3"
           >
             <Pencil aria-hidden="true" className="size-4" />
           </button>
@@ -1051,19 +1049,19 @@ function EditableReviewField({
 function JobStatus({ item }: { item: AiAchievementBatchItem }) {
   if (item.confirmedAchievementId) {
     return (
-      <span className="rounded-full bg-[#d7f5e5] px-2.5 py-1 text-xs font-semibold text-[#0b6b3e]">
+      <span className="bg-ok-soft text-ok rounded-full px-2.5 py-1 text-xs font-semibold">
         Đã xác nhận
       </span>
     );
   }
   const statuses = {
-    QUEUED: ['Đang chờ', 'bg-[#eceef1] text-[#434651]'],
-    PROCESSING: ['Đang xử lý', 'bg-[#d9e2ff] text-[#1c448c]'],
-    RETRY_SCHEDULED: ['Chờ thử lại', 'bg-[#fff3e0] text-[#735a00]'],
-    COMPLETED: ['Đã trích xuất', 'bg-[#d7f5e5] text-[#0b6b3e]'],
-    NEEDS_REVIEW: ['Cần kiểm tra', 'bg-[#fff3e0] text-[#735a00]'],
-    FAILED: ['Thất bại', 'bg-[#ffdad6] text-[#93000a]'],
-    CANCELLED: ['Đã hủy', 'bg-[#ffdad6] text-[#93000a]'],
+    QUEUED: ['Đang chờ', 'bg-surface-2 text-fg-muted'],
+    PROCESSING: ['Đang xử lý', 'bg-accent-soft text-accent'],
+    RETRY_SCHEDULED: ['Chờ thử lại', 'bg-warn-soft text-warn'],
+    COMPLETED: ['Đã trích xuất', 'bg-ok-soft text-ok'],
+    NEEDS_REVIEW: ['Cần kiểm tra', 'bg-warn-soft text-warn'],
+    FAILED: ['Thất bại', 'bg-danger-soft text-danger'],
+    CANCELLED: ['Đã hủy', 'bg-danger-soft text-danger'],
   } as const;
   const [label, className] = statuses[item.status];
   return (
@@ -1074,9 +1072,9 @@ function JobStatus({ item }: { item: AiAchievementBatchItem }) {
 function BatchSkeleton() {
   return (
     <div className="mt-5 space-y-4" aria-label="Đang tải trạng thái lô">
-      <div className="h-24 animate-pulse rounded-xl bg-[#eceef1]" />
+      <div className="bg-surface-2 h-24 animate-pulse rounded-xl" />
       {[0, 1].map((item) => (
-        <div key={item} className="h-40 animate-pulse rounded-xl bg-[#f2f4f7]" />
+        <div key={item} className="bg-surface-2 h-40 animate-pulse rounded-xl" />
       ))}
     </div>
   );

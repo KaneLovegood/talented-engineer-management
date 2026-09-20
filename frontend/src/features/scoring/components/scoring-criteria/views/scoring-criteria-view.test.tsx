@@ -96,6 +96,9 @@ vi.mock(
 vi.mock('@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-card', () => ({
   ScoringCriterionCard: () => null,
 }));
+vi.mock('@/features/scoring/components/scoring-criteria/criterion/scoring-criteria-table', () => ({
+  ScoringCriteriaTable: () => null,
+}));
 vi.mock('@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-form', () => ({
   ScoringCriterionForm: () => null,
 }));

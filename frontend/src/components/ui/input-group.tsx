@@ -13,10 +13,10 @@ export const InputGroup = React.forwardRef<HTMLDivElement, InputGroupProps>(
       <div
         ref={ref}
         className={cn(
-          'flex h-10 w-full overflow-hidden rounded-lg border border-[#c4c6d2] bg-white transition focus-within:border-[#002b6b] focus-within:ring-3 focus-within:ring-[#395ca5]/20',
+          'border-line bg-surface focus-within:border-accent focus-within:ring-surface-tint/20 flex h-10 w-full overflow-hidden rounded-lg border transition focus-within:ring-3',
           Boolean(error) &&
-            'border-[#ba1a1a] focus-within:border-[#ba1a1a] focus-within:ring-[#ba1a1a]/20 hover:border-[#ba1a1a]',
-          disabled && 'cursor-not-allowed bg-[#f2f4f7] text-[#5d5f68]',
+            'border-danger focus-within:border-danger focus-within:ring-danger/20 hover:border-danger',
+          disabled && 'bg-surface-2 text-fg-subtle cursor-not-allowed',
           className,
         )}
         {...props}
@@ -40,8 +40,8 @@ export const InputAddon = React.forwardRef<HTMLSpanElement, InputAddonProps>(
         ref={ref}
         aria-hidden="true"
         className={cn(
-          'flex shrink-0 items-center bg-[#f7f9fc] px-3 text-sm font-semibold text-[#002b6b] select-none',
-          position === 'prefix' ? 'border-r border-[#c4c6d2]' : 'border-l border-[#c4c6d2]',
+          'bg-surface-2 text-accent flex shrink-0 items-center px-3 text-sm font-semibold select-none',
+          position === 'prefix' ? 'border-line border-r' : 'border-line border-l',
           className,
         )}
         {...props}
@@ -62,7 +62,7 @@ export const InputGroupInput = React.forwardRef<HTMLInputElement, InputGroupInpu
       <input
         ref={ref}
         className={cn(
-          'min-w-0 flex-1 bg-transparent px-3 text-sm text-[#191c1e] outline-none placeholder:text-[#747782] disabled:cursor-not-allowed disabled:text-[#5d5f68]',
+          'text-fg placeholder:text-fg-subtle disabled:text-fg-subtle min-w-0 flex-1 bg-transparent px-3 text-sm outline-none disabled:cursor-not-allowed',
           className,
         )}
         {...props}

@@ -260,7 +260,7 @@ export function AchievementSelector({
     <div
       className={`overflow-hidden rounded-2xl border shadow-2xs transition-all duration-200 ${
         isSelected
-          ? 'border-[#002b6b]/30 bg-white ring-1 ring-[#002b6b]/20'
+          ? 'border-accent/30 ring-accent/20 bg-white ring-1'
           : criterion.isMandatory
             ? 'border-amber-200/80 bg-white'
             : 'border-slate-200 bg-white'
@@ -285,7 +285,7 @@ export function AchievementSelector({
           <div
             className={`grid size-10 shrink-0 place-items-center rounded-xl font-bold transition ${
               isSelected
-                ? 'bg-[#002b6b] text-white shadow-xs'
+                ? 'bg-accent text-white shadow-xs'
                 : criterion.isMandatory
                   ? 'bg-amber-100 text-amber-900'
                   : 'bg-slate-100 text-slate-700'
@@ -362,7 +362,7 @@ export function AchievementSelector({
               <CheckCircle2 className="size-3.5" /> Dữ liệu từ IUH
             </span>
           ) : isSelected ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#002b6b] px-3 py-1 text-xs font-semibold text-white shadow-xs">
+            <span className="bg-accent inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white shadow-xs">
               <Check className="size-3.5" />{' '}
               {disabled ? `Đã đính kèm (${selectedIds.length})` : `Đã chọn (${selectedIds.length})`}
             </span>
@@ -382,7 +382,7 @@ export function AchievementSelector({
 
           <div className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-200/60 hover:text-slate-700">
             <ChevronDown
-              className={`size-5 transition-transform duration-200 ${isExpanded ? 'rotate-180 text-[#002b6b]' : ''}`}
+              className={`size-5 transition-transform duration-200 ${isExpanded ? 'text-accent rotate-180' : ''}`}
             />
           </div>
         </div>
@@ -410,7 +410,7 @@ export function AchievementSelector({
                     onClick={() => setDeclareMode('MANUAL')}
                     className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                       declareMode === 'MANUAL'
-                        ? 'bg-white text-[#002b6b] shadow-xs'
+                        ? 'text-accent bg-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -421,7 +421,7 @@ export function AchievementSelector({
                     onClick={() => setDeclareMode('AI')}
                     className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                       declareMode === 'AI'
-                        ? 'bg-white text-[#002b6b] shadow-xs'
+                        ? 'text-accent bg-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -528,7 +528,7 @@ export function AchievementSelector({
                       setDeclareMode('MANUAL');
                       setIsDeclaring(true);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#002b6b] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#1a428a]"
+                    className="bg-accent hover:bg-accent-strong inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white shadow-2xs transition"
                   >
                     <Plus className="size-3.5" /> Khai báo thành tích ngay
                   </button>
@@ -552,7 +552,7 @@ export function AchievementSelector({
                       onClick={() => setViewMode('TABLE')}
                       className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition ${
                         viewMode === 'TABLE'
-                          ? 'bg-white text-[#002b6b] shadow-2xs'
+                          ? 'text-accent bg-white shadow-2xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                       title="Hiển thị dạng bảng (Tabular)"
@@ -565,7 +565,7 @@ export function AchievementSelector({
                       onClick={() => setViewMode('GRID')}
                       className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition ${
                         viewMode === 'GRID'
-                          ? 'bg-white text-[#002b6b] shadow-2xs'
+                          ? 'text-accent bg-white shadow-2xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                       title="Hiển thị dạng thẻ (Grid)"
@@ -582,7 +582,7 @@ export function AchievementSelector({
                         setDeclareMode('MANUAL');
                         setIsDeclaring(true);
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#002b6b]/20 bg-[#002b6b]/5 px-2.5 py-1 text-xs font-semibold text-[#002b6b] transition hover:bg-[#002b6b]/10 hover:text-[#1a428a]"
+                      className="border-accent/20 bg-accent/5 text-accent hover:bg-accent/10 hover:text-accent-strong inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition"
                     >
                       <Plus className="size-3.5" /> Khai báo thêm
                     </button>
@@ -631,7 +631,7 @@ export function AchievementSelector({
                                 disabled
                                   ? 'cursor-default bg-slate-50/40'
                                   : selected
-                                    ? 'cursor-pointer bg-[#f0f4ff]/70 font-medium'
+                                    ? 'bg-accent-soft/70 cursor-pointer font-medium'
                                     : 'cursor-pointer hover:bg-slate-50/70'
                               }`}
                             >
@@ -645,7 +645,7 @@ export function AchievementSelector({
                                   disabled={disabled}
                                   checked={selected}
                                   onChange={() => toggleSelect(achievement.id)}
-                                  className={`size-4 rounded accent-[#002b6b] ${
+                                  className={`accent-accent size-4 rounded ${
                                     disabled ? 'cursor-default' : 'cursor-pointer'
                                   }`}
                                 />
@@ -675,13 +675,13 @@ export function AchievementSelector({
                               <td className="px-3 py-3 align-top">
                                 <div className="space-y-1">
                                   {achievement.level && (
-                                    <span className="inline-block rounded bg-blue-50 px-2 py-0.5 font-semibold text-[#002b6b]">
+                                    <span className="text-accent inline-block rounded bg-blue-50 px-2 py-0.5 font-semibold">
                                       Mức: {achievement.level}
                                     </span>
                                   )}
                                   {achievement.numericValue !== null &&
                                     achievement.numericValue !== undefined && (
-                                      <span className="inline-block rounded bg-blue-50 px-2 py-0.5 font-semibold text-[#002b6b]">
+                                      <span className="text-accent inline-block rounded bg-blue-50 px-2 py-0.5 font-semibold">
                                         Điểm: {achievement.numericValue}
                                       </span>
                                     )}
@@ -722,9 +722,9 @@ export function AchievementSelector({
                                     {achievement.evidence.map((ev) => (
                                       <div
                                         key={ev.id || ev.fileId}
-                                        className="group/file inline-flex max-w-[220px] items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-700 hover:border-[#002b6b] hover:bg-blue-50/40"
+                                        className="group/file hover:border-accent inline-flex max-w-[220px] items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-700 hover:bg-blue-50/40"
                                       >
-                                        <FileText className="size-3.5 shrink-0 text-[#002b6b]" />
+                                        <FileText className="text-accent size-3.5 shrink-0" />
                                         <span
                                           className="truncate text-[11px]"
                                           title={ev.originalName}
@@ -742,10 +742,10 @@ export function AchievementSelector({
                                             });
                                           }}
                                           disabled={loadingPreviewId === ev.fileId}
-                                          className="ml-auto inline-flex size-5 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-[#002b6b]/10 hover:text-[#002b6b]"
+                                          className="hover:bg-accent/10 hover:text-accent ml-auto inline-flex size-5 shrink-0 items-center justify-center rounded text-slate-400"
                                         >
                                           {loadingPreviewId === ev.fileId ? (
-                                            <LoaderCircle className="size-3 animate-spin text-[#002b6b]" />
+                                            <LoaderCircle className="text-accent size-3 animate-spin" />
                                           ) : (
                                             <Eye className="size-3" />
                                           )}
@@ -833,10 +833,10 @@ export function AchievementSelector({
                         onClick={() => toggleSelect(achievement.id)}
                         className={`group relative flex items-start gap-3 rounded-xl border p-4 transition-all ${
                           disabled
-                            ? 'cursor-default border-[#002b6b]/30 bg-[#f8faff]'
+                            ? 'border-accent/30 bg-bg cursor-default'
                             : selected
-                              ? 'cursor-pointer border-[#002b6b] bg-[#f0f4ff]/80 shadow-xs ring-1 ring-[#002b6b]'
-                              : 'cursor-pointer border-slate-200 bg-white hover:border-[#002b6b]/40 hover:bg-slate-50/70'
+                              ? 'border-accent bg-accent-soft/80 ring-accent cursor-pointer shadow-xs ring-1'
+                              : 'hover:border-accent/40 cursor-pointer border-slate-200 bg-white hover:bg-slate-50/70'
                         }`}
                       >
                         <input
@@ -845,7 +845,7 @@ export function AchievementSelector({
                           checked={selected}
                           onChange={() => toggleSelect(achievement.id)}
                           onClick={(e) => e.stopPropagation()}
-                          className={`mt-1 size-4 rounded accent-[#002b6b] ${
+                          className={`accent-accent mt-1 size-4 rounded ${
                             disabled ? 'cursor-default' : 'cursor-pointer'
                           }`}
                         />
@@ -864,13 +864,13 @@ export function AchievementSelector({
 
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
                             {achievement.level && (
-                              <span className="rounded bg-blue-50 px-2 py-0.5 font-semibold text-[#002b6b]">
+                              <span className="text-accent rounded bg-blue-50 px-2 py-0.5 font-semibold">
                                 Mức: {achievement.level}
                               </span>
                             )}
                             {achievement.numericValue !== null &&
                               achievement.numericValue !== undefined && (
-                                <span className="rounded bg-blue-50 px-2 py-0.5 font-semibold text-[#002b6b]">
+                                <span className="text-accent rounded bg-blue-50 px-2 py-0.5 font-semibold">
                                   Điểm: {achievement.numericValue}
                                 </span>
                               )}
@@ -894,7 +894,7 @@ export function AchievementSelector({
                                   key={ev.id || ev.fileId}
                                   className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
                                 >
-                                  <FileCheck2 className="size-3 text-[#002b6b]" />
+                                  <FileCheck2 className="text-accent size-3" />
                                   <span className="max-w-[120px] truncate">{ev.originalName}</span>
                                   <button
                                     type="button"
@@ -906,10 +906,10 @@ export function AchievementSelector({
                                       });
                                     }}
                                     disabled={loadingPreviewId === ev.fileId}
-                                    className="text-slate-400 hover:text-[#002b6b]"
+                                    className="hover:text-accent text-slate-400"
                                   >
                                     {loadingPreviewId === ev.fileId ? (
-                                      <LoaderCircle className="size-2.5 animate-spin text-[#002b6b]" />
+                                      <LoaderCircle className="text-accent size-2.5 animate-spin" />
                                     ) : (
                                       <Eye className="size-2.5" />
                                     )}

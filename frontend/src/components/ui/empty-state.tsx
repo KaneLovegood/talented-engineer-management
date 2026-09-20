@@ -42,24 +42,24 @@ export function EmptyState({
         size === 'sm' && 'p-6',
         size === 'default' && 'p-10',
         size === 'lg' && 'p-16',
-        variant === 'card' && 'rounded-2xl border border-slate-100 bg-white shadow-xs',
-        variant === 'dashed' && 'rounded-2xl border border-dashed border-slate-200 bg-slate-50/50',
+        variant === 'card' && 'border-line bg-surface rounded-2xl border shadow-xs',
+        variant === 'dashed' && 'border-line bg-surface-2/50 rounded-2xl border border-dashed',
         className,
       )}
     >
       <div
         className={cn(
-          'flex items-center justify-center rounded-2xl bg-slate-100 text-slate-400',
+          'bg-surface-2 text-fg-subtle flex items-center justify-center rounded-2xl',
           iconSizeClasses,
         )}
       >
         {icon ?? <Inbox />}
       </div>
 
-      <h3 className={cn('mt-3.5 text-slate-900', titleSizeClasses)}>{title}</h3>
+      <h3 className={cn('text-fg mt-3.5', titleSizeClasses)}>{title}</h3>
 
       {description && (
-        <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-500 sm:text-sm">
+        <p className="text-fg-muted mt-1.5 max-w-sm text-xs leading-relaxed sm:text-sm">
           {description}
         </p>
       )}

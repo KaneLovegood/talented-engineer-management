@@ -14,7 +14,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         className={cn(
           fieldClass,
           Boolean(error) &&
-            'border-[#ba1a1a] hover:border-[#ba1a1a] focus:border-[#ba1a1a] focus:ring-[#ba1a1a]/20',
+            'border-danger hover:border-danger focus:border-danger focus:ring-danger/20',
           className,
         )}
         ref={ref}

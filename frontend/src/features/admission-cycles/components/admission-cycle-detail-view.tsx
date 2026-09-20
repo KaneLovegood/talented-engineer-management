@@ -370,7 +370,7 @@ export function AdmissionCycleDetailView({
 
   if (cycleQuery.isLoading) {
     return (
-      <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-6 text-[#191c1e] transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
           <CardGridSkeleton count={2} label="Đang tải thông tin đợt xét duyệt..." />
         </div>
@@ -380,7 +380,7 @@ export function AdmissionCycleDetailView({
 
   if (!cycle) {
     return (
-      <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-6 text-[#191c1e] transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-2xs">
             <AlertCircle className="mx-auto size-8 text-rose-500" />
@@ -405,17 +405,17 @@ export function AdmissionCycleDetailView({
   const canReopen = cycle.status === 'CLOSED' && !isExpired;
 
   return (
-    <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-6 text-[#191c1e] transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto w-full max-w-[1360px] space-y-5 px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="grid size-9 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b] sm:size-10">
+            <div className="bg-accent/10 text-accent grid size-9 place-items-center rounded-xl sm:size-10">
               <Calendar className="size-4.5 sm:size-5" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+                <h1 className="text-accent text-lg font-bold tracking-tight sm:text-2xl">
                   {isEditing ? 'Chỉnh sửa đợt xét duyệt' : 'Chi tiết đợt xét duyệt'}
                 </h1>
                 {isEditing ? (
@@ -430,7 +430,7 @@ export function AdmissionCycleDetailView({
                       id="cycle-status"
                       value={status}
                       onChange={(e) => setStatus(e.target.value as AdmissionCycleStatus)}
-                      className="h-8 rounded-full border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b]"
+                      className="focus:border-accent focus:ring-accent h-8 rounded-full border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none focus:ring-1"
                     >
                       {statusOptions.map((option) => (
                         <option key={option.value} value={option.value}>
@@ -464,7 +464,7 @@ export function AdmissionCycleDetailView({
                   onClick={() => setIsEditing(true)}
                   title="Chỉnh sửa đợt xét duyệt"
                   aria-label="Chỉnh sửa đợt xét duyệt"
-                  className="grid size-9 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-[#002b6b]"
+                  className="hover:text-accent grid size-9 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
                 >
                   <Edit className="size-4" />
                 </Button>
@@ -477,11 +477,11 @@ export function AdmissionCycleDetailView({
                 variant="outline"
                 title={`Danh sách hồ sơ sinh viên (${applications.length})`}
                 aria-label={`Danh sách hồ sơ sinh viên (${applications.length})`}
-                className="relative grid size-9 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-[#002b6b]"
+                className="hover:text-accent relative grid size-9 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
               >
                 <Users className="size-4" />
                 {applications.length > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#002b6b] px-1 font-mono text-[10px] font-bold text-white shadow-xs">
+                  <span className="bg-accent absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-[10px] font-bold text-white shadow-xs">
                     {applications.length}
                   </span>
                 )}
@@ -573,7 +573,7 @@ export function AdmissionCycleDetailView({
                     type="button"
                     variant="outline"
                     onClick={() => setStatusTarget('UNDER_REVIEW')}
-                    className="h-8.5 border-[#002b6b]/30 bg-[#002b6b]/5 px-2.5 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/10 sm:h-9 sm:px-3"
+                    className="border-accent/30 bg-accent/5 text-accent hover:bg-accent/10 h-8.5 px-2.5 text-xs font-semibold sm:h-9 sm:px-3"
                   >
                     <FileCheck className="mr-1.5 size-3.5" /> Bắt đầu xét duyệt
                   </Button>
@@ -597,7 +597,7 @@ export function AdmissionCycleDetailView({
                   type="button"
                   variant="outline"
                   onClick={() => setStatusTarget('RESULT_READY')}
-                  className="h-8.5 border-[#002b6b]/30 bg-[#002b6b]/5 px-2.5 text-xs font-semibold text-[#002b6b] hover:bg-[#002b6b]/10 sm:h-9 sm:px-3"
+                  className="border-accent/30 bg-accent/5 text-accent hover:bg-accent/10 h-8.5 px-2.5 text-xs font-semibold sm:h-9 sm:px-3"
                 >
                   <CheckCircle2 className="mr-1.5 size-3.5" /> Chốt kết quả
                 </Button>
@@ -650,7 +650,7 @@ export function AdmissionCycleDetailView({
                 type="button"
                 disabled={editMutation.isPending}
                 onClick={handleSaveEdit}
-                className="h-8.5 bg-[#002b6b] px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#1a428a] sm:h-9 sm:px-4 sm:text-sm"
+                className="bg-accent hover:bg-accent-strong h-8.5 px-3.5 text-xs font-semibold text-white shadow-2xs sm:h-9 sm:px-4 sm:text-sm"
               >
                 {editMutation.isPending && (
                   <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
@@ -673,7 +673,7 @@ export function AdmissionCycleDetailView({
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <h2 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase sm:text-sm">
+                    <h2 className="text-accent text-xs font-bold tracking-wider uppercase sm:text-sm">
                       Thông tin cơ bản
                     </h2>
                   </div>
@@ -698,7 +698,7 @@ export function AdmissionCycleDetailView({
                               ? `${program.name} (${program.entryCohortCode})`
                               : cycle.programId
                           }
-                          className="mt-1.5 flex h-10 min-w-0 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800"
+                          className="bg-bg mt-1.5 flex h-10 min-w-0 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800"
                         >
                           <span className="truncate">
                             {program
@@ -715,7 +715,7 @@ export function AdmissionCycleDetailView({
                         >
                           LOẠI ĐỢT XÉT DUYỆT
                         </label>
-                        <div className="mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
+                        <div className="bg-bg mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800">
                           {REVIEW_CYCLE_TYPE_LABELS[cycle.type] || cycle.type}
                         </div>
                       </div>
@@ -738,12 +738,12 @@ export function AdmissionCycleDetailView({
                             type="text"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
-                            className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 outline-none focus:border-[#002b6b]"
+                            className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 outline-none"
                           />
                         ) : (
                           <div
                             title={name || cycle.name}
-                            className="mt-1.5 flex h-10 min-w-0 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-semibold text-slate-900"
+                            className="bg-bg mt-1.5 flex h-10 min-w-0 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-semibold text-slate-900"
                           >
                             <span className="truncate">{name || cycle.name}</span>
                           </div>
@@ -766,10 +766,10 @@ export function AdmissionCycleDetailView({
                               value={quota}
                               onChange={(e) => setQuota(e.target.value)}
                               placeholder="Không giới hạn"
-                              className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#002b6b]"
+                              className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none"
                             />
                           ) : (
-                            <div className="mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
+                            <div className="bg-bg mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800">
                               {cycle.quota ? `${cycle.quota} sinh viên` : 'Không giới hạn'}
                             </div>
                           )}
@@ -792,10 +792,10 @@ export function AdmissionCycleDetailView({
                           onChange={(e) => setDescription(e.target.value)}
                           rows={3}
                           placeholder="Thông tin thêm về đối tượng, điều kiện hoặc ghi chú..."
-                          className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none focus:border-[#002b6b]"
+                          className="focus:border-accent mt-1.5 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none"
                         />
                       ) : (
-                        <div className="mt-1.5 min-h-[96px] rounded-lg border border-slate-200/80 bg-[#f8fafc] p-3 text-sm text-slate-800">
+                        <div className="bg-bg mt-1.5 min-h-[96px] rounded-lg border border-slate-200/80 p-3 text-sm text-slate-800">
                           {cycle.description ? (
                             cycle.description
                           ) : (
@@ -819,7 +819,7 @@ export function AdmissionCycleDetailView({
                             id="allowPaperSubmission"
                             checked={allowPaperSubmission}
                             onChange={(e) => setAllowPaperSubmission(e.target.checked)}
-                            className="size-4 rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
+                            className="text-accent focus:ring-accent size-4 rounded border-slate-300"
                           />
                           <label
                             htmlFor="allowPaperSubmission"
@@ -833,7 +833,7 @@ export function AdmissionCycleDetailView({
                           </label>
                         </div>
                       ) : (
-                        <div className="mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
+                        <div className="bg-bg mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800">
                           {cycle.allowPaperSubmission
                             ? 'Cho phép cả nộp trực tuyến và hồ sơ giấy tại Khoa'
                             : 'Chỉ tiếp nhận hồ sơ trực tuyến'}
@@ -844,7 +844,7 @@ export function AdmissionCycleDetailView({
                     {/* Roster Preview (chỉ khi là đợt Roster) */}
                     {isRosterCycle && program && (
                       <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 text-xs sm:text-sm">
-                        <div className="flex items-center gap-2 font-bold text-[#002b6b]">
+                        <div className="text-accent flex items-center gap-2 font-bold">
                           <Users className="size-4" />
                           Danh sách sinh viên được xét duyệt
                           {!rosterPreviewQuery.isPending &&
@@ -889,7 +889,7 @@ export function AdmissionCycleDetailView({
               {/* Card 1: Bộ tiêu chí áp dụng */}
               <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase sm:text-sm">
+                  <h2 className="text-accent text-xs font-bold tracking-wider uppercase sm:text-sm">
                     Bộ tiêu chí áp dụng
                   </h2>
                 </div>
@@ -901,7 +901,7 @@ export function AdmissionCycleDetailView({
                       <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-start gap-2.5">
-                            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#002b6b]/10 text-[#002b6b]">
+                            <span className="bg-accent/10 text-accent grid size-8 shrink-0 place-items-center rounded-lg">
                               <BookOpenCheck className="size-4" />
                             </span>
                             <div>
@@ -914,7 +914,7 @@ export function AdmissionCycleDetailView({
                               </p>
                             </div>
                           </div>
-                          <span className="rounded-full bg-[#002b6b] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                          <span className="bg-accent rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white">
                             Đang áp dụng
                           </span>
                         </div>
@@ -936,7 +936,7 @@ export function AdmissionCycleDetailView({
                       <div className="flex justify-end">
                         <Link
                           href="/dashboard/scoring"
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#002b6b] hover:underline"
+                          className="text-accent inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
                         >
                           <span>Quản lý danh mục bộ tiêu chí</span>
                           <ExternalLink className="size-3" />
@@ -954,7 +954,7 @@ export function AdmissionCycleDetailView({
                             value={criteriaSearch}
                             onChange={(e) => setCriteriaSearch(e.target.value)}
                             placeholder="Tìm kiếm bộ tiêu chí..."
-                            className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs text-slate-900 outline-none focus:border-[#002b6b] sm:text-sm"
+                            className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs text-slate-900 outline-none sm:text-sm"
                           />
                         </div>
                       )}
@@ -968,15 +968,15 @@ export function AdmissionCycleDetailView({
                               onClick={() => setScoringRuleSetVersionId(version.id)}
                               className={`group relative flex cursor-pointer flex-col justify-between rounded-xl border p-3 transition-all ${
                                 isSelected
-                                  ? 'border-[#002b6b] bg-[#f4f7ff] shadow-2xs ring-1 ring-[#002b6b]'
-                                  : 'border-slate-200 bg-white hover:border-[#002b6b]/40 hover:bg-slate-50/50'
+                                  ? 'border-accent bg-accent-soft ring-accent shadow-2xs ring-1'
+                                  : 'hover:border-accent/40 border-slate-200 bg-white hover:bg-slate-50/50'
                               }`}
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-2">
                                     {isSelected ? (
-                                      <CheckCircle2 className="size-4 shrink-0 text-[#002b6b]" />
+                                      <CheckCircle2 className="text-accent size-4 shrink-0" />
                                     ) : (
                                       <div className="size-4 shrink-0 rounded-full border border-slate-300" />
                                     )}
@@ -991,9 +991,7 @@ export function AdmissionCycleDetailView({
                                 </div>
                                 <span
                                   className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                    isSelected
-                                      ? 'bg-[#002b6b] text-white'
-                                      : 'bg-[#e4f4e8] text-[#0b6b3e]'
+                                    isSelected ? 'bg-accent text-white' : 'bg-ok-soft text-ok'
                                   }`}
                                 >
                                   {isSelected ? 'Đang chọn' : 'Đã công bố'}
@@ -1019,7 +1017,7 @@ export function AdmissionCycleDetailView({
                             onChange={(e) => setReplacementReason(e.target.value)}
                             rows={2}
                             placeholder="Nhập lý do thay đổi phiên bản tiêu chí xét tuyển..."
-                            className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs text-slate-900 outline-none focus:border-[#002b6b]"
+                            className="focus:border-accent w-full rounded-lg border border-slate-300 bg-white p-2 text-xs text-slate-900 outline-none"
                           />
                         </div>
                       )}
@@ -1031,7 +1029,7 @@ export function AdmissionCycleDetailView({
               {/* Card 2: Khung thời gian tổ chức đợt */}
               <div className="flex flex-1 flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
                 <div>
-                  <h2 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase sm:text-sm">
+                  <h2 className="text-accent text-xs font-bold tracking-wider uppercase sm:text-sm">
                     Khung thời gian tổ chức đợt
                   </h2>
 
@@ -1049,10 +1047,10 @@ export function AdmissionCycleDetailView({
                           type="datetime-local"
                           value={applicationStartAt}
                           onChange={(e) => setApplicationStartAt(e.target.value)}
-                          className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b] sm:text-sm"
+                          className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
                         />
                       ) : (
-                        <div className="mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
+                        <div className="bg-bg mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800">
                           {formatDateTime(cycle.applicationStartAt)}
                         </div>
                       )}
@@ -1071,10 +1069,10 @@ export function AdmissionCycleDetailView({
                           type="datetime-local"
                           value={applicationEndAt}
                           onChange={(e) => setApplicationEndAt(e.target.value)}
-                          className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b] sm:text-sm"
+                          className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
                         />
                       ) : (
-                        <div className="mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
+                        <div className="bg-bg mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800">
                           {formatDateTime(cycle.applicationEndAt)}
                         </div>
                       )}
@@ -1093,10 +1091,10 @@ export function AdmissionCycleDetailView({
                           type="datetime-local"
                           value={reviewStartAt}
                           onChange={(e) => setReviewStartAt(e.target.value)}
-                          className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b] sm:text-sm"
+                          className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
                         />
                       ) : (
-                        <div className="mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
+                        <div className="bg-bg mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800">
                           {formatDateTime(cycle.reviewStartAt)}
                         </div>
                       )}
@@ -1115,10 +1113,10 @@ export function AdmissionCycleDetailView({
                           type="datetime-local"
                           value={reviewEndAt}
                           onChange={(e) => setReviewEndAt(e.target.value)}
-                          className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b] sm:text-sm"
+                          className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
                         />
                       ) : (
-                        <div className="mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
+                        <div className="bg-bg mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800">
                           {formatDateTime(cycle.reviewEndAt)}
                         </div>
                       )}
@@ -1205,7 +1203,7 @@ export function AdmissionCycleDetailView({
                   value={deleteAdminReason}
                   onChange={(e) => setDeleteAdminReason(e.target.value)}
                   placeholder="Nhập lý do xóa đợt xét tuyển..."
-                  className="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+                  className="focus:border-accent focus:ring-accent w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:ring-1 focus:outline-none"
                 />
               </div>
             )}

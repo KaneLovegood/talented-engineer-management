@@ -95,7 +95,7 @@ export function StudentMyClassView() {
 
   if (profileQuery.isLoading || programsQuery.isLoading) {
     return (
-      <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] lg:pb-10 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 lg:pb-10 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <CardGridSkeleton count={2} label="Đang tải thông tin lớp của bạn..." />
         </div>
@@ -124,11 +124,11 @@ export function StudentMyClassView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
         {/* Page Title */}
         <div>
-          <p className="text-[12px] font-semibold tracking-[0.05em] text-[#395ca5] uppercase">
+          <p className="text-accent text-[12px] font-semibold tracking-[0.05em] uppercase">
             CỔNG SINH VIÊN KSTN
           </p>
           <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900 sm:text-3xl">
@@ -142,7 +142,7 @@ export function StudentMyClassView() {
         {/* Class Enrollment Status Section */}
         <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <Users className="size-5 text-[#002b6b]" />
+            <Users className="text-accent size-5" />
             Thông tin lớp sinh hoạt KSTN
           </h2>
 
@@ -168,7 +168,7 @@ export function StudentMyClassView() {
                 <Link href={`/dashboard/programs/${enrolledProgram.id}/classes/${myClass.id}`}>
                   <Button
                     type="button"
-                    className="shrink-0 bg-[#002b6b] text-xs text-white hover:bg-[#1a428a]"
+                    className="bg-accent hover:bg-accent-strong shrink-0 text-xs text-white"
                   >
                     <ExternalLink className="mr-1.5 size-3.5" /> Danh sách bạn cùng lớp (
                     {myClass.memberCount} SV)
@@ -214,7 +214,7 @@ export function StudentMyClassView() {
         <div className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
           <div className="border-b border-slate-100 pb-3">
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-              <ShieldCheck className="size-5 text-[#002b6b]" />
+              <ShieldCheck className="text-accent size-5" />
               Hồ sơ sinh viên & Cài đặt quyền riêng tư
             </h2>
             <p className="mt-1 text-xs text-slate-500">
@@ -258,7 +258,7 @@ export function StudentMyClassView() {
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                      <Mail className="size-4 text-[#395ca5]" /> EMAIL SINH VIÊN
+                      <Mail className="text-accent size-4" /> EMAIL SINH VIÊN
                     </label>
                     <p className="mt-0.5 text-xs font-medium text-slate-900">
                       {profile?.institutionalEmail ?? user?.email ?? '—'}
@@ -270,7 +270,7 @@ export function StudentMyClassView() {
                       type="checkbox"
                       checked={publishEmail}
                       onChange={(e) => setPublishEmail(e.target.checked)}
-                      className="size-4 rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
+                      className="text-accent focus:ring-accent size-4 rounded border-slate-300"
                     />
                     Công khai cho bạn cùng lớp
                   </label>
@@ -282,14 +282,14 @@ export function StudentMyClassView() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="max-w-sm flex-1">
                     <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                      <Phone className="size-4 text-[#395ca5]" /> SỐ ĐIỆN THOẠI
+                      <Phone className="text-accent size-4" /> SỐ ĐIỆN THOẠI
                     </label>
                     <input
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="VD: 0912345678"
-                      className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                      className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                     />
                   </div>
 
@@ -298,7 +298,7 @@ export function StudentMyClassView() {
                       type="checkbox"
                       checked={publishPhone}
                       onChange={(e) => setPublishPhone(e.target.checked)}
-                      className="size-4 rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
+                      className="text-accent focus:ring-accent size-4 rounded border-slate-300"
                     />
                     Công khai cho bạn cùng lớp
                   </label>
@@ -310,13 +310,13 @@ export function StudentMyClassView() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="max-w-sm flex-1">
                     <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                      <Calendar className="size-4 text-[#395ca5]" /> NGÀY SINH
+                      <Calendar className="text-accent size-4" /> NGÀY SINH
                     </label>
                     <input
                       type="date"
                       value={dateOfBirth}
                       onChange={(e) => setDateOfBirth(e.target.value)}
-                      className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                      className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                     />
                   </div>
 
@@ -325,7 +325,7 @@ export function StudentMyClassView() {
                       type="checkbox"
                       checked={publishDob}
                       onChange={(e) => setPublishDob(e.target.checked)}
-                      className="size-4 rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
+                      className="text-accent focus:ring-accent size-4 rounded border-slate-300"
                     />
                     Công khai cho bạn cùng lớp
                   </label>
@@ -337,7 +337,7 @@ export function StudentMyClassView() {
               <Button
                 type="submit"
                 disabled={updateProfileMutation.isPending}
-                className="h-10 bg-[#002b6b] px-5 text-xs text-white hover:bg-[#1a428a]"
+                className="bg-accent hover:bg-accent-strong h-10 px-5 text-xs text-white"
               >
                 <Save className="mr-1.5 size-4" />
                 {updateProfileMutation.isPending ? 'Đang lưu...' : 'Lưu cài đặt hồ sơ'}

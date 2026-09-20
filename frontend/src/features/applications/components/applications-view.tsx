@@ -83,7 +83,7 @@ const statusClassNames: Record<string, string> = {
   REJECTED: 'bg-rose-50 text-rose-800 border border-rose-200',
   DRAFT: 'bg-slate-100 text-slate-700',
   SCORED: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
-  PUBLISHED: 'bg-[#edf3ff] text-[#002b6b] border border-[#c6d7fe]',
+  PUBLISHED: 'bg-accent-soft text-accent border border-accent-line',
   CANCELLED: 'bg-slate-100 text-slate-500 border border-slate-200',
 };
 
@@ -719,18 +719,18 @@ function ApplicationsContent() {
   };
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <section aria-labelledby="applications-title" className="space-y-5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h1
                 id="applications-title"
-                className="font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] text-[#002b6b] sm:text-[28px] sm:leading-9 md:text-[32px] md:leading-10"
+                className="text-accent font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] sm:text-[28px] sm:leading-9 md:text-[32px] md:leading-10"
               >
                 Danh sách hồ sơ ứng tuyển
               </h1>
-              <p className="mt-1 text-xs text-[#434651] sm:text-sm">
+              <p className="text-fg-muted mt-1 text-xs sm:text-sm">
                 Theo dõi, thẩm định minh chứng và chấm điểm hồ sơ sinh viên đăng ký chương trình Kỹ
                 sư Tài năng.
               </p>
@@ -740,11 +740,11 @@ function ApplicationsContent() {
           {/* Filter Bar */}
           <section
             aria-label="Bộ lọc hồ sơ"
-            className="grid items-end gap-3.5 rounded-2xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] sm:grid-cols-2 lg:grid-cols-4"
+            className="border-line-strong/40 grid items-end gap-3.5 rounded-2xl border bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] sm:grid-cols-2 lg:grid-cols-4"
           >
             {/* Filter: Program & Faculty */}
             <label className="block min-w-0">
-              <span className="mb-1.5 block text-[11px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
+              <span className="text-fg-muted mb-1.5 block text-[11px] font-semibold tracking-[0.04em] uppercase">
                 CHƯƠNG TRÌNH KSTN & KHOA
               </span>
               <select
@@ -753,7 +753,7 @@ function ApplicationsContent() {
                   setProgramFilter(e.target.value);
                   setCycleFilter('ALL');
                 }}
-                className="h-10 w-full rounded-xl border border-[#c4c6d2]/60 bg-[#f7f9fc] px-3 text-xs font-semibold text-slate-800 transition outline-none focus:border-[#002b6b] focus:bg-white"
+                className="border-line-strong/60 bg-bg focus:border-accent h-10 w-full rounded-xl border px-3 text-xs font-semibold text-slate-800 transition outline-none focus:bg-white"
               >
                 <option value="ALL">Tất cả chương trình KSTN</option>
                 {programs.map((p) => (
@@ -766,13 +766,13 @@ function ApplicationsContent() {
 
             {/* Filter: Admission Cycle */}
             <label className="block min-w-0">
-              <span className="mb-1.5 block text-[11px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
+              <span className="text-fg-muted mb-1.5 block text-[11px] font-semibold tracking-[0.04em] uppercase">
                 ĐỢT XÉT TUYỂN
               </span>
               <select
                 value={cycleFilter}
                 onChange={(e) => setCycleFilter(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[#c4c6d2]/60 bg-[#f7f9fc] px-3 text-xs font-semibold text-slate-800 transition outline-none focus:border-[#002b6b] focus:bg-white"
+                className="border-line-strong/60 bg-bg focus:border-accent h-10 w-full rounded-xl border px-3 text-xs font-semibold text-slate-800 transition outline-none focus:bg-white"
               >
                 <option value="ALL">Tất cả đợt xét tuyển</option>
                 {filteredCycles.map((c) => (
@@ -785,13 +785,13 @@ function ApplicationsContent() {
 
             {/* Filter: Application Status */}
             <label className="block min-w-0">
-              <span className="mb-1.5 block text-[11px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
+              <span className="text-fg-muted mb-1.5 block text-[11px] font-semibold tracking-[0.04em] uppercase">
                 TRẠNG THÁI HỒ SƠ
               </span>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[#c4c6d2]/60 bg-[#f7f9fc] px-3 text-xs font-semibold text-slate-800 transition outline-none focus:border-[#002b6b] focus:bg-white"
+                className="border-line-strong/60 bg-bg focus:border-accent h-10 w-full rounded-xl border px-3 text-xs font-semibold text-slate-800 transition outline-none focus:bg-white"
               >
                 <option value="ALL">Tất cả trạng thái</option>
                 <option value="PENDING">Đang chờ duyệt</option>
@@ -803,7 +803,7 @@ function ApplicationsContent() {
 
             {/* Filter: Search Input */}
             <div className="block min-w-0">
-              <span className="mb-1.5 block text-[11px] font-semibold tracking-[0.04em] text-[#434651] uppercase">
+              <span className="text-fg-muted mb-1.5 block text-[11px] font-semibold tracking-[0.04em] uppercase">
                 TÌM KIẾM SINH VIÊN
               </span>
               <div className="relative">
@@ -813,7 +813,7 @@ function ApplicationsContent() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Tìm MSSV, Họ tên..."
-                  className="h-10 w-full rounded-xl border border-[#c4c6d2]/60 bg-[#f7f9fc] pr-3 pl-9 text-xs transition outline-none focus:border-[#002b6b] focus:bg-white"
+                  className="border-line-strong/60 bg-bg focus:border-accent h-10 w-full rounded-xl border pr-3 pl-9 text-xs transition outline-none focus:bg-white"
                 />
               </div>
             </div>
@@ -822,14 +822,14 @@ function ApplicationsContent() {
           {/* Data Table */}
           <section
             aria-label="Bảng hồ sơ"
-            className="overflow-hidden rounded-2xl border border-[#c4c6d2]/40 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
+            className="border-line-strong/40 overflow-hidden rounded-2xl border bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
           >
             {isPending ? (
               <TableSkeleton label="Đang tải danh sách hồ sơ" rows={5} />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[900px] border-collapse text-left">
-                  <thead className="border-b border-slate-200 bg-[#f7f9fc] text-[11px] font-bold tracking-[0.05em] text-[#434651] uppercase">
+                  <thead className="bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] uppercase">
                     <tr>
                       <th className="w-12 px-4 py-3.5 text-center">STT</th>
                       <th className="w-44 px-4 py-3.5">Sinh viên</th>
@@ -840,7 +840,7 @@ function ApplicationsContent() {
                       <th className="w-40 px-4 py-3.5 text-center">Hành động</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#c4c6d2]/20 text-xs">
+                  <tbody className="divide-line-strong/20 divide-y text-xs">
                     {filteredApps.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
@@ -861,7 +861,7 @@ function ApplicationsContent() {
                           <tr key={app.id} className="transition-colors hover:bg-slate-50">
                             <td className="px-4 py-3.5 text-center text-slate-500">{idx + 1}</td>
                             <td className="px-4 py-3.5">
-                              <div className="text-sm font-semibold text-[#002b6b]">
+                              <div className="text-accent text-sm font-semibold">
                                 {app.studentName}
                               </div>
                               <span className="font-mono text-[11px] font-bold text-slate-500">
@@ -888,7 +888,7 @@ function ApplicationsContent() {
                             </td>
                             <td className="px-4 py-3.5 text-center">
                               {isScored ? (
-                                <span className="inline-block rounded-lg border border-[#c6d7fe] bg-[#edf3ff] px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b]">
+                                <span className="border-accent-line bg-accent-soft text-accent inline-block rounded-lg border px-2.5 py-1 font-mono text-xs font-bold">
                                   {Number(app.totalScore).toFixed(2)}
                                 </span>
                               ) : (
@@ -912,7 +912,7 @@ function ApplicationsContent() {
                                 className={`h-8 px-3 text-xs font-semibold shadow-2xs ${
                                   appEvaluated
                                     ? 'border-slate-300 text-slate-700 hover:bg-slate-100'
-                                    : 'border-[#002b6b]/30 text-[#002b6b] hover:bg-[#002b6b] hover:text-white'
+                                    : 'border-accent/30 text-accent hover:bg-accent hover:text-white'
                                 }`}
                               >
                                 {appEvaluated ? (
@@ -940,7 +940,7 @@ function ApplicationsContent() {
 
       {/* FULL-SCREEN EVALUATION & SCORING WORKSPACE */}
       {selectedAppId && (
-        <div className="animate-in fade-in fixed inset-0 z-50 flex flex-col bg-[#f8fafc] text-slate-900 duration-150 select-none">
+        <div className="animate-in fade-in bg-bg fixed inset-0 z-50 flex flex-col text-slate-900 duration-150 select-none">
           {/* Top Header */}
           <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-xs">
             <div className="flex min-w-0 items-center gap-4">
@@ -954,7 +954,7 @@ function ApplicationsContent() {
                         ? 'bg-amber-100 text-amber-800'
                         : isEvaluated
                           ? 'bg-slate-100 text-slate-700'
-                          : 'bg-[#edf3ff] text-[#002b6b]'
+                          : 'bg-accent-soft text-accent'
                     }`}
                   >
                     {isAdjusting
@@ -974,7 +974,7 @@ function ApplicationsContent() {
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5">
                 <span className="text-xs font-medium text-slate-600">Điểm tổng kết:</span>
-                <span className="font-mono text-sm font-bold text-[#002b6b]">
+                <span className="text-accent font-mono text-sm font-bold">
                   {scoringDetails.totalScore.toFixed(2)}
                 </span>
               </div>
@@ -994,7 +994,7 @@ function ApplicationsContent() {
                   <Button
                     onClick={handleSaveEvaluation}
                     disabled={updateAppStatusMutation.isPending}
-                    className="h-10 bg-[#002b6b] px-5 text-xs font-semibold text-white shadow-sm hover:bg-[#1a428a]"
+                    className="bg-accent hover:bg-accent-strong h-10 px-5 text-xs font-semibold text-white shadow-sm"
                   >
                     <CheckCircle2 className="mr-1.5 size-4" />
                     {updateAppStatusMutation.isPending ? 'Đang lưu...' : 'Lưu đánh giá & Điểm'}
@@ -1010,7 +1010,7 @@ function ApplicationsContent() {
                       type="button"
                       variant="outline"
                       onClick={() => setIsAdjusting(true)}
-                      className="h-10 border-[#002b6b]/30 bg-white px-3 text-xs font-bold text-[#002b6b] hover:bg-[#edf3ff]"
+                      className="border-accent/30 text-accent hover:bg-accent-soft h-10 bg-white px-3 text-xs font-bold"
                     >
                       <Edit className="mr-1.5 size-3.5" /> Điều chỉnh đánh giá
                     </Button>
@@ -1033,7 +1033,7 @@ function ApplicationsContent() {
           {isPendingDetail ? (
             <div className="flex flex-1 items-center justify-center">
               <div className="flex flex-col items-center gap-3">
-                <Clock className="size-10 animate-spin text-[#002b6b]" />
+                <Clock className="text-accent size-10 animate-spin" />
                 <span className="text-sm font-semibold text-slate-600">
                   Đang tải hồ sơ và minh chứng sinh viên...
                 </span>
@@ -1051,7 +1051,7 @@ function ApplicationsContent() {
                       className={cn(
                         'flex items-center gap-2 border-b-2 px-3 pb-3 text-sm font-bold transition-all',
                         reviewerWorkspaceTab === 'CRITERIA'
-                          ? 'border-[#002b6b] text-[#002b6b]'
+                          ? 'border-accent text-accent'
                           : 'border-transparent text-slate-500 hover:text-slate-800',
                       )}
                     >
@@ -1064,7 +1064,7 @@ function ApplicationsContent() {
                       className={cn(
                         'flex items-center gap-2 border-b-2 px-3 pb-3 text-sm font-bold transition-all',
                         reviewerWorkspaceTab === 'DOCUMENTS'
-                          ? 'border-[#002b6b] text-[#002b6b]'
+                          ? 'border-accent text-accent'
                           : 'border-transparent text-slate-500 hover:text-slate-800',
                       )}
                     >
@@ -1110,7 +1110,7 @@ function ApplicationsContent() {
                         className="h-8 gap-1.5 border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
                         {isExportingPdf ? (
-                          <LoaderCircle className="size-3.5 animate-spin text-[#002b6b]" />
+                          <LoaderCircle className="text-accent size-3.5 animate-spin" />
                         ) : (
                           <Download className="size-3.5" />
                         )}
@@ -1134,7 +1134,7 @@ function ApplicationsContent() {
                     <div className="flex items-center justify-between border-b pb-3">
                       <div>
                         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-                          <FileCheck2 className="size-5 text-[#002b6b]" />
+                          <FileCheck2 className="text-accent size-5" />
                           Hệ thống tiêu chí & Minh chứng xét tuyển (
                           {scoringDetails.items.length || 0})
                         </h2>
@@ -1180,10 +1180,10 @@ function ApplicationsContent() {
                                 {/* Card Header (Clickable for Expand / Collapse) */}
                                 <div
                                   onClick={() => toggleCardCollapse(criterion.code)}
-                                  className="flex cursor-pointer flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-[#f8fafc] px-5 py-3.5 transition-colors hover:bg-slate-100/80"
+                                  className="bg-bg flex cursor-pointer flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 transition-colors hover:bg-slate-100/80"
                                 >
                                   <div className="flex min-w-0 items-center gap-2.5">
-                                    <span className="rounded-md bg-[#002b6b] px-2.5 py-1 font-mono text-xs font-bold text-white uppercase">
+                                    <span className="bg-accent rounded-md px-2.5 py-1 font-mono text-xs font-bold text-white uppercase">
                                       Tiêu chí: {criterion.name}
                                     </span>
                                     {criterion.isMandatory && (
@@ -1196,7 +1196,7 @@ function ApplicationsContent() {
                                   <div className="flex items-center gap-3">
                                     <span className="text-xs font-semibold text-slate-500">
                                       Điểm:{' '}
-                                      <strong className="font-mono text-[#002b6b]">
+                                      <strong className="text-accent font-mono">
                                         {activeScore.toFixed(2)}
                                       </strong>{' '}
                                       / {criterion.maxScore}đ
@@ -1254,7 +1254,7 @@ function ApplicationsContent() {
                                           )?.details?.length > 0,
                                         ) && (
                                           <div className="space-y-2 rounded-xl border border-blue-100 bg-blue-50/50 p-3.5">
-                                            <div className="flex items-center gap-1.5 text-xs font-bold text-[#002b6b]">
+                                            <div className="text-accent flex items-center gap-1.5 text-xs font-bold">
                                               <Sparkles className="size-3.5" />
                                               <span>Chi tiết điểm thành phần:</span>
                                             </div>
@@ -1273,7 +1273,7 @@ function ApplicationsContent() {
                                                     {d.label || d.metricCode}:{' '}
                                                     <strong>{String(d.recognizedValue)}</strong>
                                                   </span>
-                                                  <span className="font-mono font-bold text-[#002b6b]">
+                                                  <span className="text-accent font-mono font-bold">
                                                     +{d.awardedPoints}đ
                                                   </span>
                                                 </div>
@@ -1325,7 +1325,7 @@ function ApplicationsContent() {
                                                 <span className="block text-[11px] font-medium text-slate-500">
                                                   Cấp độ / Hạng:
                                                 </span>
-                                                <span className="mt-0.5 block font-semibold text-[#002b6b]">
+                                                <span className="text-accent mt-0.5 block font-semibold">
                                                   {snap.level}
                                                 </span>
                                               </div>
@@ -1337,7 +1337,7 @@ function ApplicationsContent() {
                                                   <span className="block text-[11px] font-medium text-slate-500">
                                                     Giá trị số (Điểm / Số lượng):
                                                   </span>
-                                                  <span className="mt-0.5 block font-mono text-sm font-bold text-[#002b6b]">
+                                                  <span className="text-accent mt-0.5 block font-mono text-sm font-bold">
                                                     {snap.numericValue}
                                                   </span>
                                                 </div>
@@ -1392,7 +1392,7 @@ function ApplicationsContent() {
                                                     className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs transition-colors hover:bg-slate-100"
                                                   >
                                                     <div className="flex min-w-0 items-center gap-2">
-                                                      <FileText className="size-4 shrink-0 text-[#002b6b]" />
+                                                      <FileText className="text-accent size-4 shrink-0" />
                                                       <span
                                                         className="truncate font-medium text-slate-800"
                                                         title={file.originalName}
@@ -1411,7 +1411,7 @@ function ApplicationsContent() {
                                                             url: fileUrl,
                                                           })
                                                         }
-                                                        className="grid size-7 place-items-center rounded-lg border border-slate-200 bg-white text-[#002b6b] transition-colors hover:border-[#b6ceff] hover:bg-[#edf3ff]"
+                                                        className="text-accent hover:border-accent-line hover:bg-accent-soft grid size-7 place-items-center rounded-lg border border-slate-200 bg-white transition-colors"
                                                         title="Xem trực tiếp tệp"
                                                       >
                                                         <Eye className="size-3.5" />
@@ -1463,7 +1463,7 @@ function ApplicationsContent() {
                                                       });
                                                     }
                                                   }}
-                                                  className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold outline-none focus:border-[#002b6b]"
+                                                  className="focus:border-accent h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold outline-none"
                                                 >
                                                   <option value="PENDING">Chờ duyệt</option>
                                                   <option value="APPROVED">Duyệt đạt</option>
@@ -1499,7 +1499,7 @@ function ApplicationsContent() {
                                                           e.target.value,
                                                       }))
                                                     }
-                                                    className="h-9 flex-1 rounded-lg border border-amber-300 bg-amber-50/40 px-3 text-xs outline-none focus:border-[#002b6b]"
+                                                    className="focus:border-accent h-9 flex-1 rounded-lg border border-amber-300 bg-amber-50/40 px-3 text-xs outline-none"
                                                   />
 
                                                   <Button
@@ -1560,10 +1560,10 @@ function ApplicationsContent() {
                                     )}
 
                                     {/* Criterion Scoring Controls */}
-                                    <div className="space-y-2 rounded-xl border border-slate-200 bg-gradient-to-r from-slate-50 to-[#edf3ff]/30 p-3.5">
+                                    <div className="border-line from-surface-2 to-accent-soft/30 space-y-2 rounded-xl border bg-gradient-to-r p-3.5">
                                       <div className="flex items-center justify-between gap-3">
                                         <div className="flex items-center gap-2">
-                                          <Calculator className="size-4 text-[#002b6b]" />
+                                          <Calculator className="text-accent size-4" />
                                           <span className="text-xs font-bold text-slate-800">
                                             Chấm điểm tiêu chí {criterion.name}:
                                           </span>
@@ -1579,7 +1579,7 @@ function ApplicationsContent() {
                                                     [criterion.code]: e.target.checked,
                                                   }))
                                                 }
-                                                className="size-4 cursor-pointer rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
+                                                className="text-accent focus:ring-accent size-4 cursor-pointer rounded border-slate-300"
                                               />
                                               <span>
                                                 Tự động tính dự kiến ({autoScore.toFixed(2)}đ)
@@ -1591,8 +1591,8 @@ function ApplicationsContent() {
                                         {/* Score display / input */}
                                         <div className="flex items-center gap-1.5">
                                           {isAuto || isReadOnly ? (
-                                            <div className="flex items-center gap-1.5 rounded-lg border border-[#b6ceff]/60 bg-[#edf3ff] px-3 py-1.5 text-xs font-bold text-[#002b6b]">
-                                              <Sparkles className="size-3.5 text-[#002b6b]" />
+                                            <div className="border-accent-line/60 bg-accent-soft text-accent flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold">
+                                              <Sparkles className="text-accent size-3.5" />
                                               <span className="font-mono text-sm">
                                                 {activeScore.toFixed(2)}
                                               </span>
@@ -1614,7 +1614,7 @@ function ApplicationsContent() {
                                                     [criterion.code]: Number(e.target.value),
                                                   }))
                                                 }
-                                                className="h-8 w-20 rounded-lg border border-slate-300 bg-white px-2 font-mono text-xs font-bold text-slate-900 outline-none focus:border-[#002b6b]"
+                                                className="focus:border-accent h-8 w-20 rounded-lg border border-slate-300 bg-white px-2 font-mono text-xs font-bold text-slate-900 outline-none"
                                               />
                                               <span className="text-xs font-semibold text-slate-500">
                                                 / {criterion.maxScore}đ
@@ -1641,7 +1641,7 @@ function ApplicationsContent() {
                     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
                       <div className="mb-4 flex items-center justify-between border-b pb-3">
                         <div>
-                          <h3 className="text-base font-bold text-[#002b6b]">
+                          <h3 className="text-accent text-base font-bold">
                             1. Đơn đăng ký xét tuyển (Phụ lục 1)
                           </h3>
                           <p className="text-xs text-slate-500">
@@ -1662,7 +1662,7 @@ function ApplicationsContent() {
                     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
                       <div className="mb-4 flex items-center justify-between border-b pb-3">
                         <div>
-                          <h3 className="text-base font-bold text-[#002b6b]">
+                          <h3 className="text-accent text-base font-bold">
                             2. Bản cam kết & Lộ trình học tập KSTN
                           </h3>
                           <p className="text-xs text-slate-500">
@@ -1690,7 +1690,7 @@ function ApplicationsContent() {
                 <div className="space-y-6">
                   <div className="border-b pb-3">
                     <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                      <Award className="size-5 text-[#002b6b]" />
+                      <Award className="text-accent size-5" />
                       Tổng kết đánh giá hồ sơ
                     </h3>
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -1699,15 +1699,15 @@ function ApplicationsContent() {
                   </div>
 
                   {/* Big Total Score Card */}
-                  <div className="rounded-2xl bg-gradient-to-br from-[#002b6b] to-[#1a428a] p-5 text-white shadow-md">
-                    <span className="block text-xs font-semibold tracking-wider text-[#d9e2ff] uppercase">
+                  <div className="from-accent to-accent-strong rounded-2xl bg-gradient-to-br p-5 text-white shadow-md">
+                    <span className="text-accent-soft block text-xs font-semibold tracking-wider uppercase">
                       TỔNG ĐIỂM XÉT TUYỂN
                     </span>
                     <div className="mt-1 flex items-baseline gap-2">
                       <span className="font-mono text-3xl font-bold text-white">
                         {scoringDetails.totalScore.toFixed(2)}
                       </span>
-                      <span className="text-sm font-medium text-[#d9e2ff]">điểm</span>
+                      <span className="text-accent-soft text-sm font-medium">điểm</span>
                     </div>
                   </div>
 
@@ -1723,7 +1723,7 @@ function ApplicationsContent() {
                           className="flex items-center justify-between text-xs"
                         >
                           <div className="flex min-w-0 items-center gap-1.5 pr-2">
-                            <span className="font-mono font-bold text-[#002b6b]">
+                            <span className="text-accent font-mono font-bold">
                               {criterion.name}
                             </span>
                           </div>
@@ -1745,7 +1745,7 @@ function ApplicationsContent() {
                         <button
                           type="button"
                           onClick={() => setIsAdjusting(true)}
-                          className="flex items-center gap-1 text-[11px] font-bold text-[#002b6b] hover:underline"
+                          className="text-accent flex items-center gap-1 text-[11px] font-bold hover:underline"
                         >
                           <Edit className="size-3" /> Điều chỉnh
                         </button>
@@ -1800,7 +1800,7 @@ function ApplicationsContent() {
                           <select
                             value={appStatus}
                             onChange={(e) => setAppStatus(e.target.value)}
-                            className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold outline-none focus:border-[#002b6b]"
+                            className="focus:border-accent h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold outline-none"
                           >
                             <option value="APPROVED" disabled={!evaluationAnalysis.canBeApproved}>
                               Duyệt đạt hồ sơ
@@ -1833,7 +1833,7 @@ function ApplicationsContent() {
                           </Button>
                         )}
 
-                        <div className="rounded-xl border border-blue-200 bg-[#edf3ff] p-3 text-[11px] leading-relaxed text-[#002b6b]">
+                        <div className="bg-accent-soft text-accent rounded-xl border border-blue-200 p-3 text-[11px] leading-relaxed">
                           <p className="mb-1 flex items-center gap-1.5 font-semibold">
                             <Sparkles className="size-3.5" /> Quy trình xếp lớp KSTN
                           </p>
@@ -1846,7 +1846,7 @@ function ApplicationsContent() {
                           {detail?.evaluationCycleId && (
                             <Link
                               href={`/dashboard/admission-cycles/${detail.evaluationCycleId}`}
-                              className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#002b6b] hover:underline"
+                              className="text-accent mt-2 inline-flex items-center gap-1 text-[11px] font-bold hover:underline"
                             >
                               Đi đến Đợt xét tuyển &rarr;
                             </Link>
@@ -1865,7 +1865,7 @@ function ApplicationsContent() {
                             {statusDisplayNames[detail?.status] || detail?.status}
                           </span>
                         </div>
-                        <div className="rounded-xl border border-blue-200 bg-[#edf3ff] p-3 text-[11px] leading-relaxed text-[#002b6b]">
+                        <div className="bg-accent-soft text-accent rounded-xl border border-blue-200 p-3 text-[11px] leading-relaxed">
                           <p className="mb-1 flex items-center gap-1.5 font-semibold">
                             <Sparkles className="size-3.5" /> Ghi chú phân bổ lớp
                           </p>
@@ -1877,7 +1877,7 @@ function ApplicationsContent() {
                           {detail?.evaluationCycleId && (
                             <Link
                               href={`/dashboard/admission-cycles/${detail.evaluationCycleId}`}
-                              className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#002b6b] hover:underline"
+                              className="text-accent mt-2 inline-flex items-center gap-1 text-[11px] font-bold hover:underline"
                             >
                               Đi đến Đợt xét tuyển &rarr;
                             </Link>
@@ -1894,7 +1894,7 @@ function ApplicationsContent() {
                     <Button
                       onClick={handleSaveEvaluation}
                       disabled={updateAppStatusMutation.isPending}
-                      className="h-11 w-full bg-[#002b6b] text-sm font-bold text-white shadow-md hover:bg-[#1a428a]"
+                      className="bg-accent hover:bg-accent-strong h-11 w-full text-sm font-bold text-white shadow-md"
                     >
                       <CheckCircle2 className="mr-2 size-4" />
                       {updateAppStatusMutation.isPending
@@ -1958,7 +1958,7 @@ function ApplicationsContent() {
           >
             <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50 px-5">
               <div className="flex min-w-0 items-center gap-2">
-                <FileText className="size-5 text-[#002b6b]" />
+                <FileText className="text-accent size-5" />
                 <span className="truncate text-sm font-bold text-slate-800">
                   {previewFile.originalName}
                 </span>
@@ -2004,7 +2004,7 @@ function ApplicationsContent() {
                   <a
                     href={previewFile.url}
                     download={previewFile.originalName}
-                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#002b6b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a428a]"
+                    className="bg-accent hover:bg-accent-strong mt-3 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold text-white"
                   >
                     <Download className="size-4" /> Tải về để xem
                   </a>
@@ -2119,7 +2119,7 @@ function CriterionEvidenceItem({
                 key={fileId}
                 className="group inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50"
               >
-                <FileText className="size-3.5 shrink-0 text-[#002b6b]" />
+                <FileText className="text-accent size-3.5 shrink-0" />
                 <span
                   className="max-w-[180px] truncate text-[11.5px] font-medium text-slate-800"
                   title={fileName}
@@ -2136,11 +2136,11 @@ function CriterionEvidenceItem({
                         originalName: fileName,
                       })
                     }
-                    className="grid size-6 place-items-center rounded text-slate-500 transition-colors hover:bg-[#edf3ff] hover:text-[#002b6b]"
+                    className="hover:bg-accent-soft hover:text-accent grid size-6 place-items-center rounded text-slate-500 transition-colors"
                     title="Xem trước"
                   >
                     {isLoading ? (
-                      <LoaderCircle className="size-3 animate-spin text-[#002b6b]" />
+                      <LoaderCircle className="text-accent size-3 animate-spin" />
                     ) : (
                       <Eye className="size-3" />
                     )}
@@ -2438,7 +2438,7 @@ function StudentApplicationsView() {
       >
         <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
           <div className="flex items-center gap-2 truncate">
-            <FileText className="size-4 shrink-0 text-[#002b6b]" />
+            <FileText className="text-accent size-4 shrink-0" />
             <span className="truncate text-xs font-bold text-slate-800">
               {previewFile.originalName}
             </span>
@@ -2482,7 +2482,7 @@ function StudentApplicationsView() {
               <a
                 href={previewFile.url}
                 download={previewFile.originalName}
-                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#002b6b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a428a]"
+                className="bg-accent hover:bg-accent-strong mt-3 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold text-white"
               >
                 <Download className="size-4" /> Tải về để xem
               </a>
@@ -2496,7 +2496,7 @@ function StudentApplicationsView() {
   // IN-PAGE DETAILED VIEW FOR SELECTED APPLICATION
   if (selectedApp) {
     return (
-      <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
           {/* Top Breadcrumb Navigation */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -2539,9 +2539,9 @@ function StudentApplicationsView() {
           {/* Detailed Application Card */}
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
             {/* Header */}
-            <div className="flex flex-col gap-4 border-b border-slate-200 bg-[#f7f9fc] p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="bg-bg flex flex-col gap-4 border-b border-slate-200 p-6 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h1 className="text-xl font-bold text-[#002b6b] sm:text-2xl">
+                <h1 className="text-accent text-xl font-bold sm:text-2xl">
                   {selectedApp.cycleName || matchingCycle?.name || 'Chi tiết Hồ sơ xét tuyển'}
                 </h1>
                 <p className="mt-1 text-xs text-slate-500 sm:text-sm">
@@ -2556,9 +2556,9 @@ function StudentApplicationsView() {
                   selectedApp.status === 'PUBLISHED') &&
                   selectedApp.totalScore !== undefined &&
                   selectedApp.totalScore !== null && (
-                    <div className="flex items-center gap-2 rounded-xl border border-[#c6d7fe] bg-[#edf3ff] px-3.5 py-1.5 shadow-2xs">
+                    <div className="border-accent-line bg-accent-soft flex items-center gap-2 rounded-xl border px-3.5 py-1.5 shadow-2xs">
                       <span className="text-xs font-semibold text-slate-600">Điểm tổng kết:</span>
-                      <span className="font-mono text-base font-bold text-[#002b6b]">
+                      <span className="text-accent font-mono text-base font-bold">
                         {Number(selectedApp.totalScore).toFixed(2)}
                       </span>
                     </div>
@@ -2613,7 +2613,7 @@ function StudentApplicationsView() {
                   className={cn(
                     'flex items-center gap-2 border-b-2 px-3 pb-3 text-sm font-bold transition-all',
                     studentTab === 'CRITERIA'
-                      ? 'border-[#002b6b] text-[#002b6b]'
+                      ? 'border-accent text-accent'
                       : 'border-transparent text-slate-500 hover:text-slate-800',
                   )}
                 >
@@ -2626,7 +2626,7 @@ function StudentApplicationsView() {
                   className={cn(
                     'flex items-center gap-2 border-b-2 px-3 pb-3 text-sm font-bold transition-all',
                     studentTab === 'APPLICATION_FORM'
-                      ? 'border-[#002b6b] text-[#002b6b]'
+                      ? 'border-accent text-accent'
                       : 'border-transparent text-slate-500 hover:text-slate-800',
                   )}
                 >
@@ -2644,7 +2644,7 @@ function StudentApplicationsView() {
                   className={cn(
                     'flex items-center gap-2 border-b-2 px-3 pb-3 text-sm font-bold transition-all',
                     studentTab === 'STUDY_PLAN'
-                      ? 'border-[#002b6b] text-[#002b6b]'
+                      ? 'border-accent text-accent'
                       : 'border-transparent text-slate-500 hover:text-slate-800',
                   )}
                 >
@@ -2692,7 +2692,7 @@ function StudentApplicationsView() {
                       className="h-8 gap-1.5 border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       {isExportingStudentPdf ? (
-                        <LoaderCircle className="size-3.5 animate-spin text-[#002b6b]" />
+                        <LoaderCircle className="text-accent size-3.5 animate-spin" />
                       ) : (
                         <Download className="size-3.5" />
                       )}
@@ -2845,13 +2845,13 @@ function StudentApplicationsView() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg flex min-h-dvh flex-col pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight text-[#002b6b] sm:text-3xl">
-              <FileUser className="size-7 shrink-0 text-[#002b6b] sm:size-8" />
+            <h1 className="text-accent flex items-center gap-2.5 font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight sm:text-3xl">
+              <FileUser className="text-accent size-7 shrink-0 sm:size-8" />
               <span>Hồ sơ xét tuyển</span>
             </h1>
             <p className="mt-1 text-xs text-slate-600 sm:text-sm">
@@ -2861,20 +2861,20 @@ function StudentApplicationsView() {
           </div>
 
           <Link href="/dashboard/cycles">
-            <Button className="h-10 bg-[#002b6b] px-5 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]">
+            <Button className="bg-accent hover:bg-accent-strong h-10 px-5 text-xs font-semibold text-white shadow-xs">
               <FileCheck2 className="mr-1.5 size-4" /> Nộp hồ sơ xét tuyển mới
             </Button>
           </Link>
         </div>
 
         {/* Applications List Table */}
-        <section className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-[#c4c6d2]/40 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
+        <section className="border-line-strong/40 flex flex-1 flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
           {isPendingApps ? (
             <TableSkeleton label="Đang tải danh sách hồ sơ" rows={4} />
           ) : (
             <div className="flex flex-1 flex-col overflow-x-auto">
               <table className="h-full w-full min-w-[850px] border-collapse text-left">
-                <thead className="border-b border-slate-200 bg-[#f7f9fc] text-[11px] font-bold tracking-[0.05em] text-[#434651] uppercase">
+                <thead className="bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] uppercase">
                   <tr>
                     <th className="w-12 px-4 py-3.5 text-center">STT</th>
                     <th className="min-w-[240px] px-4 py-3.5">Đợt xét tuyển & Chương trình</th>
@@ -2884,12 +2884,12 @@ function StudentApplicationsView() {
                     <th className="w-36 px-4 py-3.5 text-center">Hành động</th>
                   </tr>
                 </thead>
-                <tbody className="h-full divide-y divide-[#c4c6d2]/20 text-xs">
+                <tbody className="divide-line-strong/20 h-full divide-y text-xs">
                   {applications.length === 0 ? (
                     <tr className="h-full">
                       <td colSpan={6} className="h-full px-4 py-16 text-center align-middle">
                         <div className="mx-auto max-w-md">
-                          <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 text-[#002b6b] ring-8 ring-blue-50/50">
+                          <div className="text-accent mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 ring-8 ring-blue-50/50">
                             <FileText className="size-7" />
                           </div>
                           <h3 className="mt-4 text-base font-bold text-slate-800">
@@ -2901,7 +2901,7 @@ function StudentApplicationsView() {
                           </p>
                           <div className="mt-5">
                             <Link href="/dashboard/cycles">
-                              <Button className="h-9 bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#1a428a]">
+                              <Button className="bg-accent hover:bg-accent-strong h-9 px-4 text-xs font-semibold text-white shadow-xs">
                                 <FileCheck2 className="mr-1.5 size-3.5" /> Xem các đợt xét tuyển
                                 đang mở
                               </Button>
@@ -2944,7 +2944,7 @@ function StudentApplicationsView() {
                           <td className="px-4 py-3.5 text-center text-slate-500">{idx + 1}</td>
                           <td className="px-4 py-3.5">
                             <div className="text-sm font-bold text-slate-900">{cycleTitle}</div>
-                            <span className="mt-0.5 block text-[11px] font-medium text-[#002b6b]">
+                            <span className="text-accent mt-0.5 block text-[11px] font-medium">
                               {progTitle} {facultyTitle ? `• ${facultyTitle}` : ''}
                             </span>
                           </td>
@@ -2957,7 +2957,7 @@ function StudentApplicationsView() {
                           </td>
                           <td className="px-4 py-3.5 text-center">
                             {hasScore ? (
-                              <span className="inline-block rounded-lg border border-[#c6d7fe] bg-[#edf3ff] px-2.5 py-1 font-mono text-xs font-bold text-[#002b6b]">
+                              <span className="border-accent-line bg-accent-soft text-accent inline-block rounded-lg border px-2.5 py-1 font-mono text-xs font-bold">
                                 {Number(app.totalScore).toFixed(2)}
                               </span>
                             ) : (
@@ -2968,7 +2968,7 @@ function StudentApplicationsView() {
                             <span
                               className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                                 app.status === 'SUBMITTED' || app.status === 'PENDING'
-                                  ? 'border border-[#c6d7fe] bg-[#e9efff] text-[#002b6b]'
+                                  ? 'border-accent-line bg-accent-soft text-accent border'
                                   : stClass
                               }`}
                             >
@@ -2982,7 +2982,7 @@ function StudentApplicationsView() {
                               size="sm"
                               variant="outline"
                               onClick={() => setSelectedApp(app)}
-                              className="h-8 border-[#002b6b]/30 px-3 text-xs font-semibold text-[#002b6b] shadow-2xs hover:bg-[#002b6b] hover:text-white"
+                              className="border-accent/30 text-accent hover:bg-accent h-8 px-3 text-xs font-semibold shadow-2xs hover:text-white"
                             >
                               <Eye className="mr-1.5 size-3.5" /> Xem hồ sơ
                             </Button>

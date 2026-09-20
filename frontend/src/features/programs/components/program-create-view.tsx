@@ -521,7 +521,7 @@ export function ProgramCreateView() {
 
   if (optionsQuery.isPending) {
     return (
-      <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-3 text-[#191c1e] transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-3 transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 lg:px-8">
           <FormSkeleton />
         </div>
@@ -531,9 +531,9 @@ export function ProgramCreateView() {
 
   if (!options) {
     return (
-      <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-3 transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-3 transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6 lg:px-8">
-          <p className="p-6 text-sm text-[#ba1a1a]">{getApiErrorMessage(optionsQuery.error)}</p>
+          <p className="text-danger p-6 text-sm">{getApiErrorMessage(optionsQuery.error)}</p>
         </div>
       </main>
     );
@@ -547,16 +547,16 @@ export function ProgramCreateView() {
   }
 
   return (
-    <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-6 text-[#191c1e] transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="grid size-9 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b] sm:size-10">
+            <div className="bg-accent/10 text-accent grid size-9 place-items-center rounded-xl sm:size-10">
               <Plus className="size-4.5 sm:size-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+              <h1 className="text-accent text-lg font-bold tracking-tight sm:text-2xl">
                 Tạo chương trình
               </h1>
             </div>
@@ -584,7 +584,7 @@ export function ProgramCreateView() {
                         placeholder="Ví dụ: Chương trình KSTN Kỹ thuật Phần mềm K21"
                         className={`h-10 text-sm font-semibold transition-colors ${
                           suggestions.suggestedName && suggestions.suggestedName !== name
-                            ? 'border-slate-300 bg-amber-50/20 pr-9 focus:border-[#002b6b] focus:bg-white'
+                            ? 'focus:border-accent border-slate-300 bg-amber-50/20 pr-9 focus:bg-white'
                             : ''
                         }`}
                       />
@@ -615,7 +615,7 @@ export function ProgramCreateView() {
                                   setError(null);
                                 }
                               }}
-                              className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
+                              className="text-accent shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold hover:bg-slate-100"
                             >
                               Áp dụng
                             </button>
@@ -738,7 +738,7 @@ export function ProgramCreateView() {
                                     setError(null);
                                   }
                                 }}
-                                className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
+                                className="text-accent shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold hover:bg-slate-100"
                               >
                                 Áp dụng
                               </button>
@@ -761,7 +761,7 @@ export function ProgramCreateView() {
                         placeholder="Tự sinh khi đủ thông tin"
                         className={`h-10 font-mono text-sm font-semibold tracking-wider transition-colors ${
                           suggestions.suggestedCode && suggestions.suggestedCode !== code
-                            ? 'border-slate-300 bg-amber-50/20 focus:border-[#002b6b] focus:bg-white'
+                            ? 'focus:border-accent border-slate-300 bg-amber-50/20 focus:bg-white'
                             : ''
                         } ${
                           isCodeCustomized
@@ -779,7 +779,7 @@ export function ProgramCreateView() {
                             type="button"
                             onClick={resetToAutoCode}
                             title="Đặt lại mã tự động sinh (Khoa_Ngành_K)"
-                            className="p-1 text-slate-400 transition-colors hover:text-[#002b6b]"
+                            className="hover:text-accent p-1 text-slate-400 transition-colors"
                           >
                             <RefreshCw className="size-4" />
                           </button>
@@ -811,7 +811,7 @@ export function ProgramCreateView() {
                                     setError(null);
                                   }
                                 }}
-                                className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
+                                className="text-accent shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold hover:bg-slate-100"
                               >
                                 Áp dụng
                               </button>
@@ -841,8 +841,8 @@ export function ProgramCreateView() {
               <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
                 <div className="space-y-4">
                   {numStudents > 0 && (
-                    <div className="flex items-center gap-2.5 rounded-xl bg-[#f4f7ff] px-3.5 py-2 text-xs font-medium text-[#002b6b] sm:text-sm">
-                      <Users className="size-4 shrink-0 text-[#395ca5]" />
+                    <div className="bg-accent-soft text-accent flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-medium sm:text-sm">
+                      <Users className="text-accent size-4 shrink-0" />
                       <span>
                         Chỉ tiêu dự kiến:{' '}
                         <strong className="font-bold">{numStudents} sinh viên</strong>
@@ -866,7 +866,7 @@ export function ProgramCreateView() {
                           type="button"
                           onClick={() => handleFormatClassCodes()}
                           title="Tự động format lại mã các lớp theo ngành và khóa"
-                          className="mr-1 flex items-center gap-1 rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-50"
+                          className="text-accent mr-1 flex items-center gap-1 rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold hover:bg-slate-50"
                         >
                           <RefreshCw className="size-3" />
                           Format mã lớp
@@ -878,7 +878,7 @@ export function ProgramCreateView() {
                           title={
                             effectiveClasses.length >= 26 ? 'Tối đa 26 lớp' : 'Thêm lớp học mới'
                           }
-                          className="flex items-center gap-1 rounded bg-[#002b6b] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1a428a] disabled:opacity-50"
+                          className="bg-accent hover:bg-accent-strong flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
                         >
                           <Plus className="size-3" /> Thêm lớp
                         </button>
@@ -886,7 +886,7 @@ export function ProgramCreateView() {
                     </div>
 
                     {effectiveClasses.length > 0 ? (
-                      <div className="flex max-h-[175px] min-h-[108px] [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] flex-col gap-2 overflow-y-auto pr-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 [&::-webkit-scrollbar-track]:bg-transparent">
+                      <div className="flex max-h-[175px] min-h-[108px] flex-col gap-2 overflow-y-auto pr-1">
                         {effectiveClasses.map(({ code: classCode, capacity }, index) => {
                           const hasMismatch = Boolean(
                             suggestedClassCodes[index] && classCode !== suggestedClassCodes[index],
@@ -902,7 +902,7 @@ export function ProgramCreateView() {
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="font-mono text-xs font-bold text-[#002b6b]">
+                                  <span className="text-accent font-mono text-xs font-bold">
                                     {classCode || (
                                       <span className="font-sans text-[11px] font-normal text-slate-400 italic">
                                         Lớp {index + 1}: Tự sinh khi chọn ngành
@@ -949,7 +949,7 @@ export function ProgramCreateView() {
                                     )
                                   }
                                   title="Danh sách sinh viên (khả dụng sau khi tạo chương trình)"
-                                  className="flex items-center gap-1 rounded border border-[#002b6b]/30 bg-white px-2 py-1 text-[11px] font-semibold text-[#002b6b] hover:bg-[#002b6b] hover:text-white"
+                                  className="border-accent/30 text-accent hover:bg-accent flex items-center gap-1 rounded border bg-white px-2 py-1 text-[11px] font-semibold hover:text-white"
                                 >
                                   <ExternalLink className="size-3" /> SV
                                 </button>
@@ -981,7 +981,7 @@ export function ProgramCreateView() {
                       type="button"
                       variant="outline"
                       onClick={() => setIsCoordinatorModalOpen(true)}
-                      className="h-7.5 border-slate-300 px-2.5 text-xs font-semibold text-[#002b6b] hover:bg-slate-50"
+                      className="text-accent h-7.5 border-slate-300 px-2.5 text-xs font-semibold hover:bg-slate-50"
                     >
                       <UserPlus className="mr-1 size-3.5" />
                       {selectedCoordinators.length > 0 ? 'Thay đổi' : '+ Phân công'}
@@ -995,7 +995,7 @@ export function ProgramCreateView() {
                           key={c.id}
                           className="inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-slate-50 py-1 pr-2.5 pl-1.5 text-xs font-medium text-slate-800 shadow-2xs"
                         >
-                          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#002b6b] text-[10px] font-bold text-white">
+                          <span className="bg-accent flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white">
                             {c.name.charAt(0)}
                           </span>
                           <span className="max-w-[150px] truncate" title={c.name}>
@@ -1050,7 +1050,7 @@ export function ProgramCreateView() {
             <Button
               type="submit"
               disabled={mutation.isPending}
-              className="h-10 bg-[#002b6b] px-6 text-sm font-semibold text-white hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong h-10 px-6 text-sm font-semibold text-white"
             >
               {mutation.isPending && <LoaderCircle className="mr-2 size-4 animate-spin" />}
               Tạo chương trình
@@ -1184,7 +1184,7 @@ export function ProgramCreateView() {
                   },
                 );
               }}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#002b6b] shadow-2xs transition-colors hover:bg-slate-50"
+              className="text-accent inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold shadow-2xs transition-colors hover:bg-slate-50"
             >
               <Lightbulb className="size-3.5 text-amber-500" />
               Đồng bộ tất cả & Tạo ngay
@@ -1247,7 +1247,7 @@ export function ProgramCreateView() {
                       <button
                         type="button"
                         onClick={() => setTempClassCode(suggestedClassCodes[editingClassIndex])}
-                        className="shrink-0 rounded border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-amber-100"
+                        className="text-accent shrink-0 rounded border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-semibold hover:bg-amber-100"
                       >
                         Áp dụng
                       </button>
@@ -1282,7 +1282,7 @@ export function ProgramCreateView() {
               <Button
                 type="button"
                 onClick={handleSaveEditClass}
-                className="h-9 bg-[#002b6b] text-xs text-white hover:bg-[#1a428a] sm:text-sm"
+                className="bg-accent hover:bg-accent-strong h-9 text-xs text-white sm:text-sm"
               >
                 Lưu thay đổi
               </Button>
