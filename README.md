@@ -69,6 +69,17 @@ pnpm dev
 
 Sau đó truy cập frontend tại `http://localhost:4000`. Frontend mặc định gọi backend tại `http://localhost:3000`; thay đổi `BACKEND_URL` trong `frontend/.env` nếu cần.
 
+## Tài liệu dự án (Documentation)
+
+Toàn bộ tài liệu kỹ thuật, kiến trúc, CSDL và quy chuẩn phát triển được lưu trữ tập trung và phân loại theo thư mục trong [`docs/`](docs/):
+
+- Xem bản đồ tổng thể tài liệu: [`docs/README.md`](docs/README.md)
+- Từ điển thuật ngữ chuẩn (Domain Glossary): [`docs/CONTEXT.md`](docs/CONTEXT.md)
+- Kế hoạch đợt tuyển sinh & hồ sơ: [`docs/PLAN.md`](docs/PLAN.md)
+- Kiến trúc & phân quyền 3 lớp: [`docs/architecture/`](docs/architecture/)
+- Thiết kế & phân tích CSDL: [`docs/database/`](docs/database/)
+
 ## Làm việc với NestJS reference
 
 `awesome-nestjs` được lưu tại `.agents/skills/nestjs-resource-advisor/references/awesome-nestjs.md` để agents tra cứu thư viện, integration, ví dụ và các giải pháp đã có khi làm việc với NestJS. Khi chọn một dependency hoặc integration mới, agents chỉ nên tìm phần liên quan trong reference; không sử dụng nguồn này như boilerplate hoặc thay thế kiến trúc hiện tại của hệ thống. Có thể cập nhật snapshot bằng `node .agents/skills/nestjs-resource-advisor/scripts/update-reference.mjs`, sau đó review và commit cả reference lẫn metadata.
+

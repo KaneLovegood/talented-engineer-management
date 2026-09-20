@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { Geist_Mono, Hanken_Grotesk, Inter } from 'next/font/google';
 
 import { Toaster } from '@/components/ui/sonner';
+import { clientEnv } from '@/config/env';
 
 const hanken = Hanken_Grotesk({
   variable: '--font-hanken',
@@ -20,7 +21,7 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://kstn.fit.iuh.edu.vn';
+const siteUrl = clientEnv.NEXT_PUBLIC_APP_URL;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

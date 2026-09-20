@@ -19,6 +19,7 @@ import {
   User,
   Users,
 } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 
@@ -33,7 +34,10 @@ import {
   programQueryKeys,
   programsQueryOptions,
 } from '@/features/programs/hooks/programs.queries';
-import type { UpdateMyProfileInput } from '@/features/programs/types/programs.types';
+import type {
+  StudentProfile,
+  UpdateMyProfileInput,
+} from '@/features/programs/types/programs.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 import { cn } from '@/lib/utils';
@@ -72,105 +76,22 @@ const ROLE_COLORS: Record<RoleCode, { bg: string; border: string; text: string }
   SYSTEM_ADMINISTRATOR: { bg: 'bg-slate-900', border: 'border-slate-800', text: 'text-white' },
 };
 
-export function ProfileView() {
-  const { user } = useRbac();
+interface StudentContactInfoFormProps {
+  initialProfile?: StudentProfile | null;
+}
+
+function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps) {
   const queryClient = useQueryClient();
-  const roleCode = user?.roleCodes?.[0] ?? ('STUDENT' as RoleCode);
-  const isStudent = roleCode === 'STUDENT';
-  const isCoordinator = roleCode === 'KSTN_PROGRAM_COORDINATOR';
+  const published = new Set(initialProfile?.publishedFields ?? []);
 
-  // Student specific queries
-  const profileQuery = useQuery(myProfileQueryOptions(isStudent));
-  const programsQuery = useQuery({
-    ...programsQueryOptions(),
-    enabled: isStudent,
-  });
-
-  // For coordinators or staff with program assignments: fetch programs to show program names
-  const staffProgramsQuery = useQuery({
-    ...programsQueryOptions(),
-    enabled: !isStudent && (user?.programIds?.length ?? 0) > 0,
-  });
-
-  // Query options metadata for faculty/major full names
-  const creationOptionsQuery = useQuery({
-    ...programCreationOptionsQueryOptions(),
-    enabled: !isStudent,
-  });
-
-  const studentProfile = profileQuery.data;
-  const programs = programsQuery.data ?? [];
-  const enrolledProgram = programs[0];
-
-  const classesQuery = useQuery({
-    enabled: Boolean(enrolledProgram?.id),
-    queryFn: () => listProgramClasses(enrolledProgram!.id),
-    queryKey: programQueryKeys.classes(enrolledProgram?.id ?? ''),
-  });
-
-  const myClasses = classesQuery.data ?? [];
-  const myClass = myClasses[0];
-
-  // Assigned programs for staff role (coordinator etc.)
-  const allStaffPrograms = staffProgramsQuery.data ?? [];
-  const assignedPrograms = allStaffPrograms.filter((p) => (user?.programIds ?? []).includes(p.id));
-
-  // Metadata mappings for faculties & majors
-  const creationOptions = creationOptionsQuery.data;
-  const facultyMap = new Map((creationOptions?.faculties ?? []).map((f) => [f.code, f.name]));
-  const majorMap = new Map((creationOptions?.majors ?? []).map((m) => [m.code, m]));
-
-  // Student profile form state
-  const [phone, setPhone] = useState('');
-  const [dateOfBirth, setDateOfBirth] = useState('');
-  const [placeOfBirth, setPlaceOfBirth] = useState('');
-  const [className, setClassName] = useState('');
-  const [publishEmail, setPublishEmail] = useState(false);
-  const [publishPhone, setPublishPhone] = useState(false);
-  const [publishDob, setPublishDob] = useState(false);
-  const [publishPlaceOfBirth, setPublishPlaceOfBirth] = useState(false);
-  const [isHighlighted, setIsHighlighted] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-
-    const hash = window.location.hash;
-    const searchParams = new URLSearchParams(window.location.search);
-    const shouldScroll = hash === '#contact-info' || searchParams.get('scroll') === 'contact-info';
-
-    if (shouldScroll) {
-      const timer = setTimeout(() => {
-        const el = document.getElementById('contact-info');
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          setIsHighlighted(true);
-        }
-      }, 350);
-
-      const highlightTimer = setTimeout(() => setIsHighlighted(false), 3500);
-
-      return () => {
-        clearTimeout(timer);
-        clearTimeout(highlightTimer);
-      };
-    }
-  }, [user, studentProfile]);
-
-  useEffect(() => {
-    if (studentProfile) {
-      setPhone(studentProfile.phone ?? '');
-      setDateOfBirth(studentProfile.dateOfBirth ?? '');
-      setPlaceOfBirth(studentProfile.placeOfBirth ?? '');
-      setClassName(studentProfile.className ?? '');
-      const published = new Set(studentProfile.publishedFields ?? []);
-      setPublishEmail(published.has('institutionalEmail'));
-      setPublishPhone(published.has('phone'));
-      setPublishDob(published.has('dateOfBirth'));
-      setPublishPlaceOfBirth(published.has('placeOfBirth'));
-    }
-  }, [studentProfile]);
+  const [phone, setPhone] = useState(initialProfile?.phone ?? '');
+  const [dateOfBirth, setDateOfBirth] = useState(initialProfile?.dateOfBirth ?? '');
+  const [placeOfBirth, setPlaceOfBirth] = useState(initialProfile?.placeOfBirth ?? '');
+  const [className, setClassName] = useState(initialProfile?.className ?? '');
+  const [publishEmail, setPublishEmail] = useState(published.has('institutionalEmail'));
+  const [publishPhone, setPublishPhone] = useState(published.has('phone'));
+  const [publishDob, setPublishDob] = useState(published.has('dateOfBirth'));
+  const [publishPlaceOfBirth, setPublishPlaceOfBirth] = useState(published.has('placeOfBirth'));
 
   const updateProfileMutation = useMutation({
     mutationFn: (input: UpdateMyProfileInput) => updateMyStudentProfile(input),
@@ -210,6 +131,219 @@ export function ProfileView() {
     });
   }
 
+  return (
+    <form onSubmit={handleSaveStudentProfile} className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-700">Lớp học phần</label>
+          <div className="relative">
+            <GraduationCap className="absolute top-2.5 left-3 size-4 text-slate-400" />
+            <input
+              type="text"
+              value={className}
+              onChange={(e) => setClassName(e.target.value)}
+              placeholder="Ví dụ: DHKTPM19A"
+              className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+            />
+          </div>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-700">Số điện thoại</label>
+          <div className="relative">
+            <Phone className="absolute top-2.5 left-3 size-4 text-slate-400" />
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="Ví dụ: 0912345678"
+              className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-700">Ngày sinh</label>
+          <div className="relative">
+            <Calendar className="absolute top-2.5 left-3 size-4 text-slate-400" />
+            <input
+              type="date"
+              value={dateOfBirth}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+              className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-700">Nơi sinh</label>
+          <div className="relative">
+            <MapPin className="absolute top-2.5 left-3 size-4 text-slate-400" />
+            <input
+              type="text"
+              value={placeOfBirth}
+              onChange={(e) => setPlaceOfBirth(e.target.value)}
+              placeholder="Ví dụ: TP. Hồ Chí Minh"
+              className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-3 pt-2">
+        <p className="text-xs font-bold text-slate-700">Công khai thông tin cho bạn cùng lớp:</p>
+
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+          <input
+            type="checkbox"
+            checked={publishEmail}
+            onChange={(e) => setPublishEmail(e.target.checked)}
+            className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+          />
+          <div className="text-xs">
+            <span className="font-semibold text-slate-800">Hiển thị Email trường</span>
+            <p className="text-[11px] text-slate-500">
+              Cho phép các bạn cùng lớp nhìn thấy email của bạn
+            </p>
+          </div>
+        </label>
+
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+          <input
+            type="checkbox"
+            checked={publishPhone}
+            onChange={(e) => setPublishPhone(e.target.checked)}
+            className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+          />
+          <div className="text-xs">
+            <span className="font-semibold text-slate-800">Hiển thị Số điện thoại</span>
+            <p className="text-[11px] text-slate-500">
+              Cho phép các bạn cùng lớp nhìn thấy số điện thoại
+            </p>
+          </div>
+        </label>
+
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+          <input
+            type="checkbox"
+            checked={publishDob}
+            onChange={(e) => setPublishDob(e.target.checked)}
+            className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+          />
+          <div className="text-xs">
+            <span className="font-semibold text-slate-800">Hiển thị Ngày sinh</span>
+            <p className="text-[11px] text-slate-500">
+              Cho phép các bạn cùng lớp nhìn thấy ngày sinh
+            </p>
+          </div>
+        </label>
+
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+          <input
+            type="checkbox"
+            checked={publishPlaceOfBirth}
+            onChange={(e) => setPublishPlaceOfBirth(e.target.checked)}
+            className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+          />
+          <div className="text-xs">
+            <span className="font-semibold text-slate-800">Hiển thị Nơi sinh</span>
+            <p className="text-[11px] text-slate-500">
+              Cho phép các bạn cùng lớp nhìn thấy nơi sinh
+            </p>
+          </div>
+        </label>
+      </div>
+
+      <div className="flex justify-end pt-2">
+        <Button
+          type="submit"
+          disabled={updateProfileMutation.isPending}
+          className="bg-[#002b6b] text-xs font-semibold text-white hover:bg-[#1a428a]"
+        >
+          <Save className="mr-1.5 size-3.5" />
+          {updateProfileMutation.isPending ? 'Đang lưu...' : 'Lưu cài đặt hồ sơ'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function ProfileView() {
+  const { user } = useRbac();
+  const roleCode = user?.roleCodes?.[0] ?? ('STUDENT' as RoleCode);
+  const isStudent = roleCode === 'STUDENT';
+
+  // Student specific queries
+  const profileQuery = useQuery(myProfileQueryOptions(isStudent));
+  const programsQuery = useQuery({
+    ...programsQueryOptions(),
+    enabled: isStudent,
+  });
+
+  // For coordinators or staff with program assignments: fetch programs to show program names
+  const staffProgramsQuery = useQuery({
+    ...programsQueryOptions(),
+    enabled: !isStudent && (user?.programIds?.length ?? 0) > 0,
+  });
+
+  // Query options metadata for faculty/major full names
+  const creationOptionsQuery = useQuery({
+    ...programCreationOptionsQueryOptions(),
+    enabled: !isStudent,
+  });
+
+  const studentProfile = profileQuery.data;
+  const programs = programsQuery.data ?? [];
+  const enrolledProgram = programs[0];
+  const enrolledProgramId = enrolledProgram?.id;
+
+  const classesQuery = useQuery({
+    enabled: Boolean(enrolledProgramId),
+    queryFn: () =>
+      enrolledProgramId ? listProgramClasses(enrolledProgramId) : Promise.resolve([]),
+    queryKey: programQueryKeys.classes(enrolledProgramId ?? ''),
+  });
+
+  const myClasses = classesQuery.data ?? [];
+  const myClass = myClasses[0];
+
+  // Assigned programs for staff role (coordinator etc.)
+  const allStaffPrograms = staffProgramsQuery.data ?? [];
+  const assignedPrograms = allStaffPrograms.filter((p) => (user?.programIds ?? []).includes(p.id));
+
+  // Metadata mappings for faculties & majors
+  const creationOptions = creationOptionsQuery.data;
+  const facultyMap = new Map((creationOptions?.faculties ?? []).map((f) => [f.code, f.name]));
+  const majorMap = new Map((creationOptions?.majors ?? []).map((m) => [m.code, m]));
+
+  const [isHighlighted, setIsHighlighted] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const hash = window.location.hash;
+    const searchParams = new URLSearchParams(window.location.search);
+    const shouldScroll = hash === '#contact-info' || searchParams.get('scroll') === 'contact-info';
+
+    if (shouldScroll) {
+      const timer = setTimeout(() => {
+        const el = document.getElementById('contact-info');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setIsHighlighted(true);
+        }
+      }, 350);
+
+      const highlightTimer = setTimeout(() => setIsHighlighted(false), 3500);
+
+      return () => {
+        clearTimeout(timer);
+        clearTimeout(highlightTimer);
+      };
+    }
+  }, [user, studentProfile]);
+
   if (!user) {
     return (
       <main className="flex min-h-dvh flex-col bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
@@ -234,9 +368,12 @@ export function ProfileView() {
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
               <div className="relative">
-                <img
+                <Image
                   src="/default-avatar.svg"
                   alt={user.name}
+                  width={80}
+                  height={80}
+                  priority
                   className="size-20 rounded-full border-2 border-slate-100 object-cover shadow-xs"
                 />
                 <span className="absolute right-0 bottom-0 grid size-5 place-items-center rounded-full bg-emerald-500 ring-2 ring-white">
@@ -340,148 +477,12 @@ export function ProfileView() {
                 )}
               </div>
 
-              <form onSubmit={handleSaveStudentProfile} className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Lớp học phần
-                    </label>
-                    <div className="relative">
-                      <GraduationCap className="absolute top-2.5 left-3 size-4 text-slate-400" />
-                      <input
-                        type="text"
-                        value={className}
-                        onChange={(e) => setClassName(e.target.value)}
-                        placeholder="Ví dụ: DHKTPM19A"
-                        className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Số điện thoại
-                    </label>
-                    <div className="relative">
-                      <Phone className="absolute top-2.5 left-3 size-4 text-slate-400" />
-                      <input
-                        type="tel"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="Ví dụ: 0912345678"
-                        className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Ngày sinh
-                    </label>
-                    <div className="relative">
-                      <Calendar className="absolute top-2.5 left-3 size-4 text-slate-400" />
-                      <input
-                        type="date"
-                        value={dateOfBirth}
-                        onChange={(e) => setDateOfBirth(e.target.value)}
-                        className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Nơi sinh
-                    </label>
-                    <div className="relative">
-                      <MapPin className="absolute top-2.5 left-3 size-4 text-slate-400" />
-                      <input
-                        type="text"
-                        value={placeOfBirth}
-                        onChange={(e) => setPlaceOfBirth(e.target.value)}
-                        placeholder="Ví dụ: TP. Hồ Chí Minh"
-                        className="h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-1 focus:ring-[#002b6b] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-3 pt-2">
-                  <p className="text-xs font-bold text-slate-700">
-                    Công khai thông tin cho bạn cùng lớp:
-                  </p>
-
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-                    <input
-                      type="checkbox"
-                      checked={publishEmail}
-                      onChange={(e) => setPublishEmail(e.target.checked)}
-                      className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
-                    />
-                    <div className="text-xs">
-                      <span className="font-semibold text-slate-800">Hiển thị Email trường</span>
-                      <p className="text-[11px] text-slate-500">
-                        Cho phép các bạn cùng lớp nhìn thấy email của bạn
-                      </p>
-                    </div>
-                  </label>
-
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-                    <input
-                      type="checkbox"
-                      checked={publishPhone}
-                      onChange={(e) => setPublishPhone(e.target.checked)}
-                      className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
-                    />
-                    <div className="text-xs">
-                      <span className="font-semibold text-slate-800">Hiển thị Số điện thoại</span>
-                      <p className="text-[11px] text-slate-500">
-                        Cho phép các bạn cùng lớp nhìn thấy số điện thoại
-                      </p>
-                    </div>
-                  </label>
-
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-                    <input
-                      type="checkbox"
-                      checked={publishDob}
-                      onChange={(e) => setPublishDob(e.target.checked)}
-                      className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
-                    />
-                    <div className="text-xs">
-                      <span className="font-semibold text-slate-800">Hiển thị Ngày sinh</span>
-                      <p className="text-[11px] text-slate-500">
-                        Cho phép các bạn cùng lớp nhìn thấy ngày sinh
-                      </p>
-                    </div>
-                  </label>
-
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-                    <input
-                      type="checkbox"
-                      checked={publishPlaceOfBirth}
-                      onChange={(e) => setPublishPlaceOfBirth(e.target.checked)}
-                      className="size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
-                    />
-                    <div className="text-xs">
-                      <span className="font-semibold text-slate-800">Hiển thị Nơi sinh</span>
-                      <p className="text-[11px] text-slate-500">
-                        Cho phép các bạn cùng lớp nhìn thấy nơi sinh
-                      </p>
-                    </div>
-                  </label>
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <Button
-                    type="submit"
-                    disabled={updateProfileMutation.isPending}
-                    className="bg-[#002b6b] text-xs font-semibold text-white hover:bg-[#1a428a]"
-                  >
-                    <Save className="mr-1.5 size-3.5" />
-                    {updateProfileMutation.isPending ? 'Đang lưu...' : 'Lưu cài đặt hồ sơ'}
-                  </Button>
-                </div>
-              </form>
+              <StudentContactInfoForm
+                key={
+                  studentProfile ? `${studentProfile.phone}-${studentProfile.className}` : 'empty'
+                }
+                initialProfile={studentProfile}
+              />
             </div>
           </div>
         ) : (

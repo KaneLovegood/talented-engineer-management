@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import * as React from 'react';
 
 export type UserStatus = 'ACTIVE' | 'BUSY' | 'DISABLED' | string;
@@ -75,7 +76,14 @@ export function UserAvatar({
         className={`flex items-center justify-center rounded-full border border-[#002b6b]/15 bg-gradient-to-br from-[#002b6b]/10 to-[#1a428a]/20 font-bold text-[#002b6b] shadow-2xs ${sizeClasses[size]}`}
       >
         {imageUrl ? (
-          <img src={imageUrl} alt={name} className="size-full rounded-full object-cover" />
+          <Image
+            src={imageUrl}
+            alt={name}
+            width={size === 'lg' ? 48 : size === 'md' ? 40 : 32}
+            height={size === 'lg' ? 48 : size === 'md' ? 40 : 32}
+            className="size-full rounded-full object-cover"
+            unoptimized={imageUrl.startsWith('data:') || imageUrl.startsWith('blob:')}
+          />
         ) : (
           <span>{getUserInitials(name)}</span>
         )}

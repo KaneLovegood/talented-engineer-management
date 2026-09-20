@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Edit, LoaderCircle, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ROLE_CODES, type RoleCode } from '@/features/auth/types/auth.types';
@@ -34,27 +34,14 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
   const optionsQuery = useQuery(userCreationOptionsQueryOptions());
   const options = optionsQuery.data;
 
-  const [name, setName] = useState('');
-  const [institutionalEmail, setInstitutionalEmail] = useState('');
+  const [name, setName] = useState(user?.name ?? '');
+  const [institutionalEmail, setInstitutionalEmail] = useState(user?.email ?? '');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<RoleCode>('STUDENT');
-  const [selectedFaculties, setSelectedFaculties] = useState<string[]>([]);
-  const [selectedMajors, setSelectedMajors] = useState<string[]>([]);
-  const [selectedPrograms, setSelectedPrograms] = useState<string[]>([]);
-  const [status, setStatus] = useState<UserStatus>('ACTIVE');
-
-  useEffect(() => {
-    if (user) {
-      setName(user.name);
-      setInstitutionalEmail(user.email);
-      setPassword('');
-      setRole(user.role);
-      setSelectedFaculties(user.facultyCodes ?? []);
-      setSelectedMajors(user.majorCodes ?? []);
-      setSelectedPrograms(user.programIds ?? []);
-      setStatus(user.status);
-    }
-  }, [user]);
+  const [role, setRole] = useState<RoleCode>(user?.role ?? 'STUDENT');
+  const [selectedFaculties, setSelectedFaculties] = useState<string[]>(user?.facultyCodes ?? []);
+  const [selectedMajors, setSelectedMajors] = useState<string[]>(user?.majorCodes ?? []);
+  const [selectedPrograms, setSelectedPrograms] = useState<string[]>(user?.programIds ?? []);
+  const [status, setStatus] = useState<UserStatus>(user?.status ?? 'ACTIVE');
 
   const updateMutation = useMutation({
     mutationFn: (input: Parameters<typeof updateUser>[1]) => {

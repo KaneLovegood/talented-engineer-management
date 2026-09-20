@@ -109,7 +109,7 @@ export function StudyPlanForm({
     });
   };
 
-  const isGoalsEmpty = showValidationErrors && (!data.studyGoals || !data.studyGoals.trim());
+  const isGoalsEmpty = showValidationErrors && !data.studyGoals?.trim();
   const isItemsEmpty = showValidationErrors && items.length === 0;
 
   return (

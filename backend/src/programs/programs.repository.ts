@@ -53,10 +53,12 @@ export interface UpdateProgramDetailsInput {
 }
 
 export interface ProgramScopeFilter {
-  _id?: { $in: string[] };
-  facultyCode?: { $in: string[] };
-  majorCode?: { $in: string[] };
-  status?: ProgramStatus;
+  $or?: Array<Record<string, unknown>>;
+  _id?: string | { $in: string[] };
+  facultyCode?: string | { $in: string[] };
+  majorCode?: string | { $in: string[] };
+  status?: ProgramStatus | { $ne: ProgramStatus } | Record<string, unknown>;
+  [key: string]: unknown;
 }
 
 @Injectable()
@@ -426,7 +428,10 @@ export class ProgramsRepository {
   }
 
   findPrograms(filter: ProgramScopeFilter): Promise<ProgramDocument[]> {
-    return this.programModel.find(filter).sort({ createdAt: -1 }).exec();
+    return this.programModel
+      .find(filter as never)
+      .sort({ createdAt: -1 })
+      .exec();
   }
 
   findClassCapacitiesByProgramIds(programIds: string[]) {

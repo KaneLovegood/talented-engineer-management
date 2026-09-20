@@ -60,5 +60,6 @@ import { ScoringValidatorService } from './scoring-validator.service';
   ],
   controllers: [ScoringController, CriterionTemplateController],
   providers: [ScoringService, ScoringValidatorService, CriterionTemplateService],
+  exports: [ScoringService],
 })
 export class ScoringModule {}
