@@ -41,8 +41,8 @@ interface AchievementFormValues {
 }
 
 const inputClassName =
-  'h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] outline-none transition focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 disabled:bg-[#eceef1]';
-const labelClassName = 'mb-1.5 block text-[12px] font-semibold text-[#434651]';
+  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent/20 disabled:bg-surface-2';
+const labelClassName = 'mb-1.5 block text-[12px] font-semibold text-fg-muted';
 
 function fieldSchema(field: AchievementAttributeField): z.ZodType {
   const v = field.validation;
@@ -722,7 +722,7 @@ export function AchievementForm({
                 ? 'Khai báo minh chứng thành tích'
                 : 'Khai báo thành tích'}
           </h2>
-          <p className="mt-1 text-xs text-[#434651]">
+          <p className="text-fg-muted mt-1 text-xs">
             {directSubmission
               ? 'Nhập thông tin theo loại thành tích, đính kèm minh chứng và nộp để xét duyệt.'
               : 'Các trường thông tin tương ứng với loại thành tích đã chọn.'}
@@ -778,9 +778,9 @@ export function AchievementForm({
 
         {/* MULTI-TIER LANGUAGE CERTIFICATE SECTION */}
         {isLanguageCertificate && (
-          <div className="space-y-4 rounded-2xl border border-[#c4c6d2] bg-[#f8fafc] p-5 sm:col-span-2">
+          <div className="border-line-strong bg-bg space-y-4 rounded-2xl border p-5 sm:col-span-2">
             <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
-              <Globe className="size-5 text-[#002b6b]" />
+              <Globe className="text-accent size-5" />
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
                   Thông tin Chứng chỉ Ngoại ngữ Chuẩn hóa
@@ -862,7 +862,7 @@ export function AchievementForm({
                 <div className="flex items-center justify-between">
                   <span className={labelClassName}>3. ĐIỂM SỐ HOẶC CẤP BẬC ĐẠT ĐƯỢC *</span>
                   {isNormalizing && (
-                    <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#002b6b]">
+                    <span className="text-accent flex items-center gap-1.5 text-[11px] font-medium">
                       <LoaderCircle className="size-3.5 animate-spin" /> Đang đối sánh...
                     </span>
                   )}
@@ -917,7 +917,7 @@ export function AchievementForm({
 
             {/* Live Normalization Preview Badge (100% Backend Decision) */}
             {previewResult?.normalized ? (
-              <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-[#002b6b] to-[#1a428a] p-4 text-white shadow-xs">
+              <div className="from-accent to-accent-strong flex items-center justify-between rounded-xl bg-gradient-to-r p-4 text-white shadow-xs">
                 <div className="flex items-center gap-3">
                   <Sparkles className="size-6 shrink-0 text-amber-300" />
                   <div>
@@ -981,7 +981,7 @@ export function AchievementForm({
 
             {uploadedAttachment || selectedFile ? (
               <div className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2 text-sm">
-                <FileCheck2 aria-hidden="true" className="size-5 shrink-0 text-[#0b6b3e]" />
+                <FileCheck2 aria-hidden="true" className="text-ok size-5 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-slate-800">
                     {selectedFile?.name ?? uploadedAttachment?.originalName}
@@ -1018,8 +1018,8 @@ export function AchievementForm({
                 </button>
               </div>
             ) : (
-              <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 px-4 py-4 text-sm text-[#434651] transition focus-within:ring-3 focus-within:ring-[#395ca5]/20 hover:border-[#002b6b] hover:bg-slate-50">
-                <FileUp aria-hidden="true" className="size-6 text-[#395ca5]" />
+              <label className="text-fg-muted focus-within:ring-accent/20 hover:border-accent flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 px-4 py-4 text-sm transition focus-within:ring-3 hover:bg-slate-50">
+                <FileUp aria-hidden="true" className="text-accent size-6" />
                 <span className="min-w-0 truncate font-semibold text-slate-700">
                   Chọn PDF, PNG hoặc JPEG (tối đa 10 MB)
                 </span>
@@ -1041,13 +1041,13 @@ export function AchievementForm({
             )}
             {isUploading && (
               <div className="mt-2" aria-live="polite">
-                <div className="flex justify-between text-xs text-[#434651]">
+                <div className="text-fg-muted flex justify-between text-xs">
                   <span>Đang tải {selectedFile?.name}</span>
                   <span>{uploadProgress}%</span>
                 </div>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#e0e3e6]">
+                <div className="bg-line mt-1 h-2 overflow-hidden rounded-full">
                   <div
-                    className="h-full rounded-full bg-[#395ca5] transition-all"
+                    className="bg-accent h-full rounded-full transition-all"
                     style={{ width: `${uploadProgress}%` }}
                   />
                 </div>
@@ -1072,7 +1072,7 @@ export function AchievementForm({
         <Button
           type="submit"
           disabled={isSubmitting || isUploading}
-          className="h-10 bg-[#002b6b] px-5 text-xs font-bold text-white shadow-xs hover:bg-[#1a428a]"
+          className="bg-accent hover:bg-accent-strong h-10 px-5 text-xs font-bold text-white shadow-xs"
         >
           {isSubmitting ? (
             <LoaderCircle aria-hidden="true" className="mr-1.5 size-4 animate-spin" />
@@ -1101,7 +1101,7 @@ function Field({
     <label>
       <span className={labelClassName}>{label}</span>
       {children}
-      {error && <span className="mt-1 block text-xs text-[#ba1a1a]">{error}</span>}
+      {error && <span className="text-danger mt-1 block text-xs">{error}</span>}
     </label>
   );
 }

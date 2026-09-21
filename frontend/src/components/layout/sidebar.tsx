@@ -203,16 +203,16 @@ export function DashboardSidebar({
       <aside
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className={`fixed top-0 bottom-0 left-0 z-40 hidden border-r border-[#e0e3e6] bg-white transition-[width,box-shadow] duration-200 ease-in-out select-none lg:flex lg:flex-col lg:justify-between ${
+        className={`border-line bg-surface fixed top-0 bottom-0 left-0 z-40 hidden border-r transition-[width,box-shadow] duration-200 ease-in-out select-none lg:flex lg:flex-col lg:justify-between ${
           isSidebarExpanded ? 'w-64' : 'w-16'
         } ${isCollapsed && isHovered ? 'shadow-xl' : ''}`}
       >
         {/* Top Branding Section */}
-        <div className="flex h-16 shrink-0 items-center border-b border-[#e0e3e6]/80 px-3.5">
+        <div className="border-line flex h-16 shrink-0 items-center border-b px-3.5">
           {!isSidebarExpanded ? (
             <Link
               href={homeHref}
-              className="flex w-full items-center justify-center rounded-lg py-1 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
+              className="focus-visible:ring-accent/40 flex w-full items-center justify-center rounded-lg py-1 outline-none focus-visible:ring-2"
               title="IUH - KSTN Management"
             >
               <img src="/favicon.ico" alt="Logo IUH" className="size-7 object-contain" />
@@ -220,7 +220,7 @@ export function DashboardSidebar({
           ) : (
             <Link
               href={homeHref}
-              className="flex items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
+              className="focus-visible:ring-accent/40 flex items-center gap-2 rounded-lg outline-none focus-visible:ring-2"
             >
               <img
                 src="/login/logo.webp"
@@ -248,17 +248,17 @@ export function DashboardSidebar({
                       href={item.href}
                       title={item.label}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
+                      className={`focus-visible:ring-accent/40 grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 ${
                         isActive
-                          ? 'border-[#b6ceff] bg-[#edf3ff] font-semibold text-[#002b6b] shadow-xs'
-                          : 'border-transparent text-[#5c6b73] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                          ? 'border-accent-line bg-accent-soft/40 text-accent font-semibold shadow-xs'
+                          : 'text-fg-subtle hover:bg-surface-2 hover:text-accent border-transparent'
                       }`}
                     >
                       <Icon className="size-[18px]" />
                     </Link>
 
                     <div className="pointer-events-none absolute top-1/2 left-full z-50 hidden -translate-y-1/2 pl-2 group-hover:flex">
-                      <div className="rounded-md bg-[#191c1e] px-2.5 py-1 text-xs whitespace-nowrap text-white shadow-md">
+                      <div className="bg-fg rounded-md px-2.5 py-1 text-xs whitespace-nowrap text-white shadow-md">
                         {item.label}
                       </div>
                     </div>
@@ -268,15 +268,15 @@ export function DashboardSidebar({
                     key={item.href}
                     href={item.href}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-all outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
+                    className={`focus-visible:ring-accent/40 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 ${
                       isActive
-                        ? 'border border-[#b6ceff] bg-[#edf3ff] text-[#002b6b] shadow-2xs'
-                        : 'border border-transparent text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                        ? 'border-accent-line bg-accent-soft/40 text-accent border font-semibold shadow-2xs'
+                        : 'text-fg-muted hover:bg-surface-2 hover:text-accent border border-transparent'
                     }`}
                   >
                     <Icon
                       className={`size-[18px] shrink-0 ${
-                        isActive ? 'text-[#002b6b]' : 'text-[#5c6b73]'
+                        isActive ? 'text-accent' : 'text-fg-subtle'
                       }`}
                     />
                     <span className="truncate">{item.label}</span>
@@ -302,10 +302,10 @@ export function DashboardSidebar({
                         <Link
                           href={group.items[0]?.href || '/dashboard'}
                           title={group.label}
-                          className={`grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
+                          className={`focus-visible:ring-accent/40 grid size-10 cursor-pointer place-items-center rounded-lg border transition-all duration-150 outline-none focus-visible:ring-2 ${
                             hasActiveChild
-                              ? 'border-[#b6ceff] bg-[#edf3ff] font-semibold text-[#002b6b]'
-                              : 'border-transparent text-[#5c6b73] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                              ? 'border-accent-line bg-accent-soft/40 text-accent font-semibold'
+                              : 'text-fg-subtle hover:bg-surface-2 hover:text-accent border-transparent'
                           }`}
                         >
                           <GroupIcon className="size-[18px]" />
@@ -318,16 +318,16 @@ export function DashboardSidebar({
                         <button
                           type="button"
                           onClick={() => toggleGroup(group.id)}
-                          className="flex w-full cursor-pointer items-center justify-between rounded px-1.5 py-1.5 text-left text-[11px] font-bold tracking-wider text-[#002b6b] uppercase transition-colors outline-none hover:bg-[#f2f4f7] focus-visible:ring-2 focus-visible:ring-[#002b6b]/40"
+                          className="text-accent hover:bg-surface-2 focus-visible:ring-accent/40 flex w-full cursor-pointer items-center justify-between rounded px-1.5 py-1.5 text-left text-[11px] font-semibold tracking-[0.03em] uppercase transition-colors outline-none focus-visible:ring-2"
                         >
                           <div className="flex min-w-0 items-center gap-2">
-                            <GroupIcon className="size-4 shrink-0 text-[#002b6b]" />
+                            <GroupIcon className="text-accent size-4 shrink-0" />
                             <span className="truncate">{group.label}</span>
                           </div>
                           {isOpen ? (
-                            <ChevronUp className="size-3.5 shrink-0 text-[#002b6b]" />
+                            <ChevronUp className="text-accent size-3.5 shrink-0" />
                           ) : (
-                            <ChevronDown className="size-3.5 shrink-0 text-[#5c6b73]" />
+                            <ChevronDown className="text-fg-subtle size-3.5 shrink-0" />
                           )}
                         </button>
 
@@ -342,10 +342,10 @@ export function DashboardSidebar({
                                   key={item.href}
                                   href={item.href}
                                   aria-current={isActive ? 'page' : undefined}
-                                  className={`flex w-full cursor-pointer items-center rounded-md px-3 py-1.5 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-[#002b6b]/40 ${
+                                  className={`focus-visible:ring-accent/40 flex w-full cursor-pointer items-center rounded-md px-3 py-1.5 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 ${
                                     isActive
-                                      ? 'bg-[#e2e8f0]/90 font-semibold text-[#002b6b] shadow-2xs'
-                                      : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                                      ? 'bg-surface-3/80 text-accent font-semibold shadow-2xs'
+                                      : 'text-fg-muted hover:bg-surface-2 hover:text-accent'
                                   }`}
                                 >
                                   <span className="truncate">{item.label}</span>
@@ -365,7 +365,7 @@ export function DashboardSidebar({
 
         {/* Bottom Sidebar Footer with MongoDB Atlas Collapse Toggle */}
         <div
-          className={`flex h-12 shrink-0 items-center border-t border-[#e0e3e6]/80 px-3 ${
+          className={`border-line flex h-12 shrink-0 items-center border-t px-3 ${
             !isSidebarExpanded ? 'justify-center' : 'justify-end'
           }`}
         >
@@ -374,7 +374,7 @@ export function DashboardSidebar({
             onClick={handleToggleSidebar}
             aria-label={isCollapsed ? 'Mở rộng & Ghim menu' : 'Thu gọn menu'}
             title={isCollapsed ? 'Mở rộng & Ghim menu' : 'Thu gọn menu'}
-            className="grid size-8 cursor-pointer place-items-center rounded-md text-[#5c6b73] transition-colors outline-none hover:bg-[#f2f4f7] hover:text-[#002b6b] focus-visible:ring-2 focus-visible:ring-[#002b6b]"
+            className="text-fg-subtle hover:bg-surface-2 hover:text-accent focus-visible:ring-accent grid size-8 cursor-pointer place-items-center rounded-md transition-colors outline-none focus-visible:ring-2"
           >
             {isCollapsed ? (
               <PanelLeftOpen className="size-4" />
@@ -405,12 +405,12 @@ export function DashboardSidebar({
           role="dialog"
           aria-modal="true"
           aria-label="Menu điều hướng hệ thống"
-          className={`absolute top-0 bottom-0 left-0 flex w-[280px] max-w-[85vw] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
+          className={`bg-surface absolute top-0 bottom-0 left-0 flex w-[280px] max-w-[85vw] flex-col shadow-2xl transition-transform duration-300 ease-out ${
             isMobileOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
           {/* Drawer Header */}
-          <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#e0e3e6] px-4">
+          <div className="border-line flex h-16 shrink-0 items-center justify-between border-b px-4">
             <Link
               href="/dashboard"
               onClick={closeMobileSidebar}
@@ -426,7 +426,7 @@ export function DashboardSidebar({
               type="button"
               onClick={closeMobileSidebar}
               aria-label="Đóng menu"
-              className="grid size-8 place-items-center rounded-lg text-[#5c6b73] transition-colors outline-none hover:bg-[#f2f4f7] hover:text-[#002b6b] focus-visible:ring-2 focus-visible:ring-[#002b6b]"
+              className="text-fg-subtle hover:bg-surface-2 hover:text-accent focus-visible:ring-accent grid size-8 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
             >
               <X className="size-5" />
             </button>
@@ -445,13 +445,13 @@ export function DashboardSidebar({
                       key={item.href}
                       href={item.href}
                       onClick={closeMobileSidebar}
-                      className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${
+                      className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                         isActive
-                          ? 'border border-[#b6ceff] bg-[#edf3ff] text-[#002b6b]'
-                          : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                          ? 'border-accent-line bg-accent-soft/40 text-accent border font-semibold'
+                          : 'text-fg-muted hover:bg-surface-2 hover:text-accent'
                       }`}
                     >
-                      <Icon className="size-[18px] shrink-0 text-[#002b6b]" />
+                      <Icon className="text-accent size-[18px] shrink-0" />
                       <span>{item.label}</span>
                     </Link>
                   );
@@ -468,16 +468,16 @@ export function DashboardSidebar({
                       <button
                         type="button"
                         onClick={() => toggleGroup(group.id)}
-                        className="flex w-full cursor-pointer items-center justify-between rounded px-2 py-1.5 text-left text-[11px] font-bold tracking-wider text-[#002b6b] uppercase transition-colors outline-none hover:bg-[#f2f4f7]"
+                        className="text-accent hover:bg-surface-2 flex w-full cursor-pointer items-center justify-between rounded px-2 py-1.5 text-left text-[11px] font-semibold tracking-[0.03em] uppercase transition-colors outline-none"
                       >
                         <div className="flex min-w-0 items-center gap-2">
-                          <GroupIcon className="size-4 shrink-0 text-[#002b6b]" />
+                          <GroupIcon className="text-accent size-4 shrink-0" />
                           <span className="truncate">{group.label}</span>
                         </div>
                         {isOpen ? (
-                          <ChevronUp className="size-3.5 shrink-0 text-[#002b6b]" />
+                          <ChevronUp className="text-accent size-3.5 shrink-0" />
                         ) : (
-                          <ChevronDown className="size-3.5 shrink-0 text-[#5c6b73]" />
+                          <ChevronDown className="text-fg-subtle size-3.5 shrink-0" />
                         )}
                       </button>
 
@@ -493,8 +493,8 @@ export function DashboardSidebar({
                                 onClick={closeMobileSidebar}
                                 className={`flex w-full items-center rounded-md px-3 py-2 text-[13px] font-medium transition-all ${
                                   isActive
-                                    ? 'bg-[#e2e8f0]/90 font-semibold text-[#002b6b]'
-                                    : 'text-[#434651] hover:bg-[#f2f4f7] hover:text-[#002b6b]'
+                                    ? 'bg-surface-3/80 text-accent font-semibold'
+                                    : 'text-fg-muted hover:bg-surface-2 hover:text-accent'
                                 }`}
                               >
                                 <span className="truncate">{item.label}</span>
@@ -511,7 +511,7 @@ export function DashboardSidebar({
           </div>
 
           {/* Drawer Footer */}
-          <div className="border-t border-[#e0e3e6] p-3">
+          <div className="border-line border-t p-3">
             {onLogout ? (
               <button
                 type="button"
@@ -520,7 +520,7 @@ export function DashboardSidebar({
                   closeMobileSidebar();
                   void onLogout();
                 }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-[#ba1a1a] transition-colors hover:bg-[#ffdad6]/50 disabled:opacity-50"
+                className="text-danger hover:bg-danger-soft/50 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50"
               >
                 <LogOut className="size-4" />
                 <span>Đăng xuất</span>
@@ -533,7 +533,7 @@ export function DashboardSidebar({
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Điều hướng nhanh"
-        className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-[#e0e3e6] bg-white px-2 shadow-lg lg:hidden"
+        className="border-line bg-surface fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t px-2 shadow-lg lg:hidden"
       >
         {allPermittedItems.slice(0, 4).map((item) => {
           const isActive = isActivePath(pathname, item.href);
@@ -546,10 +546,10 @@ export function DashboardSidebar({
               title={item.label}
               aria-current={isActive ? 'page' : undefined}
               className={`flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-1 transition-all ${
-                isActive ? 'font-bold text-[#002b6b]' : 'text-[#5c6b73] hover:text-[#002b6b]'
+                isActive ? 'text-accent font-bold' : 'text-fg-subtle hover:text-accent'
               }`}
             >
-              <Icon className={`size-5 ${isActive ? 'text-[#002b6b]' : 'text-[#5c6b73]'}`} />
+              <Icon className={`size-5 ${isActive ? 'text-accent' : 'text-fg-subtle'}`} />
               <span className="max-w-[64px] truncate text-[10px]">{item.label}</span>
             </Link>
           );
@@ -559,7 +559,7 @@ export function DashboardSidebar({
           type="button"
           onClick={openMobileSidebar}
           aria-label="Tất cả chức năng"
-          className="flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-1 text-[#5c6b73] transition-colors hover:text-[#002b6b]"
+          className="text-fg-subtle hover:text-accent flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-1 transition-colors"
         >
           <Menu className="size-5" />
           <span className="text-[10px]">Tất cả</span>

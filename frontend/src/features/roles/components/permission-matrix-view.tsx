@@ -523,32 +523,30 @@ export function PermissionMatrixView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-32 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-16 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-32 transition-[padding-left] duration-200 lg:pb-16 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <div className="space-y-5">
           {/* Top Header */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
+              <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
                 <Lock className="size-5" />
               </div>
               <div>
-                <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+                <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
                   Phân quyền
                 </h1>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Quản lý vai trò và ma trận phân quyền trong hệ thống.
-                </p>
               </div>
             </div>
 
             {canCreateRole && (
               <Button
                 onClick={() => setIsCreateOpen(true)}
-                className="gap-2 rounded-xl bg-[#0077ff] px-4 py-2 font-semibold text-white shadow-sm hover:bg-[#0062d2]"
+                title="Tạo vai trò mới"
+                aria-label="Tạo vai trò mới"
+                className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 font-semibold text-white shadow-sm transition-all"
               >
-                <Plus className="size-4" />
-                <span>Tạo vai trò</span>
+                <Plus className="size-5" />
               </Button>
             )}
           </div>
@@ -874,10 +872,10 @@ export function PermissionMatrixView() {
                         {/* Nhóm 1: Chương trình & Đào tạo */}
                         {categorizedResources.programResources.length > 0 && (
                           <>
-                            <tr className="border-y border-slate-200 bg-[#f0f4fa] text-[11px] font-bold tracking-wider text-[#002b6b] uppercase">
+                            <tr className="bg-surface-2 text-accent border-y border-slate-200 text-[11px] font-bold tracking-wider uppercase">
                               <td colSpan={canEditCurrentRole ? 7 : 6} className="py-2.5 pr-2 pl-4">
                                 <div className="flex items-center gap-2">
-                                  <GraduationCap className="size-4 text-[#002b6b]" />
+                                  <GraduationCap className="text-accent size-4" />
                                   <span>Chương trình & Đào tạo</span>
                                 </div>
                               </td>
@@ -1007,10 +1005,10 @@ export function PermissionMatrixView() {
                         {/* Nhóm 2: Quản trị hệ thống */}
                         {categorizedResources.managementResources.length > 0 && (
                           <>
-                            <tr className="border-y border-slate-200 bg-[#f0f4fa] text-[11px] font-bold tracking-wider text-[#002b6b] uppercase">
+                            <tr className="bg-surface-2 text-accent border-y border-slate-200 text-[11px] font-bold tracking-wider uppercase">
                               <td colSpan={canEditCurrentRole ? 7 : 6} className="py-2.5 pr-2 pl-4">
                                 <div className="flex items-center gap-2">
-                                  <ShieldCheck className="size-4 text-[#002b6b]" />
+                                  <ShieldCheck className="text-accent size-4" />
                                   <span>Quản trị hệ thống</span>
                                 </div>
                               </td>
@@ -1178,7 +1176,7 @@ export function PermissionMatrixView() {
                       size="sm"
                       onClick={handleSave}
                       disabled={!canEditCurrentRole || updateMutation.isPending}
-                      className="gap-1.5 rounded-xl bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-md hover:bg-[#1a428a] disabled:opacity-50"
+                      className="bg-accent hover:bg-accent-strong gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-md disabled:opacity-50"
                     >
                       <Save className="size-3.5" />
                       <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu ma trận quyền'}</span>

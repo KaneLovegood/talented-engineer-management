@@ -14,6 +14,10 @@ import {
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import {
+  EnrollmentProgressionHistoryEntity,
+  EnrollmentProgressionHistorySchema,
+} from '../enrollments/schemas/enrollment-progression-history.schema';
+import {
   ProgramEnrollmentEntity,
   ProgramEnrollmentSchema,
 } from '../enrollments/schemas/program-enrollment.schema';
@@ -51,6 +55,7 @@ import { ProgramVersionEntity, ProgramVersionSchema } from './schemas/program-ve
       { name: ApplicationEntity.name, schema: ApplicationSchema },
       { name: ApplicationAchievementEntity.name, schema: ApplicationAchievementSchema },
       { name: ProgramEnrollmentEntity.name, schema: ProgramEnrollmentSchema },
+      { name: EnrollmentProgressionHistoryEntity.name, schema: EnrollmentProgressionHistorySchema },
     ]),
   ],
   controllers: [ProgramsController],

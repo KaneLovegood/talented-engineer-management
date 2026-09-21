@@ -66,14 +66,14 @@ export function SystemTemplateSetup({
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
         <form
           onSubmit={submit}
-          className="rounded-xl border border-[#c4c6d2] bg-white p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
+          className="border-line-strong rounded-xl border bg-white p-6 shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
         >
           <h1 className="mt-1 text-2xl font-bold">Tạo bộ tiêu chí mẫu</h1>
-          <p className="mt-2 text-sm text-[#434651]">
+          <p className="text-fg-muted mt-2 text-sm">
             Mẫu được tạo dưới dạng bản nháp. Cấu hình tiêu chí và công bố phiên bản để người dùng
             khác có thể tham khảo.
           </p>
@@ -121,7 +121,7 @@ export function SystemTemplateSetup({
           </div>
 
           {error ? (
-            <p role="alert" className="mt-4 text-sm text-[#ba1a1a]">
+            <p role="alert" className="text-danger mt-4 text-sm">
               {error}
             </p>
           ) : null}
@@ -133,7 +133,7 @@ export function SystemTemplateSetup({
             <Button
               type="submit"
               disabled={isSaving}
-              className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong text-white"
             >
               {isSaving ? (
                 <LoaderCircle aria-hidden="true" className="animate-spin" />

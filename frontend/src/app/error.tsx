@@ -24,7 +24,7 @@ export default function ErrorBoundary({
           <button
             type="button"
             onClick={() => reset()}
-            className="cursor-pointer rounded-xl bg-[#002b6b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a428a]"
+            className="bg-accent hover:bg-accent-strong cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold text-white"
           >
             Thử lại
           </button>

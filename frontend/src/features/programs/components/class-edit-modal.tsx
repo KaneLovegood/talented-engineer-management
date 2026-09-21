@@ -131,7 +131,7 @@ export function ClassEditModal({
               required
               value={editClassCode}
               onChange={(e) => setEditClassCode(e.target.value.toUpperCase().replace(/\s+/g, '_'))}
-              className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm uppercase focus:border-[#002b6b] focus:outline-none"
+              className="focus:border-accent mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm uppercase focus:outline-none"
             />
             {suggested && suggested !== trimmedCode && (
               <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/90 px-3 py-2 text-xs text-slate-700">
@@ -145,7 +145,7 @@ export function ClassEditModal({
                 <button
                   type="button"
                   onClick={() => setEditClassCode(suggested)}
-                  className="shrink-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
+                  className="text-accent shrink-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold hover:bg-slate-100"
                 >
                   Áp dụng
                 </button>
@@ -167,7 +167,7 @@ export function ClassEditModal({
                 value={adminReason}
                 onChange={(e) => setAdminReason(e.target.value)}
                 placeholder="Nhập lý do sửa lớp..."
-                className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                className="focus:border-accent mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
               />
             </div>
           )}
@@ -184,7 +184,7 @@ export function ClassEditModal({
             <Button
               type="submit"
               disabled={updateClassMutation.isPending}
-              className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong text-white"
             >
               {updateClassMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
             </Button>

@@ -117,12 +117,12 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
           type="button"
           disabled={disabled}
           onClick={() => setIsOpen((prev) => !prev)}
-          className={`flex h-10 w-full items-center justify-between rounded-lg border bg-white px-3 text-left text-sm transition-colors focus:outline-none ${
+          className={`bg-surface flex h-10 w-full items-center justify-between rounded-lg border px-3 text-left text-sm transition-colors focus:outline-none ${
             disabled
-              ? 'cursor-not-allowed border-[#c4c6d2] bg-[#f2f4f7] text-[#5d5f68]'
+              ? 'border-line bg-surface-2 text-fg-subtle cursor-not-allowed'
               : error
-                ? 'border-[#ba1a1a] text-[#191c1e] hover:border-[#ba1a1a] focus:border-[#ba1a1a] focus:ring-3 focus:ring-[#ba1a1a]/20'
-                : 'border-[#c4c6d2] text-[#191c1e] hover:border-[#91b1ff] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20'
+                ? 'border-danger text-fg hover:border-danger focus:border-danger focus:ring-danger/20 focus:ring-3'
+                : 'border-line text-fg hover:border-accent-line focus:border-accent focus:ring-surface-tint/20 focus:ring-3'
           }`}
         >
           <span className="truncate">
@@ -130,38 +130,38 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
               <span className="flex items-center gap-1.5">
                 <span>{selectedOption.label}</span>
                 {selectedOption.sublabel ? (
-                  <span className="text-xs text-[#747782]">({selectedOption.sublabel})</span>
+                  <span className="text-fg-subtle text-xs">({selectedOption.sublabel})</span>
                 ) : null}
               </span>
             ) : (
-              <span className="text-[#747782]">{placeholder}</span>
+              <span className="text-fg-subtle">{placeholder}</span>
             )}
           </span>
           <ChevronDown
-            className={`ml-2 size-4 shrink-0 text-[#747782] transition-transform ${
-              isOpen ? 'rotate-180 text-[#002b6b]' : ''
+            className={`text-fg-subtle ml-2 size-4 shrink-0 transition-transform ${
+              isOpen ? 'text-accent rotate-180' : ''
             }`}
           />
         </button>
 
         {isOpen && !disabled ? (
-          <div className="animate-in fade-in-50 slide-in-from-top-1 absolute z-50 mt-1 max-h-64 w-full min-w-[240px] overflow-hidden rounded-lg border border-[#c4c6d2] bg-white shadow-lg ring-1 ring-black/5">
+          <div className="animate-in fade-in-50 slide-in-from-top-1 border-line bg-surface absolute z-50 mt-1 max-h-64 w-full min-w-[240px] overflow-hidden rounded-lg border shadow-lg ring-1 ring-black/5">
             {/* Search Header */}
-            <div className="flex items-center border-b border-[#c4c6d2] bg-[#f7f9fc] px-3 py-2">
-              <Search className="mr-2 size-4 shrink-0 text-[#747782]" />
+            <div className="border-line bg-surface-2 flex items-center border-b px-3 py-2">
+              <Search className="text-fg-subtle mr-2 size-4 shrink-0" />
               <input
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="w-full bg-transparent text-sm outline-none placeholder:text-[#747782]"
+                className="placeholder:text-fg-subtle w-full bg-transparent text-sm outline-none"
               />
               {searchQuery ? (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="ml-1 rounded p-0.5 text-[#747782] hover:bg-[#e0e3e6] hover:text-[#191c1e]"
+                  className="text-fg-subtle hover:bg-surface-3 hover:text-fg ml-1 rounded p-0.5"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -171,7 +171,7 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
             {/* Options List */}
             <div className="max-h-48 overflow-y-auto p-1">
               {filteredOptions.length === 0 ? (
-                <div className="px-3 py-4 text-center text-xs text-[#747782]">
+                <div className="text-fg-subtle px-3 py-4 text-center text-xs">
                   Không tìm thấy kết quả phù hợp
                 </div>
               ) : (
@@ -184,17 +184,17 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
                       onClick={() => handleSelect(opt.value)}
                       className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors ${
                         isSelected
-                          ? 'bg-[#f4f7ff] font-medium text-[#002b6b]'
-                          : 'text-[#191c1e] hover:bg-[#f2f4f7]'
+                          ? 'bg-accent-soft/30 text-accent font-medium'
+                          : 'text-fg hover:bg-surface-2'
                       }`}
                     >
                       <span className="truncate pr-2">
                         {opt.label}
                         {opt.sublabel ? (
-                          <span className="ml-1.5 text-xs text-[#747782]">({opt.sublabel})</span>
+                          <span className="text-fg-subtle ml-1.5 text-xs">({opt.sublabel})</span>
                         ) : null}
                       </span>
-                      {isSelected ? <Check className="size-4 shrink-0 text-[#002b6b]" /> : null}
+                      {isSelected ? <Check className="text-accent size-4 shrink-0" /> : null}
                     </button>
                   );
                 })

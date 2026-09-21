@@ -52,8 +52,8 @@ export const APPLICATION_STATUS_THEMES: Record<string, { badgeClass: string; dot
     dotColor: 'bg-rose-500',
   },
   PUBLISHED: {
-    badgeClass: 'border-[#c6d7fe] bg-[#edf3ff] text-[#002b6b]',
-    dotColor: 'bg-[#002b6b]',
+    badgeClass: 'border-accent-line bg-accent-soft text-accent',
+    dotColor: 'bg-accent',
   },
   CANCELLED: {
     badgeClass: 'border-slate-200 bg-slate-100 text-slate-500',

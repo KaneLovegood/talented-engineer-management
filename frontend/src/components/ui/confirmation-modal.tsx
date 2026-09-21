@@ -44,45 +44,45 @@ const variantConfig: Record<
   }
 > = {
   info: {
-    iconBadgeClass: 'bg-[#e9efff] text-[#002b6b]',
+    iconBadgeClass: 'bg-accent-soft text-accent',
     defaultIcon: <Info aria-hidden="true" className="size-5" />,
-    confirmButtonClass: 'bg-[#002b6b] text-white hover:bg-[#1a428a]',
+    confirmButtonClass: 'bg-accent text-white hover:bg-accent-strong',
     defaultConfirmText: 'Xác nhận',
   },
   edit: {
-    iconBadgeClass: 'bg-[#e9efff] text-[#002b6b]',
+    iconBadgeClass: 'bg-accent-soft text-accent',
     defaultIcon: <Pencil aria-hidden="true" className="size-5" />,
-    confirmButtonClass: 'bg-[#002b6b] text-white hover:bg-[#1a428a]',
+    confirmButtonClass: 'bg-accent text-white hover:bg-accent-strong',
     defaultConfirmText: 'Tạo phiên bản mới',
   },
   danger: {
-    iconBadgeClass: 'bg-rose-50 text-rose-600 border border-rose-100',
+    iconBadgeClass: 'bg-danger-soft text-danger border border-danger/20',
     defaultIcon: <AlertTriangle aria-hidden="true" className="size-5.5 stroke-[2]" />,
-    confirmButtonClass: 'bg-[#ba1a1a] text-white hover:bg-[#93000a]',
+    confirmButtonClass: 'bg-danger text-white hover:bg-danger/90',
     defaultConfirmText: 'Xóa vĩnh viễn',
   },
   destructive: {
-    iconBadgeClass: 'bg-rose-50 text-rose-600 border border-rose-100',
+    iconBadgeClass: 'bg-danger-soft text-danger border border-danger/20',
     defaultIcon: <AlertOctagon aria-hidden="true" className="size-5.5 stroke-[2]" />,
-    confirmButtonClass: 'bg-[#ba1a1a] text-white hover:bg-[#93000a]',
+    confirmButtonClass: 'bg-danger text-white hover:bg-danger/90',
     defaultConfirmText: 'Xóa vĩnh viễn',
   },
   warning: {
-    iconBadgeClass: 'bg-amber-50 text-amber-700 border border-amber-200/60',
+    iconBadgeClass: 'bg-warn-soft text-warn border border-warn/20',
     defaultIcon: <AlertTriangle aria-hidden="true" className="size-5.5 stroke-[2]" />,
-    confirmButtonClass: 'bg-[#002b6b] text-white hover:bg-[#1a428a]',
+    confirmButtonClass: 'bg-accent text-white hover:bg-accent-strong',
     defaultConfirmText: 'Tiếp tục',
   },
   success: {
-    iconBadgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200/60',
+    iconBadgeClass: 'bg-ok-soft text-ok border border-ok/20',
     defaultIcon: <CheckCircle2 aria-hidden="true" className="size-5 stroke-[2]" />,
-    confirmButtonClass: 'bg-[#006e33] text-white hover:bg-[#005325]',
+    confirmButtonClass: 'bg-ok text-white hover:bg-ok/90',
     defaultConfirmText: 'Đồng ý',
   },
   archive: {
-    iconBadgeClass: 'bg-slate-100 text-slate-700 border border-slate-200/80',
+    iconBadgeClass: 'bg-surface-2 text-fg border border-line',
     defaultIcon: <Archive aria-hidden="true" className="size-5" />,
-    confirmButtonClass: 'bg-[#002b6b] text-white hover:bg-[#1a428a]',
+    confirmButtonClass: 'bg-accent text-white hover:bg-accent-strong',
     defaultConfirmText: 'Lưu trữ',
   },
 };
@@ -136,11 +136,11 @@ export function ConfirmationModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="animate-in fade-in fixed inset-0 z-50 grid place-items-center bg-[#191c1e]/45 p-4 backdrop-blur-xs duration-150"
+      className="animate-in fade-in bg-fg/45 fixed inset-0 z-50 grid place-items-center p-4 backdrop-blur-xs duration-150"
       onClick={closeOnBackdropClick ? onClose : undefined}
     >
       <section
-        className={`relative w-full ${maxWidthClasses[maxWidth]} animate-in zoom-in-95 rounded-[26px] border border-slate-200/90 bg-white p-6 shadow-2xl duration-150 sm:p-7`}
+        className={`relative w-full ${maxWidthClasses[maxWidth]} animate-in zoom-in-95 border-line bg-surface rounded-[26px] border p-6 shadow-2xl duration-150 sm:p-7`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Header ở trên: Icon bo góc + Tiêu đề */}
@@ -150,17 +150,17 @@ export function ConfirmationModal({
           >
             {renderedIcon}
           </span>
-          <h2 className="text-lg font-bold text-[#191c1e] sm:text-[19px]">{title}</h2>
+          <h2 className="text-fg text-lg font-bold sm:text-[19px]">{title}</h2>
         </div>
 
         {/* 2. Giữa là text để đọc (nội dung trải dài rõ ràng) */}
         <div className="mt-4 space-y-3">
           {description ? (
-            <div className="text-[14px] leading-relaxed text-[#434651]">{description}</div>
+            <div className="text-fg-muted text-[14px] leading-relaxed">{description}</div>
           ) : null}
 
           {note ? (
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-xs text-slate-600">
+            <div className="border-line bg-surface-2 text-fg-muted rounded-xl border p-3 text-xs">
               {note}
             </div>
           ) : null}
@@ -176,7 +176,7 @@ export function ConfirmationModal({
               variant="outline"
               disabled={isLoading}
               onClick={onClose}
-              className="shadow-3xs h-11 w-full rounded-2xl border-slate-200 px-5 text-sm font-bold text-[#434651] transition-colors hover:bg-slate-50 hover:text-slate-900 sm:w-auto"
+              className="shadow-3xs text-fg-muted border-line hover:bg-surface-2 hover:text-fg h-11 w-full rounded-2xl px-5 text-sm font-bold transition-colors sm:w-auto"
             >
               {cancelText}
             </Button>

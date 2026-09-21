@@ -50,7 +50,7 @@ export function EffectivePermissionsDialog({
               <Lock className="size-5" />
             </div>
             <div>
-              <h2 id="effective-permissions-title" className="text-lg font-bold text-[#002b6b]">
+              <h2 id="effective-permissions-title" className="text-accent text-lg font-bold">
                 Quyền hạn hiệu lực
               </h2>
               <p className="text-xs text-slate-500">

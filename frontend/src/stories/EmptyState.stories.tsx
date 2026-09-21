@@ -50,7 +50,7 @@ export const CardVariant: Story = {
     size: 'default',
     icon: <Users />,
     action: (
-      <Button size="sm" className="gap-1.5 bg-[#002b6b] text-white">
+      <Button size="sm" className="bg-accent gap-1.5 text-white">
         <Plus className="size-4" />
         <span>Thêm người dùng mới</span>
       </Button>

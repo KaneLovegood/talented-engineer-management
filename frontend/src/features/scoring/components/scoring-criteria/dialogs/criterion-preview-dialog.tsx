@@ -27,7 +27,7 @@ export function CriterionPreviewDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-[#001b3d]/45 p-4"
+      className="hover:bg-accent-strong/45 fixed inset-0 z-50 grid place-items-center p-4"
       onMouseDown={onClose}
     >
       <div
@@ -35,12 +35,12 @@ export function CriterionPreviewDialog({
         aria-modal="true"
         aria-label={`Xem form sinh viên - ${criterion.name}`}
         onMouseDown={(event) => event.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-[#c4c6d2] bg-white shadow-[0_20px_60px_rgba(0,27,61,0.22)]"
+        className="border-line-strong flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border bg-white shadow-[0_20px_60px_rgba(0,27,61,0.22)]"
       >
-        <header className="flex items-center justify-between border-b border-[#e0e3e6] px-5 py-4">
+        <header className="border-line flex items-center justify-between border-b px-5 py-4">
           <div>
-            <h2 className="text-base font-bold text-[#191c1e]">Xem trước form nộp của sinh viên</h2>
-            <p className="mt-0.5 text-xs text-[#62656f]">
+            <h2 className="text-fg text-base font-bold">Xem trước form nộp của sinh viên</h2>
+            <p className="text-fg-subtle mt-0.5 text-xs">
               Tiêu chí: <strong>{criterion.name}</strong>
             </p>
           </div>
@@ -48,7 +48,7 @@ export function CriterionPreviewDialog({
             type="button"
             aria-label="Đóng xem trước"
             onClick={onClose}
-            className="grid size-9 place-items-center rounded-lg hover:bg-[#eceef1] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
+            className="hover:bg-surface-2 focus-visible:ring-accent/35 grid size-9 place-items-center rounded-lg focus-visible:ring-3"
           >
             <X aria-hidden="true" className="size-5" />
           </button>
@@ -66,11 +66,11 @@ export function CriterionPreviewDialog({
           />
         </div>
 
-        <footer className="flex justify-end border-t border-[#e0e3e6] bg-[#f7f9fc] px-5 py-3">
+        <footer className="border-line bg-bg flex justify-end border-t px-5 py-3">
           <Button
             type="button"
             onClick={onClose}
-            className="h-9 bg-[#002b6b] px-4 text-xs font-semibold text-white hover:bg-[#1a428a]"
+            className="bg-accent hover:bg-accent-strong h-9 px-4 text-xs font-semibold text-white"
           >
             Đóng
           </Button>

@@ -836,7 +836,7 @@ export function StudentApplicationStepper({
                         onClick={() => setActiveTab('APPLY_STEPPER')}
                         className="cursor-pointer border-slate-300 font-semibold text-slate-700 shadow-xs hover:bg-slate-100"
                       >
-                        <Eye className="mr-1.5 size-4 text-[#002b6b]" /> Xem kết quả hồ sơ
+                        <Eye className="text-accent mr-1.5 size-4" /> Xem kết quả hồ sơ
                       </Button>
                       {!expired && (
                         <Button
@@ -861,7 +861,7 @@ export function StudentApplicationStepper({
                           ? 'bg-orange-600 hover:bg-orange-700'
                           : isSupplementMode
                             ? 'bg-orange-600 hover:bg-orange-700'
-                            : 'bg-[#002b6b] hover:bg-[#1a428a]'
+                            : 'bg-accent hover:bg-accent-strong'
                       }`}
                     >
                       {requiresCriteriaResubmission ? (
@@ -894,7 +894,7 @@ export function StudentApplicationStepper({
                   onClick={() => setActiveTab('CRITERIA_INFO')}
                   className="cursor-pointer border-slate-300 font-semibold text-slate-700 shadow-xs hover:bg-slate-100"
                 >
-                  <BookOpen className="mr-2 size-4 text-[#002b6b]" />
+                  <BookOpen className="text-accent mr-2 size-4" />
                   Xem danh sách tiêu chí
                 </Button>
               )}
@@ -952,8 +952,8 @@ export function StudentApplicationStepper({
                         key={criterion.code}
                         className={`shadow-3xs rounded-xl border bg-white p-4 transition-all duration-200 ${
                           isExpanded
-                            ? 'border-[#002b6b]/40 shadow-xs ring-1 ring-[#002b6b]/20'
-                            : 'border-slate-200 hover:border-[#395ca5]/40 hover:shadow-2xs'
+                            ? 'border-accent/40 ring-accent/20 shadow-xs ring-1'
+                            : 'hover:border-accent/40 border-slate-200 hover:shadow-2xs'
                         }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -986,8 +986,8 @@ export function StudentApplicationStepper({
                               }
                               className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold transition-all ${
                                 isExpanded
-                                  ? 'border-[#002b6b] bg-[#002b6b] text-white shadow-2xs'
-                                  : 'border-slate-200 bg-white text-[#002b6b] hover:border-[#002b6b] hover:bg-[#e9efff]'
+                                  ? 'border-accent bg-accent text-white shadow-2xs'
+                                  : 'text-accent hover:border-accent hover:bg-accent-soft border-slate-200 bg-white'
                               }`}
                             >
                               {isExpanded ? (
@@ -1024,7 +1024,7 @@ export function StudentApplicationStepper({
                   variant="ghost"
                   size="sm"
                   onClick={() => setActiveTab('CRITERIA_INFO')}
-                  className="-ml-2 cursor-pointer text-xs font-semibold text-[#002b6b] hover:bg-[#e9efff]"
+                  className="text-accent hover:bg-accent-soft -ml-2 cursor-pointer text-xs font-semibold"
                 >
                   <ArrowLeft className="mr-1.5 size-3.5" />
                   Quay lại xem thông tin & tiêu chí ({cycle.criteria.length})
@@ -1050,7 +1050,7 @@ export function StudentApplicationStepper({
                           }}
                           className={`flex w-full items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
                             isActive
-                              ? 'shadow-3xs border-[#002b6b] bg-[#edf3ff] text-[#002b6b] ring-1 ring-[#002b6b]/30'
+                              ? 'shadow-3xs border-accent bg-accent-soft text-accent ring-accent/30 ring-1'
                               : isCompleted
                                 ? 'cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                                 : 'cursor-not-allowed border-slate-100 bg-slate-50/50 text-slate-400'
@@ -1059,7 +1059,7 @@ export function StudentApplicationStepper({
                           <span
                             className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
                               isActive
-                                ? 'bg-[#002b6b] text-white'
+                                ? 'bg-accent text-white'
                                 : isCompleted
                                   ? 'bg-emerald-600 text-white'
                                   : 'bg-slate-200 text-slate-500'
@@ -1087,7 +1087,7 @@ export function StudentApplicationStepper({
               {expired && (
                 <div
                   role="alert"
-                  className="flex gap-2 rounded-lg border border-[#ffb4ab] bg-[#ffdad6] p-3 text-sm text-[#93000a]"
+                  className="border-danger-soft bg-danger-soft text-danger flex gap-2 rounded-lg border p-3 text-sm"
                 >
                   <AlertCircle aria-hidden="true" className="size-5 shrink-0" />
                   Đợt xét tuyển đã kết thúc thời gian đăng ký. Hồ sơ được chuyển sang chế độ chỉ
@@ -1161,7 +1161,7 @@ export function StudentApplicationStepper({
                   role="status"
                   className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-xs text-blue-900"
                 >
-                  <CheckCircle2 className="size-4 shrink-0 text-[#002b6b]" />
+                  <CheckCircle2 className="text-accent size-4 shrink-0" />
                   <span>
                     Bạn đang xem lại hồ sơ đã nộp thành công (chế độ chỉ xem). Hồ sơ đã được ghi
                     nhận và không thể chỉnh sửa trừ khi có yêu cầu bổ sung từ Hội đồng xét tuyển.
@@ -1173,7 +1173,7 @@ export function StudentApplicationStepper({
                 <div
                   role={message.error ? 'alert' : 'status'}
                   className={`rounded-lg p-3 text-sm ${
-                    message.error ? 'bg-[#ffdad6] text-[#93000a]' : 'bg-[#d7f5e5] text-[#0b6b3e]'
+                    message.error ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-ok'
                   }`}
                 >
                   {message.text}
@@ -1199,8 +1199,8 @@ export function StudentApplicationStepper({
                   {/* Step 2 Overview Banner */}
                   <div className="shadow-3xs flex flex-col justify-between gap-4 rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50/90 to-indigo-50/60 p-4 text-xs text-blue-950 sm:flex-row sm:items-center sm:p-5">
                     <div className="space-y-1">
-                      <h4 className="flex items-center gap-2 text-sm font-bold text-[#002b6b]">
-                        <Sparkles className="size-4 text-[#002b6b]" />
+                      <h4 className="text-accent flex items-center gap-2 text-sm font-bold">
+                        <Sparkles className="text-accent size-4" />
                         {readOnly
                           ? 'Minh chứng đính kèm theo từng tiêu chí'
                           : 'Đối chiếu minh chứng theo từng tiêu chí'}
@@ -1229,7 +1229,7 @@ export function StudentApplicationStepper({
                         <span className="block text-[10px] font-bold text-slate-500 uppercase">
                           Đã gắn
                         </span>
-                        <span className="text-sm font-bold text-[#002b6b]">
+                        <span className="text-accent text-sm font-bold">
                           {payloadSelections.length} tiêu chí
                         </span>
                       </div>
@@ -1332,7 +1332,7 @@ export function StudentApplicationStepper({
                         {isExportingPdf ? (
                           <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
                         ) : (
-                          <Download className="mr-1.5 size-3.5 text-[#002b6b]" />
+                          <Download className="text-accent mr-1.5 size-3.5" />
                         )}
                         Tải file PDF
                       </Button>
@@ -1344,7 +1344,7 @@ export function StudentApplicationStepper({
                         onClick={() => window.print()}
                         className="cursor-pointer border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
-                        <Printer className="mr-1.5 size-3.5 text-[#002b6b]" />
+                        <Printer className="text-accent mr-1.5 size-3.5" />
                         In hồ sơ (PDF)
                       </Button>
 
@@ -1360,7 +1360,7 @@ export function StudentApplicationStepper({
                               url: `${apiClient.defaults.baseURL}/achievement-evidence/${application.applicationPdfFileId}/download`,
                             })
                           }
-                          className="cursor-pointer border-[#002b6b]/40 bg-[#edf3ff] text-xs font-semibold text-[#002b6b] hover:bg-[#dbe6fd]"
+                          className="border-accent/40 bg-accent-soft text-accent hover:bg-accent-soft cursor-pointer text-xs font-semibold"
                         >
                           <Eye className="mr-1.5 size-3.5" />
                           Xem PDF đã lưu
@@ -1425,7 +1425,7 @@ export function StudentApplicationStepper({
 
               {/* Stepper Footer Controls */}
               {(!readOnly || step < 4) && (
-                <footer className="flex flex-col gap-3 border-t border-[#e0e3e6] pt-4 sm:flex-row sm:items-center">
+                <footer className="border-line flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center">
                   {!readOnly && step > 1 && (
                     <Button
                       type="button"
@@ -1472,7 +1472,7 @@ export function StudentApplicationStepper({
                       <Button
                         type="button"
                         onClick={handleNext}
-                        className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                        className="bg-accent hover:bg-accent-strong text-white"
                       >
                         Tiếp tục <ArrowRight className="ml-1.5 size-4" />
                       </Button>
@@ -1481,7 +1481,7 @@ export function StudentApplicationStepper({
                         type="button"
                         disabled={busy || missingMandatory.length > 0}
                         onClick={() => void handleSubmit()}
-                        className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                        className="bg-accent hover:bg-accent-strong text-white"
                       >
                         {submitMutation.isPending ? (
                           <LoaderCircle className="mr-1.5 size-4 animate-spin" />

@@ -8,7 +8,7 @@ import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types
 import { scoreAchievement } from '@/features/scoring/utils/criterion-scoring';
 
 const fieldClass =
-  'h-9 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-xs outline-none transition focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20';
+  'h-9 w-full rounded-lg border border-line-strong bg-white px-3 text-xs outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20';
 
 export function ScoringCriterionScoreExampleDialog({
   criterion,
@@ -65,21 +65,21 @@ export function ScoringCriterionScoreExampleDialog({
     >
       <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs" onClick={onClose} />
 
-      <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#c4c6d2] bg-white shadow-2xl">
+      <div className="border-line-strong relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#e2e8f0] px-6 py-4">
+        <div className="border-line flex items-center justify-between border-b px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-9 place-items-center rounded-xl bg-[#d9e2ff] text-[#002b6b]">
+            <span className="bg-accent-soft text-accent grid size-9 place-items-center rounded-xl">
               <Calculator className="size-5" />
             </span>
             <div>
               <h2
                 id="simulation-title"
-                className="font-[family-name:var(--font-hanken)] text-base font-bold text-[#191c1e]"
+                className="text-fg font-[family-name:var(--font-hanken)] text-base font-bold"
               >
                 Mô phỏng tính điểm: {criterion.name}
               </h2>
-              <p className="text-xs text-[#62656f]">
+              <p className="text-fg-subtle text-xs">
                 Nhập thử dữ liệu để kiểm tra công thức tính điểm và điều kiện loại trừ
               </p>
             </div>
@@ -98,7 +98,7 @@ export function ScoringCriterionScoreExampleDialog({
         <div className="flex-1 space-y-6 overflow-y-auto p-6">
           {/* Inputs Section */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold tracking-wider text-[#62656f] uppercase">
+            <h3 className="text-fg-subtle text-xs font-bold tracking-wider uppercase">
               Dữ liệu thử nghiệm
             </h3>
 
@@ -110,7 +110,7 @@ export function ScoringCriterionScoreExampleDialog({
               <div className="grid gap-3 sm:grid-cols-2">
                 {fields.map((f) => (
                   <div key={f.key} className="space-y-1">
-                    <label className="flex items-center justify-between text-xs font-medium text-[#191c1e]">
+                    <label className="text-fg flex items-center justify-between text-xs font-medium">
                       <span>{f.label}</span>
                       <span className="font-mono text-[10px] text-slate-400">({f.type})</span>
                     </label>
@@ -155,8 +155,8 @@ export function ScoringCriterionScoreExampleDialog({
           </div>
 
           {/* Results Section */}
-          <div className="space-y-3 rounded-xl border border-[#c4c6d2]/80 bg-[#f8fafc] p-4 text-xs">
-            <h3 className="border-b border-[#e2e8f0] pb-2 font-bold text-[#002b6b]">
+          <div className="border-line-strong/80 bg-bg space-y-3 rounded-xl border p-4 text-xs">
+            <h3 className="border-line text-accent border-b pb-2 font-bold">
               Kết quả tính điểm tự động
             </h3>
 
@@ -189,26 +189,26 @@ export function ScoringCriterionScoreExampleDialog({
 
             {/* Step-by-step summary */}
             <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-4">
-              <div className="rounded-lg border border-[#e2e8f0] bg-white p-2.5 text-center">
-                <div className="text-[10px] font-semibold text-[#62656f] uppercase">
+              <div className="border-line rounded-lg border bg-white p-2.5 text-center">
+                <div className="text-fg-subtle text-[10px] font-semibold uppercase">
                   Điểm thô (Raw)
                 </div>
-                <div className="text-base font-bold text-[#191c1e]">{simulationResult.raw} đ</div>
+                <div className="text-fg text-base font-bold">{simulationResult.raw} đ</div>
               </div>
 
-              <div className="rounded-lg border border-[#e2e8f0] bg-white p-2.5 text-center">
-                <div className="text-[10px] font-semibold text-[#62656f] uppercase">
+              <div className="border-line rounded-lg border bg-white p-2.5 text-center">
+                <div className="text-fg-subtle text-[10px] font-semibold uppercase">
                   Điểm trần (Max)
                 </div>
-                <div className="text-base font-bold text-[#191c1e]">{criterion.maxScore} đ</div>
+                <div className="text-fg text-base font-bold">{criterion.maxScore} đ</div>
               </div>
 
-              <div className="rounded-lg border border-[#e2e8f0] bg-white p-2.5 text-center">
-                <div className="text-[10px] font-semibold text-[#62656f] uppercase">Trọng số</div>
-                <div className="text-base font-bold text-[#191c1e]">&times;{weight}</div>
+              <div className="border-line rounded-lg border bg-white p-2.5 text-center">
+                <div className="text-fg-subtle text-[10px] font-semibold uppercase">Trọng số</div>
+                <div className="text-fg text-base font-bold">&times;{weight}</div>
               </div>
 
-              <div className="rounded-lg bg-[#002b6b] p-2.5 text-center text-white">
+              <div className="bg-accent rounded-lg p-2.5 text-center text-white">
                 <div className="text-[10px] font-semibold text-slate-200 uppercase">
                   Điểm cuối cùng
                 </div>
@@ -219,13 +219,13 @@ export function ScoringCriterionScoreExampleDialog({
             {/* Details per group */}
             {simulationResult.details.length > 0 && (
               <div className="space-y-1.5 pt-2">
-                <div className="text-[11px] font-bold text-[#62656f] uppercase">
+                <div className="text-fg-subtle text-[11px] font-bold uppercase">
                   Chi tiết khớp từng nhóm:
                 </div>
                 {simulationResult.details.map((dt, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between rounded border border-[#e2e8f0] bg-white px-3 py-1.5 text-[11px]"
+                    className="border-line flex items-center justify-between rounded border bg-white px-3 py-1.5 text-[11px]"
                   >
                     <span>
                       Trường{' '}
@@ -234,7 +234,7 @@ export function ScoringCriterionScoreExampleDialog({
                       </strong>
                       : nhận diện &quot;{String(dt.recognizedValue ?? 'Trống')}&quot;
                     </span>
-                    <strong className="text-[#002b6b]">
+                    <strong className="text-accent">
                       {dt.score !== undefined ? `${dt.score} đ` : 'Chưa có điểm'}
                     </strong>
                   </div>
@@ -245,7 +245,7 @@ export function ScoringCriterionScoreExampleDialog({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end border-t border-[#e2e8f0] bg-[#f8fafc] px-6 py-3">
+        <div className="border-line bg-bg flex items-center justify-end border-t px-6 py-3">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             Đóng
           </Button>

@@ -1,5 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { compare } from 'bcrypt';
 import { Connection, Model } from 'mongoose';
 
 import { ApplicationDocument, ApplicationEntity } from '../achievements/schemas/application.schema';
@@ -14,6 +15,10 @@ import {
 import type { AuthUser } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
+import {
+  EnrollmentProgressionHistoryDocument,
+  EnrollmentProgressionHistoryEntity,
+} from '../enrollments/schemas/enrollment-progression-history.schema';
 import {
   ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
@@ -88,14 +93,89 @@ export class ProgramsRepository {
     private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly programEnrollmentModel: Model<ProgramEnrollmentDocument>,
+    @InjectModel(EnrollmentProgressionHistoryEntity.name)
+    private readonly progressionHistoryModel: Model<EnrollmentProgressionHistoryDocument>,
   ) {}
 
   findProgramById(id: string): Promise<ProgramDocument | null> {
     return this.programModel.findById(id).exec();
   }
 
+  async passwordMatches(userId: string, password: string): Promise<boolean> {
+    const user = await this.authUserModel.findById(userId).select('+passwordHash').lean().exec();
+    return Boolean(user && (await compare(password, user.passwordHash)));
+  }
+
+  async getDeletionImpact(program: ProgramDocument) {
+    const cycles = await this.evaluationCycleModel
+      .find({ programId: program._id })
+      .select({ _id: 1, scoringRuleSetVersionId: 1, status: 1 })
+      .lean()
+      .exec();
+    const cycleIds = cycles.map((cycle) => cycle._id);
+    const enrollmentIds = await this.programEnrollmentModel
+      .find({ programId: program._id })
+      .distinct('_id')
+      .exec();
+    const [applicationCount, progressionHistoryCount, classCount] = await Promise.all([
+      this.applicationModel.countDocuments({ evaluationCycleId: { $in: cycleIds } }),
+      this.progressionHistoryModel.countDocuments({
+        $or: [{ enrollmentId: { $in: enrollmentIds } }, { evaluationCycleId: { $in: cycleIds } }],
+      }),
+      this.programClassModel.countDocuments({ programId: program._id }),
+    ]);
+    return {
+      applicationCount,
+      classCount,
+      cycleCounts: {
+        draft: cycles.filter((cycle) => cycle.status === 'DRAFT').length,
+        inProgress: cycles.filter((cycle) => cycle.status === 'IN_PROGRESS').length,
+        published: cycles.filter((cycle) => cycle.status === 'PUBLISHED').length,
+        total: cycles.length,
+      },
+      enrollmentCount: enrollmentIds.length,
+      program: { code: program.code, id: program._id, name: program.name, status: program.status },
+      progressionHistoryCount,
+      scoringVersions: [...new Set(cycles.map((cycle) => cycle.scoringRuleSetVersionId))],
+    };
+  }
+
   updateProgramStatus(id: string, status: ProgramStatus): Promise<ProgramDocument | null> {
-    return this.programModel.findByIdAndUpdate(id, { status }, { returnDocument: 'after' }).exec();
+    return this.programModel
+      .findOneAndUpdate({ _id: id, archivedAt: null }, { status }, { returnDocument: 'after' })
+      .exec();
+  }
+
+  async setArchivedAt(id: string, archivedAt: Date | null, user: AuthUser) {
+    const session = await this.connection.startSession();
+    let updated: ProgramDocument | null = null;
+    try {
+      await session.withTransaction(async () => {
+        updated = await this.programModel.findOneAndUpdate(
+          { _id: id, status: 'INACTIVE', archivedAt: archivedAt ? null : { $ne: null } },
+          { $set: { archivedAt } },
+          { returnDocument: 'after', session },
+        );
+        if (updated) {
+          await this.auditModel.create(
+            [
+              {
+                action: archivedAt ? 'ARCHIVE_PROGRAM' : 'RESTORE_PROGRAM',
+                actorRole: user.roleCodes[0],
+                actorUserId: user.id,
+                afterState: { archivedAt },
+                entityId: id,
+                entityType: 'PROGRAM',
+              },
+            ],
+            { session },
+          );
+        }
+      });
+    } finally {
+      await session.endSession();
+    }
+    return updated as ProgramDocument | null;
   }
 
   async updateProgramDetails(
@@ -304,25 +384,6 @@ export class ProgramsRepository {
           .session(session)
           .lean()
           .exec();
-        const blockingCycleStatuses = [
-          ...new Set(
-            cycles
-              .filter((cycle) => !['DRAFT', 'CLOSED', 'CANCELLED'].includes(cycle.status))
-              .map((cycle) => cycle.status),
-          ),
-        ];
-        const enrollmentCount = await this.programEnrollmentModel
-          .countDocuments({ programId })
-          .session(session)
-          .exec();
-        if (blockingCycleStatuses.length || enrollmentCount) {
-          throw new ConflictException({
-            blockingCycleStatuses,
-            code: 'PROGRAM_DELETE_BLOCKED',
-            enrollmentCount,
-            message: 'Không thể xóa chương trình vì còn dữ liệu lịch sử hoặc đợt đang vận hành.',
-          });
-        }
         const cycleIds = cycles.map((cycle) => cycle._id);
         const applications = await this.applicationModel
           .find({ evaluationCycleId: { $in: cycleIds } })
@@ -342,6 +403,21 @@ export class ProgramsRepository {
           { evaluationCycleId: { $in: cycleIds } },
           { session },
         );
+        const enrollmentIds = await this.programEnrollmentModel
+          .find({ programId })
+          .distinct('_id')
+          .session(session)
+          .exec();
+        await this.progressionHistoryModel.deleteMany(
+          {
+            $or: [
+              { enrollmentId: { $in: enrollmentIds } },
+              { evaluationCycleId: { $in: cycleIds } },
+            ],
+          },
+          { session },
+        );
+        await this.programEnrollmentModel.deleteMany({ programId }, { session });
         await this.evaluationCycleModel.deleteMany({ _id: { $in: cycleIds } }, { session });
         await this.programClassModel.deleteMany({ programId }, { session });
         await this.authUserModel.updateMany(

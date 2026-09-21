@@ -108,7 +108,7 @@ export function DeclareAchievementView() {
       return (
         <div
           role="alert"
-          className="mt-6 rounded-xl border border-[#ffb4ab] bg-[#ffdad6] p-5 text-[#93000a]"
+          className="border-danger-soft bg-danger-soft text-danger mt-6 rounded-xl border p-5"
         >
           <p className="font-semibold">Không thể tải cấu hình loại thành tích</p>
           <p className="mt-1 text-sm">{loadError}</p>
@@ -116,7 +116,7 @@ export function DeclareAchievementView() {
             type="button"
             variant="outline"
             onClick={() => void achievementTypesQuery.refetch()}
-            className="mt-4 border-[#93000a]"
+            className="border-danger mt-4"
           >
             Thử lại
           </Button>
@@ -159,7 +159,7 @@ export function DeclareAchievementView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pt-24 pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pt-24 pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         {/* Header Navigation */}
         <div className="mb-6 flex items-center justify-between">
@@ -172,7 +172,7 @@ export function DeclareAchievementView() {
             <h1 className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold sm:text-[32px] sm:leading-10">
               Khai báo thành tích mới
             </h1>
-            <p className="mt-1 max-w-2xl text-sm text-[#434651]">
+            <p className="text-fg-muted mt-1 max-w-2xl text-sm">
               {intakeMode === 'AI'
                 ? 'Tải lên tài liệu minh chứng để AI tự động trích xuất và điền nháp thông tin thành tích.'
                 : 'Nhập thông tin theo các thành tích của bạn và kèm theo minh chứng đính kèm.'}
@@ -185,7 +185,7 @@ export function DeclareAchievementView() {
               onClick={() => setSelectedMode('MANUAL')}
               className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                 intakeMode === 'MANUAL'
-                  ? 'bg-[#002b6b] text-white shadow-xs'
+                  ? 'bg-accent text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -196,7 +196,7 @@ export function DeclareAchievementView() {
               onClick={() => setSelectedMode('AI')}
               className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                 intakeMode === 'AI'
-                  ? 'bg-[#002b6b] text-white shadow-xs'
+                  ? 'bg-accent text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >

@@ -79,6 +79,7 @@ function createFixture({
   };
   const connection = { startSession: jest.fn().mockResolvedValue(session) };
   const ruleSetModel = {
+    deleteOne: jest.fn().mockResolvedValue({ deletedCount: 1 }),
     findOne: jest.fn().mockReturnValue(
       query(() => ({
         _id: 'rule-set-1',
@@ -118,7 +119,7 @@ function createFixture({
     updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
   };
   const programModel = {
-    find: jest.fn().mockReturnValue(chainQuery(() => [])),
+    find: jest.fn().mockReturnValue(chainQuery(() => [{ _id: 'program-1', name: 'SE K18' }])),
   };
   const criterionModel = {
     deleteMany: jest.fn().mockResolvedValue({ deletedCount: 0 }),
@@ -152,8 +153,13 @@ function createFixture({
       chainQuery(() =>
         linkedDocs(evaluationCycleCount, () => [
           {
+            _id: 'cycle-1',
+            name: 'Đợt 1',
+            programId: 'program-1',
+            roundNumber: 1,
             scoringRuleSetVersionHistory: [],
             scoringRuleSetVersionId: 'version-selected',
+            status: 'IN_PROGRESS',
           },
         ]),
       ),
@@ -194,6 +200,7 @@ function createFixture({
     evaluationCycleModel,
     programVersionModel,
     ruleModel,
+    ruleSetModel,
     service,
     versionModel,
     versions,
@@ -361,7 +368,6 @@ describe('ScoringService version archive', () => {
   });
 
   it.each([
-    ['ProgramVersion', { programVersionCount: 1 }],
     ['EvaluationCycle', { evaluationCycleCount: 1 }],
     ['Application', { applicationCount: 1 }],
   ])('does not delete a published version referenced by %s', async (_, counts) => {
@@ -378,6 +384,39 @@ describe('ScoringService version archive', () => {
     }
     expect(fixture.versionModel.deleteOne).not.toHaveBeenCalled();
     expect(fixture.auditModel.create).not.toHaveBeenCalled();
+  });
+
+  it('allows deleting a version even if referenced by deprecated ProgramVersion when no Cycle references exist', async () => {
+    const fixture = createFixture({ programVersionCount: 1, published: true });
+    await fixture.service.deleteVersion(user, 'version-selected');
+    expect(fixture.versionModel.deleteOne).toHaveBeenCalledWith(
+      {
+        _id: 'version-selected',
+        publishedAt: expect.any(Date),
+        status: 'PUBLISHED',
+      },
+      { session: expect.any(Object) },
+    );
+  });
+
+  it('deleting the last version also deletes the parent ScoringRuleSet', async () => {
+    const fixture = createFixture();
+    fixture.versionModel.exists.mockReturnValue({ session: jest.fn().mockResolvedValue(false) });
+    await fixture.service.deleteVersion(user, 'version-selected');
+    expect(fixture.ruleSetModel.deleteOne).toHaveBeenCalledWith(
+      { _id: 'rule-set-1' },
+      { session: expect.any(Object) },
+    );
+    expect(fixture.auditModel.create).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          action: 'DELETE',
+          entityId: 'rule-set-1',
+          entityType: 'ScoringRuleSet',
+        }),
+      ],
+      { session: expect.any(Object) },
+    );
   });
 
   it('hides an out-of-scope version from deletion', async () => {

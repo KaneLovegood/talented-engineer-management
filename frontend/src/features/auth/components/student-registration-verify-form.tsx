@@ -92,13 +92,13 @@ export function StudentRegistrationVerifyForm() {
   const remainingSeconds = (seconds % 60).toString().padStart(2, '0');
   return (
     <div className="mt-8 space-y-5">
-      <p className="text-center text-sm text-[#434651]">
-        Mã OTP đã được gửi đến <strong className="text-[#002b6b]">{pending.email}</strong>.
+      <p className="text-fg-muted text-center text-sm">
+        Mã OTP đã được gửi đến <strong className="text-accent">{pending.email}</strong>.
       </p>
       <div>
         <label
           htmlFor="otp"
-          className="mb-1.5 block text-xs font-semibold tracking-[0.05em] text-[#434651]"
+          className="text-fg-muted mb-1.5 block text-xs font-semibold tracking-[0.05em]"
         >
           Mã OTP
         </label>
@@ -109,17 +109,17 @@ export function StudentRegistrationVerifyForm() {
           inputMode="numeric"
           autoComplete="one-time-code"
           aria-invalid={Boolean(error)}
-          className="h-12 w-full rounded border border-[#c4c6d2] px-3 text-center font-mono text-xl tracking-[0.45em] outline-none focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20"
+          className="border-line-strong focus:border-accent-strong focus:ring-accent/20 h-12 w-full rounded border px-3 text-center font-mono text-xl tracking-[0.45em] outline-none focus:ring-2"
         />
       </div>
-      <p className="text-center text-sm text-[#434651]">
+      <p className="text-fg-muted text-center text-sm">
         Mã có hiệu lực:{' '}
         <strong>
           {minutes}:{remainingSeconds}
         </strong>
       </p>
       {error ? (
-        <p role="alert" className="rounded bg-[#ffdad6] px-3 py-2 text-sm text-[#93000a]">
+        <p role="alert" className="bg-danger-soft text-danger rounded px-3 py-2 text-sm">
           {error}
         </p>
       ) : null}
@@ -127,7 +127,7 @@ export function StudentRegistrationVerifyForm() {
         type="button"
         onClick={() => void verify()}
         disabled={isSubmitting || seconds === 0}
-        className="h-10 w-full rounded bg-[#1a428a] text-white hover:bg-[#002b6b]"
+        className="bg-accent-strong hover:bg-accent h-10 w-full rounded text-white"
       >
         {isSubmitting ? (
           <>
@@ -142,7 +142,7 @@ export function StudentRegistrationVerifyForm() {
         variant="outline"
         onClick={() => void resend()}
         disabled={isResending}
-        className="h-10 w-full rounded border-[#1a428a] text-[#1a428a]"
+        className="border-accent-strong text-accent-strong h-10 w-full rounded"
       >
         {isResending ? 'Đang gửi lại...' : 'Gửi lại mã'}
       </Button>

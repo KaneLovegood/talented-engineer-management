@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 
 import {
+  getArchivedPrograms,
   getMyStudentProfile,
   getProgram,
   getProgramCreationOptions,
@@ -19,14 +20,14 @@ export const programQueryKeys = {
       : (['programs', programId, 'classes', classId, 'students'] as const),
   creationOptions: () => ['programs', 'creation-options'] as const,
   detail: (programId: string) => ['programs', 'detail', programId] as const,
-  list: () => ['programs', 'list'] as const,
+  list: (archived = false) => ['programs', 'list', archived] as const,
   myProfile: () => ['programs', 'student-profiles', 'me'] as const,
 };
 
-export const programsQueryOptions = () =>
+export const programsQueryOptions = (archived = false) =>
   queryOptions({
-    queryFn: getPrograms,
-    queryKey: programQueryKeys.list(),
+    queryFn: archived ? getArchivedPrograms : getPrograms,
+    queryKey: programQueryKeys.list(archived),
   });
 
 export const programCreationOptionsQueryOptions = () =>

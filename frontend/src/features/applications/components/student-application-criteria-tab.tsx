@@ -221,7 +221,7 @@ export function StudentApplicationCriteriaTab({
       {/* 2. Thanh liên kết chéo xem nhanh tài liệu đã nộp (Mở Drawer tiện lợi) */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-          <FileText className="size-4 text-[#002b6b] dark:text-blue-400" />
+          <FileText className="text-accent size-4 dark:text-blue-400" />
           <span>Tài liệu đính kèm theo hồ sơ:</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -230,7 +230,7 @@ export function StudentApplicationCriteriaTab({
             variant="outline"
             size="sm"
             onClick={() => onOpenDrawer('LETTER')}
-            className="h-8 gap-1.5 border-blue-200 bg-blue-50/60 text-xs font-semibold text-[#002b6b] hover:bg-blue-100 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300"
+            className="text-accent h-8 gap-1.5 border-blue-200 bg-blue-50/60 text-xs font-semibold hover:bg-blue-100 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300"
           >
             <Eye className="size-3.5" /> Xem Đơn đăng ký (Phụ lục 1)
           </Button>
@@ -250,10 +250,10 @@ export function StudentApplicationCriteriaTab({
       {/* 3. Bảng kết quả thẩm định theo tiêu chí xét tuyển (Compact Accordion) */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
         {/* Header bar: Tiêu đề + Tiến độ thẩm định + Nút mở rộng tất cả */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-[#f8fafc] px-5 py-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+        <div className="bg-bg flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-950/60">
           <div className="flex items-center gap-3">
             <h3 className="flex items-center gap-2 text-xs font-bold tracking-wider text-slate-900 uppercase dark:text-slate-100">
-              <FileCheck2 className="size-4 text-[#002b6b] dark:text-blue-400" />
+              <FileCheck2 className="text-accent size-4 dark:text-blue-400" />
               Kết quả thẩm định theo {selections.length} tiêu chí
             </h3>
 
@@ -268,7 +268,7 @@ export function StudentApplicationCriteriaTab({
               </span>
               <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                 <div
-                  className="h-full bg-[#002b6b] transition-all duration-300 dark:bg-blue-500"
+                  className="bg-accent h-full transition-all duration-300 dark:bg-blue-500"
                   style={{ width: `${reviewProgress.percent}%` }}
                 />
               </div>
@@ -487,7 +487,7 @@ export function StudentApplicationCriteriaTab({
                       {/* 5. Điểm số (Desktop >= md) */}
                       <div className="hidden md:col-span-1 md:block md:text-center md:font-mono md:font-bold">
                         {critScore !== undefined && critScore !== null && Number(critScore) > 0 ? (
-                          <span className="text-xs text-[#002b6b] dark:text-blue-400">
+                          <span className="text-accent text-xs dark:text-blue-400">
                             {Number(critScore).toFixed(2)}
                           </span>
                         ) : (
@@ -505,7 +505,7 @@ export function StudentApplicationCriteriaTab({
 
                     {/* Accordion Drawer Panel (Collapsed by default, revealed on click) */}
                     {isExpanded && (
-                      <div className="border-t border-slate-100 bg-[#f8fafc]/90 px-5 py-4 text-xs dark:border-slate-800 dark:bg-slate-950/40">
+                      <div className="bg-bg/90 border-t border-slate-100 px-5 py-4 text-xs dark:border-slate-800 dark:bg-slate-950/40">
                         <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
                           {/* Khối 1: Chi tiết dữ liệu khai báo */}
                           <div className="space-y-2 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
@@ -577,7 +577,7 @@ export function StudentApplicationCriteriaTab({
                                         className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 p-2 dark:border-slate-700 dark:bg-slate-800/60"
                                       >
                                         <div className="flex min-w-0 items-center gap-2">
-                                          <FileText className="size-4 shrink-0 text-[#002b6b] dark:text-blue-400" />
+                                          <FileText className="text-accent size-4 shrink-0 dark:text-blue-400" />
                                           <span
                                             className="truncate text-[11.5px] font-medium text-slate-800 dark:text-slate-200"
                                             title={fileName}
@@ -592,11 +592,11 @@ export function StudentApplicationCriteriaTab({
                                             onClick={() =>
                                               handlePreviewFile({ fileId, originalName: fileName })
                                             }
-                                            className="grid size-6 place-items-center rounded text-slate-500 hover:bg-blue-100 hover:text-[#002b6b] dark:text-slate-400 dark:hover:bg-blue-950 dark:hover:text-blue-300"
+                                            className="hover:text-accent grid size-6 place-items-center rounded text-slate-500 hover:bg-blue-100 dark:text-slate-400 dark:hover:bg-blue-950 dark:hover:text-blue-300"
                                             title="Xem trước"
                                           >
                                             {isLoading ? (
-                                              <LoaderCircle className="size-3 animate-spin text-[#002b6b] dark:text-blue-400" />
+                                              <LoaderCircle className="text-accent size-3 animate-spin dark:text-blue-400" />
                                             ) : (
                                               <Eye className="size-3" />
                                             )}
@@ -632,7 +632,7 @@ export function StudentApplicationCriteriaTab({
                               {critScore !== undefined &&
                               critScore !== null &&
                               Number(critScore) > 0 ? (
-                                <span className="font-mono text-sm font-bold text-[#002b6b] dark:text-blue-400">
+                                <span className="text-accent font-mono text-sm font-bold dark:text-blue-400">
                                   {Number(critScore).toFixed(2)}
                                 </span>
                               ) : (

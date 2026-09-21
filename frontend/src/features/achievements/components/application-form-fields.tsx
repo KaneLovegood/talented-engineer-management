@@ -48,7 +48,7 @@ export function ApplicationFormFields({
     `mt-1.5 h-10 w-full rounded-lg border px-3 text-sm transition focus:outline-none disabled:bg-slate-50 ${
       isMissing(fieldVal)
         ? 'border-rose-400 bg-rose-50/30 focus:border-rose-500 focus:ring-2 focus:ring-rose-200'
-        : 'border-slate-300 focus:border-[#002b6b] focus:ring-2 focus:ring-[#002b6b]/20'
+        : 'border-slate-300 focus:border-accent focus:ring-2 focus:ring-accent/20'
     } ${extra}`;
 
   return (
@@ -56,9 +56,9 @@ export function ApplicationFormFields({
       {/* Intro banner */}
       <div className="rounded-xl border border-blue-200/80 bg-blue-50/60 p-4 text-xs leading-relaxed text-blue-900">
         <div className="flex items-start gap-2.5">
-          <Info className="mt-0.5 size-4 shrink-0 text-[#002b6b]" />
+          <Info className="text-accent mt-0.5 size-4 shrink-0" />
           <div>
-            <p className="font-bold text-[#002b6b]">
+            <p className="text-accent font-bold">
               Đơn xin xét tuyển chương trình Kỹ sư tài năng (PHỤ LỤC 1)
             </p>
             <p className="mt-1 text-slate-600">
@@ -79,7 +79,7 @@ export function ApplicationFormFields({
 
       {/* Section 1: Thông tin sinh viên */}
       <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
-        <h3 className="flex items-center gap-2 border-b pb-2 text-xs font-bold tracking-wider text-[#002b6b] uppercase">
+        <h3 className="text-accent flex items-center gap-2 border-b pb-2 text-xs font-bold tracking-wider uppercase">
           <User className="size-4" /> Thông tin sinh viên
         </h3>
 
@@ -129,7 +129,7 @@ export function ApplicationFormFields({
               value={formData.placeOfBirth ?? ''}
               onChange={(e) => onChange('placeOfBirth', e.target.value)}
               placeholder="TP. Hồ Chí Minh"
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-[#002b6b] focus:outline-none disabled:bg-slate-50"
+              className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:outline-none disabled:bg-slate-50"
             />
           </div>
 
@@ -221,7 +221,7 @@ export function ApplicationFormFields({
               value={formData.specialization ?? ''}
               onChange={(e) => onChange('specialization', e.target.value)}
               placeholder="Kỹ thuật phần mềm"
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-[#002b6b] focus:outline-none disabled:bg-slate-50"
+              className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:outline-none disabled:bg-slate-50"
             />
           </div>
 
@@ -235,7 +235,7 @@ export function ApplicationFormFields({
               value={formData.phone ?? ''}
               onChange={(e) => onChange('phone', e.target.value)}
               placeholder="0912345678"
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-[#002b6b] focus:outline-none disabled:bg-slate-50"
+              className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:outline-none disabled:bg-slate-50"
             />
           </div>
 
@@ -276,7 +276,7 @@ export function ApplicationFormFields({
             disabled={readOnly}
             checked={Boolean(formData.commitmentAccepted)}
             onChange={(e) => onChange('commitmentAccepted', e.target.checked)}
-            className="mt-0.5 size-4 rounded text-[#002b6b] focus:ring-[#002b6b]"
+            className="text-accent focus:ring-accent mt-0.5 size-4 rounded"
           />
           <span className="text-xs leading-relaxed text-slate-700">
             <strong className="font-bold text-slate-900">

@@ -198,7 +198,7 @@ export function admissionCycleErrorMessage(error: unknown): string {
   if (body?.code === 'CYCLE_CRITERIA_NOT_LINKED') {
     return 'Phiên bản bộ tiêu chí chưa được liên kết với chương trình học.';
   }
-  if (body?.code === 'CYCLE_DELETE_BLOCKED') {
+  if (body?.code === 'CYCLE_DELETE_REQUIRES_PROGRAM_DELETE') {
     return formatCycleDeleteBlockedMessage(
       body,
       typeof body.message === 'string' ? body.message : undefined,

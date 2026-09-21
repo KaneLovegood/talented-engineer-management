@@ -141,15 +141,15 @@ function formatValidationBounds(val?: {
 function getFieldIcon(type: AchievementAttributeField['type']) {
   switch (type) {
     case 'number':
-      return <Hash className="size-3.5 text-[#395ca5]" />;
+      return <Hash className="text-accent size-3.5" />;
     case 'date':
-      return <Calendar className="size-3.5 text-[#0b6b3e]" />;
+      return <Calendar className="text-ok size-3.5" />;
     case 'select':
-      return <ListFilter className="size-3.5 text-[#d97706]" />;
+      return <ListFilter className="text-warn size-3.5" />;
     case 'textarea':
-      return <FileText className="size-3.5 text-[#62656f]" />;
+      return <FileText className="text-fg-subtle size-3.5" />;
     default:
-      return <Type className="size-3.5 text-[#002b6b]" />;
+      return <Type className="text-accent size-3.5" />;
   }
 }
 
@@ -185,8 +185,8 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-blue-100 bg-gradient-to-r from-blue-50/70 to-indigo-50/40 p-3.5">
         <div className="flex flex-wrap items-center gap-2">
           {maxScore !== undefined && !isNaN(maxScore) && maxScore > 0 && (
-            <span className="shadow-3xs inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-bold text-[#002b6b]">
-              <Award className="size-3.5 text-[#002b6b]" />
+            <span className="shadow-3xs text-accent inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-bold">
+              <Award className="text-accent size-3.5" />
               Điểm tối đa: {maxScore} điểm
             </span>
           )}
@@ -241,8 +241,8 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
       {hasScoringGroups ? (
         <div className="shadow-3xs space-y-3 rounded-xl border border-blue-200/80 bg-white p-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-            <h5 className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#002b6b] uppercase">
-              <ListChecks className="size-4 text-[#002b6b]" />
+            <h5 className="text-accent flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
+              <ListChecks className="text-accent size-4" />
               Bảng quy tắc chấm điểm chi tiết ({groups.length} nhóm quy tắc)
             </h5>
             <span className="text-[11px] text-slate-400">Tự động đối soát &amp; chấm điểm</span>
@@ -263,7 +263,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="grid size-5 place-items-center rounded bg-blue-100 text-[11px] font-bold text-[#002b6b]">
+                      <span className="text-accent grid size-5 place-items-center rounded bg-blue-100 text-[11px] font-bold">
                         {fIdx + 1}
                       </span>
                       <span className="font-bold text-slate-900">{field.label}</span>
@@ -298,8 +298,8 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
           {/* Matrix Scoring Rules */}
           {matrixGroups.length > 0 && (
             <div className="space-y-3 pt-2">
-              <h6 className="flex items-center gap-1.5 text-xs font-bold text-[#002b6b] uppercase">
-                <Grid3X3 className="size-3.5 text-[#002b6b]" />
+              <h6 className="text-accent flex items-center gap-1.5 text-xs font-bold uppercase">
+                <Grid3X3 className="text-accent size-3.5" />
                 Ma trận tính điểm kết hợp ({matrixGroups.length})
               </h6>
 
@@ -309,7 +309,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
                   className="shadow-3xs rounded-xl border border-blue-200/80 bg-white p-3.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-                    <div className="flex items-center gap-2 font-bold text-[#002b6b]">
+                    <div className="text-accent flex items-center gap-2 font-bold">
                       <span>{getFieldLabel(group.fieldKey)}</span>
                       <span className="text-slate-400">&times;</span>
                       <span>{getFieldLabel(group.secondaryFieldKey ?? '')}</span>
@@ -337,7 +337,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
                             <span className="font-semibold">{colText}</span>
                           </div>
                           <span
-                            className={`font-bold ${score > 0 ? 'text-[#002b6b]' : score < 0 ? 'text-rose-600' : 'text-slate-500'}`}
+                            className={`font-bold ${score > 0 ? 'text-accent' : score < 0 ? 'text-rose-600' : 'text-slate-500'}`}
                           >
                             {score > 0 ? `+${score}` : score} điểm
                           </span>
@@ -353,7 +353,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
       ) : hasSpecialConfig ? (
         /* Special System Config (GPA / Credits / Training) */
         <div className="space-y-3 rounded-xl border border-blue-100 bg-blue-50/40 p-4">
-          <h5 className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#002b6b] uppercase">
+          <h5 className="text-accent flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
             <ListChecks className="size-4" /> Quy chế tính điểm chuẩn hóa
           </h5>
 
@@ -363,7 +363,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
                 <span className="block text-[11px] font-semibold text-slate-500">
                   GPA tối thiểu yêu cầu
                 </span>
-                <span className="mt-0.5 block text-sm font-bold text-[#002b6b]">
+                <span className="text-accent mt-0.5 block text-sm font-bold">
                   &ge; {criterion.gpaConfig.minimumGpa} (Thang điểm {criterion.gpaConfig.scale})
                 </span>
               </div>
@@ -396,7 +396,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
                 <span className="block text-[11px] font-semibold text-slate-500">
                   Số tín chỉ tích lũy tối thiểu
                 </span>
-                <span className="mt-0.5 block text-sm font-bold text-[#002b6b]">
+                <span className="text-accent mt-0.5 block text-sm font-bold">
                   &ge; {criterion.creditConfig.minimumPassedCredits} tín chỉ
                 </span>
               </div>
@@ -419,7 +419,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
                 <span className="block text-[11px] font-semibold text-slate-500">
                   Thời lượng tối thiểu
                 </span>
-                <span className="mt-0.5 block text-sm font-bold text-[#002b6b]">
+                <span className="text-accent mt-0.5 block text-sm font-bold">
                   &ge; {criterion.professionalTrainingConfig.minimumDurationHours} giờ đào tạo
                 </span>
               </div>
@@ -447,7 +447,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
       {fields.length > 0 && (
         <div className="shadow-3xs space-y-2 rounded-xl border border-slate-200 bg-white p-3.5">
           <h5 className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-slate-800 uppercase">
-            <BookOpen className="size-3.5 text-[#002b6b]" />
+            <BookOpen className="text-accent size-3.5" />
             Các thông tin sinh viên cần kê khai ({fields.length} trường)
           </h5>
 
@@ -504,7 +504,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
       {/* 4. Evidence Requirement Box */}
       <div className="shadow-3xs space-y-1.5 rounded-xl border border-slate-200 bg-white p-3.5">
         <h5 className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-slate-800 uppercase">
-          <FileText className="size-3.5 text-[#002b6b]" />
+          <FileText className="text-accent size-3.5" />
           Hồ sơ minh chứng cần nộp
         </h5>
         <p className="pl-5 leading-relaxed text-slate-700">
@@ -567,9 +567,9 @@ function RuleGroupCard({ group }: { group: ScoringGroup }) {
   return (
     <div className="shadow-3xs rounded-lg border border-slate-200 bg-white p-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-100 pb-2">
-        <div className="flex items-center gap-1.5 font-semibold text-[#002b6b]">
-          {group.method === 'TIERS' && <Layers className="size-3.5 text-[#395ca5]" />}
-          {group.method === 'LINEAR' && <Sliders className="size-3.5 text-[#395ca5]" />}
+        <div className="text-accent flex items-center gap-1.5 font-semibold">
+          {group.method === 'TIERS' && <Layers className="text-accent size-3.5" />}
+          {group.method === 'LINEAR' && <Sliders className="text-accent size-3.5" />}
           <span>{getMethodLabel(group.method)}</span>
         </div>
 
@@ -594,7 +594,7 @@ function RuleGroupCard({ group }: { group: ScoringGroup }) {
                   <span className="text-[11px] font-medium text-slate-800">{condition}</span>
                   <span
                     className={`text-[11px] font-bold ${
-                      score < 0 ? 'text-rose-600' : 'text-[#002b6b]'
+                      score < 0 ? 'text-rose-600' : 'text-accent'
                     }`}
                   >
                     {score > 0 ? `+${score}` : score} điểm
@@ -609,7 +609,7 @@ function RuleGroupCard({ group }: { group: ScoringGroup }) {
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="rounded-md border border-slate-200 bg-slate-50/50 p-2">
               <div className="text-[10px] text-slate-400 uppercase">Mốc khởi điểm</div>
-              <div className="text-[11px] font-bold text-[#002b6b]">
+              <div className="text-accent text-[11px] font-bold">
                 Từ mốc &ge; {threshold} &rarr; +{baseScore} điểm
               </div>
             </div>

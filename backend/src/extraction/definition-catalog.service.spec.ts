@@ -1,4 +1,4 @@
-import { buildCatalogDescriptor } from './definition-catalog';
+import { buildCatalogDescriptor } from './definition-catalog.service';
 
 describe('buildCatalogDescriptor', () => {
   it('publishes every persisted definition without owning document kinds', () => {

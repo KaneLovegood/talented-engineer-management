@@ -29,8 +29,7 @@ function SearchableSelectInteractive(props: SearchableSelectProps) {
         }}
       />
       <div className="mt-2 text-xs text-slate-500">
-        Đã chọn:{' '}
-        <code className="font-mono font-bold text-[#002b6b]">{value || '(chưa chọn)'}</code>
+        Đã chọn: <code className="text-accent font-mono font-bold">{value || '(chưa chọn)'}</code>
       </div>
     </div>
   );

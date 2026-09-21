@@ -69,7 +69,7 @@ export function InfoTooltip({ description }: InfoTooltipProps) {
           setIsOpen(true);
         }}
         onPointerLeave={() => setIsOpen(false)}
-        className="inline-flex shrink-0 items-center rounded-full text-[#4f5665] outline-none hover:text-[#002b6b] focus-visible:ring-2 focus-visible:ring-[#395ca5]/35"
+        className="text-fg-muted hover:text-accent focus-visible:ring-surface-tint/35 inline-flex shrink-0 items-center rounded-full outline-none focus-visible:ring-2"
       >
         <Info aria-hidden="true" className="block size-4" />
       </span>
@@ -79,7 +79,7 @@ export function InfoTooltip({ description }: InfoTooltipProps) {
               id={tooltipId}
               role="tooltip"
               style={{ left: position.left, top: position.top }}
-              className="pointer-events-none fixed z-[100] w-72 rounded-lg bg-[#1f2937] px-3 py-2 text-left text-xs leading-5 font-normal tracking-normal text-white normal-case shadow-lg"
+              className="pointer-events-none fixed z-[100] w-72 rounded-lg bg-slate-900 px-3 py-2 text-left text-xs leading-5 font-normal tracking-normal text-white normal-case shadow-lg"
             >
               {description}
             </span>,
@@ -116,19 +116,19 @@ export function FormField({
       {label ? (
         <label
           htmlFor={htmlFor}
-          className="mb-1.5 flex min-h-4 items-center gap-1.5 text-[12px] font-semibold tracking-[0.04em] text-[#434651] uppercase"
+          className="text-fg-muted mb-1.5 flex min-h-4 items-center gap-1.5 text-[12px] font-semibold tracking-[0.04em] uppercase"
         >
           <span>{label}</span>
-          {required ? <span className="text-[#ba1a1a]">*</span> : null}
+          {required ? <span className="text-danger">*</span> : null}
           {explanation ? <InfoTooltip description={explanation} /> : null}
         </label>
       ) : null}
       {children}
       {helper && !error ? (
-        <span className="mt-1.5 block text-xs leading-4 text-[#747782]">{helper}</span>
+        <span className="text-fg-subtle mt-1.5 block text-xs leading-4">{helper}</span>
       ) : null}
       {error ? (
-        <span role="alert" className="mt-1.5 block text-xs font-medium text-[#ba1a1a]">
+        <span role="alert" className="text-danger mt-1.5 block text-xs font-medium">
           {error}
         </span>
       ) : null}

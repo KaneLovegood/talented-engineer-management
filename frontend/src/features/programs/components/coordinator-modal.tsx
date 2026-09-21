@@ -74,18 +74,18 @@ export function CoordinatorModal({
       <div
         role="dialog"
         aria-modal="true"
-        className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-[#c4c6d2] bg-white shadow-[0_12px_40px_rgba(0,0,0,0.18)]"
+        className="border-line-strong relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border bg-white shadow-[0_12px_40px_rgba(0,0,0,0.18)]"
       >
-        <div className="flex items-center justify-between border-b border-[#e0e3e6] px-4 py-3.5 sm:px-6 sm:py-4">
+        <div className="border-line flex items-center justify-between border-b px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="flex min-w-0 items-center gap-2.5 pr-2 sm:gap-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#d9e2ff] text-[#002b6b] sm:size-10">
+            <div className="bg-accent-soft text-accent flex size-9 shrink-0 items-center justify-center rounded-full sm:size-10">
               <Users className="size-4.5 sm:size-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="truncate text-sm font-bold text-[#191c1e] sm:text-base">
+              <h3 className="text-fg truncate text-sm font-bold sm:text-base">
                 Chọn người phụ trách chương trình
               </h3>
-              <p className="truncate text-xs text-[#747782]">
+              <p className="text-fg-subtle truncate text-xs">
                 Các cán bộ / giảng viên thuộc ngành {majorName || 'đã chọn'}.
               </p>
             </div>
@@ -93,23 +93,23 @@ export function CoordinatorModal({
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 rounded-lg p-1.5 text-[#747782] hover:bg-[#f1f3f9] hover:text-[#191c1e]"
+            className="text-fg-subtle hover:bg-bg hover:text-fg shrink-0 rounded-lg p-1.5"
             aria-label="Đóng"
           >
             <X className="size-5" />
           </button>
         </div>
 
-        <div className="border-b border-[#e0e3e6] bg-[#f7f9fc] px-4 py-3 sm:px-6">
+        <div className="border-line bg-bg border-b px-4 py-3 sm:px-6">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
             <div className="relative flex-1">
-              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#747782]" />
+              <Search className="text-fg-subtle absolute top-1/2 left-3 size-4 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Tìm kiếm theo tên, mã cán bộ, email..."
-                className="h-9 w-full rounded-lg border border-[#c4c6d2] bg-white pr-3 pl-9 text-xs placeholder:text-[#747782] focus:border-[#002b6b] focus:outline-none"
+                className="border-line-strong placeholder:text-fg-subtle focus:border-accent h-9 w-full rounded-lg border bg-white pr-3 pl-9 text-xs focus:outline-none"
               />
             </div>
             {filtered.length > 0 && (
@@ -138,8 +138,8 @@ export function CoordinatorModal({
                     onClick={() => toggleSelect(coordinator.id)}
                     className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition-all sm:p-3.5 ${
                       isSelected
-                        ? 'border-[#002b6b] bg-[#f4f7ff] shadow-xs'
-                        : 'border-[#e0e3e6] bg-white hover:border-[#c4c6d2] hover:bg-[#fbfcfe]'
+                        ? 'border-accent bg-accent-soft shadow-xs'
+                        : 'border-line hover:border-line-strong hover:bg-bg bg-white'
                     }`}
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -148,27 +148,27 @@ export function CoordinatorModal({
                         checked={isSelected}
                         onChange={() => {}}
                         aria-label={`Chọn ${coordinator.name}`}
-                        className="size-4.5 shrink-0 rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
+                        className="border-line-strong text-accent focus:ring-accent size-4.5 shrink-0 rounded"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                          <span className="truncate text-sm font-bold text-[#191c1e]">
+                          <span className="text-fg truncate text-sm font-bold">
                             {coordinator.name}
                           </span>
                           {coordinator.institutionalCode && (
-                            <span className="shrink-0 rounded bg-[#e0e3e6] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#434651]">
+                            <span className="bg-line text-fg-muted shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold">
                               {coordinator.institutionalCode}
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 truncate text-xs text-[#747782]">
+                        <p className="text-fg-subtle mt-0.5 truncate text-xs">
                           {coordinator.email}
                         </p>
                       </div>
                     </div>
                     {Boolean(coordinator.assignedPrograms?.length) && (
                       <div className="hidden shrink-0 text-right sm:block">
-                        <span className="rounded-full bg-[#e8edff] px-2 py-0.5 text-[10px] font-medium text-[#002b6b]">
+                        <span className="bg-accent-soft text-accent rounded-full px-2 py-0.5 text-[10px] font-medium">
                           {coordinator.assignedPrograms.length} CT đang quản lý
                         </span>
                       </div>
@@ -178,12 +178,12 @@ export function CoordinatorModal({
               })}
             </div>
           ) : (
-            <div className="rounded-xl border border-dashed border-[#c4c6d2] p-6 text-center sm:p-8">
-              <Users className="mx-auto size-8 text-[#747782]" />
-              <p className="mt-2 text-sm font-semibold text-[#191c1e]">
+            <div className="border-line-strong rounded-xl border border-dashed p-6 text-center sm:p-8">
+              <Users className="text-fg-subtle mx-auto size-8" />
+              <p className="text-fg mt-2 text-sm font-semibold">
                 Không tìm thấy cán bộ phụ trách nào
               </p>
-              <p className="mt-0.5 text-xs text-[#747782]">
+              <p className="text-fg-subtle mt-0.5 text-xs">
                 {searchTerm
                   ? 'Thử tìm kiếm với từ khóa khác.'
                   : `Chưa có cán bộ phụ trách nào được gán cho ngành ${majorName || 'này'}.`}
@@ -192,10 +192,10 @@ export function CoordinatorModal({
           )}
         </div>
 
-        <div className="flex flex-col-reverse gap-3 border-t border-[#e0e3e6] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
-          <p className="text-center text-xs font-semibold text-[#434651] sm:text-left">
-            Đã chọn: <span className="font-bold text-[#002b6b]">{tempSelected.length}</span> người
-            phụ trách
+        <div className="border-line flex flex-col-reverse gap-3 border-t px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
+          <p className="text-fg-muted text-center text-xs font-semibold sm:text-left">
+            Đã chọn: <span className="text-accent font-bold">{tempSelected.length}</span> người phụ
+            trách
           </p>
           <div className="flex w-full gap-2 sm:w-auto">
             <Button
@@ -212,7 +212,7 @@ export function CoordinatorModal({
                 onSave(tempSelected);
                 onClose();
               }}
-              className="h-9 flex-1 bg-[#002b6b] px-4 text-xs font-semibold text-white hover:bg-[#1a428a] sm:flex-none"
+              className="bg-accent hover:bg-accent-strong h-9 flex-1 px-4 text-xs font-semibold text-white sm:flex-none"
             >
               Xác nhận ({tempSelected.length})
             </Button>

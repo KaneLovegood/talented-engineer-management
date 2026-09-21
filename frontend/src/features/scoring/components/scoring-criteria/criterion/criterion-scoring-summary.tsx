@@ -75,7 +75,7 @@ export function CriterionScoringSummary({
 
   if (groups.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-[#c4c6d2] bg-white p-4 text-center text-xs text-[#62656f]">
+      <div className="border-line-strong text-fg-subtle rounded-xl border border-dashed bg-white p-4 text-center text-xs">
         Chưa có quy tắc tính điểm tự động nào được thiết lập cho tiêu chí này.
       </div>
     );
@@ -133,20 +133,20 @@ export function CriterionScoringSummary({
         return (
           <div
             key={group.id || idx}
-            className="overflow-hidden rounded-xl border border-[#e2e8f0] bg-white shadow-2xs"
+            className="border-line overflow-hidden rounded-xl border bg-white shadow-2xs"
           >
             {/* Group Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f1f5f9] bg-slate-50/60 px-3.5 py-2.5">
+            <div className="border-line flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50/60 px-3.5 py-2.5">
               <div className="flex items-center gap-2">
-                <span className="grid size-6 place-items-center rounded-md bg-[#d9e2ff] text-[#002b6b]">
+                <span className="bg-accent-soft text-accent grid size-6 place-items-center rounded-md">
                   {group.method === 'TIERS' && <Layers className="size-3.5" />}
                   {group.method === 'LINEAR' && <Sliders className="size-3.5" />}
                   {group.method === 'MATRIX' && <Grid3X3 className="size-3.5" />}
                 </span>
-                <span className="text-xs font-bold text-[#002b6b]">
+                <span className="text-accent text-xs font-bold">
                   {getFieldLabel(group.fieldKey)}
                 </span>
-                <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#434651]">
+                <span className="text-fg-muted rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold">
                   {getMethodLabel(group.method)}
                 </span>
               </div>
@@ -169,17 +169,17 @@ export function CriterionScoringSummary({
                     return (
                       <div
                         key={tIdx}
-                        className="flex items-center justify-between rounded-lg border border-[#f1f5f9] bg-[#fcfdff] px-3 py-2 text-xs transition hover:border-[#cbd5e1]"
+                        className="border-line bg-bg hover:border-line flex items-center justify-between rounded-lg border px-3 py-2 text-xs transition"
                       >
                         <div className="flex items-center gap-2">
-                          <span className="size-1.5 rounded-full bg-[#002b6b]" />
-                          <span className="font-medium text-[#191c1e]">{condition}</span>
+                          <span className="bg-accent size-1.5 rounded-full" />
+                          <span className="text-fg font-medium">{condition}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <ArrowRight className="size-3 text-slate-400" />
                           <span
                             className={`rounded-md px-2 py-0.5 font-bold ${
-                              score < 0 ? 'bg-rose-50 text-rose-600' : 'bg-[#e9efff] text-[#002b6b]'
+                              score < 0 ? 'bg-rose-50 text-rose-600' : 'bg-accent-soft text-accent'
                             }`}
                           >
                             {score > 0 ? `+${score}` : score} điểm
@@ -195,24 +195,22 @@ export function CriterionScoringSummary({
               {group.method === 'LINEAR' && (
                 <div className="space-y-3 text-xs">
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="flex items-start gap-2.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
-                      <div className="grid size-7 shrink-0 place-items-center rounded-md bg-[#d9e2ff] text-[#002b6b]">
+                    <div className="border-line bg-bg flex items-start gap-2.5 rounded-lg border p-2.5">
+                      <div className="bg-accent-soft text-accent grid size-7 shrink-0 place-items-center rounded-md">
                         <Calculator className="size-3.5" />
                       </div>
                       <div>
                         <div className="text-[10px] font-semibold text-slate-400 uppercase">
                           Mốc khởi điểm
                         </div>
-                        <div className="text-xs font-semibold text-[#191c1e]">
-                          Từ mốc &ge; {threshold}
-                        </div>
-                        <div className="text-xs font-bold text-[#002b6b]">
+                        <div className="text-fg text-xs font-semibold">Từ mốc &ge; {threshold}</div>
+                        <div className="text-accent text-xs font-bold">
                           +{baseScore} điểm ban đầu
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-start gap-2.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
+                    <div className="border-line bg-bg flex items-start gap-2.5 rounded-lg border p-2.5">
                       <div className="grid size-7 shrink-0 place-items-center rounded-md bg-sky-50 text-sky-700">
                         <Sliders className="size-3.5" />
                       </div>
@@ -220,7 +218,7 @@ export function CriterionScoringSummary({
                         <div className="text-[10px] font-semibold text-slate-400 uppercase">
                           Tăng theo bước
                         </div>
-                        <div className="text-xs font-semibold text-[#191c1e]">
+                        <div className="text-fg text-xs font-semibold">
                           Mỗi +{unitSize} đơn vị vượt mốc
                         </div>
                         <div className="text-xs font-bold text-sky-800">
@@ -287,7 +285,7 @@ export function CriterionScoringSummary({
 
                   return (
                     <div className="space-y-3 text-xs">
-                      <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-[#434651]">
+                      <div className="text-fg-muted flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-[11px]">
                         <span>
                           Giao giữa <strong>{getFieldLabel(group.fieldKey)}</strong> &times;{' '}
                           <strong>{getFieldLabel(group.secondaryFieldKey ?? '')}</strong>
@@ -304,8 +302,8 @@ export function CriterionScoringSummary({
                             className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3"
                           >
                             <div className="mb-2 flex items-center justify-between">
-                              <div className="flex items-center gap-2 font-bold text-[#002b6b]">
-                                <span className="size-1.5 rounded-full bg-[#002b6b]" />
+                              <div className="text-accent flex items-center gap-2 font-bold">
+                                <span className="bg-accent size-1.5 rounded-full" />
                                 <span>{rowLabel}</span>
                               </div>
                               <span className="text-[10px] font-medium text-slate-400">
@@ -323,7 +321,7 @@ export function CriterionScoringSummary({
                                     className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5 shadow-2xs transition hover:border-blue-200"
                                   >
                                     <span className="font-medium text-slate-700">{colText}</span>
-                                    <span className="rounded-md bg-[#edf3ff] px-2 py-0.5 text-xs font-bold text-[#002b6b]">
+                                    <span className="bg-accent-soft text-accent rounded-md px-2 py-0.5 text-xs font-bold">
                                       {score > 0 ? `+${score}` : score}đ
                                     </span>
                                   </div>

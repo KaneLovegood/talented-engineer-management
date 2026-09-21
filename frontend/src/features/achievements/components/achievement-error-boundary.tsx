@@ -22,7 +22,7 @@ export class AchievementErrorBoundary extends Component<
       return (
         <div
           role="alert"
-          className="rounded-xl border border-[#ffb4ab] bg-[#ffdad6] p-6 text-[#93000a]"
+          className="border-danger-soft bg-danger-soft text-danger rounded-xl border p-6"
         >
           <AlertTriangle aria-hidden="true" className="mb-3 size-6" />
           <h2 className="font-semibold">Không thể mở biểu mẫu</h2>

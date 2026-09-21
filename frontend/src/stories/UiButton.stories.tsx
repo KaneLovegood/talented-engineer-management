@@ -48,7 +48,7 @@ export const PrimaryKSTN: Story = {
   render: (args) => (
     <Button
       {...args}
-      className="gap-2 rounded-xl bg-[#002b6b] text-white shadow-md hover:bg-[#1a428a]"
+      className="bg-accent hover:bg-accent-strong gap-2 rounded-xl text-white shadow-md"
     >
       <Save className="size-4" />
       <span>{args.children ?? 'Lưu dữ liệu'}</span>
@@ -64,7 +64,7 @@ export const CreateAction: Story = {
   render: (args) => (
     <Button
       {...args}
-      className="gap-2 rounded-xl bg-[#0077ff] font-semibold text-white shadow-sm hover:bg-[#0062d2]"
+      className="text-accent hover:text-accent gap-2 rounded-xl font-semibold text-white shadow-sm"
     >
       <Plus className="size-4" />
       <span>{args.children ?? 'Tạo mới'}</span>

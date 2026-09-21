@@ -46,29 +46,29 @@ export function SourceCriteriaDetailDialog({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center bg-[#191c1e]/50 p-3 sm:p-5">
+    <div className="bg-fg/50 fixed inset-0 z-[60] grid place-items-center p-3 sm:p-5">
       <section
         aria-labelledby="source-criteria-detail-title"
         aria-modal="true"
         role="dialog"
-        className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#c4c6d2]/60 bg-white shadow-[0_8px_30px_rgba(26,66,138,0.12)] sm:max-h-[calc(100dvh-2.5rem)]"
+        className="border-line-strong/60 flex max-h-[calc(100dvh-1.5rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border bg-white shadow-[0_8px_30px_rgba(26,66,138,0.12)] sm:max-h-[calc(100dvh-2.5rem)]"
       >
-        <header className="flex items-start justify-between gap-4 border-b border-[#c4c6d2]/60 p-4 sm:p-5">
+        <header className="border-line-strong/60 flex items-start justify-between gap-4 border-b p-4 sm:p-5">
           <div className="flex min-w-0 items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
+            <span className="bg-accent-soft text-accent grid size-10 shrink-0 place-items-center rounded-full">
               <BookOpenCheck aria-hidden="true" className="size-5" />
             </span>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold tracking-[0.05em] text-[#395ca5] uppercase">
+              <p className="text-accent text-[11px] font-semibold tracking-[0.05em] uppercase">
                 Chi tiết bộ tiêu chí nguồn
               </p>
               <h2
                 id="source-criteria-detail-title"
-                className="truncate font-[family-name:var(--font-hanken)] text-xl font-bold text-[#191c1e]"
+                className="text-fg truncate font-[family-name:var(--font-hanken)] text-xl font-bold"
               >
                 {title || 'Bộ tiêu chí nguồn'}
               </h2>
-              <p className="mt-0.5 text-xs text-[#747782]">
+              <p className="text-fg-subtle mt-0.5 text-xs">
                 {versionLabel ? `${versionLabel} · ` : ''}
                 {criteria.length} tiêu chí đánh giá
               </p>
@@ -79,7 +79,7 @@ export function SourceCriteriaDetailDialog({
               type="button"
               variant="outline"
               onClick={onSelectAll}
-              className="h-9 border-[#395ca5] text-xs font-semibold text-[#002b6b] hover:bg-[#e9efff]"
+              className="border-accent text-accent hover:bg-accent-soft h-9 text-xs font-semibold"
             >
               {allSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả tiêu chí'}
             </Button>
@@ -88,7 +88,7 @@ export function SourceCriteriaDetailDialog({
               type="button"
               aria-label="Đóng cửa sổ chi tiết"
               onClick={onClose}
-              className="grid size-9 shrink-0 place-items-center rounded-lg text-[#434651] outline-none hover:bg-[#e0e3e6] focus-visible:ring-3 focus-visible:ring-[#395ca5]/35"
+              className="text-fg-muted hover:bg-line focus-visible:ring-accent/35 grid size-9 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-3"
             >
               <X aria-hidden="true" className="size-5" />
             </button>
@@ -97,7 +97,7 @@ export function SourceCriteriaDetailDialog({
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
           <div className="space-y-4">
-            <div className="flex items-center justify-between rounded-lg bg-[#f4f7ff] p-3.5 text-xs text-[#273142]">
+            <div className="bg-accent-soft text-fg-muted flex items-center justify-between rounded-lg p-3.5 text-xs">
               <span>
                 Đã chọn <strong>{selectedCriterionIds.length}</strong> /{' '}
                 <strong>{criteria.length}</strong> tiêu chí để sao chép vào bộ tiêu chí mới.
@@ -112,23 +112,23 @@ export function SourceCriteriaDetailDialog({
                     key={criterion.id}
                     className={`rounded-xl border transition-all ${
                       checked
-                        ? 'border-[#002b6b] bg-white ring-2 ring-[#002b6b]/10'
-                        : 'border-[#c4c6d2] bg-[#f7f9fc] opacity-85'
+                        ? 'border-accent ring-accent/10 bg-white ring-2'
+                        : 'border-line-strong bg-bg opacity-85'
                     }`}
                   >
-                    <div className="flex items-center justify-between border-b border-[#e0e3e6] bg-[#f7f9fc] px-4 py-3">
+                    <div className="border-line bg-bg flex items-center justify-between border-b px-4 py-3">
                       <label className="flex cursor-pointer items-center gap-3">
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => onToggleCriterion(criterion.id)}
-                          className="size-4 accent-[#002b6b]"
+                          className="accent-accent size-4"
                         />
-                        <span className="text-sm font-bold text-[#002b6b]">
+                        <span className="text-accent text-sm font-bold">
                           {criterion.name || criterion.code}
                         </span>
                       </label>
-                      <span className="text-xs font-semibold text-[#395ca5]">
+                      <span className="text-accent text-xs font-semibold">
                         {checked ? '✓ Đã chọn' : 'Chưa chọn'}
                       </span>
                     </div>
@@ -151,12 +151,12 @@ export function SourceCriteriaDetailDialog({
           </div>
         </div>
 
-        <footer className="flex items-center justify-end gap-3 border-t border-[#c4c6d2]/60 p-4">
+        <footer className="border-line-strong/60 flex items-center justify-end gap-3 border-t p-4">
           <Button
             type="button"
             variant="outline"
             onClick={onClose}
-            className="h-10 border-[#c4c6d2] px-5"
+            className="border-line-strong h-10 px-5"
           >
             Đóng
           </Button>

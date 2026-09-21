@@ -76,7 +76,7 @@ export function CloneRoleDialog({ isOpen, onClose, role }: CloneRoleDialogProps)
               <Copy className="size-5" />
             </div>
             <div>
-              <h2 id="clone-role-title" className="text-lg font-bold text-[#002b6b]">
+              <h2 id="clone-role-title" className="text-accent text-lg font-bold">
                 Nhân bản vai trò
               </h2>
               <p className="text-xs text-slate-500">
@@ -157,7 +157,7 @@ export function CloneRoleDialog({ isOpen, onClose, role }: CloneRoleDialogProps)
             <Button
               type="submit"
               disabled={cloneMutation.isPending || !newCode.trim() || !newName.trim()}
-              className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong text-white"
             >
               {cloneMutation.isPending ? 'Đang nhân bản...' : 'Nhân bản'}
             </Button>

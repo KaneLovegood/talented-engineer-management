@@ -40,6 +40,9 @@ export class ProgramEntity {
   @Prop({ enum: [...PROGRAM_STATUSES], required: true, type: String })
   status!: ProgramStatus;
 
+  @Prop({ default: null, type: Date })
+  archivedAt!: Date | null;
+
   @Prop({ type: String })
   currentVersionId?: string;
 

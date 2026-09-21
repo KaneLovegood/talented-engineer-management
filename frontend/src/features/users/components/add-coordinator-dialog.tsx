@@ -91,14 +91,14 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-xs">
       <div className="relative my-8 w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-4">
+        <div className="border-line flex items-center justify-between border-b pb-4">
           <div className="flex items-center gap-2.5">
-            <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b] text-white shadow-md shadow-[#002b6b]/20">
+            <div className="bg-accent shadow-accent/20 grid size-10 place-items-center rounded-xl text-white shadow-md">
               <UserPlus className="size-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-[#191c1e]">Thêm / Phân công Người phụ trách</h2>
-              <p className="text-xs text-[#728287]">
+              <h2 className="text-fg text-lg font-bold">Thêm / Phân công Người phụ trách</h2>
+              <p className="text-fg-subtle text-xs">
                 Chỉ định giảng viên phụ trách chương trình KSTN và phân quyền bộ tiêu chí
               </p>
             </div>
@@ -106,21 +106,21 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
           <button
             type="button"
             onClick={handleClose}
-            className="grid size-8 place-items-center rounded-lg text-[#728287] transition-colors hover:bg-[#eceef1] hover:text-[#191c1e]"
+            className="text-fg-subtle hover:bg-surface-2 hover:text-fg grid size-8 place-items-center rounded-lg transition-colors"
           >
             <X className="size-5" />
           </button>
         </div>
 
         {/* Tab switch mode */}
-        <div className="mt-4 flex gap-2 rounded-xl bg-[#f2f4f7] p-1">
+        <div className="bg-surface-2 mt-4 flex gap-2 rounded-xl p-1">
           <button
             type="button"
             onClick={() => setMode('SELECT_EXISTING')}
             className={`flex-1 rounded-lg py-2 text-xs font-semibold transition-all ${
               mode === 'SELECT_EXISTING'
-                ? 'bg-white text-[#002b6b] shadow-xs'
-                : 'text-[#5c6b73] hover:text-[#191c1e]'
+                ? 'text-accent bg-white shadow-xs'
+                : 'text-fg-subtle hover:text-fg'
             }`}
           >
             Chọn từ Cán bộ / Giảng viên hiện có
@@ -130,8 +130,8 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
             onClick={() => setMode('CREATE_NEW')}
             className={`flex-1 rounded-lg py-2 text-xs font-semibold transition-all ${
               mode === 'CREATE_NEW'
-                ? 'bg-white text-[#002b6b] shadow-xs'
-                : 'text-[#5c6b73] hover:text-[#191c1e]'
+                ? 'text-accent bg-white shadow-xs'
+                : 'text-fg-subtle hover:text-fg'
             }`}
           >
             Tạo tài khoản Người phụ trách mới
@@ -148,7 +148,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
                 <select
                   value={selectedUserId}
                   onChange={(e) => setSelectedUserId(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#002b6b]/10"
+                  className="focus:border-accent focus:ring-accent/10 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none focus:ring-3"
                   required
                 >
                   <option value="">-- Chọn giảng viên / người dùng --</option>
@@ -176,7 +176,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
                   placeholder="Ví dụ: PGS. TS. Nguyễn Văn A"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#002b6b]/10"
+                  className="focus:border-accent focus:ring-accent/10 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none focus:ring-2"
                   required={mode === 'CREATE_NEW'}
                 />
               </div>
@@ -190,7 +190,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
                     placeholder="Ví dụ: GV0099"
                     value={institutionalCode}
                     onChange={(e) => setInstitutionalCode(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 uppercase outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#002b6b]/10"
+                    className="focus:border-accent focus:ring-accent/10 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 uppercase outline-none focus:ring-2"
                     required={mode === 'CREATE_NEW'}
                   />
                 </div>
@@ -203,7 +203,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
                     placeholder="gv@university.edu.vn"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#002b6b]/10"
+                    className="focus:border-accent focus:ring-accent/10 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none focus:ring-2"
                     required={mode === 'CREATE_NEW'}
                   />
                 </div>
@@ -216,7 +216,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
                   <select
                     value={majorCode}
                     onChange={(e) => setMajorCode(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#002b6b]/10"
+                    className="focus:border-accent focus:ring-accent/10 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none focus:ring-2"
                   >
                     <option value="">-- Chọn ngành --</option>
                     {options.majors.map((m) => (
@@ -231,10 +231,10 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
           )}
 
           {/* Section: Assigned Programs */}
-          <div className="rounded-xl border border-slate-200 bg-[#f7f9fc] p-3.5">
+          <div className="bg-bg rounded-xl border border-slate-200 p-3.5">
             <div className="flex items-center gap-2">
-              <BookOpen className="size-4 text-[#002b6b]" />
-              <h3 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase">
+              <BookOpen className="text-accent size-4" />
+              <h3 className="text-accent text-xs font-bold tracking-wider uppercase">
                 Phân công Chương trình KSTN
               </h3>
             </div>
@@ -259,7 +259,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
                               );
                             }
                           }}
-                          className="size-4 rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
+                          className="text-accent focus:ring-accent size-4 rounded border-slate-300"
                         />
                         <span className="text-xs font-medium text-slate-900">{program.name}</span>
                       </div>
@@ -276,10 +276,10 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
           </div>
 
           {/* Section: Delegated Rule Sets */}
-          <div className="rounded-xl border border-slate-200 bg-[#f7f9fc] p-3.5">
+          <div className="bg-bg rounded-xl border border-slate-200 p-3.5">
             <div className="flex items-center gap-2">
-              <CheckSquare className="size-4 text-[#002b6b]" />
-              <h3 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase">
+              <CheckSquare className="text-accent size-4" />
+              <h3 className="text-accent text-xs font-bold tracking-wider uppercase">
                 Ủy quyền Bộ tiêu chí đánh giá
               </h3>
             </div>
@@ -302,7 +302,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
                               setSelectedRuleSets(selectedRuleSets.filter((id) => id !== rs.id));
                             }
                           }}
-                          className="size-4 rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
+                          className="text-accent focus:ring-accent size-4 rounded border-slate-300"
                         />
                         <span className="text-xs font-medium text-slate-900">{rs.name}</span>
                       </div>
@@ -331,7 +331,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
               type="submit"
               size="sm"
               disabled={addMutation.isPending}
-              className="gap-1.5 rounded-xl bg-[#002b6b] px-4 text-xs font-semibold text-white shadow-md hover:bg-[#002050]"
+              className="bg-accent hover:bg-accent-strong gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-md"
             >
               {addMutation.isPending ? (
                 <>
