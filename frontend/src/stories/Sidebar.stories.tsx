@@ -13,7 +13,7 @@ const meta = {
   decorators: [
     (Story: () => ReactNode) => (
       <SidebarProvider>
-        <div className="relative min-h-[700px] bg-[#f7f9fc]">
+        <div className="bg-bg relative min-h-[700px]">
           <Story />
         </div>
       </SidebarProvider>

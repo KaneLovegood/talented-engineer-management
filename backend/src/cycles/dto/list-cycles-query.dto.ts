@@ -1,6 +1,6 @@
 import { IsEnum, IsOptional, IsUUID } from 'class-validator';
 
-import { type CycleStatus } from '../cycle-status';
+import { CYCLE_STATUSES, type CycleStatus } from '../cycle-status';
 
 export class ListCyclesQueryDto {
   @IsOptional()
@@ -8,16 +8,7 @@ export class ListCyclesQueryDto {
   programId?: string;
 
   @IsOptional()
-  @IsEnum([
-    'DRAFT',
-    'SCHEDULED',
-    'OPEN',
-    'CLOSED',
-    'UNDER_REVIEW',
-    'RESULT_READY',
-    'PUBLISHED',
-    'CANCELLED',
-  ])
+  @IsEnum(CYCLE_STATUSES)
   status?: CycleStatus;
 
   @IsOptional()

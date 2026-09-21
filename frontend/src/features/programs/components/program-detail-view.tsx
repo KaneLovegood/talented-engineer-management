@@ -443,7 +443,7 @@ export function ProgramDetailView() {
 
   if (programQuery.isLoading) {
     return (
-      <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-6 text-[#191c1e] transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
           <CardGridSkeleton count={2} label="Đang tải thông tin chương trình..." />
         </div>
@@ -453,7 +453,7 @@ export function ProgramDetailView() {
 
   if (!program) {
     return (
-      <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-6 text-[#191c1e] transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <AlertCircle className="mx-auto size-8 text-rose-500" />
@@ -647,17 +647,17 @@ export function ProgramDetailView() {
     program.majorName;
 
   return (
-    <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-6 text-[#191c1e] transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="grid size-9 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b] sm:size-10">
+            <div className="bg-accent/10 text-accent grid size-9 place-items-center rounded-xl sm:size-10">
               <GraduationCap className="size-4.5 sm:size-5" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+                <h1 className="text-accent text-lg font-bold tracking-tight sm:text-2xl">
                   {isEditing ? 'Chỉnh sửa chương trình' : 'Chi tiết chương trình'}
                 </h1>
                 <ProgramStatusBadge status={program.status} />
@@ -673,7 +673,7 @@ export function ProgramDetailView() {
                         setTalentedEngineerYear(e.target.value);
                         setFormError(null);
                       }}
-                      className="h-5 w-10 rounded border border-slate-300 bg-white px-1 text-center font-mono text-xs font-bold text-[#002b6b] outline-none focus:border-[#002b6b]"
+                      className="text-accent focus:border-accent h-5 w-10 rounded border border-slate-300 bg-white px-1 text-center font-mono text-xs font-bold outline-none"
                       aria-label="Năm KSTN"
                     />
                   </div>
@@ -699,7 +699,7 @@ export function ProgramDetailView() {
                   }}
                   title="Chỉnh sửa chương trình"
                   aria-label="Chỉnh sửa chương trình"
-                  className="grid size-9 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-[#002b6b]"
+                  className="hover:text-accent grid size-9 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
                 >
                   <Edit className="size-4" />
                 </Button>
@@ -734,7 +734,7 @@ export function ProgramDetailView() {
                   }
                   handleSaveProgram(e as unknown as React.FormEvent);
                 }}
-                className="h-8.5 bg-[#002b6b] px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#1a428a] sm:h-9 sm:px-4 sm:text-sm"
+                className="bg-accent hover:bg-accent-strong h-8.5 px-3.5 text-xs font-semibold text-white shadow-2xs sm:h-9 sm:px-4 sm:text-sm"
               >
                 {isSaving && <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />}
                 {isSaving ? 'Đang lưu...' : 'Lưu thay đổi'}
@@ -785,7 +785,7 @@ export function ProgramDetailView() {
                           placeholder="Ví dụ: Chương trình KSTN Kỹ thuật Phần mềm K21"
                           className={`h-10 text-sm font-semibold transition-colors ${
                             suggestions.suggestedName && suggestions.suggestedName !== name
-                              ? 'border-slate-300 bg-amber-50/20 pr-9 focus:border-[#002b6b] focus:bg-white'
+                              ? 'focus:border-accent border-slate-300 bg-amber-50/20 pr-9 focus:bg-white'
                               : ''
                           }`}
                         />
@@ -816,7 +816,7 @@ export function ProgramDetailView() {
                                     setFormError(null);
                                   }
                                 }}
-                                className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
+                                className="text-accent shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold hover:bg-slate-100"
                               >
                                 Áp dụng
                               </button>
@@ -825,7 +825,7 @@ export function ProgramDetailView() {
                         )}
                       </div>
                     ) : (
-                      <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-semibold text-slate-900">
+                      <div className="bg-bg flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-semibold text-slate-900">
                         {program.name}
                       </div>
                     )}
@@ -850,7 +850,7 @@ export function ProgramDetailView() {
                         required
                       />
                     ) : (
-                      <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
+                      <div className="bg-bg flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800">
                         {program.facultyName} ({program.facultyCode})
                       </div>
                     )}
@@ -886,7 +886,7 @@ export function ProgramDetailView() {
                         ))}
                       </Select>
                     ) : (
-                      <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
+                      <div className="bg-bg flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800">
                         {program.majorName} ({program.majorCode})
                       </div>
                     )}
@@ -926,7 +926,7 @@ export function ProgramDetailView() {
                             placeholder="21"
                             aria-label="Khóa áp dụng"
                             className={`h-10 text-sm font-semibold ${
-                              !isDraft ? 'cursor-not-allowed bg-[#f8fafc] text-slate-500' : ''
+                              !isDraft ? 'bg-bg cursor-not-allowed text-slate-500' : ''
                             } ${
                               isDraft &&
                               suggestions.suggestedCohort &&
@@ -965,7 +965,7 @@ export function ProgramDetailView() {
                                       setFormError(null);
                                     }
                                   }}
-                                  className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
+                                  className="text-accent shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold hover:bg-slate-100"
                                 >
                                   Áp dụng
                                 </button>
@@ -974,7 +974,7 @@ export function ProgramDetailView() {
                           )}
                       </div>
                     ) : (
-                      <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-medium text-slate-800">
+                      <div className="bg-bg flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800">
                         {program.entryCohortCode}
                       </div>
                     )}
@@ -992,9 +992,9 @@ export function ProgramDetailView() {
                             setFormError(null);
                           }}
                           placeholder="Mã chương trình"
-                          className={`h-10 font-mono text-sm font-bold tracking-wider text-[#002b6b] transition-colors ${
+                          className={`text-accent h-10 font-mono text-sm font-bold tracking-wider transition-colors ${
                             suggestions.suggestedCode && suggestions.suggestedCode !== code
-                              ? 'border-slate-300 bg-amber-50/20 focus:border-[#002b6b] focus:bg-white'
+                              ? 'focus:border-accent border-slate-300 bg-amber-50/20 focus:bg-white'
                               : ''
                           } ${
                             code !== autoGeneratedCode && Boolean(autoGeneratedCode)
@@ -1014,7 +1014,7 @@ export function ProgramDetailView() {
                                 type="button"
                                 onClick={resetToAutoCode}
                                 title="Đặt lại mã tự động sinh (Khoa_Ngành_K)"
-                                className="p-1 text-slate-400 transition-colors hover:text-[#002b6b]"
+                                className="hover:text-accent p-1 text-slate-400 transition-colors"
                               >
                                 <RefreshCw className="size-4" />
                               </button>
@@ -1046,7 +1046,7 @@ export function ProgramDetailView() {
                                       setFormError(null);
                                     }
                                   }}
-                                  className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
+                                  className="text-accent shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold hover:bg-slate-100"
                                 >
                                   Áp dụng
                                 </button>
@@ -1056,7 +1056,7 @@ export function ProgramDetailView() {
                         </div>
                       </div>
                     ) : (
-                      <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 font-mono text-sm font-bold tracking-wider text-[#002b6b]">
+                      <div className="bg-bg text-accent flex h-10 items-center rounded-lg border border-slate-200/80 px-3 font-mono text-sm font-bold tracking-wider">
                         {program.code}
                       </div>
                     )}
@@ -1073,7 +1073,7 @@ export function ProgramDetailView() {
                       className="min-h-[80px] flex-1 text-sm leading-relaxed"
                     />
                   ) : (
-                    <div className="min-h-[80px] flex-1 rounded-lg border border-slate-200/80 bg-[#f8fafc] p-3 text-sm leading-relaxed font-medium whitespace-pre-line text-slate-800">
+                    <div className="bg-bg min-h-[80px] flex-1 rounded-lg border border-slate-200/80 p-3 text-sm leading-relaxed font-medium whitespace-pre-line text-slate-800">
                       {program.description || (
                         <span className="font-normal text-slate-400 italic">
                           Chưa có mô tả cho chương trình này.
@@ -1092,7 +1092,7 @@ export function ProgramDetailView() {
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-3 sm:gap-4">
                     <FormField label={isEditing ? 'SỐ LỚP HIỆN CÓ' : 'SỐ LỚP HIỆN CÓ'}>
-                      <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-bold text-slate-900">
+                      <div className="bg-bg flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-bold text-slate-900">
                         {classes.length} lớp
                       </div>
                     </FormField>
@@ -1115,7 +1115,7 @@ export function ProgramDetailView() {
                           className="h-10 text-sm font-semibold"
                         />
                       ) : (
-                        <div className="flex h-10 items-center rounded-lg border border-slate-200/80 bg-[#f8fafc] px-3 text-sm font-bold text-slate-900">
+                        <div className="bg-bg flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-bold text-slate-900">
                           {program.studentsPerClass
                             ? `${program.studentsPerClass} SV / lớp`
                             : 'Chưa đặt'}
@@ -1125,8 +1125,8 @@ export function ProgramDetailView() {
                   </div>
 
                   {/* Quota Banner */}
-                  <div className="flex items-center gap-2.5 rounded-xl bg-[#f4f7ff] px-3.5 py-2 text-xs font-medium text-[#002b6b] sm:text-sm">
-                    <Users className="size-4 shrink-0 text-[#395ca5]" />
+                  <div className="bg-accent-soft text-accent flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-medium sm:text-sm">
+                    <Users className="text-accent size-4 shrink-0" />
                     <span>
                       {capacityStats.totalCapacity !== null ? (
                         <>
@@ -1170,7 +1170,7 @@ export function ProgramDetailView() {
                         <button
                           type="button"
                           onClick={handleOpenAddClassModal}
-                          className="flex items-center gap-1 rounded bg-[#002b6b] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1a428a]"
+                          className="bg-accent hover:bg-accent-strong flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold text-white"
                         >
                           <Plus className="size-3" /> Thêm lớp
                         </button>
@@ -1191,7 +1191,7 @@ export function ProgramDetailView() {
                     )}
 
                     {!classesQuery.isLoading && classes.length > 0 && (
-                      <div className="flex h-[108px] [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] flex-col gap-2 overflow-y-auto pr-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 [&::-webkit-scrollbar-track]:bg-transparent">
+                      <div className="flex h-[108px] flex-col gap-2 overflow-y-auto pr-1">
                         {classes.map((cls) => {
                           const currentPerClassLimit = isEditing
                             ? Number(targetStudentsPerClass) || program.studentsPerClass
@@ -1211,7 +1211,7 @@ export function ProgramDetailView() {
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="font-mono text-xs font-bold text-[#002b6b]">
+                                  <span className="text-accent font-mono text-xs font-bold">
                                     {cls.code}
                                   </span>
                                   {isStudent && (
@@ -1263,7 +1263,7 @@ export function ProgramDetailView() {
                                             },
                                           });
                                         }}
-                                        className="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#002b6b] hover:bg-slate-100"
+                                        className="text-accent shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold hover:bg-slate-100"
                                       >
                                         Áp dụng
                                       </button>
@@ -1310,7 +1310,7 @@ export function ProgramDetailView() {
                                     <button
                                       type="button"
                                       title="Danh sách sinh viên"
-                                      className="flex items-center gap-1 rounded border border-[#002b6b]/30 bg-white px-2 py-1 text-[11px] font-semibold text-[#002b6b] hover:bg-[#002b6b] hover:text-white"
+                                      className="border-accent/30 text-accent hover:bg-accent flex items-center gap-1 rounded border bg-white px-2 py-1 text-[11px] font-semibold hover:text-white"
                                     >
                                       <ExternalLink className="size-3" /> SV
                                     </button>
@@ -1341,7 +1341,7 @@ export function ProgramDetailView() {
                         type="button"
                         variant="outline"
                         onClick={() => setIsCoordinatorModalOpen(true)}
-                        className="h-7.5 border-slate-300 px-2.5 text-xs font-semibold text-[#002b6b] hover:bg-slate-50"
+                        className="text-accent h-7.5 border-slate-300 px-2.5 text-xs font-semibold hover:bg-slate-50"
                       >
                         <UserPlus className="mr-1 size-3.5" />
                         {currentEditCoordinators.length > 0 ? 'Thay đổi' : '+ Phân công'}
@@ -1357,7 +1357,7 @@ export function ProgramDetailView() {
                             key={c.id}
                             className="inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-slate-50 py-1 pr-2.5 pl-1.5 text-xs font-medium text-slate-800 shadow-2xs"
                           >
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#002b6b] text-[10px] font-bold text-white">
+                            <span className="bg-accent flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white">
                               {c.name.charAt(0)}
                             </span>
                             <span className="max-w-[150px] truncate font-semibold" title={c.name}>
@@ -1398,7 +1398,7 @@ export function ProgramDetailView() {
                           key={c.id}
                           className="inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-slate-50 py-1 pr-3 pl-1.5 text-xs font-medium text-slate-800 shadow-2xs"
                         >
-                          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#002b6b] text-[10px] font-bold text-white">
+                          <span className="bg-accent flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white">
                             {c.name.charAt(0)}
                           </span>
                           <span
@@ -1465,7 +1465,7 @@ export function ProgramDetailView() {
                       setNewClassCode(e.target.value.toUpperCase().replace(/\s+/g, '_'))
                     }
                     placeholder="VD: DHKTPM21AKSTN"
-                    className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm uppercase focus:border-[#002b6b] focus:outline-none"
+                    className="focus:border-accent mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm uppercase focus:outline-none"
                   />
                   <p className="mt-1 text-[11px] text-slate-500">
                     Mã lớp được tạo trực tiếp vào chương trình hiện tại.
@@ -1484,7 +1484,7 @@ export function ProgramDetailView() {
                     value={newClassCapacity}
                     onChange={(e) => setNewClassCapacity(e.target.value)}
                     placeholder="Ví dụ: 30"
-                    className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-[#002b6b] focus:outline-none"
+                    className="focus:border-accent mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:outline-none"
                   />
                 </div>
 
@@ -1500,7 +1500,7 @@ export function ProgramDetailView() {
                   <Button
                     type="submit"
                     disabled={createClassMutation.isPending}
-                    className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+                    className="bg-accent hover:bg-accent-strong text-white"
                   >
                     {createClassMutation.isPending ? 'Đang tạo...' : 'Tạo lớp'}
                   </Button>
@@ -1630,7 +1630,7 @@ export function ProgramDetailView() {
                     entryCohortNumber: newCohort,
                   });
                 }}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#002b6b] shadow-2xs transition-colors hover:bg-slate-50"
+                className="text-accent inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold shadow-2xs transition-colors hover:bg-slate-50"
               >
                 <Lightbulb className="size-3.5 text-amber-500" />
                 Đồng bộ tất cả & Lưu ngay

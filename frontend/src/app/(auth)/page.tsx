@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <main className="relative grid min-h-dvh place-items-center overflow-hidden bg-[#f7f9fc] px-4 py-8 sm:px-6">
+    <main className="bg-bg relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8 sm:px-6">
       <Image
         src="/login/1784728029839_7024192204240244586_7024192204240244586_4b9dcec72d8343b90f2fdbbe9b650d38.webp"
         alt=""
@@ -23,7 +23,7 @@ export default function LoginPage() {
         sizes="100vw"
         className="object-cover"
       />
-      <div aria-hidden="true" className="absolute inset-0 bg-[#002b6b]/35" />
+      <div aria-hidden="true" className="bg-accent/35 absolute inset-0" />
 
       <section
         aria-labelledby="login-title"
@@ -40,11 +40,11 @@ export default function LoginPage() {
           />
           <h1
             id="login-title"
-            className="mt-5 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-semibold tracking-[-0.02em] text-[#002b6b]"
+            className="text-accent mt-5 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-semibold tracking-[-0.02em]"
           >
             Đăng nhập
           </h1>
-          {/* <p className="mt-2 text-sm leading-5 text-[#434651]">
+          {/* <p className="mt-2 text-sm leading-5 text-fg-muted">
             Quản lý chương trình Kỹ sư Tài năng
           </p> */}
         </header>

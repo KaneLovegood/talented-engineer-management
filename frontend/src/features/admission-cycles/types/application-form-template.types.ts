@@ -675,7 +675,7 @@ export function formatHtmlWithBadges(html: string): string {
   }
   return html.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key) => {
     const label = VARIABLE_FRIENDLY_NAMES[key] || key;
-    return `<span class="inline-flex items-center gap-1 mx-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-[#002b6b] border border-blue-200 select-all" contenteditable="false" data-var="${key}">🏷️ ${label}</span>`;
+    return `<span class="inline-flex items-center gap-1 mx-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-accent border border-blue-200 select-all" contenteditable="false" data-var="${key}">🏷️ ${label}</span>`;
   });
 }
 

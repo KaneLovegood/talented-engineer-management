@@ -76,7 +76,7 @@ export function LoginForm() {
         <div>
           <label
             htmlFor="identifier"
-            className="mb-1.5 block text-xs font-semibold tracking-[0.05em] text-[#434651]"
+            className="text-fg-muted mb-1.5 block text-xs font-semibold tracking-[0.05em]"
           >
             Mã số sinh viên
           </label>
@@ -88,11 +88,11 @@ export function LoginForm() {
             aria-describedby={errors.identifier ? 'identifier-error' : undefined}
             aria-invalid={Boolean(errors.identifier)}
             disabled={isSubmitting}
-            className="h-10 w-full rounded border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] outline-none placeholder:text-[#434651]/70 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7] aria-invalid:border-[#ba1a1a] aria-invalid:ring-[#ba1a1a]/20"
+            className="border-line-strong text-fg placeholder:text-fg-muted/70 focus:border-accent-strong focus:ring-accent/20 disabled:bg-surface-2 aria-invalid:border-danger aria-invalid:ring-danger/20 h-10 w-full rounded border bg-white px-3 text-sm outline-none focus:ring-2 disabled:cursor-not-allowed"
             {...register('identifier')}
           />
           {errors.identifier ? (
-            <p id="identifier-error" className="mt-1.5 text-[13px] leading-[18px] text-[#ba1a1a]">
+            <p id="identifier-error" className="text-danger mt-1.5 text-[13px] leading-[18px]">
               {errors.identifier.message}
             </p>
           ) : null}
@@ -101,7 +101,7 @@ export function LoginForm() {
         <div>
           <label
             htmlFor="password"
-            className="mb-1.5 block text-xs font-semibold tracking-[0.05em] text-[#434651]"
+            className="text-fg-muted mb-1.5 block text-xs font-semibold tracking-[0.05em]"
           >
             Mật khẩu
           </label>
@@ -114,21 +114,21 @@ export function LoginForm() {
               aria-describedby={errors.password ? 'password-error' : undefined}
               aria-invalid={Boolean(errors.password)}
               disabled={isSubmitting}
-              className="h-10 w-full rounded border border-[#c4c6d2] bg-white px-3 pr-10 text-sm text-[#191c1e] outline-none placeholder:text-[#434651]/70 focus:border-[#1a428a] focus:ring-2 focus:ring-[#1a428a]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7] aria-invalid:border-[#ba1a1a] aria-invalid:ring-[#ba1a1a]/20"
+              className="border-line-strong text-fg placeholder:text-fg-muted/70 focus:border-accent-strong focus:ring-accent/20 disabled:bg-surface-2 aria-invalid:border-danger aria-invalid:ring-danger/20 h-10 w-full rounded border bg-white px-3 pr-10 text-sm outline-none focus:ring-2 disabled:cursor-not-allowed"
               {...register('password')}
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               disabled={isSubmitting}
-              className="absolute top-1/2 right-3 -translate-y-1/2 text-[#747782] transition hover:text-[#191c1e] disabled:cursor-not-allowed disabled:text-[#c4c6d2]"
+              className="text-fg-subtle hover:text-fg disabled:text-line-strong absolute top-1/2 right-3 -translate-y-1/2 transition disabled:cursor-not-allowed"
               aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
               {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </div>
           {errors.password ? (
-            <p id="password-error" className="mt-1.5 text-[13px] leading-[18px] text-[#ba1a1a]">
+            <p id="password-error" className="text-danger mt-1.5 text-[13px] leading-[18px]">
               {errors.password.message}
             </p>
           ) : null}
@@ -138,7 +138,7 @@ export function LoginForm() {
       {serverError ? (
         <p
           role="alert"
-          className="rounded bg-[#ffdad6] px-3 py-2 text-[13px] leading-[18px] text-[#93000a]"
+          className="bg-danger-soft text-danger rounded px-3 py-2 text-[13px] leading-[18px]"
         >
           {serverError}
         </p>
@@ -147,7 +147,7 @@ export function LoginForm() {
       <Button
         type="submit"
         disabled={isSubmitting}
-        className="h-10 w-full rounded bg-[#1a428a] px-4 text-sm font-medium text-white hover:bg-[#002b6b] focus-visible:border-[#002b6b] focus-visible:ring-[#1a428a]/30 active:bg-[#001f4e]"
+        className="bg-accent-strong hover:bg-accent focus-visible:border-accent focus-visible:ring-accent/30 active:hover:bg-accent-strong h-10 w-full rounded px-4 text-sm font-medium text-white"
       >
         {isSubmitting ? (
           <>
@@ -159,11 +159,11 @@ export function LoginForm() {
         )}
       </Button>
 
-      <p className="text-center text-[13px] leading-[18px] text-[#434651]">
+      <p className="text-fg-muted text-center text-[13px] leading-[18px]">
         Sinh viên chưa có tài khoản?{' '}
         <Link
           href="/register/student"
-          className="font-semibold text-[#1a428a] underline-offset-2 hover:underline"
+          className="text-accent-strong font-semibold underline-offset-2 hover:underline"
         >
           Đăng ký tại đây
         </Link>

@@ -4,45 +4,71 @@ interface Environment {
 
 const REQUIRED_SECRET_LENGTH = 32;
 
-function positiveInteger(value: string | undefined, fallback: number): number {
-  const parsed = Number(value ?? fallback);
+function isTestRunner(environment: Environment): boolean {
+  return (
+    environment.NODE_ENV === 'test' ||
+    process.env.NODE_ENV === 'test' ||
+    process.env.JEST_WORKER_ID !== undefined ||
+    process.env.VITEST !== undefined
+  );
+}
+
+function parsePositiveInteger(environment: Environment, key: string, testDefault: number): number {
+  const rawValue = environment[key]?.trim();
+
+  if (!rawValue) {
+    if (isTestRunner(environment)) {
+      return testDefault;
+    }
+    throw new Error(
+      `Config validation error: "${key}" is required (Rule 8.1). Check your .env file.`,
+    );
+  }
+
+  const parsed = Number(rawValue);
 
   if (!Number.isSafeInteger(parsed) || parsed <= 0) {
-    throw new Error(`Expected a positive integer, received "${value}".`);
+    throw new Error(`Expected a positive integer for ${key}, received "${rawValue}".`);
   }
 
   return parsed;
 }
 
-function requiredString(environment: Environment, key: string, testFallback?: string): string {
-  const value =
-    environment[key]?.trim() || (environment.NODE_ENV === 'test' ? testFallback : undefined);
+function parseRequiredString(environment: Environment, key: string, testDefault: string): string {
+  const value = environment[key]?.trim();
 
-  if (!value) {
-    throw new Error(`${key} must be configured.`);
+  if (value && value.length > 0) {
+    return value;
   }
 
-  return value;
+  if (isTestRunner(environment)) {
+    return testDefault;
+  }
+
+  throw new Error(
+    `Config validation error: "${key}" is required (Rule 8.1). Check your .env file.`,
+  );
 }
 
-function jwtSecret(
+function parseJwtSecret(
   environment: Environment,
   key: 'JWT_ACCESS_SECRET' | 'JWT_REFRESH_SECRET',
 ): string {
-  const fallback =
+  const testSecret =
     key === 'JWT_ACCESS_SECRET'
       ? 'test-access-secret-with-at-least-32-characters'
       : 'test-refresh-secret-with-at-least-32-characters';
-  const secret = requiredString(environment, key, fallback);
+
+  const secret = parseRequiredString(environment, key, testSecret);
 
   if (secret.length < REQUIRED_SECRET_LENGTH) {
-    throw new Error(`${key} must contain at least 32 characters.`);
+    throw new Error(`${key} must contain at least ${REQUIRED_SECRET_LENGTH} characters.`);
   }
 
   return secret;
 }
 
-function trustProxy(value: string | undefined, nodeEnvironment: string): false | 'loopback' {
+function parseTrustProxy(value: string | undefined, nodeEnvironment: string): false | 'loopback' {
   const normalized = value?.trim().toLowerCase();
 
   if (!normalized) {
@@ -62,37 +88,53 @@ function trustProxy(value: string | undefined, nodeEnvironment: string): false |
 
 export function validateEnvironment(environment: Environment): Record<string, unknown> {
   const nodeEnvironment = environment.NODE_ENV?.trim() || 'development';
+
+  const port = parsePositiveInteger(environment, 'PORT', 3000);
+  const frontendUrl = parseRequiredString(environment, 'FRONTEND_URL', 'http://localhost:4000');
+  const jwtAccessSecret = parseJwtSecret(environment, 'JWT_ACCESS_SECRET');
+  const jwtRefreshSecret = parseJwtSecret(environment, 'JWT_REFRESH_SECRET');
+  const jwtIssuer = parseRequiredString(environment, 'JWT_ISSUER', 'kstn-api');
+  const jwtAudience = parseRequiredString(environment, 'JWT_AUDIENCE', 'kstn-web');
+  const jwtAccessTtlSeconds = parsePositiveInteger(environment, 'JWT_ACCESS_TTL_SECONDS', 900);
+  const jwtRefreshTtlSeconds = parsePositiveInteger(environment, 'JWT_REFRESH_TTL_SECONDS', 604800);
+  const storageProvider = parseRequiredString(environment, 'STORAGE_PROVIDER', 'local');
+
   return {
     ...environment,
     NODE_ENV: nodeEnvironment,
-    PORT: positiveInteger(environment.PORT, 3000),
-    FRONTEND_URL: environment.FRONTEND_URL?.trim() || 'http://localhost:4000',
+    PORT: port,
+    FRONTEND_URL: frontendUrl,
     COOKIE_SECURE: environment.COOKIE_SECURE?.trim(),
-    TRUST_PROXY: trustProxy(environment.TRUST_PROXY, nodeEnvironment),
-    JWT_ACCESS_SECRET: jwtSecret(environment, 'JWT_ACCESS_SECRET'),
-    JWT_REFRESH_SECRET: jwtSecret(environment, 'JWT_REFRESH_SECRET'),
-    JWT_ISSUER: environment.JWT_ISSUER?.trim() || 'kstn-api',
-    JWT_AUDIENCE: environment.JWT_AUDIENCE?.trim() || 'kstn-web',
-    JWT_ACCESS_TTL_SECONDS: positiveInteger(environment.JWT_ACCESS_TTL_SECONDS, 15 * 60),
-    JWT_REFRESH_TTL_SECONDS: positiveInteger(environment.JWT_REFRESH_TTL_SECONDS, 7 * 24 * 60 * 60),
+    TRUST_PROXY: parseTrustProxy(environment.TRUST_PROXY, nodeEnvironment),
+    JWT_ACCESS_SECRET: jwtAccessSecret,
+    JWT_REFRESH_SECRET: jwtRefreshSecret,
+    JWT_ISSUER: jwtIssuer,
+    JWT_AUDIENCE: jwtAudience,
+    JWT_ACCESS_TTL_SECONDS: jwtAccessTtlSeconds,
+    JWT_REFRESH_TTL_SECONDS: jwtRefreshTtlSeconds,
     REDIS_URL: environment.REDIS_URL?.trim() || undefined,
     SMTP_URL: environment.SMTP_URL?.trim() || undefined,
     SMTP_FROM: environment.SMTP_FROM?.trim() || 'KSTN IUH <kstn.fit@iuh.edu.vn>',
     ACHIEVEMENT_UPLOAD_DIR: environment.ACHIEVEMENT_UPLOAD_DIR?.trim() || undefined,
-    STORAGE_PROVIDER: environment.STORAGE_PROVIDER?.trim() || 'local',
-    MINIO_ENDPOINT: environment.MINIO_ENDPOINT?.trim() || 'http://127.0.0.1:9000',
-    MINIO_ROOT_USER: environment.MINIO_ROOT_USER?.trim() || 'minioadmin',
-    MINIO_ROOT_PASSWORD: environment.MINIO_ROOT_PASSWORD?.trim() || 'KstnMinioSecret2026!',
-    MINIO_BUCKET: environment.MINIO_BUCKET?.trim() || 'kstn-achievements',
+    STORAGE_PROVIDER: storageProvider,
+    MINIO_ENDPOINT: environment.MINIO_ENDPOINT?.trim() || undefined,
+    MINIO_ROOT_USER: environment.MINIO_ROOT_USER?.trim() || undefined,
+    MINIO_ROOT_PASSWORD: environment.MINIO_ROOT_PASSWORD?.trim() || undefined,
+    MINIO_BUCKET: environment.MINIO_BUCKET?.trim() || undefined,
     MINIO_USE_SSL: environment.MINIO_USE_SSL?.trim() || 'false',
     RABBITMQ_URL: environment.RABBITMQ_URL?.trim() || undefined,
     EXTRACTION_WORKER_SECRET: environment.EXTRACTION_WORKER_SECRET?.trim() || undefined,
-    EXTRACTION_MAX_ATTEMPTS: positiveInteger(environment.EXTRACTION_MAX_ATTEMPTS, 5),
-    EXTRACTION_LEASE_SECONDS: positiveInteger(environment.EXTRACTION_LEASE_SECONDS, 300),
-    EXTRACTION_HEARTBEAT_EXTENSION_SECONDS: positiveInteger(
-      environment.EXTRACTION_HEARTBEAT_EXTENSION_SECONDS,
+    EXTRACTION_MAX_ATTEMPTS: parsePositiveInteger(environment, 'EXTRACTION_MAX_ATTEMPTS', 5),
+    EXTRACTION_LEASE_SECONDS: parsePositiveInteger(environment, 'EXTRACTION_LEASE_SECONDS', 300),
+    EXTRACTION_HEARTBEAT_EXTENSION_SECONDS: parsePositiveInteger(
+      environment,
+      'EXTRACTION_HEARTBEAT_EXTENSION_SECONDS',
       180,
     ),
-    EXTRACTION_JOB_RETENTION_DAYS: positiveInteger(environment.EXTRACTION_JOB_RETENTION_DAYS, 30),
+    EXTRACTION_JOB_RETENTION_DAYS: parsePositiveInteger(
+      environment,
+      'EXTRACTION_JOB_RETENTION_DAYS',
+      30,
+    ),
   };
 }

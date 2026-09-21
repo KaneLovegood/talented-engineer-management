@@ -26,6 +26,8 @@ import {
 } from '../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
+import { ValidationDomainError } from '../common/errors/domain.error';
+import { ErrorCode } from '../common/errors/error-code';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
@@ -977,7 +979,7 @@ export class ScoringService {
           ? await this.evaluationCycleModel
               .countDocuments({
                 scoringRuleSetVersionId: { $in: versions.map((version) => version._id) },
-                status: { $nin: ['PUBLISHED', 'CANCELLED'] },
+                status: { $ne: 'PUBLISHED' },
               })
               .session(session)
           : 0;
@@ -1535,7 +1537,7 @@ export class ScoringService {
         const blockingCycleCount = await this.evaluationCycleModel
           .countDocuments({
             scoringRuleSetVersionId: versionId,
-            status: { $nin: ['PUBLISHED', 'CANCELLED'] },
+            status: { $ne: 'PUBLISHED' },
           })
           .session(session);
         const visibleBlockingCycles = blockingCycleCount
@@ -1543,7 +1545,7 @@ export class ScoringService {
               .find({
                 programId: { $in: visiblePrograms.map((program) => program._id) },
                 scoringRuleSetVersionId: versionId,
-                status: { $nin: ['PUBLISHED', 'CANCELLED'] },
+                status: { $ne: 'PUBLISHED' },
               })
               .select({ _id: 1, name: 1, status: 1 })
               .session(session)
@@ -1561,7 +1563,7 @@ export class ScoringService {
                 cycleId: cycle._id,
                 name: cycle.name,
                 status: cycle.status,
-                canReplace: ['DRAFT', 'SCHEDULED', 'OPEN'].includes(cycle.status),
+                canReplace: cycle.status === 'DRAFT',
               })),
             },
           });
@@ -1728,30 +1730,55 @@ export class ScoringService {
           throw new NotFoundException('Không tìm thấy phiên bản.');
         }
 
-        const hasRemainingVersion = await this.versionModel
-          .exists({
-            _id: { $ne: versionId },
-            scoringRuleSetId: currentVersion.scoringRuleSetId,
+        const cycles = await this.evaluationCycleModel
+          .find({
+            $or: [
+              { scoringRuleSetVersionId: versionId },
+              { 'scoringRuleSetVersionHistory.versionId': versionId },
+            ],
           })
-          .session(session);
-        if (!hasRemainingVersion) {
+          .select({ _id: 1, name: 1, programId: 1, roundNumber: 1, status: 1 })
+          .session(session)
+          .lean()
+          .exec();
+
+        if (cycles.length > 0) {
+          const programIds = [...new Set(cycles.map((c) => c.programId).filter(Boolean))];
+          const programs = programIds.length
+            ? await this.programModel
+                .find({ _id: { $in: programIds } })
+                .select({ _id: 1, name: 1 })
+                .session(session)
+                .lean()
+                .exec()
+            : [];
+          const programNameById = new Map(programs.map((p) => [p._id, p.name]));
+          const references = cycles.map((c) => ({
+            cycleId: c._id,
+            cycleName: c.name || `Đợt ${c.roundNumber ?? 1}`,
+            cycleStatus: c.status,
+            programId: c.programId,
+            programName: programNameById.get(c.programId) ?? c.programId,
+          }));
           throw new ConflictException({
             statusCode: 409,
             code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
-            message: 'Hãy xóa bộ tiêu chí thay vì xóa phiên bản duy nhất.',
+            message: 'Phiên bản không thể xóa vĩnh viễn do đã có dữ liệu liên kết.',
+            references,
+            blockers: {
+              evaluationCycleCount: cycles.length,
+              programCycleCount: cycles.length,
+            },
           });
         }
 
         const usage = await this.getVersionUsage(versionId, session);
-        if (usage.isInUse) {
+        if (usage.applicationCount > 0 || usage.externalRuleSourceReferenceCount > 0) {
           throw new ConflictException({
             statusCode: 409,
             code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
             message: 'Phiên bản không thể xóa vĩnh viễn do đã có dữ liệu liên kết.',
             blockers: {
-              programVersionCount: usage.programVersionCount,
-              programCycleCount: usage.evaluationCycleCount,
-              evaluationCycleCount: usage.evaluationCycleCount,
               applicationCount: usage.applicationCount,
               externalRuleSourceReferenceCount: usage.externalRuleSourceReferenceCount,
             },
@@ -1811,6 +1838,25 @@ export class ScoringService {
           },
           session,
         );
+
+        const hasRemainingVersion = await this.versionModel
+          .exists({
+            _id: { $ne: versionId },
+            scoringRuleSetId: currentVersion.scoringRuleSetId,
+          })
+          .session(session);
+
+        if (!hasRemainingVersion) {
+          await this.ruleSetModel.deleteOne({ _id: currentVersion.scoringRuleSetId }, { session });
+          await this.createAudit(
+            user,
+            'DELETE',
+            'ScoringRuleSet',
+            currentVersion.scoringRuleSetId,
+            { reason: 'Deleted last version of scoring rule set' },
+            session,
+          );
+        }
       });
     } finally {
       await session.endSession();
@@ -3914,17 +3960,140 @@ export class ScoringService {
     };
   }
 
-  private mapRule(rule: Record<string, any>): ScoringRuleResponse {
+  async findActiveRuleSetsForCoordinators(
+    coordinatorIds: string[],
+  ): Promise<
+    Array<{ _id: string; allowedCoordinatorIds?: string[]; name: string; programId: string }>
+  > {
+    if (!coordinatorIds.length) {
+      return [];
+    }
+    const ruleSets = await this.ruleSetModel
+      .find({
+        allowedCoordinatorIds: { $in: coordinatorIds },
+        deletedAt: null,
+        isActive: true,
+      })
+      .select({ _id: 1, allowedCoordinatorIds: 1, name: 1, programId: 1 })
+      .lean<
+        Array<{ _id: string; allowedCoordinatorIds?: string[]; name: string; programId: string }>
+      >()
+      .exec();
+    return ruleSets;
+  }
+
+  async findRuleSetsForCoordinatorOptions(
+    isAllScope: boolean,
+    userFacultyCodes: string[],
+    userMajorCodes: string[],
+    userId: string,
+  ): Promise<Array<{ _id: string; majorCode?: string; name: string; programId?: string }>> {
+    const query: Record<string, unknown> = {
+      deletedAt: null,
+      isActive: true,
+    };
+    if (!isAllScope) {
+      const orConditions: Array<Record<string, unknown>> = [];
+      if (userFacultyCodes.length) {
+        orConditions.push({ facultyCode: { $in: userFacultyCodes } });
+      }
+      if (userMajorCodes.length) {
+        orConditions.push({ majorCode: { $in: userMajorCodes } });
+      }
+      orConditions.push({ ownerMajorHeadId: userId });
+      query.$or = orConditions;
+    }
+    const ruleSets = await this.ruleSetModel
+      .find(query)
+      .select({ _id: 1, majorCode: 1, name: 1, programId: 1 })
+      .sort({ name: 1 })
+      .lean<Array<{ _id: string; majorCode?: string; name: string; programId?: string }>>()
+      .exec();
+    return ruleSets;
+  }
+
+  async syncCoordinatorRuleSets(
+    coordinatorId: string,
+    targetRuleSetIds: string[],
+    user: AuthUser,
+    isAllScope: boolean,
+    session?: ClientSession,
+  ): Promise<void> {
+    if (!isAllScope) {
+      const orConditions: Array<Record<string, unknown>> = [];
+      if (user.facultyCodes.length) {
+        orConditions.push({ facultyCode: { $in: user.facultyCodes } });
+      }
+      if (user.majorCodes.length) {
+        orConditions.push({ majorCode: { $in: user.majorCodes } });
+      }
+      orConditions.push({ ownerMajorHeadId: user.id });
+
+      const ruleSetsInScope = await this.ruleSetModel
+        .find({
+          _id: { $in: targetRuleSetIds },
+          deletedAt: null,
+          $or: orConditions,
+        })
+        .select({ _id: 1 })
+        .session(session ?? null)
+        .lean()
+        .exec();
+
+      if (ruleSetsInScope.length !== targetRuleSetIds.length) {
+        throw new ValidationDomainError(
+          ErrorCode.FORBIDDEN_ACTION,
+          'Một hoặc nhiều bộ tiêu chí không thuộc thẩm quyền của bạn.',
+        );
+      }
+
+      await this.ruleSetModel.updateMany(
+        {
+          _id: { $nin: targetRuleSetIds },
+          allowedCoordinatorIds: coordinatorId,
+          $or: orConditions,
+        },
+        { $pull: { allowedCoordinatorIds: coordinatorId } },
+        { session: session ?? undefined },
+      );
+    }
+
+    if (targetRuleSetIds.length) {
+      await this.ruleSetModel.updateMany(
+        { _id: { $in: targetRuleSetIds } },
+        { $addToSet: { allowedCoordinatorIds: coordinatorId } },
+        { session: session ?? undefined },
+      );
+    }
+  }
+
+  async removeCoordinatorFromAllRuleSets(
+    coordinatorId: string,
+    session?: ClientSession,
+  ): Promise<void> {
+    await this.ruleSetModel.updateMany(
+      { allowedCoordinatorIds: coordinatorId },
+      { $pull: { allowedCoordinatorIds: coordinatorId } },
+      { session: session ?? undefined },
+    );
+  }
+
+  private mapRule(
+    rule: ScoringRuleDocument | ScoringRuleEntity | (Record<string, unknown> & { _id?: unknown }),
+  ): ScoringRuleResponse {
+    const raw = rule as Record<string, unknown>;
     return {
-      id: rule._id,
-      ruleType: rule.ruleType,
-      metricCode: rule.metricCode,
-      minValue: rule.minValue ? Number(rule.minValue.toString()) : null,
-      minInclusive: rule.minInclusive ?? null,
-      maxValue: rule.maxValue ? Number(rule.maxValue.toString()) : null,
-      maxInclusive: rule.maxInclusive ?? null,
-      categoryValue: rule.categoryValue ?? null,
-      convertedScore: Number(rule.convertedScore.toString()),
+      id: String(raw._id),
+      ruleType: raw.ruleType as ScoringRuleResponse['ruleType'],
+      metricCode: raw.metricCode as string,
+      minValue:
+        raw.minValue !== undefined && raw.minValue !== null ? Number(String(raw.minValue)) : null,
+      minInclusive: typeof raw.minInclusive === 'boolean' ? raw.minInclusive : null,
+      maxValue:
+        raw.maxValue !== undefined && raw.maxValue !== null ? Number(String(raw.maxValue)) : null,
+      maxInclusive: typeof raw.maxInclusive === 'boolean' ? raw.maxInclusive : null,
+      categoryValue: typeof raw.categoryValue === 'string' ? raw.categoryValue : null,
+      convertedScore: Number(String(raw.convertedScore ?? 0)),
     };
   }
 }

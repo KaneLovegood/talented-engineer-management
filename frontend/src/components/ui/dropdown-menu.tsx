@@ -29,7 +29,7 @@ function DropdownMenuContent({
         <Menu.Popup
           data-slot="dropdown-menu-content"
           className={cn(
-            'z-50 min-w-[180px] overflow-hidden rounded-xl border border-[#c4c6d2]/50 bg-white p-1.5 text-[#191c1e] shadow-lg shadow-black/5 transition-all outline-none',
+            'border-line text-fg bg-surface z-50 min-w-[180px] overflow-hidden rounded-xl border p-1.5 shadow-lg shadow-black/5 transition-all outline-none',
             className,
           )}
           {...props}
@@ -50,9 +50,9 @@ function DropdownMenuItem({
     <Menu.Item
       data-slot="dropdown-menu-item"
       className={cn(
-        'relative flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#191c1e] transition-colors outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-[#f2f4f7]',
+        'text-fg data-[highlighted]:bg-surface-2 relative flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         destructive &&
-          'text-[#ba1a1a] data-[highlighted]:bg-[#ffdad6]/60 data-[highlighted]:text-[#93000a]',
+          'text-danger data-[highlighted]:bg-danger-soft/60 data-[highlighted]:text-danger',
         className,
       )}
       {...props}
@@ -67,7 +67,7 @@ function DropdownMenuSeparator({
   return (
     <Menu.Separator
       data-slot="dropdown-menu-separator"
-      className={cn('-mx-1 my-1 h-px bg-[#c4c6d2]/40', className)}
+      className={cn('border-line-strong/40 -mx-1 my-1 h-px', className)}
       {...props}
     />
   );
@@ -78,7 +78,7 @@ function DropdownMenuLabel({ className, ...props }: React.HTMLAttributes<HTMLDiv
     <div
       data-slot="dropdown-menu-label"
       className={cn(
-        'px-3 py-1.5 text-[11px] font-semibold tracking-wider text-[#747782] uppercase',
+        'text-fg-subtle px-3 py-1.5 text-[11px] font-semibold tracking-wider uppercase',
         className,
       )}
       {...props}

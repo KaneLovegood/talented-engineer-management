@@ -74,7 +74,7 @@ export function StudentDocumentPreviewModal({
                 className="h-8 gap-1.5 border-slate-300 text-xs font-semibold dark:border-slate-700"
               >
                 {isExportingPdf ? (
-                  <LoaderCircle className="size-3.5 animate-spin text-[#002b6b] dark:text-blue-400" />
+                  <LoaderCircle className="text-accent size-3.5 animate-spin dark:text-blue-400" />
                 ) : (
                   <Download className="size-3.5" />
                 )}

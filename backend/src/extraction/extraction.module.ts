@@ -18,7 +18,6 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { DefinitionCatalogService } from './definition-catalog.service';
 import { ExtractionJobsController } from './extraction-jobs.controller';
 import { ExtractionJobsService } from './extraction-jobs.service';
-import { ExtractionReleaseGatesService } from './extraction-release-gates.service';
 import { ExtractionWorkerController } from './extraction-worker.controller';
 import { ExtractionWorkerGuard } from './guards/extraction-worker.guard';
 import {
@@ -66,13 +65,7 @@ import {
     ]),
   ],
   controllers: [ExtractionJobsController, ExtractionWorkerController],
-  providers: [
-    ExtractionJobsService,
-    ExtractionReleaseGatesService,
-    DefinitionCatalogService,
-    ExtractionWorkerGuard,
-    RolesGuard,
-  ],
-  exports: [ExtractionJobsService, ExtractionReleaseGatesService, DefinitionCatalogService],
+  providers: [ExtractionJobsService, DefinitionCatalogService, ExtractionWorkerGuard, RolesGuard],
+  exports: [ExtractionJobsService, DefinitionCatalogService],
 })
 export class ExtractionModule {}

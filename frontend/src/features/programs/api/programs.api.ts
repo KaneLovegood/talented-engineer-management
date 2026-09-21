@@ -9,6 +9,7 @@ import type {
   MoveEnrollmentInput,
   ProgramClass,
   ProgramCreationOptions,
+  ProgramDeletionImpact,
   ProgramSummary,
   StudentProfile,
   UpdateClassStudentInput,
@@ -25,9 +26,21 @@ export async function getPrograms(): Promise<ProgramSummary[]> {
   return (await apiClient.get<ProgramSummary[]>('/programs')).data;
 }
 
+export async function getArchivedPrograms(): Promise<ProgramSummary[]> {
+  return (await apiClient.get<ProgramSummary[]>('/programs', { params: { archived: true } })).data;
+}
+
+export async function setProgramArchived(id: string, archived: boolean): Promise<void> {
+  await apiClient.patch(`/programs/${id}/${archived ? 'archive' : 'restore'}`);
+}
+
 export async function getProgram(programId: string): Promise<ProgramSummary | null> {
   const programs = await getPrograms();
-  return programs.find((p) => p.id === programId) ?? null;
+  return (
+    programs.find((p) => p.id === programId) ??
+    (await getArchivedPrograms()).find((p) => p.id === programId) ??
+    null
+  );
 }
 
 export async function createProgram(input: CreateProgramInput): Promise<CreatedProgram> {
@@ -72,14 +85,19 @@ export async function incrementTalentedEngineerYear(
 
 export async function deleteProgram(
   id: string,
+  password: string,
   adminReason?: string,
 ): Promise<{ message: string }> {
   const trimmedReason = adminReason?.trim();
   return (
     await apiClient.delete<{ message: string }>(`/programs/${id}`, {
-      data: trimmedReason ? { adminReason: trimmedReason } : undefined,
+      data: { password, ...(trimmedReason ? { adminReason: trimmedReason } : {}) },
     })
   ).data;
+}
+
+export async function getProgramDeletionImpact(id: string): Promise<ProgramDeletionImpact> {
+  return (await apiClient.get<ProgramDeletionImpact>(`/programs/${id}/deletion-impact`)).data;
 }
 
 // ----------------------------------------------------

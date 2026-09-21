@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { CreateProgramDto } from './dto/create-program.dto';
+import { DeleteProgramDto } from './dto/delete-program.dto';
 import { UpdateClassCapacityDto } from './dto/update-class-capacity.dto';
 import { UpdateProgramDto } from './dto/update-program.dto';
 import { UpdateProgramStatusDto } from './dto/update-program-status.dto';
@@ -24,8 +25,20 @@ export class ProgramsController {
 
   @Get()
   @RequirePermission('PROGRAM_READ')
-  listPrograms(@CurrentUser() user: AuthUser) {
-    return this.programsService.listPrograms(user);
+  listPrograms(@CurrentUser() user: AuthUser, @Query('archived') archived?: string) {
+    return this.programsService.listPrograms(user, archived === 'true');
+  }
+
+  @Patch(':id/archive')
+  @RequirePermission('PROGRAM_UPDATE')
+  archiveProgram(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.programsService.setArchived(id, user, true);
+  }
+
+  @Patch(':id/restore')
+  @RequirePermission('PROGRAM_UPDATE')
+  restoreProgram(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.programsService.setArchived(id, user, false);
   }
 
   @Post()
@@ -59,9 +72,15 @@ export class ProgramsController {
   deleteProgram(
     @Param('id') id: string,
     @CurrentUser() user: AuthUser,
-    @Body('adminReason') adminReason?: string,
+    @Body() dto: DeleteProgramDto,
   ) {
-    return this.programsService.deleteProgram(id, user, adminReason);
+    return this.programsService.deleteProgram(id, user, dto);
+  }
+
+  @Get(':id/deletion-impact')
+  @RequirePermission('PROGRAM_DELETE')
+  getDeletionImpact(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.programsService.getDeletionImpact(id, user);
   }
 
   @Patch(':id/class-capacity')

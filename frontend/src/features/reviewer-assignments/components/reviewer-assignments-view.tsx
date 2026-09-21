@@ -50,19 +50,17 @@ const applications: Application[] = [
 function MetricCard({ accent, label, value }: { accent?: 'danger'; label: string; value: string }) {
   return (
     <article
-      className={`relative rounded-2xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] ${accent === 'danger' ? 'overflow-hidden' : ''}`}
+      className={`border-line-strong/40 relative rounded-2xl border bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] ${accent === 'danger' ? 'overflow-hidden' : ''}`}
     >
-      <p className="text-[11px] leading-4 font-semibold tracking-[0.04em] text-[#434651] uppercase">
+      <p className="text-fg-muted text-[11px] leading-4 font-semibold tracking-[0.04em] uppercase">
         {label}
       </p>
       <p
-        className={`mt-2 font-[family-name:var(--font-hanken)] text-[28px] leading-10 font-bold tracking-[-0.02em] sm:text-[32px] ${accent === 'danger' ? 'text-[#ba1a1a]' : label === 'Tổng giảng viên tham gia' ? 'text-[#002b6b]' : 'text-[#191c1e]'}`}
+        className={`mt-2 font-[family-name:var(--font-hanken)] text-[28px] leading-10 font-bold tracking-[-0.02em] sm:text-[32px] ${accent === 'danger' ? 'text-danger' : label === 'Tổng giảng viên tham gia' ? 'text-accent' : 'text-fg'}`}
       >
         {value}
       </p>
-      {accent === 'danger' ? (
-        <span className="absolute inset-y-0 left-0 w-1.5 bg-[#ba1a1a]" />
-      ) : null}
+      {accent === 'danger' ? <span className="bg-danger absolute inset-y-0 left-0 w-1.5" /> : null}
     </article>
   );
 }
@@ -76,7 +74,7 @@ function ReviewerAssignmentsContent() {
     );
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <section
           aria-labelledby="reviewer-assignments-title"
@@ -86,11 +84,11 @@ function ReviewerAssignmentsContent() {
             <div>
               <h1
                 id="reviewer-assignments-title"
-                className="font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] text-[#002b6b] sm:text-[28px] sm:leading-9 md:text-[32px] md:leading-10"
+                className="text-accent font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] sm:text-[28px] sm:leading-9 md:text-[32px] md:leading-10"
               >
                 Phân công giảng viên đánh giá
               </h1>
-              <p className="mt-1 text-xs text-[#434651] sm:text-sm">
+              <p className="text-fg-muted mt-1 text-xs sm:text-sm">
                 Phân bổ hội đồng giảng viên thẩm định và chấm điểm hồ sơ xét tuyển.
               </p>
             </div>
@@ -105,26 +103,26 @@ function ReviewerAssignmentsContent() {
             </section>
             <section
               aria-label="Bộ lọc hồ sơ"
-              className="flex flex-wrap items-center gap-4 rounded-xl border border-[#c4c6d2] bg-white p-4 shadow-[0_1px_1px_rgba(0,0,0,0.05)]"
+              className="border-line-strong flex flex-wrap items-center gap-4 rounded-xl border bg-white p-4 shadow-[0_1px_1px_rgba(0,0,0,0.05)]"
             >
-              <SlidersHorizontal aria-hidden="true" className="size-5 text-[#747782]" />
+              <SlidersHorizontal aria-hidden="true" className="text-fg-subtle size-5" />
               <select
                 defaultValue="Chương trình: Kỹ sư tài năng CNTT"
-                className="h-10 min-w-0 flex-1 rounded-md border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm outline-none focus:ring-3"
               >
                 <option>Chương trình: Kỹ sư tài năng CNTT</option>
                 <option>Chương trình: Kỹ sư tài năng Cơ khí</option>
               </select>
               <select
                 defaultValue="Đợt tuyển sinh: Học kỳ 1 - 2024"
-                className="h-10 min-w-0 flex-1 rounded-md border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm outline-none focus:ring-3"
               >
                 <option>Đợt tuyển sinh: Học kỳ 1 - 2024</option>
                 <option>Đợt tuyển sinh: Học kỳ 2 - 2024</option>
               </select>
               <select
                 defaultValue="Trạng thái: Tất cả"
-                className="h-10 min-w-0 flex-1 rounded-md border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm outline-none focus:ring-3"
               >
                 <option>Trạng thái: Tất cả</option>
                 <option>Trạng thái: Chờ phân công</option>
@@ -133,11 +131,11 @@ function ReviewerAssignmentsContent() {
             </section>
             <section
               aria-label="Danh sách hồ sơ"
-              className="min-h-[488px] overflow-hidden rounded-xl border border-[#c4c6d2] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+              className="border-line-strong min-h-[488px] overflow-hidden rounded-xl border bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
             >
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[790px] border-collapse text-left">
-                  <thead className="border-b border-[#c4c6d2] bg-[#f2f4f7] text-[12px] font-bold tracking-[0.05em] text-[#434651]">
+                  <thead className="border-line-strong bg-surface-2 text-fg-muted border-b text-[12px] font-bold tracking-[0.05em]">
                     <tr>
                       <th scope="col" className="w-12 px-4 py-4">
                         <span className="sr-only">Chọn</span>
@@ -159,33 +157,31 @@ function ReviewerAssignmentsContent() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#c4c6d2]">
+                  <tbody className="divide-line-strong divide-y">
                     {applications.map((application) => {
                       const isSelected = selectedIds.includes(application.id);
                       return (
-                        <tr key={application.id} className={isSelected ? 'bg-[#ffdad6]/10' : ''}>
+                        <tr key={application.id} className={isSelected ? 'bg-danger-soft/10' : ''}>
                           <td className="px-4 py-3">
                             <input
                               type="checkbox"
                               aria-label={`Chọn hồ sơ ${application.id}`}
                               checked={isSelected}
                               onChange={() => toggleApplication(application.id)}
-                              className="size-[18px] accent-[#002b6b]"
+                              className="accent-accent size-[18px]"
                             />
                           </td>
                           <td className="px-4 py-3 text-sm font-semibold">{application.id}</td>
                           <td className="px-4 py-3 text-sm">{application.name}</td>
-                          <td className="px-4 py-3 text-sm text-[#434651]">
-                            {application.faculty}
-                          </td>
+                          <td className="text-fg-muted px-4 py-3 text-sm">{application.faculty}</td>
                           <td className="px-4 py-3">
                             <span
-                              className={`rounded-full px-2 py-1 text-[12px] font-semibold ${application.status === 'Chờ phân công' ? 'bg-[#ffdad6] text-[#ba1a1a]' : 'bg-[#d0e7ea] text-[#53686b]'}`}
+                              className={`rounded-full px-2 py-1 text-[12px] font-semibold ${application.status === 'Chờ phân công' ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-fg-muted'}`}
                             >
                               {application.status}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-sm text-[#434651]">
+                          <td className="text-fg-muted px-4 py-3 text-sm">
                             {application.lecturer}
                           </td>
                         </tr>
@@ -196,60 +192,60 @@ function ReviewerAssignmentsContent() {
               </div>
             </section>
           </div>
-          <aside className="rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.05)] xl:sticky xl:top-20 xl:self-start">
-            <div className="flex items-center justify-between gap-3 border-b border-[#c4c6d2] pb-2">
+          <aside className="border-line-strong rounded-xl border bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.05)] xl:sticky xl:top-20 xl:self-start">
+            <div className="border-line-strong flex items-center justify-between gap-3 border-b pb-2">
               <h2 className="text-base leading-6 font-semibold">Phân công giảng viên</h2>
-              <span className="rounded bg-[#214a96] px-2 py-1 text-[12px] font-semibold text-white">
+              <span className="bg-accent-strong rounded px-2 py-1 text-[12px] font-semibold text-white">
                 {selectedCount} đã chọn
               </span>
             </div>
-            <label className="mt-5 block text-[12px] font-semibold tracking-[0.05em] text-[#434651]">
+            <label className="text-fg-muted mt-5 block text-[12px] font-semibold tracking-[0.05em]">
               Chọn giảng viên
               <span className="relative mt-2 block">
                 <Search
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#747782]"
+                  className="text-fg-subtle pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
                 />
                 <input
                   defaultValue="TS. Nguyễn Hữu D"
-                  className="h-8 w-full rounded-md border border-[#c4c6d2] bg-white py-1 pr-3 pl-9 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                  className="border-line-strong focus:border-accent focus:ring-accent/20 h-8 w-full rounded-md border bg-white py-1 pr-3 pl-9 text-sm outline-none focus:ring-3"
                 />
               </span>
             </label>
             <section
               aria-label="Thông tin giảng viên được chọn"
-              className="mt-3 rounded-lg border border-[#c4c6d2] bg-[#f2f4f7] p-4"
+              className="border-line-strong bg-surface-2 mt-3 rounded-lg border p-4"
             >
               <div className="flex items-center gap-3">
-                <span className="grid size-8 place-items-center rounded-full bg-[#1a428a] text-sm text-[#91b1ff]">
+                <span className="bg-accent-strong text-accent-line grid size-8 place-items-center rounded-full text-sm">
                   D
                 </span>
                 <div>
                   <p className="text-sm">TS. Nguyễn Hữu D</p>
-                  <p className="text-[13px] text-[#434651]">Khoa KHMT</p>
+                  <p className="text-fg-muted text-[13px]">Khoa KHMT</p>
                 </div>
               </div>
-              <div className="mt-3 border-t border-[#c4c6d2] pt-3">
-                <div className="flex items-center justify-between text-[13px] text-[#434651]">
+              <div className="border-line-strong mt-3 border-t pt-3">
+                <div className="text-fg-muted flex items-center justify-between text-[13px]">
                   <span>Hồ sơ đang phụ trách</span>
-                  <strong className="text-sm text-[#191c1e]">5 / 10</strong>
+                  <strong className="text-fg text-sm">5 / 10</strong>
                 </div>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#e0e3e6]">
-                  <div className="h-full w-1/2 rounded-full bg-[#002b6b]" />
+                <div className="bg-line mt-3 h-1.5 overflow-hidden rounded-full">
+                  <div className="bg-accent h-full w-1/2 rounded-full" />
                 </div>
               </div>
             </section>
-            <label className="mt-4 block text-[12px] font-semibold tracking-[0.05em] text-[#434651]">
+            <label className="text-fg-muted mt-4 block text-[12px] font-semibold tracking-[0.05em]">
               Hạn đánh giá
               <input
                 placeholder="mm/dd/yyyy"
-                className="mt-2 h-8 w-full rounded-md border border-[#c4c6d2] bg-white px-3 text-sm outline-none placeholder:text-[#434651] focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                className="border-line-strong placeholder:text-fg-muted focus:border-accent focus:ring-accent/20 mt-2 h-8 w-full rounded-md border bg-white px-3 text-sm outline-none focus:ring-3"
               />
             </label>
             <div className="mt-90 space-y-3">
               <Button
                 type="button"
-                className="h-10 w-full rounded-md bg-[#002b6b] text-[12px] font-semibold tracking-[0.05em] text-white hover:bg-[#1a428a]"
+                className="bg-accent hover:bg-accent-strong h-10 w-full rounded-md text-[12px] font-semibold tracking-[0.05em] text-white"
               >
                 Phân công ({selectedCount} hồ sơ)
               </Button>
@@ -257,14 +253,14 @@ function ReviewerAssignmentsContent() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-8 rounded-md border-[#c4c6d2] text-[12px] font-semibold text-[#191c1e] hover:bg-[#f2f4f7]"
+                  className="border-line-strong text-fg hover:bg-surface-2 h-8 rounded-md text-[12px] font-semibold"
                 >
                   Phân công lại
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-8 rounded-md border-[#ba1a1a] text-[12px] font-semibold text-[#ba1a1a] hover:bg-[#ffdad6]"
+                  className="border-danger text-danger hover:bg-danger-soft h-8 rounded-md text-[12px] font-semibold"
                 >
                   Gỡ phân công
                 </Button>

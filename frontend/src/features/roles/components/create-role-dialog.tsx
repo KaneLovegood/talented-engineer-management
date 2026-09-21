@@ -115,7 +115,7 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
               <Shield className="size-5" />
             </div>
             <div>
-              <h2 id="create-role-title" className="text-lg font-bold text-[#002b6b]">
+              <h2 id="create-role-title" className="text-accent text-lg font-bold">
                 Thêm vai trò mới
               </h2>
               <p className="text-xs text-slate-500">
@@ -247,7 +247,7 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
             <Button
               type="submit"
               disabled={createMutation.isPending || !code.trim() || !name.trim()}
-              className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong text-white"
             >
               {createMutation.isPending ? 'Đang tạo...' : 'Tạo vai trò'}
             </Button>

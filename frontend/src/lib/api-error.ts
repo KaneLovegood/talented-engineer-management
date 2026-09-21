@@ -25,13 +25,84 @@ export interface ApiErrorMessageOptions {
   statusMessages?: Partial<Record<number, string>>;
 }
 
+export const ERROR_CODE = {
+  INTERNAL_ERROR: 'INTERNAL_ERROR',
+  BAD_REQUEST: 'BAD_REQUEST',
+  VALIDATION_FAILED: 'VALIDATION_FAILED',
+  NOT_FOUND: 'NOT_FOUND',
+  FORBIDDEN_ACTION: 'FORBIDDEN_ACTION',
+  UNAUTHORIZED: 'UNAUTHORIZED',
+  CONFLICT: 'CONFLICT',
+
+  USER_NOT_FOUND: 'USER_NOT_FOUND',
+  USER_NOT_ACTIVE: 'USER_NOT_ACTIVE',
+  USER_ALREADY_EXISTS: 'USER_ALREADY_EXISTS',
+  EMAIL_ALREADY_EXISTS: 'EMAIL_ALREADY_EXISTS',
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  TOKEN_EXPIRED: 'TOKEN_EXPIRED',
+  STUDENT_NOT_VERIFIED: 'STUDENT_NOT_VERIFIED',
+  STUDENT_REGISTRATION_FAILED: 'STUDENT_REGISTRATION_FAILED',
+
+  ROLE_NOT_FOUND: 'ROLE_NOT_FOUND',
+  ROLE_ALREADY_EXISTS: 'ROLE_ALREADY_EXISTS',
+  PERMISSION_DENIED: 'PERMISSION_DENIED',
+
+  PROGRAM_NOT_FOUND: 'PROGRAM_NOT_FOUND',
+  PROGRAM_VERSION_NOT_FOUND: 'PROGRAM_VERSION_NOT_FOUND',
+  PROGRAM_CLASS_NOT_FOUND: 'PROGRAM_CLASS_NOT_FOUND',
+  FACULTY_NOT_FOUND: 'FACULTY_NOT_FOUND',
+  MAJOR_NOT_FOUND: 'MAJOR_NOT_FOUND',
+  CLASS_CAPACITY_EXCEEDED: 'CLASS_CAPACITY_EXCEEDED',
+  PROGRAM_SCOPE_VIOLATION: 'PROGRAM_SCOPE_VIOLATION',
+
+  CYCLE_NOT_FOUND: 'CYCLE_NOT_FOUND',
+  CYCLE_ALREADY_EXISTS: 'CYCLE_ALREADY_EXISTS',
+  CYCLE_ROUND_INVALID: 'CYCLE_ROUND_INVALID',
+  CYCLE_NOT_OPEN: 'CYCLE_NOT_OPEN',
+
+  SCORING_RULE_SET_NOT_FOUND: 'SCORING_RULE_SET_NOT_FOUND',
+  CRITERION_NOT_FOUND: 'CRITERION_NOT_FOUND',
+  CRITERION_TEMPLATE_NOT_FOUND: 'CRITERION_TEMPLATE_NOT_FOUND',
+  SCORING_RULE_SET_LOCKED: 'SCORING_RULE_SET_LOCKED',
+  INVALID_SCORE_RANGE: 'INVALID_SCORE_RANGE',
+  CRITERION_VALIDATION_FAILED: 'CRITERION_VALIDATION_FAILED',
+
+  APPLICATION_NOT_FOUND: 'APPLICATION_NOT_FOUND',
+  ACHIEVEMENT_NOT_FOUND: 'ACHIEVEMENT_NOT_FOUND',
+  ACHIEVEMENT_TYPE_NOT_FOUND: 'ACHIEVEMENT_TYPE_NOT_FOUND',
+  APPLICATION_ALREADY_SUBMITTED: 'APPLICATION_ALREADY_SUBMITTED',
+  APPLICATION_LOCKED: 'APPLICATION_LOCKED',
+
+  EXTRACTION_JOB_NOT_FOUND: 'EXTRACTION_JOB_NOT_FOUND',
+  FILE_NOT_FOUND: 'FILE_NOT_FOUND',
+} as const;
+
+export type ErrorCode = (typeof ERROR_CODE)[keyof typeof ERROR_CODE];
+
 const ERROR_MESSAGES: Record<string, string> = {
+  INTERNAL_ERROR: 'Lỗi hệ thống nội bộ. Vui lòng thử lại sau.',
+  BAD_REQUEST: 'Yêu cầu không hợp lệ.',
+  VALIDATION_FAILED: 'Dữ liệu không đáp ứng yêu cầu xác thực.',
+  NOT_FOUND: 'Không tìm thấy tài nguyên yêu cầu.',
+  FORBIDDEN_ACTION: 'Bạn không có quyền thực hiện hành động này.',
+  UNAUTHORIZED: 'Vui lòng đăng nhập để tiếp tục.',
+  CONFLICT: 'Dữ liệu bị xung đột với trạng thái hiện tại.',
+  USER_NOT_FOUND: 'Không tìm thấy tài khoản người dùng.',
+  USER_ALREADY_EXISTS: 'Tài khoản người dùng đã tồn tại trên hệ thống.',
+  PERMISSION_DENIED: 'Bạn không có quyền truy cập dữ liệu hoặc thao tác này.',
+  PROGRAM_NOT_FOUND: 'Không tìm thấy chương trình đào tạo.',
+  PROGRAM_SCOPE_VIOLATION: 'Chương trình hoặc tài nguyên ngoài phạm vi phân quyền của bạn.',
+  CYCLE_NOT_FOUND: 'Không tìm thấy đợt xét duyệt.',
+  CYCLE_NOT_OPEN: 'Đợt xét duyệt hiện không mở nhận hồ sơ.',
+  SCORING_RULE_SET_NOT_FOUND: 'Không tìm thấy bộ tiêu chí đánh giá.',
+  APPLICATION_NOT_FOUND: 'Không tìm thấy hồ sơ xét tuyển.',
   ACHIEVEMENT_LOCKED: 'Thành tích đang được sử dụng trong hồ sơ nên không thể thay đổi.',
   APPLICATION_ALREADY_EXISTS_IN_PROGRAM:
     'Bạn đã nộp một hồ sơ xét duyệt trong chương trình này ở một đợt đang mở.',
   APPLICATION_ALREADY_SUBMITTED: 'Hồ sơ đã được nộp và không thể chỉnh sửa.',
   APPLICATION_NOT_SUBMITTED: 'Hồ sơ chưa được nộp hoặc đã bị hủy, không thể thực hiện xét duyệt.',
   AUTH_INVALID_CREDENTIALS: 'Thông tin đăng nhập không chính xác.',
+  INVALID_CREDENTIALS: 'Thông tin đăng nhập không chính xác.',
   AUTH_SESSION_EXPIRED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   CYCLE_REVIEW_NOT_ACTIVE:
     'Chỉ có thể thực hiện thẩm định và duyệt khi đợt xét duyệt đang ở trạng thái xét duyệt.',
@@ -95,46 +166,16 @@ function parseRetryAfter(value: unknown): number | undefined {
 }
 
 export const CYCLE_STATUS_LABELS: Record<string, string> = {
-  CANCELLED: 'Đã hủy',
-  CLOSED: 'Đã kết thúc nhận hồ sơ',
-  DRAFT: 'Bản nháp',
-  OPEN: 'Đang nhận hồ sơ',
-  PUBLISHED: 'Đã công bố kết quả',
-  RESULT_READY: 'Đã có kết quả',
-  SCHEDULED: 'Đã lên lịch',
-  UNDER_REVIEW: 'Đang xét duyệt',
+  DRAFT: 'Nháp',
+  IN_PROGRESS: 'Đang diễn ra',
+  PUBLISHED: 'Đã công bố',
 };
 
 export function formatCycleDeleteBlockedMessage(
-  payload?: Record<string, unknown>,
-  fallbackMessage?: string,
+  _payload?: Record<string, unknown>,
+  _fallbackMessage?: string,
 ): string {
-  const enrollmentCount =
-    typeof payload?.enrollmentCount === 'number' ? payload.enrollmentCount : 0;
-  const progressionCount =
-    typeof payload?.progressionCount === 'number' ? payload.progressionCount : 0;
-  const status = typeof payload?.status === 'string' ? payload.status : undefined;
-
-  const historyReasons: string[] = [];
-  if (enrollmentCount > 0) {
-    historyReasons.push(`${enrollmentCount} sinh viên trúng tuyển/nhập học`);
-  }
-  if (progressionCount > 0) {
-    historyReasons.push(`${progressionCount} bản ghi chuyển giai đoạn`);
-  }
-
-  if (historyReasons.length > 0) {
-    return `Không thể xóa đợt xét duyệt vì đã có dữ liệu lịch sử (${historyReasons.join(', ')}).`;
-  }
-
-  if (status && !['DRAFT', 'CLOSED', 'CANCELLED'].includes(status)) {
-    const statusLabel = CYCLE_STATUS_LABELS[status] ?? status;
-    return `Không thể xóa đợt xét duyệt ở trạng thái "${statusLabel}". Chỉ có thể xóa đợt ở trạng thái bản nháp, đã đóng hoặc đã hủy.`;
-  }
-
-  return (
-    fallbackMessage || 'Không thể xóa đợt xét duyệt do trạng thái hoặc dữ liệu lịch sử đang chặn.'
-  );
+  return 'Đợt đã phát sinh lịch sử và không thể xóa riêng. Muốn xóa lịch sử này cần xóa chương trình chứa đợt.';
 }
 
 export function formatProgramDeleteBlockedMessage(
@@ -146,14 +187,31 @@ export function formatProgramDeleteBlockedMessage(
   const blockingCycleStatuses = Array.isArray(payload?.blockingCycleStatuses)
     ? (payload.blockingCycleStatuses as string[])
     : [];
+  const cycleTotal =
+    payload?.cycleCounts &&
+    typeof (payload.cycleCounts as Record<string, unknown>).total === 'number'
+      ? ((payload.cycleCounts as Record<string, unknown>).total as number)
+      : 0;
+  const applicationCount =
+    typeof payload?.applicationCount === 'number' ? payload.applicationCount : 0;
+  const progressionHistoryCount =
+    typeof payload?.progressionHistoryCount === 'number' ? payload.progressionHistoryCount : 0;
 
   const reasons: string[] = [];
   if (blockingCycleStatuses.length > 0) {
     const statusNames = blockingCycleStatuses.map((s) => CYCLE_STATUS_LABELS[s] ?? s).join(', ');
     reasons.push(`đợt xét duyệt ở trạng thái (${statusNames})`);
+  } else if (cycleTotal > 0) {
+    reasons.push(`${cycleTotal} đợt xét tuyển`);
   }
   if (enrollmentCount > 0) {
     reasons.push(`${enrollmentCount} sinh viên đã trúng tuyển/nhập học`);
+  }
+  if (applicationCount > 0) {
+    reasons.push(`${applicationCount} hồ sơ`);
+  }
+  if (progressionHistoryCount > 0) {
+    reasons.push(`${progressionHistoryCount} bản ghi tiến độ`);
   }
 
   if (reasons.length > 0) {
@@ -164,6 +222,39 @@ export function formatProgramDeleteBlockedMessage(
     fallbackMessage ||
     'Không thể xóa chương trình vì còn dữ liệu lịch sử hoặc đợt xét duyệt đang chặn.'
   );
+}
+
+export function formatScoringVersionDeleteBlockedMessage(
+  payload?: Record<string, unknown>,
+  fallbackMessage?: string,
+): string {
+  const references = Array.isArray(payload?.references) ? (payload.references as any[]) : [];
+  if (!references.length) {
+    return fallbackMessage || 'Phiên bản đã có dữ liệu liên kết nên không thể xóa vĩnh viễn.';
+  }
+
+  const byProgram = new Map<string, Array<{ cycleName: string; cycleStatus?: string }>>();
+  for (const ref of references) {
+    const programName = String(ref.programName || ref.programId || 'Chương trình');
+    if (!byProgram.has(programName)) {
+      byProgram.set(programName, []);
+    }
+    byProgram.get(programName)!.push({
+      cycleName: String(ref.cycleName || ref.cycleId || 'Đợt xét tuyển'),
+      cycleStatus: ref.cycleStatus
+        ? (CYCLE_STATUS_LABELS[ref.cycleStatus] ?? String(ref.cycleStatus))
+        : undefined,
+    });
+  }
+
+  const lines: string[] = ['Không thể xóa phiên bản vì đang được sử dụng bởi:'];
+  for (const [pName, cycles] of byProgram.entries()) {
+    lines.push(`${pName}`);
+    for (const c of cycles) {
+      lines.push(`├── ${c.cycleName}${c.cycleStatus ? ` - ${c.cycleStatus}` : ''}`);
+    }
+  }
+  return lines.join('\n');
 }
 
 export function normalizeApiError(error: unknown): ApiError {
@@ -201,15 +292,81 @@ export function normalizeApiError(error: unknown): ApiError {
   };
 }
 
+const GENERIC_HTTP_MESSAGES = new Set([
+  'bad request',
+  'unauthorized',
+  'forbidden',
+  'not found',
+  'method not allowed',
+  'not acceptable',
+  'request timeout',
+  'conflict',
+  'gone',
+  'length required',
+  'precondition failed',
+  'payload too large',
+  'uri too long',
+  'unsupported media type',
+  'range not satisfiable',
+  'expectation failed',
+  'unprocessable entity',
+  'too many requests',
+  'internal server error',
+  'not implemented',
+  'bad gateway',
+  'service unavailable',
+  'gateway timeout',
+  'http exception',
+  'network error',
+  'error',
+]);
+
+function isGenericErrorMessage(message?: string, code?: string): boolean {
+  if (!message) {
+    return true;
+  }
+  const trimmed = message
+    .trim()
+    .toLowerCase()
+    .replace(/[.!?,]+$/, '');
+  if (!trimmed || GENERIC_HTTP_MESSAGES.has(trimmed)) {
+    return true;
+  }
+  if (code) {
+    const normalizedCode = code.trim().toLowerCase();
+    if (trimmed === normalizedCode || trimmed === normalizedCode.replace(/_/g, ' ')) {
+      return true;
+    }
+  }
+  if (/^http[_\s]?\d{3}/i.test(trimmed)) {
+    return true;
+  }
+  if (/^request failed with status code/i.test(trimmed)) {
+    return true;
+  }
+  if (trimmed.startsWith('axioserror:')) {
+    return true;
+  }
+  return false;
+}
+
 export function getApiErrorMessage(error: unknown, options: ApiErrorMessageOptions = {}): string {
   const apiError = normalizeApiError(error);
 
-  if (apiError.code === 'CYCLE_DELETE_BLOCKED') {
+  if (apiError.code === 'CYCLE_DELETE_REQUIRES_PROGRAM_DELETE') {
     return formatCycleDeleteBlockedMessage(apiError.payload, apiError.message);
   }
 
   if (apiError.code === 'PROGRAM_DELETE_BLOCKED') {
     return formatProgramDeleteBlockedMessage(apiError.payload, apiError.message);
+  }
+
+  if (apiError.code === 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED') {
+    return formatScoringVersionDeleteBlockedMessage(apiError.payload, apiError.message);
+  }
+
+  if (apiError.message && !isGenericErrorMessage(apiError.message, apiError.code)) {
+    return apiError.message;
   }
 
   const codeMessage = ERROR_MESSAGES[apiError.code];

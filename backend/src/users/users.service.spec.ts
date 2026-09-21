@@ -1,6 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
-
 import type { AuthUser } from '../auth/auth.types';
+import { ValidationDomainError } from '../common/errors/domain.error';
 import { UsersService } from './users.service';
 
 jest.mock('uuid', () => ({ v7: () => 'generated-uuid-v7' }));
@@ -20,9 +19,11 @@ const systemAdministrator: AuthUser = {
 };
 
 function createService(programCount: number) {
-  const countDocuments = jest.fn().mockReturnValue({
-    exec: jest.fn().mockResolvedValue(programCount),
-  });
+  const countActiveProgramsByIds = jest.fn().mockResolvedValue(programCount);
+  const programsService = {
+    countActiveProgramsByIds,
+  };
+  const scoringService = {};
   const usersRepository = {
     createUser: jest.fn(),
     findByIdentifier: jest.fn(),
@@ -39,14 +40,12 @@ function createService(programCount: number) {
     {} as never,
     rolePermissionModel as never,
     {} as never,
-    { countDocuments } as never,
-    {} as never,
-    {} as never,
-    {} as never,
     usersRepository as never,
+    programsService as never,
+    scoringService as never,
   );
 
-  return { countDocuments, service, usersRepository };
+  return { countActiveProgramsByIds, service, usersRepository };
 }
 
 describe('UsersService Program assignments', () => {
@@ -62,12 +61,12 @@ describe('UsersService Program assignments', () => {
         programIds: [programId],
         role: 'KSTN_PROGRAM_COORDINATOR',
       }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(ValidationDomainError);
     expect(usersRepository.createUser).not.toHaveBeenCalled();
   });
 
   it('rejects a Program UUID outside a Major Head scope before adding a coordinator', async () => {
-    const { countDocuments, service, usersRepository } = createService(0);
+    const { countActiveProgramsByIds, service, usersRepository } = createService(0);
     const majorHead: AuthUser = {
       ...systemAdministrator,
       facultyCodes: ['FIT'],
@@ -80,11 +79,8 @@ describe('UsersService Program assignments', () => {
         programIds: [programId],
         userId: 'coordinator-1',
       }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    expect(countDocuments).toHaveBeenCalledWith({
-      _id: { $in: [programId] },
-      majorCode: { $in: ['SE'] },
-    });
+    ).rejects.toBeInstanceOf(ValidationDomainError);
+    expect(countActiveProgramsByIds).toHaveBeenCalledWith([programId], ['SE']);
     expect(usersRepository.createUser).not.toHaveBeenCalled();
   });
 });

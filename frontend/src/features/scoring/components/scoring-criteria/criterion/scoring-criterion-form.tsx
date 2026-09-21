@@ -281,10 +281,10 @@ export function ScoringCriterionForm({
   };
 
   return (
-    <main className="mt-16 h-[calc(100dvh-4rem)] overflow-hidden bg-[#f7f9fc] text-[#191c1e] transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg mt-16 h-[calc(100dvh-4rem)] overflow-hidden transition-[padding-left] duration-200 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto flex h-full max-w-[1440px] flex-col px-4 pt-4 pb-3 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="mb-3 flex shrink-0 flex-col gap-3 border-b border-[#e2e8f0] pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="border-line mb-3 flex shrink-0 flex-col gap-3 border-b pb-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
               <Button
@@ -292,7 +292,7 @@ export function ScoringCriterionForm({
                 variant="ghost"
                 size="sm"
                 onClick={onClose}
-                className="-ml-2 h-8 px-2 text-xs text-[#395ca5] hover:bg-[#e9efff]/60 hover:text-[#002b6b]"
+                className="text-accent hover:bg-accent-soft/60 hover:text-accent -ml-2 h-8 px-2 text-xs"
               >
                 <ArrowLeft aria-hidden="true" className="mr-1 size-3.5" />
                 {ruleSetName
@@ -302,11 +302,11 @@ export function ScoringCriterionForm({
             </div>
             <h1
               id="scoring-criterion-form-title"
-              className="mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] text-[#191c1e] sm:text-[28px] sm:leading-9"
+              className="text-fg mt-1 font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-bold tracking-[-0.02em] sm:text-[28px] sm:leading-9"
             >
               {isEditing ? `Chỉnh sửa tiêu chí: ${criterion?.name}` : 'Thiết lập tiêu chí đánh giá'}
             </h1>
-            <p className="mt-1 text-xs text-[#434651]">
+            <p className="text-fg-muted mt-1 text-xs">
               Định nghĩa biểu mẫu sinh viên khai báo, các quy tắc tính điểm và thiết lập điểm trần.
             </p>
           </div>
@@ -317,7 +317,7 @@ export function ScoringCriterionForm({
                 type="button"
                 variant="outline"
                 onClick={() => setShowTemplatePicker(true)}
-                className="h-9 gap-1.5 border-[#395ca5]/40 text-xs font-semibold text-[#002b6b] hover:bg-[#e9efff]/60"
+                className="border-accent/40 text-accent hover:bg-accent-soft/60 h-9 gap-1.5 text-xs font-semibold"
               >
                 <Sparkles className="size-3.5 text-amber-500" /> Bắt đầu từ mẫu
               </Button>
@@ -329,7 +329,7 @@ export function ScoringCriterionForm({
                 variant="outline"
                 disabled={isSavingTemplate}
                 onClick={handleSaveAsTemplate}
-                className="h-9 text-xs text-[#434651] hover:bg-slate-100"
+                className="text-fg-muted h-9 text-xs hover:bg-slate-100"
               >
                 Lưu thành mẫu
               </Button>
@@ -359,7 +359,7 @@ export function ScoringCriterionForm({
               type="button"
               onClick={(e) => void handleSubmit(e)}
               disabled={isSubmitting}
-              className="h-9 bg-[#002b6b] px-4 text-xs font-semibold text-white hover:bg-[#002257]"
+              className="bg-accent hover:bg-accent-strong h-9 px-4 text-xs font-semibold text-white"
             >
               {isSubmitting ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo tiêu chí'}
             </Button>
@@ -372,12 +372,12 @@ export function ScoringCriterionForm({
             {/* Left Column: Form Info, Fields + Inline Scoring, Matrix */}
             <div className="h-full scrollbar-thin scrollbar-thumb-slate-200 space-y-6 overflow-y-auto pr-3 pb-12 hover:scrollbar-thumb-slate-300">
               {/* 1. General Info Card */}
-              <section className="space-y-4 rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-xs">
-                <div className="flex items-center gap-2 border-b border-[#f1f5f9] pb-3">
-                  <span className="grid size-6 place-items-center rounded-full bg-[#e9efff] text-xs font-bold text-[#002b6b]">
+              <section className="border-line-strong space-y-4 rounded-xl border bg-white p-5 shadow-xs">
+                <div className="border-line flex items-center gap-2 border-b pb-3">
+                  <span className="bg-accent-soft text-accent grid size-6 place-items-center rounded-full text-xs font-bold">
                     1
                   </span>
-                  <h3 className="text-sm font-bold text-[#191c1e]">Thông tin tiêu chí</h3>
+                  <h3 className="text-fg text-sm font-bold">Thông tin tiêu chí</h3>
                 </div>
 
                 <div>
@@ -390,7 +390,7 @@ export function ScoringCriterionForm({
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Ví dụ: Điểm trung bình tích lũy (GPA)"
-                      className="h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                      className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-3"
                     />
                   </Field>
                 </div>
@@ -405,28 +405,28 @@ export function ScoringCriterionForm({
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="Nhập hướng dẫn nộp minh chứng..."
-                      className="w-full rounded-lg border border-[#c4c6d2] bg-white p-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                      className="border-line-strong focus:border-accent focus:ring-accent/20 w-full rounded-lg border bg-white p-3 text-sm outline-none focus:ring-3"
                     />
                   </Field>
                 </div>
 
                 <div className="space-y-2.5 border-t border-slate-100 pt-3">
-                  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#191c1e]">
+                  <label className="text-fg flex cursor-pointer items-center gap-2 text-xs font-medium">
                     <input
                       type="checkbox"
                       checked={isMandatory}
                       onChange={(e) => setIsMandatory(e.target.checked)}
-                      className="size-4 rounded border-[#c4c6d2] text-[#002b6b]"
+                      className="border-line-strong text-accent size-4 rounded"
                     />
                     <span>Đây là tiêu chí bắt buộc (sinh viên phải đạt để được xét tuyển)</span>
                   </label>
 
-                  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#191c1e]">
+                  <label className="text-fg flex cursor-pointer items-center gap-2 text-xs font-medium">
                     <input
                       type="checkbox"
                       checked={allowMultipleEvidence}
                       onChange={(e) => setAllowMultipleEvidence(e.target.checked)}
-                      className="size-4 rounded border-[#c4c6d2] text-[#002b6b]"
+                      className="border-line-strong text-accent size-4 rounded"
                     />
                     <span>Cho phép sinh viên nộp nhiều file minh chứng</span>
                   </label>
@@ -434,12 +434,12 @@ export function ScoringCriterionForm({
               </section>
 
               {/* 2. Student Form Fields + Inline Scoring Groups */}
-              <section className="rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-xs">
-                <div className="mb-4 flex items-center gap-2 border-b border-[#f1f5f9] pb-3">
-                  <span className="grid size-6 place-items-center rounded-full bg-[#e9efff] text-xs font-bold text-[#002b6b]">
+              <section className="border-line-strong rounded-xl border bg-white p-5 shadow-xs">
+                <div className="border-line mb-4 flex items-center gap-2 border-b pb-3">
+                  <span className="bg-accent-soft text-accent grid size-6 place-items-center rounded-full text-xs font-bold">
                     2
                   </span>
-                  <h3 className="text-sm font-bold text-[#191c1e]">
+                  <h3 className="text-fg text-sm font-bold">
                     Thông tin sinh viên cần nộp & Quy tắc chấm điểm
                   </h3>
                 </div>
@@ -454,17 +454,17 @@ export function ScoringCriterionForm({
               </section>
 
               {/* 3. Scoring & Limit Configuration Card */}
-              <section className="space-y-4 rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-xs">
-                <div className="flex items-center gap-2 border-b border-[#f1f5f9] pb-3">
-                  <span className="grid size-6 place-items-center rounded-full bg-[#e9efff] text-xs font-bold text-[#002b6b]">
+              <section className="border-line-strong space-y-4 rounded-xl border bg-white p-5 shadow-xs">
+                <div className="border-line flex items-center gap-2 border-b pb-3">
+                  <span className="bg-accent-soft text-accent grid size-6 place-items-center rounded-full text-xs font-bold">
                     3
                   </span>
-                  <h3 className="text-sm font-bold text-[#191c1e]">Cấu hình điểm và trọng số</h3>
+                  <h3 className="text-fg text-sm font-bold">Cấu hình điểm và trọng số</h3>
                 </div>
 
                 {/* Max Score Cap Option */}
-                <div className="space-y-3 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-4">
-                  <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[#191c1e] sm:text-sm">
+                <div className="border-line bg-bg space-y-3 rounded-lg border p-4">
+                  <label className="text-fg flex cursor-pointer items-center gap-2.5 text-xs font-medium sm:text-sm">
                     <input
                       type="checkbox"
                       checked={hasMaxScoreCap}
@@ -478,7 +478,7 @@ export function ScoringCriterionForm({
                           );
                         }
                       }}
-                      className="size-4 rounded border-[#c4c6d2] text-[#002b6b]"
+                      className="border-line-strong text-accent size-4 rounded"
                     />
                     <span>Giới hạn điểm tối đa cho tiêu chí này</span>
                   </label>
@@ -498,10 +498,10 @@ export function ScoringCriterionForm({
                       </Field>
                     </div>
                   ) : (
-                    <p className="text-xs text-[#62656f]">
+                    <p className="text-fg-subtle text-xs">
                       Không áp dụng điểm tối đa. Điểm tối đa sẽ được tính theo tổng điểm các quy tắc
                       chấm điểm (hiện tại:{' '}
-                      <strong className="font-semibold text-[#002b6b]">
+                      <strong className="text-accent font-semibold">
                         {calculatedTheoreticalMax === null
                           ? 'Chưa giới hạn'
                           : `${calculatedTheoreticalMax} đ`}
@@ -518,7 +518,7 @@ export function ScoringCriterionForm({
               </section>
 
               {/* Bottom Inline Actions */}
-              <div className="flex items-center justify-between rounded-xl border border-[#c4c6d2] bg-white p-4 shadow-xs">
+              <div className="border-line-strong flex items-center justify-between rounded-xl border bg-white p-4 shadow-xs">
                 <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
                   <ArrowLeft className="mr-1.5 size-4" /> Quay lại danh sách
                 </Button>
@@ -529,7 +529,7 @@ export function ScoringCriterionForm({
                   <Button
                     type="submit"
                     disabled={isSubmitting}
-                    className="bg-[#002b6b] px-6 font-semibold text-white hover:bg-[#002257]"
+                    className="bg-accent hover:bg-accent-strong px-6 font-semibold text-white"
                   >
                     {isSubmitting ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo tiêu chí'}
                   </Button>
@@ -544,16 +544,16 @@ export function ScoringCriterionForm({
               }`}
             >
               {/* Compact Preview Header & Max Score */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#c4c6d2] bg-white px-4 py-2.5 shadow-xs">
+              <div className="border-line-strong flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white px-4 py-2.5 shadow-xs">
                 <div className="flex items-center gap-2">
-                  <Eye className="size-4 text-[#002b6b]" />
-                  <span className="text-xs font-bold tracking-wide text-[#002b6b] uppercase">
+                  <Eye className="text-accent size-4" />
+                  <span className="text-accent text-xs font-bold tracking-wide uppercase">
                     Xem trước biểu mẫu sinh viên
                   </span>
                 </div>
-                <div className="text-xs text-[#434651]">
+                <div className="text-fg-muted text-xs">
                   <span>Điểm tối đa của tiêu chí: </span>
-                  <span className="font-bold text-[#002b6b]">
+                  <span className="text-accent font-bold">
                     {hasMaxScoreCap
                       ? `${maxScore} đ`
                       : calculatedTheoreticalMax === null

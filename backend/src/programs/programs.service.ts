@@ -4,11 +4,13 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 
 import { AchievementsService } from '../achievements/achievements.service';
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import type { CreateProgramDto } from './dto/create-program.dto';
+import type { DeleteProgramDto } from './dto/delete-program.dto';
 import type { UpdateProgramDto } from './dto/update-program.dto';
 import { parseEntryCohortCode } from './program-cohort';
 import { type ProgramScopeFilter, ProgramsRepository } from './programs.repository';
@@ -70,8 +72,11 @@ export class ProgramsService {
     };
   }
 
-  async listPrograms(user: AuthUser) {
-    const programs = await this.programsRepository.findPrograms(this.buildScopeFilter(user));
+  async listPrograms(user: AuthUser, archived = false) {
+    const programs = await this.programsRepository.findPrograms({
+      ...this.buildScopeFilter(user),
+      archivedAt: archived ? { $ne: null } : null,
+    });
     if (!programs.length) {
       return [];
     }
@@ -94,6 +99,7 @@ export class ProgramsService {
         classCapacitiesByProgramId.get(program._id.toString()) ?? []
       ).reduce<number>((total, capacity) => total + (capacity ?? program.studentsPerClass ?? 0), 0);
       return {
+        archivedAt: program.archivedAt?.toISOString() ?? null,
         code: program.code,
         createdAt: program.createdAt.toISOString(),
         description: program.description,
@@ -196,6 +202,9 @@ export class ProgramsService {
     if (!program) {
       throw new NotFoundException('Chương trình không tồn tại.');
     }
+    if (program.archivedAt) {
+      throw new ConflictException('Hãy khôi phục chương trình trước khi thay đổi trạng thái.');
+    }
 
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const isMajorHead =
@@ -208,11 +217,14 @@ export class ProgramsService {
     }
 
     const updated = await this.programsRepository.updateProgramStatus(id, status);
+    if (!updated) {
+      throw new ConflictException('Trạng thái chương trình đã thay đổi. Vui lòng tải lại.');
+    }
     return {
-      code: updated!.code,
-      id: updated!._id.toString(),
-      name: updated!.name,
-      status: updated!.status,
+      code: updated.code,
+      id: updated._id.toString(),
+      name: updated.name,
+      status: updated.status,
     };
   }
 
@@ -220,6 +232,9 @@ export class ProgramsService {
     const program = await this.programsRepository.findProgramById(id);
     if (!program) {
       throw new NotFoundException('Chương trình không tồn tại.');
+    }
+    if (program.archivedAt) {
+      throw new ConflictException('Hãy khôi phục chương trình trước khi chỉnh sửa.');
     }
 
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
@@ -402,10 +417,38 @@ export class ProgramsService {
     return { id: updated._id.toString(), talentedEngineerYear: updated.talentedEngineerYear };
   }
 
-  async deleteProgram(id: string, user: AuthUser, adminReason?: string) {
+  async getDeletionImpact(id: string, user: AuthUser) {
+    const program = await this.programsRepository.findProgramById(id);
+    if (
+      !program ||
+      !(
+        user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+        (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode))
+      )
+    ) {
+      throw new NotFoundException('Không tìm thấy chương trình trong phạm vi quản lý.');
+    }
+    return this.programsRepository.getDeletionImpact(program);
+  }
+
+  async deleteProgram(id: string, user: AuthUser, dto: DeleteProgramDto) {
     const program = await this.programsRepository.findProgramById(id);
     if (!program) {
       throw new NotFoundException('Chương trình không tồn tại.');
+    }
+    if (program.status === 'ACTIVE') {
+      throw new ConflictException('Hãy ngừng hoạt động chương trình trước khi xóa.');
+    }
+    if (program.status === 'DRAFT') {
+      const impact = await this.programsRepository.getDeletionImpact(program);
+      if (
+        impact.cycleCounts.total ||
+        impact.applicationCount ||
+        impact.enrollmentCount ||
+        impact.progressionHistoryCount
+      ) {
+        throw new ConflictException({ code: 'PROGRAM_DELETE_BLOCKED', ...impact });
+      }
     }
 
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
@@ -416,17 +459,47 @@ export class ProgramsService {
       throw new ForbiddenException('Bạn không có quyền xóa chương trình này.');
     }
 
-    if (isSystemAdmin && !adminReason?.trim()) {
+    if (isSystemAdmin && !dto.adminReason?.trim()) {
       throw new ForbiddenException('Quản trị viên hệ thống phải nhập lý do thực hiện.');
+    }
+    if (!(await this.programsRepository.passwordMatches(user.id, dto.password))) {
+      throw new UnauthorizedException({ code: 'INVALID_CONFIRMATION_PASSWORD' });
     }
 
     const paperFormFileIds = await this.programsRepository.deleteProgram(
       program._id,
       user,
-      adminReason,
+      dto.adminReason,
     );
     await this.achievementsService.removeUnreferencedFiles(paperFormFileIds);
     return { message: 'Đã xóa chương trình thành công.' };
+  }
+
+  async setArchived(id: string, user: AuthUser, archived: boolean) {
+    const program = await this.programsRepository.findProgramById(id);
+    if (
+      !program ||
+      !(
+        user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+        (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode))
+      )
+    ) {
+      throw new NotFoundException('Không tìm thấy chương trình trong phạm vi quản lý.');
+    }
+    if (program.status !== 'INACTIVE') {
+      throw new ConflictException(
+        'Chỉ có thể lưu trữ hoặc khôi phục chương trình đã ngừng hoạt động.',
+      );
+    }
+    const updated = await this.programsRepository.setArchivedAt(
+      id,
+      archived ? new Date() : null,
+      user,
+    );
+    if (!updated) {
+      throw new ConflictException('Trạng thái lưu trữ đã thay đổi. Vui lòng tải lại danh sách.');
+    }
+    return { archivedAt: updated.archivedAt?.toISOString() ?? null, id, status: updated.status };
   }
 
   buildScopeFilter(user: AuthUser): ProgramScopeFilter {
@@ -448,6 +521,132 @@ export class ProgramsService {
       return { _id: { $in: user.programIds.length ? user.programIds : ['__NONE__'] } };
     }
     return { status: 'ACTIVE' };
+  }
+
+  async findProgramsByIds(
+    ids: string[],
+  ): Promise<Array<{ _id: string; code: string; name: string }>> {
+    if (!ids.length) {
+      return [];
+    }
+    const programs = await this.programsRepository.findPrograms({ _id: { $in: ids } });
+    return programs.map((p) => ({
+      _id: p._id.toString(),
+      code: p.code,
+      name: p.name,
+    }));
+  }
+
+  async findProgramIdsInScope(facultyCodes: string[], majorCodes: string[]): Promise<string[]> {
+    const conditions: Array<Record<string, unknown>> = [];
+    if (facultyCodes.length) {
+      conditions.push({ facultyCode: { $in: facultyCodes } });
+    }
+    if (majorCodes.length) {
+      conditions.push({ majorCode: { $in: majorCodes } });
+    }
+    if (!conditions.length) {
+      return [];
+    }
+    const programs = await this.programsRepository.findPrograms({ $or: conditions });
+    return programs.map((p) => p._id.toString());
+  }
+
+  async findFacultiesForCoordinator(
+    isAllScope: boolean,
+    userFacultyCodes: string[],
+  ): Promise<Array<{ code: string; name: string }>> {
+    const facultyCodes = !isAllScope && userFacultyCodes.length ? userFacultyCodes : undefined;
+    const faculties = await this.programsRepository.findActiveFaculties(facultyCodes);
+    return faculties.map((f) => ({ code: f.code, name: f.name }));
+  }
+
+  async findMajorsForCoordinator(
+    isAllScope: boolean,
+    userFacultyCodes: string[],
+    userMajorCodes: string[],
+  ): Promise<Array<{ code: string; facultyCode: string; name: string }>> {
+    const faculties = !isAllScope && userFacultyCodes.length ? userFacultyCodes : undefined;
+    let majors = await this.programsRepository.findActiveMajors(faculties);
+    if (!isAllScope && userMajorCodes.length) {
+      majors = majors.filter(
+        (m) =>
+          userMajorCodes.includes(m.code) ||
+          (m.facultyCode && userFacultyCodes.includes(m.facultyCode)),
+      );
+    }
+    return majors.map((m) => ({ code: m.code, facultyCode: m.facultyCode, name: m.name }));
+  }
+
+  async countProgramsById(id: string): Promise<number> {
+    const program = await this.programsRepository.findProgramById(id);
+    return program ? 1 : 0;
+  }
+
+  async countActiveProgramsByIds(ids: string[], majorCodes?: string[]): Promise<number> {
+    if (!ids.length) {
+      return 0;
+    }
+    const filter: Record<string, unknown> = {
+      _id: { $in: ids },
+    };
+    if (majorCodes && majorCodes.length > 0) {
+      filter.majorCode = { $in: majorCodes };
+    }
+    const programs = await this.programsRepository.findPrograms(filter);
+    return programs.length;
+  }
+
+  async findFacultyCodesByMajorCodes(majorCodes: string[]): Promise<string[]> {
+    if (!majorCodes.length) {
+      return [];
+    }
+    const majors = await this.programsRepository.findActiveMajors();
+    return majors
+      .filter((m) => majorCodes.includes(m.code) && m.facultyCode)
+      .map((m) => m.facultyCode);
+  }
+
+  async findMajorCodesByFacultyCodes(facultyCodes: string[]): Promise<string[]> {
+    if (!facultyCodes.length) {
+      return [];
+    }
+    const majors = await this.programsRepository.findActiveMajors(facultyCodes);
+    return majors.map((m) => m.code);
+  }
+
+  async findProgramsForCoordinatorOptions(
+    isAllScope: boolean,
+    userFacultyCodes: string[],
+    userMajorCodes: string[],
+  ): Promise<
+    Array<{ _id: string; code: string; facultyCode: string; majorCode: string; name: string }>
+  > {
+    const conditions: Array<Record<string, unknown>> = [];
+    if (!isAllScope) {
+      if (userFacultyCodes.length) {
+        conditions.push({ facultyCode: { $in: userFacultyCodes } });
+      }
+      if (userMajorCodes.length) {
+        conditions.push({ majorCode: { $in: userMajorCodes } });
+      }
+    }
+    const filter: Record<string, unknown> = {
+      status: { $ne: 'INACTIVE' },
+    };
+    if (conditions.length) {
+      filter.$or = conditions;
+    }
+    const programs = await this.programsRepository.findPrograms(filter);
+    return programs
+      .sort((a, b) => a.code.localeCompare(b.code))
+      .map((p) => ({
+        _id: p._id.toString(),
+        code: p.code,
+        facultyCode: p.facultyCode,
+        majorCode: p.majorCode,
+        name: p.name,
+      }));
   }
 
   private isDuplicateKeyError(error: unknown): boolean {

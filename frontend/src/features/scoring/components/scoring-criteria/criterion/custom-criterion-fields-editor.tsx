@@ -14,9 +14,9 @@ import type { ScoringGroup } from '@/features/scoring/types/scoring.types';
 import { notification } from '@/lib/notification';
 
 const fieldClass =
-  'h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm text-[#191c1e] outline-none transition focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20';
+  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent/20';
 
-const labelClass = 'mb-1.5 block text-xs font-semibold text-[#191c1e]';
+const labelClass = 'mb-1.5 block text-xs font-semibold text-fg';
 
 export function slugifyKey(label: string): string {
   const normalized = label
@@ -330,8 +330,8 @@ export function CustomCriterionFieldsEditor({
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h4 className="text-sm font-bold text-[#191c1e]">Thông tin sinh viên cần nộp</h4>
-          <p className="text-xs text-[#62656f]">
+          <h4 className="text-fg text-sm font-bold">Thông tin sinh viên cần nộp</h4>
+          <p className="text-fg-subtle text-xs">
             Định nghĩa các trường sinh viên cần khai báo và cấu hình cách chấm điểm tương ứng ngay
             bên dưới mỗi trường.
           </p>
@@ -340,14 +340,14 @@ export function CustomCriterionFieldsEditor({
           type="button"
           variant="outline"
           onClick={openAddDialog}
-          className="h-9 border-[#395ca5]/50 text-xs font-semibold text-[#002b6b] hover:bg-[#e9efff]/60"
+          className="border-accent/50 text-accent hover:bg-accent-soft/60 h-9 text-xs font-semibold"
         >
           <Plus className="mr-1 size-3.5" /> Thêm trường thông tin
         </Button>
       </div>
 
       {fields.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-[#c4c6d2] bg-[#fcfdff] p-6 text-center text-xs text-[#747782]">
+        <div className="border-line-strong bg-bg text-fg-subtle rounded-lg border border-dashed p-6 text-center text-xs">
           Chưa có trường thông tin nào. Nhấn <strong>Thêm trường thông tin</strong> để bắt đầu.
         </div>
       ) : (
@@ -360,29 +360,29 @@ export function CustomCriterionFieldsEditor({
             return (
               <div
                 key={field.key}
-                className="rounded-xl border border-[#e0e3e6] bg-white p-4 shadow-2xs transition hover:border-[#395ca5]/40"
+                className="border-line hover:border-accent/40 rounded-xl border bg-white p-4 shadow-2xs transition"
               >
                 {/* Field Row */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold text-[#191c1e]">{field.label}</span>
+                      <span className="text-fg text-xs font-bold">{field.label}</span>
                       {field.required ? (
-                        <span className="rounded bg-[#ffdad6] px-1.5 py-0.5 text-[10px] font-semibold text-[#93000a]">
+                        <span className="bg-danger-soft text-danger rounded px-1.5 py-0.5 text-[10px] font-semibold">
                           Bắt buộc
                         </span>
                       ) : null}
-                      <span className="rounded bg-[#f2f4f7] px-2 py-0.5 text-[11px] font-medium text-[#434651]">
+                      <span className="bg-surface-2 text-fg-muted rounded px-2 py-0.5 text-[11px] font-medium">
                         {FIELD_TYPE_LABELS[field.type]}
                       </span>
                       {isScored && (
-                        <span className="inline-flex items-center gap-1 rounded bg-[#d7f5e5] px-2 py-0.5 text-[10px] font-bold text-[#0b6b3e]">
+                        <span className="bg-ok-soft text-ok inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold">
                           <Sparkles className="size-2.5" /> Đang dùng tính điểm
                         </span>
                       )}
                     </div>
                     {field.placeholder ? (
-                      <p className="mt-0.5 truncate text-[11px] text-[#747782]">
+                      <p className="text-fg-subtle mt-0.5 truncate text-[11px]">
                         Gợi ý: {field.placeholder}
                       </p>
                     ) : null}
@@ -428,13 +428,13 @@ export function CustomCriterionFieldsEditor({
 
                 {/* Inline Scoring Checkbox (only for number or select) */}
                 {isScoreable && (
-                  <div className="mt-3 border-t border-[#f1f5f9] pt-3">
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#002b6b]">
+                  <div className="border-line mt-3 border-t pt-3">
+                    <label className="text-accent inline-flex cursor-pointer items-center gap-2 text-xs font-semibold">
                       <input
                         type="checkbox"
                         checked={isScored}
                         onChange={(e) => handleToggleScoring(field, e.target.checked)}
-                        className="size-4 rounded border-[#c4c6d2] text-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                        className="border-line-strong text-accent focus:ring-accent/20 size-4 rounded focus:ring-3"
                       />
                       <span>Dùng trường này để chấm điểm</span>
                     </label>
@@ -458,14 +458,14 @@ export function CustomCriterionFieldsEditor({
       )}
 
       {/* 2-Field Combination / Matrix Section */}
-      <div className="mt-6 rounded-xl border border-[#c4c6d2]/70 bg-white p-5">
+      <div className="border-line-strong/70 mt-6 rounded-xl border bg-white p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h4 className="flex items-center gap-2 text-sm font-bold text-[#191c1e]">
-              <Grid3X3 className="size-4 text-[#002b6b]" />
+            <h4 className="text-fg flex items-center gap-2 text-sm font-bold">
+              <Grid3X3 className="text-accent size-4" />
               Chấm điểm kết hợp 2 trường (Ma trận 2 chiều)
             </h4>
-            <p className="text-xs text-[#62656f]">
+            <p className="text-fg-subtle text-xs">
               Dùng cho các tiêu chí cần kết hợp 2 yếu tố (ví dụ: Loại chứng chỉ × Khoảng điểm, hoặc
               Cấp thi × Giải thưởng).
             </p>
@@ -474,7 +474,7 @@ export function CustomCriterionFieldsEditor({
             type="button"
             variant="outline"
             onClick={handleAddMatrix}
-            className="h-8 border-[#395ca5]/50 text-xs font-semibold text-[#002b6b] hover:bg-[#e9efff]/60"
+            className="border-accent/50 text-accent hover:bg-accent-soft/60 h-8 text-xs font-semibold"
           >
             <Plus className="mr-1 size-3.5" /> Thêm bảng ma trận
           </Button>
@@ -514,9 +514,9 @@ export function CustomCriterionFieldsEditor({
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
             onClick={() => setShowDialog(false)}
           />
-          <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#c4c6d2] bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#e2e8f0] px-5 py-4">
-              <h3 className="text-base font-bold text-[#191c1e]">
+          <div className="border-line-strong relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl">
+            <div className="border-line flex items-center justify-between border-b px-5 py-4">
+              <h3 className="text-fg text-base font-bold">
                 {editingIndex !== null ? 'Chỉnh sửa trường thông tin' : 'Thêm trường thông tin'}
               </h3>
               <button
@@ -565,7 +565,7 @@ export function CustomCriterionFieldsEditor({
                     value={fieldOptionsText}
                     onChange={(e) => setFieldOptionsText(e.target.value)}
                     placeholder="Ví dụ: Xuất sắc, Giỏi, Khá, Trung bình"
-                    className="w-full rounded-lg border border-[#c4c6d2] p-2.5 text-xs outline-none focus:border-[#002b6b] focus:ring-2 focus:ring-[#395ca5]/20"
+                    className="border-line-strong focus:border-accent focus:ring-accent/20 w-full rounded-lg border p-2.5 text-xs outline-none focus:ring-2"
                   />
                 </div>
               )}
@@ -575,7 +575,7 @@ export function CustomCriterionFieldsEditor({
                   <div className="flex flex-col">
                     <label className={`${labelClass} flex items-center justify-between`}>
                       <span>Giá trị tối thiểu</span>
-                      <span className="text-[10px] font-normal text-[#62656f]">(tùy chọn)</span>
+                      <span className="text-fg-subtle text-[10px] font-normal">(tùy chọn)</span>
                     </label>
                     <input
                       type="number"
@@ -588,7 +588,7 @@ export function CustomCriterionFieldsEditor({
                   <div className="flex flex-col">
                     <label className={`${labelClass} flex items-center justify-between`}>
                       <span>Giá trị tối đa</span>
-                      <span className="text-[10px] font-normal text-[#62656f]">(tùy chọn)</span>
+                      <span className="text-fg-subtle text-[10px] font-normal">(tùy chọn)</span>
                     </label>
                     <input
                       type="number"
@@ -601,7 +601,7 @@ export function CustomCriterionFieldsEditor({
                   <div className="flex flex-col">
                     <label className={`${labelClass} flex items-center justify-between`}>
                       <span>Bước nhảy</span>
-                      <span className="text-[10px] font-normal text-[#62656f]">(tùy chọn)</span>
+                      <span className="text-fg-subtle text-[10px] font-normal">(tùy chọn)</span>
                     </label>
                     <input
                       type="number"
@@ -627,19 +627,19 @@ export function CustomCriterionFieldsEditor({
               </div>
 
               <div>
-                <label className="flex cursor-pointer items-center gap-2 font-medium text-[#191c1e]">
+                <label className="text-fg flex cursor-pointer items-center gap-2 font-medium">
                   <input
                     type="checkbox"
                     checked={fieldRequired}
                     onChange={(e) => setFieldRequired(e.target.checked)}
-                    className="size-4 rounded border-[#c4c6d2] text-[#002b6b]"
+                    className="border-line-strong text-accent size-4 rounded"
                   />
                   <span>Bắt buộc sinh viên phải nhập</span>
                 </label>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-[#e2e8f0] bg-[#f8fafc] px-5 py-3">
+            <div className="border-line bg-bg flex items-center justify-end gap-2 border-t px-5 py-3">
               <Button
                 type="button"
                 variant="outline"
@@ -652,7 +652,7 @@ export function CustomCriterionFieldsEditor({
                 type="button"
                 size="sm"
                 onClick={handleSaveField}
-                className="bg-[#002b6b] text-white hover:bg-[#002257]"
+                className="bg-accent hover:bg-accent-strong text-white"
               >
                 {editingIndex !== null ? 'Cập nhật' : 'Thêm trường'}
               </Button>

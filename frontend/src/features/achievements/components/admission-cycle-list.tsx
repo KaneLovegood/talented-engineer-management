@@ -78,8 +78,8 @@ export function AdmissionCycleList({
           aria-labelledby="active-cycle-empty-title"
           className="flex flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs"
         >
-          <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 text-[#002b6b] ring-8 ring-blue-50/50">
-            <CalendarX2 className="size-8 text-[#002b6b]" />
+          <div className="text-accent mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 ring-8 ring-blue-50/50">
+            <CalendarX2 className="text-accent size-8" />
           </div>
           <h3 id="active-cycle-empty-title" className="mt-4 text-lg font-bold text-slate-900">
             Hiện tại chưa có đợt xét tuyển KSTN nào đang mở
@@ -95,7 +95,7 @@ export function AdmissionCycleList({
         <div className="grid shrink-0 gap-4 sm:grid-cols-3">
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
             <div className="flex items-center gap-3">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-[#002b6b] text-xs font-bold text-white">
+              <span className="bg-accent flex size-7 items-center justify-center rounded-lg text-xs font-bold text-white">
                 1
               </span>
               <h4 className="text-sm font-bold text-slate-900">Chuẩn bị thành tích</h4>
@@ -108,7 +108,7 @@ export function AdmissionCycleList({
 
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
             <div className="flex items-center gap-3">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-[#002b6b] text-xs font-bold text-white">
+              <span className="bg-accent flex size-7 items-center justify-center rounded-lg text-xs font-bold text-white">
                 2
               </span>
               <h4 className="text-sm font-bold text-slate-900">Theo dõi đợt mở</h4>
@@ -121,7 +121,7 @@ export function AdmissionCycleList({
 
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
             <div className="flex items-center gap-3">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-[#002b6b] text-xs font-bold text-white">
+              <span className="bg-accent flex size-7 items-center justify-center rounded-lg text-xs font-bold text-white">
                 3
               </span>
               <h4 className="text-sm font-bold text-slate-900">Nộp hồ sơ</h4>
@@ -142,7 +142,7 @@ export function AdmissionCycleList({
       <div className="flex items-center justify-between">
         <div>
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <GraduationCap className="size-5 text-[#002b6b]" />
+            <GraduationCap className="text-accent size-5" />
             Đợt xét tuyển ({cycles.length})
           </h2>
           <p className="text-xs text-slate-500">
@@ -178,17 +178,17 @@ export function AdmissionCycleList({
                 );
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="group relative cursor-pointer overflow-hidden rounded-2xl border border-[#395ca5]/20 bg-gradient-to-br from-white via-white to-[#f0f4fd] p-5 shadow-[0_2px_12px_rgba(0,43,107,0.04)] transition-all duration-200 hover:border-[#002b6b]/40 hover:shadow-md sm:p-6"
+              className="group border-accent/20 hover:border-accent/40 from-surface via-surface to-accent-soft/20 relative cursor-pointer overflow-hidden rounded-2xl border bg-gradient-to-br p-5 shadow-sm transition-all duration-200 hover:shadow-md sm:p-6"
             >
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex min-w-0 flex-1 items-start gap-4">
-                  <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-[#395ca5]/20 bg-[#e9efff] text-[#002b6b] shadow-2xs">
+                  <div className="border-accent/20 bg-accent-soft text-accent grid size-12 shrink-0 place-items-center rounded-2xl border shadow-2xs">
                     <GraduationCap className="size-6" />
                   </div>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md border border-[#395ca5]/30 bg-[#e9efff]/80 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#002b6b]">
+                      <span className="border-accent/30 bg-accent-soft/80 text-accent rounded-md border px-2.5 py-0.5 font-mono text-[11px] font-bold">
                         {cycle.scoringRuleSet.code}
                       </span>
                       <span
@@ -276,7 +276,7 @@ export function AdmissionCycleList({
                       );
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="h-10 cursor-pointer border border-[#002b6b]/40 bg-white font-semibold text-[#002b6b] shadow-2xs transition-all group-hover:border-[#002b6b] group-hover:bg-[#002b6b] group-hover:text-white hover:border-[#002b6b] hover:bg-[#002b6b] hover:text-white"
+                    className="border-accent/40 text-accent group-hover:border-accent group-hover:bg-accent hover:border-accent hover:bg-accent h-10 cursor-pointer border bg-white font-semibold shadow-2xs transition-all group-hover:text-white hover:text-white"
                   >
                     <Eye className="mr-1.5 size-4" />
                     {isNeedsSupplement

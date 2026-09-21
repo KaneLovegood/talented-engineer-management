@@ -18,6 +18,8 @@ COPY . .
 # Build Next.js app in production mode
 ENV NODE_ENV=production
 ENV BACKEND_URL=http://backend:3000
+ARG NEXT_PUBLIC_APP_URL=https://kstn.fit.iuh.edu.vn
+ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN pnpm build
@@ -31,6 +33,7 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV BACKEND_URL=http://backend:3000
+ENV NEXT_PUBLIC_APP_URL=https://kstn.fit.iuh.edu.vn
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=4000
 ENV HOSTNAME=0.0.0.0

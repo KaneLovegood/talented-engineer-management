@@ -162,7 +162,7 @@ export function PaperApplicationDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="paper-dialog-title"
-      className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-[#191c1e]/50 p-4 backdrop-blur-xs"
+      className="animate-in fade-in bg-fg/50 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <section
@@ -170,16 +170,16 @@ export function PaperApplicationDialog({
         className="animate-in zoom-in-95 flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#e0e3e6] bg-slate-50/70 px-6 py-4">
+        <div className="border-line flex items-center justify-between border-b bg-slate-50/70 px-6 py-4">
           <div className="flex items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-xl bg-[#e9efff] text-[#002b6b]">
+            <span className="bg-accent-soft text-accent grid size-10 place-items-center rounded-xl">
               <UserPlus className="size-5" />
             </span>
             <div>
-              <h2 id="paper-dialog-title" className="text-lg font-bold text-[#191c1e]">
+              <h2 id="paper-dialog-title" className="text-fg text-lg font-bold">
                 Tiếp nhận hồ sơ giấy (Nhập hộ)
               </h2>
-              <p className="text-xs text-[#434651]">
+              <p className="text-fg-muted text-xs">
                 Dành cho Cán bộ tiếp nhận hồ sơ trực tiếp tại Văn phòng Khoa:{' '}
                 <span className="font-semibold text-slate-800">{cycleName}</span>
               </p>
@@ -209,7 +209,7 @@ export function PaperApplicationDialog({
 
           {/* Student code lookup */}
           <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4">
-            <label className="block text-xs font-bold text-[#002b6b]">
+            <label className="text-accent block text-xs font-bold">
               MÃ SỐ SINH VIÊN (MSSV) <span className="text-rose-600">*</span>
             </label>
             <input
@@ -220,7 +220,7 @@ export function PaperApplicationDialog({
                 setStudentCode(e.target.value);
               }}
               placeholder="VD: 20012345"
-              className="mt-1.5 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 font-mono text-sm font-semibold focus:border-[#002b6b] focus:outline-none"
+              className="border-line-strong focus:border-accent mt-1.5 h-10 w-full rounded-lg border bg-white px-3 font-mono text-sm font-semibold focus:outline-none"
             />
             <p className="mt-1 text-[11px] text-slate-600">
               Hệ thống sẽ kiểm tra tài khoản sinh viên và điều kiện dự tuyển của sinh viên này đối
@@ -245,7 +245,7 @@ export function PaperApplicationDialog({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Nguyễn Văn A"
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                  className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                 />
               </div>
 
@@ -270,7 +270,7 @@ export function PaperApplicationDialog({
                   value={placeOfBirth}
                   onChange={(e) => setPlaceOfBirth(e.target.value)}
                   placeholder="TP. Hồ Chí Minh"
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                  className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                 />
               </div>
 
@@ -284,7 +284,7 @@ export function PaperApplicationDialog({
                   value={className}
                   onChange={(e) => setClassName(e.target.value)}
                   placeholder="DHKTPM19A"
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                  className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                 />
               </div>
 
@@ -298,7 +298,7 @@ export function PaperApplicationDialog({
                   value={cohortCode}
                   onChange={(e) => setCohortCode(e.target.value)}
                   placeholder="K19"
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                  className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                 />
               </div>
 
@@ -312,7 +312,7 @@ export function PaperApplicationDialog({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="0912345678"
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                  className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                 />
               </div>
 
@@ -326,7 +326,7 @@ export function PaperApplicationDialog({
                   value={majorName}
                   onChange={(e) => setMajorName(e.target.value)}
                   placeholder="Kỹ thuật phần mềm"
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                  className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                 />
               </div>
 
@@ -337,7 +337,7 @@ export function PaperApplicationDialog({
                   value={specialization}
                   onChange={(e) => setSpecialization(e.target.value)}
                   placeholder="Phát triển phần mềm"
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                  className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                 />
               </div>
 
@@ -351,7 +351,7 @@ export function PaperApplicationDialog({
                   value={facultyName}
                   onChange={(e) => setFacultyName(e.target.value)}
                   placeholder="Khoa Công nghệ Thông tin"
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                  className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                 />
               </div>
             </div>
@@ -367,7 +367,7 @@ export function PaperApplicationDialog({
                   value={academicResult}
                   onChange={(e) => setAcademicResult(e.target.value)}
                   placeholder="VD: Điểm trung bình tích lũy: 3.65 (Xuất sắc)"
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                  className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                 />
               </div>
 
@@ -381,7 +381,7 @@ export function PaperApplicationDialog({
                   value={conductResult}
                   onChange={(e) => setConductResult(e.target.value)}
                   placeholder="VD: Điểm rèn luyện: 92 (Xuất sắc)"
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                  className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                 />
               </div>
 
@@ -394,7 +394,7 @@ export function PaperApplicationDialog({
                   value={languageCertificate}
                   onChange={(e) => setLanguageCertificate(e.target.value)}
                   placeholder="VD: IELTS 7.0 / TOEIC 850"
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                  className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
                 />
               </div>
 
@@ -407,7 +407,7 @@ export function PaperApplicationDialog({
                   onChange={(e) => setAcademicAchievements(e.target.value)}
                   rows={2}
                   placeholder="Các giải thưởng sinh viên nghiên cứu khoa học, Olympic, chứng chỉ..."
-                  className="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-xs focus:border-[#002b6b] focus:outline-none"
+                  className="focus:border-accent mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-xs focus:outline-none"
                 />
               </div>
 
@@ -417,7 +417,7 @@ export function PaperApplicationDialog({
                   id="commitment"
                   checked={commitmentAccepted}
                   onChange={(e) => setCommitmentAccepted(e.target.checked)}
-                  className="size-4 rounded text-[#002b6b]"
+                  className="text-accent size-4 rounded"
                 />
                 <label htmlFor="commitment" className="cursor-pointer text-xs text-slate-700">
                   Sinh viên đã ký cam kết tính trung thực của các thông tin trong đơn
@@ -434,7 +434,7 @@ export function PaperApplicationDialog({
 
             <div className="flex items-center gap-3">
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                <UploadCloud className="size-4 text-[#002b6b]" />
+                <UploadCloud className="text-accent size-4" />
                 <span>{scanFile ? scanFile.name : 'Chọn tệp scan đơn (PDF / Hình ảnh)'}</span>
                 <input
                   type="file"
@@ -443,7 +443,7 @@ export function PaperApplicationDialog({
                   className="hidden"
                 />
               </label>
-              {isUploadingFile && <LoaderCircle className="size-4 animate-spin text-[#002b6b]" />}
+              {isUploadingFile && <LoaderCircle className="text-accent size-4 animate-spin" />}
               {uploadedAttachmentId && (
                 <span className="text-xs font-semibold text-emerald-700">✓ Đã tải tệp lên</span>
               )}
@@ -456,7 +456,7 @@ export function PaperApplicationDialog({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Ghi chú thêm của cán bộ tiếp nhận (nếu có)..."
-                className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-[#002b6b] focus:outline-none"
+                className="focus:border-accent mt-1 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs focus:outline-none"
               />
             </div>
           </div>
@@ -474,7 +474,7 @@ export function PaperApplicationDialog({
             <Button
               type="submit"
               disabled={recordMutation.isPending || isUploadingFile || !studentCode.trim()}
-              className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong text-white"
             >
               {recordMutation.isPending ? (
                 <>

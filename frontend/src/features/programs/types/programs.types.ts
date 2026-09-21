@@ -33,6 +33,7 @@ export interface ProgramCreationOptions {
 }
 
 export interface ProgramSummary {
+  archivedAt?: string | null;
   code: string;
   createdAt: string;
   description: string;
@@ -48,6 +49,15 @@ export interface ProgramSummary {
   studentsPerClass?: number | null;
   totalClassCapacity?: number;
   talentedEngineerYear: number;
+}
+
+export interface ProgramDeletionImpact {
+  applicationCount: number;
+  classCount: number;
+  cycleCounts: { draft: number; inProgress: number; published: number; total: number };
+  enrollmentCount: number;
+  progressionHistoryCount: number;
+  scoringVersions: string[];
 }
 
 export interface CreateProgramInput {

@@ -2,14 +2,14 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, CheckSquare, LoaderCircle, Sliders, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { notification, notifyApiError } from '@/lib/notification';
 
 import { assignCoordinatorDelegation } from '../api/users.api';
 import { userCreationOptionsQueryOptions, usersQueryKeys } from '../hooks/users.queries';
-import type { CoordinatorDelegation } from '../types/users.types';
+import type { CoordinatorDelegation, UserCreationOptions } from '../types/users.types';
 
 interface CoordinatorAssignmentDialogProps {
   coordinator: CoordinatorDelegation | null;
@@ -17,30 +17,27 @@ interface CoordinatorAssignmentDialogProps {
   onClose: () => void;
 }
 
-export function CoordinatorAssignmentDialog({
+interface CoordinatorAssignmentContentProps {
+  coordinator: CoordinatorDelegation;
+  onClose: () => void;
+  options: UserCreationOptions | undefined;
+}
+
+function CoordinatorAssignmentContent({
   coordinator,
-  isOpen,
   onClose,
-}: CoordinatorAssignmentDialogProps) {
+  options,
+}: CoordinatorAssignmentContentProps) {
   const queryClient = useQueryClient();
-  const optionsQuery = useQuery(userCreationOptionsQueryOptions());
-  const options = optionsQuery.data;
-
-  const [selectedPrograms, setSelectedPrograms] = useState<string[]>([]);
-  const [selectedRuleSets, setSelectedRuleSets] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (coordinator) {
-      setSelectedPrograms(coordinator.assignedPrograms.map((p) => p.id));
-      setSelectedRuleSets(coordinator.delegatedRuleSets.map((rs) => rs.id));
-    }
-  }, [coordinator]);
+  const [selectedPrograms, setSelectedPrograms] = useState<string[]>(() =>
+    coordinator.assignedPrograms.map((p) => p.id),
+  );
+  const [selectedRuleSets, setSelectedRuleSets] = useState<string[]>(() =>
+    coordinator.delegatedRuleSets.map((rs) => rs.id),
+  );
 
   const assignMutation = useMutation({
     mutationFn: (input: { programIds: string[]; scoringRuleSetIds: string[] }) => {
-      if (!coordinator) {
-        throw new Error('No coordinator selected');
-      }
       return assignCoordinatorDelegation(coordinator.id, input);
     },
     onSuccess: () => {
@@ -55,33 +52,25 @@ export function CoordinatorAssignmentDialog({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!coordinator) {
-      return;
-    }
-
     assignMutation.mutate({
       programIds: selectedPrograms,
       scoringRuleSetIds: selectedRuleSets,
     });
   };
 
-  if (!isOpen || !coordinator) {
-    return null;
-  }
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-xs">
       <div className="relative my-8 w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-4">
+        <div className="border-line flex items-center justify-between border-b pb-4">
           <div className="flex items-center gap-2">
-            <div className="grid size-9 place-items-center rounded-lg bg-[#d9e2ff] text-[#002b6b]">
+            <div className="bg-accent-soft text-accent grid size-9 place-items-center rounded-lg">
               <Sliders className="size-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-[#191c1e]">Phân quyền Người phụ trách</h2>
-              <p className="text-xs text-[#728287]">
+              <h2 className="text-fg text-lg font-bold">Phân quyền Người phụ trách</h2>
+              <p className="text-fg-subtle text-xs">
                 Gán quyền quản lý chương trình và bộ tiêu chí cho{' '}
-                <span className="font-semibold text-[#002b6b]">{coordinator.name}</span> (
+                <span className="text-accent font-semibold">{coordinator.name}</span> (
                 {coordinator.institutionalCode})
               </p>
             </div>
@@ -89,7 +78,7 @@ export function CoordinatorAssignmentDialog({
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-[#728287] transition-colors hover:bg-[#eceef1] hover:text-[#191c1e]"
+            className="text-fg-subtle hover:bg-surface-2 hover:text-fg grid size-8 place-items-center rounded-lg transition-colors"
           >
             <X className="size-5" />
           </button>
@@ -97,25 +86,25 @@ export function CoordinatorAssignmentDialog({
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-5">
           {/* Section 1: Assigned Programs */}
-          <div className="rounded-xl border border-[#e0e3e6] bg-[#f7f9fc] p-4">
+          <div className="border-line bg-bg rounded-xl border p-4">
             <div className="flex items-center gap-2">
-              <BookOpen className="size-4 text-[#002b6b]" />
-              <h3 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase">
+              <BookOpen className="text-accent size-4" />
+              <h3 className="text-accent text-xs font-bold tracking-wider uppercase">
                 1. Phân công chương trình học KSTN
               </h3>
             </div>
-            <p className="mt-1 text-xs text-[#728287]">
+            <p className="text-fg-subtle mt-1 text-xs">
               Người phụ trách được phân công chương trình sẽ có quyền quản lý chương trình và bộ
               tiêu chí gắn liền.
             </p>
 
-            <div className="mt-3 max-h-44 overflow-y-auto rounded-lg border border-[#c4c6d2] bg-white p-2">
+            <div className="border-line-strong mt-3 max-h-44 overflow-y-auto rounded-lg border bg-white p-2">
               {options?.programs.length ? (
                 <div className="space-y-1">
                   {options.programs.map((program) => (
                     <label
                       key={program.code}
-                      className="flex cursor-pointer items-center justify-between rounded-md p-2 transition-colors hover:bg-[#f2f4f7]"
+                      className="hover:bg-surface-2 flex cursor-pointer items-center justify-between rounded-md p-2 transition-colors"
                     >
                       <div className="flex items-center gap-2">
                         <input
@@ -130,11 +119,11 @@ export function CoordinatorAssignmentDialog({
                               );
                             }
                           }}
-                          className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
+                          className="border-line-strong text-accent focus:ring-accent rounded"
                         />
                         <div>
-                          <div className="text-xs font-semibold text-[#191c1e]">{program.name}</div>
-                          <div className="text-[11px] text-[#728287]">Mã: {program.code}</div>
+                          <div className="text-fg text-xs font-semibold">{program.name}</div>
+                          <div className="text-fg-subtle text-[11px]">Mã: {program.code}</div>
                         </div>
                       </div>
                       <span className="rounded-md bg-purple-50 px-2 py-0.5 text-[10px] font-medium text-purple-700">
@@ -152,25 +141,25 @@ export function CoordinatorAssignmentDialog({
           </div>
 
           {/* Section 2: Delegated Criteria Sets */}
-          <div className="rounded-xl border border-[#e0e3e6] bg-[#f7f9fc] p-4">
+          <div className="border-line bg-bg rounded-xl border p-4">
             <div className="flex items-center gap-2">
-              <CheckSquare className="size-4 text-[#002b6b]" />
-              <h3 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase">
+              <CheckSquare className="text-accent size-4" />
+              <h3 className="text-accent text-xs font-bold tracking-wider uppercase">
                 2. Ủy quyền trực tiếp bộ tiêu chí đánh giá
               </h3>
             </div>
-            <p className="mt-1 text-xs text-[#728287]">
+            <p className="text-fg-subtle mt-1 text-xs">
               Cấp quyền cho Người phụ trách được CRUD bộ tiêu chí do bạn tạo hoặc trong ngành bạn
               quản lý.
             </p>
 
-            <div className="mt-3 max-h-44 overflow-y-auto rounded-lg border border-[#c4c6d2] bg-white p-2">
+            <div className="border-line-strong mt-3 max-h-44 overflow-y-auto rounded-lg border bg-white p-2">
               {options?.ruleSets.length ? (
                 <div className="space-y-1">
                   {options.ruleSets.map((rs) => (
                     <label
                       key={rs.id}
-                      className="flex cursor-pointer items-center justify-between rounded-md p-2 transition-colors hover:bg-[#f2f4f7]"
+                      className="hover:bg-surface-2 flex cursor-pointer items-center justify-between rounded-md p-2 transition-colors"
                     >
                       <div className="flex items-center gap-2">
                         <input
@@ -183,11 +172,11 @@ export function CoordinatorAssignmentDialog({
                               setSelectedRuleSets(selectedRuleSets.filter((id) => id !== rs.id));
                             }
                           }}
-                          className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
+                          className="border-line-strong text-accent focus:ring-accent rounded"
                         />
                         <div>
-                          <div className="text-xs font-semibold text-[#191c1e]">{rs.name}</div>
-                          <div className="text-[11px] text-[#728287]">Mã CT: {rs.programId}</div>
+                          <div className="text-fg text-xs font-semibold">{rs.name}</div>
+                          <div className="text-fg-subtle text-[11px]">Mã CT: {rs.programId}</div>
                         </div>
                       </div>
                       {rs.majorCode && (
@@ -213,7 +202,7 @@ export function CoordinatorAssignmentDialog({
             <Button
               type="submit"
               disabled={assignMutation.isPending}
-              className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong text-white"
             >
               {assignMutation.isPending ? (
                 <>
@@ -228,5 +217,27 @@ export function CoordinatorAssignmentDialog({
         </form>
       </div>
     </div>
+  );
+}
+
+export function CoordinatorAssignmentDialog({
+  coordinator,
+  isOpen,
+  onClose,
+}: CoordinatorAssignmentDialogProps) {
+  const optionsQuery = useQuery(userCreationOptionsQueryOptions());
+  const options = optionsQuery.data;
+
+  if (!isOpen || !coordinator) {
+    return null;
+  }
+
+  return (
+    <CoordinatorAssignmentContent
+      key={coordinator.id}
+      coordinator={coordinator}
+      onClose={onClose}
+      options={options}
+    />
   );
 }

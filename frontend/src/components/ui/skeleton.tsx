@@ -6,7 +6,7 @@ export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>
   return (
     <div
       aria-hidden="true"
-      className={cn('animate-pulse rounded-lg bg-[#e0e3e6] motion-reduce:animate-none', className)}
+      className={cn('bg-surface-3 animate-pulse rounded-lg motion-reduce:animate-none', className)}
       {...props}
     />
   );
@@ -35,7 +35,7 @@ export function CardGridSkeleton({
       {Array.from({ length: count }, (_, index) => (
         <div
           key={index}
-          className="min-h-64 rounded-xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
+          className="border-line/40 bg-surface min-h-64 rounded-xl border p-5 shadow-md"
         >
           <div className="flex items-start justify-between">
             <Skeleton className="size-11 rounded-full" />
@@ -66,18 +66,18 @@ export function TableSkeleton({
       role="status"
       aria-live="polite"
       className={cn(
-        'overflow-hidden rounded-xl border border-[#c4c6d2]/40 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]',
+        'border-line/40 bg-surface overflow-hidden rounded-xl border shadow-md',
         className,
       )}
     >
       <LoadingStatus label={label} />
       <div className="hidden md:block">
-        <div className="grid grid-cols-6 gap-5 bg-[#f2f4f7] px-5 py-4">
+        <div className="bg-surface-2 grid grid-cols-6 gap-5 px-5 py-4">
           {Array.from({ length: 6 }, (_, index) => (
             <Skeleton key={index} className="h-3 w-4/5" />
           ))}
         </div>
-        <div className="divide-y divide-[#e0e3e6]">
+        <div className="divide-surface-3 divide-y">
           {Array.from({ length: rows }, (_, index) => (
             <div key={index} className="grid min-h-20 grid-cols-6 items-center gap-5 px-5 py-4">
               <div>
@@ -91,7 +91,7 @@ export function TableSkeleton({
           ))}
         </div>
       </div>
-      <div className="divide-y divide-[#e0e3e6] md:hidden">
+      <div className="divide-surface-3 divide-y md:hidden">
         {Array.from({ length: Math.min(rows, 4) }, (_, index) => (
           <div key={index} className="space-y-4 p-4">
             <div className="flex justify-between gap-4">
@@ -132,7 +132,7 @@ export function FormSkeleton({
         {[4, 3].map((fieldCount, sectionIndex) => (
           <div
             key={sectionIndex}
-            className="rounded-xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
+            className="border-line/40 bg-surface rounded-xl border p-5 shadow-md"
           >
             <Skeleton className="h-6 w-48" />
             <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -146,12 +146,12 @@ export function FormSkeleton({
           </div>
         ))}
       </div>
-      <div className="rounded-xl border border-[#c4c6d2]/40 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] xl:col-span-4">
+      <div className="border-line/40 bg-surface rounded-xl border p-5 shadow-md xl:col-span-4">
         <Skeleton className="h-6 w-40" />
         {Array.from({ length: 5 }, (_, index) => (
           <div
             key={index}
-            className="flex justify-between border-b border-[#e0e3e6] py-4 last:border-0"
+            className="border-surface-3 flex justify-between border-b py-4 last:border-0"
           >
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-4 w-20" />
@@ -172,13 +172,13 @@ export function DetailSkeleton({
   return (
     <div role="status" aria-live="polite" className={cn('space-y-4 p-5', className)}>
       <LoadingStatus label={label} />
-      <div className="rounded-lg bg-[#f7f9fc] p-4">
+      <div className="bg-surface-2 rounded-lg p-4">
         <Skeleton className="h-4 w-full" />
         <Skeleton className="mt-2 h-4 w-4/5" />
         <Skeleton className="mt-3 h-3 w-48" />
       </div>
       {Array.from({ length: 3 }, (_, index) => (
-        <div key={index} className="rounded-xl border border-[#c4c6d2]/50 bg-white p-4">
+        <div key={index} className="border-line/50 bg-surface rounded-xl border p-4">
           <div className="flex justify-between gap-4">
             <Skeleton className="h-5 w-2/3" />
             <Skeleton className="h-6 w-20 rounded-full" />
@@ -202,10 +202,7 @@ export function ApplicationSkeleton({
     <div
       role="status"
       aria-live="polite"
-      className={cn(
-        'rounded-xl border border-[#c4c6d2] bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]',
-        className,
-      )}
+      className={cn('border-line bg-surface rounded-xl border p-5 shadow-md', className)}
     >
       <LoadingStatus label={label} />
       <div className="flex justify-between gap-4">
@@ -248,8 +245,8 @@ export function SearchLoadingSkeleton({
   return (
     <div role="status" aria-live="polite" className={cn('space-y-4', className)}>
       <LoadingStatus label={label} />
-      <div className="flex items-center gap-2 px-1 text-xs font-semibold tracking-[0.05em] text-[#002b6b] uppercase">
-        <span className="size-2 animate-ping rounded-full bg-[#002b6b]" />
+      <div className="text-accent flex items-center gap-2 px-1 text-xs font-semibold tracking-[0.05em] uppercase">
+        <span className="bg-accent size-2 animate-ping rounded-full" />
         <span>{label}</span>
       </div>
       <CardGridSkeleton count={count} label={label} />

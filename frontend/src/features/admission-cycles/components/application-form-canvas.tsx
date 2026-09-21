@@ -122,7 +122,7 @@ function RichEditableBlock({
       onInput={handleInput}
       onPaste={handlePaste}
       data-placeholder={placeholder}
-      className={`-mx-1 min-h-[1.25em] rounded px-1 transition-all outline-none focus:bg-blue-50/30 focus:ring-1 focus:ring-[#002b6b]/40 ${className}`}
+      className={`focus:ring-accent/40 -mx-1 min-h-[1.25em] rounded px-1 transition-all outline-none focus:bg-blue-50/30 focus:ring-1 ${className}`}
       style={style}
     />
   );
@@ -526,7 +526,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
         {/* Top Control Bar for Canvas Paper */}
         <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 font-semibold text-slate-700">
-            <FileText className="size-4 text-[#002b6b]" />
+            <FileText className="text-accent size-4" />
             <span>Bản mẫu đơn chuẩn A4</span>
           </div>
 
@@ -537,7 +537,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
               onClick={() => setIsPreviewWithSample(false)}
               className={`flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
                 !isPreviewWithSample
-                  ? 'bg-[#002b6b] text-white shadow-xs'
+                  ? 'bg-accent text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'
               }`}
             >
@@ -549,7 +549,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
               onClick={() => setIsPreviewWithSample(true)}
               className={`flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
                 isPreviewWithSample
-                  ? 'bg-[#002b6b] text-white shadow-xs'
+                  ? 'bg-accent text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'
               }`}
             >
@@ -584,9 +584,9 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                 }}
                 className={`group relative cursor-text rounded px-2 py-1 transition-all ${
                   isSelected
-                    ? 'bg-blue-50/15 shadow-2xs ring-2 ring-[#002b6b]'
+                    ? 'ring-accent bg-blue-50/15 shadow-2xs ring-2'
                     : 'hover:bg-slate-50/60 hover:ring-1 hover:ring-slate-300'
-                } ${isOver ? 'border-t-2 border-t-[#002b6b]' : ''}`}
+                } ${isOver ? 'border-t-accent border-t-2' : ''}`}
                 style={{
                   marginTop: `${block.style.marginTop ?? 0}px`,
                   marginBottom: `${block.style.marginBottom ?? 0}px`,
@@ -599,7 +599,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
               >
                 {/* Floating Drag Handle Badge */}
                 <div
-                  className={`absolute -top-3 left-1 z-20 flex cursor-grab items-center gap-1 rounded bg-[#002b6b] px-1.5 py-0.5 text-[9px] font-bold text-white shadow-xs transition-opacity ${
+                  className={`bg-accent absolute -top-3 left-1 z-20 flex cursor-grab items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold text-white shadow-xs transition-opacity ${
                     isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-75'
                   }`}
                 >
@@ -1079,7 +1079,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
         <div className="border-b border-slate-100 pb-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-[#002b6b]/10 text-[#002b6b]">
+              <span className="bg-accent/10 text-accent flex size-7 items-center justify-center rounded-lg">
                 <PenTool className="size-4" />
               </span>
               <div>
@@ -1107,7 +1107,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
               size="sm"
               onClick={() => saveMutation.mutate(blocks)}
               disabled={saveMutation.isPending}
-              className="h-9 w-full cursor-pointer bg-[#002b6b] text-xs font-bold text-white shadow-xs hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong h-9 w-full cursor-pointer text-xs font-bold text-white shadow-xs"
             >
               <Save className="mr-1.5 size-4" />
               {saveMutation.isPending ? 'Đang lưu bố cục...' : 'Lưu bố cục mới'}
@@ -1122,7 +1122,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
             onClick={() => setActiveSidebarTab('BLOCKS')}
             className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1.5 transition-all ${
               activeSidebarTab === 'BLOCKS'
-                ? 'bg-white font-bold text-[#002b6b] shadow-xs'
+                ? 'text-accent bg-white font-bold shadow-xs'
                 : 'text-slate-600 hover:text-slate-950'
             }`}
           >
@@ -1134,7 +1134,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
             onClick={() => setActiveSidebarTab('VARIABLES')}
             className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1.5 transition-all ${
               activeSidebarTab === 'VARIABLES'
-                ? 'bg-white font-bold text-[#002b6b] shadow-xs'
+                ? 'text-accent bg-white font-bold shadow-xs'
                 : 'text-slate-600 hover:text-slate-950'
             }`}
           >
@@ -1146,7 +1146,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
             onClick={() => setActiveSidebarTab('STYLE')}
             className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1.5 transition-all ${
               activeSidebarTab === 'STYLE'
-                ? 'bg-white font-bold text-[#002b6b] shadow-xs'
+                ? 'text-accent bg-white font-bold shadow-xs'
                 : 'text-slate-600 hover:text-slate-950'
             }`}
           >
@@ -1173,8 +1173,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   onClick={() => addNewBlock('CUSTOM_LINE_1COL')}
                   className="h-8.5 cursor-pointer justify-start px-2.5 text-xs font-medium text-slate-800 hover:border-blue-300 hover:bg-blue-50/50"
                 >
-                  <FilePlus2 className="mr-2 size-3.5 text-[#002b6b]" /> Dòng 1 cột (Nhãn + Đường
-                  chấm)
+                  <FilePlus2 className="text-accent mr-2 size-3.5" /> Dòng 1 cột (Nhãn + Đường chấm)
                 </Button>
                 <Button
                   type="button"
@@ -1183,7 +1182,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   onClick={() => addNewBlock('CUSTOM_LINE_2COL')}
                   className="h-8.5 cursor-pointer justify-start px-2.5 text-xs font-medium text-slate-800 hover:border-blue-300 hover:bg-blue-50/50"
                 >
-                  <Columns2 className="mr-2 size-3.5 text-[#002b6b]" /> Dòng 2 cột (Song song 2 mục)
+                  <Columns2 className="text-accent mr-2 size-3.5" /> Dòng 2 cột (Song song 2 mục)
                 </Button>
                 <Button
                   type="button"
@@ -1209,7 +1208,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   onClick={() => addNewBlock('CUSTOM_TEXT')}
                   className="h-8 cursor-pointer justify-start px-2 text-xs font-medium text-slate-700"
                 >
-                  <CaseSensitive className="mr-1.5 size-3.5 text-[#002b6b]" /> Văn bản
+                  <CaseSensitive className="text-accent mr-1.5 size-3.5" /> Văn bản
                 </Button>
                 <Button
                   type="button"
@@ -1218,7 +1217,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   onClick={() => addNewBlock('LOCATION_DATE')}
                   className="h-8 cursor-pointer justify-start px-2 text-xs font-medium text-slate-700"
                 >
-                  <CalendarDays className="mr-1.5 size-3.5 text-[#002b6b]" /> Ngày tháng
+                  <CalendarDays className="text-accent mr-1.5 size-3.5" /> Ngày tháng
                 </Button>
                 <Button
                   type="button"
@@ -1227,7 +1226,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   onClick={() => addNewBlock('DIVIDER')}
                   className="h-8 cursor-pointer justify-start px-2 text-xs font-medium text-slate-700"
                 >
-                  <Minus className="mr-1.5 size-3.5 text-[#002b6b]" /> Kẻ ngang
+                  <Minus className="text-accent mr-1.5 size-3.5" /> Kẻ ngang
                 </Button>
                 <Button
                   type="button"
@@ -1236,7 +1235,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                   onClick={() => addNewBlock('SIGNATURE')}
                   className="h-8 cursor-pointer justify-start px-2 text-xs font-medium text-slate-700"
                 >
-                  <User className="mr-1.5 size-3.5 text-[#002b6b]" /> Khối chữ ký
+                  <User className="text-accent mr-1.5 size-3.5" /> Khối chữ ký
                 </Button>
               </div>
             </div>
@@ -1246,7 +1245,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
         {/* TAB 2: BẢNG BIẾN TỰ ĐỘNG THÔNG MINH (PLACEHOLDERS) */}
         {activeSidebarTab === 'VARIABLES' && (
           <div className="space-y-3.5">
-            <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-2.5 text-[11.5px] leading-relaxed text-[#002b6b]">
+            <div className="text-accent rounded-xl border border-blue-100 bg-blue-50/70 p-2.5 text-[11.5px] leading-relaxed">
               <div className="flex items-center gap-1 font-bold">
                 <HelpCircle className="size-3.5 shrink-0" />
                 <span>Cơ chế lấy thông tin tự động:</span>
@@ -1268,7 +1267,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                 onClick={() => setActiveVariableCategory('ALL')}
                 className={`cursor-pointer rounded-md px-2 py-0.5 text-[10.5px] font-semibold ${
                   activeVariableCategory === 'ALL'
-                    ? 'bg-[#002b6b] text-white'
+                    ? 'bg-accent text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
@@ -1336,7 +1335,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                         {v.key}
                       </div>
                     </div>
-                    <span className="shrink-0 rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold shadow-2xs transition-colors group-hover:bg-[#002b6b] group-hover:text-white">
+                    <span className="group-hover:bg-accent shrink-0 rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold shadow-2xs transition-colors group-hover:text-white">
                       + Chèn
                     </span>
                   </div>
@@ -1365,7 +1364,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                           e.preventDefault();
                           executeRichCommand('bold');
                         }}
-                        className="cursor-pointer rounded px-2 py-1 text-slate-700 hover:bg-white hover:text-[#002b6b] hover:shadow-xs"
+                        className="hover:text-accent cursor-pointer rounded px-2 py-1 text-slate-700 hover:bg-white hover:shadow-xs"
                       >
                         <Bold className="size-3.5" />
                       </button>
@@ -1376,7 +1375,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                           e.preventDefault();
                           executeRichCommand('italic');
                         }}
-                        className="cursor-pointer rounded px-2 py-1 text-slate-700 hover:bg-white hover:text-[#002b6b] hover:shadow-xs"
+                        className="hover:text-accent cursor-pointer rounded px-2 py-1 text-slate-700 hover:bg-white hover:shadow-xs"
                       >
                         <Italic className="size-3.5" />
                       </button>
@@ -1387,7 +1386,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                           e.preventDefault();
                           executeRichCommand('underline');
                         }}
-                        className="cursor-pointer rounded px-2 py-1 text-slate-700 hover:bg-white hover:text-[#002b6b] hover:shadow-xs"
+                        className="hover:text-accent cursor-pointer rounded px-2 py-1 text-slate-700 hover:bg-white hover:shadow-xs"
                       >
                         <Underline className="size-3.5" />
                       </button>
@@ -1434,7 +1433,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                       onClick={() => updateActiveBlockStyle({ align: 'left' })}
                       className={`flex cursor-pointer items-center justify-center rounded py-1.5 transition-all ${
                         activeBlock.style.align === 'left'
-                          ? 'bg-white font-bold text-[#002b6b] shadow-xs'
+                          ? 'text-accent bg-white font-bold shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -1446,7 +1445,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                       onClick={() => updateActiveBlockStyle({ align: 'center' })}
                       className={`flex cursor-pointer items-center justify-center rounded py-1.5 transition-all ${
                         activeBlock.style.align === 'center'
-                          ? 'bg-white font-bold text-[#002b6b] shadow-xs'
+                          ? 'text-accent bg-white font-bold shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -1458,7 +1457,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                       onClick={() => updateActiveBlockStyle({ align: 'right' })}
                       className={`flex cursor-pointer items-center justify-center rounded py-1.5 transition-all ${
                         activeBlock.style.align === 'right'
-                          ? 'bg-white font-bold text-[#002b6b] shadow-xs'
+                          ? 'text-accent bg-white font-bold shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -1470,7 +1469,7 @@ export function ApplicationFormCanvas({ cycle }: ApplicationFormCanvasProps) {
                       onClick={() => updateActiveBlockStyle({ align: 'justify' })}
                       className={`flex cursor-pointer items-center justify-center rounded py-1.5 transition-all ${
                         activeBlock.style.align === 'justify'
-                          ? 'bg-white font-bold text-[#002b6b] shadow-xs'
+                          ? 'text-accent bg-white font-bold shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >

@@ -1,7 +1,7 @@
 'use client';
 
 import { Calendar as CalendarIcon } from 'lucide-react';
-import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useRef, useState } from 'react';
 
 export interface DateInputProps extends Omit<
   React.InputHTMLAttributes<HTMLInputElement>,
@@ -56,9 +56,7 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
     { className = '', disabled, error, onChange, placeholder = 'dd/mm/yyyy', value = '', ...props },
     ref,
   ) => {
-    const textInputRef = useRef<HTMLInputElement>(null);
     const pickerInputRef = useRef<HTMLInputElement>(null);
-    useImperativeHandle(ref, () => textInputRef.current as HTMLInputElement);
 
     const [displayText, setDisplayText] = useState(() => isoToDisplay(value));
 
@@ -140,7 +138,7 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
       <div className="relative flex w-full items-center">
         <input
           {...props}
-          ref={textInputRef}
+          ref={ref}
           type="text"
           disabled={disabled}
           value={displayText}
@@ -148,10 +146,8 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
           onBlur={handleTextBlur}
           placeholder={placeholder}
           maxLength={10}
-          className={`h-10 w-full rounded-lg border bg-white pr-10 pl-3 text-sm text-[#191c1e] transition outline-none placeholder:text-slate-400 focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20 disabled:cursor-not-allowed disabled:bg-[#f2f4f7] disabled:text-[#5d5f68] ${
-            error
-              ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
-              : 'border-[#c4c6d2]'
+          className={`text-fg focus:border-accent focus:ring-surface-tint/20 disabled:bg-surface-2 disabled:text-fg-subtle bg-surface placeholder:text-fg-subtle h-10 w-full rounded-lg border pr-10 pl-3 text-sm transition outline-none focus:ring-3 disabled:cursor-not-allowed ${
+            error ? 'border-danger focus:border-danger focus:ring-danger/20' : 'border-line'
           } ${className}`}
         />
 
@@ -172,7 +168,7 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
           tabIndex={-1}
           disabled={disabled}
           onClick={openCalendarPicker}
-          className="absolute right-2.5 flex size-6 items-center justify-center rounded text-slate-400 hover:text-slate-700 focus:outline-none disabled:cursor-not-allowed"
+          className="text-fg-subtle hover:text-fg absolute right-2.5 flex size-6 items-center justify-center rounded focus:outline-none disabled:cursor-not-allowed"
           title="Chọn ngày từ lịch"
         >
           <CalendarIcon className="size-4" />

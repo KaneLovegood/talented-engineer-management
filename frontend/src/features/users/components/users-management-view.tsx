@@ -4,8 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Edit2,
   Filter,
   GraduationCap,
@@ -21,6 +19,8 @@ import { useEffect, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
@@ -96,7 +96,7 @@ function getUserInitials(name: string): string {
 }
 
 export function UsersManagementView() {
-  const { user: currentUser, isSystemAdmin, canRead, canCreate, canUpdate, canDelete } = useRbac();
+  const { canRead, canCreate, canUpdate, canDelete } = useRbac();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
@@ -170,32 +170,30 @@ export function UsersManagementView() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f7f9fc] pb-24 text-[#191c1e] transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
         <div className="space-y-5">
           {/* Page Header */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <div className="grid size-10 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
+              <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
                 <Users className="size-5" />
               </div>
               <div>
-                <h1 className="text-xl font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+                <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
                   Quản lý tài khoản
                 </h1>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Quản lý thông tin và trạng thái tài khoản
-                </p>
               </div>
             </div>
 
             {canCreateUser ? (
               <Button
                 onClick={() => setIsCreateOpen(true)}
-                className="h-10 bg-[#002b6b] px-4 font-semibold text-white shadow-sm transition-all hover:bg-[#1a428a] hover:shadow-md active:scale-[0.98]"
+                title="Tạo tài khoản mới"
+                aria-label="Tạo tài khoản mới"
+                className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 font-semibold text-white shadow-sm transition-all hover:shadow-md active:scale-[0.98]"
               >
-                <Plus className="mr-2 size-4" />
-                Tạo tài khoản mới
+                <Plus className="size-5" />
               </Button>
             ) : null}
           </div>
@@ -214,7 +212,7 @@ export function UsersManagementView() {
                     setSearch(e.target.value);
                     setPage(1);
                   }}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 pr-9 pl-9 text-sm text-slate-800 transition-all outline-none placeholder:text-slate-400 focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#002b6b]/10"
+                  className="focus:border-accent focus:ring-accent/10 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 pr-9 pl-9 text-sm text-slate-800 transition-all outline-none placeholder:text-slate-400 focus:bg-white focus:ring-3"
                 />
                 {search && (
                   <button
@@ -242,7 +240,7 @@ export function UsersManagementView() {
                       setSelectedRole((e.target.value as RoleCode) || undefined);
                       setPage(1);
                     }}
-                    className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#002b6b]/10"
+                    className="focus:border-accent focus:ring-accent/10 h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:bg-white focus:ring-3"
                   >
                     <option value="">Tất cả vai trò</option>
                     {ROLE_CODES.map((r) => (
@@ -262,7 +260,7 @@ export function UsersManagementView() {
                       setSelectedMajor(e.target.value || undefined);
                       setPage(1);
                     }}
-                    className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#002b6b]/10"
+                    className="focus:border-accent focus:ring-accent/10 h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:bg-white focus:ring-3"
                   >
                     <option value="">Tất cả ngành</option>
                     {options?.majors.map((m) => (
@@ -282,7 +280,7 @@ export function UsersManagementView() {
                       setSelectedStatus((e.target.value as 'ACTIVE' | 'DISABLED') || undefined);
                       setPage(1);
                     }}
-                    className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:border-[#002b6b] focus:bg-white focus:ring-3 focus:ring-[#002b6b]/10"
+                    className="focus:border-accent focus:ring-accent/10 h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:bg-white focus:ring-3"
                   >
                     <option value="">Tất cả trạng thái</option>
                     <option value="ACTIVE">Hoạt động</option>
@@ -310,29 +308,29 @@ export function UsersManagementView() {
 
           {/* Table & Data List */}
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-            {usersQuery.isLoading ? (
+            {usersQuery.isLoading && (
               <TableSkeleton label="Đang tải danh sách tài khoản..." rows={6} />
-            ) : items.length === 0 ? (
-              <div className="p-12 text-center">
-                <div className="mx-auto grid size-12 place-items-center rounded-xl bg-slate-100 text-slate-400">
-                  <Users className="size-6" />
-                </div>
-                <h3 className="mt-3 text-sm font-bold text-slate-900">Không tìm thấy tài khoản</h3>
-                <p className="mt-1 text-xs text-slate-500">
-                  Thử thay đổi bộ lọc tìm kiếm hoặc tạo tài khoản mới.
-                </p>
-                {hasActiveFilters && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={resetFilters}
-                    className="mt-4 h-8 gap-1.5 text-xs"
-                  >
-                    <RotateCcw className="size-3.5" /> Xóa bộ lọc
-                  </Button>
-                )}
-              </div>
-            ) : (
+            )}
+            {!usersQuery.isLoading && items.length === 0 && (
+              <EmptyState
+                icon={<Users className="size-6" />}
+                title="Không tìm thấy tài khoản"
+                description="Thử thay đổi bộ lọc tìm kiếm hoặc tạo tài khoản mới."
+                action={
+                  hasActiveFilters ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={resetFilters}
+                      className="h-8 gap-1.5 text-xs"
+                    >
+                      <RotateCcw className="size-3.5" /> Xóa bộ lọc
+                    </Button>
+                  ) : undefined
+                }
+              />
+            )}
+            {!usersQuery.isLoading && items.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[960px] text-left text-sm">
                   <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold tracking-wider whitespace-nowrap text-slate-500 uppercase">
@@ -361,7 +359,7 @@ export function UsersManagementView() {
                         >
                           {/* Institutional Code */}
                           <td className="px-6 py-4 align-middle whitespace-nowrap">
-                            <span className="inline-flex items-center rounded-md border border-slate-200/70 bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-[#002b6b]">
+                            <span className="text-accent inline-flex items-center rounded-md border border-slate-200/70 bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold">
                               {item.institutionalCode}
                             </span>
                           </td>
@@ -369,11 +367,11 @@ export function UsersManagementView() {
                           {/* User Avatar + Name & Email */}
                           <td className="px-6 py-4 align-middle whitespace-nowrap">
                             <div className="flex items-center gap-3">
-                              <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#002b6b]/10 bg-gradient-to-br from-[#002b6b]/10 to-[#1a428a]/20 text-xs font-bold text-[#002b6b] shadow-2xs">
+                              <div className="border-accent/10 text-accent from-accent/10 to-accent-strong/20 flex size-9 shrink-0 items-center justify-center rounded-full border bg-gradient-to-br text-xs font-bold shadow-2xs">
                                 {getUserInitials(item.name)}
                               </div>
                               <div>
-                                <div className="font-semibold text-slate-900 transition-colors group-hover:text-[#002b6b]">
+                                <div className="group-hover:text-accent font-semibold text-slate-900 transition-colors">
                                   {item.name}
                                 </div>
                                 <div className="text-xs font-normal text-slate-500">
@@ -468,7 +466,7 @@ export function UsersManagementView() {
                                     size="sm"
                                     onClick={() => setEditingUser(item)}
                                     title="Chỉnh sửa tài khoản"
-                                    className="size-8 rounded-lg p-0 text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#002b6b]"
+                                    className="hover:text-accent size-8 rounded-lg p-0 text-slate-600 transition-colors hover:bg-slate-100"
                                   >
                                     <Edit2 className="size-4" />
                                   </Button>
@@ -510,36 +508,17 @@ export function UsersManagementView() {
 
             {/* Pagination Footer */}
             {pagination && pagination.totalPages > 1 && (
-              <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-6 py-3.5 sm:flex-row">
-                <div className="text-xs text-slate-500">
-                  Hiển thị <span className="font-medium text-slate-700">{items.length}</span> trên
-                  tổng số <span className="font-medium text-slate-700">{pagination.total}</span> tài
-                  khoản
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!pagination.hasPreviousPage}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="h-8 gap-1 rounded-lg border-slate-200 text-xs hover:bg-white"
-                  >
-                    <ChevronLeft className="size-3.5" /> Trước
-                  </Button>
-                  <span className="text-xs font-semibold text-slate-700">
-                    Trang {pagination.page} / {pagination.totalPages}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!pagination.hasNextPage}
-                    onClick={() => setPage((p) => p + 1)}
-                    className="h-8 gap-1 rounded-lg border-slate-200 text-xs hover:bg-white"
-                  >
-                    Sau <ChevronRight className="size-3.5" />
-                  </Button>
-                </div>
-              </div>
+              <Pagination
+                variant="bordered"
+                page={pagination.page}
+                totalPages={pagination.totalPages}
+                totalItems={pagination.total}
+                currentCount={items.length}
+                itemLabel="tài khoản"
+                hasPreviousPage={pagination.hasPreviousPage}
+                hasNextPage={pagination.hasNextPage}
+                onPageChange={(p) => setPage(p)}
+              />
             )}
           </div>
         </div>
@@ -548,6 +527,7 @@ export function UsersManagementView() {
       {/* Modals */}
       <CreateUserDialog isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} />
       <EditUserDialog
+        key={editingUser?.id ?? 'empty'}
         isOpen={Boolean(editingUser)}
         onClose={() => setEditingUser(null)}
         user={editingUser}

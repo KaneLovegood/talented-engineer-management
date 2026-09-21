@@ -1,17 +1,8 @@
 import { IsEnum } from 'class-validator';
 
-import { type CycleStatus } from '../cycle-status';
+import { CYCLE_STATUSES, type CycleStatus } from '../cycle-status';
 
 export class UpdateCycleStatusDto {
-  @IsEnum([
-    'DRAFT',
-    'SCHEDULED',
-    'OPEN',
-    'CLOSED',
-    'UNDER_REVIEW',
-    'RESULT_READY',
-    'PUBLISHED',
-    'CANCELLED',
-  ])
+  @IsEnum(CYCLE_STATUSES)
   status!: CycleStatus;
 }

@@ -38,20 +38,11 @@ import {
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification } from '@/lib/notification';
+import { toLocalDatetimeString } from '@/lib/utils';
 
 function getDefaultAcademicYear(): string {
   const year = new Date().getFullYear();
   return `${year}-${year + 1}`;
-}
-
-function toLocalDatetimeString(date: Date): string {
-  const pad = (n: number) => n.toString().padStart(2, '0');
-  const yyyy = date.getFullYear();
-  const MM = pad(date.getMonth() + 1);
-  const dd = pad(date.getDate());
-  const hh = pad(date.getHours());
-  const mm = pad(date.getMinutes());
-  return `${yyyy}-${MM}-${dd}T${hh}:${mm}`;
 }
 
 export function AdmissionCycleCreateView() {
@@ -284,16 +275,16 @@ export function AdmissionCycleCreateView() {
   }
 
   return (
-    <main className="mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-[#f7f9fc] py-6 text-[#191c1e] transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
+    <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="grid size-9 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b] sm:size-10">
+            <div className="bg-accent/10 text-accent grid size-9 place-items-center rounded-xl sm:size-10">
               <CalendarPlus className="size-4.5 sm:size-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold tracking-tight text-[#002b6b] sm:text-2xl">
+              <h1 className="text-accent text-lg font-bold tracking-tight sm:text-2xl">
                 Tạo đợt xét duyệt
               </h1>
             </div>
@@ -324,7 +315,7 @@ export function AdmissionCycleCreateView() {
                 }`}
               >
                 <div>
-                  <h2 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase sm:text-sm">
+                  <h2 className="text-accent text-xs font-bold tracking-wider uppercase sm:text-sm">
                     Thông tin cơ bản
                   </h2>
 
@@ -340,7 +331,7 @@ export function AdmissionCycleCreateView() {
                             ÁP DỤNG CHO CHƯƠNG TRÌNH HỌC <span className="text-rose-600">*</span>
                           </label>
                           {isRefreshing && (
-                            <span className="flex items-center gap-1 text-[11px] font-medium text-[#002b6b]">
+                            <span className="text-accent flex items-center gap-1 text-[11px] font-medium">
                               <RefreshCw className="size-3 animate-spin" /> Đang đồng bộ...
                             </span>
                           )}
@@ -350,7 +341,7 @@ export function AdmissionCycleCreateView() {
                           value={programId}
                           onChange={(e) => handleProgramChange(e.target.value)}
                           disabled={isLoadingOptions || isRefreshing}
-                          className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#002b6b] disabled:bg-slate-50 disabled:text-slate-400"
+                          className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none disabled:bg-slate-50 disabled:text-slate-400"
                         >
                           <option value="">-- Chọn chương trình trong phạm vi quản lý --</option>
                           {options.map((opt) => (
@@ -372,7 +363,7 @@ export function AdmissionCycleCreateView() {
                           id="cycle-type"
                           value={type}
                           onChange={(e) => handleTypeChange(e.target.value as AdmissionCycleType)}
-                          className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#002b6b]"
+                          className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none"
                         >
                           {(Object.keys(REVIEW_CYCLE_TYPE_LABELS) as AdmissionCycleType[]).map(
                             (value) => (
@@ -402,7 +393,7 @@ export function AdmissionCycleCreateView() {
                           value={name}
                           onChange={(e) => setName(e.target.value)}
                           placeholder="Tự sinh khi chọn chương trình"
-                          className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#002b6b]"
+                          className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none"
                         />
                       </div>
 
@@ -421,7 +412,7 @@ export function AdmissionCycleCreateView() {
                             value={quota}
                             onChange={(e) => setQuota(e.target.value)}
                             placeholder="VD: 30"
-                            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#002b6b]"
+                            className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none"
                           />
                           <p className="mt-1 text-[11px] text-slate-500">
                             Tự sinh theo chỉ tiêu của chương trình
@@ -444,7 +435,7 @@ export function AdmissionCycleCreateView() {
                         onChange={(e) => setDescription(e.target.value)}
                         rows={3}
                         placeholder="Thông tin thêm về đối tượng, điều kiện hoặc ghi chú cho sinh viên..."
-                        className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 outline-none focus:border-[#002b6b]"
+                        className="focus:border-accent mt-1.5 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 outline-none"
                       />
                     </div>
 
@@ -455,7 +446,7 @@ export function AdmissionCycleCreateView() {
                         id="allowPaperSubmission"
                         checked={allowPaperSubmission}
                         onChange={(e) => setAllowPaperSubmission(e.target.checked)}
-                        className="size-4 rounded border-slate-300 text-[#002b6b] focus:ring-[#002b6b]"
+                        className="text-accent focus:ring-accent size-4 rounded border-slate-300"
                       />
                       <label
                         htmlFor="allowPaperSubmission"
@@ -472,7 +463,7 @@ export function AdmissionCycleCreateView() {
                     {/* Roster Preview (chỉ khi là đợt Roster) */}
                     {isRosterCycle && selectedProgram && (
                       <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 text-xs sm:text-sm">
-                        <div className="flex items-center gap-2 font-bold text-[#002b6b]">
+                        <div className="text-accent flex items-center gap-2 font-bold">
                           <Users className="size-4" />
                           Danh sách sinh viên được xét duyệt
                           {!rosterQuery.isPending && ` (${rosterEntries.length})`}
@@ -516,7 +507,7 @@ export function AdmissionCycleCreateView() {
               {/* Card 1: Bộ tiêu chí áp dụng */}
               <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
                 <div>
-                  <h2 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase sm:text-sm">
+                  <h2 className="text-accent text-xs font-bold tracking-wider uppercase sm:text-sm">
                     Bộ tiêu chí áp dụng <span className="text-rose-600">*</span>
                   </h2>
                 </div>
@@ -524,9 +515,9 @@ export function AdmissionCycleCreateView() {
                 {/* Criteria Content */}
                 <div className="mt-3">
                   {isRefreshing ? (
-                    <div className="rounded-xl border border-dashed border-[#002b6b]/30 bg-[#f4f7ff]/70 p-4 text-center">
-                      <RefreshCw className="mx-auto size-5 animate-spin text-[#002b6b]" />
-                      <p className="mt-2 text-xs font-bold text-[#002b6b]">
+                    <div className="border-accent/30 bg-accent-soft/70 rounded-xl border border-dashed p-4 text-center">
+                      <RefreshCw className="text-accent mx-auto size-5 animate-spin" />
+                      <p className="text-accent mt-2 text-xs font-bold">
                         Đang đồng bộ dữ liệu bộ tiêu chí...
                       </p>
                     </div>
@@ -544,7 +535,7 @@ export function AdmissionCycleCreateView() {
                     </div>
                   ) : availableVersions.length === 0 ? (
                     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-4 text-center">
-                      <span className="grid size-9 place-items-center rounded-full bg-[#d9e2ff] text-[#002b6b]">
+                      <span className="bg-accent-soft text-accent grid size-9 place-items-center rounded-full">
                         <BookOpenCheck className="size-4.5" />
                       </span>
                       <h3 className="mt-2 text-xs font-semibold text-slate-900 sm:text-sm">
@@ -563,7 +554,7 @@ export function AdmissionCycleCreateView() {
                           className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
                         >
                           <RefreshCw
-                            className={`size-3.5 ${isRefreshing ? 'animate-spin text-[#002b6b]' : ''}`}
+                            className={`size-3.5 ${isRefreshing ? 'text-accent animate-spin' : ''}`}
                           />
                           Làm mới
                         </button>
@@ -575,7 +566,7 @@ export function AdmissionCycleCreateView() {
                             name: `Bộ tiêu chí ${REVIEW_CYCLE_TYPE_LABELS[type]} - ${selectedProgram.name}`,
                             description: `Bộ tiêu chí ${REVIEW_CYCLE_TYPE_LABELS[type].toLowerCase()} áp dụng cho ${selectedProgram.name}.`,
                           }).toString()}`}
-                          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#002b6b] px-3 text-xs font-semibold text-white shadow-2xs hover:bg-[#1a428a]"
+                          className="bg-accent hover:bg-accent-strong inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-2xs"
                         >
                           <Plus className="size-3.5" />
                           <span>Tạo mới</span>
@@ -592,7 +583,7 @@ export function AdmissionCycleCreateView() {
                             value={criteriaSearch}
                             onChange={(e) => setCriteriaSearch(e.target.value)}
                             placeholder="Tìm kiếm bộ tiêu chí..."
-                            className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs text-slate-900 outline-none focus:border-[#002b6b] sm:text-sm"
+                            className="focus:border-accent h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs text-slate-900 outline-none sm:text-sm"
                           />
                         </div>
                       )}
@@ -606,15 +597,15 @@ export function AdmissionCycleCreateView() {
                               onClick={() => setScoringRuleSetVersionId(version.id)}
                               className={`group relative flex cursor-pointer flex-col justify-between rounded-xl border p-3 transition-all ${
                                 isSelected
-                                  ? 'border-[#002b6b] bg-[#f4f7ff] shadow-2xs ring-1 ring-[#002b6b]'
-                                  : 'border-slate-200 bg-white hover:border-[#002b6b]/40 hover:bg-slate-50/50'
+                                  ? 'border-accent bg-accent-soft ring-accent shadow-2xs ring-1'
+                                  : 'hover:border-accent/40 border-slate-200 bg-white hover:bg-slate-50/50'
                               }`}
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-2">
                                     {isSelected ? (
-                                      <CheckCircle2 className="size-4 shrink-0 text-[#002b6b]" />
+                                      <CheckCircle2 className="text-accent size-4 shrink-0" />
                                     ) : (
                                       <div className="size-4 shrink-0 rounded-full border border-slate-300" />
                                     )}
@@ -629,9 +620,7 @@ export function AdmissionCycleCreateView() {
                                 </div>
                                 <span
                                   className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                    isSelected
-                                      ? 'bg-[#002b6b] text-white'
-                                      : 'bg-[#e4f4e8] text-[#0b6b3e]'
+                                    isSelected ? 'bg-accent text-white' : 'bg-ok-soft text-ok'
                                   }`}
                                 >
                                   {isSelected ? 'Đang chọn' : 'Đã công bố'}
@@ -655,7 +644,7 @@ export function AdmissionCycleCreateView() {
               {/* Card 2: Khung thời gian tổ chức đợt (tự co giãn cân bằng chiều cao) */}
               <div className="flex flex-1 flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
                 <div>
-                  <h2 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase sm:text-sm">
+                  <h2 className="text-accent text-xs font-bold tracking-wider uppercase sm:text-sm">
                     Khung thời gian tổ chức đợt
                   </h2>
 
@@ -672,7 +661,7 @@ export function AdmissionCycleCreateView() {
                         type="datetime-local"
                         value={applicationStartAt}
                         onChange={(e) => setApplicationStartAt(e.target.value)}
-                        className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b] sm:text-sm"
+                        className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
                       />
                     </div>
 
@@ -688,7 +677,7 @@ export function AdmissionCycleCreateView() {
                         type="datetime-local"
                         value={applicationEndAt}
                         onChange={(e) => setApplicationEndAt(e.target.value)}
-                        className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b] sm:text-sm"
+                        className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
                       />
                     </div>
 
@@ -704,7 +693,7 @@ export function AdmissionCycleCreateView() {
                         type="datetime-local"
                         value={reviewStartAt}
                         onChange={(e) => setReviewStartAt(e.target.value)}
-                        className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b] sm:text-sm"
+                        className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
                       />
                     </div>
 
@@ -720,7 +709,7 @@ export function AdmissionCycleCreateView() {
                         type="datetime-local"
                         value={reviewEndAt}
                         onChange={(e) => setReviewEndAt(e.target.value)}
-                        className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#002b6b] sm:text-sm"
+                        className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
                       />
                     </div>
                   </div>
@@ -744,7 +733,7 @@ export function AdmissionCycleCreateView() {
             <Button
               type="submit"
               disabled={createMutation.isPending || !programId || !scoringRuleSetVersionId}
-              className="h-10 bg-[#002b6b] px-6 text-sm font-semibold text-white shadow-2xs transition-all hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong h-10 px-6 text-sm font-semibold text-white shadow-2xs transition-all"
             >
               {createMutation.isPending && <LoaderCircle className="mr-2 size-4 animate-spin" />}
               Tạo đợt xét duyệt

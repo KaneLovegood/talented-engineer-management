@@ -29,8 +29,8 @@ export function ReusableCriterionCard({
     <article
       className={`overflow-hidden rounded-xl border transition-all ${
         checked
-          ? 'border-[#395ca5] bg-[#f4f7ff] shadow-[0_2px_12px_rgba(57,92,165,0.1)]'
-          : 'border-[#c4c6d2] bg-white hover:border-[#8c909b]'
+          ? 'border-accent bg-accent-soft shadow-[0_2px_12px_rgba(57,92,165,0.1)]'
+          : 'border-line-strong hover:border-fg-subtle bg-white'
       }`}
     >
       <div className="flex items-start gap-3.5 p-4">
@@ -39,31 +39,31 @@ export function ReusableCriterionCard({
           checked={checked}
           onChange={onToggleSelect}
           aria-label={`Chọn tiêu chí ${criterion.name}`}
-          className="mt-1 size-4.5 shrink-0 cursor-pointer accent-[#002b6b]"
+          className="accent-accent mt-1 size-4.5 shrink-0 cursor-pointer"
         />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h4
               onClick={onToggleSelect}
-              className="cursor-pointer text-base font-bold text-[#191c1e] hover:text-[#002b6b]"
+              className="text-fg hover:text-accent cursor-pointer text-base font-bold"
             >
               {criterion.name}
             </h4>
             <div className="flex items-center gap-2 text-xs">
-              <span className="font-semibold text-[#002b6b]">
+              <span className="text-accent font-semibold">
                 Điểm tối đa: {criterion.maxScore} điểm
               </span>
-              <span className="text-[#747782]">· Trọng số {criterion.weight}</span>
+              <span className="text-fg-subtle">· Trọng số {criterion.weight}</span>
             </div>
           </div>
 
           {criterion.description ? (
-            <p className="mt-1 text-[13px] leading-4 text-[#5d5f68]">{criterion.description}</p>
+            <p className="text-fg-subtle mt-1 text-[13px] leading-4">{criterion.description}</p>
           ) : null}
 
-          <div className="mt-3 rounded-lg border border-[#e0e3e6] bg-white/80 p-3">
+          <div className="border-line mt-3 rounded-lg border bg-white/80 p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#395ca5]">
+              <span className="text-accent inline-flex items-center gap-1.5 text-xs font-semibold">
                 <BookOpenCheck aria-hidden="true" className="size-4" />
                 {groupsCount > 0 ? `${groupsCount} nhóm quy tắc chấm` : 'Quy tắc chấm'}
               </span>
@@ -74,7 +74,7 @@ export function ReusableCriterionCard({
                   e.stopPropagation();
                   setExpanded((prev) => !prev);
                 }}
-                className="h-7 px-2 text-xs text-[#002b6b] hover:bg-[#e9efff]"
+                className="text-accent hover:bg-accent-soft h-7 px-2 text-xs"
               >
                 {expanded ? (
                   <>
@@ -90,11 +90,11 @@ export function ReusableCriterionCard({
           </div>
 
           {expanded ? (
-            <div className="mt-3 border-t border-[#e0e3e6] pt-3">
+            <div className="border-line mt-3 border-t pt-3">
               {detailQuery.isPending ? (
-                <DetailSkeleton className="bg-[#f7f9fc]" label="Đang tải chi tiết quy tắc" />
+                <DetailSkeleton className="bg-bg" label="Đang tải chi tiết quy tắc" />
               ) : detailQuery.error ? (
-                <p role="alert" className="rounded-lg bg-[#ffdad6] p-2.5 text-xs text-[#93000a]">
+                <p role="alert" className="bg-danger-soft text-danger rounded-lg p-2.5 text-xs">
                   {scoringErrorMessage(detailQuery.error)}
                 </p>
               ) : detailQuery.data ? (

@@ -65,34 +65,34 @@ export function AssignCoordinatorsDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-xs">
       <div className="relative my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-4">
+        <div className="border-line flex items-center justify-between border-b pb-4">
           <div className="flex items-center gap-2">
-            <div className="grid size-9 place-items-center rounded-lg bg-[#d9e2ff] text-[#002b6b]">
+            <div className="bg-accent-soft text-accent grid size-9 place-items-center rounded-lg">
               <UserCheck className="size-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-[#191c1e]">Ủy quyền bộ tiêu chí</h2>
-              <p className="text-xs text-[#728287]">
-                Bộ: <span className="font-semibold text-[#002b6b]">{ruleSet.name}</span>
+              <h2 className="text-fg text-lg font-bold">Ủy quyền bộ tiêu chí</h2>
+              <p className="text-fg-subtle text-xs">
+                Bộ: <span className="text-accent font-semibold">{ruleSet.name}</span>
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-[#728287] transition-colors hover:bg-[#eceef1] hover:text-[#191c1e]"
+            className="text-fg-subtle hover:bg-surface-2 hover:text-fg grid size-8 place-items-center rounded-lg transition-colors"
           >
             <X className="size-5" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          <p className="text-xs text-[#728287]">
+          <p className="text-fg-subtle text-xs">
             Chọn các Người phụ trách KSTN trong ngành được phép xem, cấu hình và cập nhật bộ tiêu
             chí này:
           </p>
 
-          <div className="max-h-60 overflow-y-auto rounded-xl border border-[#c4c6d2] bg-white p-2">
+          <div className="border-line-strong max-h-60 overflow-y-auto rounded-xl border bg-white p-2">
             {coordinatorsQuery.isLoading ? (
               <div className="space-y-2 p-2">
                 {[...Array(3)].map((_, i) => (
@@ -111,7 +111,7 @@ export function AssignCoordinatorsDialog({
                     <label
                       key={c.id}
                       className={`flex cursor-pointer items-center justify-between rounded-lg p-2.5 transition-colors ${
-                        isChecked ? 'bg-[#d9e2ff]/40 text-[#002b6b]' : 'hover:bg-[#f2f4f7]'
+                        isChecked ? 'bg-accent-soft/40 text-accent' : 'hover:bg-surface-2'
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
@@ -127,16 +127,16 @@ export function AssignCoordinatorsDialog({
                               );
                             }
                           }}
-                          className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
+                          className="border-line-strong text-accent focus:ring-accent rounded"
                         />
                         <div>
-                          <div className="text-xs font-semibold text-[#191c1e]">{c.name}</div>
-                          <div className="text-[11px] text-[#728287]">
+                          <div className="text-fg text-xs font-semibold">{c.name}</div>
+                          <div className="text-fg-subtle text-[11px]">
                             {c.institutionalCode} • {c.email}
                           </div>
                         </div>
                       </div>
-                      {isChecked && <Check className="size-4 text-[#002b6b]" />}
+                      {isChecked && <Check className="text-accent size-4" />}
                     </label>
                   );
                 })}
@@ -151,7 +151,7 @@ export function AssignCoordinatorsDialog({
             <Button
               type="submit"
               disabled={delegateMutation.isPending}
-              className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong text-white"
             >
               {delegateMutation.isPending ? (
                 <>

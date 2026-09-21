@@ -614,7 +614,7 @@ export class AchievementsService implements OnModuleInit {
     const cycleQuery: any = {
       applicationEndAt: { $gte: now },
       applicationStartAt: { $lte: now },
-      status: 'OPEN',
+      status: 'IN_PROGRESS',
     };
     if (conditions.length > 0) {
       cycleQuery.programId = { $in: programIds };
@@ -637,7 +637,7 @@ export class AchievementsService implements OnModuleInit {
             _id: { $in: rosterCycleIds.filter((id) => !listedCycleIds.has(id as string)) },
             applicationEndAt: { $gte: now },
             applicationStartAt: { $lte: now },
-            status: 'OPEN',
+            status: 'IN_PROGRESS',
             type: { $in: [...ROSTER_CYCLE_TYPES] },
           })
           .sort({ applicationEndAt: 1 })
@@ -685,9 +685,6 @@ export class AchievementsService implements OnModuleInit {
     const application = await this.applicationModel
       .findOne({ evaluationCycleId: cycle._id, studentId: user.id })
       .exec();
-    if (cycle.status === 'UNDER_REVIEW' && application?.status !== 'NEEDS_SUPPLEMENT') {
-      throw new ForbiddenException('Đợt xét tuyển không mở để chỉnh sửa hồ sơ.');
-    }
     if (!application) {
       return {
         id: null,
@@ -724,12 +721,11 @@ export class AchievementsService implements OnModuleInit {
       })
       .exec();
     if (
-      (cycle.status === 'UNDER_REVIEW' && existing?.status !== 'NEEDS_SUPPLEMENT') ||
-      (existing &&
-        existing.status !== 'DRAFT' &&
-        existing.status !== 'AWAITING_SUBMISSION' &&
-        existing.status !== 'NEEDS_SUPPLEMENT' &&
-        existing.status !== 'REJECTED')
+      existing &&
+      existing.status !== 'DRAFT' &&
+      existing.status !== 'AWAITING_SUBMISSION' &&
+      existing.status !== 'NEEDS_SUPPLEMENT' &&
+      existing.status !== 'REJECTED'
     ) {
       throw new ConflictException('Hồ sơ đã nộp không thể chỉnh sửa.');
     }
@@ -832,10 +828,7 @@ export class AchievementsService implements OnModuleInit {
         status: { $in: ['DRAFT', 'AWAITING_SUBMISSION', 'NEEDS_SUPPLEMENT', 'REJECTED'] },
       })
       .exec();
-    if (
-      !application ||
-      (cycle.status === 'UNDER_REVIEW' && application.status !== 'NEEDS_SUPPLEMENT')
-    ) {
+    if (!application) {
       throw new BadRequestException('Vui lòng lưu hồ sơ nháp trước khi nộp.');
     }
     const formErrors = validateSync(
@@ -2171,7 +2164,10 @@ export class AchievementsService implements OnModuleInit {
           .findById(existing.evaluationCycleId)
           .lean()
           .exec();
-        if (existingCycle?.programId === cycle.programId && existingCycle?.status === 'OPEN') {
+        if (
+          existingCycle?.programId === cycle.programId &&
+          existingCycle?.status === 'IN_PROGRESS'
+        ) {
           throw new ConflictException({
             code: 'APPLICATION_ALREADY_EXISTS_IN_PROGRAM',
             message: `Bạn đã nộp một hồ sơ xét tuyển trong chương trình này ở đợt "${existingCycle.name}".`,
@@ -2197,8 +2193,8 @@ export class AchievementsService implements OnModuleInit {
   ): void {
     const now = Date.now();
     if (
-      (cycle.status !== 'OPEN' && !(allowSupplement && cycle.status === 'UNDER_REVIEW')) ||
-      (cycle.status === 'OPEN' &&
+      cycle.status !== 'IN_PROGRESS' ||
+      (cycle.status === 'IN_PROGRESS' &&
         (now < cycle.applicationStartAt.getTime() || now > cycle.applicationEndAt.getTime()))
     ) {
       throw new ForbiddenException('Đợt xét tuyển đã kết thúc thời gian đăng ký');
@@ -3367,7 +3363,7 @@ export class AchievementsService implements OnModuleInit {
     application: ApplicationDocument,
     cycle: EvaluationCycleDocument,
   ): void {
-    if (cycle.status !== 'UNDER_REVIEW') {
+    if (cycle.status !== 'IN_PROGRESS') {
       throw new ConflictException({ code: 'CYCLE_REVIEW_NOT_ACTIVE' });
     }
     if (application.status === 'DRAFT' || application.status === 'CANCELLED') {
@@ -3392,7 +3388,7 @@ export class AchievementsService implements OnModuleInit {
 
   private async lockCycleReview(cycleId: string, session: ClientSession): Promise<void> {
     const result = await this.evaluationCycleModel.updateOne(
-      { _id: cycleId, status: 'UNDER_REVIEW' },
+      { _id: cycleId, status: 'IN_PROGRESS' },
       { $inc: { reviewRevision: 1 } },
       { session },
     );

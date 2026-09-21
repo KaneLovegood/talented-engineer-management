@@ -18,7 +18,7 @@ export default function GlobalError({
           <button
             type="button"
             onClick={() => reset()}
-            className="mt-6 cursor-pointer rounded-xl bg-[#002b6b] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a428a]"
+            className="bg-accent hover:bg-accent-strong mt-6 cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold text-white"
           >
             Thử lại
           </button>

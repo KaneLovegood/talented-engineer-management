@@ -201,18 +201,18 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
               onClick={handleBubbleClick}
               aria-label="Xem tóm tắt thông số bộ tiêu chí"
               title="Kéo di chuyển hoặc nhấp để xem tóm tắt thông số tiêu chí"
-              className="relative flex size-14 items-center justify-center rounded-full bg-gradient-to-br from-[#002b6b] to-[#1a428a] text-white shadow-[0_10px_25px_rgba(0,43,107,0.35)] transition-transform duration-200 hover:scale-110 active:scale-95"
+              className="from-accent to-accent-strong shadow-accent relative flex size-14 items-center justify-center rounded-full bg-gradient-to-br text-white transition-transform duration-200 hover:scale-110 active:scale-95"
             >
               <MoreHorizontal aria-hidden="true" className="size-7" />
               {stats.mandatoryCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-[#ba1a1a] text-[10px] font-extrabold text-white shadow-xs">
+                <span className="bg-danger absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full text-[10px] font-extrabold text-white shadow-xs">
                   {stats.mandatoryCount}
                 </span>
               )}
             </button>
 
             {/* Hover Tooltip */}
-            <div className="pointer-events-none absolute right-0 bottom-full mb-2 hidden w-max rounded-md bg-[#191c1e] px-2.5 py-1 text-[11px] font-medium text-white shadow-md group-hover:block">
+            <div className="bg-fg pointer-events-none absolute right-0 bottom-full mb-2 hidden w-max rounded-md px-2.5 py-1 text-[11px] font-medium text-white shadow-md group-hover:block">
               Nhấp xem Tóm tắt / Kéo di chuyển
             </div>
           </div>
@@ -233,17 +233,17 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
           role="dialog"
           aria-modal="true"
           style={popoverStyle}
-          className="animate-in zoom-in-75 fade-in z-50 overflow-y-auto rounded-2xl border border-[#002b6b]/20 bg-white/95 p-5 shadow-[0_20px_50px_rgba(0,43,107,0.25)] backdrop-blur-md duration-200 ease-out"
+          className="animate-in zoom-in-75 fade-in border-accent/20 z-50 overflow-y-auto rounded-2xl border bg-white/95 p-5 shadow-lg backdrop-blur-md duration-200 ease-out"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-start justify-between border-b border-[#e0e3e6] pb-3.5">
+          <div className="border-line flex items-start justify-between border-b pb-3.5">
             <div className="flex items-center gap-2.5">
-              <span className="grid size-9 place-items-center rounded-xl bg-[#002b6b]/10 text-[#002b6b]">
+              <span className="bg-accent/10 text-accent grid size-9 place-items-center rounded-xl">
                 <Sparkles aria-hidden="true" className="size-5" />
               </span>
               <div>
-                <h3 className="text-base font-bold text-[#002b6b]">Tóm tắt thông số tiêu chí</h3>
-                <p className="text-[11px] text-[#5d5f68]">
+                <h3 className="text-accent text-base font-bold">Tóm tắt thông số tiêu chí</h3>
+                <p className="text-fg-subtle text-[11px]">
                   Tổng hợp {stats.totalCriteria} tiêu chí ({stats.totalRulesCount} quy tắc)
                 </p>
               </div>
@@ -251,7 +251,7 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="grid size-8 place-items-center rounded-full text-[#5d5f68] transition hover:bg-[#e0e3e6] hover:text-[#191c1e]"
+              className="text-fg-subtle hover:bg-line hover:text-fg grid size-8 place-items-center rounded-full transition"
             >
               <X aria-hidden="true" className="size-5" />
             </button>
@@ -259,61 +259,61 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
 
           <div className="mt-4 space-y-3">
             {/* Điểm tối đa */}
-            <div className="flex items-center justify-between rounded-xl border border-[#395ca5]/20 bg-[#f4f7ff] p-3.5">
+            <div className="border-accent/20 bg-accent-soft flex items-center justify-between rounded-xl border p-3.5">
               <div className="flex items-center gap-3">
-                <span className="grid size-9 place-items-center rounded-lg bg-[#395ca5]/15 text-[#002b6b]">
+                <span className="bg-accent/15 text-accent grid size-9 place-items-center rounded-lg">
                   <Award aria-hidden="true" className="size-5" />
                 </span>
                 <div>
-                  <h4 className="text-xs font-semibold text-[#395ca5] uppercase">Điểm tối đa</h4>
-                  <p className="text-[11px] text-[#5d5f68]">Tổng tối đa từ các tiêu chí</p>
+                  <h4 className="text-accent text-xs font-semibold uppercase">Điểm tối đa</h4>
+                  <p className="text-fg-subtle text-[11px]">Tổng tối đa từ các tiêu chí</p>
                 </div>
               </div>
               <div className="text-right">
-                <span className="text-2xl font-black text-[#002b6b]">{stats.maxTotalScore}</span>
-                <span className="ml-1 text-xs font-semibold text-[#395ca5]">điểm</span>
+                <span className="text-accent text-2xl font-black">{stats.maxTotalScore}</span>
+                <span className="text-accent ml-1 text-xs font-semibold">điểm</span>
               </div>
             </div>
 
             {/* Điểm tối thiểu */}
-            <div className="flex items-center justify-between rounded-xl border border-[#0b6b3e]/20 bg-[#e4f4e8]/70 p-3.5">
+            <div className="border-ok/20 bg-ok-soft/70 flex items-center justify-between rounded-xl border p-3.5">
               <div className="flex items-center gap-3">
-                <span className="grid size-9 place-items-center rounded-lg bg-[#0b6b3e]/15 text-[#0b6b3e]">
+                <span className="bg-ok/15 text-ok grid size-9 place-items-center rounded-lg">
                   <Calculator aria-hidden="true" className="size-5" />
                 </span>
                 <div>
-                  <h4 className="text-xs font-semibold text-[#0b6b3e] uppercase">
+                  <h4 className="text-ok text-xs font-semibold uppercase">
                     Điểm tối thiểu đạt được
                   </h4>
-                  <p className="text-[11px] text-[#5d5f68]">Mức ít nhất của 1 tiêu chí đạt chuẩn</p>
+                  <p className="text-fg-subtle text-[11px]">Mức ít nhất của 1 tiêu chí đạt chuẩn</p>
                 </div>
               </div>
               <div className="text-right">
-                <span className="text-2xl font-black text-[#0b6b3e]">{stats.minTotalScore}</span>
-                <span className="ml-1 text-xs font-semibold text-[#0b6b3e]">điểm</span>
+                <span className="text-ok text-2xl font-black">{stats.minTotalScore}</span>
+                <span className="text-ok ml-1 text-xs font-semibold">điểm</span>
               </div>
             </div>
 
             {/* Tiêu chí bắt buộc */}
-            <div className="rounded-xl border border-[#ba1a1a]/25 bg-[#ffdad6]/40 p-3.5">
+            <div className="border-danger/25 bg-danger-soft/40 rounded-xl border p-3.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <span className="grid size-9 place-items-center rounded-lg bg-[#ba1a1a]/15 text-[#ba1a1a]">
+                  <span className="bg-danger/15 text-danger grid size-9 place-items-center rounded-lg">
                     <ShieldAlert aria-hidden="true" className="size-5" />
                   </span>
                   <div>
-                    <h4 className="text-xs font-semibold text-[#93000a] uppercase">
+                    <h4 className="text-danger text-xs font-semibold uppercase">
                       Tiêu chí bắt buộc ({stats.mandatoryCount})
                     </h4>
-                    <p className="text-[11px] text-[#93000a]">Loại nếu không đạt chuẩn tối thiểu</p>
+                    <p className="text-danger text-[11px]">Loại nếu không đạt chuẩn tối thiểu</p>
                   </div>
                 </div>
               </div>
               {stats.mandatoryList.length > 0 && (
-                <ul className="mt-2.5 max-h-36 divide-y divide-[#ba1a1a]/15 overflow-y-auto rounded-lg border border-[#ba1a1a]/20 bg-white/80 text-xs text-[#191c1e]">
+                <ul className="border-danger/20 text-fg divide-danger/15 mt-2.5 max-h-36 divide-y overflow-y-auto rounded-lg border bg-white/80 text-xs">
                   {stats.mandatoryList.map((name, idx) => (
                     <li key={idx} className="flex items-center gap-2 px-3 py-1.5 font-medium">
-                      <span className="size-1.5 shrink-0 rounded-full bg-[#ba1a1a]" />
+                      <span className="bg-danger size-1.5 shrink-0 rounded-full" />
                       <span className="truncate">{name}</span>
                     </li>
                   ))}
@@ -326,7 +326,7 @@ export function CriteriaSummaryStickyBar({ criteria }: { criteria: EvaluationCri
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="h-9 rounded-lg bg-[#002b6b] px-4 text-xs font-semibold text-white transition hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong h-9 rounded-lg px-4 text-xs font-semibold text-white transition"
             >
               Đóng
             </button>

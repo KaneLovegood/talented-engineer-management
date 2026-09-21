@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Edit, LoaderCircle, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ROLE_CODES, type RoleCode } from '@/features/auth/types/auth.types';
@@ -34,27 +34,14 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
   const optionsQuery = useQuery(userCreationOptionsQueryOptions());
   const options = optionsQuery.data;
 
-  const [name, setName] = useState('');
-  const [institutionalEmail, setInstitutionalEmail] = useState('');
+  const [name, setName] = useState(user?.name ?? '');
+  const [institutionalEmail, setInstitutionalEmail] = useState(user?.email ?? '');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<RoleCode>('STUDENT');
-  const [selectedFaculties, setSelectedFaculties] = useState<string[]>([]);
-  const [selectedMajors, setSelectedMajors] = useState<string[]>([]);
-  const [selectedPrograms, setSelectedPrograms] = useState<string[]>([]);
-  const [status, setStatus] = useState<UserStatus>('ACTIVE');
-
-  useEffect(() => {
-    if (user) {
-      setName(user.name);
-      setInstitutionalEmail(user.email);
-      setPassword('');
-      setRole(user.role);
-      setSelectedFaculties(user.facultyCodes ?? []);
-      setSelectedMajors(user.majorCodes ?? []);
-      setSelectedPrograms(user.programIds ?? []);
-      setStatus(user.status);
-    }
-  }, [user]);
+  const [role, setRole] = useState<RoleCode>(user?.role ?? 'STUDENT');
+  const [selectedFaculties, setSelectedFaculties] = useState<string[]>(user?.facultyCodes ?? []);
+  const [selectedMajors, setSelectedMajors] = useState<string[]>(user?.majorCodes ?? []);
+  const [selectedPrograms, setSelectedPrograms] = useState<string[]>(user?.programIds ?? []);
+  const [status, setStatus] = useState<UserStatus>(user?.status ?? 'ACTIVE');
 
   const updateMutation = useMutation({
     mutationFn: (input: Parameters<typeof updateUser>[1]) => {
@@ -107,23 +94,23 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-xs">
       <div className="relative my-8 w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#e0e3e6] pb-4">
+        <div className="border-line flex items-center justify-between border-b pb-4">
           <div className="flex items-center gap-2">
-            <div className="grid size-9 place-items-center rounded-lg bg-[#d9e2ff] text-[#002b6b]">
+            <div className="bg-accent-soft text-accent grid size-9 place-items-center rounded-lg">
               <Edit className="size-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-[#191c1e]">Cập nhật tài khoản</h2>
-              <p className="text-xs text-[#728287]">
+              <h2 className="text-fg text-lg font-bold">Cập nhật tài khoản</h2>
+              <p className="text-fg-subtle text-xs">
                 Mã định danh:{' '}
-                <span className="font-semibold text-[#002b6b]">{user.institutionalCode}</span>
+                <span className="text-accent font-semibold">{user.institutionalCode}</span>
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-[#728287] transition-colors hover:bg-[#eceef1] hover:text-[#191c1e]"
+            className="text-fg-subtle hover:bg-surface-2 hover:text-fg grid size-8 place-items-center rounded-lg transition-colors"
           >
             <X className="size-5" />
           </button>
@@ -132,35 +119,35 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-[#42474e]">
-                Họ và tên <span className="text-[#ba1a1a]">*</span>
+              <label className="text-fg-muted block text-xs font-semibold">
+                Họ và tên <span className="text-danger">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="mt-1 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-3"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#42474e]">
-                Email trường <span className="text-[#ba1a1a]">*</span>
+              <label className="text-fg-muted block text-xs font-semibold">
+                Email trường <span className="text-danger">*</span>
               </label>
               <input
                 type="email"
                 required
                 value={institutionalEmail}
                 onChange={(e) => setInstitutionalEmail(e.target.value)}
-                className="mt-1 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-3"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-[#42474e]">
+              <label className="text-fg-muted block text-xs font-semibold">
                 Mật khẩu mới (Để trống nếu không đổi)
               </label>
               <input
@@ -169,18 +156,18 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
                 placeholder="Nhập để đổi mật khẩu mới"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-3"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#42474e]">
-                Vai trò hệ thống <span className="text-[#ba1a1a]">*</span>
+              <label className="text-fg-muted block text-xs font-semibold">
+                Vai trò hệ thống <span className="text-danger">*</span>
               </label>
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as RoleCode)}
-                className="mt-1 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+                className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-3"
               >
                 {ROLE_CODES.map((roleCode) => (
                   <option key={roleCode} value={roleCode}>
@@ -192,13 +179,13 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#42474e]">
+            <label className="text-fg-muted block text-xs font-semibold">
               Trạng thái tài khoản
             </label>
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as 'ACTIVE' | 'DISABLED')}
-              className="mt-1 h-10 w-full rounded-lg border border-[#c4c6d2] bg-white px-3 text-sm outline-none focus:border-[#002b6b] focus:ring-3 focus:ring-[#395ca5]/20"
+              className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-3"
             >
               <option value="ACTIVE">Hoạt động (ACTIVE)</option>
               <option value="DISABLED">Vô hiệu hóa (DISABLED)</option>
@@ -206,15 +193,15 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
           </div>
 
           {/* Facultes & Majors Selection */}
-          <div className="rounded-xl border border-[#e0e3e6] bg-[#f7f9fc] p-4">
-            <h3 className="text-xs font-bold tracking-wider text-[#002b6b] uppercase">
+          <div className="border-line bg-bg rounded-xl border p-4">
+            <h3 className="text-accent text-xs font-bold tracking-wider uppercase">
               Phạm vi Khoa / Ngành / Chương trình áp dụng
             </h3>
             <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
               {/* Faculties */}
               <div>
-                <label className="block text-xs font-semibold text-[#42474e]">Khoa / Viện</label>
-                <div className="mt-1 max-h-32 overflow-y-auto rounded-lg border border-[#c4c6d2] bg-white p-2 text-xs">
+                <label className="text-fg-muted block text-xs font-semibold">Khoa / Viện</label>
+                <div className="border-line-strong mt-1 max-h-32 overflow-y-auto rounded-lg border bg-white p-2 text-xs">
                   {options?.faculties.map((f) => (
                     <label key={f.code} className="flex items-center gap-2 py-1">
                       <input
@@ -227,7 +214,7 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
                             setSelectedFaculties(selectedFaculties.filter((c) => c !== f.code));
                           }
                         }}
-                        className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
+                        className="border-line-strong text-accent focus:ring-accent rounded"
                       />
                       <span className="truncate">
                         {f.name} ({f.code})
@@ -239,8 +226,8 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
 
               {/* Majors */}
               <div>
-                <label className="block text-xs font-semibold text-[#42474e]">Ngành đào tạo</label>
-                <div className="mt-1 max-h-32 overflow-y-auto rounded-lg border border-[#c4c6d2] bg-white p-2 text-xs">
+                <label className="text-fg-muted block text-xs font-semibold">Ngành đào tạo</label>
+                <div className="border-line-strong mt-1 max-h-32 overflow-y-auto rounded-lg border bg-white p-2 text-xs">
                   {options?.majors.map((m) => (
                     <label key={m.code} className="flex items-center gap-2 py-1">
                       <input
@@ -253,7 +240,7 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
                             setSelectedMajors(selectedMajors.filter((c) => c !== m.code));
                           }
                         }}
-                        className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
+                        className="border-line-strong text-accent focus:ring-accent rounded"
                       />
                       <span className="truncate">
                         {m.name} ({m.code})
@@ -265,10 +252,10 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
 
               {/* Programs */}
               <div>
-                <label className="block text-xs font-semibold text-[#42474e]">
+                <label className="text-fg-muted block text-xs font-semibold">
                   Chương trình KSTN
                 </label>
-                <div className="mt-1 max-h-32 overflow-y-auto rounded-lg border border-[#c4c6d2] bg-white p-2 text-xs">
+                <div className="border-line-strong mt-1 max-h-32 overflow-y-auto rounded-lg border bg-white p-2 text-xs">
                   {options?.programs.map((p) => (
                     <label key={p.code} className="flex items-center gap-2 py-1">
                       <input
@@ -281,7 +268,7 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
                             setSelectedPrograms(selectedPrograms.filter((id) => id !== p.id));
                           }
                         }}
-                        className="rounded border-[#c4c6d2] text-[#002b6b] focus:ring-[#002b6b]"
+                        className="border-line-strong text-accent focus:ring-accent rounded"
                       />
                       <span className="truncate">
                         {p.name} ({p.code})
@@ -300,7 +287,7 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
             <Button
               type="submit"
               disabled={updateMutation.isPending}
-              className="bg-[#002b6b] text-white hover:bg-[#1a428a]"
+              className="bg-accent hover:bg-accent-strong text-white"
             >
               {updateMutation.isPending ? (
                 <>

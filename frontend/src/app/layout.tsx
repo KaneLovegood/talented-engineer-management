@@ -1,18 +1,16 @@
 import './globals.css';
 
 import type { Metadata } from 'next';
-import { Geist_Mono, Hanken_Grotesk, Inter } from 'next/font/google';
+import { Be_Vietnam_Pro, Geist_Mono } from 'next/font/google';
 
 import { Toaster } from '@/components/ui/sonner';
+import { clientEnv } from '@/config/env';
 
-const hanken = Hanken_Grotesk({
-  variable: '--font-hanken',
-  subsets: ['latin'],
-});
-
-const inter = Inter({
-  variable: '--font-inter',
+const appFont = Be_Vietnam_Pro({
+  variable: '--font-app',
   subsets: ['latin', 'vietnamese'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
 });
 
 const geistMono = Geist_Mono({
@@ -20,7 +18,7 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://kstn.fit.iuh.edu.vn';
+const siteUrl = clientEnv.NEXT_PUBLIC_APP_URL;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -109,10 +107,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="vi"
-      className={`${hanken.variable} ${inter.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="vi" className={`${appFont.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         {children}
         <Toaster closeButton position="top-right" richColors visibleToasts={4} />

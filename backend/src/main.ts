@@ -8,6 +8,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 
 import { AppModule } from './app.module';
+import { DomainExceptionFilter } from './common/filters/domain-exception.filter';
 
 dns.setServers(['8.8.8.8', '1.1.1.1']);
 
@@ -27,6 +28,7 @@ async function bootstrap() {
     origin: frontendUrl,
     credentials: true,
   });
+  app.useGlobalFilters(new DomainExceptionFilter());
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

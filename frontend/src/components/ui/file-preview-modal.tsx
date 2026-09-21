@@ -124,7 +124,7 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
         {/* Header Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
-            <FileText className="size-4 shrink-0 text-[#002b6b]" />
+            <FileText className="text-accent size-4 shrink-0" />
             <span
               className="max-w-[200px] truncate text-xs font-bold text-slate-800 sm:max-w-xs md:max-w-md"
               title={file.originalName}
@@ -136,12 +136,12 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
           <div className="flex items-center gap-1.5 sm:gap-2">
             {/* Image specific zoom and rotation controls */}
             {isImage && (
-              <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-1 py-0.5 shadow-2xs">
+              <div className="border-line bg-surface flex items-center gap-1 rounded-lg border px-1 py-0.5 shadow-2xs">
                 <button
                   type="button"
                   onClick={handleZoomOut}
                   disabled={zoom <= 0.25}
-                  className="grid size-7 cursor-pointer place-items-center rounded text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
+                  className="text-fg-muted hover:bg-surface-2 hover:text-fg grid size-7 cursor-pointer place-items-center rounded transition-colors disabled:cursor-not-allowed disabled:opacity-30"
                   title="Thu nhỏ (-)"
                 >
                   <ZoomOut className="size-3.5" />
@@ -150,7 +150,7 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="min-w-[42px] px-1 text-center font-mono text-[11px] font-bold text-slate-700 hover:text-[#002b6b]"
+                  className="hover:text-accent text-fg min-w-[42px] px-1 text-center font-mono text-[11px] font-bold"
                   title="Nhấp để đặt lại về 100% (Phím 0)"
                 >
                   {Math.round(zoom * 100)}%
@@ -160,18 +160,18 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
                   type="button"
                   onClick={handleZoomIn}
                   disabled={zoom >= 4}
-                  className="grid size-7 cursor-pointer place-items-center rounded text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
+                  className="text-fg-muted hover:bg-surface-2 hover:text-fg grid size-7 cursor-pointer place-items-center rounded transition-colors disabled:cursor-not-allowed disabled:opacity-30"
                   title="Phóng to (+)"
                 >
                   <ZoomIn className="size-3.5" />
                 </button>
 
-                <div className="mx-0.5 h-4 w-px bg-slate-200" />
+                <div className="bg-line mx-0.5 h-4 w-px" />
 
                 <button
                   type="button"
                   onClick={handleRotateCw}
-                  className="grid size-7 cursor-pointer place-items-center rounded text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                  className="text-fg-muted hover:bg-surface-2 hover:text-fg grid size-7 cursor-pointer place-items-center rounded transition-colors"
                   title="Xoay 90° (Phím R)"
                 >
                   <RotateCw className="size-3.5" />
@@ -205,7 +205,7 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="grid size-7 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-700"
+              className="text-fg-subtle hover:bg-surface-2 hover:text-fg grid size-7 cursor-pointer place-items-center rounded-lg transition-colors"
               title="Đóng (Esc)"
             >
               <X className="size-4" />
@@ -256,7 +256,7 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
               <a
                 href={file.url}
                 download={file.originalName}
-                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#002b6b] px-4 py-2 text-xs font-semibold text-white shadow-md transition-colors hover:bg-[#1a428a]"
+                className="bg-accent hover:bg-accent-strong mt-4 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold text-white shadow-md transition-colors"
               >
                 <Download className="size-4" /> Tải về máy
               </a>

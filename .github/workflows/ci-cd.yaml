@@ -111,6 +111,8 @@ jobs:
       - name: Build Next.js Application
         run: pnpm build
         working-directory: frontend
+        env:
+          NEXT_PUBLIC_APP_URL: https://kstn.fit.iuh.edu.vn
 
   # ==========================================
   # STAGE 2: PREPARE RELEASE METADATA (FULL SHA)
