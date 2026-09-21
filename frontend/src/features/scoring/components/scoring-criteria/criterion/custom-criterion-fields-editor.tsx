@@ -14,7 +14,7 @@ import type { ScoringGroup } from '@/features/scoring/types/scoring.types';
 import { notification } from '@/lib/notification';
 
 const fieldClass =
-  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent/20';
+  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm font-normal text-fg outline-none transition hover:border-slate-400/80 focus:border-accent focus:ring-1 focus:ring-accent/25';
 
 const labelClass = 'mb-1.5 block text-xs font-semibold text-fg';
 
@@ -434,7 +434,7 @@ export function CustomCriterionFieldsEditor({
                         type="checkbox"
                         checked={isScored}
                         onChange={(e) => handleToggleScoring(field, e.target.checked)}
-                        className="border-line-strong text-accent focus:ring-accent/20 size-4 rounded focus:ring-3"
+                        className="border-line-strong text-accent focus:ring-accent/20 size-4 rounded focus:ring-1"
                       />
                       <span>Dùng trường này để chấm điểm</span>
                     </label>

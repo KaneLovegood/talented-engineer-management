@@ -12,7 +12,7 @@ export function OcrOutputPanel({ idPrefix, output }: OcrOutputPanelProps) {
 
   return (
     <details className="group border-line-strong mt-3 overflow-hidden rounded-lg border bg-white">
-      <summary className="text-accent hover:bg-surface-2 focus-visible:ring-accent/30 flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold transition focus-visible:ring-3 focus-visible:outline-none focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
+      <summary className="text-accent hover:bg-surface-2 focus-visible:ring-accent/30 flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold transition focus-visible:ring-1 focus-visible:outline-none focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-2">
           <ScanText aria-hidden="true" className="size-4" />
           Xem văn bản OCR ({pages.length} trang)
@@ -59,7 +59,7 @@ export function OcrOutputPanel({ idPrefix, output }: OcrOutputPanelProps) {
                   </div>
                   <pre
                     tabIndex={0}
-                    className="text-fg-muted focus-visible:ring-accent/30 max-h-72 overflow-auto p-3 font-mono text-xs leading-5 break-words whitespace-pre-wrap focus-visible:ring-3 focus-visible:outline-none focus-visible:ring-inset"
+                    className="text-fg-muted focus-visible:ring-accent/30 max-h-72 overflow-auto p-3 font-mono text-xs leading-5 break-words whitespace-pre-wrap focus-visible:ring-1 focus-visible:outline-none focus-visible:ring-inset"
                   >
                     {page.text || '(OCR không trả về ký tự nào)'}
                   </pre>

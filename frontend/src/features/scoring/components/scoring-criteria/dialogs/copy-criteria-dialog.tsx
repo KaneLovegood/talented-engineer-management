@@ -18,7 +18,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import { ReusableCriterionCard } from './reusable-criterion-card';
 
 const selectFieldClass =
-  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm text-fg transition-colors outline-none focus:border-accent focus:ring-3 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-subtle';
+  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm text-fg transition-colors outline-none focus:border-accent focus:ring-1 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-subtle';
 
 export function CopyCriteriaDialog({
   targetVersionId,
@@ -160,7 +160,7 @@ export function CopyCriteriaDialog({
             type="button"
             aria-label="Đóng thư viện tiêu chí"
             onClick={onClose}
-            className="text-fg-subtle hover:bg-surface-2 hover:text-fg focus-visible:ring-accent/35 grid size-8 shrink-0 place-items-center rounded-lg transition-colors focus-visible:ring-3"
+            className="text-fg-subtle hover:bg-surface-2 hover:text-fg focus-visible:ring-accent/35 grid size-8 shrink-0 place-items-center rounded-lg transition-colors focus-visible:ring-1"
           >
             <X aria-hidden="true" className="size-4.5" />
           </button>
@@ -225,7 +225,7 @@ export function CopyCriteriaDialog({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Tìm kiếm theo tên..."
-                  className="border-line-strong text-fg placeholder:text-fg-subtle focus:border-accent focus:ring-accent/20 h-10 w-full rounded-lg border bg-white pr-8 pl-9 text-sm transition-colors outline-none focus:ring-3"
+                  className="border-line-strong text-fg placeholder:text-fg-subtle focus:border-accent focus:ring-accent/20 h-10 w-full rounded-lg border bg-white pr-8 pl-9 text-sm transition-colors outline-none focus:ring-1"
                 />
                 {sourcesQuery.isFetching && (
                   <LoaderCircle className="text-accent pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin" />

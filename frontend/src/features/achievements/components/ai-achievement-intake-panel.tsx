@@ -69,7 +69,7 @@ const extractionFieldToInputField: Record<string, string> = {
   title: 'title',
 };
 const inputClassName =
-  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-subtle';
+  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm text-fg outline-none transition focus:border-accent focus:ring-1 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-subtle';
 
 const batchStatusLabels: Record<AiAchievementBatchStatus, string> = {
   PROCESSING: 'Đang trích xuất',
@@ -392,7 +392,7 @@ export function AiAchievementIntakePanel({
           type="button"
           aria-label="Đóng luồng AI"
           onClick={onClose}
-          className="text-fg-subtle hover:bg-surface-2 focus-visible:ring-accent/35 grid size-9 shrink-0 place-items-center rounded-lg focus-visible:ring-3"
+          className="text-fg-subtle hover:bg-surface-2 focus-visible:ring-accent/35 grid size-9 shrink-0 place-items-center rounded-lg focus-visible:ring-1"
         >
           <X aria-hidden="true" className="size-5" />
         </button>
@@ -409,7 +409,7 @@ export function AiAchievementIntakePanel({
                     key={recentBatch.id}
                     type="button"
                     onClick={() => resumeBatch(recentBatch.id)}
-                    className="border-line-strong hover:border-accent focus-visible:ring-accent/25 rounded-lg border bg-white p-3 text-left text-sm focus-visible:ring-3"
+                    className="border-line-strong hover:border-accent focus-visible:ring-accent/25 rounded-lg border bg-white p-3 text-left text-sm focus-visible:ring-1"
                   >
                     <span className="block font-semibold">
                       {batchStatusLabels[recentBatch.status]}
@@ -425,7 +425,7 @@ export function AiAchievementIntakePanel({
           )}
           <div
             {...dropzone.getRootProps()}
-            className={`focus-visible:ring-accent/25 grid min-h-36 cursor-pointer place-items-center rounded-xl border border-dashed p-6 text-center transition outline-none focus-visible:ring-3 ${
+            className={`focus-visible:ring-accent/25 grid min-h-36 cursor-pointer place-items-center rounded-xl border border-dashed p-6 text-center transition outline-none focus-visible:ring-1 ${
               dropzone.isDragActive
                 ? 'border-accent bg-accent-soft'
                 : 'border-fg-subtle bg-bg hover:bg-surface-2'
@@ -1036,7 +1036,7 @@ function EditableReviewField({
             type="button"
             aria-label={`Chỉnh sửa ${label.toLowerCase()}`}
             onClick={() => onEdit(fieldKey)}
-            className="border-line-strong text-accent hover:bg-surface-2 focus-visible:ring-accent/25 grid size-9 shrink-0 place-items-center rounded-lg border focus-visible:ring-3"
+            className="border-line-strong text-accent hover:bg-surface-2 focus-visible:ring-accent/25 grid size-9 shrink-0 place-items-center rounded-lg border focus-visible:ring-1"
           >
             <Pencil aria-hidden="true" className="size-4" />
           </button>

@@ -121,8 +121,8 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
             disabled
               ? 'border-line bg-surface-2 text-fg-subtle cursor-not-allowed'
               : error
-                ? 'border-danger text-fg hover:border-danger focus:border-danger focus:ring-danger/20 focus:ring-3'
-                : 'border-line text-fg hover:border-accent-line focus:border-accent focus:ring-surface-tint/20 focus:ring-3'
+                ? 'border-danger text-fg hover:border-danger focus:border-danger focus:ring-danger/25 focus:ring-1'
+                : 'border-line text-fg focus:border-accent focus:ring-accent/25 hover:border-slate-400/80 focus:ring-1'
           }`}
         >
           <span className="truncate">

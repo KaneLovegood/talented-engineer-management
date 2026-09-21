@@ -13,9 +13,9 @@ export const InputGroup = React.forwardRef<HTMLDivElement, InputGroupProps>(
       <div
         ref={ref}
         className={cn(
-          'border-line bg-surface focus-within:border-accent focus-within:ring-surface-tint/20 flex h-10 w-full overflow-hidden rounded-lg border transition focus-within:ring-3',
+          'border-line bg-surface focus-within:border-accent focus-within:ring-accent/25 flex h-10 w-full overflow-hidden rounded-lg border transition focus-within:ring-1 hover:border-slate-400/80',
           Boolean(error) &&
-            'border-danger focus-within:border-danger focus-within:ring-danger/20 hover:border-danger',
+            'border-danger focus-within:border-danger focus-within:ring-danger/25 hover:border-danger',
           disabled && 'bg-surface-2 text-fg-subtle cursor-not-allowed',
           className,
         )}
@@ -40,7 +40,7 @@ export const InputAddon = React.forwardRef<HTMLSpanElement, InputAddonProps>(
         ref={ref}
         aria-hidden="true"
         className={cn(
-          'bg-surface-2 text-accent flex shrink-0 items-center px-3 text-sm font-semibold select-none',
+          'bg-surface-2 text-accent flex shrink-0 items-center px-3 text-sm font-medium select-none',
           position === 'prefix' ? 'border-line border-r' : 'border-line border-l',
           className,
         )}
