@@ -5,7 +5,7 @@ import { UpdateCycleDto } from './update-cycle.dto';
 
 describe('UpdateCycleDto', () => {
   it('accepts a lifecycle status', () => {
-    expect(validateSync(plainToInstance(UpdateCycleDto, { status: 'RESULT_READY' }))).toEqual([]);
+    expect(validateSync(plainToInstance(UpdateCycleDto, { status: 'IN_PROGRESS' }))).toEqual([]);
   });
 
   it('rejects an unknown lifecycle status', () => {

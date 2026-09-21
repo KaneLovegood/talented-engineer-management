@@ -9,14 +9,11 @@ import {
   CheckCircle2,
   Edit,
   ExternalLink,
-  FileCheck,
   LoaderCircle,
   Play,
-  RotateCcw,
   Search,
   Trash2,
   Users,
-  XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -56,33 +53,7 @@ import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 import { scoringQueryKeys } from '@/features/scoring/hooks/scoring.queries';
 import { notification } from '@/lib/notification';
-
-function toLocalDatetimeString(isoString?: string | null): string {
-  if (!isoString) {
-    return '';
-  }
-  const d = new Date(isoString);
-  if (isNaN(d.getTime())) {
-    return '';
-  }
-  const pad = (n: number) => n.toString().padStart(2, '0');
-  const yyyy = d.getFullYear();
-  const MM = pad(d.getMonth() + 1);
-  const dd = pad(d.getDate());
-  const hh = pad(d.getHours());
-  const mm = pad(d.getMinutes());
-  return `${yyyy}-${MM}-${dd}T${hh}:${mm}`;
-}
-
-function formatDateTime(isoString?: string | null): string {
-  if (!isoString) {
-    return '—';
-  }
-  return new Intl.DateTimeFormat('vi-VN', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(isoString));
-}
+import { formatDateTime, toLocalDatetimeString } from '@/lib/utils';
 
 interface AdmissionCycleDetailViewProps {
   initialEditMode?: boolean;
@@ -208,8 +179,7 @@ export function AdmissionCycleDetailView({
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteAdminReason, setDeleteAdminReason] = useState('');
 
-  const canEditCycle =
-    hasUpdatePermission && cycle?.status !== 'CANCELLED' && cycle?.status !== 'PUBLISHED';
+  const canEditCycle = hasUpdatePermission && cycle?.status === 'DRAFT';
   const statusOptions = getAdmissionCycleStatusOptions(cycle?.status ?? 'DRAFT');
 
   useEffect(() => {
@@ -401,9 +371,6 @@ export function AdmissionCycleDetailView({
     );
   }
 
-  const isExpired = cycle ? Date.now() > new Date(cycle.applicationEndAt).getTime() : false;
-  const canReopen = cycle.status === 'CLOSED' && !isExpired;
-
   return (
     <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto w-full max-w-[1360px] space-y-5 px-4 sm:px-6 lg:px-8">
@@ -489,121 +456,18 @@ export function AdmissionCycleDetailView({
 
               {/* Lifecycle Actions */}
               {hasUpdatePermission && cycle.status === 'DRAFT' && (
-                <>
-                  <Button
-                    key="btn-action-open"
-                    type="button"
-                    variant="outline"
-                    onClick={() => setStatusTarget('OPEN')}
-                    className="h-8.5 border-emerald-300 bg-emerald-50/60 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 sm:h-9 sm:px-3"
-                  >
-                    <Play className="mr-1.5 size-3.5" /> Mở nhận
-                  </Button>
-                  <Button
-                    key="btn-action-schedule"
-                    type="button"
-                    variant="outline"
-                    onClick={() => setStatusTarget('SCHEDULED')}
-                    className="h-8.5 border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:h-9 sm:px-3"
-                  >
-                    <Calendar className="mr-1.5 size-3.5" /> Lên lịch
-                  </Button>
-                  <Button
-                    key="btn-action-cancel"
-                    type="button"
-                    variant="outline"
-                    onClick={() => setStatusTarget('CANCELLED')}
-                    className="h-8.5 border-rose-200 bg-rose-50/50 px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 sm:h-9 sm:px-3"
-                  >
-                    <XCircle className="mr-1.5 size-3.5" /> Hủy
-                  </Button>
-                </>
-              )}
-
-              {hasUpdatePermission && cycle.status === 'SCHEDULED' && (
-                <>
-                  <Button
-                    key="btn-action-open-now"
-                    type="button"
-                    variant="outline"
-                    onClick={() => setStatusTarget('OPEN')}
-                    className="h-8.5 border-emerald-300 bg-emerald-50/60 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 sm:h-9 sm:px-3"
-                  >
-                    <Play className="mr-1.5 size-3.5" /> Mở nhận ngay
-                  </Button>
-                  <Button
-                    key="btn-action-cancel-scheduled"
-                    type="button"
-                    variant="outline"
-                    onClick={() => setStatusTarget('CANCELLED')}
-                    className="h-8.5 border-rose-200 bg-rose-50/50 px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 sm:h-9 sm:px-3"
-                  >
-                    <XCircle className="mr-1.5 size-3.5" /> Hủy
-                  </Button>
-                </>
-              )}
-
-              {hasUpdatePermission && cycle.status === 'OPEN' && (
-                <>
-                  <Button
-                    key="btn-action-close"
-                    type="button"
-                    variant="outline"
-                    onClick={() => setStatusTarget('CLOSED')}
-                    className="h-8.5 border-amber-300 bg-amber-50/60 px-2.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 sm:h-9 sm:px-3"
-                  >
-                    <CheckCircle2 className="mr-1.5 size-3.5" /> Đóng nhận
-                  </Button>
-                  <Button
-                    key="btn-action-cancel-open"
-                    type="button"
-                    variant="outline"
-                    onClick={() => setStatusTarget('CANCELLED')}
-                    className="h-8.5 border-rose-200 bg-rose-50/50 px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 sm:h-9 sm:px-3"
-                  >
-                    <XCircle className="mr-1.5 size-3.5" /> Hủy
-                  </Button>
-                </>
-              )}
-
-              {hasUpdatePermission && cycle.status === 'CLOSED' && (
-                <>
-                  <Button
-                    key="btn-action-start-review"
-                    type="button"
-                    variant="outline"
-                    onClick={() => setStatusTarget('UNDER_REVIEW')}
-                    className="border-accent/30 bg-accent/5 text-accent hover:bg-accent/10 h-8.5 px-2.5 text-xs font-semibold sm:h-9 sm:px-3"
-                  >
-                    <FileCheck className="mr-1.5 size-3.5" /> Bắt đầu xét duyệt
-                  </Button>
-                  {canReopen && (
-                    <Button
-                      key="btn-action-reopen"
-                      type="button"
-                      variant="outline"
-                      onClick={() => setStatusTarget('OPEN')}
-                      className="h-8.5 border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:h-9 sm:px-3"
-                    >
-                      <RotateCcw className="mr-1.5 size-3.5" /> Mở lại
-                    </Button>
-                  )}
-                </>
-              )}
-
-              {canFinalizeAndPublish && cycle.status === 'UNDER_REVIEW' && (
                 <Button
-                  key="btn-action-finalize"
+                  key="btn-action-start"
                   type="button"
                   variant="outline"
-                  onClick={() => setStatusTarget('RESULT_READY')}
-                  className="border-accent/30 bg-accent/5 text-accent hover:bg-accent/10 h-8.5 px-2.5 text-xs font-semibold sm:h-9 sm:px-3"
+                  onClick={() => setStatusTarget('IN_PROGRESS')}
+                  className="h-8.5 border-emerald-300 bg-emerald-50/60 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 sm:h-9 sm:px-3"
                 >
-                  <CheckCircle2 className="mr-1.5 size-3.5" /> Chốt kết quả
+                  <Play className="mr-1.5 size-3.5" /> Bắt đầu đợt
                 </Button>
               )}
 
-              {canFinalizeAndPublish && cycle.status === 'RESULT_READY' && (
+              {canFinalizeAndPublish && cycle.status === 'IN_PROGRESS' && (
                 <Button
                   key="btn-action-publish"
                   type="button"
@@ -615,23 +479,20 @@ export function AdmissionCycleDetailView({
                 </Button>
               )}
 
-              {canDeleteCycle &&
-                (cycle.status === 'DRAFT' ||
-                  cycle.status === 'CLOSED' ||
-                  cycle.status === 'CANCELLED') && (
-                  <Button
-                    key="btn-action-delete"
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setDeleteAdminReason('');
-                      setIsDeleteModalOpen(true);
-                    }}
-                    className="h-8.5 border-rose-200 bg-rose-50/40 px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 sm:h-9 sm:px-3"
-                  >
-                    <Trash2 className="mr-1.5 size-3.5" /> Xóa
-                  </Button>
-                )}
+              {canDeleteCycle && cycle.status !== 'PUBLISHED' && (
+                <Button
+                  key="btn-action-delete"
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setDeleteAdminReason('');
+                    setIsDeleteModalOpen(true);
+                  }}
+                  className="h-8.5 border-rose-200 bg-rose-50/40 px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 sm:h-9 sm:px-3"
+                >
+                  <Trash2 className="mr-1.5 size-3.5" /> Xóa
+                </Button>
+              )}
             </div>
           ) : (
             <div key="edit-mode-actions" className="flex shrink-0 items-center gap-2">
@@ -906,11 +767,20 @@ export function AdmissionCycleDetailView({
                             </span>
                             <div>
                               <h3 className="text-sm font-bold text-slate-900">
-                                {activeCriteriaVersion?.name || 'Bộ tiêu chí xét tuyển'}
+                                {cycle.scoringRuleSetName ||
+                                  activeCriteriaVersion?.name ||
+                                  'Bộ tiêu chí xét tuyển'}
                               </h3>
                               <p className="mt-0.5 text-xs text-slate-500">
-                                Phiên bản v{activeCriteriaVersion?.versionNumber ?? 1} ·{' '}
-                                {activeCriteriaVersion?.criterionCount ?? '—'} tiêu chí
+                                Phiên bản v
+                                {cycle.scoringRuleSetVersionNumber ??
+                                  activeCriteriaVersion?.versionNumber ??
+                                  1}{' '}
+                                ·{' '}
+                                {cycle.criterionCount ??
+                                  activeCriteriaVersion?.criterionCount ??
+                                  '—'}{' '}
+                                tiêu chí
                               </p>
                             </div>
                           </div>
@@ -935,10 +805,14 @@ export function AdmissionCycleDetailView({
 
                       <div className="flex justify-end">
                         <Link
-                          href="/dashboard/scoring"
+                          href={
+                            cycle.scoringRuleSetId || activeCriteriaVersion?.scoringRuleSetId
+                              ? `/dashboard/scoring?ruleSetId=${cycle.scoringRuleSetId || activeCriteriaVersion?.scoringRuleSetId}${cycle.scoringRuleSetVersionId || activeCriteriaVersion?.id ? `&versionId=${cycle.scoringRuleSetVersionId || activeCriteriaVersion?.id}` : ''}`
+                              : '/dashboard/scoring'
+                          }
                           className="text-accent inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
                         >
-                          <span>Quản lý danh mục bộ tiêu chí</span>
+                          <span>Quản lý bộ tiêu chí</span>
                           <ExternalLink className="size-3" />
                         </Link>
                       </div>

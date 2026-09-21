@@ -5,9 +5,9 @@ import { getApiErrorMessage } from '@/lib/api-error';
 
 import { admissionCycleErrorMessage } from './admission-cycles.api';
 
-function createAxiosError(data: unknown): AxiosError {
+function createAxiosError(data: unknown, status = 409): AxiosError {
   return new AxiosError(
-    'Request failed with status code 409',
+    `Request failed with status code ${status}`,
     'ERR_BAD_REQUEST',
     { headers: new AxiosHeaders() },
     null,
@@ -15,8 +15,8 @@ function createAxiosError(data: unknown): AxiosError {
       config: { headers: new AxiosHeaders() },
       data,
       headers: {},
-      status: 409,
-      statusText: 'Conflict',
+      status,
+      statusText: status === 401 ? 'Unauthorized' : 'Conflict',
     },
   );
 }
@@ -45,5 +45,29 @@ describe('getApiErrorMessage for review conflicts', () => {
     expect(getApiErrorMessage(createAxiosError({ code: 'APPLICATION_NOT_SUBMITTED' }))).toBe(
       'Hồ sơ chưa được nộp hoặc đã bị hủy, không thể thực hiện xét duyệt.',
     );
+  });
+
+  it('prioritizes custom backend message over generic code message on 401', () => {
+    const error = createAxiosError(
+      {
+        statusCode: 401,
+        code: 'Unauthorized',
+        message: 'Thông tin đăng nhập không chính xác.',
+      },
+      401,
+    );
+    expect(getApiErrorMessage(error)).toBe('Thông tin đăng nhập không chính xác.');
+  });
+
+  it('falls back to translated message when backend message is generic Unauthorized', () => {
+    const error = createAxiosError(
+      {
+        statusCode: 401,
+        code: 'Unauthorized',
+        message: 'Unauthorized',
+      },
+      401,
+    );
+    expect(getApiErrorMessage(error)).toBe('Vui lòng đăng nhập để tiếp tục.');
   });
 });

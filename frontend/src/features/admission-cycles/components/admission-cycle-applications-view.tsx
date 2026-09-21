@@ -64,6 +64,7 @@ import { programsQueryOptions } from '@/features/programs/hooks/programs.queries
 import { previewEvidenceStatusCopy } from '@/features/scoring/utils/preview-evidence-status';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
+import { formatDateTime } from '@/lib/utils';
 
 const statusDisplayNames: Record<string, string> = {
   APPROVED: 'Đã duyệt',
@@ -141,16 +142,6 @@ function getFieldLabel(key: string, typeDefinitions?: AchievementType[]): string
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function formatDateTime(isoString?: string | null): string {
-  if (!isoString) {
-    return '—';
-  }
-  return new Intl.DateTimeFormat('vi-VN', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(isoString));
 }
 
 export function AdmissionCycleApplicationsView() {
@@ -321,7 +312,7 @@ export function AdmissionCycleApplicationsView() {
   const isEvaluated = detail?.status === 'APPROVED' || detail?.status === 'REJECTED';
   const [isAdjusting, setIsAdjusting] = useState(false);
   const cycleStatus = detail?.cycleStatus || cycle?.status;
-  const isCycleLocked = cycleStatus ? cycleStatus !== 'UNDER_REVIEW' : false;
+  const isCycleLocked = cycleStatus ? cycleStatus !== 'IN_PROGRESS' : false;
   const isReadOnly = isCycleLocked || (isEvaluated && !isAdjusting) || !canApprove;
 
   const [localComments, setLocalComments] = useState<Record<string, string>>({});
@@ -849,27 +840,27 @@ export function AdmissionCycleApplicationsView() {
               <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                    <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase">
                       <tr>
-                        <th scope="col" className="w-12 px-4 py-3 text-center">
+                        <th scope="col" className="w-14 px-3 py-3.5 text-center">
                           STT
                         </th>
-                        <th scope="col" className="min-w-[220px] px-4 py-3">
+                        <th scope="col" className="min-w-[200px] px-4 py-3.5 text-left">
                           Sinh viên
                         </th>
-                        <th scope="col" className="w-36 px-4 py-3 text-center">
+                        <th scope="col" className="w-36 px-4 py-3.5 text-center">
                           Hình thức nộp
                         </th>
-                        <th scope="col" className="w-44 px-4 py-3">
+                        <th scope="col" className="w-44 px-4 py-3.5 text-center">
                           Thời điểm nộp
                         </th>
-                        <th scope="col" className="w-32 px-4 py-3 text-center">
-                          Điểm tổng kết
+                        <th scope="col" className="w-40 px-4 py-3.5 text-center">
+                          Hệ thống chấm
                         </th>
-                        <th scope="col" className="w-40 px-4 py-3 text-center">
+                        <th scope="col" className="w-44 px-4 py-3.5 text-center">
                           Trạng thái hồ sơ
                         </th>
-                        <th scope="col" className="w-24 px-4 py-3 text-right">
+                        <th scope="col" className="w-24 px-4 py-3.5 text-center">
                           Thao tác
                         </th>
                       </tr>
@@ -910,12 +901,12 @@ export function AdmissionCycleApplicationsView() {
                             className={`cursor-pointer transition-colors ${rowBgClass}`}
                           >
                             {/* STT */}
-                            <td className="px-4 py-3.5 text-center text-xs text-slate-400">
+                            <td className="px-3 py-3.5 text-center font-mono text-xs text-slate-400">
                               {index + 1}
                             </td>
 
                             {/* Sinh viên */}
-                            <td className="px-4 py-3.5">
+                            <td className="px-4 py-3.5 text-left">
                               <div className="font-semibold text-slate-900">
                                 {app.studentName || 'Sinh viên'}
                               </div>
@@ -927,7 +918,7 @@ export function AdmissionCycleApplicationsView() {
                             </td>
 
                             {/* Hình thức nộp */}
-                            <td className="px-4 py-3.5 text-center">
+                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
                               {isPaper ? (
                                 <div className="inline-flex flex-col items-center gap-0.5">
                                   <span className="rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
@@ -945,12 +936,12 @@ export function AdmissionCycleApplicationsView() {
                             </td>
 
                             {/* Thời điểm nộp */}
-                            <td className="px-4 py-3.5 text-xs text-slate-600">
+                            <td className="px-4 py-3.5 text-center text-xs whitespace-nowrap text-slate-600">
                               {formatDateTime(app.submittedAt)}
                             </td>
 
                             {/* Điểm tổng kết */}
-                            <td className="px-4 py-3.5 text-center">
+                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
                               {scoreValue !== null ? (
                                 <span className="text-accent rounded-md bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold">
                                   {scoreValue}
@@ -961,7 +952,7 @@ export function AdmissionCycleApplicationsView() {
                             </td>
 
                             {/* Trạng thái hồ sơ */}
-                            <td className="px-4 py-3.5 text-center">
+                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
                               <div className="inline-flex flex-col items-center gap-1">
                                 <span
                                   className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -980,9 +971,9 @@ export function AdmissionCycleApplicationsView() {
                             </td>
 
                             {/* Thao tác */}
-                            <td className="px-4 py-3.5 text-right">
+                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
                               <div
-                                className="flex items-center justify-end gap-1"
+                                className="flex items-center justify-center gap-1"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 {isPaper && !isPaperReceived && hasUpdatePermission && (
@@ -1063,16 +1054,13 @@ export function AdmissionCycleApplicationsView() {
                       >
                         {!isReadOnly
                           ? 'THẨM ĐỊNH HỒ SƠ'
-                          : isCycleLocked && cycleStatus === 'OPEN'
-                            ? 'ĐỢT ĐANG MỞ NHẬN HỒ SƠ (CHỈ XEM)'
-                            : isCycleLocked &&
-                                (cycleStatus === 'DRAFT' || cycleStatus === 'SCHEDULED')
-                              ? 'ĐỢT CHƯA MỞ (CHỈ XEM)'
-                              : isEvaluated
-                                ? 'HỒ SƠ ĐÃ DUYỆT (CHỈ XEM)'
-                                : !canApprove
-                                  ? 'CHẾ ĐỘ XEM'
-                                  : 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)'}
+                          : isCycleLocked && cycleStatus === 'DRAFT'
+                            ? 'ĐỢT CHƯA MỞ (CHỈ XEM)'
+                            : isEvaluated
+                              ? 'HỒ SƠ ĐÃ DUYỆT (CHỈ XEM)'
+                              : !canApprove
+                                ? 'CHẾ ĐỘ XEM'
+                                : 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)'}
                       </span>
                     )}
                     <span className="truncate text-xs font-bold text-slate-800">
@@ -1623,7 +1611,7 @@ export function AdmissionCycleApplicationsView() {
                     {/* Total Score Summary */}
                     <div className="bg-accent-soft rounded-xl border border-blue-200 p-4 text-center">
                       <span className="text-accent text-xs font-bold tracking-wider uppercase">
-                        Điểm tổng kết hồ sơ
+                        Hệ thống chấm
                       </span>
                       <div className="text-accent mt-1 font-mono text-3xl font-extrabold">
                         {scoringDetails.totalScore.toFixed(2)}đ

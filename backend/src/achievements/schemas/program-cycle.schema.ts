@@ -89,28 +89,11 @@ export class EvaluationCycleEntity {
   reviewEndAt!: Date;
 
   @Prop({
-    enum: [
-      'DRAFT',
-      'SCHEDULED',
-      'OPEN',
-      'CLOSED',
-      'UNDER_REVIEW',
-      'RESULT_READY',
-      'PUBLISHED',
-      'CANCELLED',
-    ],
+    enum: ['DRAFT', 'IN_PROGRESS', 'PUBLISHED'],
     index: true,
     required: true,
   })
-  status!:
-    | 'DRAFT'
-    | 'SCHEDULED'
-    | 'OPEN'
-    | 'CLOSED'
-    | 'UNDER_REVIEW'
-    | 'RESULT_READY'
-    | 'PUBLISHED'
-    | 'CANCELLED';
+  status!: 'DRAFT' | 'IN_PROGRESS' | 'PUBLISHED';
 
   @Prop({ default: null, type: Date })
   publishedAt!: Date | null;

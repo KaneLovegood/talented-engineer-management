@@ -536,19 +536,17 @@ export function PermissionMatrixView() {
                 <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
                   Phân quyền
                 </h1>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Quản lý vai trò và ma trận phân quyền trong hệ thống.
-                </p>
               </div>
             </div>
 
             {canCreateRole && (
               <Button
                 onClick={() => setIsCreateOpen(true)}
-                className="text-accent hover:text-accent gap-2 rounded-xl px-4 py-2 font-semibold text-white shadow-sm"
+                title="Tạo vai trò mới"
+                aria-label="Tạo vai trò mới"
+                className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 font-semibold text-white shadow-sm transition-all"
               >
-                <Plus className="size-4" />
-                <span>Tạo vai trò</span>
+                <Plus className="size-5" />
               </Button>
             )}
           </div>

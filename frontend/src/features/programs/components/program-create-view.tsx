@@ -841,14 +841,11 @@ export function ProgramCreateView() {
               <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
                 <div className="space-y-4">
                   {numStudents > 0 && (
-                    <div className="bg-accent-soft text-accent flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-medium sm:text-sm">
+                    <div className="bg-blue-50 text-accent flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-medium sm:text-sm">
                       <Users className="text-accent size-4 shrink-0" />
                       <span>
                         Chỉ tiêu dự kiến:{' '}
                         <strong className="font-bold">{numStudents} sinh viên</strong>
-                        <span className="ml-1 font-normal text-slate-500">
-                          ({effectiveClasses.length} lớp)
-                        </span>
                       </span>
                     </div>
                   )}

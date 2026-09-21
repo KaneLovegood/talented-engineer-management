@@ -96,7 +96,7 @@ function getUserInitials(name: string): string {
 }
 
 export function UsersManagementView() {
-  const { user: currentUser, isSystemAdmin, canRead, canCreate, canUpdate, canDelete } = useRbac();
+  const { canRead, canCreate, canUpdate, canDelete } = useRbac();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
@@ -183,19 +183,17 @@ export function UsersManagementView() {
                 <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
                   Quản lý tài khoản
                 </h1>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Quản lý thông tin và trạng thái tài khoản
-                </p>
               </div>
             </div>
 
             {canCreateUser ? (
               <Button
                 onClick={() => setIsCreateOpen(true)}
-                className="bg-accent hover:bg-accent-strong h-10 px-4 font-semibold text-white shadow-sm transition-all hover:shadow-md active:scale-[0.98]"
+                title="Tạo tài khoản mới"
+                aria-label="Tạo tài khoản mới"
+                className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 font-semibold text-white shadow-sm transition-all hover:shadow-md active:scale-[0.98]"
               >
-                <Plus className="mr-2 size-4" />
-                Tạo tài khoản mới
+                <Plus className="size-5" />
               </Button>
             ) : null}
           </div>
@@ -310,9 +308,10 @@ export function UsersManagementView() {
 
           {/* Table & Data List */}
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-            {usersQuery.isLoading ? (
+            {usersQuery.isLoading && (
               <TableSkeleton label="Đang tải danh sách tài khoản..." rows={6} />
-            ) : items.length === 0 ? (
+            )}
+            {!usersQuery.isLoading && items.length === 0 && (
               <EmptyState
                 icon={<Users className="size-6" />}
                 title="Không tìm thấy tài khoản"
@@ -330,7 +329,8 @@ export function UsersManagementView() {
                   ) : undefined
                 }
               />
-            ) : (
+            )}
+            {!usersQuery.isLoading && items.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[960px] text-left text-sm">
                   <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold tracking-wider whitespace-nowrap text-slate-500 uppercase">

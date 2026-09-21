@@ -10,7 +10,7 @@ import {
   ClipboardList,
   Copy,
   Eye,
-  EyeOff,
+  Layers,
   MoreVertical,
   Pencil,
   Plus,
@@ -48,12 +48,7 @@ import {
   publishVersion,
   scoringErrorMessage,
 } from '@/features/scoring/api/scoring.api';
-import {
-  ruleSetsQueryOptions,
-  scoringQueryKeys,
-  systemTemplatesManagementQueryOptions,
-  systemTemplatesQueryOptions,
-} from '@/features/scoring/hooks/scoring.queries';
+import { ruleSetsQueryOptions, scoringQueryKeys } from '@/features/scoring/hooks/scoring.queries';
 import {
   type CreateRuleSetInput,
   type DeleteRuleSetBlockedResponse,
@@ -105,6 +100,23 @@ function ruleSetStatusLabel(status: RuleSetCardStatus): string {
     default:
       return 'Bản nháp';
   }
+}
+
+function getStatusChangeDescription(
+  change: { ruleSet: ScoringRuleSet; nextStatus: RuleSetCardStatus } | null,
+): string {
+  if (!change) {
+    return '';
+  }
+  const versionNum = change.ruleSet.latestVersion?.versionNumber ?? 1;
+  const name = change.ruleSet.name;
+  if (change.nextStatus === 'INACTIVE') {
+    return `Dừng hoạt động phiên bản ${versionNum} của “${name}”? Phiên bản này sẽ không được dùng cho cấu hình chương trình mới.`;
+  }
+  if (getRuleSetCardStatus(change.ruleSet) === 'DRAFT') {
+    return `Công bố phiên bản ${versionNum} của “${name}”? Phiên bản này sẽ có thể sử dụng cho cấu hình chương trình.`;
+  }
+  return `Kích hoạt lại phiên bản ${versionNum} của “${name}”? Phiên bản này sẽ có thể được dùng cho cấu hình chương trình mới.`;
 }
 
 function ruleSetStatusClassName(status: RuleSetCardStatus): string {
@@ -192,8 +204,9 @@ export function ScoringCriteriaManagerList({
   onReuse,
   canManageSystemTemplates,
   onCreateSystemTemplate,
-  onManageSystemTemplate,
+  onManageSystemTemplate: _onManageSystemTemplate,
   topNav,
+  isArchivedTab = false,
 }: {
   canCreate: boolean;
   canDeactivate: boolean;
@@ -204,8 +217,9 @@ export function ScoringCriteriaManagerList({
   onReuse: (ruleSetId: string, versionId?: string) => void;
   canManageSystemTemplates: boolean;
   onCreateSystemTemplate: () => void;
-  onManageSystemTemplate: (templateId: string) => void;
+  onManageSystemTemplate?: (templateId: string) => void;
   topNav?: React.ReactNode;
+  isArchivedTab?: boolean;
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCohort, setSelectedCohort] = useState('ALL');
@@ -213,11 +227,10 @@ export function ScoringCriteriaManagerList({
     'ALL' | 'ADMISSION' | 'PROMOTION' | 'COMPLETION' | 'UNCLASSIFIED'
   >('ALL');
   const [selectedScope, setSelectedScope] = useState<'ALL' | 'SCHOOL_WIDE' | 'PROGRAM'>('ALL');
-  const [selectedStatus, setSelectedStatus] = useState<
-    'ALL' | 'PUBLISHED' | 'DRAFT' | 'INACTIVE' | 'ARCHIVED'
-  >('ALL');
+  const [selectedStatus, setSelectedStatus] = useState<'ALL' | 'PUBLISHED' | 'DRAFT' | 'INACTIVE'>(
+    'ALL',
+  );
   const [page, setPage] = useState(1);
-  const [showSamples, setShowSamples] = useState(false);
   const { canUpdate, canApprove } = useRbac();
   const isMajorHeadOrAdmin = canUpdate('CRITERIA') || canApprove('CRITERIA');
   const [delegatingRuleSet, setDelegatingRuleSet] = useState<ScoringRuleSet | null>(null);
@@ -277,7 +290,7 @@ export function ScoringCriteriaManagerList({
     return Number.isSafeInteger(cohort) && cohort >= 0 ? cohort : undefined;
   }, [selectedCohort]);
 
-  const activeLifecycle: RuleSetLifecycle = selectedStatus === 'ARCHIVED' ? 'ARCHIVED' : 'ACTIVE';
+  const activeLifecycle: RuleSetLifecycle = isArchivedTab ? 'ARCHIVED' : 'ACTIVE';
 
   const ruleSetsQuery = useQuery(
     ruleSetsQueryOptions({
@@ -286,12 +299,6 @@ export function ScoringCriteriaManagerList({
       page,
       limit: 10,
     }),
-  );
-  const systemTemplatesQuery = useQuery(
-    systemTemplatesQueryOptions(showSamples && !canManageSystemTemplates),
-  );
-  const systemTemplatesManagementQuery = useQuery(
-    systemTemplatesManagementQueryOptions(showSamples && canManageSystemTemplates),
   );
   const rawRuleSets = ruleSetsQuery.data?.items ?? [];
   const pagination = ruleSetsQuery.data?.pagination;
@@ -318,7 +325,7 @@ export function ScoringCriteriaManagerList({
 
   const visibleRuleSets = useMemo(() => {
     return rawRuleSets.filter((item) => {
-      if (selectedStatus !== 'ALL' && selectedStatus !== 'ARCHIVED') {
+      if (selectedStatus !== 'ALL') {
         const cardStatus = getRuleSetCardStatus(item);
         if (cardStatus !== selectedStatus) {
           return false;
@@ -384,15 +391,9 @@ export function ScoringCriteriaManagerList({
     setPage(1);
   };
 
-  const systemTemplates = canManageSystemTemplates
-    ? (systemTemplatesManagementQuery.data ?? [])
-    : (systemTemplatesQuery.data ?? []);
   const isSearching = ruleSetsQuery.isFetching;
   const isLoading = ruleSetsQuery.isPending;
-  const queryError =
-    ruleSetsQuery.error ??
-    (canManageSystemTemplates ? systemTemplatesManagementQuery.error : systemTemplatesQuery.error);
-  const error = queryError ? scoringErrorMessage(queryError) : null;
+  const error = ruleSetsQuery.error ? scoringErrorMessage(ruleSetsQuery.error) : null;
 
   function updateCachedRuleSets(updater: (items: ScoringRuleSet[]) => ScoringRuleSet[]) {
     queryClient.setQueriesData<ScoringRuleSetListResponse>(
@@ -594,52 +595,45 @@ export function ScoringCriteriaManagerList({
           </div>
           <div>
             <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-              Tiêu chí đánh giá
+              {isArchivedTab ? 'Bộ tiêu chí lưu trữ' : 'Tiêu chí đánh giá'}
             </h1>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Quản lý danh sách bộ tiêu chí đánh giá, phiên bản quy tắc và phân quyền người phụ
-              trách.
-            </p>
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-          {canCreate ? (
-            <Button
-              type="button"
-              onClick={() => onCreate()}
-              className="bg-accent hover:bg-accent-strong h-10 shrink-0 px-4 text-white shadow-xs transition-all"
-            >
-              <Plus aria-hidden="true" className="mr-1.5 size-4" />
-              Tạo bộ tiêu chí mới
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setShowSamples((current) => !current)}
-            className={`h-10 shrink-0 ${
-              showSamples
-                ? 'border-accent bg-accent-soft text-accent'
-                : 'border-line-strong text-fg hover:bg-bg bg-white'
-            }`}
-          >
-            {showSamples ? (
-              <EyeOff aria-hidden="true" className="mr-1.5 size-4" />
+          {canCreate && !isArchivedTab ? (
+            canManageSystemTemplates ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  type="button"
+                  title="Tùy chọn tạo mới"
+                  aria-label="Tùy chọn tạo mới"
+                  className="bg-accent hover:bg-accent-strong grid size-10 cursor-pointer place-items-center rounded-xl text-white shadow-xs transition-all"
+                >
+                  <Plus className="size-5" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="bottom" align="end" className="w-56">
+                  <DropdownMenuLabel>Tùy chọn tạo mới</DropdownMenuLabel>
+                  <DropdownMenuItem onClick={() => onCreate()}>
+                    <Plus className="mr-2 size-4" />
+                    <span>Tạo bộ tiêu chí mới</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => onCreateSystemTemplate()}>
+                    <Layers className="mr-2 size-4" />
+                    <span>Tạo mẫu hệ thống</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : (
-              <Eye aria-hidden="true" className="mr-1.5 size-4" />
-            )}
-            {showSamples ? 'Ẩn thư viện mẫu' : 'Xem thư viện mẫu'}
-          </Button>
-          {canManageSystemTemplates ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onCreateSystemTemplate()}
-              className="border-accent text-accent hover:bg-accent-soft h-10 shrink-0"
-            >
-              <Plus aria-hidden="true" className="mr-1.5 size-4" />
-              Tạo mẫu hệ thống
-            </Button>
+              <Button
+                type="button"
+                onClick={() => onCreate()}
+                title="Tạo bộ tiêu chí mới"
+                aria-label="Tạo bộ tiêu chí mới"
+                className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
+              >
+                <Plus className="size-5" />
+              </Button>
+            )
           ) : null}
         </div>
       </div>
@@ -665,7 +659,9 @@ export function ScoringCriteriaManagerList({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
           {/* Search Input */}
-          <div className="relative sm:col-span-2 lg:col-span-4">
+          <div
+            className={`relative sm:col-span-2 ${isArchivedTab ? 'lg:col-span-6' : 'lg:col-span-4'}`}
+          >
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -740,23 +736,24 @@ export function ScoringCriteriaManagerList({
           </div>
 
           {/* Status Select */}
-          <div className="lg:col-span-2">
-            <select
-              value={selectedStatus}
-              onChange={(e) => {
-                setSelectedStatus(e.target.value as typeof selectedStatus);
-                setPage(1);
-              }}
-              aria-label="Lọc theo trạng thái"
-              className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
-            >
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="PUBLISHED">Đang hoạt động</option>
-              <option value="DRAFT">Bản nháp</option>
-              <option value="INACTIVE">Dừng hoạt động</option>
-              <option value="ARCHIVED">Đã lưu trữ</option>
-            </select>
-          </div>
+          {!isArchivedTab && (
+            <div className="lg:col-span-2">
+              <select
+                value={selectedStatus}
+                onChange={(e) => {
+                  setSelectedStatus(e.target.value as typeof selectedStatus);
+                  setPage(1);
+                }}
+                aria-label="Lọc theo trạng thái"
+                className="focus:border-accent h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none"
+              >
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="PUBLISHED">Đang hoạt động</option>
+                <option value="DRAFT">Bản nháp</option>
+                <option value="INACTIVE">Dừng hoạt động</option>
+              </select>
+            </div>
+          )}
         </div>
       </section>
 
@@ -773,13 +770,7 @@ export function ScoringCriteriaManagerList({
           <Button
             type="button"
             variant="outline"
-            onClick={() =>
-              void Promise.all([
-                ruleSetsQuery.refetch(),
-                systemTemplatesQuery.refetch(),
-                systemTemplatesManagementQuery.refetch(),
-              ])
-            }
+            onClick={() => void ruleSetsQuery.refetch()}
             className="h-9 bg-white"
           >
             <RefreshCw aria-hidden="true" />
@@ -1142,19 +1133,17 @@ export function ScoringCriteriaManagerList({
         <section className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-xs">
           <BookOpenCheck aria-hidden="true" className="text-accent mx-auto size-10" />
           <h3 className="mt-3 text-base font-semibold text-slate-800">
-            {selectedStatus === 'ARCHIVED'
-              ? 'Không có bộ tiêu chí lưu trữ nào'
-              : isFilterActive
-                ? 'Không tìm thấy bộ tiêu chí phù hợp'
-                : 'Chưa có bộ tiêu chí đang sử dụng'}
+            {rawRuleSets.length > 0
+              ? 'Không tìm thấy bộ tiêu chí phù hợp'
+              : 'Chưa có bộ tiêu chí nào'}
           </h3>
           <p className="mt-1 text-xs text-slate-500">
-            {isFilterActive
-              ? 'Vui lòng thử thay đổi điều kiện lọc hoặc xóa bộ lọc để xem toàn bộ danh sách.'
-              : 'Hãy tạo bộ tiêu chí đầu tiên hoặc mở thư viện mẫu để tham khảo cấu hình.'}
+            {rawRuleSets.length > 0
+              ? 'Thử thay đổi từ khóa hoặc xóa bộ lọc để xem toàn bộ danh sách.'
+              : 'Bắt đầu bằng cách tạo bộ tiêu chí mới.'}
           </p>
           <div className="mt-4 flex items-center justify-center gap-2">
-            {isFilterActive && (
+            {isFilterActive ? (
               <Button
                 type="button"
                 variant="outline"
@@ -1164,8 +1153,7 @@ export function ScoringCriteriaManagerList({
                 <RotateCcw className="size-3.5" />
                 Xóa bộ lọc
               </Button>
-            )}
-            {canCreate && selectedStatus !== 'ARCHIVED' && (
+            ) : canCreate && !isArchivedTab ? (
               <Button
                 type="button"
                 onClick={() => onCreate()}
@@ -1174,219 +1162,17 @@ export function ScoringCriteriaManagerList({
                 <Plus className="size-3.5" />
                 Tạo bộ tiêu chí mới
               </Button>
-            )}
+            ) : null}
           </div>
         </section>
       )}
-
-      {/* Template Library Section (shown in the main area when showSamples is true) */}
-      {showSamples ? (
-        <section
-          className="mt-8 space-y-4 rounded-xl border border-slate-200/90 bg-white p-5 shadow-xs"
-          aria-labelledby="sample-criteria-title"
-        >
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-accent text-[11px] font-semibold tracking-wider uppercase">
-                Thư viện tham khảo
-              </p>
-              <h2 id="sample-criteria-title" className="text-lg font-bold text-slate-900">
-                Bộ tiêu chí mẫu của hệ thống
-              </h2>
-              <p className="text-xs text-slate-500">
-                Các bộ tiêu chí mẫu được giữ nguyên để tham khảo điều kiện, minh chứng và cách tính
-                điểm.
-              </p>
-            </div>
-            {canManageSystemTemplates && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onCreateSystemTemplate()}
-                className="border-accent text-accent hover:bg-accent-soft h-9 shrink-0 gap-1.5 text-xs font-semibold"
-              >
-                <Plus className="size-3.5" />
-                Tạo mẫu hệ thống
-              </Button>
-            )}
-          </div>
-
-          {(
-            canManageSystemTemplates
-              ? systemTemplatesManagementQuery.isPending
-              : systemTemplatesQuery.isPending
-          ) ? (
-            <TableSkeleton rows={3} label="Đang tải bộ tiêu chí mẫu..." />
-          ) : systemTemplates.length ? (
-            <div className="overflow-hidden rounded-lg border border-slate-200">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[700px] border-collapse text-left text-xs sm:text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                    <tr>
-                      <th scope="col" className="w-12 px-4 py-3 text-center">
-                        STT
-                      </th>
-                      <th scope="col" className="w-28 px-4 py-3">
-                        Mã mẫu
-                      </th>
-                      <th scope="col" className="min-w-[200px] px-4 py-3">
-                        Tên tiêu chí mẫu
-                      </th>
-                      <th scope="col" className="w-24 px-4 py-3 text-center">
-                        Số tiêu chí
-                      </th>
-                      <th scope="col" className="w-24 px-4 py-3 text-center">
-                        Phiên bản
-                      </th>
-                      <th scope="col" className="w-32 px-4 py-3">
-                        Trạng thái
-                      </th>
-                      <th scope="col" className="w-44 px-4 py-3 text-right">
-                        Thao tác
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {systemTemplates.map((template, idx) => {
-                      const status = getRuleSetCardStatus(template);
-                      const isPublished = status === 'PUBLISHED';
-                      return (
-                        <tr key={template.id} className="transition-colors hover:bg-slate-50/80">
-                          <td className="px-4 py-3 text-center text-xs text-slate-400">
-                            {idx + 1}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-800">
-                            {template.templateCode || 'SYSTEM'}
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="font-semibold text-slate-900">{template.name}</div>
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            <span className="rounded border border-blue-200/60 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-                              {template.criterionCount} tiêu chí
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-center font-mono text-xs text-slate-700">
-                            v{template.latestVersion?.versionNumber ?? 1}
-                          </td>
-                          <td className="px-4 py-3">
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${isPublished ? 'border border-emerald-200/80 bg-emerald-50 text-emerald-700' : 'border border-slate-200 bg-slate-100 text-slate-600'}`}
-                            >
-                              <span
-                                className={`size-1.5 rounded-full ${isPublished ? 'bg-emerald-500' : 'bg-slate-400'}`}
-                              />
-                              {canManageSystemTemplates
-                                ? ruleSetStatusLabel(status)
-                                : 'Mẫu hệ thống'}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              {canCreate && (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  onClick={() => onCreate(template.id)}
-                                  className="bg-accent hover:bg-accent-strong h-8 gap-1 px-2.5 text-xs text-white"
-                                >
-                                  <Copy className="size-3" />
-                                  Dùng mẫu
-                                </Button>
-                              )}
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() =>
-                                  canManageSystemTemplates
-                                    ? onManageSystemTemplate(template.id)
-                                    : onManage(template.id)
-                                }
-                                className="h-8 gap-1 px-2.5 text-xs"
-                              >
-                                <Eye className="size-3" />
-                                {canManageSystemTemplates ? 'Quản lý' : 'Xem'}
-                              </Button>
-                              {canManageSystemTemplates && (
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger
-                                    aria-label={`Tùy chọn mẫu ${template.name}`}
-                                    className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
-                                  >
-                                    <MoreVertical className="size-4" aria-hidden="true" />
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent side="bottom" align="end">
-                                    <DropdownMenuLabel>Quản lý mẫu</DropdownMenuLabel>
-                                    <DropdownMenuItem
-                                      onClick={() =>
-                                        requestStatusChange(
-                                          template,
-                                          isPublished ? 'INACTIVE' : 'PUBLISHED',
-                                        )
-                                      }
-                                    >
-                                      {isPublished ? (
-                                        <>
-                                          <Power
-                                            className="size-4 text-rose-600"
-                                            aria-hidden="true"
-                                          />
-                                          Dừng hoạt động mẫu
-                                        </>
-                                      ) : (
-                                        <>
-                                          <CheckCircle2
-                                            className="size-4 text-emerald-600"
-                                            aria-hidden="true"
-                                          />
-                                          Kích hoạt mẫu
-                                        </>
-                                      )}
-                                    </DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem
-                                      destructive
-                                      disabled={deleteMutation.isPending}
-                                      onClick={() => setDeleteConfirm({ ruleSet: template })}
-                                    >
-                                      <Trash2 className="size-4" aria-hidden="true" />
-                                      Xóa mẫu hệ thống
-                                    </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ) : (
-            <p className="border-line-strong text-fg-muted rounded-xl border border-dashed bg-white p-5 text-sm">
-              Hiện chưa tải được bộ tiêu chí mẫu nào.
-            </p>
-          )}
-        </section>
-      ) : null}
 
       <ConfirmationModal
         isOpen={Boolean(pendingStatusChange)}
         onClose={() => setPendingStatusChange(null)}
         variant={pendingStatusChange?.nextStatus === 'INACTIVE' ? 'warning' : 'info'}
         title="Xác nhận thay đổi trạng thái"
-        description={
-          pendingStatusChange
-            ? pendingStatusChange.nextStatus === 'INACTIVE'
-              ? `Dừng hoạt động phiên bản ${pendingStatusChange.ruleSet.latestVersion?.versionNumber} của “${pendingStatusChange.ruleSet.name}”? Phiên bản này sẽ không được dùng cho cấu hình chương trình mới.`
-              : getRuleSetCardStatus(pendingStatusChange.ruleSet) === 'DRAFT'
-                ? `Công bố phiên bản ${pendingStatusChange.ruleSet.latestVersion?.versionNumber} của “${pendingStatusChange.ruleSet.name}”? Phiên bản này sẽ có thể sử dụng cho cấu hình chương trình.`
-                : `Kích hoạt lại phiên bản ${pendingStatusChange.ruleSet.latestVersion?.versionNumber} của “${pendingStatusChange.ruleSet.name}”? Phiên bản này sẽ có thể được dùng cho cấu hình chương trình mới.`
-            : ''
-        }
+        description={getStatusChangeDescription(pendingStatusChange)}
         confirmText={
           pendingStatusChange?.nextStatus === 'INACTIVE' ? 'Dừng hoạt động' : 'Kích hoạt'
         }

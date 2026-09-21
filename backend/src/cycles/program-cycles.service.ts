@@ -84,12 +84,7 @@ const CYCLE_MANAGER_ROLES: readonly RoleCode[] = [
 ];
 
 /** Statuses where a PROMOTION/COMPLETION cycle owns its program's roster lock. */
-const ROSTER_LOCK_STATUSES: readonly CycleStatus[] = [
-  'OPEN',
-  'CLOSED',
-  'UNDER_REVIEW',
-  'RESULT_READY',
-];
+const ROSTER_LOCK_STATUSES: readonly CycleStatus[] = ['IN_PROGRESS'];
 
 @Injectable()
 export class ProgramCyclesService {
@@ -249,7 +244,7 @@ export class ProgramCyclesService {
         filter.type = query.type;
       }
     } else {
-      filter.status = 'OPEN';
+      filter.status = 'IN_PROGRESS';
       if (query.type) {
         filter.type = query.type;
       }
@@ -277,7 +272,41 @@ export class ProgramCyclesService {
   }
 
   async getCycle(user: AuthUser, cycleId: string) {
-    return this.mapCycle(await this.requireCycleInReadScope(user, cycleId));
+    const cycle = await this.requireCycleInReadScope(user, cycleId);
+    let scoringRuleSetId: string | null = null;
+    let scoringRuleSetName: string | null = null;
+    let scoringRuleSetVersionNumber: number | null = null;
+    let criterionCount: number | null = null;
+
+    if (cycle.scoringRuleSetVersionId) {
+      const version = await this.ruleSetVersionModel
+        .findById(cycle.scoringRuleSetVersionId)
+        .lean()
+        .exec();
+      if (version) {
+        scoringRuleSetId = version.scoringRuleSetId;
+        scoringRuleSetVersionNumber = version.versionNumber;
+        const ruleSet = await this.ruleSetModel
+          .findById(version.scoringRuleSetId)
+          .select({ name: 1 })
+          .lean()
+          .exec();
+        if (ruleSet) {
+          scoringRuleSetName = ruleSet.name;
+        }
+        criterionCount = await this.criterionModel.countDocuments({
+          scoringRuleSetVersionId: version._id,
+        });
+      }
+    }
+
+    return {
+      ...this.mapCycle(cycle),
+      criterionCount,
+      scoringRuleSetId,
+      scoringRuleSetName,
+      scoringRuleSetVersionNumber,
+    };
   }
 
   async createCycle(user: AuthUser, dto: CreateCycleDto) {
@@ -357,12 +386,8 @@ export class ProgramCyclesService {
           'Không thể đổi bộ tiêu chí vì đợt đã hoạt động. Hãy dừng đợt và tạo lại với bộ tiêu chí mới.',
       });
     }
-    if (
-      !['DRAFT', 'SCHEDULED', 'OPEN', 'CLOSED', 'UNDER_REVIEW', 'RESULT_READY'].includes(
-        cycle.status,
-      )
-    ) {
-      throw new ConflictException('Không thể chỉnh sửa đợt đã công bố hoặc đã hủy.');
+    if (cycle.status === 'PUBLISHED') {
+      throw new ConflictException('Không thể chỉnh sửa đợt đã công bố.');
     }
     if (dto.programId && dto.programId !== cycle.programId) {
       throw new BadRequestException('Không thể đổi chương trình của đợt xét duyệt.');
@@ -393,6 +418,12 @@ export class ProgramCyclesService {
     const update = this.cycleUpdate(dto);
     delete update.programId;
     delete update.type;
+    if (
+      cycle.status === 'IN_PROGRESS' &&
+      Object.keys(update).some((key) => key !== 'description')
+    ) {
+      throw new ConflictException('Đợt đang diễn ra chỉ có thể sửa mô tả.');
+    }
     if (cycle.type !== 'ADMISSION') {
       delete update.eligibleUniversityYear;
     }
@@ -423,6 +454,12 @@ export class ProgramCyclesService {
             currentStatus: currentCycle.status,
             message: 'Trạng thái của đợt đã thay đổi. Vui lòng tải lại dữ liệu.',
           });
+        }
+        if (
+          currentCycle.status === 'IN_PROGRESS' &&
+          Object.keys(update).some((key) => key !== 'description')
+        ) {
+          throw new ConflictException('Đợt đang diễn ra chỉ có thể sửa mô tả.');
         }
         if (
           isReplacingCriteria &&
@@ -560,18 +597,11 @@ export class ProgramCyclesService {
     if (!canTransition(currentCycle.status, status)) {
       throw new BadRequestException(cycleTransitionErrorMessage(currentCycle.status, status));
     }
-    if (
-      currentCycle.status === 'CLOSED' &&
-      status === 'OPEN' &&
-      Date.now() >= currentCycle.applicationEndAt.getTime()
-    ) {
-      throw new BadRequestException('Không thể mở lại đợt đã hết hạn nhận hồ sơ.');
-    }
-    if (status === 'OPEN') {
+    if (status === 'IN_PROGRESS') {
       await this.assertProgramHasAssignedStaff(currentCycle.programId, session);
     }
     if (
-      (status === 'RESULT_READY' || status === 'PUBLISHED') &&
+      status === 'PUBLISHED' &&
       !user.roleCodes.includes('MAJOR_HEAD') &&
       !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
     ) {
@@ -579,20 +609,17 @@ export class ProgramCyclesService {
         'Only the Major Head or Administrator can finalize or publish cycle results.',
       );
     }
-    if (status === 'OPEN' && isRosterCycleType(currentCycle.type)) {
+    if (status === 'IN_PROGRESS' && isRosterCycleType(currentCycle.type)) {
       await this.ensureMandatoryRoster(currentCycle, session);
     }
-    if (status === 'RESULT_READY') {
-      await this.finalizeCycleOutcomes(currentCycle, session);
-    }
     if (status === 'PUBLISHED') {
+      await this.finalizeCycleOutcomes(currentCycle, session);
       await this.publishCycleOutcomes(currentCycle, user, session);
     }
     const updated = await this.cycleModel.findOneAndUpdate(
       { _id: currentCycle._id, status: currentCycle.status },
       {
         $set: {
-          closedAt: status === 'CLOSED' ? new Date() : null,
           publishedAt: status === 'PUBLISHED' ? new Date() : null,
           rosterLockKey: this.resolveRosterLockKey(currentCycle, status),
           status,
@@ -676,15 +703,6 @@ export class ProgramCyclesService {
         if (!currentCycle) {
           throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
         }
-        if (currentCycle.status !== 'DRAFT') {
-          throw new ConflictException({
-            code: 'CYCLE_DELETE_BLOCKED',
-            enrollmentCount: 0,
-            message: 'Chỉ có thể xóa đợt nháp chưa có hồ sơ.',
-            progressionCount: 0,
-            status: currentCycle.status,
-          });
-        }
         const [enrollmentCount, progressionCount] = await Promise.all([
           this.enrollmentModel.countDocuments({ entryCycleId: cycleId }).session(session).exec(),
           this.progressionHistoryModel
@@ -692,26 +710,24 @@ export class ProgramCyclesService {
             .session(session)
             .exec(),
         ]);
-        if (enrollmentCount || progressionCount) {
-          throw new ConflictException({
-            code: 'CYCLE_DELETE_BLOCKED',
-            enrollmentCount,
-            message: 'Không thể xóa đợt xét tuyển đã tạo dữ liệu lịch sử.',
-            progressionCount,
-            status: currentCycle.status,
-          });
-        }
         const applications = await this.applicationModel
           .find({ evaluationCycleId: cycleId })
           .select({ _id: 1, paperFormFileId: 1 })
           .session(session)
           .lean()
           .exec();
-        if (applications.length) {
+        if (
+          currentCycle.status === 'PUBLISHED' ||
+          applications.length ||
+          enrollmentCount ||
+          progressionCount
+        ) {
           throw new ConflictException({
             applicationCount: applications.length,
-            code: 'CYCLE_DELETE_BLOCKED',
-            message: 'Không thể xóa đợt đã có hồ sơ.',
+            code: 'CYCLE_DELETE_REQUIRES_PROGRAM_DELETE',
+            programId: currentCycle.programId,
+            message:
+              'Đợt đã phát sinh lịch sử và không thể xóa riêng. Muốn xóa lịch sử này cần xóa chương trình chứa đợt.',
             status: currentCycle.status,
           });
         }
@@ -1233,14 +1249,16 @@ export class ProgramCyclesService {
       return;
     }
 
-    await this.applicationModel.updateMany(
-      {
+    const pending = await this.applicationModel
+      .countDocuments({
         evaluationCycleId: cycle._id,
-        status: { $in: ['SUBMITTED', 'RESUBMITTED', 'NEEDS_SUPPLEMENT'] },
-      },
-      { $set: { result: 'NOT_ADMITTED', status: 'REJECTED' } },
-      { session },
-    );
+        status: { $in: UNDECIDED_APPLICATION_STATUSES },
+      })
+      .session(session)
+      .exec();
+    if (pending) {
+      throw new ConflictException({ code: 'CYCLE_PENDING_APPLICATIONS', pendingCount: pending });
+    }
     if (cycle.type !== 'ADMISSION') {
       return;
     }
@@ -1645,7 +1663,7 @@ export class ProgramCyclesService {
 
   async updateFormTemplate(user: AuthUser, cycleId: string, template: Record<string, unknown>) {
     const cycle = await this.requireManagedCycle(user, cycleId);
-    if (cycle.status === 'PUBLISHED' || cycle.status === 'CANCELLED') {
+    if (cycle.status !== 'DRAFT') {
       throw new ConflictException('Không thể chỉnh sửa mẫu đơn cho đợt đã kết thúc hoặc đã hủy.');
     }
 

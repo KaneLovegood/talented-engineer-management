@@ -36,9 +36,3 @@ export class ConflictDomainError extends DomainError {
     super(code, message, details);
   }
 }
-
-export class UnauthorizedDomainError extends DomainError {
-  constructor(code: ErrorCode = ErrorCode.UNAUTHORIZED, message?: string, details?: unknown) {
-    super(code, message, details);
-  }
-}

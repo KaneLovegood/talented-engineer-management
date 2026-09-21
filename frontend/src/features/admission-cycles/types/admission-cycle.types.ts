@@ -1,14 +1,6 @@
 import type { ApplicationFormTemplateConfig } from './application-form-template.types';
 
-export type AdmissionCycleStatus =
-  | 'DRAFT'
-  | 'SCHEDULED'
-  | 'OPEN'
-  | 'CLOSED'
-  | 'UNDER_REVIEW'
-  | 'RESULT_READY'
-  | 'PUBLISHED'
-  | 'CANCELLED';
+export type AdmissionCycleStatus = 'DRAFT' | 'IN_PROGRESS' | 'PUBLISHED';
 
 export type AdmissionCycleType = 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
 
@@ -51,6 +43,10 @@ export interface AdmissionCycle {
   status: AdmissionCycleStatus;
   type: AdmissionCycleType;
   applicationFormTemplate?: ApplicationFormTemplateConfig | null;
+  scoringRuleSetId?: string | null;
+  scoringRuleSetName?: string | null;
+  scoringRuleSetVersionNumber?: number | null;
+  criterionCount?: number | null;
 }
 
 export interface CycleCriteriaVersionOption {

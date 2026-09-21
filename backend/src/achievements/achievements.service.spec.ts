@@ -125,7 +125,7 @@ describe('AchievementsService Logic', () => {
           programId: 'program-2',
           applicationStartAt: new Date(now.getTime() - 10000),
           applicationEndAt: new Date(now.getTime() + 10000),
-          status: 'OPEN',
+          status: 'IN_PROGRESS',
         }),
       });
       programModel.findById.mockReturnValue({
@@ -289,7 +289,7 @@ describe('AchievementsService Logic', () => {
       _id: 'cycle-1',
       allowPaperSubmission: false,
       scoringRuleSetVersionId: 'version-1',
-      status: 'UNDER_REVIEW',
+      status: 'IN_PROGRESS',
       type: 'PROMOTION',
     };
     (service as any).connection = { startSession: jest.fn().mockResolvedValue(draftSession) };
@@ -425,7 +425,7 @@ describe('AchievementsService Logic', () => {
       };
       applicationModel.findById.mockReturnValue({ exec: jest.fn().mockResolvedValue(application) });
       evaluationCycleModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'UNDER_REVIEW' }),
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'IN_PROGRESS' }),
       });
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
 
@@ -445,7 +445,7 @@ describe('AchievementsService Logic', () => {
       };
       applicationModel.findById.mockReturnValue({ exec: jest.fn().mockResolvedValue(application) });
       evaluationCycleModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'CLOSED' }),
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'DRAFT' }),
       });
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
 
@@ -468,7 +468,7 @@ describe('AchievementsService Logic', () => {
       (service as any).auditModel = auditModel;
       applicationModel.findById.mockReturnValue({ exec: jest.fn().mockResolvedValue(application) });
       evaluationCycleModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'UNDER_REVIEW' }),
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'IN_PROGRESS' }),
       });
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
 
@@ -502,7 +502,7 @@ describe('AchievementsService Logic', () => {
         exec: jest.fn().mockResolvedValue({
           programId: 'program-1',
           scoringRuleSetVersionId: 'version-1',
-          status: 'UNDER_REVIEW',
+          status: 'IN_PROGRESS',
         }),
       });
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
@@ -530,7 +530,7 @@ describe('AchievementsService Logic', () => {
         exec: jest.fn().mockResolvedValue({
           programId: 'program-1',
           scoringRuleSetVersionId: 'version-1',
-          status: 'UNDER_REVIEW',
+          status: 'IN_PROGRESS',
         }),
       });
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
@@ -569,7 +569,7 @@ describe('AchievementsService Logic', () => {
         }),
       });
       evaluationCycleModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'UNDER_REVIEW' }),
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'IN_PROGRESS' }),
       });
       (service as any).applicationAchievementModel = {
         find: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(achievements) }),
@@ -620,7 +620,7 @@ describe('AchievementsService Logic', () => {
       };
       applicationModel.findById.mockReturnValue({ exec: jest.fn().mockResolvedValue(application) });
       evaluationCycleModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'UNDER_REVIEW' }),
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'IN_PROGRESS' }),
       });
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
 
@@ -638,7 +638,7 @@ describe('AchievementsService Logic', () => {
       };
       applicationModel.findById.mockReturnValue({ exec: jest.fn().mockResolvedValue(application) });
       evaluationCycleModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({ programId: 'program-2', status: 'UNDER_REVIEW' }),
+        exec: jest.fn().mockResolvedValue({ programId: 'program-2', status: 'IN_PROGRESS' }),
       });
       programModel.findById.mockReturnValue({
         lean: jest.fn().mockReturnValue({
@@ -664,7 +664,7 @@ describe('AchievementsService Logic', () => {
         }),
       });
       evaluationCycleModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'RESULT_READY' }),
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'PUBLISHED' }),
       });
       jest.spyOn(service, 'getApplicationDetails').mockResolvedValue({});
 
@@ -680,7 +680,7 @@ describe('AchievementsService Logic', () => {
         exec: jest.fn().mockResolvedValue({ evaluationCycleId: 'cycle-1' }),
       });
       evaluationCycleModel.findById.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'RESULT_READY' }),
+        exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'PUBLISHED' }),
       });
 
       (service as any).applicationAchievementModel = {

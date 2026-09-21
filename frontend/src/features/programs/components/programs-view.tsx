@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  Archive,
   Edit,
   Eye,
   GraduationCap,
@@ -23,14 +24,23 @@ import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { deleteProgram, updateProgramStatus } from '@/features/programs/api/programs.api';
+import {
+  deleteProgram,
+  getProgramDeletionImpact,
+  setProgramArchived,
+  updateProgramStatus,
+} from '@/features/programs/api/programs.api';
 import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
 import {
   programCreationOptionsQueryOptions,
   programQueryKeys,
   programsQueryOptions,
 } from '@/features/programs/hooks/programs.queries';
-import type { ProgramStatus, ProgramSummary } from '@/features/programs/types/programs.types';
+import type {
+  ProgramDeletionImpact,
+  ProgramStatus,
+  ProgramSummary,
+} from '@/features/programs/types/programs.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
@@ -46,8 +56,11 @@ export function ProgramsView() {
 
   const [programToDelete, setProgramToDelete] = useState<ProgramSummary | null>(null);
   const [deleteAdminReason, setDeleteAdminReason] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletionImpact, setDeletionImpact] = useState<ProgramDeletionImpact | null>(null);
 
-  const [{ cohort, faculty, q: query, status, year }, setFilters] = useQueryStates({
+  const [{ archived, cohort, faculty, q: query, status, year }, setFilters] = useQueryStates({
+    archived: parseAsStringLiteral(['current', 'archived']).withDefault('current'),
     cohort: parseAsString.withDefault('ALL'),
     faculty: parseAsString.withDefault('ALL'),
     q: parseAsString.withDefault(''),
@@ -62,7 +75,7 @@ export function ProgramsView() {
     enabled: canCreateProgram,
   });
 
-  const programsQuery = useQuery(programsQueryOptions());
+  const programsQuery = useQuery(programsQueryOptions(archived === 'archived'));
   const programs = useMemo<ProgramSummary[]>(() => programsQuery.data ?? [], [programsQuery.data]);
   const error = programsQuery.error ? getApiErrorMessage(programsQuery.error) : null;
   const isLoading = programsQuery.isPending;
@@ -79,15 +92,34 @@ export function ProgramsView() {
     },
   });
 
+  const archiveMutation = useMutation({
+    mutationFn: ({ id, archive }: { id: string; archive: boolean }) =>
+      setProgramArchived(id, archive),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      notification.success('Đã cập nhật lưu trữ chương trình.');
+    },
+    onError: (err) => notification.error(getApiErrorMessage(err)),
+  });
+
   const deleteMutation = useMutation({
-    mutationFn: ({ id, adminReason }: { id: string; adminReason?: string }) =>
-      deleteProgram(id, adminReason),
+    mutationFn: ({
+      id,
+      password,
+      adminReason,
+    }: {
+      id: string;
+      password: string;
+      adminReason?: string;
+    }) => deleteProgram(id, password, adminReason),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
       notification.success('Đã xóa chương trình thành công.');
       setProgramToDelete(null);
       setDeleteAdminReason('');
+      setDeletePassword('');
+      setDeletionImpact(null);
     },
     onError: (err) => {
       notification.error(getApiErrorMessage(err));
@@ -225,6 +257,34 @@ export function ProgramsView() {
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-12 lg:pl-[var(--sidebar-width)]">
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+        {/* Top Navigation Tabs */}
+        <div className="border-line-strong flex border-b" aria-label="Danh sách chương trình">
+          <button
+            type="button"
+            onClick={() => void setFilters({ archived: 'current' })}
+            className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-medium transition ${
+              archived === 'current'
+                ? 'border-accent text-accent font-semibold'
+                : 'text-fg-subtle hover:text-fg border-transparent'
+            }`}
+          >
+            <GraduationCap className="size-4" />
+            Hiện tại
+          </button>
+          <button
+            type="button"
+            onClick={() => void setFilters({ archived: 'archived' })}
+            className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-sm font-medium transition ${
+              archived === 'archived'
+                ? 'border-accent text-accent font-semibold'
+                : 'text-fg-subtle hover:text-fg border-transparent'
+            }`}
+          >
+            <Archive className="size-4" />
+            Lưu trữ
+          </button>
+        </div>
+
         {/* Page Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
@@ -232,22 +292,20 @@ export function ProgramsView() {
               <GraduationCap className="size-5" />
             </div>
             <div>
-              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
+              <h1 className="text-accent text-[22px] leading-[1.3] font-semibold tracking-normal sm:text-2xl">
                 Chương trình
               </h1>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Quản lý chương trình theo ngành, khóa áp dụng, bộ tiêu chí và cán bộ phụ trách.
-              </p>
             </div>
           </div>
           {canCreateProgram && (
             <Button
               nativeButton={false}
               render={<Link href="/dashboard/programs/new" />}
-              className="bg-accent hover:bg-accent-strong h-10 px-4 text-white shadow-xs transition-all"
+              title="Thêm chương trình"
+              aria-label="Thêm chương trình"
+              className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
             >
-              <Plus aria-hidden="true" className="mr-1.5 size-4" />
-              Thêm chương trình
+              <Plus className="size-5" />
             </Button>
           )}
         </div>
@@ -255,7 +313,7 @@ export function ProgramsView() {
         {/* Filter Card */}
         <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
           <div className="mb-3 flex items-center justify-between">
-            <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+            <span className="text-xs font-semibold tracking-[0.03em] text-slate-500 uppercase">
               Bộ lọc tìm kiếm
             </span>
             {isFilterActive && (
@@ -406,8 +464,8 @@ export function ProgramsView() {
         {!isLoading && visiblePrograms.length > 0 && (
           <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+              <table className="w-full min-w-[960px] border-collapse text-left text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50/70 text-[13px] font-medium tracking-[0.03em] text-slate-500 uppercase">
                   <tr>
                     <th scope="col" className="w-12 px-4 py-3 text-center">
                       STT
@@ -505,7 +563,7 @@ export function ProgramsView() {
                         <td className="px-4 py-3.5 text-right">
                           <div className="flex items-center justify-end gap-1">
                             {/* Toggle Pause / Resume Button (1 nút thay phiên nhau) */}
-                            {hasManagePermission && (
+                            {hasManagePermission && archived === 'current' && (
                               <button
                                 type="button"
                                 onClick={() =>
@@ -539,6 +597,28 @@ export function ProgramsView() {
                               </button>
                             )}
 
+                            {hasDeletePermission && (isInactive || archived === 'archived') && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  archiveMutation.mutate({
+                                    id: program.id,
+                                    archive: archived === 'current',
+                                  })
+                                }
+                                disabled={archiveMutation.isPending}
+                                title={archived === 'current' ? 'Lưu trữ' : 'Khôi phục'}
+                                aria-label={`${archived === 'current' ? 'Lưu trữ' : 'Khôi phục'} chương trình ${program.name}`}
+                                className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100"
+                              >
+                                {archived === 'current' ? (
+                                  <Archive className="size-4" />
+                                ) : (
+                                  <RotateCcw className="size-4" />
+                                )}
+                              </button>
+                            )}
+
                             {/* View Detail Button (Con mắt) */}
                             <Link
                               href={`/dashboard/programs/${program.id}`}
@@ -550,7 +630,7 @@ export function ProgramsView() {
                             </Link>
 
                             {/* Edit Button (Bút chì) */}
-                            {hasManagePermission && (
+                            {hasManagePermission && archived === 'current' && (
                               <Link
                                 href={`/dashboard/programs/${program.id}`}
                                 title="Chỉnh sửa và quản lý lớp học"
@@ -562,12 +642,17 @@ export function ProgramsView() {
                             )}
 
                             {/* Delete Button (Thùng rác) */}
-                            {hasDeletePermission && (
+                            {hasDeletePermission && !isActive && (
                               <button
                                 type="button"
                                 onClick={() => {
                                   setDeleteAdminReason('');
+                                  setDeletePassword('');
+                                  setDeletionImpact(null);
                                   setProgramToDelete(program);
+                                  void getProgramDeletionImpact(program.id)
+                                    .then(setDeletionImpact)
+                                    .catch(() => undefined);
                                 }}
                                 title="Xóa chương trình"
                                 aria-label={`Xóa chương trình ${program.name}`}
@@ -600,7 +685,7 @@ export function ProgramsView() {
             <span className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full">
               <GraduationCap aria-hidden="true" className="size-6" />
             </span>
-            <h2 className="mt-4 font-[family-name:var(--font-hanken)] text-lg font-semibold text-slate-900">
+            <h2 className="font-heading mt-4 text-lg font-semibold text-slate-900">
               {programs.length ? 'Không có chương trình phù hợp' : 'Chưa có chương trình nào'}
             </h2>
             <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
@@ -629,6 +714,8 @@ export function ProgramsView() {
         onClose={() => {
           setProgramToDelete(null);
           setDeleteAdminReason('');
+          setDeletePassword('');
+          setDeletionImpact(null);
         }}
         onConfirm={async () => {
           if (!programToDelete) {
@@ -638,8 +725,13 @@ export function ProgramsView() {
             notification.error('Vui lòng nhập lý do xóa.');
             return;
           }
+          if (!deletePassword) {
+            notification.error('Vui lòng nhập mật khẩu xác nhận.');
+            return;
+          }
           await deleteMutation.mutateAsync({
             id: programToDelete.id,
+            password: deletePassword,
             adminReason: isSystemAdministrator ? deleteAdminReason.trim() : undefined,
           });
         }}
@@ -657,14 +749,33 @@ export function ProgramsView() {
         <div className="space-y-3 pt-2">
           <div className="rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 text-xs text-slate-700">
             <p className="font-semibold text-slate-800">
-              Hệ thống sẽ tự động xóa tất cả các đợt xét tuyển và hồ sơ chưa công bố kết quả thuộc
-              chương trình này.
+              Các đợt đã công bố, hồ sơ, kết quả, enrollment, lớp và lịch sử quản lý của chương
+              trình sẽ mất vĩnh viễn.
             </p>
             <p className="mt-1 leading-relaxed text-slate-600">
-              Dữ liệu thành tích gốc và minh chứng của sinh viên vẫn được bảo lưu an toàn. Chỉ có
-              thể xóa chương trình khi không còn đợt xét tuyển nào đang mở hoặc đã công bố kết quả,
-              và chưa có sinh viên nào trúng tuyển/nhập học.
+              Các bộ tiêu chí được sử dụng không bị xóa.
             </p>
+          </div>
+          {deletionImpact && (
+            <p className="text-xs text-slate-600">
+              {deletionImpact.cycleCounts.total} đợt, {deletionImpact.applicationCount} hồ sơ,{' '}
+              {deletionImpact.enrollmentCount} enrollment, {deletionImpact.classCount} lớp.
+            </p>
+          )}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="delete-program-password"
+              className="block text-xs font-semibold text-slate-700"
+            >
+              Mật khẩu xác nhận <span className="text-rose-600">*</span>
+            </label>
+            <input
+              id="delete-program-password"
+              type="password"
+              value={deletePassword}
+              onChange={(event) => setDeletePassword(event.target.value)}
+              className="focus:border-accent focus:ring-accent w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 focus:ring-1 focus:outline-none"
+            />
           </div>
 
           {isSystemAdministrator && (

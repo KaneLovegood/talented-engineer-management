@@ -38,20 +38,11 @@ import {
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification } from '@/lib/notification';
+import { toLocalDatetimeString } from '@/lib/utils';
 
 function getDefaultAcademicYear(): string {
   const year = new Date().getFullYear();
   return `${year}-${year + 1}`;
-}
-
-function toLocalDatetimeString(date: Date): string {
-  const pad = (n: number) => n.toString().padStart(2, '0');
-  const yyyy = date.getFullYear();
-  const MM = pad(date.getMonth() + 1);
-  const dd = pad(date.getDate());
-  const hh = pad(date.getHours());
-  const mm = pad(date.getMinutes());
-  return `${yyyy}-${MM}-${dd}T${hh}:${mm}`;
 }
 
 export function AdmissionCycleCreateView() {

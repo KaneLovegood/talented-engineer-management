@@ -389,11 +389,11 @@ export function CopyCriteriaDialog({
                   <FileText className="size-6" />
                 </div>
                 <p className="text-fg mt-3 text-sm font-semibold">
-                  {sourcesQuery.isPending
-                    ? 'Đang tải danh sách bộ tiêu chí nguồn...'
-                    : sources.length === 0
+                  {sourcesQuery.isPending && 'Đang tải danh sách bộ tiêu chí nguồn...'}
+                  {!sourcesQuery.isPending &&
+                    (sources.length === 0
                       ? 'Không tìm thấy bộ tiêu chí nguồn nào'
-                      : 'Chưa chọn bộ tiêu chí nguồn'}
+                      : 'Chưa chọn bộ tiêu chí nguồn')}
                 </p>
                 <p className="text-fg-subtle mt-1 text-xs">
                   {sources.length === 0

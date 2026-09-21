@@ -27,20 +27,7 @@ import {
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
-
-function formatDateTime(isoString?: string | null): string {
-  if (!isoString) {
-    return '—';
-  }
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return '—';
-  }
-  return new Intl.DateTimeFormat('vi-VN', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
-}
+import { formatDateTime } from '@/lib/utils';
 
 export function AdmissionCyclesView() {
   const { canCreate, canRead, canUpdate } = useRbac();
@@ -74,9 +61,6 @@ export function AdmissionCyclesView() {
   const rawCycles = cyclesQuery.data ?? [];
   const filteredCycles = useMemo(() => {
     return rawCycles.filter((c) => {
-      if (c.status === 'CANCELLED') {
-        return false;
-      }
       const prog = programMap.get(c.programId);
       const q = searchQuery.toLowerCase().trim();
       if (!q) {
@@ -123,9 +107,6 @@ export function AdmissionCyclesView() {
               <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
                 Đợt xét duyệt
               </h1>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Quản lý các đợt xét duyệt và xét duyệt hồ sơ sinh viên
-              </p>
             </div>
           </div>
 
@@ -133,9 +114,11 @@ export function AdmissionCyclesView() {
             <Button
               nativeButton={false}
               render={<Link href="/dashboard/admission-cycles/new" />}
-              className="bg-accent hover:bg-accent-strong h-10 shrink-0 px-4 text-white shadow-xs transition-all"
+              title="Tạo đợt xét duyệt"
+              aria-label="Tạo đợt xét duyệt"
+              className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
             >
-              <Plus className="mr-1.5 size-4" /> Tạo đợt xét duyệt
+              <Plus className="size-5" />
             </Button>
           )}
         </div>
@@ -270,23 +253,15 @@ export function AdmissionCyclesView() {
                   {filteredCycles.map((cycle, index) => {
                     const program = programMap.get(cycle.programId);
                     const isSupplementary = cycle.roundNumber > 1;
-                    const isOpen = cycle.status === 'OPEN';
+                    const isOpen = cycle.status === 'IN_PROGRESS';
                     const isDraft = cycle.status === 'DRAFT';
-                    const isUnderReview =
-                      cycle.status === 'UNDER_REVIEW' || cycle.status === 'SCHEDULED';
-                    const canEditCycle =
-                      hasUpdatePermission &&
-                      cycle.status !== 'CANCELLED' &&
-                      cycle.status !== 'PUBLISHED' &&
-                      cycle.status !== 'RESULT_READY';
+                    const canEditCycle = hasUpdatePermission && cycle.status === 'DRAFT';
 
                     const rowBgClass = isOpen
                       ? 'bg-emerald-50/30 hover:bg-emerald-50/60'
                       : isDraft
                         ? 'bg-amber-50/30 hover:bg-amber-50/60'
-                        : isUnderReview
-                          ? 'bg-blue-50/30 hover:bg-blue-50/60'
-                          : 'bg-slate-50/30 hover:bg-slate-50/60';
+                        : 'bg-slate-50/30 hover:bg-slate-50/60';
 
                     const cohortLabel = program?.entryCohortCode
                       ? program.entryCohortCode.startsWith('K') ||

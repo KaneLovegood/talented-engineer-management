@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calendar, FileBadge, Filter, PlusCircle, RefreshCw, X } from 'lucide-react';
+import { Calendar, FileBadge, Filter, Plus, RefreshCw, X } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
@@ -200,9 +200,11 @@ export function AchievementsView() {
             <Link href="/dashboard/achievements/declare">
               <Button
                 type="button"
-                className="bg-accent hover:bg-accent-strong h-10 px-5 text-xs font-semibold text-white shadow-xs"
+                title="Khai báo thành tích mới"
+                aria-label="Khai báo thành tích mới"
+                className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 text-white shadow-xs transition-all"
               >
-                <PlusCircle className="mr-1.5 size-4" /> Khai báo thành tích mới
+                <Plus className="size-5" />
               </Button>
             </Link>
           ) : null}

@@ -979,7 +979,7 @@ export class ScoringService {
           ? await this.evaluationCycleModel
               .countDocuments({
                 scoringRuleSetVersionId: { $in: versions.map((version) => version._id) },
-                status: { $nin: ['PUBLISHED', 'CANCELLED'] },
+                status: { $ne: 'PUBLISHED' },
               })
               .session(session)
           : 0;
@@ -1537,7 +1537,7 @@ export class ScoringService {
         const blockingCycleCount = await this.evaluationCycleModel
           .countDocuments({
             scoringRuleSetVersionId: versionId,
-            status: { $nin: ['PUBLISHED', 'CANCELLED'] },
+            status: { $ne: 'PUBLISHED' },
           })
           .session(session);
         const visibleBlockingCycles = blockingCycleCount
@@ -1545,7 +1545,7 @@ export class ScoringService {
               .find({
                 programId: { $in: visiblePrograms.map((program) => program._id) },
                 scoringRuleSetVersionId: versionId,
-                status: { $nin: ['PUBLISHED', 'CANCELLED'] },
+                status: { $ne: 'PUBLISHED' },
               })
               .select({ _id: 1, name: 1, status: 1 })
               .session(session)
@@ -1563,7 +1563,7 @@ export class ScoringService {
                 cycleId: cycle._id,
                 name: cycle.name,
                 status: cycle.status,
-                canReplace: ['DRAFT', 'SCHEDULED', 'OPEN'].includes(cycle.status),
+                canReplace: cycle.status === 'DRAFT',
               })),
             },
           });
@@ -1730,30 +1730,55 @@ export class ScoringService {
           throw new NotFoundException('Không tìm thấy phiên bản.');
         }
 
-        const hasRemainingVersion = await this.versionModel
-          .exists({
-            _id: { $ne: versionId },
-            scoringRuleSetId: currentVersion.scoringRuleSetId,
+        const cycles = await this.evaluationCycleModel
+          .find({
+            $or: [
+              { scoringRuleSetVersionId: versionId },
+              { 'scoringRuleSetVersionHistory.versionId': versionId },
+            ],
           })
-          .session(session);
-        if (!hasRemainingVersion) {
+          .select({ _id: 1, name: 1, programId: 1, roundNumber: 1, status: 1 })
+          .session(session)
+          .lean()
+          .exec();
+
+        if (cycles.length > 0) {
+          const programIds = [...new Set(cycles.map((c) => c.programId).filter(Boolean))];
+          const programs = programIds.length
+            ? await this.programModel
+                .find({ _id: { $in: programIds } })
+                .select({ _id: 1, name: 1 })
+                .session(session)
+                .lean()
+                .exec()
+            : [];
+          const programNameById = new Map(programs.map((p) => [p._id, p.name]));
+          const references = cycles.map((c) => ({
+            cycleId: c._id,
+            cycleName: c.name || `Đợt ${c.roundNumber ?? 1}`,
+            cycleStatus: c.status,
+            programId: c.programId,
+            programName: programNameById.get(c.programId) ?? c.programId,
+          }));
           throw new ConflictException({
             statusCode: 409,
             code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
-            message: 'Hãy xóa bộ tiêu chí thay vì xóa phiên bản duy nhất.',
+            message: 'Phiên bản không thể xóa vĩnh viễn do đã có dữ liệu liên kết.',
+            references,
+            blockers: {
+              evaluationCycleCount: cycles.length,
+              programCycleCount: cycles.length,
+            },
           });
         }
 
         const usage = await this.getVersionUsage(versionId, session);
-        if (usage.isInUse) {
+        if (usage.applicationCount > 0 || usage.externalRuleSourceReferenceCount > 0) {
           throw new ConflictException({
             statusCode: 409,
             code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
             message: 'Phiên bản không thể xóa vĩnh viễn do đã có dữ liệu liên kết.',
             blockers: {
-              programVersionCount: usage.programVersionCount,
-              programCycleCount: usage.evaluationCycleCount,
-              evaluationCycleCount: usage.evaluationCycleCount,
               applicationCount: usage.applicationCount,
               externalRuleSourceReferenceCount: usage.externalRuleSourceReferenceCount,
             },
@@ -1813,6 +1838,25 @@ export class ScoringService {
           },
           session,
         );
+
+        const hasRemainingVersion = await this.versionModel
+          .exists({
+            _id: { $ne: versionId },
+            scoringRuleSetId: currentVersion.scoringRuleSetId,
+          })
+          .session(session);
+
+        if (!hasRemainingVersion) {
+          await this.ruleSetModel.deleteOne({ _id: currentVersion.scoringRuleSetId }, { session });
+          await this.createAudit(
+            user,
+            'DELETE',
+            'ScoringRuleSet',
+            currentVersion.scoringRuleSetId,
+            { reason: 'Deleted last version of scoring rule set' },
+            session,
+          );
+        }
       });
     } finally {
       await session.endSession();

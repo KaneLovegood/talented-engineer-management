@@ -35,6 +35,7 @@ import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getPrograms } from '@/features/programs/api/programs.api';
 import { myProfileQueryOptions } from '@/features/programs/hooks/programs.queries';
 import type { ProgramSummary } from '@/features/programs/types/programs.types';
+import { formatDate } from '@/lib/utils';
 
 interface Metric {
   icon: LucideIcon;
@@ -47,21 +48,6 @@ interface Metric {
 
 const cardClassName =
   'rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all hover:shadow-sm';
-
-function formatDate(dateStr?: string | null) {
-  if (!dateStr) {
-    return '--';
-  }
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) {
-    return '--';
-  }
-  return d.toLocaleDateString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-}
 
 const studentStatusDisplay: Record<string, { label: string; className: string }> = {
   SUBMITTED: {
@@ -683,7 +669,7 @@ function StaffDashboardContent() {
   const activeProgramsCount = activePrograms.length;
   const totalProgramsCount = programs.length;
 
-  const openCycles = cycles.filter((c) => c.status === 'OPEN' || c.status === 'UNDER_REVIEW');
+  const openCycles = cycles.filter((c) => c.status === 'IN_PROGRESS');
   const openCyclesCount = openCycles.length;
   const totalCyclesCount = cycles.length;
 

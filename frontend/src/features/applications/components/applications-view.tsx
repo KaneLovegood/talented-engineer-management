@@ -63,7 +63,7 @@ import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getPrograms } from '@/features/programs/api/programs.api';
 import { previewEvidenceStatusCopy } from '@/features/scoring/utils/preview-evidence-status';
 import { notification } from '@/lib/notification';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 
 import { StudentApplicationCriteriaTab } from './student-application-criteria-tab';
 import { StudentApplicationDrawer } from './student-application-drawer';
@@ -390,10 +390,7 @@ function ApplicationsContent() {
   // Check if this application is already evaluated / completed
   const isEvaluated = detail?.status === 'APPROVED' || detail?.status === 'REJECTED';
   const [isAdjusting, setIsAdjusting] = useState(false);
-  const isCycleLocked =
-    detail?.cycleStatus === 'RESULT_READY' ||
-    detail?.cycleStatus === 'PUBLISHED' ||
-    (detail?.cycleStatus ? detail.cycleStatus !== 'UNDER_REVIEW' : false);
+  const isCycleLocked = detail?.cycleStatus ? detail.cycleStatus !== 'IN_PROGRESS' : false;
   const isReadOnly = isCycleLocked || (isEvaluated && !isAdjusting) || !canApprove;
 
   useEffect(() => {
@@ -2016,21 +2013,6 @@ function ApplicationsContent() {
       )}
     </main>
   );
-}
-
-function formatDate(dateStr?: string | null) {
-  if (!dateStr) {
-    return '--';
-  }
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) {
-    return '--';
-  }
-  return d.toLocaleDateString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
 }
 
 function CriterionEvidenceItem({

@@ -121,13 +121,14 @@
   --shadow-accent: var(--shadow-accent);
 
   /* Typography */
-  --font-sans: var(--font-inter), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-heading: var(--font-hanken), var(--font-inter), system-ui, sans-serif;
+  --font-sans: var(--font-app), system-ui, sans-serif;
+  --font-heading: var(--font-app), system-ui, sans-serif;
   --font-mono:
     var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 :root {
+  --font-hanken: var(--font-app);
   /* Canvas & Surfaces (Academic Excellence Theme) */
   --color-bg: #f7f9fc;
   --color-surface: #ffffff;
@@ -346,6 +347,13 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
   html {
     @apply font-sans;
   }
@@ -356,7 +364,6 @@
   h4,
   .font-heading {
     font-family: var(--font-heading);
-    letter-spacing: -0.01em;
   }
 }
 

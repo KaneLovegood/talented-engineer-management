@@ -1344,12 +1344,8 @@ export function ScoringDefinitionsLibraryView() {
           </div>
           <div>
             <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
-              Thư viện tiêu chí mẫu
+              Thư viện mẫu
             </h1>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Quản lý các tiêu chí mẫu chuẩn hóa, cấu hình trường dữ liệu và ma trận chấm điểm dùng
-              chung cho các đợt xét tuyển.
-            </p>
           </div>
         </div>
 
@@ -1357,9 +1353,11 @@ export function ScoringDefinitionsLibraryView() {
           <Button
             type="button"
             onClick={handleOpenCreate}
-            className="bg-accent hover:bg-accent-strong h-10 gap-2 rounded-xl px-4 font-semibold text-white shadow-xs"
+            title="Thêm tiêu chí mẫu"
+            aria-label="Thêm tiêu chí mẫu"
+            className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 font-semibold text-white shadow-xs transition-all"
           >
-            <Plus className="size-4" /> Thêm tiêu chí mẫu
+            <Plus className="size-5" />
           </Button>
         )}
       </div>

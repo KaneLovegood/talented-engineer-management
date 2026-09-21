@@ -1,4 +1,9 @@
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
@@ -211,7 +216,46 @@ describe('ProgramsService coordinator scope', () => {
       roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
     });
 
-    expect(repository.findPrograms).toHaveBeenCalledWith({ _id: { $in: [programId] } });
+    expect(repository.findPrograms).toHaveBeenCalledWith({
+      _id: { $in: [programId] },
+      archivedAt: null,
+    });
+  });
+});
+
+describe('ProgramsService archive', () => {
+  it('archives an inactive Program and restores it without activating it', async () => {
+    const repository = {
+      findProgramById: jest
+        .fn()
+        .mockResolvedValue({ _id: 'program-1', majorCode: 'SE', status: 'INACTIVE' }),
+      setArchivedAt: jest
+        .fn()
+        .mockResolvedValueOnce({ archivedAt: new Date('2026-09-21T00:00:00Z'), status: 'INACTIVE' })
+        .mockResolvedValueOnce({ archivedAt: null, status: 'INACTIVE' }),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+
+    await expect(service.setArchived('program-1', majorHead, true)).resolves.toMatchObject({
+      status: 'INACTIVE',
+      archivedAt: '2026-09-21T00:00:00.000Z',
+    });
+    await expect(service.setArchived('program-1', majorHead, false)).resolves.toMatchObject({
+      status: 'INACTIVE',
+      archivedAt: null,
+    });
+  });
+
+  it('rejects archiving an active Program', async () => {
+    const repository = {
+      findProgramById: jest
+        .fn()
+        .mockResolvedValue({ _id: 'program-1', majorCode: 'SE', status: 'ACTIVE' }),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    await expect(service.setArchived('program-1', majorHead, true)).rejects.toThrow(
+      ConflictException,
+    );
   });
 });
 
@@ -445,17 +489,36 @@ describe('ProgramsService updateProgramDetails', () => {
 });
 
 describe('ProgramsService deletion', () => {
+  it('blocks deletion of an active Program', async () => {
+    const repository = {
+      deleteProgram: jest.fn(),
+      findProgramById: jest
+        .fn()
+        .mockResolvedValue({ _id: 'program-1', majorCode: 'SE', status: 'ACTIVE' }),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    await expect(
+      service.deleteProgram('program-1', majorHead, { password: 'secret' }),
+    ).rejects.toThrow(ConflictException);
+    expect(repository.deleteProgram).not.toHaveBeenCalled();
+  });
+
   it('delegates a Program with closed cycles to the transactional deletion flow', async () => {
     const programId = '01991f90-5f6b-7000-8000-000000000001';
     const repository = {
       deleteProgram: jest.fn().mockResolvedValue(['paper-file-1']),
-      findProgramById: jest.fn().mockResolvedValue({ _id: programId, majorCode: 'SE' }),
+      findProgramById: jest
+        .fn()
+        .mockResolvedValue({ _id: programId, majorCode: 'SE', status: 'INACTIVE' }),
+      passwordMatches: jest.fn().mockResolvedValue(true),
     };
     const achievementsService = { removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined) };
     const Service = ProgramsService as unknown as new (...args: unknown[]) => ProgramsService;
     const service = new Service(repository, achievementsService);
 
-    await expect(service.deleteProgram(programId, majorHead)).resolves.toEqual({
+    await expect(
+      service.deleteProgram(programId, majorHead, { password: 'secret' }),
+    ).resolves.toEqual({
       message: 'Đã xóa chương trình thành công.',
     });
     expect(repository.deleteProgram).toHaveBeenCalledWith(programId, majorHead, undefined);
@@ -465,7 +528,9 @@ describe('ProgramsService deletion', () => {
   it('requires a reason when a system administrator deletes a Program', async () => {
     const repository = {
       deleteProgram: jest.fn().mockResolvedValue([]),
-      findProgramById: jest.fn().mockResolvedValue({ _id: 'program-1', majorCode: 'SE' }),
+      findProgramById: jest
+        .fn()
+        .mockResolvedValue({ _id: 'program-1', majorCode: 'SE', status: 'INACTIVE' }),
     };
     const Service = ProgramsService as unknown as new (...args: unknown[]) => ProgramsService;
     const service = new Service(repository, {
@@ -473,11 +538,101 @@ describe('ProgramsService deletion', () => {
     });
 
     await expect(
-      service.deleteProgram('program-1', {
-        ...majorHead,
-        majorCodes: [],
-        roleCodes: ['SYSTEM_ADMINISTRATOR'],
-      }),
+      service.deleteProgram(
+        'program-1',
+        {
+          ...majorHead,
+          majorCodes: [],
+          roleCodes: ['SYSTEM_ADMINISTRATOR'],
+        },
+        { password: 'secret' },
+      ),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rejects deletion when confirmation password is incorrect', async () => {
+    const repository = {
+      deleteProgram: jest.fn(),
+      findProgramById: jest
+        .fn()
+        .mockResolvedValue({ _id: 'program-1', majorCode: 'SE', status: 'INACTIVE' }),
+      passwordMatches: jest.fn().mockResolvedValue(false),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    await expect(
+      service.deleteProgram('program-1', majorHead, { password: 'wrong-password' }),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(repository.deleteProgram).not.toHaveBeenCalled();
+  });
+
+  it('blocks deletion of a DRAFT program if history exists', async () => {
+    const repository = {
+      deleteProgram: jest.fn(),
+      findProgramById: jest
+        .fn()
+        .mockResolvedValue({ _id: 'program-1', majorCode: 'SE', status: 'DRAFT' }),
+      getDeletionImpact: jest.fn().mockResolvedValue({
+        applicationCount: 1,
+        classCount: 2,
+        cycleCounts: { draft: 0, inProgress: 0, published: 0, total: 0 },
+        enrollmentCount: 0,
+        progressionHistoryCount: 0,
+      }),
+      passwordMatches: jest.fn().mockResolvedValue(true),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    await expect(
+      service.deleteProgram('program-1', majorHead, { password: 'secret' }),
+    ).rejects.toThrow(ConflictException);
+    expect(repository.deleteProgram).not.toHaveBeenCalled();
+  });
+
+  it('allows deletion of a DRAFT program with initial classes when no history exists', async () => {
+    const repository = {
+      deleteProgram: jest.fn().mockResolvedValue([]),
+      findProgramById: jest
+        .fn()
+        .mockResolvedValue({ _id: 'program-1', majorCode: 'SE', status: 'DRAFT' }),
+      getDeletionImpact: jest.fn().mockResolvedValue({
+        applicationCount: 0,
+        classCount: 2,
+        cycleCounts: { draft: 0, inProgress: 0, published: 0, total: 0 },
+        enrollmentCount: 0,
+        progressionHistoryCount: 0,
+      }),
+      passwordMatches: jest.fn().mockResolvedValue(true),
+    };
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {
+        removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined),
+      } as never,
+    );
+    await expect(
+      service.deleteProgram('program-1', majorHead, { password: 'secret' }),
+    ).resolves.toEqual({
+      message: 'Đã xóa chương trình thành công.',
+    });
+    expect(repository.deleteProgram).toHaveBeenCalledWith('program-1', majorHead, undefined);
+  });
+
+  it('returns deletion impact for authorized major head', async () => {
+    const program = { _id: 'program-1', majorCode: 'SE', status: 'INACTIVE' };
+    const impact = {
+      applicationCount: 5,
+      classCount: 2,
+      cycleCounts: { draft: 0, inProgress: 1, published: 1, total: 2 },
+      enrollmentCount: 3,
+      program: { code: 'SE_K18', id: 'program-1', name: 'SE K18', status: 'INACTIVE' },
+      progressionHistoryCount: 2,
+      scoringVersions: ['version-1'],
+    };
+    const repository = {
+      findProgramById: jest.fn().mockResolvedValue(program),
+      getDeletionImpact: jest.fn().mockResolvedValue(impact),
+    };
+    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    await expect(service.getDeletionImpact('program-1', majorHead)).resolves.toEqual(impact);
+    expect(repository.getDeletionImpact).toHaveBeenCalledWith(program);
   });
 });

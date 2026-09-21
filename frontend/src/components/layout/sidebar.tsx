@@ -268,9 +268,9 @@ export function DashboardSidebar({
                     key={item.href}
                     href={item.href}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`focus-visible:ring-accent/40 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-all outline-none focus-visible:ring-2 ${
+                    className={`focus-visible:ring-accent/40 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all outline-none focus-visible:ring-2 ${
                       isActive
-                        ? 'border-accent-line bg-accent-soft/40 text-accent border shadow-2xs'
+                        ? 'border-accent-line bg-accent-soft/40 text-accent border font-semibold shadow-2xs'
                         : 'text-fg-muted hover:bg-surface-2 hover:text-accent border border-transparent'
                     }`}
                   >
@@ -318,7 +318,7 @@ export function DashboardSidebar({
                         <button
                           type="button"
                           onClick={() => toggleGroup(group.id)}
-                          className="text-accent hover:bg-surface-2 focus-visible:ring-accent/40 flex w-full cursor-pointer items-center justify-between rounded px-1.5 py-1.5 text-left text-[11px] font-bold tracking-wider uppercase transition-colors outline-none focus-visible:ring-2"
+                          className="text-accent hover:bg-surface-2 focus-visible:ring-accent/40 flex w-full cursor-pointer items-center justify-between rounded px-1.5 py-1.5 text-left text-[11px] font-semibold tracking-[0.03em] uppercase transition-colors outline-none focus-visible:ring-2"
                         >
                           <div className="flex min-w-0 items-center gap-2">
                             <GroupIcon className="text-accent size-4 shrink-0" />
@@ -445,9 +445,9 @@ export function DashboardSidebar({
                       key={item.href}
                       href={item.href}
                       onClick={closeMobileSidebar}
-                      className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${
+                      className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                         isActive
-                          ? 'border-accent-line bg-accent-soft/40 text-accent border'
+                          ? 'border-accent-line bg-accent-soft/40 text-accent border font-semibold'
                           : 'text-fg-muted hover:bg-surface-2 hover:text-accent'
                       }`}
                     >
@@ -468,7 +468,7 @@ export function DashboardSidebar({
                       <button
                         type="button"
                         onClick={() => toggleGroup(group.id)}
-                        className="text-accent hover:bg-surface-2 flex w-full cursor-pointer items-center justify-between rounded px-2 py-1.5 text-left text-[11px] font-bold tracking-wider uppercase transition-colors outline-none"
+                        className="text-accent hover:bg-surface-2 flex w-full cursor-pointer items-center justify-between rounded px-2 py-1.5 text-left text-[11px] font-semibold tracking-[0.03em] uppercase transition-colors outline-none"
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <GroupIcon className="text-accent size-4 shrink-0" />

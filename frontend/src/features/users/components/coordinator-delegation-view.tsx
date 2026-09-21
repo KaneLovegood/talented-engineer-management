@@ -35,7 +35,7 @@ import { CoordinatorAssignmentDialog } from './coordinator-assignment-dialog';
 
 export function CoordinatorDelegationView() {
   const queryClient = useQueryClient();
-  const { isSystemAdmin, canCreate, canUpdate, canDelete, canRead } = useRbac();
+  const { canCreate, canUpdate, canDelete, canRead } = useRbac();
   const [search, setSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -112,10 +112,6 @@ export function CoordinatorDelegationView() {
                 <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
                   Quản lý Người phụ trách
                 </h1>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Xem danh sách người phụ trách trong ngành và phân quyền quản lý chương trình học &
-                  bộ tiêu chí
-                </p>
               </div>
             </div>
 
@@ -123,10 +119,11 @@ export function CoordinatorDelegationView() {
             {canCreateCoordinator && (
               <Button
                 onClick={() => setIsAddOpen(true)}
-                className="bg-accent hover:bg-accent-strong gap-2 rounded-xl px-4 text-xs font-semibold text-white shadow-md transition-colors"
+                title="Thêm người phụ trách"
+                aria-label="Thêm người phụ trách"
+                className="bg-accent hover:bg-accent-strong grid size-10 place-items-center rounded-xl p-0 font-semibold text-white shadow-md transition-colors"
               >
-                <UserPlus className="size-4" />
-                <span>Thêm người phụ trách</span>
+                <UserPlus className="size-5" />
               </Button>
             )}
           </div>
@@ -191,22 +188,23 @@ export function CoordinatorDelegationView() {
           </div>
 
           {/* Coordinator List / Table */}
-          {coordinatorsQuery.isLoading ? (
-            <TableSkeleton rows={6} />
-          ) : filteredCoordinators.length === 0 ? (
+          {coordinatorsQuery.isLoading && <TableSkeleton rows={6} />}
+          {!coordinatorsQuery.isLoading && filteredCoordinators.length === 0 && (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white p-12 text-center">
               <div className="text-accent grid size-12 place-items-center rounded-2xl bg-blue-50">
                 <Users className="text-accent size-6" />
               </div>
               <h3 className="mt-4 text-base font-semibold text-slate-900">
-                Không tìm thấy người phụ trách nào
+                {coordinators.length > 0
+                  ? 'Không tìm thấy người phụ trách nào'
+                  : 'Chưa có người phụ trách nào'}
               </h3>
               <p className="mt-1 max-w-sm text-xs text-slate-500">
-                {hasActiveFilters
+                {coordinators.length > 0
                   ? 'Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm để xem các kết quả khác.'
                   : 'Hiện tại chưa có người phụ trách nào được phân công trong ngành/khoa của bạn.'}
               </p>
-              {hasActiveFilters ? (
+              {hasActiveFilters && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -215,7 +213,8 @@ export function CoordinatorDelegationView() {
                 >
                   Xóa bộ lọc
                 </Button>
-              ) : canCreateCoordinator ? (
+              )}
+              {!hasActiveFilters && canCreateCoordinator && (
                 <Button
                   onClick={() => setIsAddOpen(true)}
                   className="bg-accent hover:bg-accent-strong mt-4 gap-2 rounded-xl text-xs font-semibold text-white shadow-md"
@@ -223,9 +222,10 @@ export function CoordinatorDelegationView() {
                   <UserPlus className="size-4" />
                   <span>Phân công người phụ trách ngay</span>
                 </Button>
-              ) : null}
+              )}
             </div>
-          ) : (
+          )}
+          {!coordinatorsQuery.isLoading && filteredCoordinators.length > 0 && (
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
               {/* Desktop Table */}
               <div className="hidden overflow-x-auto md:block">
