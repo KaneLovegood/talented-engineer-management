@@ -65,7 +65,7 @@ import { AssignCoordinatorsDialog } from '../dialogs/assign-coordinators-dialog'
 import { RuleSetSetup } from '../setup/rule-set-setup';
 
 const fieldClass =
-  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm outline-none focus:border-accent focus:ring-3 focus:ring-accent/20';
+  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm font-normal outline-none transition hover:border-slate-400/80 focus:border-accent focus:ring-1 focus:ring-accent/25';
 
 const RULE_SET_KIND_LABELS: Record<'ADMISSION' | 'PROMOTION' | 'COMPLETION', string> = {
   ADMISSION: 'Tuyển đầu vào',

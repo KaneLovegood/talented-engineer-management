@@ -63,7 +63,7 @@ import type {
 import { notification, notifyApiError } from '@/lib/notification';
 
 const inputClass =
-  'h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent/20';
+  'h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-fg outline-none transition hover:border-slate-300 focus:border-accent focus:ring-1 focus:ring-accent/25';
 
 const labelClass = 'mb-1.5 block text-xs font-bold text-slate-700 uppercase tracking-wider';
 

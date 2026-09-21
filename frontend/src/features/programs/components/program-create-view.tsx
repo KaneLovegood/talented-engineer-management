@@ -28,6 +28,7 @@ import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Select } from '@/components/ui/select';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { createProgram } from '@/features/programs/api/programs.api';
 import { CoordinatorModal } from '@/features/programs/components/coordinator-modal';
@@ -582,7 +583,7 @@ export function ProgramCreateView() {
                           setError(null);
                         }}
                         placeholder="Ví dụ: Chương trình KSTN Kỹ thuật Phần mềm K21"
-                        className={`h-10 text-sm font-semibold transition-colors ${
+                        className={`h-10 text-sm font-normal transition-colors ${
                           suggestions.suggestedName && suggestions.suggestedName !== name
                             ? 'focus:border-accent border-slate-300 bg-amber-50/20 pr-9 focus:bg-white'
                             : ''
@@ -689,7 +690,7 @@ export function ProgramCreateView() {
                             : ''
                         }`}
                       >
-                        <InputAddon className="text-sm font-semibold">K</InputAddon>
+                        <InputAddon className="text-sm font-normal text-slate-600">K</InputAddon>
                         <InputGroupInput
                           ref={cohortInputRef}
                           required
@@ -702,7 +703,7 @@ export function ProgramCreateView() {
                           }}
                           placeholder="21"
                           aria-label="Số khóa áp dụng"
-                          className={`h-10 text-sm font-semibold ${
+                          className={`h-10 text-sm font-normal ${
                             suggestions.suggestedCohort &&
                             suggestions.suggestedCohort !== entryCohortNumber
                               ? 'bg-transparent pr-9'
@@ -759,7 +760,7 @@ export function ProgramCreateView() {
                           setError(null);
                         }}
                         placeholder="Tự sinh khi đủ thông tin"
-                        className={`h-10 font-mono text-sm font-semibold tracking-wider transition-colors ${
+                        className={`h-10 font-mono text-sm font-normal tracking-wider transition-colors ${
                           suggestions.suggestedCode && suggestions.suggestedCode !== code
                             ? 'focus:border-accent border-slate-300 bg-amber-50/20 focus:bg-white'
                             : ''
@@ -859,26 +860,35 @@ export function ProgramCreateView() {
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleFormatClassCodes()}
-                          title="Tự động format lại mã các lớp theo ngành và khóa"
-                          className="text-accent mr-1 flex items-center gap-1 rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold hover:bg-slate-50"
+                        <SimpleTooltip
+                          content="Tự động chuẩn hóa lại mã các lớp theo ngành và khóa"
+                          side="top"
                         >
-                          <RefreshCw className="size-3" />
-                          Format mã lớp
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleAddClass}
-                          disabled={effectiveClasses.length >= 26}
-                          title={
-                            effectiveClasses.length >= 26 ? 'Tối đa 26 lớp' : 'Thêm lớp học mới'
+                          <button
+                            type="button"
+                            onClick={() => handleFormatClassCodes()}
+                            aria-label="Chuẩn hóa lại mã các lớp"
+                            className="hover:text-accent flex size-7.5 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50"
+                          >
+                            <RefreshCw className="size-3.5" />
+                          </button>
+                        </SimpleTooltip>
+                        <SimpleTooltip
+                          content={
+                            effectiveClasses.length >= 26 ? 'Tối đa 26 lớp học' : 'Thêm lớp học mới'
                           }
-                          className="bg-accent hover:bg-accent-strong flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                          side="top"
                         >
-                          <Plus className="size-3" /> Thêm lớp
-                        </button>
+                          <button
+                            type="button"
+                            onClick={handleAddClass}
+                            disabled={effectiveClasses.length >= 26}
+                            aria-label="Thêm lớp học mới"
+                            className="bg-accent hover:bg-accent-strong flex size-7.5 items-center justify-center rounded-lg text-white shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Plus className="size-4" />
+                          </button>
+                        </SimpleTooltip>
                       </div>
                     </div>
 
@@ -913,43 +923,55 @@ export function ProgramCreateView() {
                               </div>
 
                               <div className="flex shrink-0 items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenEditClass(index)}
-                                  title="Chỉnh sửa mã lớp và sĩ số"
-                                  className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-800"
-                                >
-                                  <Pencil className="size-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveClass(index)}
-                                  disabled={effectiveClasses.length <= 1}
-                                  title={
+                                <SimpleTooltip content="Chỉnh sửa mã lớp và sĩ số" side="top">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenEditClass(index)}
+                                    aria-label="Chỉnh sửa mã lớp và sĩ số"
+                                    className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-800"
+                                  >
+                                    <Pencil className="size-3.5" />
+                                  </button>
+                                </SimpleTooltip>
+                                <SimpleTooltip
+                                  content={
                                     effectiveClasses.length <= 1
                                       ? 'Chương trình cần có ít nhất 1 lớp học'
                                       : `Xóa lớp ${index + 1}`
                                   }
-                                  className={`rounded p-1 transition-colors ${
-                                    effectiveClasses.length <= 1
-                                      ? 'cursor-not-allowed text-slate-300'
-                                      : 'text-rose-500 hover:bg-rose-100 hover:text-rose-700'
-                                  }`}
+                                  side="top"
                                 >
-                                  <Trash2 className="size-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    notification.info(
-                                      'Danh sách sinh viên sẽ khả dụng sau khi chương trình được tạo thành công.',
-                                    )
-                                  }
-                                  title="Danh sách sinh viên (khả dụng sau khi tạo chương trình)"
-                                  className="border-accent/30 text-accent hover:bg-accent flex items-center gap-1 rounded border bg-white px-2 py-1 text-[11px] font-semibold hover:text-white"
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveClass(index)}
+                                    disabled={effectiveClasses.length <= 1}
+                                    aria-label={`Xóa lớp ${index + 1}`}
+                                    className={`rounded p-1 transition-colors ${
+                                      effectiveClasses.length <= 1
+                                        ? 'cursor-not-allowed text-slate-300'
+                                        : 'text-rose-500 hover:bg-rose-100 hover:text-rose-700'
+                                    }`}
+                                  >
+                                    <Trash2 className="size-3.5" />
+                                  </button>
+                                </SimpleTooltip>
+                                <SimpleTooltip
+                                  content="Danh sách sinh viên (khả dụng sau khi tạo chương trình)"
+                                  side="top"
                                 >
-                                  <ExternalLink className="size-3" /> SV
-                                </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      notification.info(
+                                        'Danh sách sinh viên sẽ khả dụng sau khi chương trình được tạo thành công.',
+                                      )
+                                    }
+                                    aria-label="Danh sách sinh viên"
+                                    className="border-accent/30 text-accent hover:bg-accent flex items-center gap-1 rounded border bg-white px-2 py-1 text-[11px] font-semibold hover:text-white"
+                                  >
+                                    <ExternalLink className="size-3" /> SV
+                                  </button>
+                                </SimpleTooltip>
                               </div>
                             </div>
                           );

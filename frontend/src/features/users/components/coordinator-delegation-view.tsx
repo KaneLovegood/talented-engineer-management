@@ -139,7 +139,7 @@ export function CoordinatorDelegationView() {
                   placeholder="Tìm kiếm người phụ trách theo tên, mã định danh hoặc email..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="focus:border-accent focus:ring-accent/10 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 pr-9 pl-9 text-sm text-slate-800 transition-all outline-none placeholder:text-slate-400 focus:bg-white focus:ring-3"
+                  className="focus:border-accent focus:ring-accent/10 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 pr-9 pl-9 text-sm text-slate-800 transition-all outline-none placeholder:text-slate-400 focus:bg-white focus:ring-1"
                 />
                 {search && (
                   <button
@@ -163,7 +163,7 @@ export function CoordinatorDelegationView() {
                   <select
                     value={selectedStatus}
                     onChange={(e) => setSelectedStatus(e.target.value)}
-                    className="focus:border-accent focus:ring-accent/10 h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:bg-white focus:ring-3"
+                    className="focus:border-accent focus:ring-accent/10 h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:bg-white focus:ring-1"
                   >
                     <option value="ALL">Tất cả trạng thái</option>
                     <option value="ACTIVE">Hoạt động (Xanh)</option>

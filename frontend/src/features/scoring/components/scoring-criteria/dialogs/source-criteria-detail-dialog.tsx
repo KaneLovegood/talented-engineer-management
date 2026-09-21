@@ -88,7 +88,7 @@ export function SourceCriteriaDetailDialog({
               type="button"
               aria-label="Đóng cửa sổ chi tiết"
               onClick={onClose}
-              className="text-fg-muted hover:bg-line focus-visible:ring-accent/35 grid size-9 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-3"
+              className="text-fg-muted hover:bg-line focus-visible:ring-accent/35 grid size-9 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-1"
             >
               <X aria-hidden="true" className="size-5" />
             </button>

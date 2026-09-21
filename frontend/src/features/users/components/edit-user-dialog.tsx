@@ -127,7 +127,7 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-3"
+                className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-1"
               />
             </div>
 
@@ -140,7 +140,7 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
                 required
                 value={institutionalEmail}
                 onChange={(e) => setInstitutionalEmail(e.target.value)}
-                className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-3"
+                className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-1"
               />
             </div>
           </div>
@@ -156,7 +156,7 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
                 placeholder="Nhập để đổi mật khẩu mới"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-3"
+                className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-1"
               />
             </div>
 
@@ -167,7 +167,7 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as RoleCode)}
-                className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-3"
+                className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-1"
               >
                 {ROLE_CODES.map((roleCode) => (
                   <option key={roleCode} value={roleCode}>
@@ -185,7 +185,7 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as 'ACTIVE' | 'DISABLED')}
-              className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-3"
+              className="border-line-strong focus:border-accent focus:ring-accent/20 mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-1"
             >
               <option value="ACTIVE">Hoạt động (ACTIVE)</option>
               <option value="DISABLED">Vô hiệu hóa (DISABLED)</option>

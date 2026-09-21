@@ -212,7 +212,7 @@ export function UsersManagementView() {
                     setSearch(e.target.value);
                     setPage(1);
                   }}
-                  className="focus:border-accent focus:ring-accent/10 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 pr-9 pl-9 text-sm text-slate-800 transition-all outline-none placeholder:text-slate-400 focus:bg-white focus:ring-3"
+                  className="focus:border-accent focus:ring-accent/10 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 pr-9 pl-9 text-sm text-slate-800 transition-all outline-none placeholder:text-slate-400 focus:bg-white focus:ring-1"
                 />
                 {search && (
                   <button
@@ -240,7 +240,7 @@ export function UsersManagementView() {
                       setSelectedRole((e.target.value as RoleCode) || undefined);
                       setPage(1);
                     }}
-                    className="focus:border-accent focus:ring-accent/10 h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:bg-white focus:ring-3"
+                    className="focus:border-accent focus:ring-accent/10 h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:bg-white focus:ring-1"
                   >
                     <option value="">Tất cả vai trò</option>
                     {ROLE_CODES.map((r) => (
@@ -260,7 +260,7 @@ export function UsersManagementView() {
                       setSelectedMajor(e.target.value || undefined);
                       setPage(1);
                     }}
-                    className="focus:border-accent focus:ring-accent/10 h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:bg-white focus:ring-3"
+                    className="focus:border-accent focus:ring-accent/10 h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:bg-white focus:ring-1"
                   >
                     <option value="">Tất cả ngành</option>
                     {options?.majors.map((m) => (
@@ -280,7 +280,7 @@ export function UsersManagementView() {
                       setSelectedStatus((e.target.value as 'ACTIVE' | 'DISABLED') || undefined);
                       setPage(1);
                     }}
-                    className="focus:border-accent focus:ring-accent/10 h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:bg-white focus:ring-3"
+                    className="focus:border-accent focus:ring-accent/10 h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/60 pr-8 pl-3 text-xs font-medium text-slate-700 transition-all outline-none hover:border-slate-300 hover:bg-white focus:bg-white focus:ring-1"
                   >
                     <option value="">Tất cả trạng thái</option>
                     <option value="ACTIVE">Hoạt động</option>

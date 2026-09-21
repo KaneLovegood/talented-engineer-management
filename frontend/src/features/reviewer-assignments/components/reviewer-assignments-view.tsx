@@ -108,21 +108,21 @@ function ReviewerAssignmentsContent() {
               <SlidersHorizontal aria-hidden="true" className="text-fg-subtle size-5" />
               <select
                 defaultValue="Chương trình: Kỹ sư tài năng CNTT"
-                className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm outline-none focus:ring-3"
+                className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm outline-none focus:ring-1"
               >
                 <option>Chương trình: Kỹ sư tài năng CNTT</option>
                 <option>Chương trình: Kỹ sư tài năng Cơ khí</option>
               </select>
               <select
                 defaultValue="Đợt tuyển sinh: Học kỳ 1 - 2024"
-                className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm outline-none focus:ring-3"
+                className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm outline-none focus:ring-1"
               >
                 <option>Đợt tuyển sinh: Học kỳ 1 - 2024</option>
                 <option>Đợt tuyển sinh: Học kỳ 2 - 2024</option>
               </select>
               <select
                 defaultValue="Trạng thái: Tất cả"
-                className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm outline-none focus:ring-3"
+                className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 min-w-0 flex-1 rounded-md border bg-white px-3 text-sm outline-none focus:ring-1"
               >
                 <option>Trạng thái: Tất cả</option>
                 <option>Trạng thái: Chờ phân công</option>
@@ -208,7 +208,7 @@ function ReviewerAssignmentsContent() {
                 />
                 <input
                   defaultValue="TS. Nguyễn Hữu D"
-                  className="border-line-strong focus:border-accent focus:ring-accent/20 h-8 w-full rounded-md border bg-white py-1 pr-3 pl-9 text-sm outline-none focus:ring-3"
+                  className="border-line-strong focus:border-accent focus:ring-accent/20 h-8 w-full rounded-md border bg-white py-1 pr-3 pl-9 text-sm outline-none focus:ring-1"
                 />
               </span>
             </label>
@@ -239,7 +239,7 @@ function ReviewerAssignmentsContent() {
               Hạn đánh giá
               <input
                 placeholder="mm/dd/yyyy"
-                className="border-line-strong placeholder:text-fg-muted focus:border-accent focus:ring-accent/20 mt-2 h-8 w-full rounded-md border bg-white px-3 text-sm outline-none focus:ring-3"
+                className="border-line-strong placeholder:text-fg-muted focus:border-accent focus:ring-accent/20 mt-2 h-8 w-full rounded-md border bg-white px-3 text-sm outline-none focus:ring-1"
               />
             </label>
             <div className="mt-90 space-y-3">
