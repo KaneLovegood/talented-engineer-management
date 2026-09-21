@@ -21,7 +21,7 @@ import {
   Trash2,
   UserCheck,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
@@ -154,37 +154,17 @@ export function ScoringCriteriaCreateView({
   onCancel: () => void;
   onCreated: (ruleSet: ScoringRuleSet) => Promise<void>;
 }) {
-  const [isScrollable, setIsScrollable] = useState(false);
-  useEffect(() => {
-    const checkScrollable = () => {
-      setIsScrollable(
-        document.documentElement.scrollHeight > document.documentElement.clientHeight + 100,
-      );
-    };
-    checkScrollable();
-    window.addEventListener('resize', checkScrollable);
-    const observer = new MutationObserver(checkScrollable);
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => {
-      window.removeEventListener('resize', checkScrollable);
-      observer.disconnect();
-    };
-  }, []);
-
   return (
     <Page>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="bg-accent/10 text-accent grid size-10 place-items-center rounded-xl">
-            <Plus className="size-5" />
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="bg-accent/10 text-accent grid size-9 place-items-center rounded-xl sm:size-10">
+            <Plus className="size-4.5 sm:size-5" />
           </div>
           <div>
-            <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
+            <h1 className="text-accent text-lg font-bold tracking-tight sm:text-2xl">
               Tạo bộ tiêu chí mới
             </h1>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Sau khi khởi tạo, hệ thống sẽ mở phiên bản nháp để bạn thêm các tiêu chí và quy tắc.
-            </p>
           </div>
         </div>
         <BackButton onClick={onCancel} title="Quay lại danh sách" />
@@ -198,11 +178,6 @@ export function ScoringCriteriaCreateView({
         onCancel={onCancel}
         onCreated={onCreated}
       />
-      {isScrollable ? (
-        <div className="border-line/60 mt-8 flex justify-end border-t pt-6">
-          <BackButton onClick={onCancel} title="Quay lại danh sách" />
-        </div>
-      ) : null}
     </Page>
   );
 }

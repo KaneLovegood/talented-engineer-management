@@ -98,6 +98,36 @@ export class ProgramsRepository {
     return this.programModel.findByIdAndUpdate(id, { status }, { returnDocument: 'after' }).exec();
   }
 
+  async setArchivedAt(id: string, archivedAt: Date | null, user: AuthUser) {
+    const session = await this.connection.startSession();
+    let updated: ProgramDocument | null = null;
+    try {
+      await session.withTransaction(async () => {
+        updated = await this.programModel.findOneAndUpdate(
+          { _id: id, status: 'INACTIVE', archivedAt: archivedAt ? null : { $ne: null } },
+          { $set: { archivedAt } },
+          { returnDocument: 'after', session },
+        );
+        if (updated) {
+          await this.auditModel.create(
+            [{
+              action: archivedAt ? 'ARCHIVE_PROGRAM' : 'RESTORE_PROGRAM',
+              actorRole: user.roleCodes[0],
+              actorUserId: user.id,
+              afterState: { archivedAt },
+              entityId: id,
+              entityType: 'PROGRAM',
+            }],
+            { session },
+          );
+        }
+      });
+    } finally {
+      await session.endSession();
+    }
+    return updated;
+  }
+
   async updateProgramDetails(
     id: string,
     input: UpdateProgramDetailsInput,
