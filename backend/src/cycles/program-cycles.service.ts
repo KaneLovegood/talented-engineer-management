@@ -339,8 +339,8 @@ export class ProgramCyclesService {
               name: dto.name.trim(),
               programId: program._id,
               quota: dto.quota ?? null,
-              reviewEndAt: new Date(dto.reviewEndAt),
-              reviewStartAt: new Date(dto.reviewStartAt),
+              reviewEndAt: new Date(dto.reviewEndAt ?? dto.applicationEndAt),
+              reviewStartAt: new Date(dto.reviewStartAt ?? dto.applicationStartAt),
               roundNumber: (latest?.roundNumber ?? 0) + 1,
               scoringRuleSetVersionId: dto.scoringRuleSetVersionId,
               applicationFormTemplate: DEFAULT_KSTN_TEMPLATE_CONFIG,
@@ -1167,21 +1167,21 @@ export class ProgramCyclesService {
     applicationEndAt: Date | string;
     applicationStartAt: Date | string;
     quota?: number | null;
-    reviewEndAt: Date | string;
-    reviewStartAt: Date | string;
+    reviewEndAt?: Date | string;
+    reviewStartAt?: Date | string;
   }) {
     const applicationStartAt = new Date(input.applicationStartAt).getTime();
     const applicationEndAt = new Date(input.applicationEndAt).getTime();
-    const reviewStartAt = new Date(input.reviewStartAt).getTime();
-    const reviewEndAt = new Date(input.reviewEndAt).getTime();
+    const reviewStartAt = input.reviewStartAt
+      ? new Date(input.reviewStartAt).getTime()
+      : applicationStartAt;
+    const reviewEndAt = input.reviewEndAt
+      ? new Date(input.reviewEndAt).getTime()
+      : applicationEndAt;
     if (input.quota !== undefined && input.quota !== null && input.quota < 1) {
       throw new BadRequestException('Chỉ tiêu của đợt xét tuyển phải lớn hơn 0.');
     }
-    if (
-      applicationStartAt >= applicationEndAt ||
-      applicationEndAt > reviewStartAt ||
-      reviewStartAt > reviewEndAt
-    ) {
+    if (applicationStartAt >= applicationEndAt || reviewStartAt > reviewEndAt) {
       throw new BadRequestException('Khung thời gian của đợt xét tuyển không hợp lệ.');
     }
   }

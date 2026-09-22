@@ -65,9 +65,11 @@ export class CreateCycleDto {
   @IsDateString()
   applicationEndAt!: string;
 
+  @IsOptional()
   @IsDateString()
-  reviewStartAt!: string;
+  reviewStartAt?: string;
 
+  @IsOptional()
   @IsDateString()
-  reviewEndAt!: string;
+  reviewEndAt?: string;
 }

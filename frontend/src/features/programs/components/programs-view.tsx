@@ -1,63 +1,31 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  Archive,
-  Edit,
-  Eye,
-  GraduationCap,
-  PauseCircle,
-  PlayCircle,
-  Plus,
-  RotateCcw,
-  Search,
-  Trash2,
-} from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { AlertTriangle, Archive, Eye, GraduationCap, Plus, RotateCcw, Search } from 'lucide-react';
 import Link from 'next/link';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
-import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { TableSkeleton } from '@/components/ui/skeleton';
-import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import {
-  deleteProgram,
-  getProgramDeletionImpact,
-  setProgramArchived,
-  updateProgramStatus,
-} from '@/features/programs/api/programs.api';
 import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
 import {
   programCreationOptionsQueryOptions,
-  programQueryKeys,
   programsQueryOptions,
 } from '@/features/programs/hooks/programs.queries';
-import type {
-  ProgramDeletionImpact,
-  ProgramStatus,
-  ProgramSummary,
-} from '@/features/programs/types/programs.types';
+import type { ProgramSummary } from '@/features/programs/types/programs.types';
 import { getApiErrorMessage } from '@/lib/api-error';
-import { notification } from '@/lib/notification';
 
 const programFilterStatuses = ['ALL', 'DRAFT', 'ACTIVE', 'INACTIVE'] as const;
 
 export function ProgramsView() {
   const { user, isSystemAdmin, canCreate, canRead } = useRbac();
-  const queryClient = useQueryClient();
   const isSystemAdministrator = isSystemAdmin;
   const userDefaultFacultyCode = user?.facultyCodes?.[0] ?? 'FIT';
   const canCreateProgram = canCreate('PROGRAM');
   const hasReadPermission = canRead('PROGRAM');
-
-  const [programToDelete, setProgramToDelete] = useState<ProgramSummary | null>(null);
-  const [deleteAdminReason, setDeleteAdminReason] = useState('');
-  const [deletePassword, setDeletePassword] = useState('');
-  const [deletionImpact, setDeletionImpact] = useState<ProgramDeletionImpact | null>(null);
 
   const [{ archived, cohort, faculty, q: query, status, year }, setFilters] = useQueryStates({
     archived: parseAsStringLiteral(['current', 'archived']).withDefault('current'),
@@ -79,52 +47,6 @@ export function ProgramsView() {
   const programs = useMemo<ProgramSummary[]>(() => programsQuery.data ?? [], [programsQuery.data]);
   const error = programsQuery.error ? getApiErrorMessage(programsQuery.error) : null;
   const isLoading = programsQuery.isPending;
-
-  const statusMutation = useMutation({
-    mutationFn: ({ id, status: newStatus }: { id: string; status: ProgramStatus }) =>
-      updateProgramStatus(id, newStatus),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
-      notification.success('Đã cập nhật trạng thái chương trình.');
-    },
-    onError: (err) => {
-      notification.error(getApiErrorMessage(err));
-    },
-  });
-
-  const archiveMutation = useMutation({
-    mutationFn: ({ id, archive }: { id: string; archive: boolean }) =>
-      setProgramArchived(id, archive),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
-      notification.success('Đã cập nhật lưu trữ chương trình.');
-    },
-    onError: (err) => notification.error(getApiErrorMessage(err)),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: ({
-      id,
-      password,
-      adminReason,
-    }: {
-      id: string;
-      password: string;
-      adminReason?: string;
-    }) => deleteProgram(id, password, adminReason),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
-      void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
-      notification.success('Đã xóa chương trình thành công.');
-      setProgramToDelete(null);
-      setDeleteAdminReason('');
-      setDeletePassword('');
-      setDeletionImpact(null);
-    },
-    onError: (err) => {
-      notification.error(getApiErrorMessage(err));
-    },
-  });
 
   const facultiesOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -223,32 +145,6 @@ export function ProgramsView() {
       year: 'ALL',
     });
   };
-
-  function canManageProgram(program: ProgramSummary): boolean {
-    if (isSystemAdministrator) {
-      return true;
-    }
-    if (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes?.includes(program.majorCode)) {
-      return true;
-    }
-    if (
-      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
-      user.programIds?.includes(program.id)
-    ) {
-      return true;
-    }
-    return false;
-  }
-
-  function canDeleteProgram(program: ProgramSummary): boolean {
-    if (isSystemAdministrator) {
-      return true;
-    }
-    if (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes?.includes(program.majorCode)) {
-      return true;
-    }
-    return false;
-  }
 
   if (!hasReadPermission) {
     return <AccessDeniedView />;
@@ -492,8 +388,6 @@ export function ProgramsView() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {visiblePrograms.map((program, index) => {
-                    const hasManagePermission = canManageProgram(program);
-                    const hasDeletePermission = canDeleteProgram(program);
                     const isActive = program.status === 'ACTIVE';
                     const isDraft = program.status === 'DRAFT';
                     const isInactive = program.status === 'INACTIVE';
@@ -559,67 +453,9 @@ export function ProgramsView() {
                           <ProgramStatusBadge status={program.status} variant="dot" />
                         </td>
 
-                        {/* Actions (Minimalist Icon Buttons) */}
+                        {/* Actions (Chỉ nút xem chi tiết) */}
                         <td className="px-4 py-3.5 text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            {/* Toggle Pause / Resume Button (1 nút thay phiên nhau) */}
-                            {hasManagePermission && archived === 'current' && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  statusMutation.mutate({
-                                    id: program.id,
-                                    status: isActive ? 'INACTIVE' : 'ACTIVE',
-                                  })
-                                }
-                                disabled={statusMutation.isPending}
-                                title={
-                                  isActive
-                                    ? 'Ngừng hoạt động (Tạm dừng)'
-                                    : 'Kích hoạt (Tiếp tục chương trình)'
-                                }
-                                aria-label={
-                                  isActive
-                                    ? `Ngừng hoạt động chương trình ${program.name}`
-                                    : `Kích hoạt chương trình ${program.name}`
-                                }
-                                className={`grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors ${
-                                  isActive
-                                    ? 'hover:bg-amber-50 hover:text-amber-600'
-                                    : 'hover:bg-emerald-50 hover:text-emerald-600'
-                                }`}
-                              >
-                                {isActive ? (
-                                  <PauseCircle className="size-4" />
-                                ) : (
-                                  <PlayCircle className="size-4" />
-                                )}
-                              </button>
-                            )}
-
-                            {hasDeletePermission && (isInactive || archived === 'archived') && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  archiveMutation.mutate({
-                                    id: program.id,
-                                    archive: archived === 'current',
-                                  })
-                                }
-                                disabled={archiveMutation.isPending}
-                                title={archived === 'current' ? 'Lưu trữ' : 'Khôi phục'}
-                                aria-label={`${archived === 'current' ? 'Lưu trữ' : 'Khôi phục'} chương trình ${program.name}`}
-                                className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100"
-                              >
-                                {archived === 'current' ? (
-                                  <Archive className="size-4" />
-                                ) : (
-                                  <RotateCcw className="size-4" />
-                                )}
-                              </button>
-                            )}
-
-                            {/* View Detail Button (Con mắt) */}
+                          <div className="flex items-center justify-end">
                             <Link
                               href={`/dashboard/programs/${program.id}`}
                               title="Xem chi tiết chương trình"
@@ -628,39 +464,6 @@ export function ProgramsView() {
                             >
                               <Eye className="size-4" />
                             </Link>
-
-                            {/* Edit Button (Bút chì) */}
-                            {hasManagePermission && archived === 'current' && (
-                              <Link
-                                href={`/dashboard/programs/${program.id}`}
-                                title="Chỉnh sửa và quản lý lớp học"
-                                aria-label={`Chỉnh sửa chương trình ${program.name}`}
-                                className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
-                              >
-                                <Edit className="size-4" />
-                              </Link>
-                            )}
-
-                            {/* Delete Button (Thùng rác) */}
-                            {hasDeletePermission && !isActive && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setDeleteAdminReason('');
-                                  setDeletePassword('');
-                                  setDeletionImpact(null);
-                                  setProgramToDelete(program);
-                                  void getProgramDeletionImpact(program.id)
-                                    .then(setDeletionImpact)
-                                    .catch(() => undefined);
-                                }}
-                                title="Xóa chương trình"
-                                aria-label={`Xóa chương trình ${program.name}`}
-                                className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
-                              >
-                                <Trash2 className="size-4" />
-                              </button>
-                            )}
                           </div>
                         </td>
                       </tr>
@@ -707,98 +510,6 @@ export function ProgramsView() {
           </section>
         )}
       </div>
-
-      {/* Confirmation Modal for Program Deletion */}
-      <ConfirmationModal
-        isOpen={Boolean(programToDelete)}
-        onClose={() => {
-          setProgramToDelete(null);
-          setDeleteAdminReason('');
-          setDeletePassword('');
-          setDeletionImpact(null);
-        }}
-        onConfirm={async () => {
-          if (!programToDelete) {
-            return;
-          }
-          if (isSystemAdministrator && !deleteAdminReason.trim()) {
-            notification.error('Vui lòng nhập lý do xóa.');
-            return;
-          }
-          if (!deletePassword) {
-            notification.error('Vui lòng nhập mật khẩu xác nhận.');
-            return;
-          }
-          await deleteMutation.mutateAsync({
-            id: programToDelete.id,
-            password: deletePassword,
-            adminReason: isSystemAdministrator ? deleteAdminReason.trim() : undefined,
-          });
-        }}
-        variant="destructive"
-        title="Xóa chương trình học"
-        description={
-          programToDelete
-            ? `Bạn có chắc chắn muốn xóa chương trình "${programToDelete.name}" (${programToDelete.code})? Hành động này không thể hoàn tác.`
-            : ''
-        }
-        confirmText="Xác nhận xóa"
-        cancelText="Hủy"
-        isLoading={deleteMutation.isPending}
-      >
-        <div className="space-y-3 pt-2">
-          <div className="rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 text-xs text-slate-700">
-            <p className="font-semibold text-slate-800">
-              Các đợt đã công bố, hồ sơ, kết quả, enrollment, lớp và lịch sử quản lý của chương
-              trình sẽ mất vĩnh viễn.
-            </p>
-            <p className="mt-1 leading-relaxed text-slate-600">
-              Các bộ tiêu chí được sử dụng không bị xóa.
-            </p>
-          </div>
-          {deletionImpact && (
-            <p className="text-xs text-slate-600">
-              {deletionImpact.cycleCounts.total} đợt, {deletionImpact.applicationCount} hồ sơ,{' '}
-              {deletionImpact.enrollmentCount} enrollment, {deletionImpact.classCount} lớp.
-            </p>
-          )}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="delete-program-password"
-              className="block text-xs font-semibold text-slate-700"
-            >
-              Mật khẩu xác nhận <span className="text-rose-600">*</span>
-            </label>
-            <input
-              id="delete-program-password"
-              type="password"
-              value={deletePassword}
-              onChange={(event) => setDeletePassword(event.target.value)}
-              className="focus:border-accent focus:ring-accent w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 focus:ring-1 focus:outline-none"
-            />
-          </div>
-
-          {isSystemAdministrator && (
-            <div className="space-y-1.5">
-              <label
-                htmlFor="delete-program-admin-reason"
-                className="block text-xs font-semibold text-slate-700"
-              >
-                Lý do xóa (bắt buộc đối với Quản trị hệ thống){' '}
-                <span className="text-rose-600">*</span>
-              </label>
-              <textarea
-                id="delete-program-admin-reason"
-                rows={3}
-                value={deleteAdminReason}
-                onChange={(e) => setDeleteAdminReason(e.target.value)}
-                placeholder="Nhập lý do xóa chương trình học..."
-                className="focus:border-accent focus:ring-accent w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:ring-1 focus:outline-none"
-              />
-            </div>
-          )}
-        </div>
-      </ConfirmationModal>
     </main>
   );
 }
