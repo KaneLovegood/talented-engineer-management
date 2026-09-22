@@ -133,10 +133,8 @@ export function AdmissionCycleDetailView({
   const [criteriaSearch, setCriteriaSearch] = useState('');
   const [status, setStatus] = useState<AdmissionCycleStatus>('DRAFT');
 
-  const [applicationStartAt, setApplicationStartAt] = useState('');
-  const [applicationEndAt, setApplicationEndAt] = useState('');
-  const [reviewStartAt, setReviewStartAt] = useState('');
-  const [reviewEndAt, setReviewEndAt] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
 
   // Sync state when cycle loads
   useEffect(() => {
@@ -149,10 +147,8 @@ export function AdmissionCycleDetailView({
       setScoringRuleSetVersionId(cycle.scoringRuleSetVersionId ?? '');
       setReplacementReason('');
       setStatus(cycle.status);
-      setApplicationStartAt(toLocalDatetimeString(cycle.applicationStartAt));
-      setApplicationEndAt(toLocalDatetimeString(cycle.applicationEndAt));
-      setReviewStartAt(toLocalDatetimeString(cycle.reviewStartAt));
-      setReviewEndAt(toLocalDatetimeString(cycle.reviewEndAt));
+      setStartDate(toLocalDatetimeString(cycle.applicationStartAt));
+      setEndDate(toLocalDatetimeString(cycle.applicationEndAt));
     }
   }, [cycle, isEditing]);
 
@@ -258,10 +254,8 @@ export function AdmissionCycleDetailView({
       setScoringRuleSetVersionId(cycle.scoringRuleSetVersionId ?? '');
       setReplacementReason('');
       setStatus(cycle.status);
-      setApplicationStartAt(toLocalDatetimeString(cycle.applicationStartAt));
-      setApplicationEndAt(toLocalDatetimeString(cycle.applicationEndAt));
-      setReviewStartAt(toLocalDatetimeString(cycle.reviewStartAt));
-      setReviewEndAt(toLocalDatetimeString(cycle.reviewEndAt));
+      setStartDate(toLocalDatetimeString(cycle.applicationStartAt));
+      setEndDate(toLocalDatetimeString(cycle.applicationEndAt));
     }
   }
 
@@ -276,25 +270,15 @@ export function AdmissionCycleDetailView({
       return;
     }
 
-    const appStart = new Date(applicationStartAt).getTime();
-    const appEnd = new Date(applicationEndAt).getTime();
-    const revStart = new Date(reviewStartAt).getTime();
-    const revEnd = new Date(reviewEndAt).getTime();
+    const start = new Date(startDate).getTime();
+    const end = new Date(endDate).getTime();
 
-    if (isNaN(appStart) || isNaN(appEnd) || isNaN(revStart) || isNaN(revEnd)) {
+    if (isNaN(start) || isNaN(end)) {
       notification.error('Vui lòng kiểm tra lại khung thời gian.');
       return;
     }
-    if (appStart >= appEnd) {
-      notification.error('Thời gian bắt đầu nhận hồ sơ phải trước thời gian kết thúc.');
-      return;
-    }
-    if (appEnd > revStart) {
-      notification.error('Thời gian kết thúc nhận hồ sơ phải trước hoặc bằng thời gian xét duyệt.');
-      return;
-    }
-    if (revStart > revEnd) {
-      notification.error('Thời gian bắt đầu xét duyệt phải trước thời gian kết thúc xét duyệt.');
+    if (start >= end) {
+      notification.error('Thời gian bắt đầu phải trước thời gian kết thúc.');
       return;
     }
 
@@ -310,13 +294,13 @@ export function AdmissionCycleDetailView({
 
     const payload: UpdateAdmissionCycleInput = {
       allowPaperSubmission,
-      applicationEndAt: new Date(applicationEndAt).toISOString(),
-      applicationStartAt: new Date(applicationStartAt).toISOString(),
+      applicationEndAt: new Date(endDate).toISOString(),
+      applicationStartAt: new Date(startDate).toISOString(),
       description: description.trim() || undefined,
       name: name.trim(),
       quota: quota ? Number(quota) : undefined,
-      reviewEndAt: new Date(reviewEndAt).toISOString(),
-      reviewStartAt: new Date(reviewStartAt).toISOString(),
+      reviewEndAt: new Date(endDate).toISOString(),
+      reviewStartAt: new Date(startDate).toISOString(),
       status,
     };
 
@@ -911,16 +895,16 @@ export function AdmissionCycleDetailView({
                     <div>
                       <label
                         className="block text-xs font-semibold text-slate-700 uppercase"
-                        htmlFor="cycle-app-start"
+                        htmlFor="cycle-start"
                       >
-                        BẮT ĐẦU NHẬN HỒ SƠ {isEditing && <span className="text-rose-600">*</span>}
+                        BẮT ĐẦU {isEditing && <span className="text-rose-600">*</span>}
                       </label>
                       {isEditing ? (
                         <input
-                          id="cycle-app-start"
+                          id="cycle-start"
                           type="datetime-local"
-                          value={applicationStartAt}
-                          onChange={(e) => setApplicationStartAt(e.target.value)}
+                          value={startDate}
+                          onChange={(e) => setStartDate(e.target.value)}
                           className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
                         />
                       ) : (
@@ -933,65 +917,21 @@ export function AdmissionCycleDetailView({
                     <div>
                       <label
                         className="block text-xs font-semibold text-slate-700 uppercase"
-                        htmlFor="cycle-app-end"
+                        htmlFor="cycle-end"
                       >
-                        KẾT THÚC NHẬN HỒ SƠ {isEditing && <span className="text-rose-600">*</span>}
+                        KẾT THÚC {isEditing && <span className="text-rose-600">*</span>}
                       </label>
                       {isEditing ? (
                         <input
-                          id="cycle-app-end"
+                          id="cycle-end"
                           type="datetime-local"
-                          value={applicationEndAt}
-                          onChange={(e) => setApplicationEndAt(e.target.value)}
+                          value={endDate}
+                          onChange={(e) => setEndDate(e.target.value)}
                           className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
                         />
                       ) : (
                         <div className="bg-bg mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800">
                           {formatDateTime(cycle.applicationEndAt)}
-                        </div>
-                      )}
-                    </div>
-
-                    <div>
-                      <label
-                        className="block text-xs font-semibold text-slate-700 uppercase"
-                        htmlFor="cycle-review-start"
-                      >
-                        BẮT ĐẦU XÉT DUYỆT {isEditing && <span className="text-rose-600">*</span>}
-                      </label>
-                      {isEditing ? (
-                        <input
-                          id="cycle-review-start"
-                          type="datetime-local"
-                          value={reviewStartAt}
-                          onChange={(e) => setReviewStartAt(e.target.value)}
-                          className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
-                        />
-                      ) : (
-                        <div className="bg-bg mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800">
-                          {formatDateTime(cycle.reviewStartAt)}
-                        </div>
-                      )}
-                    </div>
-
-                    <div>
-                      <label
-                        className="block text-xs font-semibold text-slate-700 uppercase"
-                        htmlFor="cycle-review-end"
-                      >
-                        KẾT THÚC XÉT DUYỆT {isEditing && <span className="text-rose-600">*</span>}
-                      </label>
-                      {isEditing ? (
-                        <input
-                          id="cycle-review-end"
-                          type="datetime-local"
-                          value={reviewEndAt}
-                          onChange={(e) => setReviewEndAt(e.target.value)}
-                          className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none sm:text-sm"
-                        />
-                      ) : (
-                        <div className="bg-bg mt-1.5 flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-medium text-slate-800">
-                          {formatDateTime(cycle.reviewEndAt)}
                         </div>
                       )}
                     </div>
