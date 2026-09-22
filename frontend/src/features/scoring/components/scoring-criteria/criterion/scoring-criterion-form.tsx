@@ -390,7 +390,7 @@ export function ScoringCriterionForm({
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Ví dụ: Điểm trung bình tích lũy (GPA)"
-                      className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-3"
+                      className="border-line-strong focus:border-accent focus:ring-accent/20 h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:ring-1"
                     />
                   </Field>
                 </div>
@@ -405,7 +405,7 @@ export function ScoringCriterionForm({
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="Nhập hướng dẫn nộp minh chứng..."
-                      className="border-line-strong focus:border-accent focus:ring-accent/20 w-full rounded-lg border bg-white p-3 text-sm outline-none focus:ring-3"
+                      className="border-line-strong focus:border-accent focus:ring-accent/20 w-full rounded-lg border bg-white p-3 text-sm outline-none focus:ring-1"
                     />
                   </Field>
                 </div>

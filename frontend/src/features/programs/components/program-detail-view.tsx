@@ -4,12 +4,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
+  CalendarPlus,
   Edit,
   ExternalLink,
   GraduationCap,
   Info,
   Lightbulb,
   LoaderCircle,
+  Menu,
+  PauseCircle,
+  PlayCircle,
   Plus,
   RefreshCw,
   Trash2,
@@ -18,12 +22,18 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { InputAddon, InputGroup, InputGroupInput } from '@/components/ui/input-group';
@@ -37,7 +47,7 @@ import {
   deleteProgramClass,
   updateProgram,
   updateProgramClass,
-  updateProgramClassCapacity,
+  updateProgramStatus,
 } from '@/features/programs/api/programs.api';
 import { ClassEditModal } from '@/features/programs/components/class-edit-modal';
 import { CoordinatorModal } from '@/features/programs/components/coordinator-modal';
@@ -116,10 +126,11 @@ function deriveNextClassCode(
 
 export function ProgramDetailView() {
   const params = useParams();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const programId = (params?.programId as string) || '';
 
-  const { canUpdate, user } = useRbac();
+  const { canCreate, canUpdate, user } = useRbac();
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
   const isSystemAdmin = user?.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
 
@@ -136,6 +147,16 @@ export function ProgramDetailView() {
       facultyCode: program.facultyCode,
       majorCode: program.majorCode,
     });
+  const canCreateCycle =
+    canCreate('PROGRAM_CYCLE', {
+      facultyCode: program?.facultyCode,
+      majorCode: program?.majorCode,
+    }) ||
+    canCreate('PROGRAM', {
+      facultyCode: program?.facultyCode,
+      majorCode: program?.majorCode,
+    });
+  const hasAnyAction = canEditProgram || canCreateCycle;
 
   const [isEditing, setIsEditing] = useState(false);
 
@@ -147,7 +168,6 @@ export function ProgramDetailView() {
   const [description, setDescription] = useState('');
   const [selectedFacultyCode, setSelectedFacultyCode] = useState('');
   const [selectedMajorCode, setSelectedMajorCode] = useState('');
-  const [targetStudentsPerClass, setTargetStudentsPerClass] = useState('30');
   const [assignedCoordinatorIds, setAssignedCoordinatorIds] = useState<string[]>([]);
   const [isCoordinatorModalOpen, setIsCoordinatorModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -258,7 +278,6 @@ export function ProgramDetailView() {
     setDescription(program.description ?? '');
     setSelectedFacultyCode(program.facultyCode);
     setSelectedMajorCode(program.majorCode);
-    setTargetStudentsPerClass(program.studentsPerClass ? String(program.studentsPerClass) : '30');
     setAssignedCoordinatorIds(assignedCoordinators.map((c) => c.id));
     setFormError(null);
   };
@@ -373,26 +392,39 @@ export function ProgramDetailView() {
     mutationFn: (input: UpdateProgramInput) => updateProgram(programId, input),
   });
 
-  const updateCapacityMutation = useMutation({
-    mutationFn: (studentsPerClass: number) =>
-      updateProgramClassCapacity(programId, studentsPerClass),
+  const statusMutation = useMutation({
+    mutationFn: (newStatus: 'ACTIVE' | 'INACTIVE') => updateProgramStatus(programId, newStatus),
+    onSuccess: (_, newStatus) => {
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.detail(programId) });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      notification.success(
+        newStatus === 'ACTIVE'
+          ? 'Đã kích hoạt chương trình thành công.'
+          : 'Đã tạm dừng chương trình thành công.',
+      );
+    },
+    onError: (error) => {
+      notification.error(
+        getApiErrorMessage(error, { fallback: 'Không thể cập nhật trạng thái chương trình.' }),
+      );
+    },
   });
 
   const capacityStats = useMemo(() => {
-    const studentsPerClass = isEditing
-      ? Number(targetStudentsPerClass) || program?.studentsPerClass || null
-      : (program?.studentsPerClass ?? null);
     const totalEnrolled = classes.reduce((sum, c) => sum + (c.memberCount || 0), 0);
-    const totalCapacity = studentsPerClass !== null ? classes.length * studentsPerClass : null;
+    const classesCapacity = classes.reduce((sum, c) => sum + (c.capacity || 0), 0);
+    const legacyCapacity = program?.studentsPerClass
+      ? classes.length * program.studentsPerClass
+      : null;
+    const totalCapacity = classesCapacity > 0 ? classesCapacity : legacyCapacity;
     const availableSeats =
       totalCapacity !== null ? Math.max(0, totalCapacity - totalEnrolled) : null;
     return {
       availableSeats,
-      studentsPerClass,
       totalCapacity,
       totalEnrolled,
     };
-  }, [program, classes, isEditing, targetStudentsPerClass]);
+  }, [program, classes]);
 
   const createClassMutation = useMutation({
     mutationFn: (input: CreateProgramClassInput) => createProgramClass(programId, input),
@@ -529,9 +561,6 @@ export function ProgramDetailView() {
     const trimmedName = (overrides?.name ?? name).trim();
     const trimmedCode = (overrides?.code ?? code).trim().toUpperCase();
     const targetCohort = (overrides?.entryCohortNumber ?? entryCohortNumber).trim();
-    const parsedCapacity = targetStudentsPerClass.trim()
-      ? parseInt(targetStudentsPerClass.trim(), 10)
-      : null;
     const parsedYear = talentedEngineerYear.trim()
       ? parseInt(talentedEngineerYear.trim(), 10)
       : null;
@@ -565,11 +594,6 @@ export function ProgramDetailView() {
       }
     }
 
-    if (parsedCapacity !== null && (isNaN(parsedCapacity) || parsedCapacity <= 0)) {
-      setFormError('Sĩ số mỗi lớp phải là số nguyên dương (> 0).');
-      return;
-    }
-
     if (parsedYear !== null && (isNaN(parsedYear) || parsedYear <= 0 || parsedYear > 10)) {
       setFormError('Năm KSTN phải từ 1 đến 10.');
       return;
@@ -597,11 +621,6 @@ export function ProgramDetailView() {
       }
 
       await updateProgramMutation.mutateAsync(updateInput);
-
-      // 2. Update Capacity if changed
-      if (parsedCapacity !== null && parsedCapacity !== program?.studentsPerClass) {
-        await updateCapacityMutation.mutateAsync(parsedCapacity);
-      }
 
       // 3. Sync Coordinators delegation
       const initialCoordIds = assignedCoordinators.map((c) => c.id);
@@ -688,21 +707,67 @@ export function ProgramDetailView() {
           {!isEditing ? (
             <div key="view-mode-actions" className="flex shrink-0 items-center gap-2">
               <BackButton key="btn-view-back" fallbackUrl="/dashboard/programs" />
-              {canEditProgram && (
-                <Button
-                  key="btn-view-start-edit"
-                  type="button"
-                  variant="outline"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleStartEdit();
-                  }}
-                  title="Chỉnh sửa chương trình"
-                  aria-label="Chỉnh sửa chương trình"
-                  className="hover:text-accent grid size-9 place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
-                >
-                  <Edit className="size-4" />
-                </Button>
+              {hasAnyAction && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    type="button"
+                    className="hover:text-accent hover:border-accent-line border-line bg-surface text-fg-muted hover:bg-surface-2 grid size-9 place-items-center rounded-lg border shadow-2xs transition-colors focus:outline-hidden"
+                    title="Danh sách thao tác"
+                    aria-label="Danh sách thao tác"
+                  >
+                    <Menu className="size-4" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="bottom" align="end" className="w-56">
+                    {canEditProgram && (
+                      <DropdownMenuItem
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleStartEdit();
+                        }}
+                      >
+                        <Edit className="size-4 text-slate-500" />
+                        <span>Chỉnh sửa chương trình</span>
+                      </DropdownMenuItem>
+                    )}
+                    {canEditProgram && (
+                      <DropdownMenuItem
+                        disabled={statusMutation.isPending}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          statusMutation.mutate(isActive ? 'INACTIVE' : 'ACTIVE');
+                        }}
+                      >
+                        {statusMutation.isPending ? (
+                          <>
+                            <LoaderCircle className="size-4 animate-spin text-slate-400" />
+                            <span>Đang cập nhật...</span>
+                          </>
+                        ) : isActive ? (
+                          <>
+                            <PauseCircle className="size-4 text-amber-600" />
+                            <span>Tạm dừng chương trình</span>
+                          </>
+                        ) : (
+                          <>
+                            <PlayCircle className="size-4 text-emerald-600" />
+                            <span>Kích hoạt chương trình</span>
+                          </>
+                        )}
+                      </DropdownMenuItem>
+                    )}
+                    {canCreateCycle && (
+                      <DropdownMenuItem
+                        onClick={(e) => {
+                          e.preventDefault();
+                          router.push(`/dashboard/admission-cycles/new?programId=${program.id}`);
+                        }}
+                      >
+                        <CalendarPlus className="text-primary size-4" />
+                        <span>Thêm đợt xét duyệt</span>
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
             </div>
           ) : (
@@ -1090,59 +1155,16 @@ export function ProgramDetailView() {
               {/* Section 2: Scale & Classes */}
               <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                    <FormField label={isEditing ? 'SỐ LỚP HIỆN CÓ' : 'SỐ LỚP HIỆN CÓ'}>
-                      <div className="bg-bg flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-bold text-slate-900">
-                        {classes.length} lớp
-                      </div>
-                    </FormField>
-
-                    <FormField
-                      label={isEditing ? 'SỐ SV MỖI LỚP' : 'SĨ SỐ MỖI LỚP'}
-                      required={isEditing}
-                    >
-                      {isEditing ? (
-                        <Input
-                          type="number"
-                          min="1"
-                          required
-                          value={targetStudentsPerClass}
-                          onChange={(e) => {
-                            setTargetStudentsPerClass(e.target.value);
-                            setFormError(null);
-                          }}
-                          placeholder="Ví dụ: 30"
-                          className="h-10 text-sm font-semibold"
-                        />
-                      ) : (
-                        <div className="bg-bg flex h-10 items-center rounded-lg border border-slate-200/80 px-3 text-sm font-bold text-slate-900">
-                          {program.studentsPerClass
-                            ? `${program.studentsPerClass} SV / lớp`
-                            : 'Chưa đặt'}
-                        </div>
-                      )}
-                    </FormField>
-                  </div>
-
                   {/* Quota Banner */}
                   <div className="bg-accent-soft text-accent flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-medium sm:text-sm">
                     <Users className="text-accent size-4 shrink-0" />
                     <span>
-                      {capacityStats.totalCapacity !== null ? (
-                        <>
-                          Chỉ tiêu:{' '}
-                          <strong className="font-bold">
-                            {capacityStats.totalEnrolled}/{capacityStats.totalCapacity} sinh viên
-                          </strong>
-                        </>
-                      ) : (
-                        <>
-                          Sinh viên hiện tại:{' '}
-                          <strong className="font-bold">
-                            {capacityStats.totalEnrolled} sinh viên
-                          </strong>
-                        </>
-                      )}
+                      Sĩ số hiện tại:{' '}
+                      <strong className="font-bold">
+                        {capacityStats.totalCapacity !== null
+                          ? `${capacityStats.totalEnrolled}/${capacityStats.totalCapacity} sinh viên`
+                          : `${capacityStats.totalEnrolled} sinh viên`}
+                      </strong>
                     </span>
                   </div>
 
@@ -1193,9 +1215,7 @@ export function ProgramDetailView() {
                     {!classesQuery.isLoading && classes.length > 0 && (
                       <div className="flex h-[108px] flex-col gap-2 overflow-y-auto pr-1">
                         {classes.map((cls) => {
-                          const currentPerClassLimit = isEditing
-                            ? Number(targetStudentsPerClass) || program.studentsPerClass
-                            : program.studentsPerClass;
+                          const currentPerClassLimit = cls.capacity || program.studentsPerClass;
                           const clsMismatch = suggestions.mismatchedClasses?.find(
                             (m) => m.id === cls.id,
                           );

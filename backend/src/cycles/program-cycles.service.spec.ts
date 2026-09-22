@@ -322,7 +322,7 @@ describe('ProgramCyclesService', () => {
     });
   });
 
-  it('assigns the next round number within a program, academic year, and type', async () => {
+  it('allows review to begin while applications are still being received', async () => {
     const result = await createService().createCycle(manager, {
       academicYear: '2026-2027',
       applicationEndAt: '2026-10-01T00:00:00.000Z',
@@ -331,7 +331,7 @@ describe('ProgramCyclesService', () => {
       name: 'Đợt 2',
       programId,
       reviewEndAt: '2026-10-20T00:00:00.000Z',
-      reviewStartAt: '2026-10-01T00:00:00.000Z',
+      reviewStartAt: '2026-09-15T00:00:00.000Z',
       scoringRuleSetVersionId: versionId,
     });
 

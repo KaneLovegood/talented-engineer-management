@@ -18,10 +18,10 @@ import { InfoTooltip } from '@/components/ui/form-field';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 
 const fieldClass =
-  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent/20 disabled:bg-surface-2';
+  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm font-normal text-fg outline-none transition hover:border-slate-400/80 focus:border-accent focus:ring-1 focus:ring-accent/25 disabled:bg-surface-2';
 
 const textareaClass =
-  'w-full rounded-lg border border-line-strong bg-white p-3 text-sm text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent/20';
+  'w-full rounded-lg border border-line-strong bg-white p-3 text-sm font-normal text-fg outline-none transition hover:border-slate-400/80 focus:border-accent focus:ring-1 focus:ring-accent/25';
 
 function getFieldIcon(type: AchievementAttributeField['type']) {
   switch (type) {

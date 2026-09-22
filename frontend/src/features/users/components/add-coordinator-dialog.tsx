@@ -148,7 +148,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
                 <select
                   value={selectedUserId}
                   onChange={(e) => setSelectedUserId(e.target.value)}
-                  className="focus:border-accent focus:ring-accent/10 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none focus:ring-3"
+                  className="focus:border-accent focus:ring-accent/10 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none focus:ring-1"
                   required
                 >
                   <option value="">-- Chọn giảng viên / người dùng --</option>

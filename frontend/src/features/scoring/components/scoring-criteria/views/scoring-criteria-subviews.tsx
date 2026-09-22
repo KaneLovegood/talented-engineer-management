@@ -65,7 +65,7 @@ import { AssignCoordinatorsDialog } from '../dialogs/assign-coordinators-dialog'
 import { RuleSetSetup } from '../setup/rule-set-setup';
 
 const fieldClass =
-  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm outline-none focus:border-accent focus:ring-3 focus:ring-accent/20';
+  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm font-normal outline-none transition hover:border-slate-400/80 focus:border-accent focus:ring-1 focus:ring-accent/25';
 
 const RULE_SET_KIND_LABELS: Record<'ADMISSION' | 'PROMOTION' | 'COMPLETION', string> = {
   ADMISSION: 'Tuyển đầu vào',
@@ -144,7 +144,7 @@ function ruleSetStatusDotColor(status: RuleSetCardStatus): string {
 export function Page({ children }: { children: React.ReactNode }) {
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-10 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">{children}</div>
+      <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">{children}</div>
     </main>
   );
 }

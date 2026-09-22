@@ -41,7 +41,7 @@ interface AchievementFormValues {
 }
 
 const inputClassName =
-  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm text-fg outline-none transition focus:border-accent focus:ring-3 focus:ring-accent/20 disabled:bg-surface-2';
+  'h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm text-fg outline-none transition focus:border-accent focus:ring-1 focus:ring-accent/20 disabled:bg-surface-2';
 const labelClassName = 'mb-1.5 block text-[12px] font-semibold text-fg-muted';
 
 function fieldSchema(field: AchievementAttributeField): z.ZodType {
@@ -1018,7 +1018,7 @@ export function AchievementForm({
                 </button>
               </div>
             ) : (
-              <label className="text-fg-muted focus-within:ring-accent/20 hover:border-accent flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 px-4 py-4 text-sm transition focus-within:ring-3 hover:bg-slate-50">
+              <label className="text-fg-muted focus-within:ring-accent/20 hover:border-accent flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 px-4 py-4 text-sm transition focus-within:ring-1 hover:bg-slate-50">
                 <FileUp aria-hidden="true" className="text-accent size-6" />
                 <span className="min-w-0 truncate font-semibold text-slate-700">
                   Chọn PDF, PNG hoặc JPEG (tối đa 10 MB)

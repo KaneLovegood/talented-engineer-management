@@ -48,7 +48,7 @@ export function CriterionPreviewDialog({
             type="button"
             aria-label="Đóng xem trước"
             onClick={onClose}
-            className="hover:bg-surface-2 focus-visible:ring-accent/35 grid size-9 place-items-center rounded-lg focus-visible:ring-3"
+            className="hover:bg-surface-2 focus-visible:ring-accent/35 grid size-9 place-items-center rounded-lg focus-visible:ring-1"
           >
             <X aria-hidden="true" className="size-5" />
           </button>

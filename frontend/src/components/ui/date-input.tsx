@@ -146,8 +146,8 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
           onBlur={handleTextBlur}
           placeholder={placeholder}
           maxLength={10}
-          className={`text-fg focus:border-accent focus:ring-surface-tint/20 disabled:bg-surface-2 disabled:text-fg-subtle bg-surface placeholder:text-fg-subtle h-10 w-full rounded-lg border pr-10 pl-3 text-sm transition outline-none focus:ring-3 disabled:cursor-not-allowed ${
-            error ? 'border-danger focus:border-danger focus:ring-danger/20' : 'border-line'
+          className={`text-fg focus:border-accent focus:ring-accent/25 disabled:bg-surface-2 disabled:text-fg-subtle bg-surface placeholder:text-fg-subtle h-10 w-full rounded-lg border pr-10 pl-3 text-sm font-normal transition outline-none hover:border-slate-400/80 focus:ring-1 disabled:cursor-not-allowed ${
+            error ? 'border-danger focus:border-danger focus:ring-danger/25' : 'border-line'
           } ${className}`}
         />
 

@@ -119,22 +119,6 @@ function EvaluationCriteriaManageView({
     cycles: BlockingCycleInfo[];
   } | null>(null);
   const [showPublishConfirm, setShowPublishConfirm] = useState(false);
-  const [isScrollable, setIsScrollable] = useState(false);
-  useEffect(() => {
-    const checkScrollable = () => {
-      setIsScrollable(
-        document.documentElement.scrollHeight > document.documentElement.clientHeight + 100,
-      );
-    };
-    checkScrollable();
-    window.addEventListener('resize', checkScrollable);
-    const observer = new MutationObserver(checkScrollable);
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => {
-      window.removeEventListener('resize', checkScrollable);
-      observer.disconnect();
-    };
-  }, []);
 
   const { user, canCreate, canUpdate, canDelete, canApprove, canRead } = useRbac();
   const hasReadPermission = canRead('CRITERIA');
@@ -466,12 +450,12 @@ function EvaluationCriteriaManageView({
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-accent text-xl font-bold tracking-tight sm:text-2xl">
+              <h1 className="text-accent text-[22px] leading-[1.3] font-semibold tracking-normal sm:text-2xl">
                 {selectedRuleSet?.name ||
                   (isSystemTemplate ? 'Mẫu tiêu chí hệ thống' : 'Chi tiết bộ tiêu chí')}
               </h1>
               {selectedRuleSet?.programId && (
-                <span className="rounded border border-slate-200/80 bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800">
+                <span className="rounded-md border border-slate-200/90 bg-slate-100/80 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
                   {selectedRuleSet.programId}
                 </span>
               )}
@@ -479,7 +463,7 @@ function EvaluationCriteriaManageView({
                 <select
                   value={selectedVersionId}
                   onChange={(e) => setSelectedVersionId(e.target.value)}
-                  className="h-7 rounded-md border border-slate-200 bg-white px-2 font-mono text-xs font-semibold text-slate-700 outline-none"
+                  className="focus:border-accent h-7 cursor-pointer rounded-md border border-slate-200 bg-white px-2 font-mono text-xs font-semibold text-slate-700 shadow-2xs outline-none"
                   aria-label="Chọn phiên bản"
                 >
                   {versions.map((v) => (
@@ -489,20 +473,20 @@ function EvaluationCriteriaManageView({
                   ))}
                 </select>
               ) : selectedVersion ? (
-                <span className="rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                <span className="rounded-md border border-slate-200/90 bg-slate-100/80 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
                   v{selectedVersion.versionNumber}
                 </span>
               ) : null}
               {selectedVersion && (
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
                     selectedVersion.status === 'ARCHIVED'
-                      ? 'border border-slate-200 bg-slate-100 text-slate-600'
+                      ? 'border-slate-200 bg-slate-100 text-slate-600'
                       : selectedVersion.status === 'PUBLISHED'
-                        ? 'border border-emerald-200/80 bg-emerald-50 text-emerald-700'
+                        ? 'border-emerald-200/80 bg-emerald-50 text-emerald-700'
                         : selectedVersion.status === 'DRAFT'
-                          ? 'border border-amber-200/80 bg-amber-50 text-amber-700'
-                          : 'border border-rose-200/80 bg-rose-50 text-rose-700'
+                          ? 'border-amber-200/80 bg-amber-50 text-amber-700'
+                          : 'border-rose-200/80 bg-rose-50 text-rose-700'
                   }`}
                 >
                   <span
@@ -521,7 +505,7 @@ function EvaluationCriteriaManageView({
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-500">
               {selectedRuleSet?.managingDepartment || 'Khoa Công nghệ thông tin'}
               {selectedRuleSet?.majorName ? ` · Ngành: ${selectedRuleSet.majorName}` : ''}
               {selectedRuleSet?.authorName ? ` · Tác giả: ${selectedRuleSet.authorName}` : ''}
@@ -529,15 +513,16 @@ function EvaluationCriteriaManageView({
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {onExit && <BackButton onClick={onExit} title="Quay lại danh sách" />}
           {!isSystemTemplate && canUpdateCriteria && (
             <Button
               type="button"
               variant="outline"
               onClick={() => setEditingRuleSet(true)}
-              className="border-accent/40 text-accent hover:border-accent hover:bg-accent-soft h-10 text-xs font-semibold"
+              className="h-9 gap-1.5 rounded-lg border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
             >
-              <Pencil aria-hidden="true" className="mr-1.5 size-3.5" />
+              <Pencil aria-hidden="true" className="size-3.5" />
               Sửa thông tin
             </Button>
           )}
@@ -548,9 +533,9 @@ function EvaluationCriteriaManageView({
               variant="outline"
               disabled={isBusy}
               onClick={() => clone(selectedVersion.id)}
-              className="border-accent/40 text-accent hover:bg-accent-soft h-10 text-xs font-semibold"
+              className="h-9 gap-1.5 rounded-lg border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
             >
-              <Copy aria-hidden="true" className="mr-1.5 size-3.5" />
+              <Copy aria-hidden="true" className="size-3.5" />
               Tạo phiên bản mới
             </Button>
           )}
@@ -562,9 +547,9 @@ function EvaluationCriteriaManageView({
                 variant="outline"
                 disabled={isBusy}
                 onClick={() => setShowDeactivateVersionConfirm(true)}
-                className="h-10 border-rose-300 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                className="h-9 gap-1.5 rounded-lg border-rose-200 bg-rose-50/40 text-xs font-semibold text-rose-700 hover:bg-rose-100"
               >
-                <Power aria-hidden="true" className="mr-1.5 size-3.5 text-rose-600" />
+                <Power aria-hidden="true" className="size-3.5 text-rose-600" />
                 Dừng phiên bản
               </Button>
             ) : (
@@ -573,9 +558,9 @@ function EvaluationCriteriaManageView({
                 variant="outline"
                 disabled={isBusy}
                 onClick={() => setShowActivateVersionConfirm(true)}
-                className="h-10 border-emerald-300 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                className="h-9 gap-1.5 rounded-lg border-emerald-200 bg-emerald-50/50 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
               >
-                <RotateCcw aria-hidden="true" className="mr-1.5 size-3.5 text-emerald-600" />
+                <RotateCcw aria-hidden="true" className="size-3.5 text-emerald-600" />
                 Kích hoạt lại
               </Button>
             )
@@ -587,21 +572,19 @@ function EvaluationCriteriaManageView({
               variant="outline"
               disabled={isBusy}
               onClick={() => setShowDeleteVersionConfirm(true)}
-              className="border-danger/45 text-danger hover:bg-danger-soft h-10 text-xs font-semibold"
+              className="h-9 gap-1.5 rounded-lg border-rose-200 bg-white text-xs font-semibold text-rose-700 shadow-2xs hover:bg-slate-50"
             >
-              <Trash2 aria-hidden="true" className="mr-1.5 size-3.5" />
+              <Trash2 aria-hidden="true" className="size-3.5" />
               Xóa phiên bản
             </Button>
           ) : null}
-
-          {onExit ? <BackButton onClick={onExit} title="Quay lại danh sách" /> : null}
         </div>
       </div>
 
       {visibleMessage && (
         <div
           role={visibleMessage.error ? 'alert' : 'status'}
-          className={`mt-5 flex items-start gap-2 rounded-lg border p-3 text-sm ${visibleMessage.error ? 'border-danger-soft bg-danger-soft text-danger' : 'bg-ok-soft bg-ok-soft text-ok'}`}
+          className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${visibleMessage.error ? 'border-danger-soft bg-danger-soft text-danger' : 'bg-ok-soft text-ok'}`}
         >
           {visibleMessage.error ? (
             <AlertCircle aria-hidden="true" className="size-5 shrink-0" />
@@ -613,7 +596,7 @@ function EvaluationCriteriaManageView({
       )}
 
       {isLoading ? (
-        <TableSkeleton className="mt-6" label="Đang tải tiêu chí đánh giá" rows={4} />
+        <TableSkeleton label="Đang tải tiêu chí đánh giá" rows={4} />
       ) : ruleSets.length === 0 && !isSystemTemplate ? (
         <RuleSetSetup
           onCreated={async () => {
@@ -623,26 +606,32 @@ function EvaluationCriteriaManageView({
           }}
         />
       ) : ruleSets.length === 0 ? (
-        <div className="border-line-strong text-fg-muted mt-6 rounded-xl border border-dashed bg-white px-6 py-14 text-center text-sm">
-          Chưa có mẫu hệ thống. Hãy tạo mẫu đầu tiên.
+        <div className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center shadow-xs">
+          <span className="bg-accent/10 text-accent grid size-12 place-items-center rounded-xl">
+            <BookOpen aria-hidden="true" className="size-6" />
+          </span>
+          <h2 className="mt-4 text-base font-semibold text-slate-900">Chưa có mẫu hệ thống</h2>
+          <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
+            Hãy bắt đầu bằng cách tạo mẫu tiêu chí hệ thống đầu tiên.
+          </p>
         </div>
       ) : (
-        <>
+        <div className="space-y-6">
           <CriteriaSummaryStickyBar criteria={criteria} />
 
           <section
-            className="border-line-strong mt-6 overflow-hidden rounded-xl border bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)]"
+            className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs"
             aria-labelledby="criteria-title"
           >
-            <header className="border-line flex flex-col gap-4 border-b px-5 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <header className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <div>
                 <h2
                   id="criteria-title"
-                  className="text-fg font-[family-name:var(--font-hanken)] text-[24px] leading-8 font-semibold"
+                  className="text-base font-semibold text-slate-900 sm:text-lg"
                 >
                   Danh sách tiêu chí
                 </h2>
-                <p className="text-fg-subtle mt-1 text-sm">
+                <p className="mt-0.5 text-xs text-slate-500">
                   {criteria.length} tiêu chí ·{' '}
                   {isPublishedAndEditable
                     ? 'Đang chỉnh sửa trực tiếp bản đã công bố'
@@ -651,21 +640,21 @@ function EvaluationCriteriaManageView({
                       : 'Đang chỉnh sửa'}
                 </p>
                 {isPublishedAndEditable ? (
-                  <p className="text-warn mt-1 text-xs">
+                  <p className="mt-1 text-xs text-amber-600">
                     Bộ tiêu chí chưa được gắn cho chương trình hay đợt xét tuyển nào, nên mọi thay
                     đổi có hiệu lực ngay mà không cần tạo phiên bản mới.
                   </p>
                 ) : null}
               </div>
               {isEditable && canCreateCriteria && (
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="flex shrink-0 items-center gap-2">
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => setShowReuseLibrary(true)}
-                    className="border-accent text-accent hover:bg-accent-soft h-12 bg-white px-4"
+                    className="h-9 gap-1.5 rounded-lg border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
                   >
-                    <Copy aria-hidden="true" /> Dùng lại tiêu chí cũ
+                    <Copy aria-hidden="true" className="size-3.5" /> Dùng lại tiêu chí cũ
                   </Button>
                   <Button
                     type="button"
@@ -673,9 +662,9 @@ function EvaluationCriteriaManageView({
                       setEditing(null);
                       setShowForm(true);
                     }}
-                    className="bg-accent hover:bg-accent-strong h-12 px-4 text-white"
+                    className="bg-accent hover:bg-accent-strong h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white shadow-xs"
                   >
-                    <Plus aria-hidden="true" /> Thêm tiêu chí
+                    <Plus aria-hidden="true" className="size-3.5" /> Thêm tiêu chí
                   </Button>
                 </div>
               )}
@@ -683,8 +672,39 @@ function EvaluationCriteriaManageView({
             {versionsQuery.isPending || criteriaQuery.isPending ? (
               <DetailSkeleton label="Đang tải danh sách tiêu chí" />
             ) : criteria.length === 0 ? (
-              <div className="text-fg-muted px-6 py-14 text-center text-sm">
-                Phiên bản chưa có tiêu chí. Hãy thêm tiêu chí đầu tiên.
+              <div className="flex min-h-72 flex-col items-center justify-center p-8 text-center">
+                <span className="bg-accent/10 text-accent grid size-12 place-items-center rounded-xl">
+                  <ClipboardList aria-hidden="true" className="size-6" />
+                </span>
+                <h3 className="mt-4 text-base font-semibold text-slate-900">
+                  Chưa có tiêu chí nào
+                </h3>
+                <p className="mt-1.5 max-w-sm text-xs leading-5 text-slate-500">
+                  Phiên bản nháp này hiện chưa có tiêu chí đánh giá. Bạn có thể thêm tiêu chí mới
+                  hoặc dùng lại tiêu chí từ các bộ tiêu chí trước.
+                </p>
+                {isEditable && canCreateCriteria && (
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setShowReuseLibrary(true)}
+                      className="h-9 gap-1.5 rounded-lg border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <Copy aria-hidden="true" className="size-3.5" /> Dùng lại tiêu chí cũ
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setEditing(null);
+                        setShowForm(true);
+                      }}
+                      className="bg-accent hover:bg-accent-strong h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white shadow-xs"
+                    >
+                      <Plus aria-hidden="true" className="size-3.5" /> Thêm tiêu chí đầu tiên
+                    </Button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="p-4 sm:p-5">
@@ -699,24 +719,29 @@ function EvaluationCriteriaManageView({
               </div>
             )}
             {isDraft && canApproveCriteria && (
-              <footer className="border-line bg-bg flex flex-col items-end gap-4 border-t px-5 py-5 sm:flex-row sm:items-center sm:justify-end sm:px-6">
+              <footer className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                <p className="text-xs text-slate-500">
+                  {criteria.length === 0
+                    ? 'Cần thêm ít nhất 1 tiêu chí trước khi có thể công bố phiên bản.'
+                    : 'Sau khi công bố, phiên bản này sẽ được kích hoạt và khóa chỉnh sửa để đảm bảo toàn vẹn dữ liệu.'}
+                </p>
                 <Button
                   type="button"
                   disabled={isBusy || criteria.length === 0}
                   onClick={() => setShowPublishConfirm(true)}
-                  className="bg-ok hover:bg-ok h-12 px-4 text-white"
+                  className="h-9 shrink-0 gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
                 >
                   {isBusy ? (
-                    <LoaderCircle aria-hidden="true" className="animate-spin" />
+                    <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
                   ) : (
-                    <Send aria-hidden="true" />
-                  )}{' '}
+                    <Send aria-hidden="true" className="size-3.5" />
+                  )}
                   Công bố phiên bản
                 </Button>
               </footer>
             )}
           </section>
-        </>
+        </div>
       )}
       {previewing ? (
         <ScoringCriterionScoreExampleDialog
@@ -1007,7 +1032,7 @@ export function ScoringCriteriaView() {
   };
 
   const mainTabNav = (
-    <div className="border-line-strong mb-6 flex border-b">
+    <div className="border-line-strong flex border-b">
       <button
         type="button"
         onClick={() => handleMainTabChange('sets')}

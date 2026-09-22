@@ -318,6 +318,11 @@
     scrollbar-color: var(--color-line) transparent;
   }
 
+  :focus-visible {
+    outline: 1.5px solid var(--color-surface-tint);
+    outline-offset: 1px;
+  }
+
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -391,11 +396,6 @@
 
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
-}
-
-:focus-visible {
-  outline: 2px solid var(--color-surface-tint);
-  outline-offset: 2px;
 }
 
 @keyframes rise-y {
