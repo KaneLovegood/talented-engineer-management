@@ -128,7 +128,9 @@ const ERROR_MESSAGES: Record<string, string> = {
     'Phiên bản đã được công bố hoặc có dữ liệu liên kết nên không thể lưu trữ.',
   SCORING_RULE_SET_VERSION_NOT_ACTIVE:
     'Phiên bản bộ tiêu chí đã dừng hoạt động và không thể áp dụng cho đợt mới.',
-  SCORING_VERSION_CONFLICT: 'Phiên bản đã thay đổi. Vui lòng tải lại dữ liệu trước khi tiếp tục.',
+  INVALID_CONFIRMATION_PASSWORD: 'Mật khẩu xác nhận không chính xác.',
+  PROGRAM_DELETE_BLOCKED:
+    'Chương trình đang có dữ liệu ràng buộc (đợt xét duyệt, lớp học, hồ sơ...) nên không thể xóa.',
   UNSUPPORTED_FILE_TYPE: 'Định dạng tệp không được hỗ trợ.',
   UNKNOWN_ERROR: 'Đã xảy ra lỗi. Vui lòng thử lại.',
 };

@@ -63,11 +63,7 @@ export function CriterionStudentFormPreview({
   };
 
   return (
-    <div
-      className={`space-y-5 rounded-xl border p-5 shadow-xs transition-colors duration-200 ${
-        isMandatory ? 'bg-danger-soft border-red-300' : 'border-line-strong bg-bg'
-      }`}
-    >
+    <div className="space-y-5 rounded-xl border border-red-400 bg-rose-50/60 p-5 shadow-xs transition-colors duration-200">
       {/* Header Info */}
       <div className="border-line border-b pb-4">
         {/* Title & Mandatory / Optional Badge */}
@@ -106,7 +102,7 @@ export function CriterionStudentFormPreview({
 
         {/* Description & Guidelines Card */}
         {criterionDescription ? (
-          <div className="border-line bg-bg text-fg-muted mt-3 rounded-lg border p-3 text-xs leading-relaxed">
+          <div className="text-fg-muted border-line mt-3 rounded-lg border bg-white/80 p-3 text-xs leading-relaxed">
             <div className="flex items-start gap-2">
               <Info className="text-accent mt-0.5 size-4 shrink-0" />
               <p className="flex-1 whitespace-pre-line">{criterionDescription}</p>
@@ -117,7 +113,7 @@ export function CriterionStudentFormPreview({
 
       {/* Dynamic Fields */}
       {fields.length === 0 ? (
-        <div className="border-line-strong text-fg-subtle rounded-lg border border-dashed bg-white px-4 py-8 text-center text-xs">
+        <div className="text-fg-subtle border-line-strong rounded-lg border border-dashed bg-white/90 px-4 py-8 text-center text-xs">
           Chưa có thông tin sinh viên cần nộp được định nghĩa.
         </div>
       ) : (

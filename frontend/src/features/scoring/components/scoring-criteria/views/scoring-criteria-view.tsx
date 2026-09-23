@@ -554,14 +554,21 @@ function EvaluationCriteriaManageView({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent side="bottom" align="end" className="w-48 p-1">
                     {canUpdateCriteria && isManageable && (
-                      <DropdownMenuItem onClick={() => setIsEditing(true)}>
+                      <DropdownMenuItem
+                        title="Mở khóa các trường thông tin để chỉnh sửa bộ tiêu chí"
+                        onClick={() => setIsEditing(true)}
+                      >
                         <Pencil aria-hidden="true" className="size-4 shrink-0" />
                         <span>Chỉnh sửa</span>
                       </DropdownMenuItem>
                     )}
 
                     {canCreateCriteria && selectedVersion && (
-                      <DropdownMenuItem disabled={isBusy} onClick={() => clone(selectedVersion.id)}>
+                      <DropdownMenuItem
+                        title="Tạo phiên bản mới kế thừa các tiêu chí hiện tại"
+                        disabled={isBusy}
+                        onClick={() => clone(selectedVersion.id)}
+                      >
                         <Copy aria-hidden="true" className="size-4 shrink-0" />
                         <span>Tạo phiên bản mới</span>
                       </DropdownMenuItem>
@@ -572,6 +579,7 @@ function EvaluationCriteriaManageView({
                     isManageable ? (
                       selectedVersion.isActive !== false ? (
                         <DropdownMenuItem
+                          title="Dừng hoạt động phiên bản này — Không thể gán mới vào chương trình hay đợt xét tuyển"
                           disabled={isBusy}
                           onClick={() => setShowDeactivateVersionConfirm(true)}
                           className="text-rose-700"
@@ -581,6 +589,7 @@ function EvaluationCriteriaManageView({
                         </DropdownMenuItem>
                       ) : (
                         <DropdownMenuItem
+                          title="Kích hoạt lại phiên bản để tiếp tục áp dụng cho các chương trình và đợt mới"
                           disabled={isBusy}
                           onClick={() => setShowActivateVersionConfirm(true)}
                           className="text-emerald-700"
@@ -600,6 +609,11 @@ function EvaluationCriteriaManageView({
                         <DropdownMenuItem
                           destructive
                           disabled={isBusy}
+                          title={
+                            versions.length <= 1
+                              ? 'Xóa vĩnh viễn bộ tiêu chí và toàn bộ dữ liệu liên quan'
+                              : 'Xóa vĩnh viễn phiên bản này và toàn bộ tiêu chí đi kèm'
+                          }
                           onClick={() => setShowDeleteVersionConfirm(true)}
                         >
                           <Trash2 aria-hidden="true" className="size-4 shrink-0" />

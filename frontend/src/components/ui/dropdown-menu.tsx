@@ -50,7 +50,7 @@ function DropdownMenuItem({
     <Menu.Item
       data-slot="dropdown-menu-item"
       className={cn(
-        'text-fg data-[highlighted]:bg-surface-2 relative flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'text-fg data-[highlighted]:bg-surface-2 relative flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
         destructive &&
           'text-danger data-[highlighted]:bg-danger-soft/60 data-[highlighted]:text-danger',
         className,
