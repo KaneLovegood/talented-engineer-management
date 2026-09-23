@@ -32,6 +32,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { FormField } from '@/components/ui/form-field';
@@ -44,6 +45,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   createProgramClass,
+  deleteProgram,
   deleteProgramClass,
   updateProgram,
   updateProgramClass,
@@ -130,7 +132,7 @@ export function ProgramDetailView() {
   const queryClient = useQueryClient();
   const programId = (params?.programId as string) || '';
 
-  const { canCreate, canUpdate, user } = useRbac();
+  const { canCreate, canUpdate, canDelete, user } = useRbac();
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
   const isSystemAdmin = user?.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
 
@@ -147,6 +149,12 @@ export function ProgramDetailView() {
       facultyCode: program.facultyCode,
       majorCode: program.majorCode,
     });
+  const canDeleteProgram =
+    !!program &&
+    canDelete('PROGRAM', {
+      facultyCode: program.facultyCode,
+      majorCode: program.majorCode,
+    });
   const canCreateCycle =
     canCreate('PROGRAM_CYCLE', {
       facultyCode: program?.facultyCode,
@@ -156,7 +164,7 @@ export function ProgramDetailView() {
       facultyCode: program?.facultyCode,
       majorCode: program?.majorCode,
     });
-  const hasAnyAction = canEditProgram || canCreateCycle;
+  const hasAnyAction = canEditProgram || canCreateCycle || canDeleteProgram;
 
   const [isEditing, setIsEditing] = useState(false);
 
@@ -179,6 +187,12 @@ export function ProgramDetailView() {
   const [newClassCapacity, setNewClassCapacity] = useState('30');
   const [classToEdit, setClassToEdit] = useState<ProgramClass | null>(null);
   const [classToDelete, setClassToDelete] = useState<ProgramClass | null>(null);
+
+  // Dialog states for Delete program
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteAdminReason, setDeleteAdminReason] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Capabilities
   const canManageClasses = useMemo(() => {
@@ -473,6 +487,26 @@ export function ProgramDetailView() {
     },
   });
 
+  const deleteProgramMutation = useMutation({
+    mutationFn: () =>
+      deleteProgram(
+        programId,
+        deletePassword,
+        isSystemAdmin ? deleteAdminReason.trim() : undefined,
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      notification.success('Đã xóa chương trình thành công.');
+      setIsDeleteModalOpen(false);
+      router.push('/dashboard/programs');
+    },
+    onError: (error) => {
+      const msg = getApiErrorMessage(error, { fallback: 'Không thể xóa chương trình.' });
+      setDeleteError(msg);
+      notification.error(msg);
+    },
+  });
+
   if (programQuery.isLoading) {
     return (
       <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-[var(--sidebar-width)]">
@@ -720,6 +754,7 @@ export function ProgramDetailView() {
                   <DropdownMenuContent side="bottom" align="end" className="w-56">
                     {canEditProgram && (
                       <DropdownMenuItem
+                        title="Chỉnh sửa thông tin, mã chương trình, năm học hoặc cán bộ phụ trách"
                         onClick={(e) => {
                           e.preventDefault();
                           handleStartEdit();
@@ -732,6 +767,11 @@ export function ProgramDetailView() {
                     {canEditProgram && (
                       <DropdownMenuItem
                         disabled={statusMutation.isPending}
+                        title={
+                          isActive
+                            ? 'Tạm dừng chương trình — Ngừng tiếp nhận sinh viên và tạo đợt xét duyệt mới'
+                            : 'Kích hoạt lại chương trình — Cho phép mở các đợt xét duyệt và tiếp nhận sinh viên mới'
+                        }
                         onClick={(e) => {
                           e.preventDefault();
                           statusMutation.mutate(isActive ? 'INACTIVE' : 'ACTIVE');
@@ -757,6 +797,7 @@ export function ProgramDetailView() {
                     )}
                     {canCreateCycle && (
                       <DropdownMenuItem
+                        title="Tạo đợt xét tuyển hoặc đánh giá mới cho chương trình này"
                         onClick={(e) => {
                           e.preventDefault();
                           router.push(`/dashboard/admission-cycles/new?programId=${program.id}`);
@@ -765,6 +806,36 @@ export function ProgramDetailView() {
                         <CalendarPlus className="text-primary size-4" />
                         <span>Thêm đợt xét duyệt</span>
                       </DropdownMenuItem>
+                    )}
+                    {canDeleteProgram && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          destructive
+                          disabled={isActive || deleteProgramMutation.isPending}
+                          title={
+                            isActive
+                              ? 'Chương trình đang hoạt động. Hãy tạm dừng chương trình trước khi xóa.'
+                              : 'Xóa vĩnh viễn chương trình và toàn bộ dữ liệu liên quan'
+                          }
+                          onClick={(e) => {
+                            e.preventDefault();
+                            if (isActive) {
+                              notification.warning(
+                                'Hãy ngừng hoạt động chương trình trước khi xóa.',
+                              );
+                              return;
+                            }
+                            setDeletePassword('');
+                            setDeleteAdminReason('');
+                            setDeleteError(null);
+                            setIsDeleteModalOpen(true);
+                          }}
+                        >
+                          <Trash2 className="size-4 shrink-0 text-rose-600" />
+                          <span>Xóa chương trình</span>
+                        </DropdownMenuItem>
+                      </>
                     )}
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -1681,6 +1752,94 @@ export function ProgramDetailView() {
           }
           confirmText="Xác nhận xóa lớp"
         />
+
+        {/* Delete Program Confirmation Modal */}
+        <ConfirmationModal
+          isOpen={isDeleteModalOpen}
+          onClose={() => {
+            if (!deleteProgramMutation.isPending) {
+              setIsDeleteModalOpen(false);
+              setDeletePassword('');
+              setDeleteAdminReason('');
+              setDeleteError(null);
+            }
+          }}
+          onConfirm={async () => {
+            if (!deletePassword.trim()) {
+              setDeleteError('Vui lòng nhập mật khẩu xác nhận.');
+              return;
+            }
+            if (isSystemAdmin && !deleteAdminReason.trim()) {
+              setDeleteError('Quản trị viên hệ thống phải nhập lý do xóa chương trình.');
+              return;
+            }
+            setDeleteError(null);
+            await deleteProgramMutation.mutateAsync();
+          }}
+          isLoading={deleteProgramMutation.isPending}
+          variant="destructive"
+          title="Xác nhận xóa chương trình"
+          description={
+            program
+              ? `Bạn có chắc chắn muốn xóa vĩnh viễn chương trình "${program.name}" (${program.code})? Toàn bộ dữ liệu liên quan sẽ bị xóa và hành động này không thể hoàn tác.`
+              : ''
+          }
+          confirmText="Xác nhận xóa vĩnh viễn"
+        >
+          <div className="mt-4 space-y-3 text-left">
+            {deleteError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700"
+              >
+                {deleteError}
+              </div>
+            )}
+            <div>
+              <label
+                htmlFor="delete-program-password"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                Mật khẩu xác nhận <span className="text-rose-500">*</span>
+              </label>
+              <Input
+                id="delete-program-password"
+                type="password"
+                value={deletePassword}
+                onChange={(e) => {
+                  setDeletePassword(e.target.value);
+                  setDeleteError(null);
+                }}
+                placeholder="Nhập mật khẩu tài khoản của bạn để xác thực"
+                className="h-9 text-xs"
+                disabled={deleteProgramMutation.isPending}
+                autoFocus
+              />
+            </div>
+            {isSystemAdmin && (
+              <div>
+                <label
+                  htmlFor="delete-program-reason"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
+                  Lý do thực hiện (Quản trị viên) <span className="text-rose-500">*</span>
+                </label>
+                <Input
+                  id="delete-program-reason"
+                  type="text"
+                  value={deleteAdminReason}
+                  onChange={(e) => {
+                    setDeleteAdminReason(e.target.value);
+                    setDeleteError(null);
+                  }}
+                  placeholder="Nhập lý do xóa chương trình..."
+                  className="h-9 text-xs"
+                  disabled={deleteProgramMutation.isPending}
+                />
+              </div>
+            )}
+          </div>
+        </ConfirmationModal>
 
         {/* Coordinator Selection Modal */}
         <CoordinatorModal

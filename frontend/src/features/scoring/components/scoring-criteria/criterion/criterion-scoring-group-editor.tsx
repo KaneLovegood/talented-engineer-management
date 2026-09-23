@@ -86,8 +86,8 @@ function MethodPillOption({
         onBlur={() => setHovered(false)}
         className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
           active
-            ? 'bg-accent text-white shadow-xs'
-            : 'text-fg-muted hover:text-fg hover:bg-slate-100'
+            ? 'bg-slate-900 text-white shadow-2xs'
+            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
         }`}
       >
         {label}
@@ -124,12 +124,14 @@ export function CriterionScoringGroupEditor({
   group,
   onChange,
   onRemove,
+  onDone,
 }: {
   allFields: AchievementAttributeField[];
   field: AchievementAttributeField;
   group: ScoringGroup;
   onChange: (group: ScoringGroup) => void;
   onRemove?: () => void;
+  onDone?: () => void;
 }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const isNumberField = field.type === 'number';
@@ -205,6 +207,7 @@ export function CriterionScoringGroupEditor({
     }
     notification.success(`Đã lưu cấu hình quy tắc chấm điểm cho "${field.label}".`);
     setIsCollapsed(true);
+    onDone?.();
   };
 
   const handleReset = () => {
@@ -306,49 +309,49 @@ export function CriterionScoringGroupEditor({
   // ---------------------------------------------------------------------------
   if (isCollapsed) {
     return (
-      <div className="border-line-strong/80 bg-bg hover:border-accent/50 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-xs shadow-2xs transition">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-xs transition">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <div className="bg-accent-soft text-accent grid size-8 shrink-0 place-items-center rounded-lg">
-            {group.method === 'TIERS' && <Layers className="size-4" />}
-            {group.method === 'LINEAR' && <Sliders className="size-4" />}
-            {group.method === 'MATRIX' && <Grid3X3 className="size-4" />}
+          <div className="grid size-7 shrink-0 place-items-center rounded-md border border-slate-200 bg-white text-slate-700 shadow-2xs">
+            {group.method === 'TIERS' && <Layers className="size-3.5" />}
+            {group.method === 'LINEAR' && <Sliders className="size-3.5" />}
+            {group.method === 'MATRIX' && <Grid3X3 className="size-3.5" />}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-accent font-bold">
+              <span className="font-semibold text-slate-900">
                 {group.method === 'TIERS' && 'Bậc thang'}
                 {group.method === 'LINEAR' && 'Tuyến tính'}
                 {group.method === 'MATRIX' && 'Ma trận 2 chiều'}
               </span>
-              <span className="text-fg-subtle text-[11px]">({field.label})</span>
+              <span className="text-[11px] text-slate-400">· {field.label}</span>
               {group.disqualifyIfUnmatched && (
-                <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+                <span className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">
                   Loại nếu không khớp
                 </span>
               )}
             </div>
-            <p className="text-fg-muted mt-0.5 truncate text-[11px]">{collapsedSummary}</p>
+            <p className="mt-0.5 truncate font-mono text-[11px] text-slate-500">
+              {collapsedSummary}
+            </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button
+        <div className="flex shrink-0 items-center gap-1">
+          <button
             type="button"
-            variant="outline"
-            size="sm"
             onClick={() => setIsCollapsed(false)}
-            className="border-accent/40 text-accent hover:bg-accent-soft h-7 gap-1 px-2.5 text-xs font-semibold"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
           >
-            <Edit2 className="size-3" />
+            <Edit2 className="size-3 text-slate-500" />
             <span>Chỉnh sửa</span>
-          </Button>
+          </button>
 
           {onRemove && (
             <button
               type="button"
               onClick={onRemove}
-              aria-label="Xoá quy tắc chấm điểm này"
-              className="grid size-7 place-items-center rounded-lg text-rose-500 transition hover:bg-rose-50"
+              title="Xoá quy tắc tính điểm này"
+              className="grid size-6 place-items-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
             >
               <Trash2 aria-hidden="true" className="size-3.5" />
             </button>
@@ -359,12 +362,12 @@ export function CriterionScoringGroupEditor({
   }
 
   return (
-    <div className="border-line-strong/70 bg-bg mt-3 rounded-xl border p-4 text-xs transition">
+    <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-xs transition">
       {/* Header: Title, Method selector, Reset button, Collapse button, Remove button */}
-      <div className="border-line flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-accent font-semibold">Quy tắc chấm điểm</span>
-          <span className="bg-accent-soft text-accent rounded-md px-2 py-0.5 text-[11px] font-medium">
+          <span className="font-semibold text-slate-900">Quy tắc chấm điểm</span>
+          <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700">
             {field.label}
           </span>
         </div>
@@ -374,7 +377,7 @@ export function CriterionScoringGroupEditor({
           <div
             role="radiogroup"
             aria-label="Phương thức chấm điểm"
-            className="border-line-strong inline-flex rounded-lg border bg-white p-0.5 text-[11px] font-medium"
+            className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-[11px] font-medium"
           >
             <MethodPillOption
               active={group.method === 'TIERS'}
@@ -405,9 +408,9 @@ export function CriterionScoringGroupEditor({
               size="sm"
               onClick={handleReset}
               title="Đặt lại quy tắc về mặc định"
-              className="text-fg-muted hover:text-fg h-7 gap-1 px-2 text-[11px] hover:bg-slate-200/60"
+              className="h-7 gap-1 px-2 text-[11px] text-slate-500 hover:bg-white hover:text-slate-900"
             >
-              <RotateCcw aria-hidden="true" className="text-fg-subtle size-3" />
+              <RotateCcw aria-hidden="true" className="size-3 text-slate-400" />
               <span>Đặt lại</span>
             </Button>
 
@@ -417,9 +420,9 @@ export function CriterionScoringGroupEditor({
               size="sm"
               onClick={() => setIsCollapsed(true)}
               title="Thu gọn quy tắc"
-              className="text-fg-muted hover:text-fg h-7 gap-1 px-2 text-[11px] hover:bg-slate-200/60"
+              className="h-7 gap-1 px-2 text-[11px] text-slate-500 hover:bg-white hover:text-slate-900"
             >
-              <ChevronUp aria-hidden="true" className="text-fg-subtle size-3.5" />
+              <ChevronUp aria-hidden="true" className="size-3.5 text-slate-400" />
               <span>Thu gọn</span>
             </Button>
 
@@ -428,7 +431,7 @@ export function CriterionScoringGroupEditor({
                 type="button"
                 onClick={onRemove}
                 aria-label="Xoá quy tắc chấm điểm này"
-                className="grid size-7 place-items-center rounded-lg text-rose-500 transition hover:bg-rose-50"
+                className="grid size-7 place-items-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
               >
                 <Trash2 aria-hidden="true" className="size-3.5" />
               </button>

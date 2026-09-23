@@ -1,6 +1,16 @@
 'use client';
 
-import { AlertTriangle, ArrowLeft, Eye, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BookmarkPlus,
+  Check,
+  Eye,
+  LoaderCircle,
+  Plus,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -306,9 +316,6 @@ export function ScoringCriterionForm({
             >
               {isEditing ? `Chỉnh sửa tiêu chí: ${criterion?.name}` : 'Thiết lập tiêu chí đánh giá'}
             </h1>
-            <p className="text-fg-muted mt-1 text-xs">
-              Định nghĩa biểu mẫu sinh viên khai báo, các quy tắc tính điểm và thiết lập điểm trần.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -317,9 +324,11 @@ export function ScoringCriterionForm({
                 type="button"
                 variant="outline"
                 onClick={() => setShowTemplatePicker(true)}
-                className="border-accent/40 text-accent hover:bg-accent-soft/60 h-9 gap-1.5 text-xs font-semibold"
+                title="Bắt đầu từ mẫu tiêu chí có sẵn trong thư viện"
+                className="border-accent/40 text-accent hover:bg-accent-soft/60 h-9 gap-1.5 rounded-lg text-xs font-semibold shadow-2xs"
               >
-                <Sparkles className="size-3.5 text-amber-500" /> Bắt đầu từ mẫu
+                <Sparkles aria-hidden="true" className="size-3.5 text-amber-500" />
+                <span>Bắt đầu từ mẫu</span>
               </Button>
             )}
 
@@ -329,9 +338,11 @@ export function ScoringCriterionForm({
                 variant="outline"
                 disabled={isSavingTemplate}
                 onClick={handleSaveAsTemplate}
-                className="text-fg-muted h-9 text-xs hover:bg-slate-100"
+                title="Lưu tiêu chí này thành mẫu để tái sử dụng sau này"
+                className="h-9 gap-1.5 rounded-lg border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
               >
-                Lưu thành mẫu
+                <BookmarkPlus aria-hidden="true" className="size-3.5 text-slate-500" />
+                <span>Lưu thành mẫu</span>
               </Button>
             )}
 
@@ -340,9 +351,11 @@ export function ScoringCriterionForm({
               type="button"
               variant="outline"
               onClick={() => setShowMobilePreview(!showMobilePreview)}
-              className="h-9 gap-1 text-xs lg:hidden"
+              title="Xem trước biểu mẫu sinh viên khai báo"
+              className="h-9 gap-1.5 rounded-lg border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 lg:hidden"
             >
-              <Eye className="size-3.5" /> Xem trước form
+              <Eye aria-hidden="true" className="size-3.5 text-slate-500" />
+              <span>Xem trước form</span>
             </Button>
 
             <Button
@@ -350,18 +363,36 @@ export function ScoringCriterionForm({
               variant="outline"
               onClick={onClose}
               disabled={isSubmitting}
-              className="h-9 text-xs"
+              title="Hủy bỏ và quay lại danh sách tiêu chí"
+              className="h-9 gap-1.5 rounded-lg border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
             >
-              Hủy bỏ
+              <X aria-hidden="true" className="size-3.5 text-slate-500" />
+              <span>Hủy bỏ</span>
             </Button>
 
             <Button
               type="button"
               onClick={(e) => void handleSubmit(e)}
               disabled={isSubmitting}
-              className="bg-accent hover:bg-accent-strong h-9 px-4 text-xs font-semibold text-white"
+              title={isEditing ? 'Lưu các thay đổi của tiêu chí này' : 'Tạo tiêu chí mới'}
+              className="bg-accent hover:bg-accent-strong h-9 gap-1.5 rounded-lg px-4 text-xs font-semibold text-white shadow-xs"
             >
-              {isSubmitting ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo tiêu chí'}
+              {isSubmitting ? (
+                <>
+                  <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
+                  <span>Đang lưu...</span>
+                </>
+              ) : isEditing ? (
+                <>
+                  <Check aria-hidden="true" className="size-3.5" />
+                  <span>Lưu thay đổi</span>
+                </>
+              ) : (
+                <>
+                  <Plus aria-hidden="true" className="size-3.5" />
+                  <span>Tạo tiêu chí</span>
+                </>
+              )}
             </Button>
           </div>
         </div>

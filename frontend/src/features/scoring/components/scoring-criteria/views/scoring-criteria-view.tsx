@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Layers,
   LoaderCircle,
+  Menu,
   Pencil,
   Plus,
   Power,
@@ -27,6 +28,13 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { DetailSkeleton, TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
@@ -64,7 +72,6 @@ import { ScoringCriteriaTable } from '../criterion/scoring-criteria-table';
 import { ScoringCriterionForm } from '../criterion/scoring-criterion-form';
 import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
 import { CopyCriteriaDialog } from '../dialogs/copy-criteria-dialog';
-import { EditRuleSetDialog } from '../dialogs/edit-rule-set-dialog';
 import { RuleSetSetup } from '../setup/rule-set-setup';
 import { SystemTemplateSetup } from '../setup/system-template-setup';
 import { CriteriaSummaryStickyBar } from '../summary/criteria-summary-sticky-bar';
@@ -108,7 +115,8 @@ function EvaluationCriteriaManageView({
   const [previewing, setPreviewing] = useState<EvaluationCriterion | null>(null);
   const [showReuseLibrary, setShowReuseLibrary] = useState(openReuseLibrary);
   const [showForm, setShowForm] = useState(false);
-  const [editingRuleSet, setEditingRuleSet] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSavingRuleSet, setIsSavingRuleSet] = useState(false);
   const [showCloneConfirmModal, setShowCloneConfirmModal] = useState(false);
   const [deleteCriterionId, setDeleteCriterionId] = useState<string | null>(null);
   const [showDeleteVersionConfirm, setShowDeleteVersionConfirm] = useState(false);
@@ -505,79 +513,119 @@ function EvaluationCriteriaManageView({
                 </span>
               )}
             </div>
-            <p className="mt-1 text-xs text-slate-500">
-              {selectedRuleSet?.managingDepartment || 'Khoa Công nghệ thông tin'}
-              {selectedRuleSet?.majorName ? ` · Ngành: ${selectedRuleSet.majorName}` : ''}
-              {selectedRuleSet?.authorName ? ` · Tác giả: ${selectedRuleSet.authorName}` : ''}
-              {selectedRuleSet?.description ? ` — ${selectedRuleSet.description}` : ''}
-            </p>
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {onExit && <BackButton onClick={onExit} title="Quay lại danh sách" />}
-          {!isSystemTemplate && canUpdateCriteria && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setEditingRuleSet(true)}
-              className="h-9 gap-1.5 rounded-lg border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
-            >
-              <Pencil aria-hidden="true" className="size-3.5" />
-              Sửa thông tin
-            </Button>
-          )}
-
-          {canCreateCriteria && selectedVersion && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isBusy}
-              onClick={() => clone(selectedVersion.id)}
-              className="h-9 gap-1.5 rounded-lg border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
-            >
-              <Copy aria-hidden="true" className="size-3.5" />
-              Tạo phiên bản mới
-            </Button>
-          )}
-
-          {selectedVersion?.status === 'PUBLISHED' && canUpdateCriteria && isManageable ? (
-            selectedVersion.isActive !== false ? (
+          {isEditing ? (
+            <>
               <Button
                 type="button"
                 variant="outline"
-                disabled={isBusy}
-                onClick={() => setShowDeactivateVersionConfirm(true)}
-                className="h-9 gap-1.5 rounded-lg border-rose-200 bg-rose-50/40 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                disabled={isSavingRuleSet}
+                onClick={() => setIsEditing(false)}
+                className="h-9 rounded-lg border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
               >
-                <Power aria-hidden="true" className="size-3.5 text-rose-600" />
-                Dừng phiên bản
+                Hủy
               </Button>
-            ) : (
               <Button
-                type="button"
-                variant="outline"
-                disabled={isBusy}
-                onClick={() => setShowActivateVersionConfirm(true)}
-                className="h-9 gap-1.5 rounded-lg border-emerald-200 bg-emerald-50/50 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                type="submit"
+                form="rule-set-form"
+                disabled={isSavingRuleSet}
+                className="bg-accent hover:bg-accent-strong h-9 gap-1.5 rounded-lg px-4 text-xs font-semibold text-white shadow-xs"
               >
-                <RotateCcw aria-hidden="true" className="size-3.5 text-emerald-600" />
-                Kích hoạt lại
+                {isSavingRuleSet ? (
+                  <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
+                ) : null}
+                Lưu thay đổi
               </Button>
-            )
-          ) : null}
+            </>
+          ) : (
+            <>
+              {onExit && <BackButton onClick={onExit} title="Quay lại danh sách" />}
 
-          {versions.length > 1 && isVersionUnused && canDeleteCriteria && selectedVersion ? (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isBusy}
-              onClick={() => setShowDeleteVersionConfirm(true)}
-              className="h-9 gap-1.5 rounded-lg border-rose-200 bg-white text-xs font-semibold text-rose-700 shadow-2xs hover:bg-slate-50"
-            >
-              <Trash2 aria-hidden="true" className="size-3.5" />
-              Xóa phiên bản
-            </Button>
-          ) : null}
+              {!isSystemTemplate && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    aria-label="Tùy chọn thao tác bộ tiêu chí"
+                    title="Tùy chọn thao tác"
+                    className="hover:text-accent grid size-9 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
+                  >
+                    <Menu className="size-4" aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="bottom" align="end" className="w-48 p-1">
+                    {canUpdateCriteria && isManageable && (
+                      <DropdownMenuItem
+                        title="Mở khóa các trường thông tin để chỉnh sửa bộ tiêu chí"
+                        onClick={() => setIsEditing(true)}
+                      >
+                        <Pencil aria-hidden="true" className="size-4 shrink-0" />
+                        <span>Chỉnh sửa</span>
+                      </DropdownMenuItem>
+                    )}
+
+                    {canCreateCriteria && selectedVersion && (
+                      <DropdownMenuItem
+                        title="Tạo phiên bản mới kế thừa các tiêu chí hiện tại"
+                        disabled={isBusy}
+                        onClick={() => clone(selectedVersion.id)}
+                      >
+                        <Copy aria-hidden="true" className="size-4 shrink-0" />
+                        <span>Tạo phiên bản mới</span>
+                      </DropdownMenuItem>
+                    )}
+
+                    {selectedVersion?.status === 'PUBLISHED' &&
+                    canUpdateCriteria &&
+                    isManageable ? (
+                      selectedVersion.isActive !== false ? (
+                        <DropdownMenuItem
+                          title="Dừng hoạt động phiên bản này — Không thể gán mới vào chương trình hay đợt xét tuyển"
+                          disabled={isBusy}
+                          onClick={() => setShowDeactivateVersionConfirm(true)}
+                          className="text-rose-700"
+                        >
+                          <Power aria-hidden="true" className="size-4 shrink-0 text-rose-600" />
+                          <span>Dừng phiên bản</span>
+                        </DropdownMenuItem>
+                      ) : (
+                        <DropdownMenuItem
+                          title="Kích hoạt lại phiên bản để tiếp tục áp dụng cho các chương trình và đợt mới"
+                          disabled={isBusy}
+                          onClick={() => setShowActivateVersionConfirm(true)}
+                          className="text-emerald-700"
+                        >
+                          <RotateCcw
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-emerald-600"
+                          />
+                          <span>Kích hoạt lại</span>
+                        </DropdownMenuItem>
+                      )
+                    ) : null}
+
+                    {canDeleteCriteria && selectedVersion && isManageable ? (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          destructive
+                          disabled={isBusy}
+                          title={
+                            versions.length <= 1
+                              ? 'Xóa vĩnh viễn bộ tiêu chí và toàn bộ dữ liệu liên quan'
+                              : 'Xóa vĩnh viễn phiên bản này và toàn bộ tiêu chí đi kèm'
+                          }
+                          onClick={() => setShowDeleteVersionConfirm(true)}
+                        >
+                          <Trash2 aria-hidden="true" className="size-4 shrink-0" />
+                          <span>{versions.length <= 1 ? 'Xóa bộ tiêu chí' : 'Xóa phiên bản'}</span>
+                        </DropdownMenuItem>
+                      </>
+                    ) : null}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </>
+          )}
         </div>
       </div>
 
@@ -617,6 +665,26 @@ function EvaluationCriteriaManageView({
         </div>
       ) : (
         <div className="space-y-6">
+          {!isSystemTemplate && selectedRuleSet ? (
+            <RuleSetSetup
+              mode="detail"
+              ruleSet={selectedRuleSet}
+              isEditable={isEditable && canUpdateCriteria}
+              isEditing={isEditing}
+              onSavingChange={setIsSavingRuleSet}
+              onUpdated={async (updated) => {
+                queryClient.setQueryData<ScoringRuleSet>(
+                  scoringQueryKeys.ruleSet(updated.id),
+                  updated,
+                );
+                await queryClient.invalidateQueries({
+                  queryKey: scoringQueryKeys.ruleSetsRoot(),
+                });
+                setIsEditing(false);
+              }}
+            />
+          ) : null}
+
           <CriteriaSummaryStickyBar criteria={criteria} />
 
           <section
@@ -757,18 +825,6 @@ function EvaluationCriteriaManageView({
             await refreshSelection();
             setShowReuseLibrary(false);
             notification.success(`Đã sao chép ${copiedCount} tiêu chí vào phiên bản nháp.`);
-          }}
-        />
-      ) : null}
-      {editingRuleSet && selectedRuleSet ? (
-        <EditRuleSetDialog
-          ruleSet={selectedRuleSet}
-          onClose={() => setEditingRuleSet(false)}
-          onUpdated={async (updated) => {
-            queryClient.setQueryData<ScoringRuleSet>(scoringQueryKeys.ruleSet(updated.id), updated);
-            await queryClient.invalidateQueries({
-              queryKey: scoringQueryKeys.ruleSetsRoot(),
-            });
           }}
         />
       ) : null}
