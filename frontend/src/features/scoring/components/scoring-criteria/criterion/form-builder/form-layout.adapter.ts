@@ -128,7 +128,7 @@ export function validateFormLayout(
     if (block.type === 'QUESTION') {
       const qBlock = block as CriterionQuestionBlock;
       if (!fieldKeys.has(qBlock.fieldKey)) {
-        errors.push(`Khối câu hỏi tham chiếu trường không tồn tại: '${qBlock.fieldKey}'.`);
+        errors.push(`Khối quy tắc tham chiếu trường không tồn tại: '${qBlock.fieldKey}'.`);
       }
       if (seenFieldKeys.has(qBlock.fieldKey)) {
         errors.push(`Trường '${qBlock.fieldKey}' xuất hiện nhiều hơn một lần trong layout.`);

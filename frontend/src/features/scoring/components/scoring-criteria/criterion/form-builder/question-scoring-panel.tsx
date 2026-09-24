@@ -1,6 +1,6 @@
 'use client';
 
-import { Plus, Settings2, Trash2 } from 'lucide-react';
+import { Plus, Settings2 } from 'lucide-react';
 import React from 'react';
 
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
@@ -62,16 +62,16 @@ export function QuestionScoringPanel({
 
   if (!group) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50/50 p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-4">
         <div className="flex items-center gap-2 text-xs text-slate-500">
           <Settings2 className="size-4 text-slate-400" />
-          <span>Chưa gắn quy tắc tính điểm cho câu hỏi này.</span>
+          <span>Chưa thiết lập quy tắc tính điểm tự động.</span>
         </div>
         <button
           type="button"
           disabled={disabled}
           onClick={handleAddScoring}
-          className="bg-accent hover:bg-accent-strong flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition active:scale-98"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs transition hover:bg-slate-50 active:scale-98"
         >
           <Plus className="size-3.5" />
           <span>Thiết lập quy tắc tính điểm</span>
@@ -81,38 +81,14 @@ export function QuestionScoringPanel({
   }
 
   return (
-    <div className="border-line space-y-3 rounded-xl border bg-slate-50/40 p-4">
-      <div className="border-line flex items-center justify-between border-b pb-2.5">
-        <div className="flex items-center gap-2">
-          <Settings2 className="text-accent size-4" />
-          <span className="text-xs font-semibold text-slate-900">
-            Quy tắc chấm điểm cho câu hỏi này
-          </span>
-          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-            Đang hoạt động
-          </span>
-        </div>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={onRemoveGroup}
-          title="Xóa quy tắc tính điểm của câu hỏi này"
-          className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-        >
-          <Trash2 className="size-3.5" />
-          <span>Xóa quy tắc</span>
-        </button>
-      </div>
-
-      <div className="mt-2">
-        <CriterionScoringGroupEditor
-          field={field}
-          group={group}
-          allFields={allFields}
-          onChange={onUpdateGroup}
-          onRemove={onRemoveGroup}
-        />
-      </div>
+    <div className="pt-1">
+      <CriterionScoringGroupEditor
+        field={field}
+        group={group}
+        allFields={allFields}
+        onChange={onUpdateGroup}
+        onRemove={onRemoveGroup}
+      />
     </div>
   );
 }

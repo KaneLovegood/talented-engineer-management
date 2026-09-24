@@ -89,15 +89,15 @@ export function QuestionOptionsEditor({
   return (
     <div className="space-y-2">
       {currentOptions.map((opt, idx) => (
-        <div key={idx} className="flex items-center gap-2.5">
-          <Circle className="text-accent/60 size-3.5 shrink-0" />
+        <div key={idx} className="group/opt flex items-center gap-2.5">
+          <Circle className="size-4 shrink-0 text-slate-400" />
           <input
             type="text"
             disabled={disabled}
             value={opt}
             onChange={(e) => handleOptionChange(idx, e.target.value)}
             placeholder={`Tùy chọn ${idx + 1}`}
-            className="border-line focus:border-accent flex-1 border-b bg-transparent py-1 text-xs text-slate-900 transition outline-none placeholder:text-slate-400"
+            className="hover:border-line focus:border-accent flex-1 border-b border-transparent bg-transparent py-1 text-xs text-slate-900 transition outline-none placeholder:text-slate-400 focus:border-b-2"
           />
           {currentOptions.length > 1 && (
             <button
@@ -105,22 +105,22 @@ export function QuestionOptionsEditor({
               disabled={disabled}
               onClick={() => handleRemoveOption(idx)}
               title="Xóa lựa chọn này"
-              className="rounded p-1 text-slate-400 transition hover:text-rose-600"
+              className="rounded-full p-1 text-slate-400 opacity-80 transition hover:bg-slate-100 hover:text-slate-700 hover:opacity-100"
             >
-              <X className="size-3.5" />
+              <X className="size-4" />
             </button>
           )}
         </div>
       ))}
 
-      <div className="pt-1">
+      <div className="flex items-center gap-2.5 pt-1">
+        <Circle className="size-4 shrink-0 text-slate-300" />
         <button
           type="button"
           disabled={disabled}
           onClick={handleAddOption}
-          className="text-accent hover:bg-accent/10 flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition"
+          className="text-xs font-normal text-slate-500 transition hover:text-slate-900"
         >
-          <Plus className="size-3.5" />
           <span>Thêm tùy chọn</span>
         </button>
       </div>

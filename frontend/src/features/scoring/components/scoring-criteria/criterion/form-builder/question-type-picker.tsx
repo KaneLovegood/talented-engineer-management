@@ -135,7 +135,7 @@ export function QuestionTypePicker({
           <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
           <div className="border-line absolute right-0 z-50 mt-1 w-64 rounded-xl border bg-white p-1.5 shadow-lg">
             <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
-              Loại câu hỏi
+              Loại quy tắc
             </div>
             {QUESTION_TYPES.map((opt) => {
               const Icon = opt.icon;

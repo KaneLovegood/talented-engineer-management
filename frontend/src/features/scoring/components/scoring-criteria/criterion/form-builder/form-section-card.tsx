@@ -1,7 +1,7 @@
 'use client';
 
 import { GripVertical, Trash2 } from 'lucide-react';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import type { CriterionSectionBlock } from '@/features/scoring/types/scoring.types';
 
@@ -26,8 +26,24 @@ export function FormSectionCard({
   onSelect,
   onUpdate,
 }: FormSectionCardProps) {
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isActive) {
+      const timer = setTimeout(() => {
+        titleInputRef.current?.focus();
+        if (block.title === 'Phần mới không có tiêu đề') {
+          titleInputRef.current?.select();
+        }
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [isActive, block.title]);
+
   return (
     <div
+      ref={cardRef}
       role="region"
       aria-label={`Phần: ${block.title || 'Chưa đặt tên'}`}
       onClick={onSelect}
@@ -76,6 +92,7 @@ export function FormSectionCard({
                 Tiêu đề phần *
               </label>
               <input
+                ref={titleInputRef}
                 type="text"
                 value={block.title}
                 onChange={(e) => onUpdate({ ...block, title: e.target.value })}

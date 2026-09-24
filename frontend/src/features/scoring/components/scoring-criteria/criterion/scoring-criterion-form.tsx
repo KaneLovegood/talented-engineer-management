@@ -187,8 +187,8 @@ export function ScoringCriterionForm({
   };
 
   // Submit Handler
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (e?: React.FormEvent | React.MouseEvent) => {
+    e?.preventDefault();
 
     if (!name.trim()) {
       notification.error('Vui lòng nhập tên tiêu chí.');
@@ -199,14 +199,14 @@ export function ScoringCriterionForm({
       return;
     }
     if (fields.length === 0) {
-      notification.error('Vui lòng thêm ít nhất một trường câu hỏi trong biểu mẫu.');
+      notification.error('Vui lòng thêm ít nhất một quy tắc trong biểu mẫu.');
       return;
     }
 
     // Validate select options
     for (const field of fields) {
       if (field.type === 'select' && (!field.options || field.options.length === 0)) {
-        notification.error(`Câu hỏi '${field.label}' cần có ít nhất một lựa chọn.`);
+        notification.error(`Quy tắc '${field.label}' cần có ít nhất một lựa chọn.`);
         return;
       }
     }

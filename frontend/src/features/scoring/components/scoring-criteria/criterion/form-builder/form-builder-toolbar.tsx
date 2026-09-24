@@ -25,8 +25,8 @@ export function FormBuilderToolbar({
       <button
         type="button"
         onClick={onAddQuestion}
-        title="Thêm câu hỏi mới"
-        aria-label="Thêm câu hỏi mới"
+        title="Thêm quy tắc chấm điểm"
+        aria-label="Thêm quy tắc chấm điểm"
         className="hover:bg-accent/10 hover:text-accent flex size-10 items-center justify-center rounded-lg text-slate-700 transition active:scale-95"
       >
         <Plus className="size-5" />
