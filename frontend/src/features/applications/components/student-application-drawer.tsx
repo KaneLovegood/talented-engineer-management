@@ -49,10 +49,10 @@ export function StudentApplicationDrawer({
   const isLetter = type === 'LETTER';
   const title = isLetter
     ? 'Đơn xin xét tuyển (Phụ lục 1) — Dữ liệu khai báo'
-    : 'Kế hoạch & Lộ trình học tập KSTN';
+    : 'Kế hoạch học tập KSTN';
   const subtitle = isLetter
     ? 'Xem nhanh dữ liệu hồ sơ sinh viên đã khai báo'
-    : 'Xem nhanh các giai đoạn học kỳ và mục tiêu học tập';
+    : 'Xem nhanh kế hoạch học tập của sinh viên';
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">

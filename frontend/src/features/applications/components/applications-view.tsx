@@ -1066,10 +1066,10 @@ function ApplicationsContent() {
                       )}
                     >
                       <FileText className="size-4" />
-                      Đơn xét tuyển & Lộ trình học tập
+                      Đơn xét tuyển & Kế hoạch học tập
                       {detail?.studyPlan && (
                         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                          {detail.studyPlan.items?.length || 0} học kỳ
+                          {detail.studyPlan.items?.length || 0} mục
                         </span>
                       )}
                       {detail?.applicationPdfFileId && (
@@ -1660,10 +1660,10 @@ function ApplicationsContent() {
                       <div className="mb-4 flex items-center justify-between border-b pb-3">
                         <div>
                           <h3 className="text-accent text-base font-bold">
-                            2. Bản cam kết & Lộ trình học tập KSTN
+                            2. Bản cam kết & Kế hoạch học tập KSTN
                           </h3>
                           <p className="text-xs text-slate-500">
-                            Kế hoạch học tập và mục tiêu phát triển qua từng học kỳ của sinh viên
+                            Kế hoạch học tập và mục tiêu phát triển của sinh viên
                           </p>
                         </div>
                       </div>
@@ -2378,13 +2378,13 @@ function StudentApplicationsView() {
           document.getElementById('kstn-study-plan-document') ||
           document.getElementById('kstn-export-full-plan');
         if (!planEl) {
-          throw new Error('Không tìm thấy nội dung Kế hoạch & Lộ trình học tập để xuất PDF.');
+          throw new Error('Không tìm thấy nội dung Kế hoạch học tập để xuất PDF.');
         }
         targetElements = [planEl];
-        fileName = `Lo_trinh_hoc_tap_KSTN_${studentCode}.pdf`;
-        successMsg = 'Đã xuất và tải xuống tệp PDF Kế hoạch & Lộ trình học tập!';
+        fileName = `Ke_hoach_hoc_tap_KSTN_${studentCode}.pdf`;
+        successMsg = 'Đã xuất và tải xuống tệp PDF Kế hoạch học tập!';
       } else {
-        // Khi ở tab 'APPLICATION_FORM' hoặc 'CRITERIA': Chỉ xuất Đơn xin xét tuyển (Phụ lục 1)
+        // Khi ở tab 'APPLICATION_FORM' hoặc 'CRITERIA': Chỉ xuất Đơn xin xét tuyển
         const letterEl =
           document.getElementById('kstn-application-letter') ||
           document.getElementById('kstn-export-full-letter');
@@ -2393,7 +2393,7 @@ function StudentApplicationsView() {
         }
         targetElements = [letterEl];
         fileName = `Don_xin_xet_tuyen_KSTN_${studentCode}.pdf`;
-        successMsg = 'Đã xuất và tải xuống tệp PDF Đơn xin xét tuyển (Phụ lục 1)!';
+        successMsg = 'Đã xuất và tải xuống tệp PDF Đơn xin xét tuyển!';
       }
 
       const res = await exportApplicationAndStudyPlanPdf(targetElements, fileName);
@@ -2479,115 +2479,60 @@ function StudentApplicationsView() {
   if (selectedApp) {
     return (
       <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
-          {/* Top Breadcrumb Navigation */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center gap-2.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-              <BackButton
-                onClick={handleBackToList}
-                title="Quay lại danh sách hồ sơ"
-                className="size-7 p-0"
-              />
-              <button
-                type="button"
-                onClick={handleBackToList}
-                className="hover:text-slate-900 dark:hover:text-slate-200"
-              >
-                Hồ sơ xét tuyển
-              </button>
-              <span className="text-slate-300 dark:text-slate-600">/</span>
-              <span className="font-bold text-slate-900 dark:text-slate-100">
-                Hồ sơ #{selectedApp.id ? selectedApp.id.slice(-6).toUpperCase() : 'N/A'}
-              </span>
-              {(selectedApp.cohortCode || selectedApp.programName) && (
-                <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                  {selectedApp.cohortCode || 'KSTN'}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3 text-xs">
-              {selectedApp.submittedAt && (
-                <span className="text-slate-500 dark:text-slate-400">
-                  Ngày nộp:{' '}
-                  <strong className="font-semibold text-slate-700 dark:text-slate-200">
-                    {new Date(selectedApp.submittedAt).toLocaleDateString('vi-VN')}
-                  </strong>
-                </span>
-              )}
-            </div>
-          </div>
-
+        <div className="mx-auto max-w-[1440px] space-y-4 px-4 pt-20 sm:px-6 lg:px-8">
           {/* Detailed Application Card */}
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-            {/* Header */}
-            <div className="bg-bg flex flex-col gap-4 border-b border-slate-200 p-6 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h1 className="text-accent text-xl font-bold sm:text-2xl">
-                  {selectedApp.cycleName || matchingCycle?.name || 'Chi tiết Hồ sơ xét tuyển'}
-                </h1>
-                <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-                  {selectedApp.programName || matchingCycle?.programName || 'Chương trình KSTN'}
-                  {selectedApp.facultyName ? ` • ${selectedApp.facultyName}` : ''}
-                </p>
+          <section className="overflow-hidden rounded-[14px] border border-[#E4E8EF] bg-white shadow-xs">
+            {/* Header: Unified Single-Row Compact Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E8EF] bg-white px-5 py-3 sm:px-6">
+              {/* Left: Back Button + Title + Program Badge */}
+              <div className="flex min-w-0 items-center gap-3">
+                <BackButton
+                  onClick={handleBackToList}
+                  title="Quay lại danh sách hồ sơ"
+                  className="size-8 shrink-0 rounded-[8px] border border-[#E4E8EF] bg-white text-slate-600 shadow-none transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-base font-bold text-slate-900 sm:text-lg">
+                      {selectedApp.cycleName || matchingCycle?.name || 'Chi tiết Hồ sơ xét tuyển'}
+                    </h1>
+                    {(selectedApp.programName || matchingCycle?.programName) && (
+                      <span className="inline-flex items-center rounded-md border border-blue-100 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
+                        {selectedApp.programName || matchingCycle?.programName}
+                        {selectedApp.facultyName ? ` • ${selectedApp.facultyName}` : ''}
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
+              {/* Right: Submission Date & Total Score */}
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                {selectedApp.submittedAt && (
+                  <span className="text-slate-500">
+                    Ngày nộp:{' '}
+                    <strong className="font-semibold text-slate-700">
+                      {new Date(selectedApp.submittedAt).toLocaleDateString('vi-VN')}
+                    </strong>
+                  </span>
+                )}
                 {(selectedApp.status === 'APPROVED' ||
                   selectedApp.status === 'SCORED' ||
                   selectedApp.status === 'PUBLISHED') &&
                   selectedApp.totalScore !== undefined &&
                   selectedApp.totalScore !== null && (
-                    <div className="border-accent-line bg-accent-soft flex items-center gap-2 rounded-xl border px-3.5 py-1.5 shadow-2xs">
-                      <span className="text-xs font-semibold text-slate-600">Điểm tổng kết:</span>
-                      <span className="text-accent font-mono text-base font-bold">
+                    <div className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs">
+                      <span className="font-medium text-slate-600">Điểm tổng kết:</span>
+                      <span className="font-mono font-bold text-blue-700">
                         {Number(selectedApp.totalScore).toFixed(2)}
                       </span>
                     </div>
                   )}
-                <div
-                  className={`flex items-center gap-2 rounded-xl px-3.5 py-1.5 shadow-2xs ${
-                    selectedApp.status === 'REJECTED'
-                      ? 'border border-rose-200 bg-rose-50'
-                      : selectedApp.status === 'NEEDS_SUPPLEMENT'
-                        ? 'border border-amber-200 bg-amber-50'
-                        : selectedApp.status === 'APPROVED'
-                          ? 'border border-emerald-200 bg-emerald-50'
-                          : 'border border-blue-200 bg-blue-50'
-                  }`}
-                >
-                  <span
-                    className={`text-xs font-medium ${
-                      selectedApp.status === 'REJECTED'
-                        ? 'text-rose-600'
-                        : selectedApp.status === 'NEEDS_SUPPLEMENT'
-                          ? 'text-amber-600'
-                          : selectedApp.status === 'APPROVED'
-                            ? 'text-emerald-600'
-                            : 'text-blue-600'
-                    }`}
-                  >
-                    Trạng thái:
-                  </span>
-                  <span
-                    className={`text-xs font-bold ${
-                      selectedApp.status === 'REJECTED'
-                        ? 'text-rose-900'
-                        : selectedApp.status === 'NEEDS_SUPPLEMENT'
-                          ? 'text-amber-900'
-                          : selectedApp.status === 'APPROVED'
-                            ? 'text-emerald-900'
-                            : 'text-blue-900'
-                    }`}
-                  >
-                    {statusDisplayNames[selectedApp.status] || selectedApp.status}
-                  </span>
-                </div>
               </div>
             </div>
 
             {/* Tab Navigation for Student View */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E8EF] bg-white px-5 pt-2 sm:px-6">
               <div className="flex flex-wrap gap-1 sm:gap-2">
                 <button
                   type="button"
@@ -2613,7 +2558,7 @@ function StudentApplicationsView() {
                   )}
                 >
                   <FileText className="size-4" />
-                  Đơn xin xét tuyển (Phụ lục 1)
+                  Đơn xin xét tuyển
                   {selectedApp.applicationPdfFileId && (
                     <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
                       PDF đã lưu
@@ -2631,10 +2576,10 @@ function StudentApplicationsView() {
                   )}
                 >
                   <GraduationCap className="size-4" />
-                  Kế hoạch & Lộ trình học tập
+                  Kế hoạch học tập
                   {selectedApp.studyPlan?.items?.length ? (
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                      {selectedApp.studyPlan.items.length} học kỳ
+                      {selectedApp.studyPlan.items.length} mục
                     </span>
                   ) : null}
                 </button>
@@ -2668,8 +2613,8 @@ function StudentApplicationsView() {
                       onClick={() => void handleExportStudentPdf()}
                       title={
                         studentTab === 'STUDY_PLAN'
-                          ? 'Tải tệp PDF Kế hoạch & Lộ trình học tập'
-                          : 'Tải tệp PDF Đơn xin xét tuyển (Phụ lục 1)'
+                          ? 'Tải tệp PDF Kế hoạch học tập'
+                          : 'Tải tệp PDF Đơn xin xét tuyển'
                       }
                       className="h-8 gap-1.5 border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
@@ -2775,12 +2720,12 @@ function StudentApplicationsView() {
           title={
             fullDocType === 'LETTER'
               ? 'Đơn xin xét tuyển (Theo mẫu Phụ lục 1)'
-              : 'Bản cam kết & Lộ trình học tập KSTN'
+              : 'Bản cam kết & Kế hoạch học tập KSTN'
           }
           subtitle={
             fullDocType === 'LETTER'
               ? 'Văn bản hành chính chính thức theo mẫu Phụ lục 1 ban hành kèm Quyết định'
-              : 'Kế hoạch học tập và lộ trình phát triển năng lực qua từng học kỳ'
+              : 'Kế hoạch học tập và phát triển năng lực của sinh viên'
           }
           onExportPdf={() => void handleExportStudentPdf()}
           isExportingPdf={isExportingStudentPdf}
