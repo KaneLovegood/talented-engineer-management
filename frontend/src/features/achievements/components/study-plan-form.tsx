@@ -1,6 +1,6 @@
 'use client';
 
-import { Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import React, { useId } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -15,13 +15,6 @@ interface StudyPlanFormProps {
   defaultCohortCode?: string;
   showValidationErrors?: boolean;
 }
-
-const DEFAULT_STAGES = [
-  'Học kỳ 5 (Năm 3)',
-  'Học kỳ 6 (Năm 3)',
-  'Học kỳ 7 (Năm 4)',
-  'Học kỳ 8 & Khóa luận tốt nghiệp',
-];
 
 export function StudyPlanForm({
   data,
@@ -64,10 +57,10 @@ export function StudyPlanForm({
     });
   };
 
-  const handleAddItem = (stageName = '') => {
+  const handleAddItem = () => {
     const newItem: StudyPlanItem = {
       id: `${instanceId}-${Date.now()}-${items.length + 1}`,
-      stage: stageName || `Giai đoạn ${items.length + 1}`,
+      stage: '',
       goals: '',
       expectedOutcome: '',
       notes: '',
@@ -92,24 +85,6 @@ export function StudyPlanForm({
     });
   };
 
-  const handleApplyPresetStages = () => {
-    const presetItems: StudyPlanItem[] = DEFAULT_STAGES.map((stage, idx) => ({
-      id: `${instanceId}-preset-${idx}`,
-      stage,
-      goals: '',
-      expectedOutcome: '',
-      notes: '',
-    }));
-    onChange({
-      ...data,
-      programName,
-      academicYear,
-      cohortCode,
-      items: presetItems,
-    });
-  };
-
-  const isGoalsEmpty = showValidationErrors && !data.studyGoals?.trim();
   const isItemsEmpty = showValidationErrors && items.length === 0;
 
   return (
@@ -122,26 +97,14 @@ export function StudyPlanForm({
               id="study-plan-title"
               className="text-accent font-[family-name:var(--font-hanken)] text-base font-bold"
             >
-              Lộ trình & Kế hoạch học tập KSTN
+              Kế hoạch học tập KSTN
             </h3>
             <p className="mt-1 text-slate-600">
               {readOnly
                 ? 'Kế hoạch học tập và mục tiêu phát triển học thuật đã được lưu trong hồ sơ.'
-                : 'Xác định mục tiêu và xây dựng các giai đoạn học tập trọng tâm trong chương trình Kỹ sư Tài năng.'}
+                : 'Xác định các nội dung và mục tiêu học tập trọng tâm trong chương trình Kỹ sư Tài năng.'}
             </p>
           </div>
-          {!readOnly && items.length === 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleApplyPresetStages}
-              className="shadow-3xs border-accent/30 text-accent hover:bg-accent-soft inline-flex shrink-0 cursor-pointer items-center gap-1.5 bg-white text-xs font-semibold"
-            >
-              <Sparkles className="text-accent size-3.5" />
-              Điền khung 4 học kỳ mẫu
-            </Button>
-          )}
         </div>
       </div>
 
@@ -179,14 +142,7 @@ export function StudyPlanForm({
             htmlFor="studyGoals"
             className="flex items-center justify-between text-xs font-semibold text-slate-700"
           >
-            <span>
-              Mục tiêu học tập tổng quát <span className="text-rose-500">*</span>
-            </span>
-            {isGoalsEmpty && (
-              <span className="text-[11px] font-medium text-rose-600">
-                Vui lòng nêu mục tiêu học tập
-              </span>
-            )}
+            <span>Mục tiêu học tập (tùy chọn)</span>
           </label>
           {readOnly ? (
             <p className="mt-1.5 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs whitespace-pre-line text-slate-800">
@@ -198,26 +154,22 @@ export function StudyPlanForm({
               rows={3}
               value={data.studyGoals || ''}
               onChange={(e) => handleFieldChange('studyGoals', e.target.value)}
-              placeholder="Nêu tóm tắt mục tiêu học thuật, định hướng chuyên sâu hoặc nghiên cứu khoa học (ví dụ: Tốt nghiệp loại Xuất sắc, tham gia Lab AI, công bố bài báo khoa học, đạt chuẩn ngoại ngữ IELTS...)"
-              className={`focus:ring-accent/20 mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-xs text-slate-900 transition-colors outline-none focus:bg-white focus:ring-2 ${
-                isGoalsEmpty
-                  ? 'border-rose-400 bg-rose-50/40 focus:border-rose-500'
-                  : 'bg-bg focus:border-accent border-slate-200'
-              }`}
+              placeholder="Nêu tóm tắt mục tiêu học thuật, định hướng chuyên sâu hoặc nghiên cứu khoa học (nếu có)..."
+              className="bg-bg focus:border-accent focus:ring-accent/20 mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs text-slate-900 transition-colors outline-none focus:bg-white focus:ring-2"
             />
           )}
         </div>
       </div>
 
-      {/* Dynamic Tabular Study Plan Section (Phần lộ trình dạng bảng) */}
+      {/* Dynamic Tabular Study Plan Section (Phần kế hoạch dạng bảng) */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
             <h4 className="text-xs font-bold tracking-wider text-slate-500 uppercase">
-              2. Kế hoạch & Lộ trình thực hiện chi tiết
+              2. Kế hoạch học tập chi tiết
             </h4>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              Nhập kế hoạch theo từng giai đoạn / học kỳ và kết quả dự kiến đạt được.
+              Nhập kế hoạch học tập và kết quả dự kiến đạt được.
             </p>
           </div>
 
@@ -226,7 +178,7 @@ export function StudyPlanForm({
               <Button
                 type="button"
                 size="sm"
-                onClick={() => handleAddItem()}
+                onClick={handleAddItem}
                 className="bg-accent hover:bg-accent-strong h-8 cursor-pointer px-3 text-xs font-semibold text-white shadow-2xs"
               >
                 <Plus className="mr-1 size-3.5" />
@@ -238,22 +190,20 @@ export function StudyPlanForm({
 
         {isItemsEmpty && (
           <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
-            Vui lòng thêm ít nhất một dòng giai đoạn / học kỳ trong lộ trình học tập.
+            Vui lòng thêm ít nhất một dòng trong kế hoạch học tập.
           </div>
         )}
 
         {/* Tabular Table */}
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[700px] border-collapse text-left text-xs">
+          <table className="w-full min-w-[600px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
                 <th className="w-12 px-3 py-2.5 text-center">STT</th>
-                <th className="w-44 px-3 py-2.5">Giai đoạn / Học kỳ</th>
-                <th className="min-w-[240px] px-3 py-2.5">
-                  Kế hoạch & Nhiệm vụ trọng tâm <span className="text-rose-500">*</span>
+                <th className="min-w-[260px] px-3 py-2.5">
+                  Kế hoạch học tập <span className="text-rose-500">*</span>
                 </th>
-                <th className="w-56 px-3 py-2.5">Kết quả dự kiến</th>
-                <th className="w-40 px-3 py-2.5">Ghi chú</th>
+                <th className="w-64 px-3 py-2.5">Kết quả dự kiến</th>
                 {!readOnly && <th className="w-12 px-2 py-2.5 text-center">Xóa</th>}
               </tr>
             </thead>
@@ -261,12 +211,12 @@ export function StudyPlanForm({
               {items.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={readOnly ? 5 : 6}
+                    colSpan={readOnly ? 3 : 4}
                     className="px-4 py-8 text-center text-slate-400 italic"
                   >
                     {readOnly
-                      ? 'Chưa có thông tin lộ trình học tập.'
-                      : 'Chưa có dòng nào. Nhấn "+ Thêm dòng" hoặc "Điền khung 4 học kỳ mẫu" ở trên để bắt đầu.'}
+                      ? 'Chưa có thông tin kế hoạch học tập.'
+                      : 'Chưa có dòng nào. Nhấn "+ Thêm dòng" ở trên để bắt đầu.'}
                   </td>
                 </tr>
               ) : (
@@ -275,21 +225,6 @@ export function StudyPlanForm({
                     {/* STT */}
                     <td className="px-3 py-2 text-center font-semibold text-slate-500">
                       {index + 1}
-                    </td>
-
-                    {/* Stage / Semester */}
-                    <td className="px-3 py-2">
-                      {readOnly ? (
-                        <span className="font-semibold text-slate-900">{item.stage || '—'}</span>
-                      ) : (
-                        <input
-                          type="text"
-                          value={item.stage}
-                          onChange={(e) => handleItemChange(index, 'stage', e.target.value)}
-                          placeholder="Ví dụ: Học kỳ 5"
-                          className="focus:border-accent focus:ring-accent/30 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 transition-colors outline-none focus:ring-1"
-                        />
-                      )}
                     </td>
 
                     {/* Goals / Tasks */}
@@ -301,7 +236,7 @@ export function StudyPlanForm({
                           rows={2}
                           value={item.goals}
                           onChange={(e) => handleItemChange(index, 'goals', e.target.value)}
-                          placeholder="Môn học trọng tâm, đề tài NCKH, tham gia lab, thực tập..."
+                          placeholder="Môn học trọng tâm, đề tài NCKH, tham gia lab, thực tập, chứng chỉ..."
                           className="focus:border-accent focus:ring-accent/30 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 transition-colors outline-none focus:ring-1"
                         />
                       )}
@@ -319,21 +254,6 @@ export function StudyPlanForm({
                             handleItemChange(index, 'expectedOutcome', e.target.value)
                           }
                           placeholder="GPA >= 3.6, nộp bài báo..."
-                          className="focus:border-accent focus:ring-accent/30 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 transition-colors outline-none focus:ring-1"
-                        />
-                      )}
-                    </td>
-
-                    {/* Notes */}
-                    <td className="px-3 py-2">
-                      {readOnly ? (
-                        <span className="text-slate-500">{item.notes || '—'}</span>
-                      ) : (
-                        <input
-                          type="text"
-                          value={item.notes || ''}
-                          onChange={(e) => handleItemChange(index, 'notes', e.target.value)}
-                          placeholder="Tùy chọn..."
                           className="focus:border-accent focus:ring-accent/30 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 transition-colors outline-none focus:ring-1"
                         />
                       )}
@@ -361,12 +281,14 @@ export function StudyPlanForm({
 
         {!readOnly && items.length > 0 && (
           <div className="mt-3 flex items-center justify-between">
-            <span className="text-[11px] text-slate-500">Tổng cộng {items.length} giai đoạn</span>
+            <span className="text-[11px] text-slate-500">
+              Tổng cộng {items.length} mục kế hoạch
+            </span>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => handleAddItem()}
+              onClick={handleAddItem}
               className="h-7 cursor-pointer border-slate-200 px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
             >
               <Plus className="mr-1 size-3" /> Thêm dòng tiếp theo
