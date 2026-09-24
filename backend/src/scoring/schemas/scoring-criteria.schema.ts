@@ -3,7 +3,7 @@ import { type HydratedDocument, SchemaTypes, type Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AchievementAttributeField } from '../../achievements/achievement.types';
-import type { CriterionScoringConfig } from '../scoring.types';
+import type { CriterionFormLayout, CriterionScoringConfig } from '../scoring.types';
 
 @Schema({ collection: 'scoring_criteria', timestamps: true, versionKey: false })
 export class EvaluationCriterionEntity {
@@ -30,6 +30,9 @@ export class EvaluationCriterionEntity {
 
   @Prop({ default: () => ({ groups: [] }), type: SchemaTypes.Mixed })
   scoring!: CriterionScoringConfig;
+
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  formLayout!: CriterionFormLayout | null;
 
   @Prop({ default: null, index: true, trim: true, uppercase: true, type: String })
   templateCode!: string | null;

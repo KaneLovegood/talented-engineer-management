@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsEnum,
   IsNumber,
   IsOptional,
   IsString,
@@ -44,6 +45,40 @@ export class CriterionScoringDto {
   groups!: ScoringGroupDto[];
 }
 
+export class CriterionFormBlockDto {
+  @IsString()
+  id!: string;
+
+  @IsEnum(['QUESTION', 'SECTION', 'TEXT'])
+  type!: 'QUESTION' | 'SECTION' | 'TEXT';
+
+  @IsOptional()
+  @IsString()
+  fieldKey?: string;
+
+  @IsOptional()
+  @IsEnum(['default', 'radio', 'dropdown', 'scale'])
+  control?: 'default' | 'radio' | 'dropdown' | 'scale';
+
+  @IsOptional()
+  @IsString()
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+}
+
+export class CriterionFormLayoutDto {
+  @IsNumber()
+  version!: 1;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CriterionFormBlockDto)
+  blocks!: CriterionFormBlockDto[];
+}
+
 export class CriterionDto {
   @IsString() @MaxLength(200) name!: string;
   @IsString() @MaxLength(1000) description!: string;
@@ -59,6 +94,10 @@ export class CriterionDto {
   @Type(() => CriterionInputDefinitionDto)
   inputDefinition?: CriterionInputDefinitionDto;
   @IsOptional() @ValidateNested() @Type(() => CriterionScoringDto) scoring?: CriterionScoringDto;
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CriterionFormLayoutDto)
+  formLayout?: CriterionFormLayoutDto | null;
 
   // Legacy fields remain typed until the old rule-set endpoints are removed.
   @ApiHideProperty()
