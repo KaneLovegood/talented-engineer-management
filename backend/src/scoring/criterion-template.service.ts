@@ -533,6 +533,7 @@ export class CriterionTemplateService implements OnModuleInit {
       allowMultipleEvidence: template.allowMultipleEvidence ?? false,
       inputSchema: template.inputSchema,
       scoring: template.scoring,
+      formLayout: template.formLayout ?? null,
       createdAt: new Date(template.createdAt).toISOString(),
       updatedAt: new Date(template.updatedAt).toISOString(),
     };

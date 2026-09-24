@@ -14,6 +14,7 @@ import {
 
 import { AchievementAttributeFieldDto } from '../../achievements/dto/create-achievement-type.dto';
 import { PublicationScope } from '../schemas/scoring-set.schema';
+import { CriterionFormLayoutDto } from './criterion.dto';
 import { ScoringGroupDto } from './scoring-group.dto';
 
 export class CriterionTemplateScoringDto {
@@ -46,4 +47,8 @@ export class CriterionTemplateDto {
   @Type(() => AchievementAttributeFieldDto)
   inputSchema!: AchievementAttributeFieldDto[];
   @ValidateNested() @Type(() => CriterionTemplateScoringDto) scoring!: CriterionTemplateScoringDto;
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CriterionFormLayoutDto)
+  formLayout?: CriterionFormLayoutDto | null;
 }

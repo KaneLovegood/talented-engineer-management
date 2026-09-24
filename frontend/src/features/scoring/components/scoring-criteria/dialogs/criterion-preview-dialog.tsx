@@ -63,6 +63,7 @@ export function CriterionPreviewDialog({
             maxScore={criterion.maxScore}
             weight={criterion.weight}
             fields={criterion.inputSchema ?? []}
+            layout={criterion.formLayout}
           />
         </div>
 

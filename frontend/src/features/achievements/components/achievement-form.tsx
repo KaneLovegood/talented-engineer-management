@@ -18,7 +18,6 @@ import { type Resolver, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
-import { DateInput } from '@/components/ui/date-input';
 import {
   getLanguageCertificates,
   getLanguageCertificateSchemes,
@@ -33,6 +32,8 @@ import type {
   AchievementType,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
+import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
+import type { CriterionFormLayout } from '@/features/scoring/types/scoring.types';
 import { notification, notifyApiError } from '@/lib/notification';
 
 interface AchievementFormValues {
@@ -174,6 +175,7 @@ export function AchievementForm({
   criterion?: {
     achievementTypeId?: string | null;
     inputSchema?: AchievementAttributeField[];
+    formLayout?: CriterionFormLayout | null;
     name?: string;
     description?: string;
     isMandatory?: boolean;
@@ -950,20 +952,15 @@ export function AchievementForm({
                 </span>
               </div>
             )}
-            <div className="grid gap-4 sm:grid-cols-2">
-              {activeSchema.map((field) => (
-                <DynamicField
-                  key={field.key}
-                  field={field}
-                  error={
-                    (errors.attributes?.[field.key] as { message?: string } | undefined)?.message
-                  }
-                  register={register}
-                  setValue={setValue}
-                  watch={watch}
-                />
-              ))}
-            </div>
+            <CriterionFormRenderer
+              fields={activeSchema}
+              layout={criterion?.formLayout}
+              mode="submission"
+              register={register}
+              setValue={setValue}
+              watch={watch}
+              errors={errors}
+            />
           </div>
         )}
 
@@ -1103,122 +1100,5 @@ function Field({
       {children}
       {error && <span className="text-danger mt-1 block text-xs">{error}</span>}
     </label>
-  );
-}
-
-function DynamicField({
-  error,
-  field,
-  register,
-  setValue,
-  watch,
-}: {
-  error?: string;
-  field: AchievementAttributeField;
-  register: ReturnType<typeof useForm<AchievementFormValues>>['register'];
-  setValue: ReturnType<typeof useForm<AchievementFormValues>>['setValue'];
-  watch: ReturnType<typeof useForm<AchievementFormValues>>['watch'];
-}) {
-  const registration = register(`attributes.${field.key}`);
-  const v = field.validation;
-  const fieldValue = watch(`attributes.${field.key}`) as string | undefined;
-
-  let helperText = '';
-  if (field.type === 'number' && v) {
-    const parts: string[] = [];
-    if (v.min !== undefined && v.min !== null && v.max !== undefined && v.max !== null) {
-      parts.push(`từ ${v.min} đến ${v.max}`);
-    } else if (v.min !== undefined && v.min !== null) {
-      parts.push(`tối thiểu ${v.min}`);
-    } else if (v.max !== undefined && v.max !== null) {
-      parts.push(`tối đa ${v.max}`);
-    }
-    if (v.step !== undefined && v.step !== null) {
-      parts.push(`bước nhảy ${v.step}`);
-    }
-    if (v.integer) {
-      parts.push('số nguyên');
-    }
-    if (parts.length > 0) {
-      helperText = `Giới hạn: ${parts.join(', ')}`;
-    }
-  } else if ((field.type === 'text' || field.type === 'textarea') && v) {
-    const parts: string[] = [];
-    if (
-      v.minLength !== undefined &&
-      v.minLength !== null &&
-      v.maxLength !== undefined &&
-      v.maxLength !== null
-    ) {
-      parts.push(`từ ${v.minLength} đến ${v.maxLength} ký tự`);
-    } else if (v.minLength !== undefined && v.minLength !== null) {
-      parts.push(`tối thiểu ${v.minLength} ký tự`);
-    } else if (v.maxLength !== undefined && v.maxLength !== null) {
-      parts.push(`tối đa ${v.maxLength} ký tự`);
-    }
-    if (parts.length > 0) {
-      helperText = `Độ dài: ${parts.join(', ')}`;
-    }
-  }
-
-  return (
-    <Field label={`${field.label.toUpperCase()}${field.required ? ' *' : ''}`} error={error}>
-      {field.type === 'select' ? (
-        <select {...registration} className={inputClassName}>
-          <option value="">Chọn giá trị</option>
-          {field.options?.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-      ) : field.type === 'textarea' ? (
-        <textarea
-          {...registration}
-          rows={3}
-          minLength={v?.minLength}
-          maxLength={v?.maxLength}
-          placeholder={field.placeholder}
-          className={`${inputClassName} h-auto min-h-20 py-2`}
-        />
-      ) : field.type === 'date' ? (
-        <DateInput
-          value={fieldValue ?? ''}
-          onChange={(val) => {
-            setValue(`attributes.${field.key}`, val, {
-              shouldValidate: true,
-              shouldDirty: true,
-            });
-          }}
-          placeholder={field.placeholder || 'dd/mm/yyyy'}
-          error={Boolean(error)}
-          className={inputClassName}
-        />
-      ) : (
-        <input
-          {...registration}
-          type={field.type}
-          min={field.type === 'number' ? v?.min : undefined}
-          max={field.type === 'number' ? v?.max : undefined}
-          step={
-            field.type === 'number'
-              ? v?.step !== undefined
-                ? v.step
-                : v?.integer
-                  ? '1'
-                  : 'any'
-              : undefined
-          }
-          minLength={field.type === 'text' ? v?.minLength : undefined}
-          maxLength={field.type === 'text' ? v?.maxLength : undefined}
-          placeholder={field.placeholder}
-          className={inputClassName}
-        />
-      )}
-
-      {helperText && !error && (
-        <span className="mt-1 block text-[11px] font-medium text-slate-500">{helperText}</span>
-      )}
-    </Field>
   );
 }
