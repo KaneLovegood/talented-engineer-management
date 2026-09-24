@@ -71,7 +71,7 @@ export function CriterionSettingsPanel({
                   </div>
                   <div className="mt-0.5 text-slate-500">
                     Điểm tối đa của tiêu chí sẽ tự động bằng điểm cao nhất có thể đạt được từ các
-                    câu hỏi có chấm điểm.
+                    quy tắc có chấm điểm.
                   </div>
                 </div>
               </label>

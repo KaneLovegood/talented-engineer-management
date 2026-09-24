@@ -1,7 +1,7 @@
 'use client';
 
-import { Copy, GripVertical, HelpCircle, Settings2, Trash2 } from 'lucide-react';
-import React, { useState } from 'react';
+import { Copy, GripVertical, HelpCircle, Trash2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import type {
@@ -53,12 +53,28 @@ export function QuestionCard({
   onUpdateScoringGroup,
   scoringGroup,
 }: QuestionCardProps) {
-  const [showScoringPanel, setShowScoringPanel] = useState(Boolean(scoringGroup));
   const [showValidationSettings, setShowValidationSettings] = useState(false);
   const [pendingTypeChange, setPendingTypeChange] = useState<{
     type: AttributeFieldType;
     control: QuestionControl;
   } | null>(null);
+
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isActive) {
+      const timer = setTimeout(() => {
+        if (titleInputRef.current) {
+          titleInputRef.current.focus();
+          if (field.label.startsWith('Quy tắc ')) {
+            titleInputRef.current.select();
+          }
+        }
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [isActive, field.label]);
 
   const control = block.control ?? (field.type === 'select' ? 'radio' : 'default');
 
@@ -149,8 +165,9 @@ export function QuestionCard({
 
   return (
     <div
+      ref={cardRef}
       role="region"
-      aria-label={`Câu hỏi: ${field.label || 'Chưa đặt tên'}`}
+      aria-label={`Quy tắc: ${field.label || 'Chưa đặt tên'}`}
       onClick={onSelect}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
@@ -175,15 +192,16 @@ export function QuestionCard({
       {isActive ? (
         /* Active Editor Mode */
         <div className="space-y-4">
-          {/* Row 1: Question Title & Type Picker */}
+          {/* Row 1: Rule Title & Type Picker (Google Forms style) */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex-1">
               <input
+                ref={titleInputRef}
                 type="text"
                 value={field.label}
                 onChange={(e) => onUpdateField({ ...field, label: e.target.value })}
-                placeholder="Nhập nội dung câu hỏi..."
-                className="border-line focus:border-accent w-full border-b bg-transparent pb-1 text-base font-semibold text-slate-900 transition outline-none placeholder:text-slate-400"
+                placeholder="Tên quy tắc"
+                className="focus:border-accent w-full rounded-t-sm border-b-2 border-slate-300 bg-slate-100/70 px-3.5 py-2.5 text-base font-semibold text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 focus:bg-slate-100 focus:outline-none"
               />
             </div>
             <div className="shrink-0">
@@ -201,7 +219,7 @@ export function QuestionCard({
               type="text"
               value={block.description ?? ''}
               onChange={(e) => onUpdateBlock({ ...block, description: e.target.value })}
-              placeholder="Thêm gợi ý hoặc hướng dẫn cho câu hỏi này..."
+              placeholder="Thêm gợi ý hoặc hướng dẫn cho quy tắc này..."
               className="hover:border-line focus:border-accent w-full border-b border-transparent bg-transparent py-1 text-xs text-slate-600 transition outline-none placeholder:text-slate-400 focus:text-slate-900"
             />
           </div>
@@ -237,7 +255,7 @@ export function QuestionCard({
               >
                 <HelpCircle className="size-3.5" />
                 <span>
-                  {showValidationSettings ? 'Ẩn giới hạn min/max' : 'Cấu hình giới hạn min / max'}
+                  {showValidationSettings ? 'Ẩn giới hạn giá trị' : 'Cấu hình giới hạn giá trị'}
                 </span>
               </button>
 
@@ -322,25 +340,9 @@ export function QuestionCard({
             </div>
           )}
 
-          {/* Scoring Rules Section */}
-          <div className="border-line border-t pt-3">
-            <div className="mb-2 flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setShowScoringPanel(!showScoringPanel)}
-                className="hover:text-accent flex items-center gap-2 text-xs font-semibold text-slate-800 transition"
-              >
-                <Settings2 className="text-accent size-4" />
-                <span>Quy tắc chấm điểm</span>
-                {scoringSummary && (
-                  <span className="bg-accent-soft/40 border-accent/20 text-accent rounded-full border px-2 py-0.5 text-[10px] font-semibold">
-                    {scoringSummary}
-                  </span>
-                )}
-              </button>
-            </div>
-
-            {showScoringPanel && (
+          {/* Scoring Rules Section - Always visible for scorable fields */}
+          {(field.type === 'number' || field.type === 'select') && (
+            <div className="border-line border-t pt-3">
               <QuestionScoringPanel
                 field={field}
                 allFields={allFields}
@@ -348,44 +350,51 @@ export function QuestionCard({
                 onUpdateGroup={onUpdateScoringGroup}
                 onRemoveGroup={onRemoveScoringGroup}
               />
-            )}
-          </div>
-
-          {/* Bottom Action Controls */}
-          <div className="border-line flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={onDuplicate}
-                title="Tạo bản sao câu hỏi này"
-                className="flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-              >
-                <Copy className="size-3.5" />
-                <span>Sao chép</span>
-              </button>
-              <button
-                type="button"
-                onClick={onDelete}
-                title="Xóa câu hỏi này"
-                className="flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600"
-              >
-                <Trash2 className="size-3.5" />
-                <span>Xóa</span>
-              </button>
             </div>
+          )}
 
-            <div className="flex items-center gap-3">
-              <div className="bg-line h-4 w-px" />
-              <label className="flex cursor-pointer items-center gap-2 select-none">
-                <span className="text-xs font-medium text-slate-800">Bắt buộc</span>
-                <input
-                  type="checkbox"
-                  checked={Boolean(field.required)}
-                  onChange={(e) => onUpdateField({ ...field, required: e.target.checked })}
-                  className="accent-accent size-4"
+          {/* Bottom Action Controls (Google Forms Style) */}
+          <div className="border-line flex items-center justify-end gap-2 border-t pt-4">
+            <button
+              type="button"
+              onClick={onDuplicate}
+              title="Tạo bản sao quy tắc này"
+              className="flex size-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 active:scale-95"
+            >
+              <Copy className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onDelete}
+              title="Xóa quy tắc này"
+              className="flex size-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-red-50 hover:text-red-600 active:scale-95"
+            >
+              <Trash2 className="size-4" />
+            </button>
+
+            <div className="mx-1 h-5 w-px bg-slate-200" />
+
+            <label className="flex cursor-pointer items-center gap-2.5 select-none">
+              <span className="text-xs font-medium text-slate-700">Bắt buộc</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(field.required)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onUpdateField({ ...field, required: !field.required });
+                }}
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
+                  field.required ? 'bg-accent' : 'bg-slate-300'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block size-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                    field.required ? 'translate-x-4.5' : 'translate-x-0.5'
+                  } mt-0.5`}
                 />
-              </label>
-            </div>
+              </button>
+            </label>
           </div>
         </div>
       ) : (
@@ -394,7 +403,7 @@ export function QuestionCard({
           <div className="flex items-start justify-between gap-3">
             <div>
               <h4 className="text-sm font-semibold text-slate-900">
-                {field.label || 'Câu hỏi chưa đặt tên'}
+                {field.label || 'Quy tắc chưa đặt tên'}
                 {field.required && <span className="ml-1 text-red-600">*</span>}
               </h4>
               {block.description && (
@@ -471,8 +480,8 @@ export function QuestionCard({
         onClose={() => setPendingTypeChange(null)}
         onConfirm={handleConfirmTypeChange}
         variant="warning"
-        title="Thay đổi kiểu câu hỏi"
-        description={`Kiểu '${pendingTypeChange?.type}' không hỗ trợ quy tắc tính điểm. Nếu tiếp tục, quy tắc chấm điểm hiện tại của câu hỏi này sẽ bị xóa. Bạn có chắc chắn muốn đổi không?`}
+        title="Thay đổi kiểu dữ liệu quy tắc"
+        description={`Kiểu '${pendingTypeChange?.type}' không hỗ trợ tính điểm. Nếu tiếp tục, cấu hình chấm điểm hiện tại của quy tắc này sẽ bị xóa. Bạn có chắc chắn muốn đổi không?`}
         confirmText="Xác nhận đổi"
         cancelText="Hủy bỏ"
       />

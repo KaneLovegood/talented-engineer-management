@@ -1,16 +1,14 @@
 'use client';
 
-import { ArrowLeft, BookmarkPlus, Check, Eye, LoaderCircle, Plus, Sparkles, X } from 'lucide-react';
+import { BookmarkPlus, Check, Eye, LoaderCircle, Sparkles } from 'lucide-react';
 import React from 'react';
 
-import type { FormBuilderTab } from './form-layout.types';
+import { BackButton } from '@/components/ui/back-button';
 
 export interface CriterionFormHeaderProps {
   ruleSetName?: string;
   versionNumber?: number;
   isEditing: boolean;
-  activeTab: FormBuilderTab;
-  onChangeTab: (tab: FormBuilderTab) => void;
   canCreateTemplate: boolean;
   isSavingTemplate: boolean;
   isSubmitting: boolean;
@@ -18,16 +16,21 @@ export interface CriterionFormHeaderProps {
   onSaveAsTemplate: () => void;
   onOpenPreview: () => void;
   onClose: () => void;
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit: (e?: React.FormEvent | React.MouseEvent) => void;
+  hasMaxScoreCap?: boolean;
+  maxScore?: number;
+  calculatedTheoreticalMax?: number | null;
+  weight?: number;
 }
 
 export function CriterionFormHeader({
-  activeTab,
+  calculatedTheoreticalMax,
   canCreateTemplate,
+  hasMaxScoreCap,
   isEditing,
   isSavingTemplate,
   isSubmitting,
-  onChangeTab,
+  maxScore,
   onClose,
   onOpenPreview,
   onOpenTemplatePicker,
@@ -35,70 +38,62 @@ export function CriterionFormHeader({
   onSubmit,
   ruleSetName,
   versionNumber,
+  weight,
 }: CriterionFormHeaderProps) {
+  const effectiveMaxScore = hasMaxScoreCap ? (maxScore ?? 0) : (calculatedTheoreticalMax ?? 0);
+
   return (
     <div
       role="region"
       aria-label="Thanh điều hướng tiêu chí"
-      className="border-line sticky top-16 z-20 border-b bg-white/95 px-4 py-2.5 shadow-2xs backdrop-blur-sm sm:px-6"
+      className="border-line sticky top-16 z-20 border-b bg-white/95 shadow-2xs backdrop-blur-sm"
     >
-      <div className="mx-auto flex max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {/* Left: Back & Title info */}
-        <div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="hover:text-accent flex items-center gap-1 text-xs text-slate-500 transition"
-          >
-            <ArrowLeft className="size-3.5" />
-            <span>
-              {ruleSetName
-                ? `${ruleSetName}${versionNumber ? ` · Phiên bản ${versionNumber}` : ''}`
-                : 'Quay lại danh sách'}
-            </span>
-          </button>
-          <h1 className="text-accent mt-0.5 text-base font-bold sm:text-lg">
-            {isEditing ? 'Chỉnh sửa tiêu chí đánh giá' : 'Tạo mới tiêu chí đánh giá'}
-          </h1>
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        {/* Left: Back button & Title info */}
+        <div className="flex min-w-0 items-center gap-3">
+          <BackButton onClick={onClose} title="Quay lại danh sách tiêu chí" />
+          <div className="min-w-0">
+            {ruleSetName ? (
+              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                <span className="max-w-[180px] truncate font-medium text-slate-600 sm:max-w-xs md:max-w-sm">
+                  {ruleSetName}
+                </span>
+                {versionNumber ? (
+                  <span className="shrink-0 font-mono text-[11px] text-slate-400">
+                    · v{versionNumber}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+            <h1 className="text-accent truncate text-sm font-bold sm:text-base">
+              {isEditing ? 'Chỉnh sửa tiêu chí đánh giá' : 'Tạo mới tiêu chí đánh giá'}
+            </h1>
+          </div>
         </div>
 
-        {/* Center: Tabs (Google Forms style with system theme) */}
-        <div className="flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-100/90 p-1">
-          <button
-            type="button"
-            onClick={() => onChangeTab('form')}
-            className={`rounded-md px-4 py-1.5 text-xs font-semibold transition ${
-              activeTab === 'form'
-                ? 'bg-accent text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Biểu mẫu
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeTab('settings')}
-            className={`rounded-md px-4 py-1.5 text-xs font-semibold transition ${
-              activeTab === 'settings'
-                ? 'bg-accent text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Cài đặt
-          </button>
-        </div>
+        {/* Right: Score indicator, Preview & Actions */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Total Score Badge (Google Forms Style) */}
+          <div className="mr-1 flex items-center gap-1.5 rounded-lg border border-slate-200/90 bg-slate-50 px-2.5 py-1 text-xs text-slate-600">
+            <span className="text-slate-500">Tổng điểm:</span>
+            <span className="font-mono font-bold text-slate-900">{effectiveMaxScore}</span>
+            {weight && weight > 1 ? (
+              <span className="hidden font-mono text-[11px] text-slate-400 sm:inline">
+                (x{weight})
+              </span>
+            ) : null}
+          </div>
 
-        {/* Right: Actions */}
-        <div className="flex flex-wrap items-center gap-2">
           {!isEditing && (
             <button
               type="button"
               onClick={onOpenTemplatePicker}
-              title="Bắt đầu từ mẫu tiêu chí có sẵn trong thư viện"
-              className="hover:text-accent flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+              title="Bắt đầu từ mẫu tiêu chí có sẵn"
+              aria-label="Chọn từ mẫu có sẵn"
+              className="hover:text-accent flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 sm:px-3"
             >
-              <Sparkles className="size-3.5 text-amber-500" />
-              <span className="hidden sm:inline">Từ mẫu</span>
+              <Sparkles className="size-4 text-amber-500" />
+              <span className="hidden xl:inline">Từ mẫu</span>
             </button>
           )}
 
@@ -108,10 +103,11 @@ export function CriterionFormHeader({
               disabled={isSavingTemplate}
               onClick={onSaveAsTemplate}
               title="Lưu tiêu chí này thành mẫu tái sử dụng"
-              className="hover:text-accent flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
+              aria-label="Lưu thành mẫu tái sử dụng"
+              className="hover:text-accent flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-40 sm:px-3"
             >
-              <BookmarkPlus className="size-3.5 text-slate-500" />
-              <span className="hidden sm:inline">Lưu mẫu</span>
+              <BookmarkPlus className="size-4 text-slate-600" />
+              <span className="hidden xl:inline">Lưu mẫu</span>
             </button>
           )}
 
@@ -119,42 +115,40 @@ export function CriterionFormHeader({
             type="button"
             onClick={onOpenPreview}
             title="Xem trước dưới góc nhìn sinh viên"
-            className="border-accent/30 bg-accent/5 text-accent hover:bg-accent/10 flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition"
+            aria-label="Xem trước biểu mẫu"
+            className="hover:text-accent flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 sm:px-3"
           >
-            <Eye className="size-3.5" />
-            <span>Xem trước</span>
+            <Eye className="size-4 text-slate-600" />
+            <span className="hidden md:inline">Xem thử</span>
           </button>
+
+          <div className="mx-0.5 h-5 w-px bg-slate-200" />
 
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+            className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
           >
-            <X className="size-3.5" />
-            <span className="hidden sm:inline">Hủy</span>
+            Hủy
           </button>
 
           <button
             type="button"
             onClick={onSubmit}
             disabled={isSubmitting}
-            className="bg-accent hover:bg-accent-strong flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold text-white shadow-xs transition active:scale-98 disabled:opacity-50"
+            title={isEditing ? 'Lưu thay đổi' : 'Lưu tiêu chí'}
+            className="bg-accent hover:bg-accent-strong flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition active:scale-98 disabled:opacity-50"
           >
             {isSubmitting ? (
               <>
                 <LoaderCircle className="size-3.5 animate-spin" />
                 <span>Đang lưu...</span>
               </>
-            ) : isEditing ? (
-              <>
-                <Check className="size-3.5" />
-                <span>Lưu thay đổi</span>
-              </>
             ) : (
               <>
-                <Plus className="size-3.5" />
-                <span>Tạo tiêu chí</span>
+                <Check className="size-3.5" />
+                <span>{isEditing ? 'Lưu thay đổi' : 'Lưu tiêu chí'}</span>
               </>
             )}
           </button>

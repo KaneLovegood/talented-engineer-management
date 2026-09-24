@@ -1,7 +1,7 @@
 'use client';
 
 import { GripVertical, Trash2 } from 'lucide-react';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import type { CriterionTextBlock } from '@/features/scoring/types/scoring.types';
 
@@ -26,8 +26,24 @@ export function FormTextBlock({
   onSelect,
   onUpdate,
 }: FormTextBlockProps) {
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isActive) {
+      const timer = setTimeout(() => {
+        titleInputRef.current?.focus();
+        if (block.title === 'Tiêu đề ghi chú') {
+          titleInputRef.current?.select();
+        }
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [isActive, block.title]);
+
   return (
     <div
+      ref={cardRef}
       role="region"
       aria-label={`Ghi chú: ${block.title || 'Tiêu đề ghi chú'}`}
       onClick={onSelect}
@@ -76,6 +92,7 @@ export function FormTextBlock({
                 Tiêu đề (tùy chọn)
               </label>
               <input
+                ref={titleInputRef}
                 type="text"
                 value={block.title ?? ''}
                 onChange={(e) => onUpdate({ ...block, title: e.target.value })}
