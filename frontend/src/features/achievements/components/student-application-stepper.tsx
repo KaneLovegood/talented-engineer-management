@@ -162,7 +162,7 @@ function applicationScreenReducer(
   }
 }
 
-const STEP_LABELS = ['Đơn xin xét tuyển', 'Chọn thành tích', 'Lộ trình học tập', 'Kiểm tra và nộp'];
+const STEP_LABELS = ['Đơn xin xét tuyển', 'Chọn thành tích', 'Kế hoạch học tập', 'Kiểm tra và nộp'];
 
 export function StudentApplicationStepper({
   cycleId,
@@ -508,10 +508,9 @@ export function StudentApplicationStepper({
 
   const isStep3Complete = useMemo(() => {
     return Boolean(
-      studyPlan.studyGoals?.trim() &&
       studyPlan.items &&
       studyPlan.items.length > 0 &&
-      studyPlan.items.some((item) => item.stage?.trim() || item.goals?.trim()),
+      studyPlan.items.some((item) => item.goals?.trim()),
     );
   }, [studyPlan]);
 
@@ -540,9 +539,7 @@ export function StudentApplicationStepper({
     if (step === 3) {
       if (!isStep3Complete) {
         setShowFormErrors(true);
-        notification.error(
-          'Vui lòng nhập mục tiêu học tập và thêm ít nhất một giai đoạn trong Lộ trình học tập.',
-        );
+        notification.error('Vui lòng thêm ít nhất một nội dung trong Kế hoạch học tập.');
         return;
       }
       setShowFormErrors(false);
@@ -563,7 +560,7 @@ export function StudentApplicationStepper({
       dispatch({
         message: {
           error: false,
-          text: 'Đã lưu hồ sơ nháp, thông tin đơn xét tuyển và lộ trình học tập thành công.',
+          text: 'Đã lưu hồ sơ nháp, thông tin đơn xét tuyển và kế hoạch học tập thành công.',
         },
         type: 'message',
       });
@@ -631,12 +628,12 @@ export function StudentApplicationStepper({
       dispatch({
         message: {
           error: true,
-          text: 'Vui lòng điền mục tiêu học tập và ít nhất một giai đoạn trong Lộ trình học tập (Bước 3).',
+          text: 'Vui lòng thêm ít nhất một nội dung trong Kế hoạch học tập (Bước 3).',
         },
         type: 'message',
       });
       dispatch({ step: 3, type: 'step' });
-      notification.error('Vui lòng hoàn thiện Lộ trình học tập trước khi nộp.');
+      notification.error('Vui lòng hoàn thiện Kế hoạch học tập trước khi nộp.');
       return;
     }
 
@@ -649,7 +646,7 @@ export function StudentApplicationStepper({
       if (letterEl && planEl) {
         const { file: pdfFile } = await exportApplicationAndStudyPlanPdf(
           [letterEl, planEl],
-          `Don_xet_tuyen_va_Lo_trinh_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
+          `Don_xet_tuyen_va_Ke_hoach_hoc_tap_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
         );
         const uploaded = await uploadAchievementAttachment(pdfFile);
         generatedPdfFileId = uploaded.id;
@@ -672,8 +669,8 @@ export function StudentApplicationStepper({
           error: false,
           text:
             submissionMethod === 'PAPER'
-              ? 'Đã nộp hồ sơ xét tuyển thành công! Vui lòng in đơn kèm lộ trình và nộp kèm minh chứng tại Văn phòng Khoa để được xác nhận.'
-              : 'Đã nộp hồ sơ xét tuyển và lộ trình học tập trực tuyến thành công.',
+              ? 'Đã nộp hồ sơ xét tuyển thành công! Vui lòng in đơn kèm kế hoạch học tập và nộp kèm minh chứng tại Văn phòng Khoa để được xác nhận.'
+              : 'Đã nộp hồ sơ xét tuyển và kế hoạch học tập trực tuyến thành công.',
         },
         type: 'message',
       });
@@ -1293,7 +1290,7 @@ export function StudentApplicationStepper({
                 </div>
               )}
 
-              {/* BƯỚC 3: Lộ trình học tập */}
+              {/* BƯỚC 3: Kế hoạch học tập */}
               {step === 3 && (
                 <StudyPlanForm
                   data={studyPlan}
@@ -1313,10 +1310,10 @@ export function StudentApplicationStepper({
                   <div className="shadow-3xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
                     <div>
                       <h4 className="text-xs font-bold text-slate-900">
-                        Xem trước Hồ sơ xét tuyển & Lộ trình học tập
+                        Xem trước Hồ sơ xét tuyển & Kế hoạch học tập
                       </h4>
                       <p className="mt-0.5 text-[11px] text-slate-500">
-                        Hồ sơ gồm Đơn xin xét tuyển (Phụ lục 1) và Bản Lộ trình học tập đính kèm.
+                        Hồ sơ gồm Đơn xin xét tuyển (Phụ lục 1) và Bản Kế hoạch học tập đính kèm.
                       </p>
                     </div>
 

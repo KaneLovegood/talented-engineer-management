@@ -9,13 +9,11 @@ import {
   Eye,
   FileCheck2,
   FileText,
-  GraduationCap,
   LoaderCircle,
   XCircle,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import type { AchievementType } from '@/features/achievements/types/achievement.types';
 
 const standardFieldLabels: Record<string, string> = {
@@ -218,35 +216,6 @@ export function StudentApplicationCriteriaTab({
         </div>
       )}
 
-      {/* 2. Thanh liên kết chéo xem nhanh tài liệu đã nộp (Mở Drawer tiện lợi) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-          <FileText className="text-accent size-4 dark:text-blue-400" />
-          <span>Tài liệu đính kèm theo hồ sơ:</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onOpenDrawer('LETTER')}
-            className="text-accent h-8 gap-1.5 border-blue-200 bg-blue-50/60 text-xs font-semibold hover:bg-blue-100 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300"
-          >
-            <Eye className="size-3.5" /> Xem Đơn đăng ký (Phụ lục 1)
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onOpenDrawer('PLAN')}
-            className="h-8 gap-1.5 border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300"
-          >
-            <GraduationCap className="size-3.5 text-slate-500 dark:text-slate-400" /> Xem Kế hoạch
-            học tập
-          </Button>
-        </div>
-      </div>
-
       {/* 3. Bảng kết quả thẩm định theo tiêu chí xét tuyển (Compact Accordion) */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
         {/* Header bar: Tiêu đề + Tiến độ thẩm định + Nút mở rộng tất cả */}
@@ -254,25 +223,8 @@ export function StudentApplicationCriteriaTab({
           <div className="flex items-center gap-3">
             <h3 className="flex items-center gap-2 text-xs font-bold tracking-wider text-slate-900 uppercase dark:text-slate-100">
               <FileCheck2 className="text-accent size-4 dark:text-blue-400" />
-              Kết quả thẩm định theo {selections.length} tiêu chí
+              Kết quả thẩm định
             </h3>
-
-            {/* Tiến độ thẩm định pill & progress */}
-            <div className="hidden items-center gap-2 border-l border-slate-200 pl-3 sm:flex dark:border-slate-700">
-              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                Đã thẩm định{' '}
-                <strong className="text-slate-800 dark:text-slate-200">
-                  {reviewProgress.reviewed}/{reviewProgress.total}
-                </strong>{' '}
-                tiêu chí
-              </span>
-              <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                <div
-                  className="bg-accent h-full transition-all duration-300 dark:bg-blue-500"
-                  style={{ width: `${reviewProgress.percent}%` }}
-                />
-              </div>
-            </div>
           </div>
 
           <div className="flex items-center gap-2">

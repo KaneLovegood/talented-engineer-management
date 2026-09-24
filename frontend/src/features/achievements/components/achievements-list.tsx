@@ -283,26 +283,26 @@ export function AchievementsList(props: ListProps) {
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] uppercase">
-                <th scope="col" className="w-12 px-3.5 py-3 text-center">
+              <tr className="bg-bg text-fg-muted border-b border-slate-200 text-[11px] font-bold tracking-[0.05em] whitespace-nowrap uppercase">
+                <th scope="col" className="w-12 px-3.5 py-3 text-center whitespace-nowrap">
                   #
                 </th>
-                <th scope="col" className="min-w-[240px] px-4 py-3">
-                  Tên minh chứng / Thành tích
+                <th scope="col" className="min-w-[240px] px-4 py-3 whitespace-nowrap">
+                  Thành tích
                 </th>
-                <th scope="col" className="w-28 px-4 py-3">
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
                   Năm đạt được
                 </th>
-                <th scope="col" className="w-32 px-4 py-3">
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">
                   Ngày nộp
                 </th>
-                <th scope="col" className="min-w-[200px] px-4 py-3">
+                <th scope="col" className="min-w-[180px] px-4 py-3 whitespace-nowrap">
                   Tệp minh chứng
                 </th>
-                <th scope="col" className="w-32 px-4 py-3 text-center">
+                <th scope="col" className="px-4 py-3 text-center whitespace-nowrap">
                   Trạng thái
                 </th>
-                <th scope="col" className="w-16 px-3 py-3 text-right">
+                <th scope="col" className="px-4 py-3 text-right whitespace-nowrap">
                   Thao tác
                 </th>
               </tr>
@@ -383,7 +383,7 @@ export function AchievementsList(props: ListProps) {
 
                     {/* Năm đạt được (Chỉ còn 1 dòng) */}
                     <td className="px-4 py-3.5 align-middle text-xs font-semibold whitespace-nowrap text-slate-800">
-                      {year ? `Năm ${year}` : '—'}
+                      {year ? `${year}` : '—'}
                     </td>
 
                     {/* Ngày nộp (Gộp ngày cấp vào đây nếu khác ngày nộp) */}
@@ -408,12 +408,14 @@ export function AchievementsList(props: ListProps) {
                     </td>
 
                     {/* Trạng thái duyệt: StatusBadge */}
-                    <td className="px-4 py-3.5 text-center align-middle">
+                    <td className="px-4 py-3.5 text-center align-middle whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold ${statusInfo.badge}`}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold whitespace-nowrap ${statusInfo.badge}`}
                       >
                         {statusInfo.icon}
-                        <span>{statusLabels[achievement.status] || achievement.status}</span>
+                        <span className="whitespace-nowrap">
+                          {statusLabels[achievement.status] || achievement.status}
+                        </span>
                       </span>
                     </td>
 
@@ -529,10 +531,12 @@ export function AchievementsList(props: ListProps) {
 
                   <div className="flex shrink-0 items-center gap-1">
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusInfo.badge}`}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${statusInfo.badge}`}
                     >
                       {statusInfo.icon}
-                      <span>{statusLabels[achievement.status] || achievement.status}</span>
+                      <span className="whitespace-nowrap">
+                        {statusLabels[achievement.status] || achievement.status}
+                      </span>
                     </span>
 
                     <DropdownMenu>

@@ -69,7 +69,7 @@ export function CriterionFormBuilder({
   isEditing: _isEditing,
   isMandatory,
   isSavingTemplate: _isSavingTemplate,
-  isSubmitting: _isSubmitting,
+  isSubmitting,
   maxScore,
   name,
   onClose: _onClose,
