@@ -94,7 +94,7 @@ export default function CriterionPreviewPage() {
       }
     }
 
-    const expectsEvidence = draft?.hasEvidence ?? (draft?.allowMultipleEvidence !== undefined);
+    const expectsEvidence = draft?.hasEvidence ?? draft?.allowMultipleEvidence !== undefined;
     if (expectsEvidence && draft?.isMandatory && evidenceFiles.length === 0) {
       notification.error('Tiêu chí này bắt buộc phải có ít nhất 1 tệp minh chứng đính kèm.');
       return;
@@ -261,7 +261,7 @@ export default function CriterionPreviewPage() {
               values={formValues}
               onChange={handleFieldChange}
               allowMultipleEvidence={draft.allowMultipleEvidence}
-              showEvidenceUpload={draft.hasEvidence ?? (draft.allowMultipleEvidence !== undefined)}
+              showEvidenceUpload={draft.hasEvidence ?? draft.allowMultipleEvidence !== undefined}
               evidenceFiles={evidenceFiles}
               onEvidenceFilesChange={setEvidenceFiles}
             />

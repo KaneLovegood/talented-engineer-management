@@ -28,10 +28,30 @@ export class ReviewerApplicationsController {
     });
   }
 
+  @Get('cycle/:cycleId/criteria-appraisal')
+  @RequirePermission('PROGRAM_CYCLE_READ')
+  getCriteriaAppraisal(
+    @CurrentUser() user: AuthUser,
+    @Param('cycleId') cycleId: string,
+  ): Promise<any> {
+    return this.achievementsService.getCriteriaAppraisalForReviewer(user, cycleId);
+  }
+
   @Get(':id')
   @RequirePermission('PROGRAM_CYCLE_READ')
   getById(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<any> {
     return this.achievementsService.getApplicationDetails(user, id);
+  }
+
+  @Put(':id/criteria/:criterionCode/score')
+  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  updateCriterionScore(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Param('criterionCode') criterionCode: string,
+    @Body() dto: { score?: number; isAutoScored: boolean },
+  ): Promise<any> {
+    return this.achievementsService.updateSingleCriterionScore(user, id, criterionCode, dto);
   }
 
   @Put(':id/achievements/:achievementId/review')

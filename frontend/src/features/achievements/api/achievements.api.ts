@@ -319,3 +319,95 @@ export async function updateReviewerApplicationStatus(
     })
   ).data;
 }
+
+export interface CriteriaAppraisalCriterion {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  maxScore: number;
+  weight: number;
+  isMandatory: boolean;
+  inputSchema: Array<{
+    code: string;
+    label: string;
+    type: string;
+    required?: boolean;
+    options?: Array<{ label: string; value: string }>;
+  }>;
+}
+
+export interface CriterionSubmissionItem {
+  hasSubmission: boolean;
+  achievementId: string | null;
+  sourceAchievementId: string | null;
+  reviewStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT' | 'NOT_SUBMITTED';
+  reviewerComment: string;
+  title: string;
+  attributes: Record<string, unknown>;
+  numericValue: number | null;
+  files: Array<{
+    id?: string;
+    fileId?: string;
+    originalName?: string;
+    originalFileName?: string;
+    name?: string;
+    fileName?: string;
+    fileUrl?: string;
+    url?: string;
+    mimeType?: string;
+  }>;
+  autoScore: number;
+  manualScore: number;
+  activeScore: number;
+  isAutoScored: boolean;
+  evidenceReviewStatus?: string | null;
+  details?: any;
+}
+
+export interface CriteriaAppraisalRow {
+  applicationId: string;
+  studentId: string;
+  studentName: string;
+  studentCode: string;
+  applicationStatus: string;
+  submissionMethod: string;
+  submittedAt: string | null;
+  totalScore: number;
+  applicationForm: Record<string, unknown>;
+  studyPlan: Record<string, unknown>;
+  applicationPdfFileId: string | null;
+  criterionSubmissions: Record<string, CriterionSubmissionItem>;
+}
+
+export interface CriteriaAppraisalResponse {
+  cycleId: string;
+  cycleName: string;
+  cycleStatus: string;
+  academicYear: string;
+  criteria: CriteriaAppraisalCriterion[];
+  rows: CriteriaAppraisalRow[];
+}
+
+export async function getCycleCriteriaAppraisal(
+  cycleId: string,
+): Promise<CriteriaAppraisalResponse> {
+  return (
+    await apiClient.get<CriteriaAppraisalResponse>(
+      `/reviewer/applications/cycle/${cycleId}/criteria-appraisal`,
+    )
+  ).data;
+}
+
+export async function updateSingleCriterionScore(
+  applicationId: string,
+  criterionCode: string,
+  dto: { score?: number; isAutoScored: boolean },
+): Promise<any> {
+  return (
+    await apiClient.put<any>(
+      `/reviewer/applications/${applicationId}/criteria/${criterionCode}/score`,
+      dto,
+    )
+  ).data;
+}
