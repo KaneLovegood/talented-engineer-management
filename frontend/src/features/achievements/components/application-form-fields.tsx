@@ -1,9 +1,8 @@
 'use client';
 
-import { Info, User } from 'lucide-react';
+import Link from 'next/link';
 import React from 'react';
 
-import { DateInput } from '@/components/ui/date-input';
 import type { ApplicationFormPrefillResponse } from '@/features/achievements/types/achievement.types';
 
 export interface ApplicationFormData {
@@ -32,6 +31,18 @@ interface ApplicationFormFieldsProps {
   showValidationErrors?: boolean;
 }
 
+function formatDate(dateStr?: string) {
+  if (!dateStr) {
+    return '';
+  }
+  const clean = dateStr.slice(0, 10);
+  const parts = clean.split('-');
+  if (parts.length === 3) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  return clean;
+}
+
 export function ApplicationFormFields({
   formData,
   onChange,
@@ -41,230 +52,191 @@ export function ApplicationFormFields({
 }: ApplicationFormFieldsProps) {
   void prefill;
 
-  const isMissing = (val: unknown) =>
-    showValidationErrors && (!val || (typeof val === 'string' && !val.trim()));
+  const missingProfileFields: string[] = [];
+  if (!formData.fullName?.trim()) {
+    missingProfileFields.push('Tôi tên là');
+  }
+  if (!formData.dateOfBirth?.trim()) {
+    missingProfileFields.push('Ngày sinh');
+  }
+  if (!formData.studentCode?.trim()) {
+    missingProfileFields.push('MSSV');
+  }
+  if (!formData.className?.trim()) {
+    missingProfileFields.push('Lớp');
+  }
+  if (!formData.cohortCode?.trim()) {
+    missingProfileFields.push('Khóa học');
+  }
+  if (!formData.majorName?.trim()) {
+    missingProfileFields.push('Ngành');
+  }
+  if (!formData.facultyName?.trim()) {
+    missingProfileFields.push('Khoa / Viện');
+  }
 
-  const inputClass = (fieldVal: unknown, extra = '') =>
-    `mt-1.5 h-10 w-full rounded-lg border px-3 text-sm transition focus:outline-none disabled:bg-slate-50 ${
-      isMissing(fieldVal)
-        ? 'border-rose-400 bg-rose-50/30 focus:border-rose-500 focus:ring-2 focus:ring-rose-200'
-        : 'border-slate-300 focus:border-accent focus:ring-2 focus:ring-accent/20'
-    } ${extra}`;
+  const hasMissingProfile = showValidationErrors && missingProfileFields.length > 0;
+  const hasMissingCommitment = showValidationErrors && !formData.commitmentAccepted;
 
   return (
     <div className="space-y-6">
-      {/* Intro banner */}
-      <div className="rounded-xl border border-blue-200/80 bg-blue-50/60 p-4 text-xs leading-relaxed text-blue-900">
-        <div className="flex items-start gap-2.5">
-          <Info className="text-accent mt-0.5 size-4 shrink-0" />
-          <div>
-            <p className="text-accent font-bold">
-              Đơn xin xét tuyển chương trình Kỹ sư tài năng (PHỤ LỤC 1)
-            </p>
-            <p className="mt-1 text-slate-600">
-              Vui lòng điền đầy đủ tất cả các trường thông tin bắt buộc{' '}
-              <span className="font-bold text-rose-600">(*)</span> và xác nhận cam kết trước khi
-              chuyển sang bước tiếp theo.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {showValidationErrors && (
-        <div className="animate-in fade-in rounded-xl border border-rose-200 bg-rose-50/80 p-3.5 text-xs text-rose-800">
-          ⚠️ <strong>Chưa đủ thông tin:</strong> Vui lòng điền đầy đủ tất cả các trường có dấu sao
-          (*) màu đỏ và tích xác nhận cam kết tính trung thực.
+      {(hasMissingProfile || hasMissingCommitment) && (
+        <div className="animate-in fade-in rounded-xl border border-rose-200 bg-rose-50/90 p-4 text-xs leading-relaxed text-rose-800">
+          <p className="font-bold text-rose-900">⚠️ Vui lòng kiểm tra lại:</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-rose-700">
+            {hasMissingProfile && (
+              <li>
+                Hồ sơ sinh viên chưa đầy đủ các mục bắt buộc ({missingProfileFields.join(', ')}).
+                Vui lòng cập nhật tại{' '}
+                <Link
+                  href="/dashboard/profile"
+                  className="font-semibold text-rose-900 underline underline-offset-2"
+                >
+                  Cài đặt hồ sơ cá nhân
+                </Link>
+                .
+              </li>
+            )}
+            {hasMissingCommitment && (
+              <li>Bạn phải tích chọn cam kết tính trung thực trước khi chuyển bước.</li>
+            )}
+          </ul>
         </div>
       )}
 
-      {/* Section 1: Thông tin sinh viên */}
-      <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
-        <h3 className="text-accent flex items-center gap-2 border-b pb-2 text-xs font-bold tracking-wider uppercase">
-          <User className="size-4" /> Thông tin sinh viên
-        </h3>
+      {/* Thông tin sinh viên dạng văn bản có đường chấm dotted */}
+      <div className="space-y-4 py-1 text-sm text-slate-800">
+        {/* Tôi tên là */}
+        <div className="flex items-baseline gap-1.5">
+          <span className="shrink-0 font-medium text-slate-600">Tôi tên là:</span>
+          {formData.fullName ? (
+            <strong className="font-semibold text-slate-900">{formData.fullName}</strong>
+          ) : (
+            <span className="font-normal text-rose-600 italic">Chưa có thông tin</span>
+          )}
+          <span className="min-w-[40px] flex-1 border-b border-dotted border-slate-300" />
+        </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Tôi tên là <span className="font-bold text-rose-600">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              disabled={readOnly}
-              value={formData.fullName ?? ''}
-              onChange={(e) => onChange('fullName', e.target.value)}
-              placeholder="Nguyễn Văn A"
-              className={inputClass(formData.fullName)}
-            />
-            {isMissing(formData.fullName) && (
-              <span className="mt-1 block text-[11px] font-medium text-rose-600">
-                Vui lòng nhập họ và tên
-              </span>
+        {/* Ngày sinh & Nơi sinh */}
+        <div className="grid grid-cols-1 items-baseline gap-3.5 sm:grid-cols-12">
+          <div className="flex items-baseline gap-1.5 sm:col-span-6">
+            <span className="shrink-0 font-medium text-slate-600">Ngày sinh:</span>
+            {formData.dateOfBirth ? (
+              <strong className="font-semibold text-slate-900">
+                {formatDate(formData.dateOfBirth)}
+              </strong>
+            ) : (
+              <span className="font-normal text-rose-600 italic">Chưa có thông tin</span>
             )}
+            <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-300" />
           </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Ngày sinh <span className="font-bold text-rose-600">*</span>
-            </label>
-            <DateInput
-              disabled={readOnly}
-              value={formData.dateOfBirth ? formData.dateOfBirth.slice(0, 10) : ''}
-              onChange={(val) => onChange('dateOfBirth', val)}
-              error={isMissing(formData.dateOfBirth)}
-            />
-            {isMissing(formData.dateOfBirth) && (
-              <span className="mt-1 block text-[11px] font-medium text-rose-600">
-                Vui lòng chọn ngày sinh
-              </span>
+          <div className="flex items-baseline gap-1.5 sm:col-span-6">
+            <span className="shrink-0 font-medium text-slate-600">Nơi sinh:</span>
+            {formData.placeOfBirth ? (
+              <strong className="font-semibold text-slate-900">{formData.placeOfBirth}</strong>
+            ) : (
+              <span className="font-normal text-slate-400 italic">Chưa cập nhật</span>
             )}
+            <span className="min-w-[30px] flex-1 border-b border-dotted border-slate-300" />
           </div>
+        </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">Nơi sinh</label>
-            <input
-              type="text"
-              disabled={readOnly}
-              value={formData.placeOfBirth ?? ''}
-              onChange={(e) => onChange('placeOfBirth', e.target.value)}
-              placeholder="TP. Hồ Chí Minh"
-              className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:outline-none disabled:bg-slate-50"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Mã số sinh viên (MSSV) <span className="font-bold text-rose-600">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              disabled={readOnly}
-              value={formData.studentCode ?? ''}
-              onChange={(e) => onChange('studentCode', e.target.value)}
-              placeholder="20012345"
-              className={inputClass(formData.studentCode, 'font-mono font-semibold')}
-            />
-            {isMissing(formData.studentCode) && (
-              <span className="mt-1 block text-[11px] font-medium text-rose-600">
-                Vui lòng nhập MSSV
-              </span>
+        {/* MSSV, Lớp, Khóa học */}
+        <div className="grid grid-cols-1 items-baseline gap-3.5 sm:grid-cols-12">
+          <div className="flex items-baseline gap-1.5 sm:col-span-5">
+            <span className="shrink-0 font-medium text-slate-600">Mã số sinh viên (MSSV):</span>
+            {formData.studentCode ? (
+              <strong className="font-mono font-semibold text-slate-900">
+                {formData.studentCode}
+              </strong>
+            ) : (
+              <span className="font-normal text-rose-600 italic">Chưa có thông tin</span>
             )}
+            <span className="min-w-[15px] flex-1 border-b border-dotted border-slate-300" />
           </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Lớp <span className="font-bold text-rose-600">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              disabled={readOnly}
-              value={formData.className ?? ''}
-              onChange={(e) => onChange('className', e.target.value)}
-              placeholder="DHKTPM19A"
-              className={inputClass(formData.className)}
-            />
-            {isMissing(formData.className) && (
-              <span className="mt-1 block text-[11px] font-medium text-rose-600">
-                Vui lòng nhập lớp
-              </span>
+          <div className="flex items-baseline gap-1.5 sm:col-span-4">
+            <span className="shrink-0 font-medium text-slate-600">Lớp:</span>
+            {formData.className ? (
+              <strong className="font-semibold text-slate-900">{formData.className}</strong>
+            ) : (
+              <span className="font-normal text-rose-600 italic">Chưa có thông tin</span>
             )}
+            <span className="min-w-[15px] flex-1 border-b border-dotted border-slate-300" />
           </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Khóa học <span className="font-bold text-rose-600">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              disabled={readOnly}
-              value={formData.cohortCode ?? ''}
-              onChange={(e) => onChange('cohortCode', e.target.value)}
-              placeholder="K19"
-              className={inputClass(formData.cohortCode)}
-            />
-            {isMissing(formData.cohortCode) && (
-              <span className="mt-1 block text-[11px] font-medium text-rose-600">
-                Vui lòng nhập khóa học
-              </span>
+          <div className="flex items-baseline gap-1.5 sm:col-span-3">
+            <span className="shrink-0 font-medium text-slate-600">Khóa học:</span>
+            {formData.cohortCode ? (
+              <strong className="font-semibold text-slate-900">{formData.cohortCode}</strong>
+            ) : (
+              <span className="font-normal text-rose-600 italic">Chưa có thông tin</span>
             )}
+            <span className="min-w-[15px] flex-1 border-b border-dotted border-slate-300" />
           </div>
+        </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Ngành <span className="font-bold text-rose-600">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              disabled={readOnly}
-              value={formData.majorName ?? ''}
-              onChange={(e) => onChange('majorName', e.target.value)}
-              placeholder="Công nghệ thông tin"
-              className={inputClass(formData.majorName)}
-            />
-            {isMissing(formData.majorName) && (
-              <span className="mt-1 block text-[11px] font-medium text-rose-600">
-                Vui lòng nhập ngành học
-              </span>
+        {/* Ngành đào tạo & Chuyên ngành */}
+        <div className="grid grid-cols-1 items-baseline gap-3.5 sm:grid-cols-12">
+          <div className="flex items-baseline gap-1.5 sm:col-span-6">
+            <span className="shrink-0 font-medium text-slate-600">Ngành:</span>
+            {formData.majorName ? (
+              <strong className="font-semibold text-slate-900">{formData.majorName}</strong>
+            ) : (
+              <span className="font-normal text-rose-600 italic">Chưa có thông tin</span>
             )}
+            <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-300" />
           </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">Chuyên ngành</label>
-            <input
-              type="text"
-              disabled={readOnly}
-              value={formData.specialization ?? ''}
-              onChange={(e) => onChange('specialization', e.target.value)}
-              placeholder="Kỹ thuật phần mềm"
-              className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:outline-none disabled:bg-slate-50"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Số điện thoại liên lạc
-            </label>
-            <input
-              type="tel"
-              disabled={readOnly}
-              value={formData.phone ?? ''}
-              onChange={(e) => onChange('phone', e.target.value)}
-              placeholder="0912345678"
-              className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:outline-none disabled:bg-slate-50"
-            />
-          </div>
-
-          <div className="sm:col-span-2 lg:col-span-3">
-            <label className="block text-xs font-semibold text-slate-700">
-              Khoa / Viện quản trị đào tạo <span className="font-bold text-rose-600">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              disabled={readOnly}
-              value={formData.facultyName ?? ''}
-              onChange={(e) => onChange('facultyName', e.target.value)}
-              placeholder="Khoa Công nghệ Thông tin"
-              className={inputClass(formData.facultyName)}
-            />
-            {isMissing(formData.facultyName) && (
-              <span className="mt-1 block text-[11px] font-medium text-rose-600">
-                Vui lòng nhập Khoa / Viện
-              </span>
+          <div className="flex items-baseline gap-1.5 sm:col-span-6">
+            <span className="shrink-0 font-medium text-slate-600">Chuyên ngành:</span>
+            {formData.specialization ? (
+              <strong className="font-semibold text-slate-900">{formData.specialization}</strong>
+            ) : formData.majorName ? (
+              <strong className="font-semibold text-slate-900">{formData.majorName}</strong>
+            ) : (
+              <span className="font-normal text-slate-400 italic">Chưa cập nhật</span>
             )}
+            <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-300" />
           </div>
+        </div>
+
+        {/* Khoa / Viện */}
+        <div className="flex items-baseline gap-1.5">
+          <span className="shrink-0 font-medium text-slate-600">Khoa / Viện quản trị đào tạo:</span>
+          {formData.facultyName ? (
+            <strong className="font-semibold text-slate-900">{formData.facultyName}</strong>
+          ) : (
+            <span className="font-normal text-rose-600 italic">Chưa có thông tin</span>
+          )}
+          <span className="min-w-[40px] flex-1 border-b border-dotted border-slate-300" />
+        </div>
+
+        {/* Số điện thoại */}
+        <div className="flex items-baseline gap-1.5">
+          <span className="shrink-0 font-medium text-slate-600">Số điện thoại liên lạc:</span>
+          {formData.phone ? (
+            <strong className="font-semibold text-slate-900">{formData.phone}</strong>
+          ) : (
+            <span className="font-normal text-slate-400 italic">Chưa cập nhật</span>
+          )}
+          <span className="min-w-[40px] flex-1 border-b border-dotted border-slate-300" />
         </div>
       </div>
 
-      {/* Section 2: Cam kết */}
+      <p className="text-xs text-slate-500">
+        * Thông tin trên được đồng bộ trực tiếp từ hồ sơ sinh viên tại trường và không thể sửa trên
+        đơn này. Nếu thông tin chưa chính xác, vui lòng cập nhật tại{' '}
+        <Link
+          href="/dashboard/profile"
+          className="text-accent hover:text-accent-strong font-semibold underline underline-offset-2"
+        >
+          Cài đặt hồ sơ cá nhân
+        </Link>
+        .
+      </p>
+
+      {/* Cam kết tính trung thực */}
       <div
         className={`rounded-xl border p-4 transition ${
-          showValidationErrors && !formData.commitmentAccepted
+          hasMissingCommitment
             ? 'border-rose-300 bg-rose-50/60 ring-1 ring-rose-200'
             : 'border-slate-200 bg-slate-50/70'
         }`}
@@ -287,7 +259,7 @@ export function ApplicationFormFields({
             nhiệm trước Hội đồng xét tuyển và Nhà trường.
           </span>
         </label>
-        {showValidationErrors && !formData.commitmentAccepted && (
+        {hasMissingCommitment && (
           <span className="mt-2 block pl-7 text-[11px] font-semibold text-rose-700">
             ⚠️ Bạn phải tích chọn cam kết tính trung thực trước khi chuyển bước.
           </span>

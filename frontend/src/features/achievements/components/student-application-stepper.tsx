@@ -16,16 +16,13 @@ import {
   LoaderCircle,
   Printer,
   RotateCcw,
-  Save,
   Send,
   Sparkles,
-  Trash2,
   User,
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useEffect, useMemo, useReducer, useState } from 'react';
 
-import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview-modal';
@@ -58,6 +55,7 @@ import type {
   StudentApplication,
   StudyPlanData,
 } from '@/features/achievements/types/achievement.types';
+import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
 import { exportApplicationAndStudyPlanPdf } from '@/features/achievements/utils/export-application-pdf';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { myProfileQueryOptions } from '@/features/programs/hooks/programs.queries';
@@ -162,7 +160,12 @@ function applicationScreenReducer(
   }
 }
 
-const STEP_LABELS = ['Đơn xin xét tuyển', 'Chọn thành tích', 'Kế hoạch học tập', 'Kiểm tra và nộp'];
+const STEP_LABELS = [
+  'Xác nhận thông tin',
+  'Chọn thành tích',
+  'Kế hoạch học tập',
+  'Kiểm tra và nộp',
+];
 
 export function StudentApplicationStepper({
   cycleId,
@@ -196,6 +199,7 @@ export function StudentApplicationStepper({
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [expandedCriteria, setExpandedCriteria] = useState<Record<string, boolean>>({});
   const [showFormErrors, setShowFormErrors] = useState(false);
+  const [isSubmittingApplication, setIsSubmittingApplication] = useState(false);
 
   useEffect(() => {
     if (initialTab) {
@@ -466,10 +470,16 @@ export function StudentApplicationStepper({
   }, [cycle]);
 
   const missingMandatory = useMemo(() => {
-    return mandatoryStudentCriteria.filter(
-      (criterion) => !(selections[criterion.code]?.length > 0),
-    );
-  }, [mandatoryStudentCriteria, selections]);
+    return mandatoryStudentCriteria.filter((criterion) => {
+      const ids = selections[criterion.code] ?? [];
+      if (ids.length === 0) {
+        return true;
+      }
+      const selectedAchs = effectiveAchievements.filter((a) => ids.includes(a.id));
+      const validAchs = selectedAchs.filter((a) => !isAchievementBelowFloor(a, criterion).isBelow);
+      return validAchs.length === 0;
+    });
+  }, [mandatoryStudentCriteria, selections, effectiveAchievements]);
 
   const payloadSelections = useMemo(
     () =>
@@ -548,9 +558,26 @@ export function StudentApplicationStepper({
     if (step === 2) {
       if (missingMandatory.length > 0) {
         notification.error(
-          `Vui lòng chọn minh chứng cho các tiêu chí bắt buộc: ${missingMandatory.map((c) => c.name).join(', ')}.`,
+          `Vui lòng chọn minh chứng đạt điểm sàn cho các tiêu chí bắt buộc: ${missingMandatory.map((c) => c.name).join(', ')}.`,
         );
         return;
+      }
+      if (cycle) {
+        for (const sel of payloadSelections) {
+          const crit = cycle.criteria.find((c) => c.code === sel.criterionCode);
+          if (crit) {
+            const achs = effectiveAchievements.filter((a) => sel.achievementIds.includes(a.id));
+            for (const a of achs) {
+              const check = isAchievementBelowFloor(a, crit);
+              if (check.isBelow) {
+                notification.error(
+                  `Tiêu chí "${crit.name}" có minh chứng "${a.title}" không đạt điểm sàn tối thiểu (${check.floor}). Vui lòng bỏ chọn hoặc thay thế.`,
+                );
+                return;
+              }
+            }
+          }
+        }
       }
       dispatch({ step: 3, type: 'step' });
       return;
@@ -613,6 +640,10 @@ export function StudentApplicationStepper({
   };
 
   async function handleSubmit() {
+    if (busy || isSubmittingApplication) {
+      return;
+    }
+
     if (!isStep1Complete) {
       setShowFormErrors(true);
       dispatch({
@@ -631,15 +662,34 @@ export function StudentApplicationStepper({
       dispatch({
         message: {
           error: true,
-          text: `Còn thiếu tiêu chí bắt buộc: ${missingMandatory.map((item) => item.name).join(', ')}.`,
+          text: `Còn thiếu tiêu chí bắt buộc hoặc minh chứng chưa đạt điểm sàn: ${missingMandatory.map((item) => item.name).join(', ')}.`,
         },
         type: 'message',
       });
       dispatch({ step: 2, type: 'step' });
       notification.error(
-        `Còn thiếu tiêu chí bắt buộc: ${missingMandatory.map((item) => item.name).join(', ')}.`,
+        `Còn thiếu tiêu chí bắt buộc hoặc minh chứng chưa đạt điểm sàn: ${missingMandatory.map((item) => item.name).join(', ')}.`,
       );
       return;
+    }
+
+    if (cycle) {
+      for (const sel of payloadSelections) {
+        const crit = cycle.criteria.find((c) => c.code === sel.criterionCode);
+        if (crit) {
+          const achs = effectiveAchievements.filter((a) => sel.achievementIds.includes(a.id));
+          for (const a of achs) {
+            const check = isAchievementBelowFloor(a, crit);
+            if (check.isBelow) {
+              const msg = `Tiêu chí "${crit.name}" có minh chứng "${a.title}" không đạt điểm sàn tối thiểu (${check.floor}). Vui lòng kiểm tra lại trước khi nộp.`;
+              dispatch({ message: { error: true, text: msg }, type: 'message' });
+              dispatch({ step: 2, type: 'step' });
+              notification.error(msg);
+              return;
+            }
+          }
+        }
+      }
     }
 
     if (!isStep3Complete) {
@@ -656,6 +706,7 @@ export function StudentApplicationStepper({
       return;
     }
 
+    setIsSubmittingApplication(true);
     dispatch({ message: null, type: 'message' });
 
     let generatedPdfFileId = application?.applicationPdfFileId || undefined;
@@ -667,8 +718,13 @@ export function StudentApplicationStepper({
           [letterEl, planEl],
           `Don_xet_tuyen_va_Ke_hoach_hoc_tap_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
         );
-        const uploaded = await uploadAchievementAttachment(pdfFile);
-        generatedPdfFileId = uploaded.id;
+        // Kiểm tra dung lượng PDF <= 9.5MB tránh vượt ngưỡng Multer (10MB)
+        if (pdfFile.size <= 9.5 * 1024 * 1024) {
+          const uploaded = await uploadAchievementAttachment(pdfFile);
+          generatedPdfFileId = uploaded.id;
+        } else {
+          console.warn(`PDF size ${pdfFile.size} exceeds safe limit, skipping auto-upload.`);
+        }
       }
     } catch (pdfErr) {
       console.warn('Could not auto-generate PDF file on submit:', pdfErr);
@@ -701,17 +757,21 @@ export function StudentApplicationStepper({
       });
       dispatch({ message: { error: true, text: errText }, type: 'message' });
       notification.error(errText);
+    } finally {
+      setIsSubmittingApplication(false);
     }
   }
 
   const loading = cycleQuery.isPending || applicationQuery.isPending;
   const busy =
-    saveDraftMutation.isPending || submitMutation.isPending || withdrawMutation.isPending;
+    isSubmittingApplication ||
+    saveDraftMutation.isPending ||
+    submitMutation.isPending ||
+    withdrawMutation.isPending;
 
   if (loading || !cycle) {
     return (
       <div className="space-y-4">
-        {onClose && <BackButton onClick={onClose} title="Quay lại danh sách đợt xét tuyển" />}
         <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-xs">
           <ApplicationSkeleton />
         </div>
@@ -723,8 +783,6 @@ export function StudentApplicationStepper({
 
   return (
     <div className="animate-in fade-in space-y-4 duration-150">
-      {onClose && <BackButton onClick={onClose} title="Quay lại danh sách đợt xét tuyển" />}
-
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
         {/* Page Header */}
         <div className="border-b border-slate-200 bg-slate-50/70 p-6 sm:p-7">
@@ -827,21 +885,6 @@ export function StudentApplicationStepper({
               {profileQuery.isLoading ? (
                 <div className="flex items-center gap-2 text-xs text-slate-400">
                   <LoaderCircle className="size-4 animate-spin" /> Đang kiểm tra thông tin...
-                </div>
-              ) : !isProfileComplete && !submitted && !isRejected && !isSupplementMode ? (
-                <div className="flex flex-col items-start gap-1.5 sm:items-end">
-                  <div className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
-                    <AlertTriangle className="size-3.5 shrink-0 text-amber-600" />
-                    <span>Chưa đủ thông tin cá nhân</span>
-                  </div>
-                  <Link href="/dashboard/profile">
-                    <Button
-                      size="sm"
-                      className="cursor-pointer bg-amber-600 font-semibold text-white shadow-xs hover:bg-amber-700"
-                    >
-                      <User className="mr-1.5 size-4" /> Cập nhật thông tin ngay
-                    </Button>
-                  </Link>
                 </div>
               ) : activeTab === 'CRITERIA_INFO' ? (
                 <div className="flex flex-wrap items-center gap-2">
@@ -1087,7 +1130,7 @@ export function StudentApplicationStepper({
                   className="text-accent hover:bg-accent-soft -ml-2 cursor-pointer text-xs font-semibold"
                 >
                   <ArrowLeft className="mr-1.5 size-3.5" />
-                  Quay lại xem thông tin & tiêu chí ({cycle.criteria.length})
+                  Quay lại xem thông tin & tiêu chí
                 </Button>
               </div>
 
@@ -1362,6 +1405,8 @@ export function StudentApplicationStepper({
                   defaultProgramName={cycle.programName || cycle.name}
                   defaultAcademicYear={cycle.academicYear || ''}
                   defaultCohortCode={studentProfile?.cohort || ''}
+                  studentName={applicationForm.fullName || studentProfile?.name || ''}
+                  studentCode={applicationForm.studentCode || studentProfile?.studentCode || ''}
                   showValidationErrors={showFormErrors}
                 />
               )}
@@ -1497,36 +1542,6 @@ export function StudentApplicationStepper({
                     </Button>
                   )}
 
-                  {!readOnly && (
-                    <>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void handleSaveDraft()}
-                      >
-                        {saveDraftMutation.isPending ? (
-                          <LoaderCircle className="mr-1.5 size-4 animate-spin" />
-                        ) : (
-                          <Save className="mr-1.5 size-4" />
-                        )}
-                        Lưu nháp
-                      </Button>
-
-                      {application && application.status === 'DRAFT' && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => setIsWithdrawModalOpen(true)}
-                          className="border-rose-200 text-rose-700 hover:bg-rose-50"
-                        >
-                          <Trash2 className="mr-1.5 size-4" /> Rút hồ sơ
-                        </Button>
-                      )}
-                    </>
-                  )}
-
                   <div className="flex items-center gap-2 sm:ml-auto">
                     {step < 4 ? (
                       <Button
@@ -1543,7 +1558,7 @@ export function StudentApplicationStepper({
                         onClick={() => void handleSubmit()}
                         className="bg-accent hover:bg-accent-strong text-white"
                       >
-                        {submitMutation.isPending ? (
+                        {busy ? (
                           <LoaderCircle className="mr-1.5 size-4 animate-spin" />
                         ) : (
                           <Send className="mr-1.5 size-4" />
