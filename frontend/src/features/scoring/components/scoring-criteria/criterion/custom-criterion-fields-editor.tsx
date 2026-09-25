@@ -1,9 +1,20 @@
 'use client';
 
-import { ArrowDown, ArrowUp, Edit2, Grid3X3, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Edit2,
+  Grid3X3,
+  Layers,
+  Plus,
+  Settings2,
+  Trash2,
+  X,
+} from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import type {
   AchievementAttributeField,
   AttributeFieldType,
@@ -54,6 +65,42 @@ export const FIELD_TYPE_LABELS: Record<AttributeFieldType, string> = {
   select: 'Chọn từ danh sách',
 };
 
+export function getScoringRuleSummary(
+  group: ScoringGroup,
+  field: AchievementAttributeField,
+  allFields?: AchievementAttributeField[],
+): string {
+  if (group.method === 'LINEAR' && group.linear) {
+    const { threshold, baseScore, unitSize, pointsPerUnit, bonusThreshold, bonusScore, cap } =
+      group.linear;
+    let text = `Từ ${threshold ?? 0}: ${baseScore ?? 0}đ (mỗi +${unitSize ?? 1} được +${pointsPerUnit ?? 0}đ)`;
+    if (bonusThreshold !== undefined && bonusScore !== undefined) {
+      text += ` • ≥${bonusThreshold}: +${bonusScore}đ`;
+    }
+    const rawCap =
+      cap !== undefined && cap !== null && String(cap).trim() !== '' ? Number(cap) : undefined;
+    if (rawCap !== undefined && !Number.isNaN(rawCap) && rawCap > 0) {
+      text += ` • Tối đa ${rawCap}đ`;
+    }
+    return text;
+  }
+  if (group.method === 'TIERS') {
+    const tiers = group.tiers ?? [];
+    if (field.type === 'select') {
+      const parts = tiers
+        .filter((t) => t.optionValue !== undefined)
+        .map((t) => `${t.optionValue} (${t.score > 0 ? `+${t.score}` : t.score}đ)`);
+      return parts.length > 0 ? parts.join(', ') : 'Chưa cấu hình mức điểm';
+    }
+    return `${tiers.length} mức điểm thiết lập`;
+  }
+  if (group.method === 'MATRIX') {
+    const secField = allFields?.find((f) => f.key === group.secondaryFieldKey);
+    return `Bảng tra với "${secField?.label ?? group.secondaryFieldKey ?? 'chưa chọn'}" (${(group.matrix ?? []).length} ô)`;
+  }
+  return 'Chưa cấu hình chi tiết';
+}
+
 let groupIdCounter = 0;
 function generateGroupId(prefix: string): string {
   groupIdCounter += 1;
@@ -75,6 +122,8 @@ export function CustomCriterionFieldsEditor({
 }) {
   const [showDialog, setShowDialog] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [expandedFieldKey, setExpandedFieldKey] = useState<string | null>(null);
+  const [expandedMatrixId, setExpandedMatrixId] = useState<string | null>(null);
 
   // Form states inside Add/Edit Field modal
   const [fieldLabel, setFieldLabel] = useState('');
@@ -108,6 +157,10 @@ export function CustomCriterionFieldsEditor({
   const matrixGroups = useMemo(() => {
     return scoringGroups.filter((g) => g.method === 'MATRIX');
   }, [scoringGroups]);
+
+  const eligibleFieldsForMatrix = useMemo(() => {
+    return fields.filter((f) => f.type === 'number' || f.type === 'select');
+  }, [fields]);
 
   const openAddDialog = () => {
     setEditingIndex(null);
@@ -204,13 +257,12 @@ export function CustomCriterionFieldsEditor({
   };
 
   const handleAddMatrix = () => {
-    const eligibleFields = fields.filter((f) => f.type === 'number' || f.type === 'select');
-    if (eligibleFields.length < 2) {
+    if (eligibleFieldsForMatrix.length < 2) {
       notification.error('Cần ít nhất 2 trường số hoặc danh sách lựa chọn để tạo ma trận.');
       return;
     }
-    const primary = eligibleFields[0];
-    const secondary = eligibleFields[1];
+    const primary = eligibleFieldsForMatrix[0];
+    const secondary = eligibleFieldsForMatrix[1];
     if (!primary || !secondary) {
       return;
     }
@@ -222,6 +274,10 @@ export function CustomCriterionFieldsEditor({
       method: 'MATRIX',
       matrix: [],
     });
+    setExpandedMatrixId(id);
+    notification.success(
+      `Đã thêm ma trận kết hợp giữa "${primary.label}" và "${secondary.label}".`,
+    );
   };
 
   const handleSaveField = () => {
@@ -328,180 +384,418 @@ export function CustomCriterionFieldsEditor({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h4 className="text-fg text-sm font-bold">Thông tin sinh viên cần nộp</h4>
-          <p className="text-fg-subtle text-xs">
-            Định nghĩa các trường sinh viên cần khai báo và cấu hình cách chấm điểm tương ứng ngay
-            bên dưới mỗi trường.
-          </p>
+      {/* Section Header with Actions */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-1.5">
+          <h4 className="text-sm font-bold text-slate-900">
+            2. Danh sách trường thông tin & Quy tắc chấm điểm
+          </h4>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={openAddDialog}
-          className="border-accent/50 text-accent hover:bg-accent-soft/60 h-9 text-xs font-semibold"
-        >
-          <Plus className="mr-1 size-3.5" /> Thêm trường thông tin
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <SimpleTooltip
+            content={
+              eligibleFieldsForMatrix.length >= 2
+                ? 'Thêm quy tắc bảng tra 2 điều kiện kết hợp giữa 2 trường thông tin'
+                : 'Cần có ít nhất 2 trường kiểu Số hoặc Danh sách lựa chọn để tạo bảng tra'
+            }
+          >
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleAddMatrix}
+              className="h-8 gap-1.5 rounded-lg border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+            >
+              <Grid3X3 className="size-3.5 text-slate-500" />
+              <span>Thêm bảng tra 2 điều kiện</span>
+              {matrixGroups.length > 0 && (
+                <span className="py-0.2 ml-1 rounded-full bg-slate-100 px-1.5 font-mono text-[10px] text-slate-600">
+                  {matrixGroups.length}
+                </span>
+              )}
+            </Button>
+          </SimpleTooltip>
+
+          <SimpleTooltip content="Thêm trường dữ liệu sinh viên cần khai báo">
+            <Button
+              type="button"
+              onClick={openAddDialog}
+              className="h-8 gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white shadow-2xs hover:bg-slate-800"
+            >
+              <Plus className="size-3.5 text-white" />
+              <span>Thêm trường thông tin</span>
+            </Button>
+          </SimpleTooltip>
+        </div>
       </div>
 
+      {/* Primary Table or Clean Empty State */}
       {fields.length === 0 ? (
-        <div className="border-line-strong bg-bg text-fg-subtle rounded-lg border border-dashed p-6 text-center text-xs">
-          Chưa có trường thông tin nào. Nhấn <strong>Thêm trường thông tin</strong> để bắt đầu.
+        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center sm:p-12">
+          <div className="mx-auto flex max-w-sm flex-col items-center gap-3">
+            <div className="grid size-12 place-items-center rounded-2xl border border-slate-200/90 bg-white text-slate-400 shadow-2xs">
+              <Layers className="size-6 text-slate-400" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-slate-900">Chưa có trường thông tin nào</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                Nhấn nút bên dưới để thêm các trường sinh viên cần khai báo và thiết lập quy tắc
+                tính điểm.
+              </p>
+            </div>
+            <SimpleTooltip content="Thêm trường thông tin đầu tiên cho biểu mẫu">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={openAddDialog}
+                className="mt-1 h-8.5 gap-1.5 rounded-lg border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+              >
+                <Plus className="size-3.5 text-slate-500" />
+                <span>Thêm trường thông tin đầu tiên</span>
+              </Button>
+            </SimpleTooltip>
+          </div>
         </div>
       ) : (
-        <div className="space-y-3">
-          {fields.map((field, index) => {
-            const isScoreable = field.type === 'number' || field.type === 'select';
-            const scoringGroup = fieldScoringGroups.get(field.key);
-            const isScored = Boolean(scoringGroup);
+        <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] border-collapse text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                <tr>
+                  <th scope="col" className="w-12 px-3 py-3 text-center">
+                    #
+                  </th>
+                  <th scope="col" className="min-w-[180px] px-4 py-3">
+                    Trường thông tin
+                  </th>
+                  <th scope="col" className="w-28 px-3 py-3">
+                    Kiểu dữ liệu
+                  </th>
+                  <th scope="col" className="w-24 px-3 py-3 text-center">
+                    Bắt buộc
+                  </th>
+                  <th scope="col" className="min-w-[260px] px-4 py-3">
+                    Quy tắc tính điểm
+                  </th>
+                  <th scope="col" className="w-28 px-3 py-3 text-right">
+                    Thao tác
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {fields.map((field, index) => {
+                  const isScoreable = field.type === 'number' || field.type === 'select';
+                  const scoringGroup = fieldScoringGroups.get(field.key);
+                  const isScored = Boolean(scoringGroup);
+                  const isExpanded = expandedFieldKey === field.key;
+                  const ruleSummary = scoringGroup
+                    ? getScoringRuleSummary(scoringGroup, field, fields)
+                    : '';
 
-            return (
-              <div
-                key={field.key}
-                className="border-line hover:border-accent/40 rounded-xl border bg-white p-4 shadow-2xs transition"
-              >
-                {/* Field Row */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-fg text-xs font-bold">{field.label}</span>
-                      {field.required ? (
-                        <span className="bg-danger-soft text-danger rounded px-1.5 py-0.5 text-[10px] font-semibold">
-                          Bắt buộc
-                        </span>
-                      ) : null}
-                      <span className="bg-surface-2 text-fg-muted rounded px-2 py-0.5 text-[11px] font-medium">
-                        {FIELD_TYPE_LABELS[field.type]}
-                      </span>
-                      {isScored && (
-                        <span className="bg-ok-soft text-ok inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold">
-                          <Sparkles className="size-2.5" /> Đang dùng tính điểm
-                        </span>
+                  return (
+                    <React.Fragment key={field.key}>
+                      <tr
+                        className={`transition-colors hover:bg-slate-50/60 ${
+                          isExpanded ? 'bg-slate-50/50' : ''
+                        }`}
+                      >
+                        {/* STT */}
+                        <td className="px-3 py-3 text-center font-mono text-xs text-slate-400">
+                          {index + 1}
+                        </td>
+
+                        {/* Trường thông tin */}
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-slate-900">{field.label}</span>
+                            <span className="font-mono text-[10px] text-slate-400">
+                              ({field.key})
+                            </span>
+                          </div>
+                          {field.placeholder ? (
+                            <div
+                              className="mt-0.5 max-w-[240px] truncate text-[11px] text-slate-400"
+                              title={field.placeholder}
+                            >
+                              Gợi ý: {field.placeholder}
+                            </div>
+                          ) : null}
+                        </td>
+
+                        {/* Kiểu dữ liệu */}
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                            {FIELD_TYPE_LABELS[field.type]}
+                          </span>
+                        </td>
+
+                        {/* Bắt buộc */}
+                        <td className="px-3 py-3 text-center whitespace-nowrap">
+                          {field.required ? (
+                            <span className="rounded border border-rose-100 bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">
+                              Bắt buộc
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Tùy chọn</span>
+                          )}
+                        </td>
+
+                        {/* Quy tắc tính điểm */}
+                        <td className="px-4 py-3">
+                          {!isScoreable ? (
+                            <span className="text-[11px] text-slate-300 italic">Không áp dụng</span>
+                          ) : !isScored ? (
+                            <SimpleTooltip content="Thiết lập quy tắc tính điểm cho trường này">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handleToggleScoring(field, true);
+                                  setExpandedFieldKey(field.key);
+                                }}
+                                className="inline-flex items-center gap-1 rounded border border-dashed border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 transition hover:border-slate-500 hover:text-slate-900"
+                              >
+                                <Plus className="size-3 text-slate-400" />
+                                <span>Thiết lập điểm</span>
+                              </button>
+                            </SimpleTooltip>
+                          ) : scoringGroup ? (
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                                <span className="shrink-0 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-800">
+                                  {scoringGroup.method === 'TIERS'
+                                    ? 'Mức điểm cố định'
+                                    : scoringGroup.method === 'LINEAR'
+                                      ? 'Mức điểm tăng/giảm'
+                                      : 'Bảng tra 2 điều kiện'}
+                                </span>
+                                <span
+                                  className="truncate font-mono text-[11px] text-slate-600"
+                                  title={ruleSummary}
+                                >
+                                  {ruleSummary}
+                                </span>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1">
+                                <SimpleTooltip
+                                  content={
+                                    isExpanded
+                                      ? 'Thu gọn bảng quy tắc'
+                                      : 'Mở cấu hình quy tắc tính điểm'
+                                  }
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedFieldKey(isExpanded ? null : field.key)
+                                    }
+                                    className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition ${
+                                      isExpanded
+                                        ? 'border-slate-900 bg-slate-900 text-white'
+                                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                                    }`}
+                                  >
+                                    <Settings2 className="size-3" />
+                                    <span>{isExpanded ? 'Thu gọn' : 'Chỉnh sửa'}</span>
+                                  </button>
+                                </SimpleTooltip>
+                                <SimpleTooltip content="Xóa quy tắc tính điểm này">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onScoringGroupRemove(scoringGroup.id);
+                                      if (isExpanded) {
+                                        setExpandedFieldKey(null);
+                                      }
+                                    }}
+                                    className="grid size-6 place-items-center rounded text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                                  >
+                                    <Trash2 aria-hidden="true" className="size-3" />
+                                  </button>
+                                </SimpleTooltip>
+                              </div>
+                            </div>
+                          ) : null}
+                        </td>
+
+                        {/* Thao tác */}
+                        <td className="px-3 py-3 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-0.5">
+                            <SimpleTooltip content="Di chuyển trường lên trên">
+                              <button
+                                type="button"
+                                onClick={() => handleMove(index, 'up')}
+                                disabled={index === 0}
+                                className="grid size-6 place-items-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-20"
+                              >
+                                <ArrowUp className="size-3.5" />
+                              </button>
+                            </SimpleTooltip>
+                            <SimpleTooltip content="Di chuyển trường xuống dưới">
+                              <button
+                                type="button"
+                                onClick={() => handleMove(index, 'down')}
+                                disabled={index === fields.length - 1}
+                                className="grid size-6 place-items-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-20"
+                              >
+                                <ArrowDown className="size-3.5" />
+                              </button>
+                            </SimpleTooltip>
+                            <SimpleTooltip content="Chỉnh sửa thông tin trường">
+                              <button
+                                type="button"
+                                onClick={() => openEditDialog(index)}
+                                className="grid size-6 place-items-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                              >
+                                <Edit2 className="size-3.5" />
+                              </button>
+                            </SimpleTooltip>
+                            <SimpleTooltip content="Xóa trường thông tin này">
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(index)}
+                                className="grid size-6 place-items-center rounded text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </SimpleTooltip>
+                          </div>
+                        </td>
+                      </tr>
+
+                      {/* Sub-row: Inline Rule Configuration Editor */}
+                      {isExpanded && scoringGroup && (
+                        <tr className="border-b border-slate-200 bg-slate-50/70">
+                          <td colSpan={6} className="p-3 sm:p-4">
+                            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+                              <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-semibold text-slate-900">
+                                    Thiết lập chi tiết quy tắc tính điểm cho:
+                                  </span>
+                                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-800">
+                                    {field.label}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedFieldKey(null)}
+                                  className="rounded border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                                >
+                                  Thu gọn
+                                </button>
+                              </div>
+                              <CriterionScoringGroupEditor
+                                field={field}
+                                allFields={fields}
+                                group={scoringGroup}
+                                onChange={onScoringGroupChange}
+                                onRemove={() => {
+                                  onScoringGroupRemove(scoringGroup.id);
+                                  setExpandedFieldKey(null);
+                                }}
+                                onDone={() => setExpandedFieldKey(null)}
+                              />
+                            </div>
+                          </td>
+                        </tr>
                       )}
-                    </div>
-                    {field.placeholder ? (
-                      <p className="text-fg-subtle mt-0.5 truncate text-[11px]">
-                        Gợi ý: {field.placeholder}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleMove(index, 'up')}
-                      disabled={index === 0}
-                      aria-label="Di chuyển lên"
-                      className="grid size-7 place-items-center rounded text-slate-400 hover:bg-slate-100 disabled:opacity-30"
-                    >
-                      <ArrowUp className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleMove(index, 'down')}
-                      disabled={index === fields.length - 1}
-                      aria-label="Di chuyển xuống"
-                      className="grid size-7 place-items-center rounded text-slate-400 hover:bg-slate-100 disabled:opacity-30"
-                    >
-                      <ArrowDown className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openEditDialog(index)}
-                      aria-label="Chỉnh sửa trường"
-                      className="grid size-7 place-items-center rounded text-slate-500 hover:bg-slate-100"
-                    >
-                      <Edit2 className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(index)}
-                      aria-label="Xóa trường"
-                      className="grid size-7 place-items-center rounded text-rose-500 hover:bg-rose-50"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Inline Scoring Checkbox (only for number or select) */}
-                {isScoreable && (
-                  <div className="border-line mt-3 border-t pt-3">
-                    <label className="text-accent inline-flex cursor-pointer items-center gap-2 text-xs font-semibold">
-                      <input
-                        type="checkbox"
-                        checked={isScored}
-                        onChange={(e) => handleToggleScoring(field, e.target.checked)}
-                        className="border-line-strong text-accent focus:ring-accent/20 size-4 rounded focus:ring-1"
-                      />
-                      <span>Dùng trường này để chấm điểm</span>
-                    </label>
-
-                    {/* Inline Group Editor if enabled */}
-                    {isScored && scoringGroup && (
-                      <CriterionScoringGroupEditor
-                        field={field}
-                        allFields={fields}
-                        group={scoringGroup}
-                        onChange={onScoringGroupChange}
-                        onRemove={() => onScoringGroupRemove(scoringGroup.id)}
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                    </React.Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      {/* 2-Field Combination / Matrix Section */}
-      <div className="border-line-strong/70 mt-6 rounded-xl border bg-white p-5">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h4 className="text-fg flex items-center gap-2 text-sm font-bold">
-              <Grid3X3 className="text-accent size-4" />
-              Chấm điểm kết hợp 2 trường (Ma trận 2 chiều)
-            </h4>
-            <p className="text-fg-subtle text-xs">
-              Dùng cho các tiêu chí cần kết hợp 2 yếu tố (ví dụ: Loại chứng chỉ × Khoảng điểm, hoặc
-              Cấp thi × Giải thưởng).
-            </p>
+      {/* Matrix Scoring Rules (Seamlessly Integrated) */}
+      {matrixGroups.length > 0 && (
+        <div className="space-y-2.5 pt-2">
+          <div className="flex items-center gap-2">
+            <Grid3X3 className="size-3.5 text-slate-700" />
+            <h5 className="text-xs font-bold tracking-wider text-slate-700 uppercase">
+              Quy tắc ma trận phối hợp 2 trường ({matrixGroups.length})
+            </h5>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleAddMatrix}
-            className="border-accent/50 text-accent hover:bg-accent-soft/60 h-8 text-xs font-semibold"
-          >
-            <Plus className="mr-1 size-3.5" /> Thêm bảng ma trận
-          </Button>
-        </div>
 
-        {matrixGroups.length > 0 && (
-          <div className="mt-4 space-y-4">
+          <div className="space-y-3">
             {matrixGroups.map((mg) => {
               const pField = fields.find((f) => f.key === mg.fieldKey) ?? {
                 key: mg.fieldKey,
                 label: mg.fieldKey,
                 type: 'select',
               };
+              const sField = fields.find((f) => f.key === mg.secondaryFieldKey);
+              const isExpanded = expandedMatrixId === mg.id;
+
               return (
-                <CriterionScoringGroupEditor
+                <div
                   key={mg.id}
-                  field={pField}
-                  allFields={fields}
-                  group={mg}
-                  onChange={onScoringGroupChange}
-                  onRemove={() => onScoringGroupRemove(mg.id)}
-                />
+                  className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/60 p-3 sm:px-4">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-bold text-slate-800">
+                        {pField.label} × {sField?.label ?? mg.secondaryFieldKey ?? 'Chưa chọn'}
+                      </span>
+                      <span className="font-mono text-[11px] text-slate-500">
+                        ({(mg.matrix ?? []).length} ô điểm)
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <SimpleTooltip
+                        content={isExpanded ? 'Thu gọn bảng ma trận' : 'Mở bảng chỉnh sửa ma trận'}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setExpandedMatrixId(isExpanded ? null : mg.id)}
+                          className={`inline-flex items-center gap-1 rounded border px-2.5 py-1 text-xs font-medium transition ${
+                            isExpanded
+                              ? 'border-slate-900 bg-slate-900 text-white'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                          }`}
+                        >
+                          <Settings2 className="size-3" />
+                          <span>{isExpanded ? 'Thu gọn' : 'Chỉnh sửa ma trận'}</span>
+                        </button>
+                      </SimpleTooltip>
+                      <SimpleTooltip content="Xóa ma trận này">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onScoringGroupRemove(mg.id);
+                            if (isExpanded) {
+                              setExpandedMatrixId(null);
+                            }
+                          }}
+                          className="grid size-7 place-items-center rounded text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </SimpleTooltip>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="p-4">
+                      <CriterionScoringGroupEditor
+                        field={pField}
+                        allFields={fields}
+                        group={mg}
+                        onChange={onScoringGroupChange}
+                        onRemove={() => {
+                          onScoringGroupRemove(mg.id);
+                          setExpandedMatrixId(null);
+                        }}
+                        onDone={() => setExpandedMatrixId(null)}
+                      />
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Add / Edit Field Modal */}
       {showDialog && (

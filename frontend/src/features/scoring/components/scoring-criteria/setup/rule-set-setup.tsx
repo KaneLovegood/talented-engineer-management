@@ -14,7 +14,11 @@ import { SelectionCard } from '@/components/ui/selection-card';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuthSession } from '@/features/auth/components/auth-session-provider';
 import { programCreationOptionsQueryOptions } from '@/features/programs/hooks/programs.queries';
-import { createRuleSet, scoringErrorMessage } from '@/features/scoring/api/scoring.api';
+import {
+  createRuleSet,
+  scoringErrorMessage,
+  updateRuleSet,
+} from '@/features/scoring/api/scoring.api';
 import type {
   CreateRuleSetInput,
   PublicationScope,
@@ -34,39 +38,76 @@ const ROLE_TITLE_LABELS: Record<string, string> = {
   SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
 };
 
+export interface RuleSetSetupProps {
+  mode?: 'create' | 'detail';
+  ruleSet?: ScoringRuleSet | null;
+  isEditable?: boolean;
+  isEditing?: boolean;
+  formId?: string;
+  onSavingChange?: (saving: boolean) => void;
+  onUpdated?: (updated: ScoringRuleSet) => void | Promise<void>;
+  initialSystemTemplateId?: string;
+  initialTemplateKind?: CreateRuleSetInput['templateKind'];
+  initialApplicableCohort?: string;
+  initialName?: string;
+  initialDescription?: string;
+  onCreated?: (ruleSet: ScoringRuleSet) => Promise<void>;
+  onCancel?: () => void;
+}
+
 export function RuleSetSetup({
+  mode = 'create',
+  ruleSet,
+  isEditable = true,
+  isEditing,
+  formId,
+  onSavingChange,
+  onUpdated,
   initialTemplateKind,
   initialApplicableCohort,
   initialName,
   initialDescription,
   onCreated,
   onCancel,
-}: {
-  initialSystemTemplateId?: string;
-  initialTemplateKind?: CreateRuleSetInput['templateKind'];
-  initialApplicableCohort?: string;
-  initialName?: string;
-  initialDescription?: string;
-  onCreated: (ruleSet: ScoringRuleSet) => Promise<void>;
-  onCancel?: () => void;
-}) {
+}: RuleSetSetupProps) {
   const { user } = useAuthSession();
   const defaultAuthorRole = user.roleCodes?.[0]
     ? (ROLE_TITLE_LABELS[user.roleCodes[0]] ?? user.roleCodes[0])
     : '';
-  const [applicableCohort, setApplicableCohort] = useState(
-    initialApplicableCohort ? initialApplicableCohort.replace(/^K/i, '') : '',
+
+  const isDetailMode = mode === 'detail';
+  const isReadOnly = isDetailMode ? (isEditing !== undefined ? !isEditing : !isEditable) : false;
+
+  const [applicableCohort, setApplicableCohort] = useState(() => {
+    if (isDetailMode && ruleSet?.programId) {
+      return ruleSet.programId.replace(/^K/i, '');
+    }
+    return initialApplicableCohort ? initialApplicableCohort.replace(/^K/i, '') : '';
+  });
+  const [name, setName] = useState(() =>
+    isDetailMode && ruleSet ? ruleSet.name : (initialName ?? ''),
   );
-  const [name, setName] = useState(initialName ?? '');
-  const [description, setDescription] = useState(initialDescription ?? '');
+  const [description, setDescription] = useState(() =>
+    isDetailMode && ruleSet ? ruleSet.description || '' : (initialDescription ?? ''),
+  );
   const authorName = (user?.name ?? '').trim() || 'Quản trị hệ thống';
   const authorRole = defaultAuthorRole.trim() || 'Quản trị viên hệ thống';
-  const [managingDepartment, setManagingDepartment] = useState('');
-  const [majorCode, setMajorCode] = useState<string>('');
-  const [majorName, setMajorName] = useState<string>('Kỹ thuật Phần mềm');
-  const [publicationScope, setPublicationScope] = useState<PublicationScope>('DEPARTMENT');
-  const [templateKind, setTemplateKind] = useState<CreateRuleSetInput['templateKind']>(
-    initialTemplateKind ?? 'ADMISSION',
+  const [managingDepartment, setManagingDepartment] = useState(() =>
+    isDetailMode && ruleSet ? ruleSet.managingDepartment || '' : '',
+  );
+  const [majorCode, setMajorCode] = useState<string>(() =>
+    isDetailMode && ruleSet ? ruleSet.majorCode || '' : '',
+  );
+  const [majorName, setMajorName] = useState<string>(() =>
+    isDetailMode && ruleSet ? ruleSet.majorName || 'Kỹ thuật Phần mềm' : 'Kỹ thuật Phần mềm',
+  );
+  const [publicationScope, setPublicationScope] = useState<PublicationScope>(() =>
+    isDetailMode && ruleSet ? ruleSet.publicationScope || 'DEPARTMENT' : 'DEPARTMENT',
+  );
+  const [templateKind, setTemplateKind] = useState<CreateRuleSetInput['templateKind']>(() =>
+    isDetailMode && ruleSet?.templateKind
+      ? (ruleSet.templateKind as CreateRuleSetInput['templateKind'])
+      : (initialTemplateKind ?? 'ADMISSION'),
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -107,63 +148,159 @@ export function RuleSetSetup({
   }, [allMajors, effectiveFacultyCode]);
 
   useEffect(() => {
-    if (managingDepartment || organizationUnits.length === 0) {
+    if (isDetailMode && ruleSet) {
+      setApplicableCohort(ruleSet.programId ? ruleSet.programId.replace(/^K/i, '') : '');
+      setName(ruleSet.name || '');
+      setDescription(ruleSet.description || '');
+      if (ruleSet.managingDepartment) {
+        setManagingDepartment(ruleSet.managingDepartment);
+      }
+      if (ruleSet.majorCode) {
+        setMajorCode(ruleSet.majorCode);
+      }
+      if (ruleSet.majorName) {
+        setMajorName(ruleSet.majorName);
+      }
+      if (ruleSet.publicationScope) {
+        setPublicationScope(ruleSet.publicationScope);
+      }
+      if (ruleSet.templateKind) {
+        setTemplateKind(ruleSet.templateKind as CreateRuleSetInput['templateKind']);
+      }
+    }
+  }, [isDetailMode, ruleSet, isEditing]);
+
+  useEffect(() => {
+    if (managingDepartment || organizationUnits.length === 0 || isDetailMode) {
       return;
     }
 
     const defaultUnit =
       organizationUnits.find((unit) => unit.code === 'FIT') ?? organizationUnits[0];
     setManagingDepartment(defaultUnit.code);
-  }, [managingDepartment, organizationUnits]);
+  }, [managingDepartment, organizationUnits, isDetailMode]);
 
   useEffect(() => {
     if (availableMajors.length === 0) {
-      setMajorCode('');
-      setMajorName('');
+      if (!isDetailMode) {
+        setMajorCode('');
+        setMajorName('');
+      }
       return;
     }
     const match = availableMajors.find((m) => m.code === majorCode || m.name === majorName);
     if (match) {
       setMajorCode(match.code);
       setMajorName(match.name);
-    } else {
+    } else if (!isDetailMode) {
       setMajorCode(availableMajors[0].code);
       setMajorName(availableMajors[0].name);
     }
-  }, [availableMajors, majorCode, majorName]);
+  }, [availableMajors, majorCode, majorName, isDetailMode]);
+
+  const isDirty = useMemo(() => {
+    if (!isDetailMode || !ruleSet) {
+      return false;
+    }
+    const origName = ruleSet.name ?? '';
+    const origDesc = ruleSet.description ?? '';
+    const origDept = ruleSet.managingDepartment ?? '';
+    const currentDeptName = selectedFaculty?.name ?? managingDepartment;
+    const origMajorCode = ruleSet.majorCode ?? '';
+    const origScope = ruleSet.publicationScope ?? 'DEPARTMENT';
+    const origKind = ruleSet.templateKind ?? 'ADMISSION';
+
+    return (
+      name.trim() !== origName.trim() ||
+      description.trim() !== origDesc.trim() ||
+      currentDeptName.trim() !== origDept.trim() ||
+      majorCode !== origMajorCode ||
+      publicationScope !== origScope ||
+      templateKind !== origKind
+    );
+  }, [
+    isDetailMode,
+    ruleSet,
+    name,
+    description,
+    selectedFaculty,
+    managingDepartment,
+    majorCode,
+    publicationScope,
+    templateKind,
+  ]);
+
+  const handleReset = () => {
+    if (!ruleSet) {
+      return;
+    }
+    setName(ruleSet.name || '');
+    setDescription(ruleSet.description || '');
+    setManagingDepartment(ruleSet.managingDepartment || '');
+    setMajorCode(ruleSet.majorCode || '');
+    setMajorName(ruleSet.majorName || '');
+    setPublicationScope(ruleSet.publicationScope || 'DEPARTMENT');
+    if (ruleSet.templateKind) {
+      setTemplateKind(ruleSet.templateKind as CreateRuleSetInput['templateKind']);
+    }
+    setError(null);
+  };
 
   return (
     <form
+      id={formId ?? (isDetailMode ? 'rule-set-form' : undefined)}
       onSubmit={async (event) => {
         event.preventDefault();
         setSaving(true);
+        onSavingChange?.(true);
         setError(null);
         try {
           const selectedMajor = availableMajors.find(
             (m) => m.code === majorCode || m.name === majorName,
           );
-          const ruleSet = await createRuleSet({
-            programId: `K${applicableCohort}`,
-            name,
-            description,
-            authorName,
-            authorRole,
-            managingDepartment: selectedFaculty?.name ?? managingDepartment,
-            majorCode: selectedMajor?.code ?? majorCode,
-            majorName: selectedMajor?.name ?? majorName,
-            publicationScope,
-            templateKind,
-            reuseCriterionIds: [],
-          });
-          await onCreated(ruleSet);
-          notification.success('Đã tạo bộ tiêu chí mới.');
+          const deptName = selectedFaculty?.name ?? managingDepartment;
+          const targetMajorCode = selectedMajor?.code ?? majorCode;
+          const targetMajorName = selectedMajor?.name ?? majorName;
+
+          if (isDetailMode && ruleSet) {
+            const updated = await updateRuleSet(ruleSet.id, {
+              name: name.trim(),
+              description: description.trim(),
+              authorName: ruleSet.authorName || authorName,
+              authorRole: ruleSet.authorRole || authorRole,
+              managingDepartment: deptName,
+              majorCode: targetMajorCode,
+              majorName: targetMajorName,
+              publicationScope,
+              templateKind,
+            });
+            await onUpdated?.(updated);
+            notification.success('Đã lưu thông tin bộ tiêu chí.');
+          } else {
+            const created = await createRuleSet({
+              programId: `K${applicableCohort}`,
+              name: name.trim(),
+              description: description.trim(),
+              authorName,
+              authorRole,
+              managingDepartment: deptName,
+              majorCode: targetMajorCode,
+              majorName: targetMajorName,
+              publicationScope,
+              templateKind,
+              reuseCriterionIds: [],
+            });
+            await onCreated?.(created);
+            notification.success('Đã tạo bộ tiêu chí mới.');
+          }
         } catch (cause) {
           setError(scoringErrorMessage(cause));
         } finally {
           setSaving(false);
+          onSavingChange?.(false);
         }
       }}
-      className="mt-5 w-full"
+      className="w-full"
     >
       <div className="grid grid-cols-1 items-stretch gap-5 sm:gap-6 lg:grid-cols-12">
         {/* Left Column: Thông tin bộ tiêu chí (7 cols) */}
@@ -174,13 +311,19 @@ export function RuleSetSetup({
                 <Input
                   ref={nameInputRef}
                   required
+                  readOnly={isReadOnly}
+                  disabled={saving}
                   value={name}
                   onChange={(event) => {
                     setName(event.target.value);
                     setError(null);
                   }}
                   placeholder="Ví dụ: Bộ tiêu chí Tuyển đầu vào - KSTN KTPM K21"
-                  className="h-10 text-sm font-semibold"
+                  className={`h-10 text-sm ${
+                    isReadOnly
+                      ? 'cursor-default border-slate-200 bg-white font-medium text-slate-900 focus:border-slate-200 focus:ring-0'
+                      : 'font-semibold'
+                  }`}
                 />
               </FormField>
 
@@ -196,7 +339,7 @@ export function RuleSetSetup({
               >
                 <SearchableSelect
                   options={facultyOptions}
-                  value={managingDepartment}
+                  value={selectedFaculty?.code ?? managingDepartment}
                   onChange={(val) => {
                     setManagingDepartment(val);
                     setError(null);
@@ -207,7 +350,14 @@ export function RuleSetSetup({
                       : 'Chọn khoa / viện'
                   }
                   searchPlaceholder="Tìm kiếm khoa / viện..."
-                  disabled={organizationOptionsQuery.isPending || organizationUnits.length === 0}
+                  disabled={
+                    saving || organizationOptionsQuery.isPending || organizationUnits.length === 0
+                  }
+                  className={
+                    isReadOnly
+                      ? 'pointer-events-none [&>button]:cursor-default [&>button]:border-slate-200 [&>button]:bg-white [&>button]:text-slate-900 [&>button_span]:text-slate-900 [&>button_svg]:hidden'
+                      : ''
+                  }
                   required
                 />
               </FormField>
@@ -226,11 +376,17 @@ export function RuleSetSetup({
                     }
                   }}
                   disabled={
-                    organizationOptionsQuery.isPending ||
-                    !managingDepartment ||
-                    availableMajors.length === 0
+                    saving ||
+                    (!isReadOnly &&
+                      (organizationOptionsQuery.isPending ||
+                        !managingDepartment ||
+                        availableMajors.length === 0))
                   }
-                  className="h-10 text-sm"
+                  className={`h-10 text-sm ${
+                    isReadOnly
+                      ? 'pointer-events-none cursor-default border-slate-200 bg-white text-slate-900 opacity-100 focus:ring-0 disabled:bg-white disabled:text-slate-900 disabled:opacity-100'
+                      : ''
+                  }`}
                 >
                   {!managingDepartment ? (
                     <option value="" disabled>
@@ -238,7 +394,9 @@ export function RuleSetSetup({
                     </option>
                   ) : availableMajors.length === 0 ? (
                     <option value="" disabled>
-                      Không có ngành thuộc khoa này
+                      {isDetailMode && majorName
+                        ? `${majorName} (${majorCode || 'Mặc định'})`
+                        : 'Không có ngành thuộc khoa này'}
                     </option>
                   ) : (
                     availableMajors.map((major) => (
@@ -256,6 +414,8 @@ export function RuleSetSetup({
                   <InputGroupInput
                     ref={cohortInputRef}
                     required
+                    readOnly={isDetailMode || isReadOnly}
+                    disabled={saving}
                     type="number"
                     min={1}
                     value={applicableCohort}
@@ -265,7 +425,11 @@ export function RuleSetSetup({
                     }}
                     placeholder="21"
                     aria-label="Số khóa áp dụng"
-                    className="h-10 text-sm font-semibold"
+                    className={`h-10 text-sm ${
+                      isReadOnly
+                        ? 'cursor-default border-slate-200 bg-white font-medium text-slate-900 disabled:bg-white disabled:text-slate-900 disabled:opacity-100'
+                        : 'font-semibold disabled:bg-slate-50 disabled:text-slate-700'
+                    }`}
                   />
                 </InputGroup>
               </FormField>
@@ -273,10 +437,16 @@ export function RuleSetSetup({
 
             <FormField label="MÔ TẢ" className="flex flex-1 flex-col">
               <Textarea
+                readOnly={isReadOnly}
+                disabled={saving}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder="Mô tả mục tiêu, đối tượng áp dụng và lưu ý của bộ tiêu chí..."
-                className="min-h-[100px] flex-1 resize-none text-sm"
+                className={`min-h-[100px] flex-1 resize-none text-sm ${
+                  isReadOnly
+                    ? 'cursor-default border-slate-200 bg-white text-slate-900 focus:ring-0'
+                    : ''
+                }`}
               />
             </FormField>
           </div>
@@ -293,28 +463,55 @@ export function RuleSetSetup({
                 type="radio"
                 name="templateKind"
                 value="ADMISSION"
+                disabled={saving}
                 checked={templateKind === 'ADMISSION'}
-                onCheckedChange={() => setTemplateKind('ADMISSION')}
+                onCheckedChange={() => {
+                  if (!isReadOnly) {
+                    setTemplateKind('ADMISSION');
+                  }
+                }}
                 title="Tuyển đầu vào"
-                className="p-3 text-xs"
+                className={`p-3 text-xs ${
+                  isReadOnly
+                    ? 'pointer-events-none cursor-default border-slate-200 bg-white font-medium text-slate-900 opacity-100'
+                    : ''
+                }`}
               />
               <SelectionCard
                 type="radio"
                 name="templateKind"
                 value="PROMOTION"
+                disabled={saving}
                 checked={templateKind === 'PROMOTION'}
-                onCheckedChange={() => setTemplateKind('PROMOTION')}
+                onCheckedChange={() => {
+                  if (!isReadOnly) {
+                    setTemplateKind('PROMOTION');
+                  }
+                }}
                 title="Xét lên lớp"
-                className="p-3 text-xs"
+                className={`p-3 text-xs ${
+                  isReadOnly
+                    ? 'pointer-events-none cursor-default border-slate-200 bg-white font-medium text-slate-900 opacity-100'
+                    : ''
+                }`}
               />
               <SelectionCard
                 type="radio"
                 name="templateKind"
                 value="COMPLETION"
+                disabled={saving}
                 checked={templateKind === 'COMPLETION'}
-                onCheckedChange={() => setTemplateKind('COMPLETION')}
+                onCheckedChange={() => {
+                  if (!isReadOnly) {
+                    setTemplateKind('COMPLETION');
+                  }
+                }}
                 title="Hoàn thành chương trình"
-                className="p-3 text-xs"
+                className={`p-3 text-xs ${
+                  isReadOnly
+                    ? 'pointer-events-none cursor-default border-slate-200 bg-white font-medium text-slate-900 opacity-100'
+                    : ''
+                }`}
               />
             </div>
           </div>
@@ -328,28 +525,55 @@ export function RuleSetSetup({
                 type="radio"
                 name="publicationScope"
                 value="DEPARTMENT"
+                disabled={saving}
                 checked={publicationScope === 'DEPARTMENT'}
-                onCheckedChange={() => setPublicationScope('DEPARTMENT')}
+                onCheckedChange={() => {
+                  if (!isReadOnly) {
+                    setPublicationScope('DEPARTMENT');
+                  }
+                }}
                 title="Cấp Khoa / Viện"
-                className="p-3 text-xs"
+                className={`p-3 text-xs ${
+                  isReadOnly
+                    ? 'pointer-events-none cursor-default border-slate-200 bg-white font-medium text-slate-900 opacity-100'
+                    : ''
+                }`}
               />
               <SelectionCard
                 type="radio"
                 name="publicationScope"
                 value="SECTOR"
+                disabled={saving}
                 checked={publicationScope === 'SECTOR'}
-                onCheckedChange={() => setPublicationScope('SECTOR')}
+                onCheckedChange={() => {
+                  if (!isReadOnly) {
+                    setPublicationScope('SECTOR');
+                  }
+                }}
                 title="Cấp Ngành"
-                className="p-3 text-xs"
+                className={`p-3 text-xs ${
+                  isReadOnly
+                    ? 'pointer-events-none cursor-default border-slate-200 bg-white font-medium text-slate-900 opacity-100'
+                    : ''
+                }`}
               />
               <SelectionCard
                 type="radio"
                 name="publicationScope"
                 value="SCHOOL_WIDE"
+                disabled={saving}
                 checked={publicationScope === 'SCHOOL_WIDE'}
-                onCheckedChange={() => setPublicationScope('SCHOOL_WIDE')}
+                onCheckedChange={() => {
+                  if (!isReadOnly) {
+                    setPublicationScope('SCHOOL_WIDE');
+                  }
+                }}
                 title="Toàn trường"
-                className="p-3 text-xs"
+                className={`p-3 text-xs ${
+                  isReadOnly
+                    ? 'pointer-events-none cursor-default border-slate-200 bg-white font-medium text-slate-900 opacity-100'
+                    : ''
+                }`}
               />
             </div>
           </div>
@@ -365,27 +589,29 @@ export function RuleSetSetup({
         </div>
       )}
 
-      {/* Action buttons */}
-      <div className="mt-4 flex items-center justify-end gap-3">
-        {onCancel && (
+      {/* Action buttons (only in create mode) */}
+      {!isDetailMode && (
+        <div className="mt-4 flex items-center justify-end gap-3">
+          {onCancel && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={onCancel}
+              className="h-10 w-24 text-sm font-semibold text-slate-700"
+            >
+              Hủy
+            </Button>
+          )}
           <Button
-            type="button"
-            variant="outline"
+            type="submit"
             disabled={saving}
-            onClick={onCancel}
-            className="h-10 w-24 text-sm font-semibold text-slate-700"
+            className="bg-accent hover:bg-accent-strong h-10 w-24 text-sm font-semibold text-white"
           >
-            Hủy
+            {saving ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : 'Tạo'}
           </Button>
-        )}
-        <Button
-          type="submit"
-          disabled={saving}
-          className="bg-accent hover:bg-accent-strong h-10 w-24 text-sm font-semibold text-white"
-        >
-          {saving ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : 'Tạo'}
-        </Button>
-      </div>
+        </div>
+      )}
     </form>
   );
 }

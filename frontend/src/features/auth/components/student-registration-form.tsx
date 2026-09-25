@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Select } from '@/components/ui/select';
 import { getStudentMajors, registerStudent, type StudentMajor } from '@/features/auth/api/auth.api';
+import { generateStudentEmail } from '@/features/auth/utils/student-email.util';
 import { getApiErrorMessage } from '@/lib/api-error';
 
 const schema = z
@@ -22,13 +23,28 @@ const schema = z
       .min(1, 'Vui lòng nhập khóa sinh viên.')
       .regex(/^(?:K)?[1-9]\d*$/i, 'Khóa sinh viên chỉ gồm chữ số (Ví dụ: 19).'),
     confirmPassword: z.string().min(8, 'Mật khẩu cần có ít nhất 8 ký tự.'),
-    emailLocalPart: z
+    fullName: z
       .string()
       .trim()
-      .min(1, 'Vui lòng nhập email sinh viên.')
-      .max(230)
-      .regex(/^[^@\s]+$/, 'Chỉ nhập phần trước ký tự @.'),
-    fullName: z.string().trim().min(2, 'Vui lòng nhập họ và tên.').max(120),
+      .min(2, 'Vui lòng nhập họ và tên.')
+      .max(120)
+      .refine(
+        (val) => {
+          const parts = val.split(/\s+/).filter(Boolean);
+          if (parts.length === 0) {
+            return false;
+          }
+          const last = parts[parts.length - 1] ?? '';
+          const cleaned = last
+            .toLowerCase()
+            .replace(/đ/g, 'd')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]/g, '');
+          return cleaned.length > 0;
+        },
+        { message: 'Tên không hợp lệ để tạo email sinh viên.' },
+      ),
     majorId: z.string().min(1, 'Vui lòng chọn ngành đào tạo.'),
     password: z.string().min(8, 'Mật khẩu cần có ít nhất 8 ký tự.').max(128),
     studentCode: z
@@ -77,7 +93,6 @@ export function StudentRegistrationForm() {
     defaultValues: {
       cohort: '',
       confirmPassword: '',
-      emailLocalPart: '',
       fullName: '',
       majorId: '',
       password: '',
@@ -85,8 +100,7 @@ export function StudentRegistrationForm() {
     },
     resolver: zodResolver(schema as never),
   });
-  const emailLocalPart = watch('emailLocalPart');
-  const email = emailLocalPart ? `${emailLocalPart}@student.iuh.edu.vn` : '';
+
   const selectedMajorId = watch('majorId');
 
   useEffect(() => {
@@ -126,12 +140,17 @@ export function StudentRegistrationForm() {
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);
     try {
+      const generatedEmail = generateStudentEmail(values.studentCode, values.fullName);
+      if (!generatedEmail) {
+        setServerError('Không thể tạo email sinh viên từ MSSV và họ tên đã nhập.');
+        return;
+      }
       const rawCohort = values.cohort.trim().toUpperCase();
       const formattedCohort = rawCohort.startsWith('K') ? rawCohort : `K${rawCohort}`;
       const pending = await registerStudent({
         cohort: formattedCohort,
         confirmPassword: values.confirmPassword,
-        email,
+        email: generatedEmail,
         fullName: values.fullName,
         majorId: values.majorId,
         password: values.password,
@@ -144,9 +163,7 @@ export function StudentRegistrationForm() {
         fallback: 'Không thể gửi mã OTP. Vui lòng thử lại.',
       });
       setServerError(apiMessage);
-      if (/email/i.test(apiMessage)) {
-        setError('emailLocalPart', { type: 'manual', message: apiMessage });
-      } else if (/mã số sinh viên|mssv|student code/i.test(apiMessage)) {
+      if (/mã số sinh viên|mssv|student code/i.test(apiMessage)) {
         setError('studentCode', { type: 'manual', message: apiMessage });
       }
     }
@@ -155,7 +172,13 @@ export function StudentRegistrationForm() {
   return (
     <form className="mt-5 space-y-3" noValidate onSubmit={onSubmit}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <FormField label="Họ và tên" required error={errors.fullName?.message} htmlFor="fullName">
+        <FormField
+          label="Họ và tên"
+          required
+          error={errors.fullName?.message}
+          htmlFor="fullName"
+          className="sm:col-span-2"
+        >
           <input
             id="fullName"
             autoComplete="name"
@@ -165,6 +188,7 @@ export function StudentRegistrationForm() {
             {...register('fullName')}
           />
         </FormField>
+
         <FormField
           label="Mã số sinh viên"
           required
@@ -181,9 +205,18 @@ export function StudentRegistrationForm() {
             {...register('studentCode')}
           />
         </FormField>
-      </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <FormField label="Khóa sinh viên" required error={errors.cohort?.message} htmlFor="cohort">
+          <input
+            id="cohort"
+            inputMode="numeric"
+            placeholder="Ví dụ: 19"
+            disabled={isSubmitting}
+            className={inputClass}
+            {...register('cohort')}
+          />
+        </FormField>
+
         <FormField
           label="Khoa"
           required
@@ -244,51 +277,7 @@ export function StudentRegistrationForm() {
             ))}
           </Select>
         </FormField>
-      </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <FormField
-          label="Khóa sinh viên"
-          required
-          error={errors.cohort?.message}
-          htmlFor="cohort"
-          className="sm:col-span-1"
-        >
-          <input
-            id="cohort"
-            inputMode="numeric"
-            placeholder="Ví dụ: 19"
-            disabled={isSubmitting}
-            className={inputClass}
-            {...register('cohort')}
-          />
-        </FormField>
-
-        <FormField
-          label="Email sinh viên"
-          required
-          error={errors.emailLocalPart?.message}
-          className="sm:col-span-2"
-        >
-          <div className="flex">
-            <input
-              aria-label="Phần trước @ của email sinh viên"
-              placeholder="Ví dụ: 20012345.A"
-              disabled={isSubmitting}
-              className="border-line-strong focus:border-accent-strong focus:ring-accent/20 h-9.5 min-w-0 flex-1 rounded-l border px-3 text-sm outline-none focus:z-10 focus:ring-2"
-              {...register('emailLocalPart')}
-            />
-            <span
-              aria-hidden="true"
-              className="border-line-strong bg-surface-2 text-fg-muted flex h-9.5 shrink-0 items-center rounded-r border border-l-0 px-3 text-xs font-semibold"
-            >
-              @student.iuh.edu.vn
-            </span>
-          </div>
-        </FormField>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormField label="Mật khẩu" required error={errors.password?.message} htmlFor="password">
           <div className="relative">
             <input
@@ -311,6 +300,7 @@ export function StudentRegistrationForm() {
             </button>
           </div>
         </FormField>
+
         <FormField
           label="Nhập lại mật khẩu"
           required

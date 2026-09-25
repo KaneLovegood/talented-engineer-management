@@ -1,9 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import type { HydratedDocument } from 'mongoose';
+import { type HydratedDocument, SchemaTypes } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AchievementAttributeField } from '../../achievements/achievement.types';
-import type { CriterionScoringConfig } from '../scoring.types';
+import type { CriterionFormLayout, CriterionScoringConfig } from '../scoring.types';
 import { PublicationScope } from './scoring-set.schema';
 
 @Schema({ collection: 'scoring_criterion_templates', timestamps: true, versionKey: false })
@@ -58,6 +58,9 @@ export class CriterionTemplateEntity {
 
   @Prop({ default: () => ({ groups: [] }), type: Object })
   scoring!: CriterionScoringConfig;
+
+  @Prop({ default: null, type: SchemaTypes.Mixed })
+  formLayout!: CriterionFormLayout | null;
 
   @Prop({ default: null, index: true, type: String })
   createdByUserId!: string | null;

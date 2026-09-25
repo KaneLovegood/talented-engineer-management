@@ -162,7 +162,7 @@ function applicationScreenReducer(
   }
 }
 
-const STEP_LABELS = ['Đơn xin xét tuyển', 'Chọn thành tích', 'Lộ trình học tập', 'Kiểm tra và nộp'];
+const STEP_LABELS = ['Đơn xin xét tuyển', 'Chọn thành tích', 'Kế hoạch học tập', 'Kiểm tra và nộp'];
 
 export function StudentApplicationStepper({
   cycleId,
@@ -188,9 +188,8 @@ export function StudentApplicationStepper({
 
   const hasPhone = Boolean(studentProfile?.phone?.trim());
   const hasDob = Boolean(studentProfile?.dateOfBirth?.trim());
-  // Tạm thời ẩn kiểm tra thông tin cá nhân theo yêu cầu
-  const SHOW_PROFILE_CHECK = false;
-  const isProfileComplete = SHOW_PROFILE_CHECK ? hasPhone && hasDob : true;
+  const hasClass = Boolean(studentProfile?.className?.trim());
+  const isProfileComplete = hasPhone && hasDob && hasClass;
 
   const [screen, dispatch] = useReducer(applicationScreenReducer, initialScreenState);
   const [activeTab, setActiveTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>(initialTab);
@@ -439,6 +438,26 @@ export function StudentApplicationStepper({
   );
   const readOnly = expired || (submitted && !requiresCriteriaResubmission) || isRejected;
 
+  useEffect(() => {
+    if (
+      !profileQuery.isLoading &&
+      !isProfileComplete &&
+      !submitted &&
+      !isRejected &&
+      !isSupplementMode &&
+      activeTab === 'APPLY_STEPPER'
+    ) {
+      setActiveTab('CRITERIA_INFO');
+    }
+  }, [
+    profileQuery.isLoading,
+    isProfileComplete,
+    submitted,
+    isRejected,
+    isSupplementMode,
+    activeTab,
+  ]);
+
   const mandatoryStudentCriteria = useMemo(() => {
     if (!cycle) {
       return [];
@@ -508,10 +527,9 @@ export function StudentApplicationStepper({
 
   const isStep3Complete = useMemo(() => {
     return Boolean(
-      studyPlan.studyGoals?.trim() &&
       studyPlan.items &&
       studyPlan.items.length > 0 &&
-      studyPlan.items.some((item) => item.stage?.trim() || item.goals?.trim()),
+      studyPlan.items.some((item) => item.goals?.trim()),
     );
   }, [studyPlan]);
 
@@ -540,9 +558,7 @@ export function StudentApplicationStepper({
     if (step === 3) {
       if (!isStep3Complete) {
         setShowFormErrors(true);
-        notification.error(
-          'Vui lòng nhập mục tiêu học tập và thêm ít nhất một giai đoạn trong Lộ trình học tập.',
-        );
+        notification.error('Vui lòng thêm ít nhất một nội dung trong Kế hoạch học tập.');
         return;
       }
       setShowFormErrors(false);
@@ -563,7 +579,7 @@ export function StudentApplicationStepper({
       dispatch({
         message: {
           error: false,
-          text: 'Đã lưu hồ sơ nháp, thông tin đơn xét tuyển và lộ trình học tập thành công.',
+          text: 'Đã lưu hồ sơ nháp, thông tin đơn xét tuyển và kế hoạch học tập thành công.',
         },
         type: 'message',
       });
@@ -631,12 +647,12 @@ export function StudentApplicationStepper({
       dispatch({
         message: {
           error: true,
-          text: 'Vui lòng điền mục tiêu học tập và ít nhất một giai đoạn trong Lộ trình học tập (Bước 3).',
+          text: 'Vui lòng thêm ít nhất một nội dung trong Kế hoạch học tập (Bước 3).',
         },
         type: 'message',
       });
       dispatch({ step: 3, type: 'step' });
-      notification.error('Vui lòng hoàn thiện Lộ trình học tập trước khi nộp.');
+      notification.error('Vui lòng hoàn thiện Kế hoạch học tập trước khi nộp.');
       return;
     }
 
@@ -649,7 +665,7 @@ export function StudentApplicationStepper({
       if (letterEl && planEl) {
         const { file: pdfFile } = await exportApplicationAndStudyPlanPdf(
           [letterEl, planEl],
-          `Don_xet_tuyen_va_Lo_trinh_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
+          `Don_xet_tuyen_va_Ke_hoach_hoc_tap_KSTN_${applicationForm.studentCode || 'SV'}.pdf`,
         );
         const uploaded = await uploadAchievementAttachment(pdfFile);
         generatedPdfFileId = uploaded.id;
@@ -672,8 +688,8 @@ export function StudentApplicationStepper({
           error: false,
           text:
             submissionMethod === 'PAPER'
-              ? 'Đã nộp hồ sơ xét tuyển thành công! Vui lòng in đơn kèm lộ trình và nộp kèm minh chứng tại Văn phòng Khoa để được xác nhận.'
-              : 'Đã nộp hồ sơ xét tuyển và lộ trình học tập trực tuyến thành công.',
+              ? 'Đã nộp hồ sơ xét tuyển thành công! Vui lòng in đơn kèm kế hoạch học tập và nộp kèm minh chứng tại Văn phòng Khoa để được xác nhận.'
+              : 'Đã nộp hồ sơ xét tuyển và kế hoạch học tập trực tuyến thành công.',
         },
         type: 'message',
       });
@@ -808,11 +824,11 @@ export function StudentApplicationStepper({
 
             {/* Top-Right Action Area */}
             <div className="flex shrink-0 items-center gap-3">
-              {SHOW_PROFILE_CHECK && profileQuery.isLoading ? (
+              {profileQuery.isLoading ? (
                 <div className="flex items-center gap-2 text-xs text-slate-400">
                   <LoaderCircle className="size-4 animate-spin" /> Đang kiểm tra thông tin...
                 </div>
-              ) : SHOW_PROFILE_CHECK && !isProfileComplete ? (
+              ) : !isProfileComplete && !submitted && !isRejected && !isSupplementMode ? (
                 <div className="flex flex-col items-start gap-1.5 sm:items-end">
                   <div className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
                     <AlertTriangle className="size-3.5 shrink-0 text-amber-600" />
@@ -925,8 +941,52 @@ export function StudentApplicationStepper({
             </div>
           )}
 
-          {activeTab === 'CRITERIA_INFO' ? (
+          {activeTab === 'CRITERIA_INFO' ||
+          (!isProfileComplete && !submitted && !isRejected && !isSupplementMode) ? (
             <div className="space-y-6">
+              {!profileQuery.isLoading &&
+                !isProfileComplete &&
+                !submitted &&
+                !isRejected &&
+                !isSupplementMode && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-xs"
+                  >
+                    <div className="flex items-start gap-3">
+                      <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" />
+                      <div className="flex-1 space-y-1.5">
+                        <h4 className="text-sm font-bold text-amber-900">
+                          Cần cập nhật thông tin cá nhân trước khi nộp hồ sơ xét tuyển
+                        </h4>
+                        <p className="text-xs leading-relaxed text-amber-800">
+                          Để nộp hồ sơ xét tuyển vào đợt này, bạn cần cập nhật đầy đủ các thông tin
+                          bắt buộc (
+                          {[
+                            !hasPhone && 'Số điện thoại',
+                            !hasDob && 'Ngày sinh',
+                            !hasClass && 'Lớp sinh hoạt',
+                          ]
+                            .filter(Boolean)
+                            .join(', ')}
+                          ) tại trang Hồ sơ cá nhân. Hiện tại bạn chỉ có thể xem chi tiết thông tin
+                          và danh sách các tiêu chí đánh giá của đợt xét tuyển.
+                        </p>
+                        <div className="pt-1">
+                          <Link href="/dashboard/profile">
+                            <Button
+                              size="sm"
+                              className="cursor-pointer bg-amber-600 font-semibold text-white shadow-xs hover:bg-amber-700"
+                            >
+                              <User className="mr-1.5 size-4" /> Cập nhật thông tin cá nhân ngay
+                            </Button>
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
               {/* Overview Card */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-700">
                 <p className="font-semibold text-slate-900">{cycle.scoringRuleSet.title}</p>
@@ -1293,7 +1353,7 @@ export function StudentApplicationStepper({
                 </div>
               )}
 
-              {/* BƯỚC 3: Lộ trình học tập */}
+              {/* BƯỚC 3: Kế hoạch học tập */}
               {step === 3 && (
                 <StudyPlanForm
                   data={studyPlan}
@@ -1313,10 +1373,10 @@ export function StudentApplicationStepper({
                   <div className="shadow-3xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
                     <div>
                       <h4 className="text-xs font-bold text-slate-900">
-                        Xem trước Hồ sơ xét tuyển & Lộ trình học tập
+                        Xem trước Hồ sơ xét tuyển & Kế hoạch học tập
                       </h4>
                       <p className="mt-0.5 text-[11px] text-slate-500">
-                        Hồ sơ gồm Đơn xin xét tuyển (Phụ lục 1) và Bản Lộ trình học tập đính kèm.
+                        Hồ sơ gồm Đơn xin xét tuyển (Phụ lục 1) và Bản Kế hoạch học tập đính kèm.
                       </p>
                     </div>
 

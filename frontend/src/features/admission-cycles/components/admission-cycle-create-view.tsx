@@ -88,6 +88,13 @@ export function AdmissionCycleCreateView() {
   const availableVersions = selectedProgram?.scoringRuleSetVersions ?? [];
   const nextRoundNumber = selectedProgram?.nextRoundNumber ?? 1;
   const isRosterCycle = isRosterCycleType(type);
+  const programQuota =
+    selectedProgram?.targetStudentCount ?? selectedProgram?.studentsPerClass ?? null;
+  const isQuotaBelowProgram =
+    programQuota !== null &&
+    quota !== '' &&
+    !Number.isNaN(Number(quota)) &&
+    Number(quota) < programQuota;
 
   const filteredVersions = useMemo(() => {
     if (!criteriaSearch.trim()) {
@@ -394,11 +401,24 @@ export function AdmissionCycleCreateView() {
                             value={quota}
                             onChange={(e) => setQuota(e.target.value)}
                             placeholder="VD: 30"
-                            className="focus:border-accent mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none"
+                            className={`mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm text-slate-900 outline-none ${
+                              isQuotaBelowProgram
+                                ? 'border-amber-400 focus:border-amber-500'
+                                : 'focus:border-accent border-slate-200'
+                            }`}
                           />
-                          <p className="mt-1 text-[11px] text-slate-500">
-                            Tự sinh theo chỉ tiêu của chương trình
-                          </p>
+                          {isQuotaBelowProgram ? (
+                            <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-amber-600">
+                              <AlertCircle className="size-3.5 shrink-0" />
+                              <span>
+                                Chỉ tiêu thấp hơn chỉ tiêu chương trình ({programQuota} SV)
+                              </span>
+                            </p>
+                          ) : (
+                            <p className="mt-1 text-[11px] text-slate-500">
+                              Tự sinh theo chỉ tiêu của chương trình
+                            </p>
+                          )}
                         </div>
                       )}
                     </div>

@@ -9,11 +9,11 @@ import type { CriterionScoringConfig, ScoringMethod } from '@/features/scoring/t
 const getMethodLabel = (method: ScoringMethod): string => {
   switch (method) {
     case 'TIERS':
-      return 'Phân bậc / Bậc thang';
+      return 'Mức điểm cố định';
     case 'LINEAR':
-      return 'Tuyến tính';
+      return 'Mức điểm tăng/giảm';
     case 'MATRIX':
-      return 'Ma trận 2 chiều';
+      return 'Bảng tra 2 điều kiện';
   }
 };
 

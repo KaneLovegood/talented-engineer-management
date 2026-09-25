@@ -10,6 +10,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   OnModuleInit,
   UnsupportedMediaTypeException,
@@ -36,6 +37,7 @@ import {
   type ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
 } from '../enrollments/schemas/program-enrollment.schema';
+import { NotificationsService } from '../notifications/notifications.service';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
@@ -328,6 +330,7 @@ type CriterionScoreMode = 'PREVIEW' | 'FINAL';
 
 @Injectable()
 export class AchievementsService implements OnModuleInit {
+  private readonly logger = new Logger(AchievementsService.name);
   private readonly uploadDirectory: string;
   private readonly isMinio: boolean;
 
@@ -371,6 +374,7 @@ export class AchievementsService implements OnModuleInit {
     private readonly auditModel: Model<AuditLogDocument>,
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly programEnrollmentModel: Model<ProgramEnrollmentDocument>,
+    private readonly notificationsService: NotificationsService,
   ) {
     this.uploadDirectory =
       configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ??
@@ -708,6 +712,22 @@ export class AchievementsService implements OnModuleInit {
     dto: SaveApplicationDraftDto,
   ): Promise<StudentApplicationResponse> {
     this.assertStudent(user);
+    const student =
+      typeof this.connection.collection === 'function'
+        ? await this.connection.collection('students').findOne({ accountId: user.id })
+        : null;
+    if (student) {
+      const hasPhone = Boolean((student.phone as string | undefined)?.trim());
+      const hasDob = Boolean(student.dateOfBirth);
+      const hasClass = Boolean((student.className as string | undefined)?.trim());
+      if (!hasPhone || !hasDob || !hasClass) {
+        throw new BadRequestException({
+          code: 'STUDENT_PROFILE_INCOMPLETE',
+          message:
+            'Vui lòng cập nhật đầy đủ thông tin cá nhân (Số điện thoại, Ngày sinh, Lớp sinh hoạt) trước khi nộp hồ sơ xét tuyển.',
+        });
+      }
+    }
     const cycle = await this.loadCycleForStudent(user, cycleId, {
       allowSupplement: true,
       checkUniqueActiveProgramApplication: true,
@@ -952,6 +972,14 @@ export class AchievementsService implements OnModuleInit {
       await session.endSession();
     }
     const submitted = await this.applicationModel.findById(application._id).lean().exec();
+    if (submitted?.status === 'SUBMITTED') {
+      this.notificationsService.notifyApplicationSubmitted(application._id).catch((error) => {
+        this.logger.error(
+          `Failed to send application-submitted notification for application ${application._id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      });
+    }
     return this.mapApplication(submitted!);
   }
 
@@ -3307,6 +3335,16 @@ export class AchievementsService implements OnModuleInit {
       });
     } finally {
       await session.endSession();
+    }
+
+    if (dto.status === 'APPROVED') {
+      const score = Number(app.totalScore) || 0;
+      this.notificationsService.notifyApplicationApproved(id, score, app.result).catch((error) => {
+        this.logger.error(
+          `Failed to send application-approved notification for application ${id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      });
     }
 
     return this.getApplicationDetails(user, id);

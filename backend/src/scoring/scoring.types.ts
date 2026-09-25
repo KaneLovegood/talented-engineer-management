@@ -53,6 +53,39 @@ export interface ScoringGroup {
   disqualifyIfUnmatched?: boolean;
 }
 
+export type CriterionBlockType = 'QUESTION' | 'SECTION' | 'TEXT';
+export type QuestionControl = 'default' | 'radio' | 'dropdown' | 'scale';
+
+export interface CriterionQuestionBlock {
+  id: string;
+  type: 'QUESTION';
+  fieldKey: string;
+  control?: QuestionControl;
+  description?: string;
+}
+
+export interface CriterionSectionBlock {
+  id: string;
+  type: 'SECTION';
+  title: string;
+  description?: string;
+}
+
+export interface CriterionTextBlock {
+  id: string;
+  type: 'TEXT';
+  title?: string;
+  description: string;
+}
+
+export type CriterionFormBlock =
+  CriterionQuestionBlock | CriterionSectionBlock | CriterionTextBlock;
+
+export interface CriterionFormLayout {
+  version: 1;
+  blocks: CriterionFormBlock[];
+}
+
 export interface CriterionScoringConfig {
   groups: ScoringGroup[];
 }
@@ -91,6 +124,7 @@ export interface CriterionTemplateResponse {
   allowMultipleEvidence?: boolean;
   inputSchema: AchievementAttributeField[];
   scoring: CriterionScoringConfig;
+  formLayout?: CriterionFormLayout | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -169,6 +203,7 @@ export interface EvaluationCriterionResponse {
   creditConfig: CreditRegulationConfigResponse | null;
   professionalTrainingConfig: ProfessionalTrainingConfigResponse | null;
   rules: ScoringRuleResponse[];
+  formLayout?: CriterionFormLayout | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -319,6 +354,7 @@ export interface ReusableCriterionSummary {
   creditConfig: CreditRegulationConfigResponse | null;
   professionalTrainingConfig: ProfessionalTrainingConfigResponse | null;
   ruleCount: number;
+  formLayout?: CriterionFormLayout | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -1,0 +1,65 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import type { HydratedDocument } from 'mongoose';
+import { v7 as uuidv7 } from 'uuid';
+
+export const NOTIFICATION_TYPES = [
+  'CYCLE_OPENED',
+  'APPLICATION_SUBMITTED',
+  'APPLICATION_APPROVED',
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export const NOTIFICATION_CHANNELS = ['IN_APP', 'EMAIL', 'BOTH'] as const;
+export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+
+export const NOTIFICATION_DELIVERY_STATUSES = ['PENDING', 'SENT', 'FAILED'] as const;
+export type NotificationDeliveryStatus = (typeof NOTIFICATION_DELIVERY_STATUSES)[number];
+
+@Schema({ collection: 'notifications', timestamps: true, versionKey: false })
+export class NotificationEntity {
+  @Prop({ default: uuidv7, type: String })
+  _id!: string;
+
+  @Prop({ index: true, required: true, type: String })
+  recipientUserId!: string;
+
+  @Prop({ enum: NOTIFICATION_TYPES, index: true, required: true, type: String })
+  type!: NotificationType;
+
+  @Prop({ required: true, trim: true, type: String })
+  title!: string;
+
+  @Prop({ required: true, trim: true, type: String })
+  message!: string;
+
+  @Prop({ default: {}, type: Object })
+  data!: Record<string, unknown>;
+
+  @Prop({
+    default: 'BOTH',
+    enum: NOTIFICATION_CHANNELS,
+    required: true,
+    type: String,
+  })
+  channel!: NotificationChannel;
+
+  @Prop({ default: false, index: true, type: Boolean })
+  read!: boolean;
+
+  @Prop({ default: null, type: Date })
+  readAt!: Date | null;
+
+  @Prop({
+    default: 'PENDING',
+    enum: NOTIFICATION_DELIVERY_STATUSES,
+    required: true,
+    type: String,
+  })
+  deliveryStatus!: NotificationDeliveryStatus;
+
+  createdAt!: Date;
+  updatedAt!: Date;
+}
+
+export type NotificationDocument = HydratedDocument<NotificationEntity>;
+export const NotificationSchema = SchemaFactory.createForClass(NotificationEntity);

@@ -1,0 +1,535 @@
+'use client';
+
+import { FileText, Paperclip, X } from 'lucide-react';
+import React, { useId, useRef, useState } from 'react';
+import type { FieldErrors, UseFormRegister, UseFormSetValue, UseFormWatch } from 'react-hook-form';
+
+import { DateInput } from '@/components/ui/date-input';
+import { SimpleTooltip } from '@/components/ui/tooltip';
+import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
+import type {
+  CriterionFormLayout,
+  CriterionQuestionBlock,
+  CriterionSectionBlock,
+  CriterionTextBlock,
+} from '@/features/scoring/types/scoring.types';
+
+import { normalizeFormLayout } from './form-layout.adapter';
+
+export interface CriterionFormRendererProps {
+  fields: AchievementAttributeField[];
+  layout?: CriterionFormLayout | null;
+  mode?: 'submission' | 'preview' | 'readonly';
+  values?: Record<string, any>;
+  onChange?: (key: string, value: any) => void;
+  register?: UseFormRegister<any>;
+  setValue?: UseFormSetValue<any>;
+  watch?: UseFormWatch<any>;
+  errors?: FieldErrors<any>;
+  // Header / Metadata props
+  showHeader?: boolean;
+  criterionName?: string;
+  criterionDescription?: string;
+  isMandatory?: boolean;
+  maxScore?: number;
+  weight?: number;
+  allowMultipleEvidence?: boolean;
+  showEvidenceUpload?: boolean;
+  evidenceFiles?: File[];
+  onEvidenceFilesChange?: (files: File[]) => void;
+}
+
+const inputBaseClass =
+  'w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-accent focus:ring-1 focus:ring-accent/15 disabled:bg-slate-100';
+
+function getFieldHelperText(field: AchievementAttributeField): string {
+  const v = field.validation;
+  if (!v) {
+    return '';
+  }
+
+  if (field.type === 'number') {
+    const parts: string[] = [];
+    if (v.min !== undefined && v.min !== null && v.max !== undefined && v.max !== null) {
+      parts.push(`từ ${v.min} đến ${v.max}`);
+    } else if (v.min !== undefined && v.min !== null) {
+      parts.push(`tối thiểu ${v.min}`);
+    } else if (v.max !== undefined && v.max !== null) {
+      parts.push(`tối đa ${v.max}`);
+    }
+    if (v.integer) {
+      parts.push('số nguyên');
+    }
+    return parts.length > 0 ? `Giới hạn: ${parts.join(', ')}` : '';
+  }
+
+  if (field.type === 'text' || field.type === 'textarea') {
+    const parts: string[] = [];
+    if (
+      v.minLength !== undefined &&
+      v.minLength !== null &&
+      v.maxLength !== undefined &&
+      v.maxLength !== null
+    ) {
+      parts.push(`từ ${v.minLength} đến ${v.maxLength} ký tự`);
+    } else if (v.minLength !== undefined && v.minLength !== null) {
+      parts.push(`tối thiểu ${v.minLength} ký tự`);
+    } else if (v.maxLength !== undefined && v.maxLength !== null) {
+      parts.push(`tối đa ${v.maxLength} ký tự`);
+    }
+    return parts.length > 0 ? `Độ dài: ${parts.join(', ')}` : '';
+  }
+
+  return '';
+}
+
+export function CriterionFormRenderer({
+  allowMultipleEvidence = false,
+  criterionDescription,
+  criterionName,
+  errors,
+  evidenceFiles: externalEvidenceFiles,
+  fields,
+  isMandatory,
+  layout,
+  maxScore: _maxScore,
+  mode = 'preview',
+  onChange,
+  onEvidenceFilesChange,
+  register: _register,
+  setValue,
+  showEvidenceUpload,
+  showHeader = false,
+  values: externalValues,
+  watch,
+  weight,
+}: CriterionFormRendererProps) {
+  const componentInstanceId = useId();
+  const [internalValues, setInternalValues] = useState<Record<string, any>>({});
+  const [internalEvidenceFiles, setInternalEvidenceFiles] = useState<File[]>([]);
+  const evidenceFiles = externalEvidenceFiles ?? internalEvidenceFiles;
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const resolvedLayout = normalizeFormLayout(layout, fields);
+  const fieldsMap = new Map(fields.map((f) => [f.key, f]));
+
+  const shouldShowEvidence =
+    showEvidenceUpload ?? (allowMultipleEvidence !== undefined || mode === 'preview');
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files ?? []);
+    if (!selected.length) {
+      return;
+    }
+
+    let nextFiles: File[];
+    if (allowMultipleEvidence) {
+      nextFiles = [...evidenceFiles, ...selected];
+    } else {
+      nextFiles = [selected[0]];
+    }
+
+    if (onEvidenceFilesChange) {
+      onEvidenceFilesChange(nextFiles);
+    } else {
+      setInternalEvidenceFiles(nextFiles);
+    }
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveFile = (index: number) => {
+    const nextFiles = evidenceFiles.filter((_, i) => i !== index);
+    if (onEvidenceFilesChange) {
+      onEvidenceFilesChange(nextFiles);
+    } else {
+      setInternalEvidenceFiles(nextFiles);
+    }
+  };
+
+  const handleClearAllFiles = () => {
+    if (onEvidenceFilesChange) {
+      onEvidenceFilesChange([]);
+    } else {
+      setInternalEvidenceFiles([]);
+    }
+  };
+
+  const getValue = (key: string): any => {
+    if (mode === 'submission' && watch) {
+      return watch(`attributes.${key}`);
+    }
+    if (externalValues && key in externalValues) {
+      return externalValues[key];
+    }
+    return internalValues[key] ?? '';
+  };
+
+  const handleFieldChange = (key: string, val: any) => {
+    if (mode === 'submission' && setValue) {
+      setValue(`attributes.${key}`, val, {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
+      return;
+    }
+    if (onChange) {
+      onChange(key, val);
+    } else {
+      setInternalValues((prev) => ({ ...prev, [key]: val }));
+    }
+  };
+
+  const getFieldError = (key: string): string | undefined => {
+    if (!errors?.attributes) {
+      return undefined;
+    }
+    const attrErrors = errors.attributes as Record<string, { message?: string } | undefined>;
+    return attrErrors[key]?.message;
+  };
+
+  return (
+    <div className="w-full space-y-4 font-sans text-slate-900">
+      {/* Optional Header Banner */}
+      {showHeader && (criterionName || criterionDescription) && (
+        <div className="border-line rounded-xl border bg-white p-5 shadow-2xs sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h2 className="text-accent text-lg font-bold tracking-tight sm:text-xl">
+              {criterionName || 'Tiêu chí đánh giá'}
+            </h2>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {isMandatory && (
+                <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-rose-700 uppercase">
+                  Bắt buộc
+                </span>
+              )}
+              {weight !== undefined && weight > 0 && (
+                <SimpleTooltip
+                  content={
+                    <span>
+                      Hệ số nhân <strong>x{weight}</strong>: Điểm đạt được của tiêu chí này sẽ được
+                      nhân với hệ số {weight} khi tổng hợp điểm xét duyệt.
+                    </span>
+                  }
+                >
+                  <span className="cursor-help rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-200/80">
+                    Trọng số: {weight}
+                  </span>
+                </SimpleTooltip>
+              )}
+            </div>
+          </div>
+          {criterionDescription && (
+            <p className="mt-2 text-xs leading-relaxed whitespace-pre-line text-slate-600">
+              {criterionDescription}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Render Blocks */}
+      {resolvedLayout.blocks.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 px-4 py-12 text-center text-xs text-slate-500">
+          Chưa có trường thông tin nào trong biểu mẫu.
+        </div>
+      ) : (
+        resolvedLayout.blocks.map((block) => {
+          if (block.type === 'SECTION') {
+            const section = block as CriterionSectionBlock;
+            return (
+              <div
+                key={section.id}
+                className="border-line rounded-xl border bg-slate-50/70 p-5 sm:p-6"
+              >
+                <h3 className="text-accent text-base font-bold tracking-tight">
+                  {section.title || 'Phần không có tiêu đề'}
+                </h3>
+                {section.description && (
+                  <p className="mt-1 text-xs leading-relaxed whitespace-pre-line text-slate-600">
+                    {section.description}
+                  </p>
+                )}
+              </div>
+            );
+          }
+
+          if (block.type === 'TEXT') {
+            const textBlock = block as CriterionTextBlock;
+            return (
+              <div
+                key={textBlock.id}
+                className="border-line rounded-xl border bg-white p-5 shadow-2xs sm:p-6"
+              >
+                {textBlock.title && (
+                  <h4 className="text-sm font-semibold text-slate-900">{textBlock.title}</h4>
+                )}
+                {textBlock.description && (
+                  <p className="mt-1 text-xs leading-relaxed whitespace-pre-line text-slate-600">
+                    {textBlock.description}
+                  </p>
+                )}
+              </div>
+            );
+          }
+
+          // QUESTION block
+          const qBlock = block as CriterionQuestionBlock;
+          const field = fieldsMap.get(qBlock.fieldKey);
+          if (!field) {
+            return null;
+          }
+
+          const currentValue = getValue(field.key);
+          const error = getFieldError(field.key);
+          const helperText = getFieldHelperText(field);
+          const isRequired = field.required;
+          const control = qBlock.control ?? (field.type === 'select' ? 'radio' : 'default');
+
+          return (
+            <div
+              key={qBlock.id}
+              className={`rounded-xl border bg-white p-5 shadow-2xs transition-colors sm:p-6 ${
+                error ? 'border-rose-400 ring-1 ring-rose-400/20' : 'border-line'
+              }`}
+            >
+              {/* Question Label */}
+              <div className="mb-3">
+                <label className="block text-sm font-semibold text-slate-900">
+                  {field.label}
+                  {isRequired && <span className="ml-1 text-rose-500">*</span>}
+                </label>
+                {qBlock.description && (
+                  <p className="mt-0.5 text-xs whitespace-pre-line text-slate-500">
+                    {qBlock.description}
+                  </p>
+                )}
+              </div>
+
+              {/* Question Input */}
+              <div className="mt-2">
+                {field.type === 'select' && control === 'radio' ? (
+                  <div className="space-y-2">
+                    {field.options && field.options.length > 0 ? (
+                      field.options.map((opt) => {
+                        const isSelected = String(currentValue) === opt;
+                        const optionInputId = `${componentInstanceId}_${qBlock.id}_${opt}`;
+                        return (
+                          <label
+                            key={opt}
+                            htmlFor={optionInputId}
+                            className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-sm transition ${
+                              isSelected
+                                ? 'border-accent bg-accent/5 text-accent font-semibold'
+                                : 'border-line bg-white text-slate-800 hover:border-slate-300'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              id={optionInputId}
+                              name={`radio_${qBlock.id}`}
+                              value={opt}
+                              checked={isSelected}
+                              disabled={mode === 'readonly'}
+                              onChange={() => handleFieldChange(field.key, opt)}
+                              className="accent-accent size-4"
+                            />
+                            <span>{opt}</span>
+                          </label>
+                        );
+                      })
+                    ) : (
+                      <p className="text-xs text-slate-500 italic">Chưa có lựa chọn nào.</p>
+                    )}
+                  </div>
+                ) : field.type === 'select' && control === 'scale' ? (
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {field.options && field.options.length > 0 ? (
+                        field.options.map((opt) => {
+                          const isSelected = String(currentValue) === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              disabled={mode === 'readonly'}
+                              onClick={() => handleFieldChange(field.key, opt)}
+                              className={`grid min-h-10 min-w-10 place-items-center rounded-lg border px-3 text-sm font-semibold transition ${
+                                isSelected
+                                  ? 'border-accent bg-accent text-white shadow-xs'
+                                  : 'border-line bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50'
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })
+                      ) : (
+                        <p className="text-xs text-slate-500 italic">Chưa có nấc thang điểm nào.</p>
+                      )}
+                    </div>
+                  </div>
+                ) : field.type === 'select' ? (
+                  <select
+                    value={currentValue ?? ''}
+                    disabled={mode === 'readonly'}
+                    onChange={(e) => handleFieldChange(field.key, e.target.value)}
+                    className={inputBaseClass}
+                  >
+                    <option value="">Chọn một giá trị...</option>
+                    {field.options?.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                ) : field.type === 'textarea' ? (
+                  <textarea
+                    rows={3}
+                    value={currentValue ?? ''}
+                    disabled={mode === 'readonly'}
+                    onChange={(e) => handleFieldChange(field.key, e.target.value)}
+                    placeholder={field.placeholder || 'Nhập câu trả lời...'}
+                    minLength={field.validation?.minLength}
+                    maxLength={field.validation?.maxLength}
+                    className={`${inputBaseClass} min-h-20 resize-y`}
+                  />
+                ) : field.type === 'date' ? (
+                  <DateInput
+                    value={currentValue ?? ''}
+                    disabled={mode === 'readonly'}
+                    onChange={(val) => handleFieldChange(field.key, val)}
+                    placeholder={field.placeholder || 'dd/mm/yyyy'}
+                    error={Boolean(error)}
+                    className={inputBaseClass}
+                  />
+                ) : (
+                  <input
+                    type={field.type}
+                    value={currentValue ?? ''}
+                    disabled={mode === 'readonly'}
+                    onChange={(e) => handleFieldChange(field.key, e.target.value)}
+                    placeholder={field.placeholder || 'Nhập câu trả lời...'}
+                    min={field.type === 'number' ? field.validation?.min : undefined}
+                    max={field.type === 'number' ? field.validation?.max : undefined}
+                    step={
+                      field.type === 'number'
+                        ? field.validation?.step !== undefined
+                          ? field.validation.step
+                          : field.validation?.integer
+                            ? '1'
+                            : 'any'
+                        : undefined
+                    }
+                    minLength={field.type === 'text' ? field.validation?.minLength : undefined}
+                    maxLength={field.type === 'text' ? field.validation?.maxLength : undefined}
+                    className={inputBaseClass}
+                  />
+                )}
+              </div>
+
+              {/* Helper text or validation message */}
+              {error ? (
+                <p className="mt-1.5 text-xs font-medium text-rose-600">{error}</p>
+              ) : helperText ? (
+                <p className="mt-1.5 text-[11px] text-slate-500">{helperText}</p>
+              ) : null}
+            </div>
+          );
+        })
+      )}
+
+      {/* Evidence Upload Section */}
+      {shouldShowEvidence && (
+        <div className="border-line rounded-xl border bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold tracking-wider text-slate-800 uppercase">
+                Minh chứng kèm theo
+              </span>
+              {isMandatory && <span className="font-bold text-rose-600">*</span>}
+            </div>
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+              {allowMultipleEvidence ? 'Cho phép nộp nhiều file' : 'Tối đa 1 file'}
+            </span>
+          </div>
+
+          <p className="mt-2.5 text-xs text-slate-500">
+            {allowMultipleEvidence
+              ? 'Tải lên các tệp minh chứng chứng minh thành tích của bạn (PDF, PNG, JPG, tối đa 10MB/file).'
+              : 'Tải lên 1 tệp minh chứng chứng minh thành tích của bạn (PDF, PNG, JPG, tối đa 10MB).'}
+          </p>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple={allowMultipleEvidence}
+            accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+            className="hidden"
+            onChange={handleFileSelect}
+          />
+
+          {/* Action button to add file */}
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={mode === 'readonly'}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900 active:scale-98 disabled:opacity-50"
+            >
+              <Paperclip className="size-3.5 text-slate-500" />
+              <span>Thêm file</span>
+            </button>
+
+            {allowMultipleEvidence && evidenceFiles.length > 1 && (
+              <button
+                type="button"
+                disabled={mode === 'readonly'}
+                onClick={handleClearAllFiles}
+                className="text-xs text-rose-600 transition hover:underline disabled:opacity-50"
+              >
+                Xóa tất cả ({evidenceFiles.length})
+              </button>
+            )}
+          </div>
+
+          {/* Uploaded Files List */}
+          {evidenceFiles.length > 0 && (
+            <div className="mt-3.5 space-y-2">
+              {evidenceFiles.map((file, idx) => (
+                <div
+                  key={`${file.name}-${idx}`}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <FileText className="size-4 shrink-0 text-slate-400" />
+                    <span className="truncate font-medium text-slate-800">{file.name}</span>
+                    <span className="shrink-0 text-[11px] text-slate-500">
+                      ({(file.size / (1024 * 1024)).toFixed(2)} MB)
+                    </span>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                      Đã đính kèm
+                    </span>
+                    {mode !== 'readonly' && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFile(idx)}
+                        title="Xóa tệp này"
+                        className="rounded p-1 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

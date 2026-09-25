@@ -112,6 +112,8 @@
   --radius-md: var(--r-md);
   --radius-lg: var(--r-lg);
   --radius-xl: var(--r-xl);
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
   --radius-pill: var(--r-pill);
 
   /* Shadows */
@@ -137,8 +139,8 @@
   --color-surface-tint: #395ca5;
 
   /* Lines & Borders */
-  --color-line: #c4c6d2;
-  --color-line-strong: #747782;
+  --color-line: #e2e8f0;
+  --color-line-strong: #94a3b8;
 
   /* Typography / Foregrounds */
   --color-fg: #191c1e;
@@ -179,11 +181,11 @@
   --color-tier-high: #0b6b3e;
 
   /* Corner Radii */
-  --r-xs: 4px;
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 16px;
-  --r-xl: 24px;
+  --r-xs: 2px;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --r-xl: 12px;
   --r-pill: 9999px;
   --radius: 0.5rem;
 
