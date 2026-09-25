@@ -54,6 +54,7 @@ import {
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../scoring/schemas/scoring-set-version.schema';
+import type { CriterionScoreBreakdownRow } from '../scoring/scoring.types';
 import { MinioStorageService } from '../storage/minio-storage.service';
 import type {
   AchievementAttachmentResponse,
@@ -3126,6 +3127,282 @@ export class AchievementsService implements OnModuleInit {
           },
         };
       }),
+    };
+  }
+
+  async getCriteriaAppraisalForReviewer(user: AuthUser, cycleId: string): Promise<any> {
+    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
+    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
+    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
+
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+      throw new ForbiddenException('Bạn không có quyền xem danh sách thẩm định.');
+    }
+
+    const cycle = await this.evaluationCycleModel.findById(cycleId).exec();
+    if (!cycle) {
+      throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
+    }
+
+    if (!isSystemAdmin && !(await this.canReviewProgram(user, cycle.programId))) {
+      throw new ForbiddenException('Bạn không có quyền truy cập đợt xét tuyển này.');
+    }
+
+    let criteria: any[] = [];
+    if (cycle.scoringRuleSetVersionId) {
+      criteria = await this.criterionModel
+        .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
+        .sort({ code: 1 })
+        .lean()
+        .exec();
+    }
+
+    const applications = await this.applicationModel
+      .find({ evaluationCycleId: cycleId, status: { $ne: 'DRAFT' } })
+      .sort({ submittedAt: -1 })
+      .exec();
+
+    const studentIds = applications.map((a) => a.studentId);
+    const students = await this.authUserModel
+      .find({ _id: { $in: studentIds } })
+      .lean()
+      .exec();
+    const studentMap = new Map(students.map((s) => [s._id.toString(), s]));
+
+    const appIds = applications.map((a) => a._id);
+    const allAchievements = await this.applicationAchievementModel
+      .find({ applicationId: { $in: appIds } })
+      .lean()
+      .exec();
+
+    const achTypeIds = allAchievements
+      .map((a) => (a.achievementSnapshot as any)?.achievementTypeId)
+      .filter(Boolean);
+    const types = await this.achievementTypeModel
+      .find({ _id: { $in: achTypeIds } })
+      .lean()
+      .exec();
+    const typeMap = new Map(types.map((t) => [t._id.toString(), t]));
+
+    const achsByAppId = new Map<string, any[]>();
+    for (const ach of allAchievements) {
+      const snap = (ach.achievementSnapshot || {}) as any;
+      const typeInfo = typeMap.get(snap.achievementTypeId?.toString());
+      const enrichedAch = {
+        ...ach,
+        achievementTypeName: typeInfo?.name ?? snap.achievementTypeName ?? 'Thành tích',
+        snapshot: {
+          ...snap,
+          achievementTypeName: typeInfo?.name ?? snap.achievementTypeName ?? 'Thành tích',
+        },
+      };
+      const list = achsByAppId.get(ach.applicationId) || [];
+      list.push(enrichedAch);
+      achsByAppId.set(ach.applicationId, list);
+    }
+
+    const rows: any[] = [];
+    for (const app of applications) {
+      const student = studentMap.get(app.studentId);
+      const appAchs = achsByAppId.get(app._id) || [];
+
+      let computedScores: any[] = [];
+      if (cycle.scoringRuleSetVersionId) {
+        try {
+          computedScores = await this.calculateCriterionScores(
+            app._id,
+            cycle.scoringRuleSetVersionId,
+            'PREVIEW',
+          );
+        } catch {
+          computedScores = [];
+        }
+      }
+      const computedMap = new Map<string, any>(computedScores.map((c) => [c.criterionCode, c]));
+      const scoreBreakdownMap = new Map<string, any>(
+        (app.scoreBreakdown || []).map((b: any) => [b.criterionCode, b]),
+      );
+
+      const criterionSubmissions: Record<string, any> = {};
+
+      for (const crit of criteria) {
+        const primaryAch = appAchs.find((a) => a.criterionCode === crit.code) ?? null;
+        const snap = (primaryAch?.achievementSnapshot || {}) as any;
+
+        const computed = computedMap.get(crit.code);
+        const autoScore = computed ? Number(computed.score ?? 0) : 0;
+
+        const manualEntry = scoreBreakdownMap.get(crit.code);
+        const isAutoScored = manualEntry ? manualEntry.isAutoScored !== false : true;
+        const manualScore =
+          manualEntry?.score !== undefined ? Number(manualEntry.score) : autoScore;
+        const activeScore = isAutoScored ? autoScore : manualScore;
+
+        criterionSubmissions[crit.code] = {
+          hasSubmission: Boolean(primaryAch),
+          achievementId: primaryAch?._id ?? null,
+          sourceAchievementId: primaryAch?.sourceAchievementId ?? null,
+          reviewStatus:
+            primaryAch?.reviewStatus ?? (crit.isMandatory ? 'PENDING' : 'NOT_SUBMITTED'),
+          reviewerComment: primaryAch?.reviewerComment ?? '',
+          title: snap.title || snap.name || primaryAch?.achievementTypeName || '',
+          attributes: snap.attributes || {},
+          numericValue: snap.numericValue ?? null,
+          files: primaryAch?.files || snap.evidenceFiles || snap.files || [],
+          autoScore: Math.round(autoScore * 100) / 100,
+          manualScore: Math.round(manualScore * 100) / 100,
+          activeScore: Math.round(activeScore * 100) / 100,
+          isAutoScored,
+          evidenceReviewStatus: computed?.evidenceReviewStatus ?? null,
+          details: computed?.details ?? null,
+        };
+      }
+
+      rows.push({
+        applicationId: app._id,
+        studentId: app.studentId,
+        studentName: student?.name ?? 'Sinh viên',
+        studentCode: student?.institutionalCode ?? 'N/A',
+        applicationStatus: app.status,
+        submissionMethod: app.submissionMethod,
+        submittedAt: app.submittedAt?.toISOString() ?? null,
+        totalScore: Number(app.totalScore.toString()),
+        applicationForm: app.applicationForm ?? {},
+        studyPlan: app.studyPlan ?? {},
+        applicationPdfFileId: app.applicationPdfFileId ?? null,
+        criterionSubmissions,
+      });
+    }
+
+    return {
+      cycleId: cycle._id,
+      cycleName: cycle.name,
+      cycleStatus: cycle.status,
+      academicYear: cycle.academicYear,
+      criteria: criteria.map((c) => ({
+        id: c._id,
+        code: c.code,
+        name: c.name,
+        description: c.description,
+        maxScore: Number(c.maxScore?.toString?.() ?? c.maxScore ?? 10),
+        weight: Number(c.weight?.toString?.() ?? c.weight ?? 1),
+        isMandatory: c.isMandatory ?? false,
+        inputSchema: c.inputSchema ?? [],
+      })),
+      rows,
+    };
+  }
+
+  async updateSingleCriterionScore(
+    user: AuthUser,
+    applicationId: string,
+    criterionCode: string,
+    dto: { score?: number; isAutoScored: boolean },
+  ): Promise<any> {
+    const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
+    const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
+    const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
+
+    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+      throw new ForbiddenException('Bạn không có quyền chấm điểm.');
+    }
+
+    const app = await this.applicationModel.findById(applicationId).exec();
+    if (!app) {
+      throw new NotFoundException('Không tìm thấy hồ sơ.');
+    }
+
+    const cycle = await this.evaluationCycleModel.findById(app.evaluationCycleId).exec();
+    if (!cycle || !(await this.canReviewProgram(user, cycle.programId))) {
+      throw new ForbiddenException('Bạn không có quyền chấm điểm hồ sơ này.');
+    }
+    this.assertReviewCanProceed(app, cycle);
+
+    let criteria: any[] = [];
+    if (cycle.scoringRuleSetVersionId) {
+      criteria = await this.criterionModel
+        .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId })
+        .lean()
+        .exec();
+    }
+
+    let computedScores: any[] = [];
+    if (cycle.scoringRuleSetVersionId) {
+      try {
+        computedScores = await this.calculateCriterionScores(
+          applicationId,
+          cycle.scoringRuleSetVersionId,
+          'PREVIEW',
+        );
+      } catch {
+        computedScores = [];
+      }
+    }
+    const computedMap = new Map<string, any>(computedScores.map((c) => [c.criterionCode, c]));
+
+    const existingBreakdown = [...(app.scoreBreakdown || [])];
+    const targetCriterion = criteria.find((c) => c.code === criterionCode);
+    const critName = targetCriterion?.name || criterionCode;
+
+    const autoScore = computedMap.get(criterionCode)?.score ?? 0;
+    const finalScore = dto.isAutoScored ? autoScore : (dto.score ?? autoScore);
+
+    const existingIdx = existingBreakdown.findIndex((b: any) => b.criterionCode === criterionCode);
+    const computedRow = computedMap.get(criterionCode);
+    const baseRow: CriterionScoreBreakdownRow = (existingIdx >= 0
+      ? existingBreakdown[existingIdx]
+      : computedRow) ?? {
+      criterionId: targetCriterion?._id?.toString() ?? '',
+      criterionCode,
+      criterionName: critName,
+      rawScore: finalScore,
+      weight: Number(targetCriterion?.weight?.toString?.() ?? targetCriterion?.weight ?? 1),
+      score: finalScore,
+      maxScore: Number(targetCriterion?.maxScore?.toString?.() ?? targetCriterion?.maxScore ?? 10),
+      maxWeightedScore: Number(
+        targetCriterion?.maxScore?.toString?.() ?? targetCriterion?.maxScore ?? 10,
+      ),
+      isAutoScored: dto.isAutoScored,
+      fellBack: false,
+      disqualified: false,
+      sourceAchievementId: null,
+      details: [],
+    };
+
+    const updatedRow: CriterionScoreBreakdownRow = {
+      ...baseRow,
+      score: finalScore,
+      rawScore: dto.isAutoScored ? (computedRow?.rawScore ?? finalScore) : finalScore,
+      isAutoScored: dto.isAutoScored,
+    };
+
+    if (existingIdx >= 0) {
+      existingBreakdown[existingIdx] = updatedRow;
+    } else {
+      existingBreakdown.push(updatedRow);
+    }
+
+    let newTotal = 0;
+    for (const crit of criteria) {
+      const breakdownRow = existingBreakdown.find((b: any) => b.criterionCode === crit.code);
+      if (breakdownRow) {
+        newTotal += Number(breakdownRow.score || 0);
+      } else {
+        newTotal += Number(computedMap.get(crit.code)?.score || 0);
+      }
+    }
+
+    app.scoreBreakdown = existingBreakdown;
+    app.totalScore = Types.Decimal128.fromString((Math.round(newTotal * 100) / 100).toFixed(2));
+    await app.save();
+
+    return {
+      applicationId: app._id,
+      criterionCode,
+      score: finalScore,
+      isAutoScored: dto.isAutoScored,
+      totalScore: Number(app.totalScore.toString()),
+      scoreBreakdown: app.scoreBreakdown,
     };
   }
 

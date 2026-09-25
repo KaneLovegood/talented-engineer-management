@@ -4,16 +4,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
+  Award,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
   Download,
   Edit,
-  Eye,
   FileCheck,
   FileCheck2,
   FileText,
+  GraduationCap,
   Lock,
   PenTool,
   RotateCcw,
@@ -42,12 +43,18 @@ import {
   updateReviewerApplicationStatus,
   uploadAchievementAttachment,
 } from '@/features/achievements/api/achievements.api';
-import type { AchievementType } from '@/features/achievements/types/achievement.types';
+import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
+import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
+import type {
+  AchievementType,
+  StudyPlanData,
+} from '@/features/achievements/types/achievement.types';
 import {
   admissionCycleErrorMessage,
   confirmPaperApplication,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import { ApplicationFormCanvas } from '@/features/admission-cycles/components/application-form-canvas';
+import { CriteriaAppraisalTableView } from '@/features/admission-cycles/components/criteria-appraisal-table-view';
 import { PaperApplicationDialog } from '@/features/admission-cycles/components/paper-application-dialog';
 import {
   admissionCycleQueryKeys,
@@ -144,6 +151,139 @@ function getFieldLabel(key: string, typeDefinitions?: AchievementType[]): string
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+interface DisplayAttribute {
+  key: string;
+  label: string;
+  value: string;
+}
+
+function getCleanStudentAttributes(
+  snap: any,
+  criterion?: any,
+  typeDefinitions?: AchievementType[],
+): DisplayAttribute[] {
+  if (!snap) {
+    return [];
+  }
+
+  const rawAttrs: Record<string, unknown> =
+    typeof snap.attributes === 'object' &&
+    snap.attributes !== null &&
+    !Array.isArray(snap.attributes)
+      ? snap.attributes
+      : {};
+
+  const schemaFields: Array<{
+    code?: string;
+    key?: string;
+    label: string;
+    type?: string;
+    options?: Array<{ label: string; value: string }>;
+  }> = [];
+
+  if (Array.isArray(criterion?.inputSchema)) {
+    for (const f of criterion.inputSchema) {
+      schemaFields.push(f);
+    }
+  }
+
+  if (typeDefinitions && snap.achievementTypeId) {
+    const typeDef = typeDefinitions.find(
+      (t) => t.id === snap.achievementTypeId || (t as any)._id === snap.achievementTypeId,
+    );
+    if (typeDef?.attributesSchema) {
+      for (const f of typeDef.attributesSchema) {
+        schemaFields.push(f as any);
+      }
+    }
+    if (typeDef?.schemas) {
+      for (const s of typeDef.schemas) {
+        if (s.fields) {
+          for (const f of s.fields) {
+            schemaFields.push(f as any);
+          }
+        }
+      }
+    }
+  }
+
+  const results: DisplayAttribute[] = [];
+  const processedKeys = new Set<string>();
+
+  for (const field of schemaFields) {
+    const fieldKey = (field.code || field.key || '').trim();
+    if (!fieldKey || processedKeys.has(fieldKey.toLowerCase())) {
+      continue;
+    }
+
+    const attrKey = Object.keys(rawAttrs).find((k) => k.toLowerCase() === fieldKey.toLowerCase());
+    const rawVal = attrKey ? rawAttrs[attrKey] : undefined;
+
+    if (rawVal === undefined || rawVal === null || rawVal === '') {
+      continue;
+    }
+    processedKeys.add(fieldKey.toLowerCase());
+
+    let displayVal = String(rawVal);
+    if (field.options && Array.isArray(field.options)) {
+      const matchedOpt = field.options.find(
+        (opt) => String(opt.value).toLowerCase() === String(rawVal).toLowerCase(),
+      );
+      if (matchedOpt?.label) {
+        displayVal = matchedOpt.label;
+      }
+    } else if (typeof rawVal === 'number') {
+      displayVal = Number.isInteger(rawVal) ? rawVal.toString() : rawVal.toFixed(2);
+    }
+
+    results.push({
+      key: fieldKey,
+      label: field.label || getFieldLabel(fieldKey, typeDefinitions),
+      value: displayVal,
+    });
+  }
+
+  const systemKeys = new Set([
+    'id',
+    '_id',
+    'title',
+    'name',
+    'category',
+    'issuer',
+    'issueddate',
+    'expirydate',
+    'numericvalue',
+    'textvalue',
+    'status',
+    'achievementtypeid',
+    'achievementtypename',
+    'attributesschemaversion',
+    'criterioninputschema',
+    'evidencefiles',
+    'files',
+    'attributes',
+    'createdat',
+    'updatedat',
+  ]);
+
+  for (const [k, v] of Object.entries(rawAttrs)) {
+    if (processedKeys.has(k.toLowerCase()) || systemKeys.has(k.toLowerCase())) {
+      continue;
+    }
+    if (v === undefined || v === null || v === '' || typeof v === 'object') {
+      continue;
+    }
+
+    results.push({
+      key: k,
+      label: getFieldLabel(k, typeDefinitions),
+      value: String(v),
+    });
+  }
+
+  return results;
+}
+
 export function AdmissionCycleApplicationsView() {
   const router = useRouter();
   const params = useParams();
@@ -204,13 +344,21 @@ export function AdmissionCycleApplicationsView() {
   const tabParam = searchParams.get('tab');
   const initialStatusParam = searchParams.get('status') || 'ALL';
 
-  const [activeCycleTab, setActiveCycleTab] = useState<'APPLICATIONS' | 'FORM_CANVAS'>(() => {
-    return tabParam === 'template' || tabParam === 'canvas' ? 'FORM_CANVAS' : 'APPLICATIONS';
+  const [activeCycleTab, setActiveCycleTab] = useState<
+    'APPLICATIONS' | 'CRITERIA_APPRAISAL' | 'FORM_CANVAS'
+  >(() => {
+    return tabParam === 'template' || tabParam === 'canvas'
+      ? 'FORM_CANVAS'
+      : tabParam === 'criteria'
+        ? 'CRITERIA_APPRAISAL'
+        : 'APPLICATIONS';
   });
 
   useEffect(() => {
     if (tabParam === 'template' || tabParam === 'canvas') {
       setActiveCycleTab('FORM_CANVAS');
+    } else if (tabParam === 'criteria') {
+      setActiveCycleTab('CRITERIA_APPRAISAL');
     }
   }, [tabParam]);
 
@@ -255,6 +403,75 @@ export function AdmissionCycleApplicationsView() {
     originalName: string;
     url: string;
   } | null>(null);
+
+  // Separate Modal states for Xem đơn xét tuyển and Xem kế hoạch học tập
+  const [viewingLetterApp, setViewingLetterApp] = useState<{
+    studentName: string;
+    studentCode: string;
+    applicationForm: any;
+    submittedAt?: string | null;
+  } | null>(null);
+
+  const [viewingPlanApp, setViewingPlanApp] = useState<{
+    studentName: string;
+    studentCode: string;
+    studyPlan: any;
+    submittedAt?: string | null;
+  } | null>(null);
+
+  const [loadingDocId, setLoadingDocId] = useState<string | null>(null);
+
+  const handleOpenLetter = async (app: any) => {
+    if (app.applicationForm) {
+      setViewingLetterApp({
+        studentName: app.studentName,
+        studentCode: app.studentCode,
+        applicationForm: app.applicationForm,
+        submittedAt: app.submittedAt,
+      });
+      return;
+    }
+    setLoadingDocId(app.id);
+    try {
+      const details = await getReviewerApplicationDetails(app.id);
+      setViewingLetterApp({
+        studentName: details.studentName || app.studentName,
+        studentCode: details.studentCode || app.studentCode,
+        applicationForm: details.applicationForm || {},
+        submittedAt: details.submittedAt || app.submittedAt,
+      });
+    } catch {
+      notification.error('Không thể tải thông tin đơn xét tuyển.');
+    } finally {
+      setLoadingDocId(null);
+    }
+  };
+
+  const handleOpenPlan = async (app: any) => {
+    if (app.studyPlan) {
+      setViewingPlanApp({
+        studentName: app.studentName,
+        studentCode: app.studentCode,
+        studyPlan: app.studyPlan,
+        submittedAt: app.submittedAt,
+      });
+      return;
+    }
+    setLoadingDocId(app.id);
+    try {
+      const details = await getReviewerApplicationDetails(app.id);
+      setViewingPlanApp({
+        studentName: details.studentName || app.studentName,
+        studentCode: details.studentCode || app.studentCode,
+        studyPlan: details.studyPlan || {},
+        submittedAt: details.submittedAt || app.submittedAt,
+      });
+    } catch {
+      notification.error('Không thể tải thông tin kế hoạch học tập.');
+    } finally {
+      setLoadingDocId(null);
+    }
+  };
 
   const handlePreviewFile = async (file: { fileId: string; originalName: string }) => {
     try {
@@ -735,6 +952,22 @@ export function AdmissionCycleApplicationsView() {
 
           <button
             type="button"
+            onClick={() => setActiveCycleTab('CRITERIA_APPRAISAL')}
+            className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-all sm:text-sm ${
+              activeCycleTab === 'CRITERIA_APPRAISAL'
+                ? 'border-accent text-accent'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Award className="size-4" />
+            <span>Thẩm định theo tiêu chí</span>
+            <span className="ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+              Bảng điểm
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveCycleTab('FORM_CANVAS')}
             className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition-all sm:text-sm ${
               activeCycleTab === 'FORM_CANVAS'
@@ -895,11 +1128,7 @@ export function AdmissionCycleApplicationsView() {
                             : null;
 
                         return (
-                          <tr
-                            key={app.id}
-                            onClick={() => setSelectedAppId(app.id)}
-                            className={`cursor-pointer transition-colors ${rowBgClass}`}
-                          >
+                          <tr key={app.id} className={`transition-colors ${rowBgClass}`}>
                             {/* STT */}
                             <td className="px-3 py-3.5 text-center font-mono text-xs text-slate-400">
                               {index + 1}
@@ -1012,14 +1241,30 @@ export function AdmissionCycleApplicationsView() {
                                   </button>
                                 )}
 
+                                {/* Xem Hồ sơ xét tuyển (A4 riêng) */}
                                 <button
                                   type="button"
-                                  onClick={() => setSelectedAppId(app.id)}
-                                  title="Thẩm định hồ sơ"
-                                  aria-label={`Thẩm định hồ sơ ${app.studentName || app.studentCode || ''}`}
-                                  className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
+                                  onClick={() => void handleOpenLetter(app)}
+                                  disabled={loadingDocId === app.id}
+                                  title="Xem Hồ sơ xét tuyển (xem riêng)"
+                                  aria-label={`Xem hồ sơ xét tuyển ${app.studentName || ''}`}
+                                  className="text-accent hover:border-accent/40 hover:bg-accent/5 inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold transition-colors disabled:opacity-50"
                                 >
-                                  <Eye className="size-4" />
+                                  <FileText className="size-3.5" />
+                                  <span>Xem hồ sơ</span>
+                                </button>
+
+                                {/* Xem Kế hoạch học tập (A4 riêng) */}
+                                <button
+                                  type="button"
+                                  onClick={() => void handleOpenPlan(app)}
+                                  disabled={loadingDocId === app.id}
+                                  title="Xem Kế hoạch học tập (xem riêng)"
+                                  aria-label={`Xem kế hoạch học tập ${app.studentName || ''}`}
+                                  className="inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 disabled:opacity-50"
+                                >
+                                  <GraduationCap className="size-3.5 text-emerald-600" />
+                                  <span>Xem kế hoạch học tập</span>
                                 </button>
                               </div>
                             </td>
@@ -1032,6 +1277,8 @@ export function AdmissionCycleApplicationsView() {
               </div>
             )}
           </div>
+        ) : activeCycleTab === 'CRITERIA_APPRAISAL' ? (
+          <CriteriaAppraisalTableView cycleId={cycleId} cycle={cycle} canApprove={canApprove} />
         ) : (
           <ApplicationFormCanvas cycle={cycle} />
         )}
@@ -1348,30 +1595,21 @@ export function AdmissionCycleApplicationsView() {
                                     </span>
                                   </div>
 
-                                  {/* Snapshot Attributes */}
+                                  {/* Clean Student Attributes */}
                                   <div className="grid gap-2 text-xs sm:grid-cols-2">
-                                    {Object.entries(snap)
-                                      .filter(
-                                        ([k, v]) =>
-                                          k !== 'title' &&
-                                          k !== 'name' &&
-                                          k !== 'category' &&
-                                          k !== 'evidenceFiles' &&
-                                          k !== 'files' &&
-                                          v !== null &&
-                                          v !== undefined &&
-                                          v !== '',
-                                      )
-                                      .map(([k, v]) => (
-                                        <div key={k} className="flex items-center justify-between">
-                                          <span className="text-slate-500">
-                                            {getFieldLabel(k, achievementTypes)}:
-                                          </span>
+                                    {getCleanStudentAttributes(snap, crit, achievementTypes).map(
+                                      (attr) => (
+                                        <div
+                                          key={attr.key}
+                                          className="flex items-center justify-between"
+                                        >
+                                          <span className="text-slate-500">{attr.label}:</span>
                                           <span className="font-semibold text-slate-800">
-                                            {String(v)}
+                                            {attr.value}
                                           </span>
                                         </div>
-                                      ))}
+                                      ),
+                                    )}
                                   </div>
 
                                   {/* Evidence Files */}
@@ -1833,6 +2071,115 @@ export function AdmissionCycleApplicationsView() {
             </div>
           </div>
         </ConfirmationModal>
+
+        {/* MODAL RIÊNG: XEM ĐƠN XÉT TUYỂN (A4 LETTER) */}
+        {viewingLetterApp && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+            <div className="flex max-h-[95vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
+              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3">
+                <div className="flex items-center gap-2">
+                  <FileText className="text-accent size-4" />
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Đơn xin xét tuyển — {viewingLetterApp.studentName}
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      MSSV: {viewingLetterApp.studentCode}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewingLetterApp(null)}
+                  className="grid size-7 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 scrollbar-thin overflow-y-auto bg-slate-100 p-4 sm:p-6">
+                <div className="mx-auto max-w-[850px] rounded-xl bg-white p-6 shadow-md sm:p-8">
+                  <KstnApplicationLetterPreview
+                    achievements={[]}
+                    applicationForm={viewingLetterApp.applicationForm as any}
+                    cycle={
+                      {
+                        ...cycle,
+                        criteria: (cycle as any)?.criteria?.length
+                          ? (cycle as any).criteria
+                          : detail?.criteria || [],
+                      } as any
+                    }
+                    selections={{}}
+                    submittedAt={viewingLetterApp.submittedAt}
+                    readOnly
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end border-t border-slate-200 bg-white px-5 py-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setViewingLetterApp(null)}
+                  className="h-7.5 text-xs font-semibold"
+                >
+                  Đóng
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL RIÊNG: XEM KẾ HOẠCH HỌC TẬP (A4 DOCUMENT) */}
+        {viewingPlanApp && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+            <div className="flex max-h-[95vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
+              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3">
+                <div className="flex items-center gap-2">
+                  <GraduationCap className="size-4 text-emerald-600" />
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Bản kế hoạch học tập — {viewingPlanApp.studentName}
+                    </h3>
+                    <p className="text-[11px] text-slate-500">MSSV: {viewingPlanApp.studentCode}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewingPlanApp(null)}
+                  className="grid size-7 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 scrollbar-thin overflow-y-auto bg-slate-100 p-4 sm:p-6">
+                <div className="mx-auto max-w-[850px] rounded-xl bg-white p-6 shadow-md sm:p-8">
+                  <StudyPlanDocument
+                    studyPlan={viewingPlanApp.studyPlan as unknown as StudyPlanData}
+                    studentName={viewingPlanApp.studentName}
+                    studentCode={viewingPlanApp.studentCode}
+                    submittedAt={viewingPlanApp.submittedAt}
+                    defaultProgramName={cycle?.name}
+                    defaultAcademicYear={cycle?.academicYear}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end border-t border-slate-200 bg-white px-5 py-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setViewingPlanApp(null)}
+                  className="h-7.5 text-xs font-semibold"
+                >
+                  Đóng
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </main>
   );

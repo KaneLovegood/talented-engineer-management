@@ -180,4 +180,54 @@ describe('criterion scoring', () => {
     // theoreticalMaxScore for max 4.0 -> baseScore(1) + 8 * 0.25(2) + bonus(2) = 5
     expect(theoreticalMaxScore(linearCriterion)).toBe(5);
   });
+
+  it('correctly matches tiers with null min or null max (as persisted in MongoDB)', () => {
+    const mongoTiersCriterion = {
+      _id: 'criterion-credits',
+      code: 'CREDITS_AND_CONDUCT',
+      name: 'Credits and Conduct',
+      fallbackScore: 0,
+      inputSchema: [
+        { key: 'QUY_TAC_1', label: 'Tổng số tín chỉ', type: 'number' as const },
+        { key: 'QUY_TAC_2', label: 'Số tín chỉ không đạt', type: 'number' as const },
+      ],
+      maxScore: 20,
+      scoring: {
+        groups: [
+          {
+            id: 'grp_credits',
+            method: 'TIERS' as const,
+            fieldKey: 'QUY_TAC_1',
+            tiers: [
+              { min: 38, minInclusive: true, max: null as any, maxInclusive: false, score: 10 },
+            ],
+          },
+          {
+            id: 'grp_failed',
+            method: 'TIERS' as const,
+            fieldKey: 'QUY_TAC_2',
+            tiers: [
+              { min: null as any, minInclusive: false, max: 0, maxInclusive: true, score: 10 },
+            ],
+          },
+        ],
+      },
+      weight: 1,
+    };
+
+    expect(
+      scoreAchievement(mongoTiersCriterion, {
+        achievementSnapshot: { attributes: { QUY_TAC_1: 38, QUY_TAC_2: 0 } },
+      }),
+    ).toMatchObject({ raw: 20, disqualified: false, fellBack: false });
+
+    expect(
+      scoreCriterion(mongoTiersCriterion, [
+        {
+          sourceAchievementId: 'ach-1',
+          achievementSnapshot: { attributes: { QUY_TAC_1: 38, QUY_TAC_2: 0 } },
+        },
+      ]),
+    ).toMatchObject({ rawScore: 20, score: 20 });
+  });
 });

@@ -506,7 +506,7 @@ export const AVAILABLE_FORM_VARIABLES: FormVariableItem[] = [
     label: 'Khóa học',
     category: 'STUDENT',
     description: 'Khóa đào tạo (K17, K18...)',
-    sample: 'K17 (2021 - 2025)',
+    sample: 'K17',
   },
   {
     key: '{{majorName}}',
@@ -632,7 +632,7 @@ export const SAMPLE_STUDENT_DATA: Record<string, string> = {
   placeOfBirth: 'Thành phố Hồ Chí Minh',
   studentCode: '21000123',
   className: 'DHKTPM17A',
-  cohortCode: 'K17 (2021 - 2025)',
+  cohortCode: 'K17',
   majorName: 'Công nghệ thông tin',
   specialization: 'Kỹ thuật phần mềm',
   facultyName: 'Khoa Công nghệ thông tin',

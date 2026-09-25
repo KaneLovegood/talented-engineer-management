@@ -41,13 +41,20 @@ const normalized = (value: unknown): string => String(value).trim().toLocaleUppe
 const inRange = (
   value: number,
   rule: Pick<TierRule, 'max' | 'maxInclusive' | 'min' | 'minInclusive'>,
-): boolean =>
-  (rule.min === undefined ||
-    (rule.minInclusive === false ? value > rule.min : value >= rule.min)) &&
-  (rule.max === undefined || (rule.maxInclusive === false ? value < rule.max : value <= rule.max));
+): boolean => {
+  const hasMin = rule.min !== undefined && rule.min !== null && Number.isFinite(Number(rule.min));
+  const hasMax = rule.max !== undefined && rule.max !== null && Number.isFinite(Number(rule.max));
+
+  const minPassed =
+    !hasMin || (rule.minInclusive === false ? value > Number(rule.min) : value >= Number(rule.min));
+  const maxPassed =
+    !hasMax || (rule.maxInclusive === false ? value < Number(rule.max) : value <= Number(rule.max));
+
+  return minPassed && maxPassed;
+};
 
 const axisMatches = (axis: MatrixAxis, value: unknown): boolean =>
-  axis.optionValue !== undefined
+  axis.optionValue !== undefined && axis.optionValue !== null && axis.optionValue !== ''
     ? normalized(axis.optionValue) === normalized(value)
     : Number.isFinite(Number(value)) && inRange(Number(value), axis);
 
@@ -63,8 +70,38 @@ export function evaluateGroup(
   inputSchema: AchievementAttributeField[],
   attributes: Record<string, unknown>,
 ): GroupResult {
-  const field = inputSchema.find((item) => item.key === group.fieldKey);
-  const value = field ? attributes[field.key] : undefined;
+  const field = inputSchema.find(
+    (item) =>
+      item.key === group.fieldKey || item.key.toLowerCase() === group.fieldKey.toLowerCase(),
+  );
+
+  let value: unknown = undefined;
+  if (field) {
+    if (attributes[field.key] !== undefined && attributes[field.key] !== null) {
+      value = attributes[field.key];
+    } else {
+      const matchKey = Object.keys(attributes).find(
+        (k) => k.toLowerCase() === field.key.toLowerCase(),
+      );
+      if (matchKey) {
+        value = attributes[matchKey];
+      }
+    }
+  }
+
+  if (value === undefined || value === null || value === '') {
+    if (attributes[group.fieldKey] !== undefined && attributes[group.fieldKey] !== null) {
+      value = attributes[group.fieldKey];
+    } else {
+      const matchKey = Object.keys(attributes).find(
+        (k) => k.toLowerCase() === group.fieldKey.toLowerCase(),
+      );
+      if (matchKey) {
+        value = attributes[matchKey];
+      }
+    }
+  }
+
   if (!field || value === undefined || value === null || value === '') {
     return unmatched(group, { fieldKey: group.fieldKey, recognizedValue: value ?? null });
   }
@@ -75,7 +112,12 @@ export function evaluateGroup(
         ? group.tiers?.find(
             (item) => Number.isFinite(Number(value)) && inRange(Number(value), item),
           )
-        : group.tiers?.find((item) => normalized(item.optionValue) === normalized(value));
+        : group.tiers?.find(
+            (item) =>
+              item.optionValue !== undefined &&
+              item.optionValue !== null &&
+              normalized(item.optionValue) === normalized(value),
+          );
     return tier
       ? {
           detail: { fieldKey: field.key, recognizedValue: value, score: tier.score },
@@ -98,9 +140,11 @@ export function evaluateGroup(
 
     if (
       rule.bonusThreshold !== undefined &&
+      rule.bonusThreshold !== null &&
       Number.isFinite(rule.bonusThreshold) &&
       number >= rule.bonusThreshold &&
       rule.bonusScore !== undefined &&
+      rule.bonusScore !== null &&
       Number.isFinite(rule.bonusScore)
     ) {
       calculatedScore += rule.bonusScore;
@@ -124,7 +168,23 @@ export function evaluateGroup(
     };
   }
 
-  const secondaryValue = group.secondaryFieldKey ? attributes[group.secondaryFieldKey] : undefined;
+  let secondaryValue: unknown = undefined;
+  if (group.secondaryFieldKey) {
+    if (
+      attributes[group.secondaryFieldKey] !== undefined &&
+      attributes[group.secondaryFieldKey] !== null
+    ) {
+      secondaryValue = attributes[group.secondaryFieldKey];
+    } else {
+      const matchKey = Object.keys(attributes).find(
+        (k) => k.toLowerCase() === group.secondaryFieldKey?.toLowerCase(),
+      );
+      if (matchKey) {
+        secondaryValue = attributes[matchKey];
+      }
+    }
+  }
+
   if (secondaryValue === undefined || secondaryValue === null || secondaryValue === '') {
     return unmatched(group, {
       fieldKey: field.key,
