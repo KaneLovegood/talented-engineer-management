@@ -8,10 +8,12 @@ import type { CriterionSectionBlock } from '@/features/scoring/types/scoring.typ
 export interface FormSectionCardProps {
   block: CriterionSectionBlock;
   isActive: boolean;
+  isDragging?: boolean;
   onSelect: () => void;
   onUpdate: (updated: CriterionSectionBlock) => void;
   onDelete: () => void;
   onDragStart?: (e: React.DragEvent) => void;
+  onDragEnd?: (e: React.DragEvent) => void;
   onDragOver?: (e: React.DragEvent) => void;
   onDrop?: (e: React.DragEvent) => void;
 }
@@ -19,7 +21,9 @@ export interface FormSectionCardProps {
 export function FormSectionCard({
   block,
   isActive,
+  isDragging,
   onDelete,
+  onDragEnd,
   onDragOver,
   onDragStart,
   onDrop,
@@ -48,10 +52,13 @@ export function FormSectionCard({
       aria-label={`Phần: ${block.title || 'Chưa đặt tên'}`}
       onClick={onSelect}
       onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
       onDragOver={onDragOver}
       onDrop={onDrop}
       draggable
       className={`group relative rounded-xl border bg-white p-5 transition-all duration-200 sm:p-6 ${
+        isDragging ? 'border-dashed border-slate-400 opacity-40' : ''
+      } ${
         isActive
           ? 'border-accent ring-accent/15 shadow-md ring-2'
           : 'border-line hover:border-slate-300'
