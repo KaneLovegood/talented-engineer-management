@@ -610,9 +610,9 @@ export function ScoringDefinitionsLibraryView() {
                     {m === 'TIERS' && <Layers className="size-3" />}
                     {m === 'MATRIX' && <Grid3X3 className="size-3" />}
                     {m === 'LINEAR' && <Sliders className="size-3" />}
-                    {m === 'TIERS' && 'Phân bậc'}
-                    {m === 'MATRIX' && 'Ma trận 2 chiều'}
-                    {m === 'LINEAR' && 'Tuyến tính'}
+                    {m === 'TIERS' && 'Mức điểm cố định'}
+                    {m === 'MATRIX' && 'Bảng tra 2 điều kiện'}
+                    {m === 'LINEAR' && 'Mức điểm tăng/giảm'}
                   </span>
                 ))}
                 <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5">
@@ -1068,7 +1068,7 @@ export function ScoringDefinitionsLibraryView() {
                           key={m}
                           className="text-accent rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold"
                         >
-                          {m === 'TIERS' ? 'Bậc' : m === 'MATRIX' ? 'Ma trận' : 'T.tính'}
+                          {m === 'TIERS' ? 'Cố định' : m === 'MATRIX' ? 'Bảng tra' : 'Tăng/giảm'}
                         </span>
                       ))}
                       {isSelected ? (
@@ -1190,9 +1190,9 @@ export function ScoringDefinitionsLibraryView() {
                         {m === 'TIERS' && <Layers className="size-2.5" />}
                         {m === 'MATRIX' && <Grid3X3 className="size-2.5" />}
                         {m === 'LINEAR' && <Sliders className="size-2.5" />}
-                        {m === 'TIERS' && 'Phân bậc'}
-                        {m === 'MATRIX' && 'Ma trận'}
-                        {m === 'LINEAR' && 'Tuyến tính'}
+                        {m === 'TIERS' && 'Mức điểm cố định'}
+                        {m === 'MATRIX' && 'Bảng tra 2 điều kiện'}
+                        {m === 'LINEAR' && 'Mức điểm tăng/giảm'}
                       </span>
                     ))}
                   </div>

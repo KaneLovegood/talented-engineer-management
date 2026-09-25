@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import { ChevronDown, CloudUpload, GripVertical } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
@@ -79,8 +80,8 @@ export function CriterionFormBuilder({
   setFields,
   setFormLayout,
   setHasMaxScoreCap: _setHasMaxScoreCap,
-  setIsMandatory: _setIsMandatory,
-  setAllowMultipleEvidence: _setAllowMultipleEvidence,
+  setIsMandatory,
+  setAllowMultipleEvidence,
   setMaxScore: _setMaxScore,
   setName,
   setScoringGroups,
@@ -91,10 +92,23 @@ export function CriterionFormBuilder({
 }: CriterionFormBuilderProps) {
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [draggedBlockIndex, setDraggedBlockIndex] = useState<number | null>(null);
+  const [highlightEvidenceCard, setHighlightEvidenceCard] = useState(false);
+  const [evidenceTitle, setEvidenceTitle] = useState('Tệp minh chứng');
+  const [allowSpecificTypes, setAllowSpecificTypes] = useState(true);
+  const [allowedFileTypes, setAllowedFileTypes] = useState<string[]>(['pdf', 'image']);
+  const evidenceCardRef = useRef<HTMLDivElement>(null);
   const [pendingDeleteBlock, setPendingDeleteBlock] = useState<{
     block: CriterionQuestionBlock;
     warningMessage: string;
   } | null>(null);
+
+  const handleScrollToEvidence = () => {
+    if (evidenceCardRef.current) {
+      evidenceCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setHighlightEvidenceCard(true);
+      setTimeout(() => setHighlightEvidenceCard(false), 1600);
+    }
+  };
 
   const resolvedLayout = useMemo(
     () => normalizeFormLayout(formLayout, fields),
@@ -499,6 +513,173 @@ export function CriterionFormBuilder({
                 </button>
               </div>
             )}
+            {/* Evidence Configuration Card (Google Forms Style) */}
+            <div
+              ref={evidenceCardRef}
+              className={`relative rounded-xl border bg-white p-5 transition-all duration-300 sm:p-6 ${
+                highlightEvidenceCard
+                  ? 'border-accent ring-accent/20 ring-2'
+                  : 'border-line border-l-4 border-l-accent shadow-2xs'
+              }`}
+            >
+              {/* Drag handle dots at top */}
+              <div className="mb-2 flex items-center justify-center">
+                <div
+                  title="Khối tệp minh chứng"
+                  className="flex items-center justify-center text-slate-400"
+                >
+                  <GripVertical className="size-4 rotate-90" />
+                </div>
+              </div>
+
+              {/* Row 1: Question title input + Type selector */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex-1">
+                  <input
+                    type="text"
+                    value={evidenceTitle}
+                    onChange={(e) => setEvidenceTitle(e.target.value)}
+                    placeholder="Tên câu hỏi / Tiêu đề minh chứng"
+                    className="focus:border-accent w-full rounded-t-sm border-b-2 border-slate-300 bg-slate-100/70 px-3.5 py-2.5 text-base font-semibold text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 focus:bg-slate-100 focus:outline-none"
+                  />
+                </div>
+                <div className="shrink-0">
+                  <div className="flex h-11 items-center justify-between gap-2.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 shadow-2xs select-none">
+                    <div className="flex items-center gap-2">
+                      <CloudUpload className="size-4 text-slate-600" />
+                      <span>Tải tệp lên</span>
+                    </div>
+                    <ChevronDown className="size-3.5 text-slate-400" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Form settings options */}
+              <div className="mt-5 space-y-4 text-xs">
+                {/* Specific file types toggle */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-slate-700">
+                      Chỉ cho phép các loại tệp cụ thể
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={allowSpecificTypes}
+                      onClick={() => setAllowSpecificTypes(!allowSpecificTypes)}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
+                        allowSpecificTypes ? 'bg-accent' : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block size-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                          allowSpecificTypes ? 'translate-x-4.5' : 'translate-x-0.5'
+                        } mt-0.5`}
+                      />
+                    </button>
+                  </div>
+
+                  {allowSpecificTypes && (
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 pt-1 text-slate-700">
+                      {[
+                        { id: 'doc', label: 'Tài liệu (DOC, DOCX)' },
+                        { id: 'slide', label: 'Bản trình bày' },
+                        { id: 'sheet', label: 'Bảng tính (XLS, XLSX)' },
+                        { id: 'drawing', label: 'Bản vẽ' },
+                        { id: 'pdf', label: 'PDF' },
+                        { id: 'image', label: 'Hình ảnh (PNG, JPG)' },
+                        { id: 'video', label: 'Video' },
+                        { id: 'audio', label: 'Âm thanh' },
+                      ].map((t) => (
+                        <label
+                          key={t.id}
+                          className="flex cursor-pointer items-center gap-2.5 select-none"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={allowedFileTypes.includes(t.id)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setAllowedFileTypes([...allowedFileTypes, t.id]);
+                              } else {
+                                setAllowedFileTypes(allowedFileTypes.filter((x) => x !== t.id));
+                              }
+                            }}
+                            className="accent-accent size-4 rounded"
+                          />
+                          <span>{t.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Max files & Max file size */}
+                <div className="flex flex-col gap-3.5 border-t border-slate-100 pt-3">
+                  <div className="flex items-center justify-between sm:justify-start sm:gap-14">
+                    <span className="text-xs font-medium text-slate-700">
+                      Số lượng tệp tối đa
+                    </span>
+                    <div className="relative">
+                      <select
+                        value={allowMultipleEvidence ? '5' : '1'}
+                        onChange={(e) => setAllowMultipleEvidence(e.target.value !== '1')}
+                        className="cursor-pointer border-b border-slate-300 bg-transparent py-1 pr-6 pl-1 text-xs font-medium text-slate-900 outline-none hover:border-slate-500"
+                      >
+                        <option value="1">1</option>
+                        <option value="5">5</option>
+                        <option value="10">10</option>
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-0.5 top-1.5 size-3.5 text-slate-500" />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-start sm:gap-14">
+                    <span className="text-xs font-medium text-slate-700">
+                      Kích thước tệp tối đa
+                    </span>
+                    <div className="relative">
+                      <select
+                        defaultValue="10 MB"
+                        className="cursor-pointer border-b border-slate-300 bg-transparent py-1 pr-6 pl-1 text-xs font-medium text-slate-900 outline-none hover:border-slate-500"
+                      >
+                        <option value="10 MB">10 MB</option>
+                        <option value="20 MB">20 MB</option>
+                        <option value="50 MB">50 MB</option>
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-0.5 top-1.5 size-3.5 text-slate-500" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Action Controls (Google Forms Style) */}
+              <div className="border-line mt-6 flex items-center justify-end gap-2 border-t pt-4">
+                <div className="mx-1 h-5 w-px bg-slate-200" />
+
+                <label className="flex cursor-pointer items-center gap-2.5 select-none">
+                  <span className="text-xs font-medium text-slate-700">Bắt buộc</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(isMandatory)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsMandatory(!isMandatory);
+                    }}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
+                      isMandatory ? 'bg-accent' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block size-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                        isMandatory ? 'translate-x-4.5' : 'translate-x-0.5'
+                      } mt-0.5`}
+                    />
+                  </button>
+                </label>
+              </div>
+            </div>
           </div>
 
           {/* Floating / Sticky Toolbar */}
@@ -507,6 +688,7 @@ export function CriterionFormBuilder({
               onAddQuestion={handleAddQuestion}
               onAddSection={handleAddSection}
               onAddText={handleAddText}
+              onAddEvidence={handleScrollToEvidence}
             />
           </div>
         </div>

@@ -34,11 +34,11 @@ const FIELD_TYPE_LABELS: Record<string, string> = {
 const getMethodLabel = (method: ScoringMethod): string => {
   switch (method) {
     case 'TIERS':
-      return 'Phân bậc / Bậc thang điểm';
+      return 'Mức điểm cố định';
     case 'LINEAR':
-      return 'Công thức tính tuyến tính';
+      return 'Mức điểm tăng/giảm';
     case 'MATRIX':
-      return 'Ma trận kết hợp 2 chiều';
+      return 'Bảng tra 2 điều kiện';
     default:
       return method;
   }

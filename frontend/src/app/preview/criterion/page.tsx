@@ -3,6 +3,7 @@
 import { Eye, Info, RotateCcw, ShieldCheck, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
 import type { CriterionFormLayout } from '@/features/scoring/types/scoring.types';
@@ -26,6 +27,7 @@ export default function CriterionPreviewPage() {
   const [draft, setDraft] = useState<PreviewDraftData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [formValues, setFormValues] = useState<Record<string, any>>({});
+  const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
   const [isSubmitted, setIsSubmitted] = useState(false);
 
   const loadDraft = () => {
@@ -63,6 +65,7 @@ export default function CriterionPreviewPage() {
 
   const handleResetForm = () => {
     setFormValues({});
+    setEvidenceFiles([]);
     setIsSubmitted(false);
     notification.info('Đã đặt lại các trường nhập liệu.');
   };
@@ -81,6 +84,11 @@ export default function CriterionPreviewPage() {
         );
         return;
       }
+    }
+
+    if (draft?.isMandatory && evidenceFiles.length === 0) {
+      notification.error('Tiêu chí này bắt buộc phải có ít nhất 1 tệp minh chứng đính kèm.');
+      return;
     }
 
     setIsSubmitted(true);
@@ -206,15 +214,19 @@ export default function CriterionPreviewPage() {
                       Bắt buộc
                     </span>
                   )}
-                  {draft.maxScore !== undefined && draft.maxScore > 0 && (
-                    <span className="border-accent/20 bg-accent/10 text-accent rounded-full border px-2.5 py-0.5 text-[11px] font-semibold">
-                      Tối đa: {draft.maxScore} điểm
-                    </span>
-                  )}
                   {draft.weight !== undefined && draft.weight > 0 && (
-                    <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                      Trọng số: {draft.weight}
-                    </span>
+                    <SimpleTooltip
+                      content={
+                        <span>
+                          Hệ số nhân <strong>x{draft.weight}</strong>: Điểm đạt được của tiêu chí
+                          này sẽ được nhân với hệ số {draft.weight} khi tính điểm xét tuyển tổng kết.
+                        </span>
+                      }
+                    >
+                      <span className="cursor-help rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-200/80">
+                        Trọng số: {draft.weight}
+                      </span>
+                    </SimpleTooltip>
                   )}
                 </div>
               </div>
@@ -239,6 +251,8 @@ export default function CriterionPreviewPage() {
               values={formValues}
               onChange={handleFieldChange}
               allowMultipleEvidence={draft.allowMultipleEvidence}
+              evidenceFiles={evidenceFiles}
+              onEvidenceFilesChange={setEvidenceFiles}
             />
 
             {/* Submit & Reset Action Controls */}
@@ -264,9 +278,6 @@ export default function CriterionPreviewPage() {
         {/* Footer info */}
         <footer className="mt-12 text-center text-[11px] text-slate-400">
           <p>Hệ thống Quản lý Chương trình Kỹ sư Tài năng - Trường Đại học Công nghiệp TP.HCM</p>
-          <p className="mt-0.5 text-[10px]">
-            Chế độ xem trước biểu mẫu sinh viên (Google Forms style preview)
-          </p>
         </footer>
       </main>
     </div>

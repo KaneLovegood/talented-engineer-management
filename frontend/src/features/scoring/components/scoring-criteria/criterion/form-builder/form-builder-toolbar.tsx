@@ -1,17 +1,19 @@
 'use client';
 
-import { Heading, Plus, Rows } from 'lucide-react';
+import { Heading, Paperclip, Plus, Rows } from 'lucide-react';
 import React from 'react';
 
 export interface FormBuilderToolbarProps {
   onAddQuestion: () => void;
   onAddSection: () => void;
   onAddText: () => void;
+  onAddEvidence?: () => void;
   className?: string;
 }
 
 export function FormBuilderToolbar({
   className = '',
+  onAddEvidence,
   onAddQuestion,
   onAddSection,
   onAddText,
@@ -51,6 +53,19 @@ export function FormBuilderToolbar({
       >
         <Rows className="size-4" />
       </button>
+
+      {onAddEvidence && (
+        <button
+          type="button"
+          onClick={onAddEvidence}
+          title="Thêm hoặc cấu hình tệp minh chứng"
+          aria-label="Thêm hoặc cấu hình tệp minh chứng"
+          className="hover:bg-accent/10 hover:text-accent flex size-10 items-center justify-center rounded-lg text-slate-700 transition active:scale-95"
+        >
+          <Paperclip className="size-4" />
+        </button>
+      )}
     </div>
   );
 }
+

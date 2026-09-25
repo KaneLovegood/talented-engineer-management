@@ -4,6 +4,7 @@ import {
   Edit2,
   Grid3X3,
   Layers,
+  Lock,
   Plus,
   RotateCcw,
   Sliders,
@@ -36,21 +37,21 @@ const METHOD_GUIDES: Record<
   }
 > = {
   TIERS: {
-    title: 'Phân bậc / Bậc thang',
+    title: 'Mức điểm cố định',
     description:
-      'Chia giá trị thành các khoảng số [Từ - Đến] hoặc gán mức điểm cố định cho từng phương án lựa chọn.',
+      'Gán mức điểm cố định cho từng phương án lựa chọn hoặc từng khoảng giá trị [Từ - Đến].',
     suggestion:
       'Xếp loại (Xuất sắc / Giỏi), cấp giải thưởng (Nhất / Nhì / Ba), khoảng điểm TOEIC / IELTS, điểm rèn luyện.',
   },
   LINEAR: {
-    title: 'Tuyến tính',
+    title: 'Mức điểm tăng/giảm',
     description:
-      'Điểm cơ bản tại mốc đầu, sau đó mỗi bước tăng giá trị sẽ tự động cộng thêm điểm (có thể thêm điểm thưởng khi vượt mốc).',
+      'Điểm cơ bản tại mốc đầu, sau đó mỗi bước tăng/giảm giá trị sẽ tự động cộng/trừ điểm.',
     suggestion:
       'Điểm GPA (ví dụ: từ 3.2, mỗi 0.1 cộng +0.25đ), số tín chỉ tích lũy, số giờ nghiên cứu / tập huấn.',
   },
   MATRIX: {
-    title: 'Ma trận 2 chiều',
+    title: 'Bảng tra 2 điều kiện',
     description:
       'Kết hợp đồng thời 2 trường thông tin (Hàng × Cột) để tra cứu điểm tại các ô giao nhau.',
     suggestion:
@@ -85,7 +86,7 @@ function MethodPillOption({
         onBlur={() => setHovered(false)}
         className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
           active
-            ? 'bg-slate-900 font-semibold text-white shadow-2xs'
+            ? 'bg-accent font-semibold text-white shadow-2xs'
             : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
         }`}
       >
@@ -124,6 +125,7 @@ export function CriterionScoringGroupEditor({
   onChange,
   onRemove,
   onDone,
+  defaultCollapsed = false,
 }: {
   allFields: AchievementAttributeField[];
   field: AchievementAttributeField;
@@ -131,8 +133,9 @@ export function CriterionScoringGroupEditor({
   onChange: (group: ScoringGroup) => void;
   onRemove?: () => void;
   onDone?: () => void;
+  defaultCollapsed?: boolean;
 }) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const isNumberField = field.type === 'number';
   const availableSecondaryFields = useMemo(
     () =>
@@ -144,7 +147,7 @@ export function CriterionScoringGroupEditor({
     if (group.method === 'LINEAR' && group.linear) {
       const { threshold, baseScore, unitSize, pointsPerUnit, bonusThreshold, bonusScore, cap } =
         group.linear;
-      let text = `Từ ${threshold ?? 0} ${field.label} được ${baseScore ?? 0}đ; mỗi +${unitSize ?? 1} được +${pointsPerUnit ?? 0}đ.`;
+      let text = `Từ ${threshold ?? 0}: khởi điểm ${baseScore ?? 0}đ; cứ mỗi +${unitSize ?? 1} thì ${pointsPerUnit && pointsPerUnit >= 0 ? `+${pointsPerUnit}` : (pointsPerUnit ?? 0)}đ.`;
       if (bonusThreshold !== undefined && bonusScore !== undefined) {
         text += ` Đạt ≥ ${bonusThreshold}: +${bonusScore}đ thưởng.`;
       }
@@ -163,11 +166,11 @@ export function CriterionScoringGroupEditor({
           .map((t) => `${t.optionValue} (${t.score > 0 ? `+${t.score}` : t.score}đ)`);
         return parts.length > 0 ? parts.join(', ') : 'Chưa thiết lập mức điểm lựa chọn';
       }
-      return `${tiers.length} khoảng điểm bậc thang`;
+      return `${tiers.length} mức điểm thiết lập`;
     }
     if (group.method === 'MATRIX') {
       const secField = availableSecondaryFields.find((f) => f.key === group.secondaryFieldKey);
-      return `Kết hợp với "${secField?.label ?? group.secondaryFieldKey ?? 'chưa chọn'}": ${(group.matrix ?? []).length} ô ma trận điểm`;
+      return `Kết hợp với "${secField?.label ?? group.secondaryFieldKey ?? 'chưa chọn'}": ${(group.matrix ?? []).length} ô tra cứu điểm`;
     }
     return 'Chưa cấu hình chi tiết';
   }, [group, field.label, field.type, availableSecondaryFields]);
@@ -175,7 +178,7 @@ export function CriterionScoringGroupEditor({
   const handleSaveRule = () => {
     if (group.method === 'LINEAR' && group.linear) {
       if (!group.linear.unitSize || group.linear.unitSize <= 0) {
-        notification.error('Quy tắc tuyến tính: bước tăng (unitSize) phải lớn hơn 0.');
+        notification.error('Quy tắc mức điểm tăng/giảm: bước tăng (unitSize) phải lớn hơn 0.');
         return;
       }
       const cap =
@@ -187,20 +190,22 @@ export function CriterionScoringGroupEditor({
           ? Number(group.linear.cap)
           : undefined;
       if (cap !== undefined && cap < group.linear.baseScore) {
-        notification.error('Quy tắc tuyến tính: điểm trần phải lớn hơn hoặc bằng điểm cơ bản.');
+        notification.error(
+          'Quy tắc mức điểm tăng/giảm: điểm trần phải lớn hơn hoặc bằng điểm cơ bản.',
+        );
         return;
       }
       if (
         group.linear.bonusThreshold !== undefined &&
         (group.linear.bonusScore === undefined || Number.isNaN(group.linear.bonusScore))
       ) {
-        notification.error('Quy tắc tuyến tính: vui lòng nhập số điểm cộng thêm.');
+        notification.error('Quy tắc mức điểm tăng/giảm: vui lòng nhập số điểm cộng thêm.');
         return;
       }
     }
     if (group.method === 'MATRIX') {
       if (!group.secondaryFieldKey) {
-        notification.error('Quy tắc ma trận: vui lòng chọn trường thứ hai.');
+        notification.error('Quy tắc bảng tra 2 điều kiện: vui lòng chọn trường thứ hai.');
         return;
       }
     }
@@ -318,11 +323,10 @@ export function CriterionScoringGroupEditor({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-semibold text-slate-900">
-                {group.method === 'TIERS' && 'Bậc thang'}
-                {group.method === 'LINEAR' && 'Tuyến tính'}
-                {group.method === 'MATRIX' && 'Ma trận 2 chiều'}
+                {group.method === 'TIERS' && 'Mức điểm cố định'}
+                {group.method === 'LINEAR' && 'Mức điểm tăng/giảm'}
+                {group.method === 'MATRIX' && 'Bảng tra 2 điều kiện'}
               </span>
-              <span className="text-[11px] text-slate-400">· {field.label}</span>
             </div>
             <p className="mt-0.5 truncate font-mono text-[11px] text-slate-500">
               {collapsedSummary}
@@ -367,21 +371,21 @@ export function CriterionScoringGroupEditor({
         >
           <MethodPillOption
             active={group.method === 'TIERS'}
-            label="Bậc thang"
+            label="Mức điểm cố định"
             method="TIERS"
             onClick={() => handleMethodChange('TIERS')}
           />
           {isNumberField && (
             <MethodPillOption
               active={group.method === 'LINEAR'}
-              label="Tuyến tính"
+              label="Mức điểm tăng/giảm"
               method="LINEAR"
               onClick={() => handleMethodChange('LINEAR')}
             />
           )}
           <MethodPillOption
             active={group.method === 'MATRIX'}
-            label="Ma trận 2 chiều"
+            label="Bảng tra 2 điều kiện"
             method="MATRIX"
             onClick={() => handleMethodChange('MATRIX')}
           />
@@ -451,19 +455,17 @@ export function CriterionScoringGroupEditor({
         )}
       </div>
 
-      {onDone && (
-        <div className="flex justify-end border-t border-slate-200/60 pt-3">
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleSaveRule}
-            className="h-8 gap-1.5 rounded-md bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800"
-          >
-            <Check className="size-3.5" />
-            <span>Hoàn tất</span>
-          </Button>
-        </div>
-      )}
+      <div className="flex justify-end border-t border-slate-200/60 pt-3">
+        <Button
+          type="button"
+          size="sm"
+          onClick={handleSaveRule}
+          className="bg-accent hover:bg-accent-strong h-8 gap-1.5 rounded-lg px-4 text-xs font-semibold text-white shadow-xs transition active:scale-98"
+        >
+          <Check className="size-3.5" />
+          <span>Lưu</span>
+        </Button>
+      </div>
     </div>
   );
 }
@@ -889,10 +891,17 @@ function LinearEditor({
     const safePoints =
       pointsPerUnit !== undefined && Number.isFinite(pointsPerUnit) ? pointsPerUnit : 0;
 
-    let desc = `Từ ${safeThreshold} ${field.label} được ${safeBase} điểm; mỗi +${safeUnit} tăng thêm +${safePoints} điểm.`;
+    const actionText =
+      safePoints > 0
+        ? `cộng thêm ${safePoints} điểm`
+        : safePoints < 0
+          ? `trừ đi ${Math.abs(safePoints)} điểm`
+          : 'không đổi điểm';
+
+    let desc = `Khi "${field.label}" đạt từ ${safeThreshold} trở lên: tính ${safeBase} điểm khởi điểm; sau đó cứ mỗi ${safeUnit} đơn vị tăng thêm sẽ ${actionText}.`;
 
     if (hasCap && rawCap !== undefined) {
-      desc += ` Tối đa ${rawCap} điểm.`;
+      desc += ` Tối đa không quá ${rawCap} điểm.`;
     }
 
     return desc;
@@ -903,7 +912,9 @@ function LinearEditor({
       {/* 4-column parameter grid */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-slate-500">Mốc bắt đầu (≥)</span>
+          <span className="mb-1 block text-[11px] font-medium text-slate-500">
+            Mốc bắt đầu tính (≥)
+          </span>
           <NumberInput
             className={fieldClass}
             value={threshold}
@@ -918,7 +929,7 @@ function LinearEditor({
         </div>
 
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-slate-500">Điểm tại mốc</span>
+          <span className="mb-1 block text-[11px] font-medium text-slate-500">Điểm khởi điểm</span>
           <NumberInput
             className={fieldClass}
             value={baseScore}
@@ -934,7 +945,7 @@ function LinearEditor({
 
         <div>
           <span className="mb-1 block text-[11px] font-medium text-slate-500">
-            Mỗi bước tăng (+)
+            Bước tăng giá trị (+)
           </span>
           <NumberInput
             className={fieldClass}
@@ -951,7 +962,7 @@ function LinearEditor({
 
         <div>
           <span className="mb-1 block text-[11px] font-medium text-slate-500">
-            Điểm mỗi bước (+đ)
+            Điểm thay đổi mỗi bước (đ)
           </span>
           <NumberInput
             className={fieldClass}
@@ -987,15 +998,15 @@ function LinearEditor({
                 });
               }
             }}
-            className="size-3.5 rounded accent-slate-900"
+            className="accent-accent size-3.5 rounded"
           />
-          <span>Thiết lập điểm trần tối đa (Cap)</span>
+          <span>Thiết lập điểm tối đa</span>
         </label>
 
         {hasCap && (
           <div className="max-w-xs pl-5">
             <span className="mb-1 block text-[11px] font-medium text-slate-500">
-              Điểm trần tối đa
+              Mức điểm tối đa
             </span>
             <NumberInput
               className={fieldClass}
@@ -1015,9 +1026,6 @@ function LinearEditor({
       {/* Visual formula preview */}
       <div className="rounded-lg border border-slate-200/80 bg-white p-2.5 text-xs text-slate-700">
         <div className="flex items-start gap-2">
-          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600">
-            fx
-          </span>
           <span className="font-mono text-[11px] leading-relaxed text-slate-700">
             {previewDescription}
           </span>
