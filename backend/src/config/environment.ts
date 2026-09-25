@@ -13,16 +13,11 @@ function isTestRunner(environment: Environment): boolean {
   );
 }
 
-function parsePositiveInteger(environment: Environment, key: string, testDefault: number): number {
+function parsePositiveInteger(environment: Environment, key: string, defaultValue: number): number {
   const rawValue = environment[key]?.trim();
 
   if (!rawValue) {
-    if (isTestRunner(environment)) {
-      return testDefault;
-    }
-    throw new Error(
-      `Config validation error: "${key}" is required (Rule 8.1). Check your .env file.`,
-    );
+    return defaultValue;
   }
 
   const parsed = Number(rawValue);
@@ -93,11 +88,11 @@ export function validateEnvironment(environment: Environment): Record<string, un
   const frontendUrl = parseRequiredString(environment, 'FRONTEND_URL', 'http://localhost:4000');
   const jwtAccessSecret = parseJwtSecret(environment, 'JWT_ACCESS_SECRET');
   const jwtRefreshSecret = parseJwtSecret(environment, 'JWT_REFRESH_SECRET');
-  const jwtIssuer = parseRequiredString(environment, 'JWT_ISSUER', 'kstn-api');
-  const jwtAudience = parseRequiredString(environment, 'JWT_AUDIENCE', 'kstn-web');
+  const jwtIssuer = environment.JWT_ISSUER?.trim() || 'kstn-api';
+  const jwtAudience = environment.JWT_AUDIENCE?.trim() || 'kstn-web';
   const jwtAccessTtlSeconds = parsePositiveInteger(environment, 'JWT_ACCESS_TTL_SECONDS', 900);
   const jwtRefreshTtlSeconds = parsePositiveInteger(environment, 'JWT_REFRESH_TTL_SECONDS', 604800);
-  const storageProvider = parseRequiredString(environment, 'STORAGE_PROVIDER', 'local');
+  const storageProvider = environment.STORAGE_PROVIDER?.trim() || 'local';
 
   return {
     ...environment,
