@@ -30,8 +30,15 @@ import type {
   AchievementAttributeField,
   AchievementInput,
   AchievementType,
+  ActiveCycleCriterion,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
+import {
+  getAchievementScoreValue,
+  getCriterionFailedCreditsRule,
+  getCriterionFloorRule,
+  isFailedCreditsField,
+} from '@/features/achievements/utils/criterion-floor';
 import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
 import type { CriterionFormLayout } from '@/features/scoring/types/scoring.types';
 import { notification, notifyApiError } from '@/lib/notification';
@@ -73,7 +80,10 @@ function fieldSchema(field: AchievementAttributeField): z.ZodType {
       }
       if (v.max !== undefined && v.max !== null) {
         numSchema = numSchema.refine((val) => val === undefined || val <= v.max!, {
-          message: `${field.label} không được lớn hơn ${v.max}.`,
+          message:
+            v.max === 0
+              ? `${field.label} không được vượt quá tối đa 0 (không được nợ tín chỉ).`
+              : `${field.label} không được vượt quá tối đa ${v.max}.`,
         });
       }
       if (v.step !== undefined && v.step !== null && v.step > 0) {
@@ -172,14 +182,11 @@ export function AchievementForm({
 }: {
   achievement: StudentAchievement | null;
   achievementTypes: AchievementType[];
-  criterion?: {
-    achievementTypeId?: string | null;
-    inputSchema?: AchievementAttributeField[];
-    formLayout?: CriterionFormLayout | null;
-    name?: string;
-    description?: string;
-    isMandatory?: boolean;
-  } | null;
+  criterion?:
+    | (Partial<ActiveCycleCriterion> & {
+        formLayout?: CriterionFormLayout | null;
+      })
+    | null;
   directSubmission?: boolean;
   initialAttachment?: AchievementAttachment | null;
   initialInput?: AchievementInput | null;
@@ -217,6 +224,81 @@ export function AchievementForm({
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [isNormalizing, setIsNormalizing] = useState(false);
 
+  const getFieldsForType = useCallback(
+    (typeId: string) => {
+      let fields: AchievementAttributeField[];
+      if (criterion?.inputSchema && criterion.inputSchema.length > 0) {
+        fields = criterion.inputSchema;
+      } else {
+        const type = achievementTypes.find((item) => item.id === typeId);
+        fields = type?.attributesSchema ?? [];
+        const version = achievement?.attributesSchemaVersion ?? type?.currentSchemaVersion;
+        if (version && type?.schemas) {
+          const matched = type.schemas.find((s) => s.version === version);
+          if (matched) {
+            fields = matched.fields;
+          }
+        }
+      }
+
+      // Enforce floor score rule (điểm sàn) and failed credits rule on matching fields
+      const floorRule = getCriterionFloorRule(criterion);
+      const failedCreditsRule = getCriterionFailedCreditsRule(criterion);
+
+      if (fields.length > 0) {
+        return fields.map((f) => {
+          if (f.type === 'number' && isFailedCreditsField(f)) {
+            const maxAllowed = failedCreditsRule
+              ? failedCreditsRule.maxAllowed
+              : f.validation?.max !== undefined && f.validation?.max !== null
+                ? f.validation.max
+                : 0;
+            return {
+              ...f,
+              placeholder:
+                maxAllowed === 0 ? 'Tối đa 0 (Không nợ tín chỉ)' : `Tối đa ${maxAllowed}`,
+              validation: {
+                ...f.validation,
+                min: 0,
+                max: maxAllowed,
+                integer: true,
+              },
+            };
+          }
+
+          if (floorRule && f.type === 'number' && !isFailedCreditsField(f)) {
+            const isFloorField =
+              f.key === floorRule.fieldKey ||
+              f.mapsTo === floorRule.fieldKey ||
+              /gpa|score|diem|passed|completed/i.test(f.key) ||
+              f.key === 'creditsCompleted' ||
+              /tích lũy|hoàn thành/i.test(f.label);
+            if (isFloorField) {
+              const currentMin = f.validation?.min;
+              const enforcedMin =
+                currentMin !== undefined && currentMin > 0
+                  ? Math.max(currentMin, floorRule.floor)
+                  : floorRule.floor;
+              return {
+                ...f,
+                placeholder: f.placeholder || `Tối thiểu ${floorRule.floor}`,
+                validation: {
+                  ...f.validation,
+                  min: enforcedMin,
+                },
+              };
+            }
+          }
+
+          return f;
+        });
+      }
+
+      return fields;
+    },
+    [achievement?.attributesSchemaVersion, achievementTypes, criterion],
+  );
+
   const dynamicResolver: Resolver<AchievementFormValues> = useCallback(
     async (values, context, options) => {
       try {
@@ -226,24 +308,76 @@ export function AchievementForm({
             values?.attributes && typeof values.attributes === 'object' ? values.attributes : {},
         };
 
-        if (criterion?.inputSchema) {
-          const schema = buildFormSchema(criterion.inputSchema);
-          const resolver = zodResolver(schema as never) as Resolver<AchievementFormValues>;
-          return await resolver(safeValues, context, options);
-        }
-
-        const type = achievementTypes.find((item) => item.id === safeValues.achievementTypeId);
-        let fields = type?.attributesSchema ?? [];
-        const version = achievement?.attributesSchemaVersion ?? type?.currentSchemaVersion;
-        if (version && type?.schemas) {
-          const matched = type.schemas.find((s) => s.version === version);
-          if (matched) {
-            fields = matched.fields;
-          }
-        }
+        const fields = getFieldsForType(safeValues.achievementTypeId);
         const schema = buildFormSchema(fields);
         const resolver = zodResolver(schema as never) as Resolver<AchievementFormValues>;
-        return await resolver(safeValues, context, options);
+        const result = (await resolver(safeValues, context, options)) as any;
+
+        // Explicit floor score validation
+        const floorRule = getCriterionFloorRule(criterion);
+        if (floorRule) {
+          const attrs = safeValues.attributes || {};
+          let targetKey = floorRule.fieldKey;
+          if (!targetKey || attrs[targetKey] === undefined) {
+            const matchedField = fields.find(
+              (f) =>
+                !isFailedCreditsField(f) &&
+                (f.key === floorRule.fieldKey ||
+                  f.mapsTo === floorRule.fieldKey ||
+                  (f.type === 'number' && /gpa|score|diem|credit/i.test(f.key))),
+            );
+            if (matchedField) {
+              targetKey = matchedField.key;
+            }
+          }
+
+          if (
+            targetKey &&
+            attrs[targetKey] !== undefined &&
+            attrs[targetKey] !== null &&
+            attrs[targetKey] !== ''
+          ) {
+            const numVal = Number(attrs[targetKey]);
+            if (!isNaN(numVal) && numVal < floorRule.floor) {
+              result.errors = result.errors || {};
+              result.errors.attributes = result.errors.attributes || {};
+              const fieldLabel = fields.find((f) => f.key === targetKey)?.label || 'Điểm số';
+              result.errors.attributes[targetKey] = {
+                type: 'manual',
+                message: `${fieldLabel} không được nhỏ hơn điểm sàn tối thiểu (${floorRule.floor}).`,
+              };
+            }
+          }
+        }
+
+        // Explicit failed credits validation
+        const failedCreditsRule = getCriterionFailedCreditsRule(criterion);
+        const failedField = fields.find((f) => isFailedCreditsField(f) && f.type === 'number');
+        if (failedField) {
+          const maxAllowed = failedCreditsRule
+            ? failedCreditsRule.maxAllowed
+            : failedField.validation?.max !== undefined && failedField.validation?.max !== null
+              ? failedField.validation.max
+              : 0;
+          const attrs = safeValues.attributes || {};
+          const val = attrs[failedField.key];
+          if (val !== undefined && val !== null && val !== '') {
+            const numVal = Number(val);
+            if (!isNaN(numVal) && numVal > maxAllowed) {
+              result.errors = result.errors || {};
+              result.errors.attributes = result.errors.attributes || {};
+              result.errors.attributes[failedField.key] = {
+                type: 'manual',
+                message:
+                  maxAllowed === 0
+                    ? `${failedField.label} vượt quá giới hạn tối đa 0 (không được nợ tín chỉ).`
+                    : `${failedField.label} không được vượt quá tối đa ${maxAllowed} tín chỉ.`,
+              };
+            }
+          }
+        }
+
+        return result;
       } catch (err) {
         console.error('dynamicResolver error:', err);
         return {
@@ -252,12 +386,7 @@ export function AchievementForm({
         };
       }
     },
-    [
-      achievement?.attributesSchemaVersion,
-      achievementTypes,
-      criterion?.inputSchema,
-      selectedInitialType,
-    ],
+    [criterion, getFieldsForType, selectedInitialType],
   );
 
   const {
@@ -345,22 +474,10 @@ export function AchievementForm({
     [schemes, selectedSchemeCode],
   );
 
-  const activeSchema = useMemo(() => {
-    if (criterion?.inputSchema) {
-      return criterion.inputSchema;
-    }
-    if (!activeType) {
-      return [];
-    }
-    const version = achievement?.attributesSchemaVersion ?? activeType.currentSchemaVersion;
-    if (version && activeType.schemas) {
-      const matched = activeType.schemas.find((s) => s.version === version);
-      if (matched) {
-        return matched.fields;
-      }
-    }
-    return activeType.attributesSchema ?? [];
-  }, [criterion?.inputSchema, activeType, achievement]);
+  const activeSchema = useMemo(
+    () => getFieldsForType(selectedTypeId),
+    [getFieldsForType, selectedTypeId],
+  );
 
   // Sync initial language attributes if editing
   useEffect(() => {
@@ -537,6 +654,49 @@ export function AchievementForm({
     const attrs = values.attributes || {};
     const typeCode = activeType?.code?.toUpperCase() || '';
 
+    // Validate floor score (điểm sàn) strictly before submitting
+    const floorRule = getCriterionFloorRule(criterion);
+    if (floorRule) {
+      let scoreVal: number | null;
+      if (
+        floorRule.fieldKey &&
+        attrs[floorRule.fieldKey] !== undefined &&
+        attrs[floorRule.fieldKey] !== null &&
+        attrs[floorRule.fieldKey] !== ''
+      ) {
+        scoreVal = Number(attrs[floorRule.fieldKey]);
+      } else {
+        scoreVal = getAchievementScoreValue({ attributes: attrs } as any, floorRule.fieldKey);
+      }
+      if (scoreVal !== null && !isNaN(scoreVal) && scoreVal < floorRule.floor) {
+        notification.error(
+          `Điểm số (${scoreVal}) không đạt điểm sàn tối thiểu (${floorRule.floor}) theo quy định của tiêu chí "${criterion?.name || ''}". Không thể nộp xét duyệt.`,
+        );
+        return;
+      }
+    }
+
+    // Validate failed credits strictly before submitting
+    const failedCreditsRule = getCriterionFailedCreditsRule(criterion);
+    const failedField = activeSchema.find((f) => isFailedCreditsField(f) && f.type === 'number');
+    if (failedField) {
+      const maxAllowed = failedCreditsRule
+        ? failedCreditsRule.maxAllowed
+        : failedField.validation?.max !== undefined && failedField.validation?.max !== null
+          ? failedField.validation.max
+          : 0;
+      const failedVal = attrs[failedField.key];
+      if (failedVal !== undefined && failedVal !== null && failedVal !== '') {
+        const numVal = Number(failedVal);
+        if (!isNaN(numVal) && numVal > maxAllowed) {
+          notification.error(
+            `${failedField.label} (${numVal}) vượt quá giới hạn tối đa cho phép (${maxAllowed} tín chỉ) của tiêu chí "${criterion?.name || ''}". Không thể nộp xét duyệt.`,
+          );
+          return;
+        }
+      }
+    }
+
     let title = achievement?.title || initialInput?.title || activeType?.name || 'Thành tích';
     let issuer = achievement?.issuer || initialInput?.issuer || '';
     let numericValue = achievement?.numericValue ?? initialInput?.numericValue ?? undefined;
@@ -584,9 +744,10 @@ export function AchievementForm({
       issuer = String(attrs.publicationScope || '').trim() || 'Hội đồng khoa học';
       level = String(attrs.authorRole || '').trim() || undefined;
     } else if (typeCode === 'ACADEMIC_TRANSCRIPT') {
-      title = activeType?.name || 'Bảng điểm học tập';
+      title = criterion?.name || activeType?.name || 'Bảng điểm học tập';
       issuer = 'Trường Đại học Công nghiệp TP.HCM';
-      const rawGpa = attrs.SCORE_AVG_4 ?? attrs.gradePointAverage ?? attrs.score;
+      const rawGpa =
+        attrs.GPA ?? attrs.gpa ?? attrs.SCORE_AVG_4 ?? attrs.gradePointAverage ?? attrs.score;
       if (rawGpa !== undefined && rawGpa !== null && !isNaN(Number(rawGpa))) {
         numericValue = Number(rawGpa);
       }
@@ -594,9 +755,9 @@ export function AchievementForm({
         String(attrs.SEMESTER_ACADEMIC_PERFORMANCE || attrs.academicClassification || '').trim() ||
         undefined;
     } else if (typeCode === 'CONDUCT_SCORE') {
-      title = activeType?.name || 'Điểm rèn luyện';
+      title = criterion?.name || activeType?.name || 'Điểm rèn luyện';
       issuer = 'Trường Đại học Công nghiệp TP.HCM';
-      const rawConduct = attrs.conductScore;
+      const rawConduct = attrs.conductScore ?? attrs.score;
       if (rawConduct !== undefined && rawConduct !== null && !isNaN(Number(rawConduct))) {
         numericValue = Number(rawConduct);
       }
@@ -646,6 +807,30 @@ export function AchievementForm({
           title = `GPA ${numericValue}${creditsVal ? ` (${creditsVal} tín chỉ)` : ''}`;
         }
       }
+    }
+
+    // Fallback extraction for numericValue if still undefined
+    if (numericValue === undefined || numericValue === null) {
+      const extractedScore = getAchievementScoreValue(
+        { attributes: attrs } as any,
+        floorRule?.fieldKey,
+      );
+      if (extractedScore !== null) {
+        numericValue = extractedScore;
+      }
+    }
+
+    // Enhance title if empty or generic "Thành tích"
+    if (!title || title === 'Thành tích' || title === activeType?.name) {
+      if (criterion?.name) {
+        title = numericValue !== undefined ? `${criterion.name} (${numericValue})` : criterion.name;
+      } else if (numericValue !== undefined) {
+        title = `Thành tích (${numericValue})`;
+      }
+    }
+
+    if (!issuer) {
+      issuer = 'Trường Đại học Công nghiệp TP.HCM';
     }
 
     // Tìm trường ngày hợp lệ từ attributes (tránh match nhầm tên như competitionName hay publicationName)
@@ -960,12 +1145,40 @@ export function AchievementForm({
               setValue={setValue}
               watch={watch}
               errors={errors}
+              isMandatory={criterion?.isMandatory ?? true}
+              allowMultipleEvidence={false}
+              showEvidenceUpload={directSubmission}
+              evidenceFiles={
+                selectedFile
+                  ? [selectedFile]
+                  : uploadedAttachment
+                    ? (() => {
+                        const f = new File([], uploadedAttachment.originalName);
+                        if (uploadedAttachment.sizeBytes) {
+                          Object.defineProperty(f, 'size', { value: uploadedAttachment.sizeBytes });
+                        }
+                        return [f];
+                      })()
+                    : []
+              }
+              onEvidenceFilesChange={(files) => {
+                if (files.length > 0) {
+                  handleSelectFile(files[files.length - 1]);
+                } else {
+                  setSelectedFile(null);
+                  setUploadedAttachment(null);
+                  setFileError(null);
+                }
+              }}
             />
+            {fileError && (
+              <span className="mt-1.5 block text-xs font-medium text-rose-600">{fileError}</span>
+            )}
           </div>
         )}
 
-        {/* Attachment Upload (Placed at the end of form inputs) */}
-        {directSubmission && (
+        {/* Attachment Upload (Chỉ hiển thị dự phòng khi loại thành tích không có activeSchema) */}
+        {directSubmission && activeSchema.length === 0 && (
           <div className="pt-2 sm:col-span-2">
             <div className="mb-2 border-t border-slate-200 pt-4">
               <span className="mb-1 block text-[11px] font-bold tracking-wider text-slate-500 uppercase">
@@ -1036,23 +1249,25 @@ export function AchievementForm({
                 />
               </label>
             )}
-            {isUploading && (
-              <div className="mt-2" aria-live="polite">
-                <div className="text-fg-muted flex justify-between text-xs">
-                  <span>Đang tải {selectedFile?.name}</span>
-                  <span>{uploadProgress}%</span>
-                </div>
-                <div className="bg-line mt-1 h-2 overflow-hidden rounded-full">
-                  <div
-                    className="bg-accent h-full rounded-full transition-all"
-                    style={{ width: `${uploadProgress}%` }}
-                  />
-                </div>
-              </div>
-            )}
             {fileError && (
               <span className="mt-1.5 block text-xs font-medium text-rose-600">{fileError}</span>
             )}
+          </div>
+        )}
+
+        {/* Thanh tiến trình tải tệp dùng chung khi nhấn nộp */}
+        {directSubmission && isUploading && (
+          <div className="pt-2 sm:col-span-2" aria-live="polite">
+            <div className="text-fg-muted flex justify-between text-xs">
+              <span>Đang tải {selectedFile?.name}</span>
+              <span>{uploadProgress}%</span>
+            </div>
+            <div className="bg-line mt-1 h-2 overflow-hidden rounded-full">
+              <div
+                className="bg-accent h-full rounded-full transition-all"
+                style={{ width: `${uploadProgress}%` }}
+              />
+            </div>
           </div>
         )}
       </div>

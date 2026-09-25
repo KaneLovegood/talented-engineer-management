@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ExternalLink,
   GraduationCap,
+  Info,
   Layers,
   Mail,
   MapPin,
@@ -25,6 +26,7 @@ import React, { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { listProgramClasses, updateMyStudentProfile } from '@/features/programs/api/programs.api';
@@ -88,7 +90,6 @@ function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps)
   const [dateOfBirth, setDateOfBirth] = useState(initialProfile?.dateOfBirth ?? '');
   const [placeOfBirth, setPlaceOfBirth] = useState(initialProfile?.placeOfBirth ?? '');
   const [className, setClassName] = useState(initialProfile?.className ?? '');
-  const [publishEmail, setPublishEmail] = useState(published.has('institutionalEmail'));
   const [publishPhone, setPublishPhone] = useState(published.has('phone'));
   const [publishDob, setPublishDob] = useState(published.has('dateOfBirth'));
   const [publishPlaceOfBirth, setPublishPlaceOfBirth] = useState(published.has('placeOfBirth'));
@@ -108,10 +109,7 @@ function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps)
 
   function handleSaveStudentProfile(e: React.FormEvent) {
     e.preventDefault();
-    const publishedFields: string[] = [];
-    if (publishEmail) {
-      publishedFields.push('institutionalEmail');
-    }
+    const publishedFields: string[] = ['institutionalEmail'];
     if (publishPhone) {
       publishedFields.push('phone');
     }
@@ -134,11 +132,18 @@ function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps)
   return (
     <form onSubmit={handleSaveStudentProfile} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
+        {/* Lớp học phần: Không có toggle vì là thông tin công khai mặc định */}
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">Lớp học phần</label>
+          <label
+            htmlFor="student-class-name"
+            className="mb-1 block text-xs font-semibold text-slate-700"
+          >
+            Lớp học phần
+          </label>
           <div className="relative">
             <GraduationCap className="absolute top-2.5 left-3 size-4 text-slate-400" />
             <input
+              id="student-class-name"
               type="text"
               value={className}
               onChange={(e) => setClassName(e.target.value)}
@@ -147,110 +152,155 @@ function StudentContactInfoForm({ initialProfile }: StudentContactInfoFormProps)
             />
           </div>
         </div>
+
+        {/* Số điện thoại */}
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">Số điện thoại</label>
-          <div className="relative">
-            <Phone className="absolute top-2.5 left-3 size-4 text-slate-400" />
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="Ví dụ: 0912345678"
-              className="focus:border-accent focus:ring-accent h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:ring-1 focus:outline-none"
-            />
+          <label
+            htmlFor="student-phone"
+            className="mb-1 block text-xs font-semibold text-slate-700"
+          >
+            Số điện thoại
+          </label>
+          <div className="flex flex-col gap-2 min-[420px]:flex-row min-[420px]:items-center">
+            <div className="relative min-w-0 flex-1">
+              <Phone className="absolute top-2.5 left-3 size-4 text-slate-400" />
+              <input
+                id="student-phone"
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="Ví dụ: 0912345678"
+                className="focus:border-accent focus:ring-accent h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:ring-1 focus:outline-none"
+              />
+            </div>
+            <div
+              role="group"
+              aria-label="Cài đặt hiển thị số điện thoại"
+              onClick={(e) => {
+                if (!(e.target as HTMLElement).closest('[data-slot="switch"]')) {
+                  setPublishPhone(!publishPhone);
+                }
+              }}
+              className={cn(
+                'flex h-10 cursor-pointer items-center justify-between gap-2.5 rounded-lg border px-3 transition-colors select-none',
+                'w-full min-[420px]:w-auto min-[420px]:shrink-0 min-[420px]:justify-start',
+                publishPhone
+                  ? 'border-emerald-200 bg-emerald-50/80 text-emerald-800'
+                  : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100/70',
+              )}
+            >
+              <span className="min-w-[3.5rem] text-xs font-medium">
+                {publishPhone ? 'Hiển thị' : 'Đang ẩn'}
+              </span>
+              <Switch
+                id="toggle-publish-phone"
+                checked={publishPhone}
+                onCheckedChange={setPublishPhone}
+                aria-label="Hiển thị Số điện thoại cho bạn cùng lớp"
+              />
+            </div>
           </div>
         </div>
 
+        {/* Ngày sinh */}
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">Ngày sinh</label>
-          <div className="relative">
-            <Calendar className="absolute top-2.5 left-3 size-4 text-slate-400" />
-            <input
-              type="date"
-              value={dateOfBirth}
-              onChange={(e) => setDateOfBirth(e.target.value)}
-              className="focus:border-accent focus:ring-accent h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 focus:ring-1 focus:outline-none"
-            />
+          <label htmlFor="student-dob" className="mb-1 block text-xs font-semibold text-slate-700">
+            Ngày sinh
+          </label>
+          <div className="flex flex-col gap-2 min-[420px]:flex-row min-[420px]:items-center">
+            <div className="relative min-w-0 flex-1">
+              <Calendar className="absolute top-2.5 left-3 size-4 text-slate-400" />
+              <input
+                id="student-dob"
+                type="date"
+                value={dateOfBirth}
+                onChange={(e) => setDateOfBirth(e.target.value)}
+                className="focus:border-accent focus:ring-accent h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 focus:ring-1 focus:outline-none"
+              />
+            </div>
+            <div
+              role="group"
+              aria-label="Cài đặt hiển thị ngày sinh"
+              onClick={(e) => {
+                if (!(e.target as HTMLElement).closest('[data-slot="switch"]')) {
+                  setPublishDob(!publishDob);
+                }
+              }}
+              className={cn(
+                'flex h-10 cursor-pointer items-center justify-between gap-2.5 rounded-lg border px-3 transition-colors select-none',
+                'w-full min-[420px]:w-auto min-[420px]:shrink-0 min-[420px]:justify-start',
+                publishDob
+                  ? 'border-emerald-200 bg-emerald-50/80 text-emerald-800'
+                  : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100/70',
+              )}
+            >
+              <span className="min-w-[3.5rem] text-xs font-medium">
+                {publishDob ? 'Hiển thị' : 'Đang ẩn'}
+              </span>
+              <Switch
+                id="toggle-publish-dob"
+                checked={publishDob}
+                onCheckedChange={setPublishDob}
+                aria-label="Hiển thị Ngày sinh cho bạn cùng lớp"
+              />
+            </div>
           </div>
         </div>
 
+        {/* Nơi sinh */}
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">Nơi sinh</label>
-          <div className="relative">
-            <MapPin className="absolute top-2.5 left-3 size-4 text-slate-400" />
-            <input
-              type="text"
-              value={placeOfBirth}
-              onChange={(e) => setPlaceOfBirth(e.target.value)}
-              placeholder="Ví dụ: TP. Hồ Chí Minh"
-              className="focus:border-accent focus:ring-accent h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:ring-1 focus:outline-none"
-            />
+          <label htmlFor="student-pob" className="mb-1 block text-xs font-semibold text-slate-700">
+            Nơi sinh
+          </label>
+          <div className="flex flex-col gap-2 min-[420px]:flex-row min-[420px]:items-center">
+            <div className="relative min-w-0 flex-1">
+              <MapPin className="absolute top-2.5 left-3 size-4 text-slate-400" />
+              <input
+                id="student-pob"
+                type="text"
+                value={placeOfBirth}
+                onChange={(e) => setPlaceOfBirth(e.target.value)}
+                placeholder="Ví dụ: TP. Hồ Chí Minh"
+                className="focus:border-accent focus:ring-accent h-10 w-full rounded-lg border border-slate-300 pr-3 pl-9 text-xs text-slate-800 placeholder:text-slate-400 focus:ring-1 focus:outline-none"
+              />
+            </div>
+            <div
+              role="group"
+              aria-label="Cài đặt hiển thị nơi sinh"
+              onClick={(e) => {
+                if (!(e.target as HTMLElement).closest('[data-slot="switch"]')) {
+                  setPublishPlaceOfBirth(!publishPlaceOfBirth);
+                }
+              }}
+              className={cn(
+                'flex h-10 cursor-pointer items-center justify-between gap-2.5 rounded-lg border px-3 transition-colors select-none',
+                'w-full min-[420px]:w-auto min-[420px]:shrink-0 min-[420px]:justify-start',
+                publishPlaceOfBirth
+                  ? 'border-emerald-200 bg-emerald-50/80 text-emerald-800'
+                  : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100/70',
+              )}
+            >
+              <span className="min-w-[3.5rem] text-xs font-medium">
+                {publishPlaceOfBirth ? 'Hiển thị' : 'Đang ẩn'}
+              </span>
+              <Switch
+                id="toggle-publish-pob"
+                checked={publishPlaceOfBirth}
+                onCheckedChange={setPublishPlaceOfBirth}
+                aria-label="Hiển thị Nơi sinh cho bạn cùng lớp"
+              />
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="space-y-3 pt-2">
-        <p className="text-xs font-bold text-slate-700">Công khai thông tin cho bạn cùng lớp:</p>
-
-        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-          <input
-            type="checkbox"
-            checked={publishEmail}
-            onChange={(e) => setPublishEmail(e.target.checked)}
-            className="text-accent focus:ring-accent size-4 rounded"
-          />
-          <div className="text-xs">
-            <span className="font-semibold text-slate-800">Hiển thị Email trường</span>
-            <p className="text-[11px] text-slate-500">
-              Cho phép các bạn cùng lớp nhìn thấy email của bạn
-            </p>
-          </div>
-        </label>
-
-        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-          <input
-            type="checkbox"
-            checked={publishPhone}
-            onChange={(e) => setPublishPhone(e.target.checked)}
-            className="text-accent focus:ring-accent size-4 rounded"
-          />
-          <div className="text-xs">
-            <span className="font-semibold text-slate-800">Hiển thị Số điện thoại</span>
-            <p className="text-[11px] text-slate-500">
-              Cho phép các bạn cùng lớp nhìn thấy số điện thoại
-            </p>
-          </div>
-        </label>
-
-        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-          <input
-            type="checkbox"
-            checked={publishDob}
-            onChange={(e) => setPublishDob(e.target.checked)}
-            className="text-accent focus:ring-accent size-4 rounded"
-          />
-          <div className="text-xs">
-            <span className="font-semibold text-slate-800">Hiển thị Ngày sinh</span>
-            <p className="text-[11px] text-slate-500">
-              Cho phép các bạn cùng lớp nhìn thấy ngày sinh
-            </p>
-          </div>
-        </label>
-
-        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
-          <input
-            type="checkbox"
-            checked={publishPlaceOfBirth}
-            onChange={(e) => setPublishPlaceOfBirth(e.target.checked)}
-            className="text-accent focus:ring-accent size-4 rounded"
-          />
-          <div className="text-xs">
-            <span className="font-semibold text-slate-800">Hiển thị Nơi sinh</span>
-            <p className="text-[11px] text-slate-500">
-              Cho phép các bạn cùng lớp nhìn thấy nơi sinh
-            </p>
-          </div>
-        </label>
+      {/* Ghi chú */}
+      <div className="flex items-start gap-2 pt-1 text-xs text-slate-500">
+        <Info className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
+        <p>
+          Bật công tắc để cho bạn cùng lớp thấy thông tin đó. Email trường và Lớp học phần luôn công
+          khai.
+        </p>
       </div>
 
       <div className="flex justify-end pt-2">
