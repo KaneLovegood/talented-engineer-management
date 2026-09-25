@@ -519,7 +519,7 @@ export function CriterionFormBuilder({
               className={`relative rounded-xl border bg-white p-5 transition-all duration-300 sm:p-6 ${
                 highlightEvidenceCard
                   ? 'border-accent ring-accent/20 ring-2'
-                  : 'border-line border-l-4 border-l-accent shadow-2xs'
+                  : 'border-line border-l-accent border-l-4 shadow-2xs'
               }`}
             >
               {/* Drag handle dots at top */}
@@ -617,9 +617,7 @@ export function CriterionFormBuilder({
                 {/* Max files & Max file size */}
                 <div className="flex flex-col gap-3.5 border-t border-slate-100 pt-3">
                   <div className="flex items-center justify-between sm:justify-start sm:gap-14">
-                    <span className="text-xs font-medium text-slate-700">
-                      Số lượng tệp tối đa
-                    </span>
+                    <span className="text-xs font-medium text-slate-700">Số lượng tệp tối đa</span>
                     <div className="relative">
                       <select
                         value={allowMultipleEvidence ? '5' : '1'}
@@ -630,7 +628,7 @@ export function CriterionFormBuilder({
                         <option value="5">5</option>
                         <option value="10">10</option>
                       </select>
-                      <ChevronDown className="pointer-events-none absolute right-0.5 top-1.5 size-3.5 text-slate-500" />
+                      <ChevronDown className="pointer-events-none absolute top-1.5 right-0.5 size-3.5 text-slate-500" />
                     </div>
                   </div>
 
@@ -647,7 +645,7 @@ export function CriterionFormBuilder({
                         <option value="20 MB">20 MB</option>
                         <option value="50 MB">50 MB</option>
                       </select>
-                      <ChevronDown className="pointer-events-none absolute right-0.5 top-1.5 size-3.5 text-slate-500" />
+                      <ChevronDown className="pointer-events-none absolute top-1.5 right-0.5 size-3.5 text-slate-500" />
                     </div>
                   </div>
                 </div>

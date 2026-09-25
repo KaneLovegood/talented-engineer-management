@@ -4,7 +4,6 @@ import {
   Edit2,
   Grid3X3,
   Layers,
-  Lock,
   Plus,
   RotateCcw,
   Sliders,

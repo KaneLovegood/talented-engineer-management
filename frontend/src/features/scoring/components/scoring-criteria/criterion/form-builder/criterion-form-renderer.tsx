@@ -503,9 +503,7 @@ export function CriterionFormRenderer({
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <FileText className="size-4 shrink-0 text-slate-400" />
-                    <span className="truncate font-medium text-slate-800">
-                      {file.name}
-                    </span>
+                    <span className="truncate font-medium text-slate-800">{file.name}</span>
                     <span className="shrink-0 text-[11px] text-slate-500">
                       ({(file.size / (1024 * 1024)).toFixed(2)} MB)
                     </span>
@@ -535,4 +533,3 @@ export function CriterionFormRenderer({
     </div>
   );
 }
-

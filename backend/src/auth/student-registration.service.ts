@@ -23,6 +23,7 @@ import type { StudentRegisterDto } from './dto/student-register.dto';
 import type { VerifyStudentRegistrationDto } from './dto/verify-student-registration.dto';
 import { type AuthUserDocument, AuthUserEntity } from './schemas/auth-user.schema';
 import { type StudentDocument, StudentEntity } from './schemas/student.schema';
+import { generateStudentEmail } from './student-email.util';
 import {
   type PendingStudentRegistration,
   StudentRegistrationStore,
@@ -91,7 +92,7 @@ export class StudentRegistrationService {
       throw new ConflictException('Mã số sinh viên này đã được đăng ký tài khoản.');
     }
 
-    const email = dto.email.trim().toLowerCase();
+    const email = generateStudentEmail(studentCode, fullName);
     if (await this.authUserModel.exists({ institutionalEmail: email })) {
       throw new ConflictException('Email sinh viên này đã được đăng ký tài khoản.');
     }

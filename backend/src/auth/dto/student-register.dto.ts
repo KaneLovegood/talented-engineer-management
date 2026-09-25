@@ -29,13 +29,14 @@ export class StudentRegisterDto {
   })
   cohort!: string;
 
+  @IsOptional()
   @IsString()
   @IsEmail()
   @Matches(/^[^@\s]+@student\.iuh\.edu\.vn$/i, {
     message: 'Email must use the student.iuh.edu.vn domain.',
   })
   @MaxLength(254)
-  email!: string;
+  email?: string;
 
   @IsString()
   @MinLength(8)

@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import { AchievementsService } from './achievements.service';
@@ -91,6 +91,7 @@ describe('AchievementsService Logic', () => {
       {} as never,
       {} as never,
       {} as never,
+      { notifyApplicationSubmitted: jest.fn(), notifyApplicationApproved: jest.fn() } as never,
     );
   });
 
@@ -335,6 +336,35 @@ describe('AchievementsService Logic', () => {
       expect.objectContaining({ $set: expect.objectContaining({ status: 'NEEDS_SUPPLEMENT' }) }),
       { session: draftSession },
     );
+  });
+
+  it('throws BadRequestException when student profile is incomplete while saving draft', async () => {
+    (service as any).connection.collection = jest.fn().mockReturnValue({
+      findOne: jest.fn().mockResolvedValue({
+        accountId: 'student-1',
+        phone: '',
+        dateOfBirth: null,
+        className: '',
+      }),
+    });
+
+    await expect(
+      service.saveApplicationDraft(
+        {
+          createdAt: null,
+          email: 'student@example.com',
+          facultyCodes: [],
+          id: 'student-1',
+          institutionalCode: 'student-1',
+          majorCodes: [],
+          name: 'Student',
+          programIds: ['program-1'],
+          roleCodes: ['STUDENT'],
+        },
+        'cycle-1',
+        { selections: [] },
+      ),
+    ).rejects.toThrow(BadRequestException);
   });
 
   describe('updateApplicationStatus', () => {

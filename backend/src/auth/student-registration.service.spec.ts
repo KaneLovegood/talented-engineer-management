@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
+import { generateStudentEmail } from './student-email.util';
 import { StudentRegistrationService } from './student-registration.service';
 
 describe('StudentRegistrationService - Cohort calculation', () => {
@@ -41,5 +42,33 @@ describe('StudentRegistrationService - Cohort calculation', () => {
     expect(() => calculateCohort('')).toThrow(BadRequestException);
     expect(() => calculateCohort('2')).toThrow(BadRequestException);
     expect(() => calculateCohort('AB123456')).toThrow(BadRequestException);
+  });
+});
+
+describe('StudentRegistrationService - Student email auto-generation', () => {
+  it.each([
+    ['22684551', 'Trịnh Quang Toàn Hảo', '22684551.hao@student.iuh.edu.vn'],
+    ['20012345', 'Nguyễn Văn Đạt', '20012345.dat@student.iuh.edu.vn'],
+    ['21000001', 'Lê Thị Mỹ Duyên', '21000001.duyen@student.iuh.edu.vn'],
+    ['23099999', 'Trần Đình Đức', '23099999.duc@student.iuh.edu.vn'],
+    ['22001122', 'Phạm Quốc Cường', '22001122.cuong@student.iuh.edu.vn'],
+    ['24112233', 'Hoàng Bảo Ân', '24112233.an@student.iuh.edu.vn'],
+    ['20123456', 'Nguyễn Thuý', '20123456.thuy@student.iuh.edu.vn'],
+    ['20123456', 'Võ Thúy', '20123456.thuy@student.iuh.edu.vn'],
+    ['20123456', 'Đặng Vũ', '20123456.vu@student.iuh.edu.vn'],
+    ['22684551', '  Hảo  ', '22684551.hao@student.iuh.edu.vn'],
+    ['22684551', 'John Smith', '22684551.smith@student.iuh.edu.vn'],
+  ])(
+    'generates correct student email for MSSV %s and name "%s" -> %s',
+    (studentCode, fullName, expectedEmail) => {
+      expect(generateStudentEmail(studentCode, fullName)).toBe(expectedEmail);
+    },
+  );
+
+  it('rejects invalid or missing names/studentCodes', () => {
+    expect(() => generateStudentEmail('', 'Nguyễn Văn A')).toThrow(BadRequestException);
+    expect(() => generateStudentEmail('22684551', '')).toThrow(BadRequestException);
+    expect(() => generateStudentEmail('22684551', '   ')).toThrow(BadRequestException);
+    expect(() => generateStudentEmail('22684551', '---')).toThrow(BadRequestException);
   });
 });

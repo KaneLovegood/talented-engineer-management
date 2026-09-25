@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
@@ -43,6 +44,7 @@ import {
   type ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
 } from '../enrollments/schemas/program-enrollment.schema';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ProgramsService } from '../programs/programs.service';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
@@ -88,6 +90,8 @@ const ROSTER_LOCK_STATUSES: readonly CycleStatus[] = ['IN_PROGRESS'];
 
 @Injectable()
 export class ProgramCyclesService {
+  private readonly logger = new Logger(ProgramCyclesService.name);
+
   constructor(
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(EvaluationCycleEntity.name)
@@ -123,6 +127,7 @@ export class ProgramCyclesService {
     private readonly enrollmentModel: Model<ProgramEnrollmentDocument>,
     @InjectModel(EnrollmentProgressionHistoryEntity.name)
     private readonly progressionHistoryModel: Model<EnrollmentProgressionHistoryDocument>,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async getCreationOptions(user: AuthUser, query: CycleCreationOptionsQueryDto = {}) {
@@ -584,6 +589,14 @@ export class ProgramCyclesService {
       throw error;
     } finally {
       await session.endSession();
+    }
+    if (status === 'PUBLISHED') {
+      this.notificationsService.notifyCycleOpened(updated!._id).catch((error) => {
+        this.logger.error(
+          `Failed to send cycle-opened notifications for cycle ${updated!._id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      });
     }
     return this.mapCycle(updated!);
   }
