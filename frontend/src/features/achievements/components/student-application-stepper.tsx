@@ -188,9 +188,8 @@ export function StudentApplicationStepper({
 
   const hasPhone = Boolean(studentProfile?.phone?.trim());
   const hasDob = Boolean(studentProfile?.dateOfBirth?.trim());
-  // Tạm thời ẩn kiểm tra thông tin cá nhân theo yêu cầu
-  const SHOW_PROFILE_CHECK = false;
-  const isProfileComplete = SHOW_PROFILE_CHECK ? hasPhone && hasDob : true;
+  const hasClass = Boolean(studentProfile?.className?.trim());
+  const isProfileComplete = hasPhone && hasDob && hasClass;
 
   const [screen, dispatch] = useReducer(applicationScreenReducer, initialScreenState);
   const [activeTab, setActiveTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>(initialTab);
@@ -438,6 +437,26 @@ export function StudentApplicationStepper({
     application && !isDraft && !isSupplementMode && !isRejected && !requiresCriteriaResubmission,
   );
   const readOnly = expired || (submitted && !requiresCriteriaResubmission) || isRejected;
+
+  useEffect(() => {
+    if (
+      !profileQuery.isLoading &&
+      !isProfileComplete &&
+      !submitted &&
+      !isRejected &&
+      !isSupplementMode &&
+      activeTab === 'APPLY_STEPPER'
+    ) {
+      setActiveTab('CRITERIA_INFO');
+    }
+  }, [
+    profileQuery.isLoading,
+    isProfileComplete,
+    submitted,
+    isRejected,
+    isSupplementMode,
+    activeTab,
+  ]);
 
   const mandatoryStudentCriteria = useMemo(() => {
     if (!cycle) {
@@ -805,11 +824,11 @@ export function StudentApplicationStepper({
 
             {/* Top-Right Action Area */}
             <div className="flex shrink-0 items-center gap-3">
-              {SHOW_PROFILE_CHECK && profileQuery.isLoading ? (
+              {profileQuery.isLoading ? (
                 <div className="flex items-center gap-2 text-xs text-slate-400">
                   <LoaderCircle className="size-4 animate-spin" /> Đang kiểm tra thông tin...
                 </div>
-              ) : SHOW_PROFILE_CHECK && !isProfileComplete ? (
+              ) : !isProfileComplete && !submitted && !isRejected && !isSupplementMode ? (
                 <div className="flex flex-col items-start gap-1.5 sm:items-end">
                   <div className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
                     <AlertTriangle className="size-3.5 shrink-0 text-amber-600" />
@@ -922,8 +941,52 @@ export function StudentApplicationStepper({
             </div>
           )}
 
-          {activeTab === 'CRITERIA_INFO' ? (
+          {activeTab === 'CRITERIA_INFO' ||
+          (!isProfileComplete && !submitted && !isRejected && !isSupplementMode) ? (
             <div className="space-y-6">
+              {!profileQuery.isLoading &&
+                !isProfileComplete &&
+                !submitted &&
+                !isRejected &&
+                !isSupplementMode && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-xs"
+                  >
+                    <div className="flex items-start gap-3">
+                      <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" />
+                      <div className="flex-1 space-y-1.5">
+                        <h4 className="text-sm font-bold text-amber-900">
+                          Cần cập nhật thông tin cá nhân trước khi nộp hồ sơ xét tuyển
+                        </h4>
+                        <p className="text-xs leading-relaxed text-amber-800">
+                          Để nộp hồ sơ xét tuyển vào đợt này, bạn cần cập nhật đầy đủ các thông tin
+                          bắt buộc (
+                          {[
+                            !hasPhone && 'Số điện thoại',
+                            !hasDob && 'Ngày sinh',
+                            !hasClass && 'Lớp sinh hoạt',
+                          ]
+                            .filter(Boolean)
+                            .join(', ')}
+                          ) tại trang Hồ sơ cá nhân. Hiện tại bạn chỉ có thể xem chi tiết thông tin
+                          và danh sách các tiêu chí đánh giá của đợt xét tuyển.
+                        </p>
+                        <div className="pt-1">
+                          <Link href="/dashboard/profile">
+                            <Button
+                              size="sm"
+                              className="cursor-pointer bg-amber-600 font-semibold text-white shadow-xs hover:bg-amber-700"
+                            >
+                              <User className="mr-1.5 size-4" /> Cập nhật thông tin cá nhân ngay
+                            </Button>
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
               {/* Overview Card */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-700">
                 <p className="font-semibold text-slate-900">{cycle.scoringRuleSet.title}</p>

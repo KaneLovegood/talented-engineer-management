@@ -1,11 +1,12 @@
 'use client';
 
-import { Bell, ChevronDown, CircleHelp, LogOut, Menu, Settings, User } from 'lucide-react';
+import { ChevronDown, CircleHelp, LogOut, Menu, Settings, User } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { useSidebar } from '@/components/layout/sidebar-context';
 import type { RoleCode } from '@/features/auth/types/auth.types';
+import { NotificationBell } from '@/features/notifications/components/notification-center';
 
 interface DashboardHeaderProps {
   avatarUrl?: string | null;
@@ -63,13 +64,7 @@ export function DashboardHeader({
       </div>
       {/* Right Controls */}
       <div className="text-fg-muted ml-auto flex h-full shrink-0 items-center gap-1 text-sm">
-        <button
-          type="button"
-          aria-label="Thông báo"
-          className="hover:bg-surface-3 focus-visible:ring-surface-tint/40 grid size-9 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
-        >
-          <Bell aria-hidden="true" className="text-fg-subtle size-[18px]" />
-        </button>
+        <NotificationBell />
         <button
           type="button"
           aria-label="Trợ giúp"

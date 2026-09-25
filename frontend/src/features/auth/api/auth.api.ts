@@ -421,7 +421,7 @@ export interface StudentMajor {
 export interface StudentRegistrationInput {
   cohort: string;
   confirmPassword: string;
-  email: string;
+  email?: string;
   fullName: string;
   majorId: string;
   password: string;

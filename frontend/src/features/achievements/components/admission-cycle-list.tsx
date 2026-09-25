@@ -13,6 +13,7 @@ import {
   myApplicationsQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
 import type { StudentAchievement } from '@/features/achievements/types/achievement.types';
+import { myProfileQueryOptions } from '@/features/programs/hooks/programs.queries';
 
 interface AdmissionCycleListProps {
   achievements: StudentAchievement[];
@@ -28,6 +29,12 @@ export function AdmissionCycleList({
 
   const cyclesQuery = useQuery(admissionCyclesQueryOptions());
   const applicationsQuery = useQuery(myApplicationsQueryOptions());
+  const profileQuery = useQuery(myProfileQueryOptions(true));
+  const isProfileComplete = Boolean(
+    profileQuery.data?.phone?.trim() &&
+    profileQuery.data?.dateOfBirth?.trim() &&
+    profileQuery.data?.className?.trim(),
+  );
 
   const [selectedCycleId, setSelectedCycleId] = useState<string | null>(cycleIdParam);
   const [initialStepperTab, setInitialStepperTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>(
@@ -286,8 +293,12 @@ export function AdmissionCycleList({
                         : isSubmitted
                           ? 'Xem hồ sơ đã nộp'
                           : hasDraft
-                            ? 'Tiếp tục soạn hồ sơ'
-                            : 'Xem thông tin & Nộp hồ sơ'}
+                            ? isProfileComplete
+                              ? 'Tiếp tục soạn hồ sơ'
+                              : 'Xem thông tin đợt xét tuyển'
+                            : isProfileComplete
+                              ? 'Xem thông tin & Nộp hồ sơ'
+                              : 'Xem thông tin đợt xét tuyển'}
                   </Button>
                 </div>
               </div>
