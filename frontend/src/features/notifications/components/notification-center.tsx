@@ -1,0 +1,160 @@
+'use client';
+
+import { Bell, Check, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+
+import {
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '@/features/notifications/api/notifications.api';
+import { useNotificationsStore } from '@/features/notifications/stores/notifications.store';
+import type { NotificationResponse } from '@/features/notifications/types/notifications.types';
+import { cn } from '@/lib/utils';
+
+function relativeTime(isoString: string): string {
+  const date = new Date(isoString);
+  const now = Date.now();
+  const diffMs = now - date.getTime();
+
+  if (diffMs < 60_000) {
+    return 'vừa mới';
+  }
+  if (diffMs < 3_600_000) {
+    return `${Math.floor(diffMs / 60_000)} phút trước`;
+  }
+  if (diffMs < 86_400_000) {
+    return `${Math.floor(diffMs / 3_600_000)} giờ trước`;
+  }
+  return `${Math.floor(diffMs / 86_400_000)} ngày trước`;
+}
+
+export function NotificationBell() {
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const notifications = useNotificationsStore((state) => state.notifications);
+  const unreadCount = useNotificationsStore((state) => state.unreadCount);
+  const markAllRead = useNotificationsStore((state) => state.markAllRead);
+  const markRead = useNotificationsStore((state) => state.markRead);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleMarkAllRead = async () => {
+    try {
+      await markAllNotificationsRead();
+      markAllRead();
+    } catch {
+      // Silently handle — will be caught by SSE reconnection or manual refresh
+    }
+  };
+
+  const handleMarkRead = async (id: string) => {
+    try {
+      await markNotificationRead(id);
+      markRead(id);
+    } catch {
+      // Silently handle
+    }
+  };
+
+  const recent = notifications.slice(0, 20);
+
+  return (
+    <div className="relative" ref={dropdownRef}>
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-label="Thông báo"
+        className="hover:bg-surface-3 focus-visible:ring-surface-tint/40 relative grid size-9 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
+      >
+        <Bell className="text-fg-subtle size-[18px]" />
+        {unreadCount > 0 && (
+          <span className="bg-danger text-primary absolute -top-1 -right-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full px-0.5 text-[10px] font-bold">
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {isOpen && (
+        <div className="animate-in fade-in slide-in-from-top-2 border-line bg-surface absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1rem)] rounded-xl border shadow-lg ring-1 ring-black/5">
+          <div className="border-line border-b px-3 py-2.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold">Thông báo</h3>
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleMarkAllRead}
+                  aria-label="Đánh dấu tất cả đã đọc"
+                  className="text-accent hover:bg-surface-2 rounded p-1 text-xs font-medium transition-colors"
+                >
+                  <Check className="size-3" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="max-h-80 overflow-y-auto">
+            {recent.length === 0 ? (
+              <div className="py-6 text-center text-sm text-slate-500">Chưa có thông báo nào.</div>
+            ) : (
+              <ul className="divide-line-strong/20 divide-y">
+                {recent.map((notif) => (
+                  <NotificationItem
+                    key={notif.id}
+                    notification={notif}
+                    onMarkRead={handleMarkRead}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NotificationItem({
+  notification,
+  onMarkRead,
+}: {
+  notification: NotificationResponse;
+  onMarkRead: (id: string) => Promise<void>;
+}) {
+  return (
+    <li className="hover:bg-surface-2/50 p-3 transition-colors">
+      <div className="flex gap-2.5">
+        <div className="flex-1 space-y-0.5">
+          <p
+            className={cn(
+              'text-sm font-medium',
+              notification.read ? 'text-slate-600' : 'text-slate-900',
+            )}
+          >
+            {notification.title}
+          </p>
+          <p className="line-clamp-2 text-xs text-slate-500">{notification.message}</p>
+          <p className="text-[10px] text-slate-400">{relativeTime(notification.createdAt)}</p>
+        </div>
+
+        {!notification.read && (
+          <button
+            type="button"
+            onClick={() => onMarkRead(notification.id)}
+            aria-label="Đánh dấu đã đọc"
+            className="text-fg-muted hover:text-accent shrink-0 rounded p-0.5 transition-colors"
+          >
+            <X className="size-3" />
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
