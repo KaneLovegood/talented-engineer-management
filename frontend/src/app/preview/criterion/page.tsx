@@ -18,6 +18,7 @@ interface PreviewDraftData {
   maxScore?: number;
   weight?: number;
   allowMultipleEvidence?: boolean;
+  hasEvidence?: boolean;
   timestamp?: number;
 }
 
@@ -75,9 +76,16 @@ export default function CriterionPreviewPage() {
 
     // Check required fields
     if (draft?.fields) {
-      const missingRequired = draft.fields.filter(
-        (f) => f.required && (formValues[f.key] === undefined || formValues[f.key] === ''),
-      );
+      const missingRequired = draft.fields.filter((f) => {
+        if (!f.required) {
+          return false;
+        }
+        const val = formValues[f.key];
+        if (f.type === 'file') {
+          return !val || (Array.isArray(val) && val.length === 0);
+        }
+        return val === undefined || val === null || val === '';
+      });
       if (missingRequired.length > 0) {
         notification.error(
           `Vui lòng điền đầy đủ các trường bắt buộc: ${missingRequired.map((f) => f.label).join(', ')}`,
@@ -86,7 +94,8 @@ export default function CriterionPreviewPage() {
       }
     }
 
-    if (draft?.isMandatory && evidenceFiles.length === 0) {
+    const expectsEvidence = draft?.hasEvidence ?? draft?.allowMultipleEvidence !== undefined;
+    if (expectsEvidence && draft?.isMandatory && evidenceFiles.length === 0) {
       notification.error('Tiêu chí này bắt buộc phải có ít nhất 1 tệp minh chứng đính kèm.');
       return;
     }
@@ -252,6 +261,7 @@ export default function CriterionPreviewPage() {
               values={formValues}
               onChange={handleFieldChange}
               allowMultipleEvidence={draft.allowMultipleEvidence}
+              showEvidenceUpload={draft.hasEvidence ?? draft.allowMultipleEvidence !== undefined}
               evidenceFiles={evidenceFiles}
               onEvidenceFilesChange={setEvidenceFiles}
             />

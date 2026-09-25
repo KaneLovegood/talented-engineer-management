@@ -8,10 +8,11 @@ import type { CriterionFormLayout } from '@/features/scoring/types/scoring.types
 import { CriterionFormRenderer } from './form-builder/criterion-form-renderer';
 
 export function CriterionStudentFormPreview({
-  allowMultipleEvidence = false,
+  allowMultipleEvidence,
   criterionDescription,
   criterionName,
   fields,
+  hasEvidence,
   isMandatory,
   layout,
   maxScore,
@@ -21,6 +22,7 @@ export function CriterionStudentFormPreview({
   criterionDescription?: string;
   criterionName: string;
   fields: AchievementAttributeField[];
+  hasEvidence?: boolean;
   isMandatory?: boolean;
   layout?: CriterionFormLayout | null;
   maxScore?: number;
@@ -42,6 +44,7 @@ export function CriterionStudentFormPreview({
         maxScore={maxScore}
         weight={weight}
         allowMultipleEvidence={allowMultipleEvidence}
+        showEvidenceUpload={hasEvidence ?? allowMultipleEvidence !== undefined}
         evidenceFiles={testFiles}
         onEvidenceFilesChange={setTestFiles}
       />

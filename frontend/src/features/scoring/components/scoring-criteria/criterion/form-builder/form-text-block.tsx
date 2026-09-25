@@ -8,10 +8,12 @@ import type { CriterionTextBlock } from '@/features/scoring/types/scoring.types'
 export interface FormTextBlockProps {
   block: CriterionTextBlock;
   isActive: boolean;
+  isDragging?: boolean;
   onSelect: () => void;
   onUpdate: (updated: CriterionTextBlock) => void;
   onDelete: () => void;
   onDragStart?: (e: React.DragEvent) => void;
+  onDragEnd?: (e: React.DragEvent) => void;
   onDragOver?: (e: React.DragEvent) => void;
   onDrop?: (e: React.DragEvent) => void;
 }
@@ -19,7 +21,9 @@ export interface FormTextBlockProps {
 export function FormTextBlock({
   block,
   isActive,
+  isDragging,
   onDelete,
+  onDragEnd,
   onDragOver,
   onDragStart,
   onDrop,
@@ -45,13 +49,16 @@ export function FormTextBlock({
     <div
       ref={cardRef}
       role="region"
-      aria-label={`Ghi chú: ${block.title || 'Tiêu đề ghi chú'}`}
+      aria-label={`Ghi chú: ${block.title ?? 'Tiêu đề ghi chú'}`}
       onClick={onSelect}
       onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
       onDragOver={onDragOver}
       onDrop={onDrop}
       draggable
       className={`group relative rounded-xl border bg-white p-5 transition-all duration-200 sm:p-6 ${
+        isDragging ? 'border-dashed border-slate-400 opacity-40' : ''
+      } ${
         isActive
           ? 'border-accent ring-accent/15 shadow-md ring-2'
           : 'border-line hover:border-slate-300'

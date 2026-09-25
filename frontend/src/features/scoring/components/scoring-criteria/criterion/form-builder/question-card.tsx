@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Copy, GripVertical, HelpCircle, Trash2 } from 'lucide-react';
+import { Check, CloudUpload, Copy, GripVertical, HelpCircle, Trash2 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
@@ -19,6 +19,17 @@ import { QuestionOptionsEditor } from './question-options-editor';
 import { QuestionScoringPanel } from './question-scoring-panel';
 import { QuestionTypePicker } from './question-type-picker';
 
+const FILE_TYPE_OPTIONS = [
+  { id: 'document', label: 'Tài liệu (DOC, DOCX)' },
+  { id: 'presentation', label: 'Bản trình bày' },
+  { id: 'spreadsheet', label: 'Bảng tính (XLS, XLSX)' },
+  { id: 'drawing', label: 'Bản vẽ' },
+  { id: 'pdf', label: 'PDF' },
+  { id: 'image', label: 'Hình ảnh (PNG, JPG)' },
+  { id: 'video', label: 'Video' },
+  { id: 'audio', label: 'Âm thanh' },
+];
+
 export interface QuestionCardProps {
   block: CriterionQuestionBlock;
   field: AchievementAttributeField;
@@ -32,7 +43,9 @@ export interface QuestionCardProps {
   onRemoveScoringGroup: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  isDragging?: boolean;
   onDragStart?: (e: React.DragEvent) => void;
+  onDragEnd?: (e: React.DragEvent) => void;
   onDragOver?: (e: React.DragEvent) => void;
   onDrop?: (e: React.DragEvent) => void;
 }
@@ -42,7 +55,9 @@ export function QuestionCard({
   block,
   field,
   isActive,
+  isDragging,
   onDelete,
+  onDragEnd,
   onDragOver,
   onDragStart,
   onDrop,
@@ -66,17 +81,17 @@ export function QuestionCard({
       return [];
     }
     const parts: string[] = [];
-    if (v.min !== undefined) {
+    if (v.min !== undefined && v.min !== null) {
       parts.push(`≥ ${v.min}`);
     }
-    if (v.max !== undefined) {
+    if (v.max !== undefined && v.max !== null) {
       parts.push(`≤ ${v.max}`);
     }
-    if (v.step !== undefined) {
+    if (v.step !== undefined && v.step !== null) {
       parts.push(`bước: ${v.step}`);
     }
     if (v.integer) {
-      parts.push('nguyên');
+      parts.push('số nguyên');
     }
     return parts;
   }, [field.validation]);
@@ -84,11 +99,17 @@ export function QuestionCard({
   const handleSaveValidation = () => {
     const val = field.validation;
     if (val) {
-      if (val.min !== undefined && val.max !== undefined && val.min > val.max) {
+      if (
+        val.min !== undefined &&
+        val.min !== null &&
+        val.max !== undefined &&
+        val.max !== null &&
+        val.min > val.max
+      ) {
         notification.error('Giá trị tối thiểu không được lớn hơn giá trị tối đa.');
         return;
       }
-      if (val.step !== undefined && val.step <= 0) {
+      if (val.step !== undefined && val.step !== null && val.step <= 0) {
         notification.error('Bước nhảy phải lớn hơn 0.');
         return;
       }
@@ -123,10 +144,21 @@ export function QuestionCard({
         field.options && field.options.length > 0 ? field.options : ['Lựa chọn 1', 'Lựa chọn 2'];
     }
 
+    let validation = field.validation;
+    if (newType === 'file') {
+      validation = {
+        ...validation,
+        maxFiles: validation?.maxFiles ?? 1,
+        maxFileSizeMb: validation?.maxFileSizeMb ?? 10,
+        allowedFileTypes: validation?.allowedFileTypes ?? ['pdf', 'image'],
+      };
+    }
+
     const updatedField: AchievementAttributeField = {
       ...field,
       type: newType,
       options,
+      validation,
     };
 
     const updatedBlock: CriterionQuestionBlock = {
@@ -190,10 +222,13 @@ export function QuestionCard({
       aria-label={`Quy tắc: ${field.label || 'Chưa đặt tên'}`}
       onClick={onSelect}
       onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
       onDragOver={onDragOver}
       onDrop={onDrop}
       draggable
       className={`group relative rounded-xl border bg-white p-5 transition-all duration-200 sm:p-6 ${
+        isDragging ? 'border-dashed border-slate-400 opacity-40' : ''
+      } ${
         isActive
           ? 'border-accent ring-accent/15 shadow-md ring-2'
           : 'border-line hover:border-slate-300 hover:shadow-2xs'
@@ -255,8 +290,141 @@ export function QuestionCard({
             </div>
           )}
 
-          {/* Simple input preview for non-select types */}
-          {field.type !== 'select' && (
+          {/* File Upload Settings (for file types) */}
+          {field.type === 'file' && (
+            <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              {/* Switch: Chỉ cho phép các loại tệp cụ thể */}
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-800">
+                  Chỉ cho phép các loại tệp cụ thể
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(
+                    field.validation?.allowedFileTypes &&
+                    field.validation.allowedFileTypes.length > 0,
+                  )}
+                  onClick={() => {
+                    const hasTypes = Boolean(
+                      field.validation?.allowedFileTypes &&
+                      field.validation.allowedFileTypes.length > 0,
+                    );
+                    onUpdateField({
+                      ...field,
+                      validation: {
+                        ...field.validation,
+                        allowedFileTypes: hasTypes ? undefined : ['pdf', 'image'],
+                      },
+                    });
+                  }}
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
+                    field.validation?.allowedFileTypes &&
+                    field.validation.allowedFileTypes.length > 0
+                      ? 'bg-accent'
+                      : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block size-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                      field.validation?.allowedFileTypes &&
+                      field.validation.allowedFileTypes.length > 0
+                        ? 'translate-x-4.5'
+                        : 'translate-x-0.5'
+                    } mt-0.5`}
+                  />
+                </button>
+              </div>
+
+              {/* Grid of file types when switch is on */}
+              {Boolean(
+                field.validation?.allowedFileTypes && field.validation.allowedFileTypes.length > 0,
+              ) && (
+                <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
+                  {FILE_TYPE_OPTIONS.map((item) => {
+                    const currentList = field.validation?.allowedFileTypes ?? [];
+                    const isChecked = currentList.includes(item.id);
+                    return (
+                      <label
+                        key={item.id}
+                        className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 select-none"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) => {
+                            let nextList: string[];
+                            if (e.target.checked) {
+                              nextList = [...currentList, item.id];
+                            } else {
+                              nextList = currentList.filter((id) => id !== item.id);
+                            }
+                            onUpdateField({
+                              ...field,
+                              validation: {
+                                ...field.validation,
+                                allowedFileTypes: nextList,
+                              },
+                            });
+                          }}
+                          className="accent-accent size-3.5 rounded"
+                        />
+                        <span>{item.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Selects: Số lượng tệp tối đa & Kích thước tệp tối đa */}
+              <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:gap-6">
+                <div className="flex items-center gap-2 text-xs text-slate-700">
+                  <span className="whitespace-nowrap">Số lượng tệp tối đa</span>
+                  <select
+                    value={field.validation?.maxFiles ?? 1}
+                    onChange={(e) =>
+                      onUpdateField({
+                        ...field,
+                        validation: {
+                          ...field.validation,
+                          maxFiles: Number(e.target.value),
+                        },
+                      })
+                    }
+                    className="border-line focus:border-accent rounded-md border bg-white px-2.5 py-1 text-xs text-slate-900 outline-none"
+                  >
+                    <option value={1}>1</option>
+                    <option value={5}>5</option>
+                    <option value={10}>10</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2 text-xs text-slate-700">
+                  <span className="whitespace-nowrap">Kích thước tệp tối đa</span>
+                  <select
+                    value={field.validation?.maxFileSizeMb ?? 10}
+                    onChange={(e) =>
+                      onUpdateField({
+                        ...field,
+                        validation: {
+                          ...field.validation,
+                          maxFileSizeMb: Number(e.target.value),
+                        },
+                      })
+                    }
+                    className="border-line focus:border-accent rounded-md border bg-white px-2.5 py-1 text-xs text-slate-900 outline-none"
+                  >
+                    <option value={1}>1 MB</option>
+                    <option value={10}>10 MB</option>
+                    <option value={100}>100 MB</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Simple input preview for non-select, non-file types */}
+          {field.type !== 'select' && field.type !== 'file' && (
             <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/50 p-3 text-xs text-slate-500">
               {field.type === 'number' && 'Sinh viên sẽ nhập giá trị dạng số.'}
               {field.type === 'text' && 'Sinh viên sẽ nhập câu trả lời văn bản ngắn.'}
@@ -493,6 +661,21 @@ export function QuestionCard({
             {field.type === 'textarea' && (
               <div className="border-line h-10 w-full max-w-sm rounded border bg-slate-50 p-2 text-xs text-slate-600">
                 Văn bản đoạn văn...
+              </div>
+            )}
+            {field.type === 'file' && (
+              <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-300 bg-slate-50/60 p-3 text-xs text-slate-500">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500">
+                    <CloudUpload className="size-3.5" />
+                  </div>
+                  <span className="text-slate-600">
+                    Sinh viên tải tệp lên (tối đa {field.validation?.maxFiles ?? 1} tệp)
+                  </span>
+                </div>
+                <span className="text-[11px] text-slate-400">
+                  Tối đa {field.validation?.maxFileSizeMb ?? 10} MB
+                </span>
               </div>
             )}
             {field.type === 'date' && (

@@ -1,7 +1,7 @@
 'use client';
 
 import { FileText, Paperclip, X } from 'lucide-react';
-import React, { useId, useRef, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import type { FieldErrors, UseFormRegister, UseFormSetValue, UseFormWatch } from 'react-hook-form';
 
 import { DateInput } from '@/components/ui/date-input';
@@ -100,8 +100,146 @@ function getFieldHelperText(field: AchievementAttributeField): string {
   return '';
 }
 
+function QuestionFileInput({
+  disabled,
+  field,
+  onChange,
+  value,
+}: {
+  field: AchievementAttributeField;
+  value: any;
+  disabled?: boolean;
+  onChange: (files: File[]) => void;
+}) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const files: File[] = useMemo(() => {
+    if (!value) {
+      return [];
+    }
+    if (Array.isArray(value)) {
+      return value;
+    }
+    return [value];
+  }, [value]);
+
+  const maxFiles = field.validation?.maxFiles ?? 1;
+  const maxMb = field.validation?.maxFileSizeMb ?? 10;
+  const allowed = field.validation?.allowedFileTypes;
+
+  const handleSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files ?? []);
+    if (!selected.length) {
+      return;
+    }
+
+    let nextFiles: File[];
+    if (maxFiles > 1) {
+      nextFiles = [...files, ...selected].slice(0, maxFiles);
+    } else {
+      nextFiles = [selected[0]];
+    }
+    onChange(nextFiles);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleRemove = (index: number) => {
+    const nextFiles = files.filter((_, i) => i !== index);
+    onChange(nextFiles);
+  };
+
+  const acceptAttr = useMemo(() => {
+    if (!allowed || allowed.length === 0) {
+      return undefined;
+    }
+    const map: Record<string, string> = {
+      pdf: '.pdf,application/pdf',
+      image: '.png,.jpg,.jpeg,image/png,image/jpeg',
+      document:
+        '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      spreadsheet:
+        '.xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      presentation: '.ppt,.pptx',
+      video: 'video/*',
+      audio: 'audio/*',
+      drawing: 'image/*',
+    };
+    return allowed.map((k) => map[k] || `.${k}`).join(',');
+  }, [allowed]);
+
+  return (
+    <div className="space-y-3">
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple={maxFiles > 1}
+        accept={acceptAttr}
+        disabled={disabled}
+        onChange={handleSelect}
+        className="hidden"
+      />
+
+      <div className="flex flex-wrap items-center gap-3">
+        {files.length < maxFiles && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => fileInputRef.current?.click()}
+            className="border-line inline-flex items-center gap-2 rounded-lg border bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 active:scale-98 disabled:opacity-50"
+          >
+            <Paperclip className="size-3.5 text-slate-500" />
+            <span>Thêm tệp</span>
+          </button>
+        )}
+
+        <span className="text-[11px] text-slate-500">
+          Tối đa {maxFiles} tệp (tối đa {maxMb} MB)
+          {allowed && allowed.length > 0 && ` · Định dạng: ${allowed.join(', ')}`}
+        </span>
+      </div>
+
+      {files.length > 0 && (
+        <div className="space-y-1.5 pt-1">
+          {files.map((file, idx) => {
+            const fileName = typeof file === 'string' ? file : file.name;
+            const fileSize =
+              typeof file === 'object' && file && 'size' in file ? (file as File).size : undefined;
+            return (
+              <div
+                key={`${fileName}-${idx}`}
+                className="border-line flex items-center justify-between gap-3 rounded-lg border bg-slate-50/70 px-3.5 py-2 text-xs"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <FileText className="size-4 shrink-0 text-slate-400" />
+                  <span className="truncate font-medium text-slate-800">{fileName}</span>
+                  {fileSize !== undefined && (
+                    <span className="shrink-0 text-[11px] text-slate-500">
+                      ({(fileSize / (1024 * 1024)).toFixed(2)} MB)
+                    </span>
+                  )}
+                </div>
+                {!disabled && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemove(idx)}
+                    title="Xóa tệp"
+                    className="rounded p-1 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function CriterionFormRenderer({
-  allowMultipleEvidence = false,
+  allowMultipleEvidence,
   criterionDescription,
   criterionName,
   errors,
@@ -129,8 +267,9 @@ export function CriterionFormRenderer({
   const resolvedLayout = normalizeFormLayout(layout, fields);
   const fieldsMap = new Map(fields.map((f) => [f.key, f]));
 
+  const hasFileQuestionBlocks = fields.some((f) => f.type === 'file');
   const shouldShowEvidence =
-    showEvidenceUpload ?? (allowMultipleEvidence !== undefined || mode === 'preview');
+    !hasFileQuestionBlocks && (showEvidenceUpload ?? allowMultipleEvidence !== undefined);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(e.target.files ?? []);
@@ -386,6 +525,13 @@ export function CriterionFormRenderer({
                       )}
                     </div>
                   </div>
+                ) : field.type === 'file' ? (
+                  <QuestionFileInput
+                    field={field}
+                    value={currentValue}
+                    disabled={mode === 'readonly'}
+                    onChange={(val) => handleFieldChange(field.key, val)}
+                  />
                 ) : field.type === 'select' ? (
                   <select
                     value={currentValue ?? ''}

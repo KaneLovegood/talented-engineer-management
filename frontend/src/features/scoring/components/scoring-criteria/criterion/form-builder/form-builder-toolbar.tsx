@@ -22,7 +22,7 @@ export function FormBuilderToolbar({
     <div
       role="toolbar"
       aria-label="Công cụ thêm khối biểu mẫu"
-      className={`border-line flex items-center gap-1 rounded-xl border bg-white p-1.5 shadow-xs lg:flex-col ${className}`}
+      className={`border-line flex items-center gap-1 rounded-xl border bg-white p-1.5 shadow-md lg:flex-col ${className}`}
     >
       <button
         type="button"
@@ -58,8 +58,8 @@ export function FormBuilderToolbar({
         <button
           type="button"
           onClick={onAddEvidence}
-          title="Thêm hoặc cấu hình tệp minh chứng"
-          aria-label="Thêm hoặc cấu hình tệp minh chứng"
+          title="Thêm ô tải tệp minh chứng"
+          aria-label="Thêm ô tải tệp minh chứng"
           className="hover:bg-accent/10 hover:text-accent flex size-10 items-center justify-center rounded-lg text-slate-700 transition active:scale-95"
         >
           <Paperclip className="size-4" />

@@ -1,7 +1,7 @@
 'use client';
 
-import { BookmarkPlus, Check, Eye, LoaderCircle, Sparkles } from 'lucide-react';
-import React from 'react';
+import { BookmarkPlus, Check, Eye, LoaderCircle, Menu, Sparkles, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
 
@@ -21,6 +21,7 @@ export interface CriterionFormHeaderProps {
   maxScore?: number;
   calculatedTheoreticalMax?: number | null;
   weight?: number;
+  setWeight?: (w: number) => void;
 }
 
 export function CriterionFormHeader({
@@ -37,9 +38,35 @@ export function CriterionFormHeader({
   onSaveAsTemplate,
   onSubmit,
   ruleSetName,
+  setWeight,
   versionNumber,
   weight,
 }: CriterionFormHeaderProps) {
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isMenuOpen) {
+      return;
+    }
+    const handlePointerDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isMenuOpen]);
+
   const effectiveMaxScore = hasMaxScoreCap ? (maxScore ?? 0) : (calculatedTheoreticalMax ?? 0);
 
   return (
@@ -66,61 +93,106 @@ export function CriterionFormHeader({
               </div>
             ) : null}
             <h1 className="text-accent truncate text-sm font-bold sm:text-base">
-              {isEditing ? 'Chỉnh sửa tiêu chí đánh giá' : 'Tạo mới tiêu chí đánh giá'}
+              {isEditing ? 'Chỉnh sửa tiêu chí' : 'Tạo tiêu chí'}
             </h1>
           </div>
         </div>
 
         {/* Right: Score indicator, Preview & Actions */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {/* Total Score Badge (Google Forms Style) */}
-          <div className="mr-1 flex items-center gap-1.5 rounded-lg border border-slate-200/90 bg-slate-50 px-2.5 py-1 text-xs text-slate-600">
-            <span className="text-slate-500">Tổng điểm:</span>
-            <span className="font-mono font-bold text-slate-900">{effectiveMaxScore}</span>
-            {weight && weight > 1 ? (
-              <span className="hidden font-mono text-[11px] text-slate-400 sm:inline">
-                (x{weight})
-              </span>
-            ) : null}
+          {/* Weight configuration */}
+          <div className="flex items-center gap-1.5 text-xs text-slate-600">
+            <span className="text-slate-500">Trọng số:</span>
+            {setWeight ? (
+              <input
+                type="number"
+                min={0.1}
+                step={0.1}
+                value={weight ?? 1}
+                onChange={(e) => {
+                  const val = parseFloat(e.target.value);
+                  setWeight(isNaN(val) || val <= 0 ? 1 : val);
+                }}
+                className="focus:border-accent focus:ring-accent/20 h-7 w-12 rounded border border-slate-200 bg-slate-50 px-1 text-center font-mono text-xs font-bold text-slate-900 outline-none focus:bg-white focus:ring-1"
+                title="Cấu hình trọng số tiêu chí"
+                aria-label="Cấu hình trọng số tiêu chí"
+              />
+            ) : (
+              <span className="font-mono font-bold text-slate-900">{weight ?? 1}</span>
+            )}
           </div>
 
-          {!isEditing && (
+          {/* Total Score Badge */}
+          <div className="mr-1 flex items-center gap-1 text-xs text-slate-600">
+            <span className="text-slate-500">Tổng điểm:</span>
+            <span className="font-mono font-bold text-slate-900">{effectiveMaxScore}</span>
+          </div>
+
+          {/* Hamburger Menu grouping Xem mẫu, Lưu mẫu, Xem thử */}
+          <div className="relative" ref={menuRef}>
             <button
               type="button"
-              onClick={onOpenTemplatePicker}
-              title="Bắt đầu từ mẫu tiêu chí có sẵn"
-              aria-label="Chọn từ mẫu có sẵn"
-              className="hover:text-accent flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 sm:px-3"
+              onClick={() => setIsMenuOpen((prev) => !prev)}
+              aria-expanded={isMenuOpen}
+              aria-haspopup="true"
+              title="Menu tùy chọn"
+              aria-label="Menu tùy chọn tiêu chí"
+              className="hover:text-accent flex size-9 items-center justify-center rounded-lg border border-transparent text-slate-700 transition hover:border-slate-200 hover:bg-slate-100 active:scale-98"
             >
-              <Sparkles className="size-4 text-amber-500" />
-              <span className="hidden xl:inline">Từ mẫu</span>
+              <Menu className="size-5" />
             </button>
-          )}
 
-          {canCreateTemplate && (
-            <button
-              type="button"
-              disabled={isSavingTemplate}
-              onClick={onSaveAsTemplate}
-              title="Lưu tiêu chí này thành mẫu tái sử dụng"
-              aria-label="Lưu thành mẫu tái sử dụng"
-              className="hover:text-accent flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-40 sm:px-3"
-            >
-              <BookmarkPlus className="size-4 text-slate-600" />
-              <span className="hidden xl:inline">Lưu mẫu</span>
-            </button>
-          )}
+            {isMenuOpen && (
+              <div
+                role="menu"
+                className="border-line animate-in fade-in zoom-in-95 absolute top-full right-0 z-50 mt-1.5 w-44 rounded-xl border bg-white p-1.5 shadow-lg"
+              >
+                {!isEditing && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      onOpenTemplatePicker();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    <Sparkles className="size-4 text-amber-500" />
+                    <span>Xem mẫu</span>
+                  </button>
+                )}
 
-          <button
-            type="button"
-            onClick={onOpenPreview}
-            title="Xem trước dưới góc nhìn sinh viên"
-            aria-label="Xem trước biểu mẫu"
-            className="hover:text-accent flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 sm:px-3"
-          >
-            <Eye className="size-4 text-slate-600" />
-            <span className="hidden md:inline">Xem thử</span>
-          </button>
+                {canCreateTemplate && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={isSavingTemplate}
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      onSaveAsTemplate();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40"
+                  >
+                    <BookmarkPlus className="size-4 text-slate-600" />
+                    <span>Lưu mẫu</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    onOpenPreview();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+                >
+                  <Eye className="size-4 text-slate-600" />
+                  <span>Xem thử</span>
+                </button>
+              </div>
+            )}
+          </div>
 
           <div className="mx-0.5 h-5 w-px bg-slate-200" />
 
@@ -128,9 +200,11 @@ export function CriterionFormHeader({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            title="Hủy"
+            aria-label="Hủy"
+            className="hover:text-danger flex size-9 items-center justify-center rounded-lg border border-transparent text-slate-700 transition hover:border-slate-200 hover:bg-slate-100 active:scale-98 disabled:opacity-50"
           >
-            Hủy
+            <X className="size-5" />
           </button>
 
           <button
@@ -138,18 +212,13 @@ export function CriterionFormHeader({
             onClick={onSubmit}
             disabled={isSubmitting}
             title={isEditing ? 'Lưu thay đổi' : 'Lưu tiêu chí'}
-            className="bg-accent hover:bg-accent-strong flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition active:scale-98 disabled:opacity-50"
+            aria-label={isEditing ? 'Lưu thay đổi' : 'Lưu tiêu chí'}
+            className="text-accent hover:border-accent/30 hover:bg-accent/10 hover:text-accent-strong flex size-9 items-center justify-center rounded-lg border border-transparent transition active:scale-98 disabled:opacity-50"
           >
             {isSubmitting ? (
-              <>
-                <LoaderCircle className="size-3.5 animate-spin" />
-                <span>Đang lưu...</span>
-              </>
+              <LoaderCircle className="size-5 animate-spin" />
             ) : (
-              <>
-                <Check className="size-3.5" />
-                <span>{isEditing ? 'Lưu thay đổi' : 'Lưu tiêu chí'}</span>
-              </>
+              <Check className="size-5" />
             )}
           </button>
         </div>

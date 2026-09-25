@@ -1,12 +1,19 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import { BookOpen, Check, Search, Sparkles, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { BookOpen, Check, Search, Sparkles, Trash2, X } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { criterionTemplatesQueryOptions } from '@/features/scoring/hooks/scoring.queries';
+import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { useAuthSession } from '@/features/auth/components/auth-session-provider';
+import { deleteCriterionTemplate } from '@/features/scoring/api/scoring.api';
+import {
+  criterionTemplatesQueryOptions,
+  scoringQueryKeys,
+} from '@/features/scoring/hooks/scoring.queries';
 import type { CriterionTemplateResponse } from '@/features/scoring/types/scoring.types';
+import { notification, notifyApiError } from '@/lib/notification';
 
 const CATEGORY_LABELS: Record<string, string> = {
   ALL: 'Tất cả',
@@ -24,8 +31,40 @@ export function CriterionTemplatePicker({
   onClose: () => void;
   onSelect: (template: CriterionTemplateResponse) => void;
 }) {
+  const queryClient = useQueryClient();
+  const { user } = useAuthSession();
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [pendingDeleteTemplate, setPendingDeleteTemplate] =
+    useState<CriterionTemplateResponse | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const isSystemAdmin = Boolean(user?.roleCodes.includes('SYSTEM_ADMINISTRATOR'));
+  const canDeleteTemplate = (tpl: CriterionTemplateResponse) => {
+    if (isSystemAdmin) {
+      return true;
+    }
+    return !tpl.isSystem;
+  };
+
+  const handleDeleteTemplate = async () => {
+    if (!pendingDeleteTemplate) {
+      return;
+    }
+    try {
+      setIsDeleting(true);
+      await deleteCriterionTemplate(pendingDeleteTemplate.id);
+      await queryClient.invalidateQueries({
+        queryKey: scoringQueryKeys.criterionTemplates(),
+      });
+      notification.success('Đã xóa mẫu tiêu chí thành công.');
+      setPendingDeleteTemplate(null);
+    } catch (err) {
+      notifyApiError(err, { fallback: 'Không thể xóa mẫu tiêu chí.' });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const {
     data: templates = [],
@@ -205,7 +244,21 @@ export function CriterionTemplatePicker({
                       </div>
                     </div>
 
-                    <div className="border-line mt-4 flex items-center justify-end border-t pt-3">
+                    <div className="border-line mt-4 flex items-center justify-between border-t pt-3">
+                      {canDeleteTemplate(template) ? (
+                        <button
+                          type="button"
+                          onClick={() => setPendingDeleteTemplate(template)}
+                          className="flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 active:scale-95"
+                          title="Xóa mẫu tiêu chí này"
+                        >
+                          <Trash2 aria-hidden="true" className="size-3.5" />
+                          <span>Xóa mẫu</span>
+                        </button>
+                      ) : (
+                        <div />
+                      )}
+
                       <Button
                         type="button"
                         size="sm"
@@ -225,6 +278,19 @@ export function CriterionTemplatePicker({
           )}
         </div>
       </div>
+
+      {/* Delete Template Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={Boolean(pendingDeleteTemplate)}
+        onClose={() => setPendingDeleteTemplate(null)}
+        onConfirm={handleDeleteTemplate}
+        isLoading={isDeleting}
+        variant="danger"
+        title="Xóa mẫu tiêu chí"
+        description={`Bạn có chắc chắn muốn xóa mẫu tiêu chí "${pendingDeleteTemplate?.name ?? ''}" không? Hành động này không thể hoàn tác.`}
+        confirmText="Xác nhận xóa"
+        cancelText="Hủy bỏ"
+      />
     </div>
   );
 }

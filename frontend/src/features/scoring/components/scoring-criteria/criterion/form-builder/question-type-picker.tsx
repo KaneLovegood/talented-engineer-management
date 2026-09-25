@@ -5,6 +5,7 @@ import {
   Calendar,
   CheckCircle2,
   ChevronDown,
+  CloudUpload,
   Hash,
   ListFilter,
   SlidersHorizontal,
@@ -72,6 +73,14 @@ export const QUESTION_TYPES: QuestionTypeOption[] = [
     control: 'scale',
     icon: SlidersHorizontal,
     description: 'Thang đo các mức lựa chọn',
+  },
+  {
+    id: 'file',
+    label: 'Tải tệp lên',
+    type: 'file',
+    control: 'default',
+    icon: CloudUpload,
+    description: 'Tải lên tài liệu, hình ảnh, minh chứng',
   },
   {
     id: 'date',

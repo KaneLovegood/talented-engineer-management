@@ -9,7 +9,7 @@ import type {
 export type AchievementStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_SUPPLEMENT';
 export type AchievementSourceFlow = 'MANUAL' | 'AI_ASSISTED';
 
-export type AttributeFieldType = 'text' | 'number' | 'date' | 'select' | 'textarea';
+export type AttributeFieldType = 'text' | 'number' | 'date' | 'select' | 'textarea' | 'file';
 
 export interface AttributeFieldValidation {
   min?: number;
@@ -18,6 +18,9 @@ export interface AttributeFieldValidation {
   integer?: boolean;
   minLength?: number;
   maxLength?: number;
+  maxFiles?: number;
+  maxFileSizeMb?: number;
+  allowedFileTypes?: string[];
 }
 
 export interface AchievementAttributeField {

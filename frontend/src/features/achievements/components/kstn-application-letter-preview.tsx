@@ -219,12 +219,16 @@ export function KstnApplicationLetterPreview({
       // Hạng giải: Nhất, Nhì, Ba, Khuyến khích, Giải Nhất...
       let rankText = '';
       if (rawRank) {
-        rankText = rawRank.toLowerCase().startsWith('giải') ? rawRank : `Giải ${rawRank}`;
+        rankText = String(rawRank).toLowerCase().startsWith('giải') ? rawRank : `Giải ${rawRank}`;
       }
 
       // Tên cuộc thi: attributes.competitionName hoặc item.title
       let competitionName = rawCompName;
-      if (rankText && competitionName.toLowerCase().startsWith(rankText.toLowerCase())) {
+      if (
+        rankText &&
+        competitionName &&
+        String(competitionName).toLowerCase().startsWith(String(rankText).toLowerCase())
+      ) {
         competitionName = competitionName
           .slice(rankText.length)
           .replace(/^[\s-:–—]+/, '')
@@ -233,7 +237,7 @@ export function KstnApplicationLetterPreview({
 
       // Cấp tổ chức: Trường, Thành phố, Quốc gia, Quốc tế...
       const scopeText = rawScope
-        ? rawScope.toLowerCase().startsWith('cấp')
+        ? String(rawScope).toLowerCase().startsWith('cấp')
           ? `(${rawScope})`
           : `(Cấp ${rawScope})`
         : '';
@@ -248,7 +252,7 @@ export function KstnApplicationLetterPreview({
 
       let result = parts.join(' - ');
       if (!result) {
-        result = item.title.trim();
+        result = (item.title || '').trim();
       }
       if (scopeText) {
         result = `${result} ${scopeText}`;
@@ -289,23 +293,23 @@ export function KstnApplicationLetterPreview({
         .trim();
 
       const venueDetails: string[] = [];
-      if (venue && venue.toLowerCase() !== paperTitle.toLowerCase()) {
+      if (venue && String(venue).toLowerCase() !== String(paperTitle).toLowerCase()) {
         venueDetails.push(venue);
       }
-      if (scope && scope.toLowerCase() !== venue.toLowerCase()) {
+      if (scope && String(scope).toLowerCase() !== String(venue).toLowerCase()) {
         venueDetails.push(scope);
       }
 
       const venueStr = venueDetails.length > 0 ? ` (${venueDetails.join(' - ')})` : '';
-      const titlePrefix = paperTitle.toLowerCase().startsWith('bài báo') ? '' : 'Bài báo: ';
+      const titlePrefix = String(paperTitle).toLowerCase().startsWith('bài báo') ? '' : 'Bài báo: ';
       return `${titlePrefix}${paperTitle}${venueStr}`.trim();
     }
 
     // 3. Fallback: Nếu không rơi vào 2 trường hợp trên, format có đầy đủ level, issuer nếu có (bỏ qua 'Chưa cập nhật')
-    const parts: string[] = [item.title.trim()];
+    const parts: string[] = [(item.title || '').trim()];
     if (item.level?.trim()) {
       parts.push(
-        item.level.trim().toLowerCase().startsWith('cấp')
+        String(item.level).trim().toLowerCase().startsWith('cấp')
           ? item.level.trim()
           : `Cấp: ${item.level.trim()}`,
       );
@@ -359,7 +363,7 @@ export function KstnApplicationLetterPreview({
     const other: Array<{ criterionName: string; text: string }> = [];
 
     // Duyệt qua từng tiêu chí trong đợt xét tuyển
-    cycle.criteria.forEach((criterion: ActiveCycleCriterion) => {
+    (cycle?.criteria || []).forEach((criterion: ActiveCycleCriterion) => {
       const selectedIds = selections[criterion.code] || [];
       if (selectedIds.length === 0) {
         return;
@@ -452,7 +456,7 @@ export function KstnApplicationLetterPreview({
     });
 
     return { academic, language, other, research, training };
-  }, [cycle.criteria, selections, achievementMap]);
+  }, [cycle?.criteria, selections, achievementMap]);
 
   // Xử lý ngày nộp đơn (ngày hiện tại hoặc ngày nộp thực tế)
   // Xử lý ngày nộp đơn (ngày hiện tại hoặc ngày nộp thực tế)

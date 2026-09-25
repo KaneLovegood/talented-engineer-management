@@ -1,7 +1,6 @@
 'use client';
 
-import { ChevronDown, CloudUpload, GripVertical } from 'lucide-react';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
@@ -20,6 +19,21 @@ import { generateBlockId, normalizeFormLayout, slugifyKey } from './form-layout.
 import { FormSectionCard } from './form-section-card';
 import { FormTextBlock } from './form-text-block';
 import { QuestionCard } from './question-card';
+
+function DropIndicator({ position = 'top' }: { position?: 'top' | 'bottom' }) {
+  return (
+    <div className="pointer-events-none relative z-30 h-0 w-full select-none">
+      <div
+        className={`absolute inset-x-0 flex items-center transition-all duration-150 ${
+          position === 'top' ? '-top-[5px]' : 'top-[11px]'
+        }`}
+      >
+        <div className="z-10 size-2.5 shrink-0 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.3)] ring-1 ring-slate-500/80" />
+        <div className="-ml-0.5 h-[2.5px] w-full rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.3)] ring-1 ring-slate-500/80" />
+      </div>
+    </div>
+  );
+}
 
 export interface CriterionFormBuilderProps {
   name: string;
@@ -44,6 +58,8 @@ export interface CriterionFormBuilderProps {
   setIsMandatory: (m: boolean) => void;
   allowMultipleEvidence: boolean;
   setAllowMultipleEvidence: (a: boolean) => void;
+  hasEvidence?: boolean;
+  setHasEvidence?: (has: boolean) => void;
   // Header Actions
   ruleSetName?: string;
   versionNumber?: number;
@@ -64,6 +80,7 @@ export function CriterionFormBuilder({
   description,
   fields,
   formLayout,
+  hasEvidence: _externalHasEvidence,
   hasMaxScoreCap,
   isEditing,
   isMandatory,
@@ -79,35 +96,56 @@ export function CriterionFormBuilder({
   setDescription,
   setFields,
   setFormLayout,
+  setHasEvidence: _externalSetHasEvidence,
   setHasMaxScoreCap: _setHasMaxScoreCap,
-  setIsMandatory,
-  setAllowMultipleEvidence,
+  setIsMandatory: _setIsMandatory,
+  setAllowMultipleEvidence: _setAllowMultipleEvidence,
   setMaxScore: _setMaxScore,
   setName,
   setScoringGroups,
-  setWeight: _setWeight,
+  setWeight,
   scoringGroups,
   versionNumber,
   weight,
 }: CriterionFormBuilderProps) {
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [draggedBlockIndex, setDraggedBlockIndex] = useState<number | null>(null);
-  const [highlightEvidenceCard, setHighlightEvidenceCard] = useState(false);
-  const [evidenceTitle, setEvidenceTitle] = useState('Tệp minh chứng');
-  const [allowSpecificTypes, setAllowSpecificTypes] = useState(true);
-  const [allowedFileTypes, setAllowedFileTypes] = useState<string[]>(['pdf', 'image']);
-  const evidenceCardRef = useRef<HTMLDivElement>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [pendingDeleteBlock, setPendingDeleteBlock] = useState<{
     block: CriterionQuestionBlock;
     warningMessage: string;
   } | null>(null);
 
-  const handleScrollToEvidence = () => {
-    if (evidenceCardRef.current) {
-      evidenceCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setHighlightEvidenceCard(true);
-      setTimeout(() => setHighlightEvidenceCard(false), 1600);
-    }
+  const handleAddFileQuestion = () => {
+    const fileCount = fields.filter((f) => f.type === 'file').length + 1;
+    const newKey = `FILE_${Date.now().toString(36).toUpperCase()}`;
+    const newField: AchievementAttributeField = {
+      key: newKey,
+      label: fileCount === 1 ? 'Tệp minh chứng' : `Tệp minh chứng ${fileCount}`,
+      type: 'file',
+      required: false,
+      validation: {
+        maxFiles: 1,
+        maxFileSizeMb: 10,
+        allowedFileTypes: ['pdf', 'image'],
+      },
+    };
+
+    const newBlock: CriterionQuestionBlock = {
+      id: `block_${Date.now()}`,
+      type: 'QUESTION',
+      fieldKey: newKey,
+      control: 'default',
+      description: '',
+    };
+
+    setFields((prev) => [...prev, newField]);
+    setFormLayout((prev) => ({
+      version: 1,
+      blocks: [...prev.blocks, newBlock],
+    }));
+
+    setActiveBlockId(newBlock.id);
   };
 
   const resolvedLayout = useMemo(
@@ -342,31 +380,160 @@ export function CriterionFormBuilder({
   };
 
   // Reorder Blocks via Drag and Drop
-  const handleDragStart = (index: number) => {
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'BUTTON' ||
+        target.isContentEditable)
+    ) {
+      e.preventDefault();
+      return;
+    }
     setDraggedBlockIndex(index);
+    setDropIndex(null);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(index));
   };
 
-  const handleDragOver = (e: React.DragEvent) => {
+  const handleDragEnd = () => {
+    setDraggedBlockIndex(null);
+    setDropIndex(null);
+  };
+
+  const handleCardDragOver = (e: React.DragEvent, index: number) => {
     e.preventDefault();
-  };
-
-  const handleDrop = (targetIndex: number) => {
-    if (draggedBlockIndex === null || draggedBlockIndex === targetIndex) {
+    e.dataTransfer.dropEffect = 'move';
+    if (draggedBlockIndex === null) {
       return;
     }
 
-    setFormLayout((prev) => {
-      const blocks = [...prev.blocks];
-      const [dragged] = blocks.splice(draggedBlockIndex, 1);
-      blocks.splice(targetIndex, 0, dragged);
-      return {
-        version: 1,
-        blocks,
-      };
-    });
-
-    setDraggedBlockIndex(null);
+    const rect = e.currentTarget.getBoundingClientRect();
+    const midY = rect.top + rect.height / 2;
+    const targetDropIndex = e.clientY < midY ? index : index + 1;
+    if (targetDropIndex !== dropIndex) {
+      setDropIndex(targetDropIndex);
+    }
   };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (draggedBlockIndex === null || dropIndex === null) {
+      handleDragEnd();
+      return;
+    }
+
+    let targetIndex = dropIndex;
+    if (draggedBlockIndex < dropIndex) {
+      targetIndex = dropIndex - 1;
+    }
+
+    if (targetIndex !== draggedBlockIndex) {
+      setFormLayout((prev) => {
+        const blocks = [...prev.blocks];
+        const [dragged] = blocks.splice(draggedBlockIndex, 1);
+        blocks.splice(targetIndex, 0, dragged);
+        return {
+          version: 1,
+          blocks,
+        };
+      });
+    }
+
+    handleDragEnd();
+  };
+
+  const showIndicator =
+    draggedBlockIndex !== null &&
+    dropIndex !== null &&
+    dropIndex !== draggedBlockIndex &&
+    dropIndex !== draggedBlockIndex + 1;
+
+  // Allow mouse wheel scrolling and edge auto-scrolling when holding a card
+  useEffect(() => {
+    if (draggedBlockIndex === null) {
+      return;
+    }
+
+    let animId: number;
+    let lastY: number | null = null;
+    let lastX: number | null = null;
+
+    const updateDropFromCoords = (clientX: number, clientY: number) => {
+      const el = document.elementFromPoint(clientX, clientY)?.closest('[data-block-index]');
+      if (el) {
+        const idx = Number(el.getAttribute('data-block-index'));
+        if (!Number.isNaN(idx)) {
+          const rect = el.getBoundingClientRect();
+          const midY = rect.top + rect.height / 2;
+          const targetDropIndex = clientY < midY ? idx : idx + 1;
+          setDropIndex(targetDropIndex);
+          return;
+        }
+      }
+
+      const allBlocks = document.querySelectorAll('[data-block-index]');
+      if (allBlocks.length > 0) {
+        const firstRect = allBlocks[0].getBoundingClientRect();
+        if (clientY < firstRect.top) {
+          setDropIndex(0);
+          return;
+        }
+        const lastRect = allBlocks[allBlocks.length - 1].getBoundingClientRect();
+        if (clientY > lastRect.bottom) {
+          setDropIndex(allBlocks.length);
+        }
+      }
+    };
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      window.scrollBy({ top: e.deltaY, behavior: 'auto' });
+      updateDropFromCoords(e.clientX, e.clientY);
+    };
+
+    const handleGlobalDragOver = (e: DragEvent) => {
+      lastX = e.clientX;
+      lastY = e.clientY;
+    };
+
+    const handleGlobalDragEnd = () => {
+      setDraggedBlockIndex(null);
+      setDropIndex(null);
+    };
+
+    const autoScrollLoop = () => {
+      if (lastY !== null && lastX !== null) {
+        const edgeSize = 100;
+        const viewHeight = window.innerHeight;
+        let speed = 0;
+        if (lastY < edgeSize) {
+          speed = -Math.ceil(((edgeSize - lastY) / edgeSize) * 15);
+        } else if (lastY > viewHeight - edgeSize) {
+          speed = Math.ceil(((lastY - (viewHeight - edgeSize)) / edgeSize) * 15);
+        }
+        if (speed !== 0) {
+          window.scrollBy({ top: speed, behavior: 'auto' });
+          updateDropFromCoords(lastX, lastY);
+        }
+      }
+      animId = requestAnimationFrame(autoScrollLoop);
+    };
+
+    window.addEventListener('wheel', handleWheel, { passive: false });
+    window.addEventListener('dragover', handleGlobalDragOver);
+    window.addEventListener('dragend', handleGlobalDragEnd);
+    animId = requestAnimationFrame(autoScrollLoop);
+
+    return () => {
+      window.removeEventListener('wheel', handleWheel);
+      window.removeEventListener('dragover', handleGlobalDragOver);
+      window.removeEventListener('dragend', handleGlobalDragEnd);
+      cancelAnimationFrame(animId);
+    };
+  }, [draggedBlockIndex]);
 
   // Open Student View Preview in new tab (Google Forms style)
   const handleOpenPreviewTab = () => {
@@ -378,7 +545,10 @@ export function CriterionFormBuilder({
       isMandatory,
       maxScore: hasMaxScoreCap ? maxScore : (calculatedTheoreticalMax ?? 0),
       weight,
-      allowMultipleEvidence,
+      allowMultipleEvidence: fields.some((f) => f.type === 'file')
+        ? allowMultipleEvidence
+        : undefined,
+      hasEvidence: fields.some((f) => f.type === 'file'),
       timestamp: Date.now(),
     };
 
@@ -410,15 +580,37 @@ export function CriterionFormBuilder({
         maxScore={maxScore}
         calculatedTheoreticalMax={calculatedTheoreticalMax}
         weight={weight}
+        setWeight={setWeight}
       />
 
       {/* Main Workspace */}
       <div className="flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <div className="mx-auto flex max-w-5xl flex-col gap-6 lg:flex-row lg:items-start">
           {/* Form Canvas */}
-          <div className="flex-1 space-y-4">
+          <div
+            className="flex-1 space-y-4"
+            onDragOver={(e) => {
+              if (draggedBlockIndex !== null) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+              }
+            }}
+            onDrop={handleDrop}
+          >
             {/* Criterion Title & Description Card */}
-            <div className="border-line rounded-xl border bg-white p-6 shadow-2xs">
+            <div
+              className="border-line rounded-xl border bg-white p-6 shadow-2xs"
+              onDragOver={(e) => {
+                if (draggedBlockIndex !== null) {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dropIndex !== 0) {
+                    setDropIndex(0);
+                  }
+                }
+              }}
+              onDrop={handleDrop}
+            >
               <input
                 type="text"
                 value={name}
@@ -437,67 +629,97 @@ export function CriterionFormBuilder({
 
             {/* Blocks List */}
             {resolvedLayout.blocks.map((block, idx) => {
-              if (block.type === 'SECTION') {
-                const sectionBlock = block as CriterionSectionBlock;
+              const showTopIndicator = showIndicator && dropIndex === idx;
+              const showBottomIndicator =
+                showIndicator &&
+                idx === resolvedLayout.blocks.length - 1 &&
+                dropIndex === resolvedLayout.blocks.length;
+
+              const renderCard = () => {
+                if (block.type === 'SECTION') {
+                  const sectionBlock = block as CriterionSectionBlock;
+                  return (
+                    <FormSectionCard
+                      block={sectionBlock}
+                      isActive={activeBlockId === sectionBlock.id}
+                      isDragging={draggedBlockIndex === idx}
+                      onSelect={() => setActiveBlockId(sectionBlock.id)}
+                      onUpdate={(up) => handleUpdateBlock(up)}
+                      onDelete={() => handleDeleteBlock(sectionBlock.id)}
+                      onDragStart={(e) => handleDragStart(e, idx)}
+                      onDragEnd={handleDragEnd}
+                      onDragOver={(e) => handleCardDragOver(e, idx)}
+                      onDrop={handleDrop}
+                    />
+                  );
+                }
+
+                if (block.type === 'TEXT') {
+                  const textBlock = block as CriterionTextBlock;
+                  return (
+                    <FormTextBlock
+                      block={textBlock}
+                      isActive={activeBlockId === textBlock.id}
+                      isDragging={draggedBlockIndex === idx}
+                      onSelect={() => setActiveBlockId(textBlock.id)}
+                      onUpdate={(up) => handleUpdateBlock(up)}
+                      onDelete={() => handleDeleteBlock(textBlock.id)}
+                      onDragStart={(e) => handleDragStart(e, idx)}
+                      onDragEnd={handleDragEnd}
+                      onDragOver={(e) => handleCardDragOver(e, idx)}
+                      onDrop={handleDrop}
+                    />
+                  );
+                }
+
+                const questionBlock = block as CriterionQuestionBlock;
+                const field = fieldsMap.get(questionBlock.fieldKey);
+                if (!field) {
+                  return null;
+                }
+
+                const group = scoringGroupsByFieldKey.get(field.key);
+
                 return (
-                  <FormSectionCard
-                    key={sectionBlock.id}
-                    block={sectionBlock}
-                    isActive={activeBlockId === sectionBlock.id}
-                    onSelect={() => setActiveBlockId(sectionBlock.id)}
-                    onUpdate={(up) => handleUpdateBlock(up)}
-                    onDelete={() => handleDeleteBlock(sectionBlock.id)}
-                    onDragStart={() => handleDragStart(idx)}
-                    onDragOver={handleDragOver}
-                    onDrop={() => handleDrop(idx)}
+                  <QuestionCard
+                    block={questionBlock}
+                    field={field}
+                    allFields={fields}
+                    scoringGroup={group}
+                    isActive={activeBlockId === questionBlock.id}
+                    isDragging={draggedBlockIndex === idx}
+                    onSelect={() => setActiveBlockId(questionBlock.id)}
+                    onUpdateField={handleUpdateField}
+                    onUpdateBlock={(up) => handleUpdateBlock(up)}
+                    onUpdateScoringGroup={handleUpdateScoringGroup}
+                    onRemoveScoringGroup={() => handleRemoveScoringGroup(field.key)}
+                    onDuplicate={() => handleDuplicateQuestion(questionBlock)}
+                    onDelete={() => handleDeleteQuestion(questionBlock)}
+                    onDragStart={(e) => handleDragStart(e, idx)}
+                    onDragEnd={handleDragEnd}
+                    onDragOver={(e) => handleCardDragOver(e, idx)}
+                    onDrop={handleDrop}
                   />
                 );
-              }
+              };
 
-              if (block.type === 'TEXT') {
-                const textBlock = block as CriterionTextBlock;
-                return (
-                  <FormTextBlock
-                    key={textBlock.id}
-                    block={textBlock}
-                    isActive={activeBlockId === textBlock.id}
-                    onSelect={() => setActiveBlockId(textBlock.id)}
-                    onUpdate={(up) => handleUpdateBlock(up)}
-                    onDelete={() => handleDeleteBlock(textBlock.id)}
-                    onDragStart={() => handleDragStart(idx)}
-                    onDragOver={handleDragOver}
-                    onDrop={() => handleDrop(idx)}
-                  />
-                );
-              }
-
-              const questionBlock = block as CriterionQuestionBlock;
-              const field = fieldsMap.get(questionBlock.fieldKey);
-              if (!field) {
+              const cardContent = renderCard();
+              if (!cardContent) {
                 return null;
               }
 
-              const group = scoringGroupsByFieldKey.get(field.key);
-
               return (
-                <QuestionCard
-                  key={questionBlock.id}
-                  block={questionBlock}
-                  field={field}
-                  allFields={fields}
-                  scoringGroup={group}
-                  isActive={activeBlockId === questionBlock.id}
-                  onSelect={() => setActiveBlockId(questionBlock.id)}
-                  onUpdateField={handleUpdateField}
-                  onUpdateBlock={(up) => handleUpdateBlock(up)}
-                  onUpdateScoringGroup={handleUpdateScoringGroup}
-                  onRemoveScoringGroup={() => handleRemoveScoringGroup(field.key)}
-                  onDuplicate={() => handleDuplicateQuestion(questionBlock)}
-                  onDelete={() => handleDeleteQuestion(questionBlock)}
-                  onDragStart={() => handleDragStart(idx)}
-                  onDragOver={handleDragOver}
-                  onDrop={() => handleDrop(idx)}
-                />
+                <div
+                  key={block.id}
+                  data-block-index={idx}
+                  className="relative"
+                  onDragOver={(e) => handleCardDragOver(e, idx)}
+                  onDrop={handleDrop}
+                >
+                  {showTopIndicator && <DropIndicator position="top" />}
+                  {cardContent}
+                  {showBottomIndicator && <DropIndicator position="bottom" />}
+                </div>
               );
             })}
 
@@ -513,180 +735,15 @@ export function CriterionFormBuilder({
                 </button>
               </div>
             )}
-            {/* Evidence Configuration Card (Google Forms Style) */}
-            <div
-              ref={evidenceCardRef}
-              className={`relative rounded-xl border bg-white p-5 transition-all duration-300 sm:p-6 ${
-                highlightEvidenceCard
-                  ? 'border-accent ring-accent/20 ring-2'
-                  : 'border-line border-l-accent border-l-4 shadow-2xs'
-              }`}
-            >
-              {/* Drag handle dots at top */}
-              <div className="mb-2 flex items-center justify-center">
-                <div
-                  title="Khối tệp minh chứng"
-                  className="flex items-center justify-center text-slate-400"
-                >
-                  <GripVertical className="size-4 rotate-90" />
-                </div>
-              </div>
-
-              {/* Row 1: Question title input + Type selector */}
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex-1">
-                  <input
-                    type="text"
-                    value={evidenceTitle}
-                    onChange={(e) => setEvidenceTitle(e.target.value)}
-                    placeholder="Tên câu hỏi / Tiêu đề minh chứng"
-                    className="focus:border-accent w-full rounded-t-sm border-b-2 border-slate-300 bg-slate-100/70 px-3.5 py-2.5 text-base font-semibold text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 focus:bg-slate-100 focus:outline-none"
-                  />
-                </div>
-                <div className="shrink-0">
-                  <div className="flex h-11 items-center justify-between gap-2.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 shadow-2xs select-none">
-                    <div className="flex items-center gap-2">
-                      <CloudUpload className="size-4 text-slate-600" />
-                      <span>Tải tệp lên</span>
-                    </div>
-                    <ChevronDown className="size-3.5 text-slate-400" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Form settings options */}
-              <div className="mt-5 space-y-4 text-xs">
-                {/* Specific file types toggle */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-slate-700">
-                      Chỉ cho phép các loại tệp cụ thể
-                    </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={allowSpecificTypes}
-                      onClick={() => setAllowSpecificTypes(!allowSpecificTypes)}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                        allowSpecificTypes ? 'bg-accent' : 'bg-slate-300'
-                      }`}
-                    >
-                      <span
-                        className={`pointer-events-none inline-block size-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                          allowSpecificTypes ? 'translate-x-4.5' : 'translate-x-0.5'
-                        } mt-0.5`}
-                      />
-                    </button>
-                  </div>
-
-                  {allowSpecificTypes && (
-                    <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 pt-1 text-slate-700">
-                      {[
-                        { id: 'doc', label: 'Tài liệu (DOC, DOCX)' },
-                        { id: 'slide', label: 'Bản trình bày' },
-                        { id: 'sheet', label: 'Bảng tính (XLS, XLSX)' },
-                        { id: 'drawing', label: 'Bản vẽ' },
-                        { id: 'pdf', label: 'PDF' },
-                        { id: 'image', label: 'Hình ảnh (PNG, JPG)' },
-                        { id: 'video', label: 'Video' },
-                        { id: 'audio', label: 'Âm thanh' },
-                      ].map((t) => (
-                        <label
-                          key={t.id}
-                          className="flex cursor-pointer items-center gap-2.5 select-none"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={allowedFileTypes.includes(t.id)}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setAllowedFileTypes([...allowedFileTypes, t.id]);
-                              } else {
-                                setAllowedFileTypes(allowedFileTypes.filter((x) => x !== t.id));
-                              }
-                            }}
-                            className="accent-accent size-4 rounded"
-                          />
-                          <span>{t.label}</span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Max files & Max file size */}
-                <div className="flex flex-col gap-3.5 border-t border-slate-100 pt-3">
-                  <div className="flex items-center justify-between sm:justify-start sm:gap-14">
-                    <span className="text-xs font-medium text-slate-700">Số lượng tệp tối đa</span>
-                    <div className="relative">
-                      <select
-                        value={allowMultipleEvidence ? '5' : '1'}
-                        onChange={(e) => setAllowMultipleEvidence(e.target.value !== '1')}
-                        className="cursor-pointer border-b border-slate-300 bg-transparent py-1 pr-6 pl-1 text-xs font-medium text-slate-900 outline-none hover:border-slate-500"
-                      >
-                        <option value="1">1</option>
-                        <option value="5">5</option>
-                        <option value="10">10</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute top-1.5 right-0.5 size-3.5 text-slate-500" />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between sm:justify-start sm:gap-14">
-                    <span className="text-xs font-medium text-slate-700">
-                      Kích thước tệp tối đa
-                    </span>
-                    <div className="relative">
-                      <select
-                        defaultValue="10 MB"
-                        className="cursor-pointer border-b border-slate-300 bg-transparent py-1 pr-6 pl-1 text-xs font-medium text-slate-900 outline-none hover:border-slate-500"
-                      >
-                        <option value="10 MB">10 MB</option>
-                        <option value="20 MB">20 MB</option>
-                        <option value="50 MB">50 MB</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute top-1.5 right-0.5 size-3.5 text-slate-500" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Bottom Action Controls (Google Forms Style) */}
-              <div className="border-line mt-6 flex items-center justify-end gap-2 border-t pt-4">
-                <div className="mx-1 h-5 w-px bg-slate-200" />
-
-                <label className="flex cursor-pointer items-center gap-2.5 select-none">
-                  <span className="text-xs font-medium text-slate-700">Bắt buộc</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={Boolean(isMandatory)}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsMandatory(!isMandatory);
-                    }}
-                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                      isMandatory ? 'bg-accent' : 'bg-slate-300'
-                    }`}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block size-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                        isMandatory ? 'translate-x-4.5' : 'translate-x-0.5'
-                      } mt-0.5`}
-                    />
-                  </button>
-                </label>
-              </div>
-            </div>
           </div>
 
-          {/* Floating / Sticky Toolbar */}
-          <div className="sticky top-20 flex justify-center lg:block">
+          {/* Floating / Sticky Toolbar (Vertically Centered) */}
+          <div className="sticky top-1/2 z-30 flex -translate-y-1/2 justify-center lg:block">
             <FormBuilderToolbar
               onAddQuestion={handleAddQuestion}
               onAddSection={handleAddSection}
               onAddText={handleAddText}
-              onAddEvidence={handleScrollToEvidence}
+              onAddEvidence={handleAddFileQuestion}
             />
           </div>
         </div>
