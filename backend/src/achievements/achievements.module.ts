@@ -21,6 +21,7 @@ import {
   ExtractionResultEntity,
   ExtractionResultSchema,
 } from '../extraction/schemas/extraction-result.schema';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
@@ -91,6 +92,7 @@ import { StudentApplicationsController } from './student-applications.controller
 @Module({
   imports: [
     AuthModule,
+    NotificationsModule,
     ExtractionModule,
     MongooseModule.forFeature([
       { name: AchievementTypeEntity.name, schema: AchievementTypeSchema },

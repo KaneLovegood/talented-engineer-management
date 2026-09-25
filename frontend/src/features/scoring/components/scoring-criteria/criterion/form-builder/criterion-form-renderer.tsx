@@ -7,6 +7,7 @@ import type { FieldErrors, UseFormRegister, UseFormSetValue, UseFormWatch } from
 import { DateInput } from '@/components/ui/date-input';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
+import { isFailedCreditsField } from '@/features/achievements/utils/criterion-floor';
 import type {
   CriterionFormLayout,
   CriterionQuestionBlock,
@@ -44,18 +45,34 @@ const inputBaseClass =
 
 function getFieldHelperText(field: AchievementAttributeField): string {
   const v = field.validation;
+  const isFailedCredits = isFailedCreditsField(field);
+
+  if (isFailedCredits && field.type === 'number') {
+    const max = v?.max !== undefined && v.max !== null ? v.max : 0;
+    const parts = [`tối đa ${max}`];
+    if (v?.integer) {
+      parts.push('số nguyên');
+    }
+    return `Giới hạn: ${parts.join(', ')}`;
+  }
+
   if (!v) {
     return '';
   }
 
   if (field.type === 'number') {
     const parts: string[] = [];
+
     if (v.min !== undefined && v.min !== null && v.max !== undefined && v.max !== null) {
-      parts.push(`từ ${v.min} đến ${v.max}`);
-    } else if (v.min !== undefined && v.min !== null) {
-      parts.push(`tối thiểu ${v.min}`);
+      if (v.min === v.max) {
+        parts.push(`chính xác ${v.min}`);
+      } else {
+        parts.push(`từ ${v.min} đến ${v.max}`);
+      }
     } else if (v.max !== undefined && v.max !== null) {
       parts.push(`tối đa ${v.max}`);
+    } else if (v.min !== undefined && v.min !== null) {
+      parts.push(`tối thiểu ${v.min}`);
     }
     if (v.integer) {
       parts.push('số nguyên');
@@ -562,7 +579,9 @@ export function CriterionFormRenderer({
                     }
                     minLength={field.type === 'text' ? field.validation?.minLength : undefined}
                     maxLength={field.type === 'text' ? field.validation?.maxLength : undefined}
-                    className={inputBaseClass}
+                    className={`${inputBaseClass} ${
+                      error ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200' : ''
+                    }`}
                   />
                 )}
               </div>
@@ -642,9 +661,7 @@ export function CriterionFormRenderer({
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <FileText className="size-4 shrink-0 text-slate-400" />
-                    <span className="truncate font-medium text-slate-800">
-                      {file.name}
-                    </span>
+                    <span className="truncate font-medium text-slate-800">{file.name}</span>
                     <span className="shrink-0 text-[11px] text-slate-500">
                       ({(file.size / (1024 * 1024)).toFixed(2)} MB)
                     </span>
@@ -674,4 +691,3 @@ export function CriterionFormRenderer({
     </div>
   );
 }
-

@@ -228,7 +228,8 @@ export default function CriterionPreviewPage() {
                       content={
                         <span>
                           Hệ số nhân <strong>x{draft.weight}</strong>: Điểm đạt được của tiêu chí
-                          này sẽ được nhân với hệ số {draft.weight} khi tính điểm xét tuyển tổng kết.
+                          này sẽ được nhân với hệ số {draft.weight} khi tính điểm xét tuyển tổng
+                          kết.
                         </span>
                       }
                     >

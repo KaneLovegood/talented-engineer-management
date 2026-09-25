@@ -21,10 +21,8 @@ import {
   LockKeyhole,
   Newspaper,
   Plus,
-  Sparkles,
   TableProperties,
   Trophy,
-  X,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
@@ -45,6 +43,11 @@ import type {
   ActiveCycleCriterion,
   StudentAchievement,
 } from '@/features/achievements/types/achievement.types';
+import {
+  getAchievementScoreValue,
+  getCriterionFloorRule,
+  isAchievementBelowFloor,
+} from '@/features/achievements/utils/criterion-floor';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { notification, notifyApiError } from '@/lib/notification';
 
@@ -244,10 +247,21 @@ export function AchievementSelector({
 
   const isSelected = selectedIds.length > 0;
   const isFulfilled = !criterion.isMandatory || isSelected;
+  const floorRule = useMemo(() => getCriterionFloorRule(criterion), [criterion]);
 
   const toggleSelect = (id: string) => {
     if (disabled) {
       return;
+    }
+    const ach = achievements.find((item) => item.id === id);
+    if (ach && !selectedIds.includes(id)) {
+      const check = isAchievementBelowFloor(ach, criterion);
+      if (check.isBelow) {
+        notification.warning(
+          `Thành tích "${ach.title}" có điểm (${check.score ?? 'chưa đạt'}) dưới điểm sàn tối thiểu (${check.floor}) của tiêu chí "${criterion.name}". Không thể chọn vào hồ sơ.`,
+        );
+        return;
+      }
     }
     if (selectedIds.includes(id)) {
       onChange(selectedIds.filter((item) => item !== id));
@@ -402,42 +416,6 @@ export function AchievementSelector({
           ) : isDeclaring ? (
             /* Inline Declaration Panel directly inside the card */
             <div className="animate-in fade-in zoom-in-[0.99] space-y-3 duration-200">
-              {/* Mode switch pills & close button */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-                <div className="inline-flex rounded-lg bg-slate-100 p-1">
-                  <button
-                    type="button"
-                    onClick={() => setDeclareMode('MANUAL')}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                      declareMode === 'MANUAL'
-                        ? 'text-accent bg-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <FileText className="size-3.5" /> Nhập thông tin & Tải file
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeclareMode('AI')}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                      declareMode === 'AI'
-                        ? 'text-accent bg-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <Sparkles className="size-3.5 text-amber-500" /> AI hỗ trợ đọc từ minh chứng ✨
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setIsDeclaring(false)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900"
-                >
-                  <X className="size-3.5" /> Hủy khai báo
-                </button>
-              </div>
-
               {declareMode === 'MANUAL' ? (
                 <AchievementForm
                   achievement={null}
@@ -461,10 +439,17 @@ export function AchievementSelector({
                         queryKey: achievementQueryKeys.mine(),
                       });
                       if (created?.id) {
-                        onChange([...selectedIds, created.id]);
+                        const check = isAchievementBelowFloor(created, criterion);
+                        if (!check.isBelow) {
+                          onChange([...selectedIds, created.id]);
+                          notification.success('Đã khai báo thành tích và tự động chọn vào hồ sơ!');
+                        } else {
+                          notification.warning(
+                            `Đã tạo thành tích nhưng điểm (${check.score ?? 'không đạt'}) dưới điểm sàn tối thiểu (${check.floor}) của tiêu chí "${criterion.name}". Không thể tự động chọn vào hồ sơ.`,
+                          );
+                        }
                       }
                       setIsDeclaring(false);
-                      notification.success('Đã khai báo thành tích và tự động chọn vào hồ sơ!');
                     } catch (error) {
                       notifyApiError(error, {
                         fallback: 'Không thể tạo thành tích. Vui lòng thử lại.',
@@ -622,17 +607,32 @@ export function AchievementSelector({
                         const missingRequiredFields = selected
                           ? getMissingRequiredFields(criterion.inputSchema, achievement)
                           : [];
+                        const floorCheck = isAchievementBelowFloor(achievement, criterion);
+                        const isBelowFloor = floorCheck.isBelow;
+                        const effectiveScore =
+                          achievement.numericValue ??
+                          getAchievementScoreValue(achievement, floorRule?.fieldKey);
 
                         return (
                           <React.Fragment key={achievement.id}>
                             <tr
-                              onClick={() => toggleSelect(achievement.id)}
+                              onClick={() => {
+                                if (isBelowFloor) {
+                                  notification.warning(
+                                    `Thành tích "${achievement.title}" có điểm (${effectiveScore ?? 'chưa đạt'}) dưới điểm sàn tối thiểu (${floorCheck.floor}) của tiêu chí "${criterion.name}". Không thể chọn vào hồ sơ.`,
+                                  );
+                                  return;
+                                }
+                                toggleSelect(achievement.id);
+                              }}
                               className={`transition-colors ${
                                 disabled
                                   ? 'cursor-default bg-slate-50/40'
-                                  : selected
-                                    ? 'bg-accent-soft/70 cursor-pointer font-medium'
-                                    : 'cursor-pointer hover:bg-slate-50/70'
+                                  : isBelowFloor
+                                    ? 'cursor-not-allowed bg-rose-50/30 text-slate-500 hover:bg-rose-50/50'
+                                    : selected
+                                      ? 'bg-accent-soft/70 cursor-pointer font-medium'
+                                      : 'cursor-pointer hover:bg-slate-50/70'
                               }`}
                             >
                               {/* Checkbox */}
@@ -642,11 +642,18 @@ export function AchievementSelector({
                               >
                                 <input
                                   type="checkbox"
-                                  disabled={disabled}
-                                  checked={selected}
-                                  onChange={() => toggleSelect(achievement.id)}
+                                  disabled={disabled || isBelowFloor}
+                                  checked={selected && !isBelowFloor}
+                                  onChange={() => {
+                                    if (isBelowFloor) {
+                                      return;
+                                    }
+                                    toggleSelect(achievement.id);
+                                  }}
                                   className={`accent-accent size-4 rounded ${
-                                    disabled ? 'cursor-default' : 'cursor-pointer'
+                                    disabled || isBelowFloor
+                                      ? 'cursor-not-allowed opacity-40'
+                                      : 'cursor-pointer'
                                   }`}
                                 />
                               </td>
@@ -654,8 +661,16 @@ export function AchievementSelector({
                               {/* Title & Type */}
                               <td className="px-3 py-3 align-top">
                                 <div className="space-y-0.5">
-                                  <div className="leading-snug font-semibold text-slate-900">
-                                    {achievement.title}
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="leading-snug font-semibold text-slate-900">
+                                      {achievement.title}
+                                    </span>
+                                    {isBelowFloor && (
+                                      <span className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                                        <AlertCircle className="size-2.5 shrink-0" />
+                                        Không đạt điểm sàn (&lt; {floorCheck.floor})
+                                      </span>
+                                    )}
                                   </div>
                                   {achievement.achievementType?.name && (
                                     <div className="text-[11px] text-slate-500">
@@ -674,27 +689,27 @@ export function AchievementSelector({
                               {/* Level / Score / Text value */}
                               <td className="px-3 py-3 align-top">
                                 <div className="space-y-1">
-                                  {achievement.level && (
+                                  {effectiveScore !== null && effectiveScore !== undefined ? (
+                                    <span
+                                      className={`inline-block rounded px-2 py-0.5 font-semibold ${
+                                        isBelowFloor
+                                          ? 'border border-rose-200 bg-rose-100/70 text-rose-800'
+                                          : 'text-accent bg-blue-50'
+                                      }`}
+                                    >
+                                      Điểm: {effectiveScore}
+                                    </span>
+                                  ) : achievement.level ? (
                                     <span className="text-accent inline-block rounded bg-blue-50 px-2 py-0.5 font-semibold">
                                       Mức: {achievement.level}
                                     </span>
-                                  )}
-                                  {achievement.numericValue !== null &&
-                                    achievement.numericValue !== undefined && (
-                                      <span className="text-accent inline-block rounded bg-blue-50 px-2 py-0.5 font-semibold">
-                                        Điểm: {achievement.numericValue}
-                                      </span>
-                                    )}
-                                  {achievement.textValue && !achievement.level && (
+                                  ) : achievement.textValue ? (
                                     <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-slate-700">
                                       {achievement.textValue}
                                     </span>
+                                  ) : (
+                                    <span className="text-slate-400">—</span>
                                   )}
-                                  {!achievement.level &&
-                                    achievement.numericValue === null &&
-                                    !achievement.textValue && (
-                                      <span className="text-slate-400">—</span>
-                                    )}
                                 </div>
                               </td>
 
@@ -827,34 +842,65 @@ export function AchievementSelector({
                     const missingRequiredFields = selected
                       ? getMissingRequiredFields(criterion.inputSchema, achievement)
                       : [];
+                    const floorCheck = isAchievementBelowFloor(achievement, criterion);
+                    const isBelowFloor = floorCheck.isBelow;
+                    const effectiveScore =
+                      achievement.numericValue ??
+                      getAchievementScoreValue(achievement, floorRule?.fieldKey);
+
                     return (
                       <div
                         key={achievement.id}
-                        onClick={() => toggleSelect(achievement.id)}
+                        onClick={() => {
+                          if (isBelowFloor) {
+                            notification.warning(
+                              `Thành tích "${achievement.title}" có điểm (${effectiveScore ?? 'chưa đạt'}) dưới điểm sàn tối thiểu (${floorCheck.floor}) của tiêu chí "${criterion.name}". Không thể chọn vào hồ sơ.`,
+                            );
+                            return;
+                          }
+                          toggleSelect(achievement.id);
+                        }}
                         className={`group relative flex items-start gap-3 rounded-xl border p-4 transition-all ${
                           disabled
                             ? 'border-accent/30 bg-bg cursor-default'
-                            : selected
-                              ? 'border-accent bg-accent-soft/80 ring-accent cursor-pointer shadow-xs ring-1'
-                              : 'hover:border-accent/40 cursor-pointer border-slate-200 bg-white hover:bg-slate-50/70'
+                            : isBelowFloor
+                              ? 'cursor-not-allowed border-rose-200 bg-rose-50/20 text-slate-500 hover:bg-rose-50/30'
+                              : selected
+                                ? 'border-accent bg-accent-soft/80 ring-accent cursor-pointer shadow-xs ring-1'
+                                : 'hover:border-accent/40 cursor-pointer border-slate-200 bg-white hover:bg-slate-50/70'
                         }`}
                       >
                         <input
                           type="checkbox"
-                          disabled={disabled}
-                          checked={selected}
-                          onChange={() => toggleSelect(achievement.id)}
+                          disabled={disabled || isBelowFloor}
+                          checked={selected && !isBelowFloor}
+                          onChange={() => {
+                            if (isBelowFloor) {
+                              return;
+                            }
+                            toggleSelect(achievement.id);
+                          }}
                           onClick={(e) => e.stopPropagation()}
                           className={`accent-accent mt-1 size-4 rounded ${
-                            disabled ? 'cursor-default' : 'cursor-pointer'
+                            disabled || isBelowFloor
+                              ? 'cursor-not-allowed opacity-40'
+                              : 'cursor-pointer'
                           }`}
                         />
 
                         <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="flex items-start justify-between gap-2">
-                            <span className="line-clamp-1 text-sm font-semibold text-slate-900">
-                              {achievement.title}
-                            </span>
+                            <div className="space-y-0.5">
+                              <span className="line-clamp-1 text-sm font-semibold text-slate-900">
+                                {achievement.title}
+                              </span>
+                              {isBelowFloor && (
+                                <span className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                                  <AlertCircle className="size-2.5 shrink-0" />
+                                  Không đạt điểm sàn (&lt; {floorCheck.floor})
+                                </span>
+                              )}
+                            </div>
                             {achievement.status === 'APPROVED' && (
                               <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
                                 <Check className="size-2.5" /> Đã duyệt
@@ -863,22 +909,25 @@ export function AchievementSelector({
                           </div>
 
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                            {achievement.level && (
+                            {effectiveScore !== null && effectiveScore !== undefined ? (
+                              <span
+                                className={`rounded px-2 py-0.5 font-semibold ${
+                                  isBelowFloor
+                                    ? 'border border-rose-200 bg-rose-100/70 text-rose-800'
+                                    : 'text-accent bg-blue-50'
+                                }`}
+                              >
+                                Điểm: {effectiveScore}
+                              </span>
+                            ) : achievement.level ? (
                               <span className="text-accent rounded bg-blue-50 px-2 py-0.5 font-semibold">
                                 Mức: {achievement.level}
                               </span>
-                            )}
-                            {achievement.numericValue !== null &&
-                              achievement.numericValue !== undefined && (
-                                <span className="text-accent rounded bg-blue-50 px-2 py-0.5 font-semibold">
-                                  Điểm: {achievement.numericValue}
-                                </span>
-                              )}
-                            {achievement.textValue && !achievement.level && (
+                            ) : achievement.textValue ? (
                               <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-700">
                                 {achievement.textValue}
                               </span>
-                            )}
+                            ) : null}
                             {achievement.issuer && (
                               <span className="max-w-[160px] truncate text-slate-500">
                                 Cấp bởi: {achievement.issuer}

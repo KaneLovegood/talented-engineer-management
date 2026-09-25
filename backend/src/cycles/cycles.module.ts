@@ -31,6 +31,7 @@ import {
   ProgramEnrollmentEntity,
   ProgramEnrollmentSchema,
 } from '../enrollments/schemas/program-enrollment.schema';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { ProgramsModule } from '../programs/programs.module';
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
@@ -50,6 +51,7 @@ import { ProgramCyclesService } from './program-cycles.service';
   imports: [
     AchievementsModule,
     EnrollmentsModule,
+    NotificationsModule,
     ProgramsModule,
     MongooseModule.forFeature([
       { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },

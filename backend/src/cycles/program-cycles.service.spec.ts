@@ -231,6 +231,7 @@ function createService(options?: {
     options?.enrollmentsService as never,
     enrollmentModel as never,
     { countDocuments: jest.fn().mockReturnValue(query(options?.progressionCount ?? 0)) } as never,
+    { notifyCycleOpened: jest.fn().mockResolvedValue(undefined) } as never,
   );
   return Object.assign(service, {
     testModels: {

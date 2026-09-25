@@ -38,7 +38,7 @@ export async function exportApplicationAndStudyPlanPdf(
       el.id === 'kstn-export-reviewer-letter';
 
     const canvas = await html2canvas(el, {
-      scale: 2.5,
+      scale: 2,
       useCORS: true,
       logging: false,
       backgroundColor: '#ffffff',
@@ -87,12 +87,18 @@ export async function exportApplicationAndStudyPlanPdf(
           }
         }
 
-        // 3. Chuyển đổi toàn bộ đường kẻ chấm dot-leader (border-dotted) thành các chấm ký tự text thực.
-        // Trình dựng Canvas của html2canvas khi vẽ border-dotted 1px bị lỗi anti-aliasing làm mờ/dính liền
-        // thành đường nét liền xám xịt. Chuyển sang ký tự text dot với letter-spacing giúp hiển thị sắc nét 100%.
-        const dottedSpans = clonedDoc.querySelectorAll('.border-dotted, [data-dotted-leader]');
+        // 3. Chuyển đổi các thẻ span đường kẻ chấm dot-leader (border-dotted) thành các chấm ký tự text thực.
+        // Chỉ áp dụng cho thẻ span rỗng (leader lines), tuyệt đối không ghi đè container hoặc phần tử có nội dung
+        const dottedSpans = clonedDoc.querySelectorAll(
+          'span.border-dotted, span[data-dotted-leader], span.border-b.border-dotted',
+        );
         dottedSpans.forEach((span) => {
-          if (span instanceof HTMLElement) {
+          if (
+            span instanceof HTMLElement &&
+            span.tagName.toLowerCase() === 'span' &&
+            span.children.length === 0 &&
+            !span.textContent?.trim()
+          ) {
             span.style.setProperty('border', 'none', 'important');
             span.style.setProperty('border-bottom', 'none', 'important');
             span.style.setProperty('overflow', 'hidden', 'important');
@@ -109,7 +115,7 @@ export async function exportApplicationAndStudyPlanPdf(
       },
     });
 
-    const imgData = canvas.toDataURL('image/png');
+    const imgData = canvas.toDataURL('image/jpeg', 0.95);
     const imgHeight = (canvas.height * pageWidth) / canvas.width;
 
     if (!isFirstPage) {
@@ -118,13 +124,13 @@ export async function exportApplicationAndStudyPlanPdf(
       isFirstPage = false;
     }
 
-    // Đơn xin xét tuyển (Phụ lục 1) theo quy chuẩn hành chính luôn luôn là văn bản 1 trang A4.
-    // Ngưỡng co trang an toàn (1.35x) đảm bảo tài liệu không bao giờ bị cắt rớt 1-2 dòng sang trang 2.
-    const fitsSinglePageThreshold = isApplicationLetter ? pageHeight * 1.35 : pageHeight * 1.15;
+    // Đơn xin xét tuyển (Phụ lục 1) và Bản kế hoạch học tập theo quy chuẩn hành chính ưu tiên vừa vặn trên 1 trang A4.
+    // Ngưỡng co trang an toàn (1.35x cho đơn, 1.25x cho kế hoạch) đảm bảo tài liệu không bao giờ bị cắt rớt 1-2 dòng sang trang 2.
+    const fitsSinglePageThreshold = isApplicationLetter ? pageHeight * 1.35 : pageHeight * 1.25;
 
     // Trường hợp 1: Nội dung vừa khít hoặc ngắn hơn 1 trang A4
     if (imgHeight <= pageHeight) {
-      pdf.addImage(imgData, 'PNG', 0, 0, pageWidth, imgHeight);
+      pdf.addImage(imgData, 'JPEG', 0, 0, pageWidth, imgHeight);
     }
     // Trường hợp 2: Chiều cao tràn trang nhẹ (hoặc là Đơn xét tuyển 1 trang)
     // Tự động co tỷ lệ (scale) vừa khít 1 trang A4, tránh tràn 1 dòng kẻ hay khoảng trắng sang trang 2
@@ -132,20 +138,20 @@ export async function exportApplicationAndStudyPlanPdf(
       const scale = pageHeight / imgHeight;
       const renderWidth = pageWidth * scale;
       const offsetX = (pageWidth - renderWidth) / 2;
-      pdf.addImage(imgData, 'PNG', offsetX, 0, renderWidth, pageHeight);
+      pdf.addImage(imgData, 'JPEG', offsetX, 0, renderWidth, pageHeight);
     }
     // Trường hợp 3: Tài liệu nhiều trang thực sự (Lộ trình học tập nhiều học kỳ)
     else {
       let heightLeft = imgHeight;
       let position = 0;
 
-      pdf.addImage(imgData, 'PNG', 0, position, pageWidth, imgHeight);
+      pdf.addImage(imgData, 'JPEG', 0, position, pageWidth, imgHeight);
       heightLeft -= pageHeight;
 
       while (heightLeft > 20) {
         position = heightLeft - imgHeight;
         pdf.addPage();
-        pdf.addImage(imgData, 'PNG', 0, position, pageWidth, imgHeight);
+        pdf.addImage(imgData, 'JPEG', 0, position, pageWidth, imgHeight);
         heightLeft -= pageHeight;
       }
     }

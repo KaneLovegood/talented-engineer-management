@@ -73,12 +73,22 @@ export function QuestionCard({
 
   const validationSummaryParts = useMemo(() => {
     const v = field.validation;
-    if (!v) {return [];}
+    if (!v) {
+      return [];
+    }
     const parts: string[] = [];
-    if (v.min !== undefined) {parts.push(`≥ ${v.min}`);}
-    if (v.max !== undefined) {parts.push(`≤ ${v.max}`);}
-    if (v.step !== undefined) {parts.push(`bước: ${v.step}`);}
-    if (v.integer) {parts.push('nguyên');}
+    if (v.min !== undefined) {
+      parts.push(`≥ ${v.min}`);
+    }
+    if (v.max !== undefined) {
+      parts.push(`≤ ${v.max}`);
+    }
+    if (v.step !== undefined) {
+      parts.push(`bước: ${v.step}`);
+    }
+    if (v.integer) {
+      parts.push('nguyên');
+    }
     return parts;
   }, [field.validation]);
 
@@ -194,7 +204,6 @@ export function QuestionCard({
       });
     }
   };
-
 
   return (
     <div
