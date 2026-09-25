@@ -25,6 +25,19 @@ export class DomainExceptionFilter implements ExceptionFilter {
     let message = 'Đã xảy ra lỗi nội bộ máy chủ.';
     let details: unknown = undefined;
 
+    if (response.headersSent || response.writableEnded) {
+      return;
+    }
+
+    if (
+      exception instanceof Error &&
+      (exception.message === 'Request aborted' ||
+        (exception as { code?: string }).code === 'ECONNRESET')
+    ) {
+      this.logger.warn(`Client connection aborted: ${request.method} ${request.url}`);
+      return;
+    }
+
     if (exception instanceof DomainError) {
       const def = ERROR_DEFINITIONS[exception.code];
       statusCode = def?.status ?? HttpStatus.BAD_REQUEST;
