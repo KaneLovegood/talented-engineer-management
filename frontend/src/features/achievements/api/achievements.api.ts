@@ -347,11 +347,14 @@ export interface CriterionSubmissionItem {
   attributes: Record<string, unknown>;
   numericValue: number | null;
   files: Array<{
-    id: string;
+    id?: string;
     fileId?: string;
+    originalName?: string;
     originalFileName?: string;
     name?: string;
+    fileName?: string;
     fileUrl?: string;
+    url?: string;
     mimeType?: string;
   }>;
   autoScore: number;

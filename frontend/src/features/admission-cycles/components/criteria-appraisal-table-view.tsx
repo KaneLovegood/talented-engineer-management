@@ -100,6 +100,7 @@ export function CriteriaAppraisalTableView({
   // Modal file viewer & evidence state
   const [modalActiveFileIndex, setModalActiveFileIndex] = useState(0);
   const [modalFileBlobUrl, setModalFileBlobUrl] = useState<string | null>(null);
+  const [modalFileBlobType, setModalFileBlobType] = useState<string>('');
   const [isModalFileLoading, setIsModalFileLoading] = useState(false);
   const [modalZoom, setModalZoom] = useState(1);
   const [modalRotation, setModalRotation] = useState(0);
@@ -119,6 +120,7 @@ export function CriteriaAppraisalTableView({
 
     if (!viewingCriterionModal || !fileId) {
       setModalFileBlobUrl(null);
+      setModalFileBlobType('');
       setIsModalFileLoading(false);
       return;
     }
@@ -137,10 +139,12 @@ export function CriteriaAppraisalTableView({
         }
         objectUrl = URL.createObjectURL(res.data);
         setModalFileBlobUrl(objectUrl);
+        setModalFileBlobType(res.data.type || '');
       })
       .catch(() => {
         if (active) {
           setModalFileBlobUrl(null);
+          setModalFileBlobType('');
         }
       })
       .finally(() => {
@@ -663,8 +667,12 @@ export function CriteriaAppraisalTableView({
                                   type="button"
                                   onClick={() =>
                                     handlePreviewFile(
-                                      file.fileId || file.id,
-                                      file.originalFileName || file.name || 'Minh chứng',
+                                      file.fileId || file.id || '',
+                                      file.originalName ||
+                                        file.originalFileName ||
+                                        file.fileName ||
+                                        file.name ||
+                                        'Minh chứng',
                                     )
                                   }
                                   className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-800 hover:underline"
@@ -672,7 +680,11 @@ export function CriteriaAppraisalTableView({
                                 >
                                   <FileText className="size-3 shrink-0" />
                                   <span className="max-w-[110px] truncate">
-                                    {file.originalFileName || file.name || 'Xem file'}
+                                    {file.originalName ||
+                                      file.originalFileName ||
+                                      file.fileName ||
+                                      file.name ||
+                                      'Xem file'}
                                   </span>
                                 </button>
                               ))}
@@ -802,9 +814,15 @@ export function CriteriaAppraisalTableView({
           const modalFiles = viewingCriterionModal.submission.files ?? [];
           const currentFile = modalFiles[modalActiveFileIndex] ?? null;
           const currentFileName =
-            currentFile?.originalFileName || currentFile?.name || 'Tệp minh chứng';
-          const isImage = /\.(png|jpe?g|webp|svg|gif|bmp)$/i.test(currentFileName);
-          const isPdf = /\.pdf$/i.test(currentFileName);
+            currentFile?.originalName ||
+            currentFile?.originalFileName ||
+            currentFile?.fileName ||
+            currentFile?.name ||
+            'Tệp minh chứng';
+          const isImage =
+            modalFileBlobType.startsWith('image/') ||
+            /\.(png|jpe?g|webp|svg|gif|bmp)$/i.test(currentFileName);
+          const isPdf = modalFileBlobType.includes('pdf') || /\.pdf$/i.test(currentFileName);
 
           return (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-xs sm:p-5">
@@ -864,7 +882,12 @@ export function CriteriaAppraisalTableView({
                       <div className="flex scrollbar-none items-center gap-1.5 overflow-x-auto py-0.5">
                         {modalFiles.length > 0 ? (
                           modalFiles.map((f, idx) => {
-                            const name = f.originalFileName || f.name || `Tệp ${idx + 1}`;
+                            const name =
+                              f.originalName ||
+                              f.originalFileName ||
+                              f.fileName ||
+                              f.name ||
+                              `Tệp ${idx + 1}`;
                             const isSelected = idx === modalActiveFileIndex;
                             return (
                               <button
