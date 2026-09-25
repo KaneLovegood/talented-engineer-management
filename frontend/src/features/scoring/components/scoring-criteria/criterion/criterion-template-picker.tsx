@@ -190,13 +190,17 @@ export function CriterionTemplatePicker({
                           {template.inputSchema?.length ?? 0} trường dữ liệu
                         </span>
                         {groupMethods.includes('TIERS') && (
-                          <span className="rounded bg-slate-100 px-2 py-0.5">Bậc thang</span>
+                          <span className="rounded bg-slate-100 px-2 py-0.5">Mức điểm cố định</span>
                         )}
                         {groupMethods.includes('LINEAR') && (
-                          <span className="rounded bg-slate-100 px-2 py-0.5">Tuyến tính</span>
+                          <span className="rounded bg-slate-100 px-2 py-0.5">
+                            Mức điểm tăng/giảm
+                          </span>
                         )}
                         {groupMethods.includes('MATRIX') && (
-                          <span className="rounded bg-slate-100 px-2 py-0.5">Ma trận</span>
+                          <span className="rounded bg-slate-100 px-2 py-0.5">
+                            Bảng tra 2 điều kiện
+                          </span>
                         )}
                       </div>
                     </div>

@@ -92,11 +92,11 @@ export function getScoringRuleSummary(
         .map((t) => `${t.optionValue} (${t.score > 0 ? `+${t.score}` : t.score}đ)`);
       return parts.length > 0 ? parts.join(', ') : 'Chưa cấu hình mức điểm';
     }
-    return `${tiers.length} khoảng điểm bậc thang`;
+    return `${tiers.length} mức điểm thiết lập`;
   }
   if (group.method === 'MATRIX') {
     const secField = allFields?.find((f) => f.key === group.secondaryFieldKey);
-    return `Ma trận với "${secField?.label ?? group.secondaryFieldKey ?? 'chưa chọn'}" (${(group.matrix ?? []).length} ô)`;
+    return `Bảng tra với "${secField?.label ?? group.secondaryFieldKey ?? 'chưa chọn'}" (${(group.matrix ?? []).length} ô)`;
   }
   return 'Chưa cấu hình chi tiết';
 }
@@ -395,8 +395,8 @@ export function CustomCriterionFieldsEditor({
           <SimpleTooltip
             content={
               eligibleFieldsForMatrix.length >= 2
-                ? 'Thêm quy tắc ma trận 2 chiều kết hợp giữa 2 trường thông tin'
-                : 'Cần có ít nhất 2 trường kiểu Số hoặc Danh sách lựa chọn để tạo ma trận'
+                ? 'Thêm quy tắc bảng tra 2 điều kiện kết hợp giữa 2 trường thông tin'
+                : 'Cần có ít nhất 2 trường kiểu Số hoặc Danh sách lựa chọn để tạo bảng tra'
             }
           >
             <Button
@@ -406,7 +406,7 @@ export function CustomCriterionFieldsEditor({
               className="h-8 gap-1.5 rounded-lg border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
             >
               <Grid3X3 className="size-3.5 text-slate-500" />
-              <span>Thêm bảng ma trận</span>
+              <span>Thêm bảng tra 2 điều kiện</span>
               {matrixGroups.length > 0 && (
                 <span className="py-0.2 ml-1 rounded-full bg-slate-100 px-1.5 font-mono text-[10px] text-slate-600">
                   {matrixGroups.length}
@@ -562,10 +562,10 @@ export function CustomCriterionFieldsEditor({
                               <div className="flex min-w-0 flex-1 items-center gap-1.5">
                                 <span className="shrink-0 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-800">
                                   {scoringGroup.method === 'TIERS'
-                                    ? 'Bậc thang'
+                                    ? 'Mức điểm cố định'
                                     : scoringGroup.method === 'LINEAR'
-                                      ? 'Tuyến tính'
-                                      : 'Ma trận'}
+                                      ? 'Mức điểm tăng/giảm'
+                                      : 'Bảng tra 2 điều kiện'}
                                 </span>
                                 <span
                                   className="truncate font-mono text-[11px] text-slate-600"

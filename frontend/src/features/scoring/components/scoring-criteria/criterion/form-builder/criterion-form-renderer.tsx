@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useId, useState } from 'react';
+import { FileText, Paperclip, X } from 'lucide-react';
+import React, { useId, useRef, useState } from 'react';
 import type { FieldErrors, UseFormRegister, UseFormSetValue, UseFormWatch } from 'react-hook-form';
 
 import { DateInput } from '@/components/ui/date-input';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 import type {
   CriterionFormLayout,
@@ -32,6 +34,9 @@ export interface CriterionFormRendererProps {
   maxScore?: number;
   weight?: number;
   allowMultipleEvidence?: boolean;
+  showEvidenceUpload?: boolean;
+  evidenceFiles?: File[];
+  onEvidenceFilesChange?: (files: File[]) => void;
 }
 
 const inputBaseClass =
@@ -51,9 +56,6 @@ function getFieldHelperText(field: AchievementAttributeField): string {
       parts.push(`tối thiểu ${v.min}`);
     } else if (v.max !== undefined && v.max !== null) {
       parts.push(`tối đa ${v.max}`);
-    }
-    if (v.step !== undefined && v.step !== null) {
-      parts.push(`bước nhảy ${v.step}`);
     }
     if (v.integer) {
       parts.push('số nguyên');
@@ -82,18 +84,21 @@ function getFieldHelperText(field: AchievementAttributeField): string {
 }
 
 export function CriterionFormRenderer({
-  allowMultipleEvidence: _allowMultipleEvidence,
+  allowMultipleEvidence = false,
   criterionDescription,
   criterionName,
   errors,
+  evidenceFiles: externalEvidenceFiles,
   fields,
   isMandatory,
   layout,
-  maxScore,
+  maxScore: _maxScore,
   mode = 'preview',
   onChange,
+  onEvidenceFilesChange,
   register: _register,
   setValue,
+  showEvidenceUpload,
   showHeader = false,
   values: externalValues,
   watch,
@@ -101,8 +106,55 @@ export function CriterionFormRenderer({
 }: CriterionFormRendererProps) {
   const componentInstanceId = useId();
   const [internalValues, setInternalValues] = useState<Record<string, any>>({});
+  const [internalEvidenceFiles, setInternalEvidenceFiles] = useState<File[]>([]);
+  const evidenceFiles = externalEvidenceFiles ?? internalEvidenceFiles;
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const resolvedLayout = normalizeFormLayout(layout, fields);
   const fieldsMap = new Map(fields.map((f) => [f.key, f]));
+
+  const shouldShowEvidence =
+    showEvidenceUpload ?? (allowMultipleEvidence !== undefined || mode === 'preview');
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files ?? []);
+    if (!selected.length) {
+      return;
+    }
+
+    let nextFiles: File[];
+    if (allowMultipleEvidence) {
+      nextFiles = [...evidenceFiles, ...selected];
+    } else {
+      nextFiles = [selected[0]];
+    }
+
+    if (onEvidenceFilesChange) {
+      onEvidenceFilesChange(nextFiles);
+    } else {
+      setInternalEvidenceFiles(nextFiles);
+    }
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveFile = (index: number) => {
+    const nextFiles = evidenceFiles.filter((_, i) => i !== index);
+    if (onEvidenceFilesChange) {
+      onEvidenceFilesChange(nextFiles);
+    } else {
+      setInternalEvidenceFiles(nextFiles);
+    }
+  };
+
+  const handleClearAllFiles = () => {
+    if (onEvidenceFilesChange) {
+      onEvidenceFilesChange([]);
+    } else {
+      setInternalEvidenceFiles([]);
+    }
+  };
 
   const getValue = (key: string): any => {
     if (mode === 'submission' && watch) {
@@ -152,15 +204,19 @@ export function CriterionFormRenderer({
                   Bắt buộc
                 </span>
               )}
-              {maxScore !== undefined && maxScore > 0 && (
-                <span className="border-accent/20 bg-accent/10 text-accent rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide">
-                  Tối đa: {maxScore} điểm
-                </span>
-              )}
               {weight !== undefined && weight > 0 && (
-                <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-slate-700">
-                  Trọng số: {weight}
-                </span>
+                <SimpleTooltip
+                  content={
+                    <span>
+                      Hệ số nhân <strong>x{weight}</strong>: Điểm đạt được của tiêu chí này sẽ được
+                      nhân với hệ số {weight} khi tổng hợp điểm xét duyệt.
+                    </span>
+                  }
+                >
+                  <span className="cursor-help rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-200/80">
+                    Trọng số: {weight}
+                  </span>
+                </SimpleTooltip>
               )}
             </div>
           </div>
@@ -382,6 +438,101 @@ export function CriterionFormRenderer({
           );
         })
       )}
+
+      {/* Evidence Upload Section */}
+      {shouldShowEvidence && (
+        <div className="border-line rounded-xl border bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold tracking-wider text-slate-800 uppercase">
+                Minh chứng kèm theo
+              </span>
+              {isMandatory && <span className="font-bold text-rose-600">*</span>}
+            </div>
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+              {allowMultipleEvidence ? 'Cho phép nộp nhiều file' : 'Tối đa 1 file'}
+            </span>
+          </div>
+
+          <p className="mt-2.5 text-xs text-slate-500">
+            {allowMultipleEvidence
+              ? 'Tải lên các tệp minh chứng chứng minh thành tích của bạn (PDF, PNG, JPG, tối đa 10MB/file).'
+              : 'Tải lên 1 tệp minh chứng chứng minh thành tích của bạn (PDF, PNG, JPG, tối đa 10MB).'}
+          </p>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple={allowMultipleEvidence}
+            accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+            className="hidden"
+            onChange={handleFileSelect}
+          />
+
+          {/* Action button to add file */}
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={mode === 'readonly'}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900 active:scale-98 disabled:opacity-50"
+            >
+              <Paperclip className="size-3.5 text-slate-500" />
+              <span>Thêm file</span>
+            </button>
+
+            {allowMultipleEvidence && evidenceFiles.length > 1 && (
+              <button
+                type="button"
+                disabled={mode === 'readonly'}
+                onClick={handleClearAllFiles}
+                className="text-xs text-rose-600 transition hover:underline disabled:opacity-50"
+              >
+                Xóa tất cả ({evidenceFiles.length})
+              </button>
+            )}
+          </div>
+
+          {/* Uploaded Files List */}
+          {evidenceFiles.length > 0 && (
+            <div className="mt-3.5 space-y-2">
+              {evidenceFiles.map((file, idx) => (
+                <div
+                  key={`${file.name}-${idx}`}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <FileText className="size-4 shrink-0 text-slate-400" />
+                    <span className="truncate font-medium text-slate-800">
+                      {file.name}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-slate-500">
+                      ({(file.size / (1024 * 1024)).toFixed(2)} MB)
+                    </span>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                      Đã đính kèm
+                    </span>
+                    {mode !== 'readonly' && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFile(idx)}
+                        title="Xóa tệp này"
+                        className="rounded p-1 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
+

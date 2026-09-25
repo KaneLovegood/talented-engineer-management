@@ -215,22 +215,24 @@ export function ScoringCriterionForm({
     for (const group of scoringGroups) {
       if (group.method === 'LINEAR' && group.linear) {
         if (group.linear.unitSize <= 0) {
-          notification.error('Quy tắc tuyến tính: bước tăng (unitSize) phải lớn hơn 0.');
+          notification.error('Quy tắc mức điểm tăng/giảm: bước tăng (unitSize) phải lớn hơn 0.');
           return;
         }
         const cap = sanitizeLinearCap(group.linear.cap);
         if (cap !== undefined && cap < group.linear.baseScore) {
-          notification.error('Quy tắc tuyến tính: điểm trần phải lớn hơn hoặc bằng điểm cơ bản.');
+          notification.error(
+            'Quy tắc mức điểm tăng/giảm: điểm trần phải lớn hơn hoặc bằng điểm cơ bản.',
+          );
           return;
         }
       }
       if (group.method === 'MATRIX') {
         if (!group.secondaryFieldKey) {
-          notification.error('Quy tắc ma trận: vui lòng chọn trường thứ hai.');
+          notification.error('Quy tắc bảng tra 2 điều kiện: vui lòng chọn trường thứ hai.');
           return;
         }
         if (!group.matrix || group.matrix.length === 0) {
-          notification.error('Quy tắc ma trận: cần có ít nhất một ô điểm.');
+          notification.error('Quy tắc bảng tra 2 điều kiện: cần có ít nhất một ô điểm.');
           return;
         }
       }

@@ -1,7 +1,7 @@
 'use client';
 
-import { Copy, GripVertical, HelpCircle, Trash2 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import { Check, Copy, GripVertical, HelpCircle, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import type {
@@ -13,6 +13,7 @@ import type {
   QuestionControl,
   ScoringGroup,
 } from '@/features/scoring/types/scoring.types';
+import { notification } from '@/lib/notification';
 
 import { QuestionOptionsEditor } from './question-options-editor';
 import { QuestionScoringPanel } from './question-scoring-panel';
@@ -58,6 +59,33 @@ export function QuestionCard({
     type: AttributeFieldType;
     control: QuestionControl;
   } | null>(null);
+
+  const validationSummaryParts = useMemo(() => {
+    const v = field.validation;
+    if (!v) {return [];}
+    const parts: string[] = [];
+    if (v.min !== undefined) {parts.push(`≥ ${v.min}`);}
+    if (v.max !== undefined) {parts.push(`≤ ${v.max}`);}
+    if (v.step !== undefined) {parts.push(`bước: ${v.step}`);}
+    if (v.integer) {parts.push('nguyên');}
+    return parts;
+  }, [field.validation]);
+
+  const handleSaveValidation = () => {
+    const val = field.validation;
+    if (val) {
+      if (val.min !== undefined && val.max !== undefined && val.min > val.max) {
+        notification.error('Giá trị tối thiểu không được lớn hơn giá trị tối đa.');
+        return;
+      }
+      if (val.step !== undefined && val.step <= 0) {
+        notification.error('Bước nhảy phải lớn hơn 0.');
+        return;
+      }
+    }
+    notification.success('Đã lưu giới hạn giá trị.');
+    setShowValidationSettings(false);
+  };
 
   const titleInputRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -145,23 +173,6 @@ export function QuestionCard({
     }
   };
 
-  const getScoringSummaryText = (): string | null => {
-    if (!scoringGroup) {
-      return null;
-    }
-    if (scoringGroup.method === 'LINEAR') {
-      return `Tuyến tính · từ ${scoringGroup.linear?.threshold ?? 0}, +${scoringGroup.linear?.pointsPerUnit ?? 0}đ/${scoringGroup.linear?.unitSize ?? 1}`;
-    }
-    if (scoringGroup.method === 'TIERS') {
-      return `Bậc thang · ${scoringGroup.tiers?.length ?? 0} mức`;
-    }
-    if (scoringGroup.method === 'MATRIX') {
-      return `Ma trận 2 chiều · kết hợp với '${scoringGroup.secondaryFieldKey ?? ''}'`;
-    }
-    return 'Quy tắc chấm điểm';
-  };
-
-  const scoringSummary = getScoringSummaryText();
 
   return (
     <div
@@ -251,17 +262,22 @@ export function QuestionCard({
               <button
                 type="button"
                 onClick={() => setShowValidationSettings(!showValidationSettings)}
-                className="hover:text-accent flex items-center gap-1.5 text-xs text-slate-500 transition"
+                className="hover:text-accent flex flex-wrap items-center gap-1.5 text-xs text-slate-500 transition"
               >
                 <HelpCircle className="size-3.5" />
                 <span>
                   {showValidationSettings ? 'Ẩn giới hạn giá trị' : 'Cấu hình giới hạn giá trị'}
                 </span>
+                {!showValidationSettings && validationSummaryParts.length > 0 && (
+                  <span className="font-mono text-[11px] text-slate-600">
+                    ({validationSummaryParts.join(', ')})
+                  </span>
+                )}
               </button>
 
               {showValidationSettings && (
-                <div className="border-line grid grid-cols-2 gap-3 rounded-lg border bg-slate-50/50 p-3 text-xs sm:grid-cols-4">
-                  <div>
+                <div className="border-line flex flex-wrap items-end gap-3 rounded-lg border bg-slate-50/50 p-3 text-xs sm:flex-nowrap">
+                  <div className="min-w-0 flex-1">
                     <label className="text-[10px] text-slate-500 uppercase">Tối thiểu</label>
                     <input
                       type="number"
@@ -279,7 +295,7 @@ export function QuestionCard({
                       className="border-line focus:border-accent focus:ring-accent/20 mt-1 h-8 w-full rounded border bg-white px-2 text-xs text-slate-900 outline-none focus:ring-1"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <label className="text-[10px] text-slate-500 uppercase">Tối đa</label>
                     <input
                       type="number"
@@ -297,7 +313,7 @@ export function QuestionCard({
                       className="border-line focus:border-accent focus:ring-accent/20 mt-1 h-8 w-full rounded border bg-white px-2 text-xs text-slate-900 outline-none focus:ring-1"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <label className="text-[10px] text-slate-500 uppercase">Bước nhảy</label>
                     <input
                       type="number"
@@ -316,8 +332,8 @@ export function QuestionCard({
                       className="border-line focus:border-accent focus:ring-accent/20 mt-1 h-8 w-full rounded border bg-white px-2 text-xs text-slate-900 outline-none focus:ring-1"
                     />
                   </div>
-                  <div className="flex items-center pt-4">
-                    <label className="flex cursor-pointer items-center gap-1.5 text-xs text-slate-800">
+                  <div className="flex h-8 shrink-0 items-center px-1">
+                    <label className="flex cursor-pointer items-center gap-1.5 text-xs text-slate-800 select-none">
                       <input
                         type="checkbox"
                         checked={Boolean(field.validation?.integer)}
@@ -334,6 +350,16 @@ export function QuestionCard({
                       />
                       <span>Số nguyên</span>
                     </label>
+                  </div>
+                  <div className="flex shrink-0 items-center">
+                    <button
+                      type="button"
+                      onClick={handleSaveValidation}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 active:scale-98"
+                    >
+                      <Check className="size-3.5 text-slate-500" />
+                      <span>Áp dụng</span>
+                    </button>
                   </div>
                 </div>
               )}
@@ -412,11 +438,6 @@ export function QuestionCard({
                 </p>
               )}
             </div>
-            {scoringSummary && (
-              <span className="bg-accent-soft/40 border-accent/20 text-accent shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold">
-                {scoringSummary}
-              </span>
-            )}
           </div>
 
           {/* Minimal Mock Preview */}

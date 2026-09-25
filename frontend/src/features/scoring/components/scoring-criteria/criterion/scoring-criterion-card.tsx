@@ -43,11 +43,11 @@ const FIELD_TYPE_LABELS: Record<string, string> = {
 const getMethodLabel = (method: ScoringMethod): string => {
   switch (method) {
     case 'TIERS':
-      return 'Phân bậc / Bậc thang';
+      return 'Mức điểm cố định';
     case 'LINEAR':
-      return 'Tuyến tính';
+      return 'Mức điểm tăng/giảm';
     case 'MATRIX':
-      return 'Ma trận 2 chiều';
+      return 'Bảng tra 2 điều kiện';
   }
 };
 
@@ -519,7 +519,7 @@ export function ScoringCriterionCard({
                 <div className="flex items-center gap-1.5">
                   <Grid3X3 className="text-accent size-4" />
                   <h4 className="text-accent text-xs font-bold tracking-wide uppercase">
-                    Quy tắc Ma trận kết hợp ({matrixGroups.length} nhóm)
+                    Quy tắc Bảng tra kết hợp ({matrixGroups.length} nhóm)
                   </h4>
                 </div>
 
@@ -538,7 +538,7 @@ export function ScoringCriterionCard({
                           {getFieldLabel(group.secondaryFieldKey ?? '')}
                         </span>
                         <span className="text-fg-muted rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold">
-                          Ma trận 2 chiều
+                          Bảng tra 2 điều kiện
                         </span>
                       </div>
 
