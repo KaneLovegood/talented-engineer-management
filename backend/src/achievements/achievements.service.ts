@@ -1870,10 +1870,18 @@ export class AchievementsService implements OnModuleInit {
       if (value === undefined || value === null || value === '') {
         continue;
       }
-      if (field.type === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) {
-        throw new BadRequestException(`"${field.label}" phải là số hợp lệ.`);
-      }
-      if (field.type !== 'number' && typeof value !== 'string') {
+      if (field.type === 'number') {
+        if (typeof value !== 'number' || !Number.isFinite(value)) {
+          throw new BadRequestException(`"${field.label}" phải là số hợp lệ.`);
+        }
+      } else if (field.type === 'file') {
+        const isValidFile =
+          typeof value === 'string' ||
+          (Array.isArray(value) && value.every((v) => typeof v === 'string'));
+        if (!isValidFile) {
+          throw new BadRequestException(`"${field.label}" phải là định danh hoặc danh sách tệp.`);
+        }
+      } else if (typeof value !== 'string') {
         throw new BadRequestException(`"${field.label}" phải là chuỗi.`);
       }
       if (field.type === 'select' && field.options && !field.options.includes(String(value))) {

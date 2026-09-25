@@ -63,6 +63,7 @@ export const FIELD_TYPE_LABELS: Record<AttributeFieldType, string> = {
   number: 'Số',
   date: 'Ngày tháng',
   select: 'Chọn từ danh sách',
+  file: 'Tải tệp lên',
 };
 
 export function getScoringRuleSummary(

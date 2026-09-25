@@ -19,6 +19,7 @@ export interface CriterionPreviewModalProps {
   maxScore?: number;
   weight?: number;
   allowMultipleEvidence?: boolean;
+  hasEvidence?: boolean;
 }
 
 export function CriterionPreviewModal({
@@ -26,6 +27,7 @@ export function CriterionPreviewModal({
   criterionDescription,
   criterionName,
   fields,
+  hasEvidence,
   isOpen,
   layout,
   isMandatory,
@@ -132,6 +134,7 @@ export function CriterionPreviewModal({
               maxScore={maxScore}
               weight={weight}
               allowMultipleEvidence={allowMultipleEvidence}
+              showEvidenceUpload={hasEvidence ?? (allowMultipleEvidence !== undefined)}
             />
           </div>
         </div>

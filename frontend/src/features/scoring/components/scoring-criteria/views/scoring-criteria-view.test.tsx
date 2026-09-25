@@ -126,12 +126,6 @@ vi.mock('@/features/scoring/components/scoring-criteria/setup/rule-set-setup', (
 vi.mock('@/features/scoring/components/scoring-criteria/setup/system-template-setup', () => ({
   SystemTemplateSetup: () => null,
 }));
-vi.mock(
-  '@/features/scoring/components/scoring-criteria/summary/criteria-summary-sticky-bar',
-  () => ({
-    CriteriaSummaryStickyBar: () => null,
-  }),
-);
 vi.mock('./scoring-criteria-subviews', async () => {
   const React = await import('react');
   return {
