@@ -44,7 +44,7 @@ export function CriterionStudentFormPreview({
         maxScore={maxScore}
         weight={weight}
         allowMultipleEvidence={allowMultipleEvidence}
-        showEvidenceUpload={hasEvidence ?? (allowMultipleEvidence !== undefined)}
+        showEvidenceUpload={hasEvidence ?? allowMultipleEvidence !== undefined}
         evidenceFiles={testFiles}
         onEvidenceFilesChange={setTestFiles}
       />

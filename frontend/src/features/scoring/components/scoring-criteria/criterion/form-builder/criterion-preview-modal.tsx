@@ -134,7 +134,7 @@ export function CriterionPreviewModal({
               maxScore={maxScore}
               weight={weight}
               allowMultipleEvidence={allowMultipleEvidence}
-              showEvidenceUpload={hasEvidence ?? (allowMultipleEvidence !== undefined)}
+              showEvidenceUpload={hasEvidence ?? allowMultipleEvidence !== undefined}
             />
           </div>
         </div>

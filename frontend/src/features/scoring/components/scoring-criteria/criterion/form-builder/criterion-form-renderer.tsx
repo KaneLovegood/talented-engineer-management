@@ -113,8 +113,12 @@ function QuestionFileInput({
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const files: File[] = useMemo(() => {
-    if (!value) {return [];}
-    if (Array.isArray(value)) {return value;}
+    if (!value) {
+      return [];
+    }
+    if (Array.isArray(value)) {
+      return value;
+    }
     return [value];
   }, [value]);
 
@@ -124,7 +128,9 @@ function QuestionFileInput({
 
   const handleSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(e.target.files ?? []);
-    if (!selected.length) {return;}
+    if (!selected.length) {
+      return;
+    }
 
     let nextFiles: File[];
     if (maxFiles > 1) {
@@ -144,7 +150,9 @@ function QuestionFileInput({
   };
 
   const acceptAttr = useMemo(() => {
-    if (!allowed || allowed.length === 0) {return undefined;}
+    if (!allowed || allowed.length === 0) {
+      return undefined;
+    }
     const map: Record<string, string> = {
       pdf: '.pdf,application/pdf',
       image: '.png,.jpg,.jpeg,image/png,image/jpeg',
@@ -178,7 +186,7 @@ function QuestionFileInput({
             type="button"
             disabled={disabled}
             onClick={() => fileInputRef.current?.click()}
-            className="border-line shadow-2xs hover:bg-slate-50 active:scale-98 inline-flex items-center gap-2 rounded-lg border bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition disabled:opacity-50"
+            className="border-line inline-flex items-center gap-2 rounded-lg border bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 active:scale-98 disabled:opacity-50"
           >
             <Paperclip className="size-3.5 text-slate-500" />
             <span>Thêm tệp</span>
@@ -261,8 +269,7 @@ export function CriterionFormRenderer({
 
   const hasFileQuestionBlocks = fields.some((f) => f.type === 'file');
   const shouldShowEvidence =
-    !hasFileQuestionBlocks &&
-    (showEvidenceUpload ?? (allowMultipleEvidence !== undefined));
+    !hasFileQuestionBlocks && (showEvidenceUpload ?? allowMultipleEvidence !== undefined);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(e.target.files ?? []);

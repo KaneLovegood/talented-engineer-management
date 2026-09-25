@@ -18,7 +18,14 @@ export type AchievementStatus = (typeof ACHIEVEMENT_STATUSES)[number];
 export const ACHIEVEMENT_SOURCE_FLOWS = ['MANUAL', 'AI_ASSISTED'] as const;
 export type AchievementSourceFlow = (typeof ACHIEVEMENT_SOURCE_FLOWS)[number];
 
-export const ATTRIBUTE_FIELD_TYPES = ['text', 'number', 'date', 'select', 'textarea', 'file'] as const;
+export const ATTRIBUTE_FIELD_TYPES = [
+  'text',
+  'number',
+  'date',
+  'select',
+  'textarea',
+  'file',
+] as const;
 export type AttributeFieldType = (typeof ATTRIBUTE_FIELD_TYPES)[number];
 
 export interface AttributeFieldValidation {
