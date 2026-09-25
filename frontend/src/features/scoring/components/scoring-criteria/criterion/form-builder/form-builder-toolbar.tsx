@@ -58,8 +58,8 @@ export function FormBuilderToolbar({
         <button
           type="button"
           onClick={onAddEvidence}
-          title="Thêm hoặc cấu hình tệp minh chứng"
-          aria-label="Thêm hoặc cấu hình tệp minh chứng"
+          title="Thêm ô tải tệp minh chứng"
+          aria-label="Thêm ô tải tệp minh chứng"
           className="hover:bg-accent/10 hover:text-accent flex size-10 items-center justify-center rounded-lg text-slate-700 transition active:scale-95"
         >
           <Paperclip className="size-4" />

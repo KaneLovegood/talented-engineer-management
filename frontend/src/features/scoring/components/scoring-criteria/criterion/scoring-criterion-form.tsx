@@ -88,6 +88,9 @@ export function ScoringCriterionForm({
   const [allowMultipleEvidence, setAllowMultipleEvidence] = useState<boolean>(
     criterion?.allowMultipleEvidence ?? false,
   );
+  const [hasEvidence, setHasEvidence] = useState<boolean>(() =>
+    Boolean(isEditing && criterion?.allowMultipleEvidence !== undefined),
+  );
   const [templateCode, setTemplateCode] = useState<string | null>(criterion?.templateCode ?? null);
 
   const [fields, setFields] = useState<AchievementAttributeField[]>(
@@ -127,6 +130,7 @@ export function ScoringCriterionForm({
     setWeight(template.weight ?? 1);
     setIsMandatory(template.isMandatory ?? false);
     setAllowMultipleEvidence(template.allowMultipleEvidence ?? false);
+    setHasEvidence(Boolean(template.allowMultipleEvidence !== undefined));
     setTemplateCode(template.code);
     const newFields = template.inputSchema ? JSON.parse(JSON.stringify(template.inputSchema)) : [];
     setFields(newFields);
@@ -253,6 +257,12 @@ export function ScoringCriterionForm({
       return group;
     });
 
+    const hasAnyFileField = fields.some((f) => f.type === 'file');
+    const hasMultipleFileField = fields.some(
+      (f) => f.type === 'file' && (f.validation?.maxFiles ?? 1) > 1,
+    );
+    const finalAllowMultipleEvidence = hasAnyFileField ? hasMultipleFileField : undefined;
+
     const payload: CriterionInput = {
       name: name.trim(),
       description: description.trim(),
@@ -260,9 +270,9 @@ export function ScoringCriterionForm({
       weight: Number(weight) || 1,
       fallbackScore: 0,
       isMandatory,
-      allowMultipleEvidence,
+      allowMultipleEvidence: finalAllowMultipleEvidence,
       templateCode,
-      inputDefinition: { fields, allowMultipleEvidence },
+      inputDefinition: { fields, allowMultipleEvidence: finalAllowMultipleEvidence },
       scoring: { groups: sanitizedGroups },
       formLayout: normalizeFormLayout(formLayout, fields),
     };
@@ -303,6 +313,8 @@ export function ScoringCriterionForm({
         setIsMandatory={setIsMandatory}
         allowMultipleEvidence={allowMultipleEvidence}
         setAllowMultipleEvidence={setAllowMultipleEvidence}
+        hasEvidence={hasEvidence}
+        setHasEvidence={setHasEvidence}
         ruleSetName={ruleSetName}
         versionNumber={versionNumber}
         isEditing={isEditing}

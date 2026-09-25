@@ -33,6 +33,19 @@ export class AttributeFieldValidationDto {
   @IsOptional()
   @IsNumber()
   maxLength?: number;
+
+  @IsOptional()
+  @IsNumber()
+  maxFiles?: number;
+
+  @IsOptional()
+  @IsNumber()
+  maxFileSizeMb?: number;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  allowedFileTypes?: string[];
 }
 
 export class AchievementAttributeFieldDto {
@@ -46,8 +59,8 @@ export class AchievementAttributeFieldDto {
   @IsString()
   mapsTo?: string;
 
-  @IsEnum(['text', 'number', 'date', 'select', 'textarea'])
-  type!: 'text' | 'number' | 'date' | 'select' | 'textarea';
+  @IsEnum(['text', 'number', 'date', 'select', 'textarea', 'file'])
+  type!: 'text' | 'number' | 'date' | 'select' | 'textarea' | 'file';
 
   @IsOptional()
   @IsBoolean()

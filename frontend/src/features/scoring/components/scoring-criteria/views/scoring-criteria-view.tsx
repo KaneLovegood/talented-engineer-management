@@ -74,7 +74,6 @@ import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criteri
 import { CopyCriteriaDialog } from '../dialogs/copy-criteria-dialog';
 import { RuleSetSetup } from '../setup/rule-set-setup';
 import { SystemTemplateSetup } from '../setup/system-template-setup';
-import { CriteriaSummaryStickyBar } from '../summary/criteria-summary-sticky-bar';
 import {
   Page,
   ScoringCriteriaCreateView,
@@ -684,8 +683,6 @@ function EvaluationCriteriaManageView({
               }}
             />
           ) : null}
-
-          <CriteriaSummaryStickyBar criteria={criteria} />
 
           <section
             className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs"
