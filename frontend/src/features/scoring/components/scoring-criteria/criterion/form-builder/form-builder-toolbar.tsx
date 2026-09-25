@@ -22,7 +22,7 @@ export function FormBuilderToolbar({
     <div
       role="toolbar"
       aria-label="Công cụ thêm khối biểu mẫu"
-      className={`border-line flex items-center gap-1 rounded-xl border bg-white p-1.5 shadow-xs lg:flex-col ${className}`}
+      className={`border-line flex items-center gap-1 rounded-xl border bg-white p-1.5 shadow-md lg:flex-col ${className}`}
     >
       <button
         type="button"

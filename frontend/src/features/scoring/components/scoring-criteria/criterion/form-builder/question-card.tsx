@@ -43,7 +43,9 @@ export interface QuestionCardProps {
   onRemoveScoringGroup: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  isDragging?: boolean;
   onDragStart?: (e: React.DragEvent) => void;
+  onDragEnd?: (e: React.DragEvent) => void;
   onDragOver?: (e: React.DragEvent) => void;
   onDrop?: (e: React.DragEvent) => void;
 }
@@ -53,7 +55,9 @@ export function QuestionCard({
   block,
   field,
   isActive,
+  isDragging,
   onDelete,
+  onDragEnd,
   onDragOver,
   onDragStart,
   onDrop,
@@ -77,17 +81,17 @@ export function QuestionCard({
       return [];
     }
     const parts: string[] = [];
-    if (v.min !== undefined) {
+    if (v.min !== undefined && v.min !== null) {
       parts.push(`≥ ${v.min}`);
     }
-    if (v.max !== undefined) {
+    if (v.max !== undefined && v.max !== null) {
       parts.push(`≤ ${v.max}`);
     }
-    if (v.step !== undefined) {
+    if (v.step !== undefined && v.step !== null) {
       parts.push(`bước: ${v.step}`);
     }
     if (v.integer) {
-      parts.push('nguyên');
+      parts.push('số nguyên');
     }
     return parts;
   }, [field.validation]);
@@ -95,11 +99,17 @@ export function QuestionCard({
   const handleSaveValidation = () => {
     const val = field.validation;
     if (val) {
-      if (val.min !== undefined && val.max !== undefined && val.min > val.max) {
+      if (
+        val.min !== undefined &&
+        val.min !== null &&
+        val.max !== undefined &&
+        val.max !== null &&
+        val.min > val.max
+      ) {
         notification.error('Giá trị tối thiểu không được lớn hơn giá trị tối đa.');
         return;
       }
-      if (val.step !== undefined && val.step <= 0) {
+      if (val.step !== undefined && val.step !== null && val.step <= 0) {
         notification.error('Bước nhảy phải lớn hơn 0.');
         return;
       }
@@ -212,10 +222,13 @@ export function QuestionCard({
       aria-label={`Quy tắc: ${field.label || 'Chưa đặt tên'}`}
       onClick={onSelect}
       onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
       onDragOver={onDragOver}
       onDrop={onDrop}
       draggable
       className={`group relative rounded-xl border bg-white p-5 transition-all duration-200 sm:p-6 ${
+        isDragging ? 'border-dashed border-slate-400 opacity-40' : ''
+      } ${
         isActive
           ? 'border-accent ring-accent/15 shadow-md ring-2'
           : 'border-line hover:border-slate-300 hover:shadow-2xs'
@@ -290,12 +303,12 @@ export function QuestionCard({
                   role="switch"
                   aria-checked={Boolean(
                     field.validation?.allowedFileTypes &&
-                      field.validation.allowedFileTypes.length > 0,
+                    field.validation.allowedFileTypes.length > 0,
                   )}
                   onClick={() => {
                     const hasTypes = Boolean(
                       field.validation?.allowedFileTypes &&
-                        field.validation.allowedFileTypes.length > 0,
+                      field.validation.allowedFileTypes.length > 0,
                     );
                     onUpdateField({
                       ...field,
@@ -325,8 +338,7 @@ export function QuestionCard({
 
               {/* Grid of file types when switch is on */}
               {Boolean(
-                field.validation?.allowedFileTypes &&
-                  field.validation.allowedFileTypes.length > 0,
+                field.validation?.allowedFileTypes && field.validation.allowedFileTypes.length > 0,
               ) && (
                 <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
                   {FILE_TYPE_OPTIONS.map((item) => {
