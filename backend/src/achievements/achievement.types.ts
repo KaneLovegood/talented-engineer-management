@@ -38,6 +38,9 @@ export interface AttributeFieldValidation {
   maxFiles?: number;
   maxFileSizeMb?: number;
   allowedFileTypes?: string[];
+  maxSelect?: number;
+  minSelect?: number;
+  allowOther?: boolean;
 }
 
 export interface AchievementAttributeField {

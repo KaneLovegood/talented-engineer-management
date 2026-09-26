@@ -435,7 +435,7 @@ function ApplicationsContent() {
     mandatoryCriteria.forEach((crit: any) => {
       const matchedAch = detail.achievements?.find((a: any) => a.criterionCode === crit.code);
       if (!matchedAch) {
-        pendingMandatory.push({ criterion: crit, reason: 'Chưa nộp minh chứng' });
+        pendingMandatory.push({ criterion: crit, reason: 'Chưa khai báo minh chứng' });
         return;
       }
       const status =
@@ -1193,10 +1193,18 @@ function ApplicationsContent() {
                                   <div className="flex items-center gap-3">
                                     <span className="text-xs font-semibold text-slate-500">
                                       Điểm:{' '}
-                                      <strong className="text-accent font-mono">
-                                        {activeScore.toFixed(2)}
-                                      </strong>{' '}
-                                      / {criterion.maxScore}đ
+                                      {matchedAch || isAuto === false ? (
+                                        <>
+                                          <strong className="text-accent font-mono">
+                                            {activeScore.toFixed(2)}
+                                          </strong>{' '}
+                                          / {criterion.maxScore}đ
+                                        </>
+                                      ) : (
+                                        <span className="font-mono text-xs text-slate-400 italic">
+                                          Chưa khai báo
+                                        </span>
+                                      )}
                                     </span>
 
                                     {matchedAch ? (
@@ -1220,7 +1228,9 @@ function ApplicationsContent() {
                                       </span>
                                     ) : (
                                       <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500 italic">
-                                        Chưa nộp minh chứng
+                                        {criterion.isMandatory
+                                          ? 'Chưa khai báo (Bắt buộc)'
+                                          : 'Chưa khai báo'}
                                       </span>
                                     )}
 
@@ -1542,7 +1552,7 @@ function ApplicationsContent() {
                                     ) : (
                                       <div className="space-y-1.5 py-1">
                                         <p className="text-xs text-slate-400 italic">
-                                          Sinh viên chưa nộp minh chứng cho tiêu chí này.
+                                          Sinh viên chưa khai báo minh chứng cho tiêu chí này.
                                         </p>
                                         {criterion.isMandatory && (
                                           <div className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700">
@@ -1579,7 +1589,11 @@ function ApplicationsContent() {
                                                 className="text-accent focus:ring-accent size-4 cursor-pointer rounded border-slate-300"
                                               />
                                               <span>
-                                                Tự động tính dự kiến ({autoScore.toFixed(2)}đ)
+                                                Tự động tính dự kiến (
+                                                {matchedAch
+                                                  ? `${autoScore.toFixed(2)}đ`
+                                                  : 'Chưa khai báo'}
+                                                )
                                               </span>
                                             </label>
                                           )}
@@ -1590,12 +1604,20 @@ function ApplicationsContent() {
                                           {isAuto || isReadOnly ? (
                                             <div className="border-accent-line/60 bg-accent-soft text-accent flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold">
                                               <Sparkles className="text-accent size-3.5" />
-                                              <span className="font-mono text-sm">
-                                                {activeScore.toFixed(2)}
-                                              </span>
-                                              <span className="text-[11px] font-normal text-slate-500">
-                                                / {criterion.maxScore}đ
-                                              </span>
+                                              {matchedAch || !isAuto ? (
+                                                <>
+                                                  <span className="font-mono text-sm">
+                                                    {activeScore.toFixed(2)}
+                                                  </span>
+                                                  <span className="text-[11px] font-normal text-slate-500">
+                                                    / {criterion.maxScore}đ
+                                                  </span>
+                                                </>
+                                              ) : (
+                                                <span className="font-normal text-slate-400 italic">
+                                                  Chưa khai báo
+                                                </span>
+                                              )}
                                             </div>
                                           ) : (
                                             <div className="flex items-center gap-1">

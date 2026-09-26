@@ -33,6 +33,15 @@ export class ScoringRuleSetVersionEntity {
   @Prop({ default: true, index: true, type: Boolean })
   isActive!: boolean;
 
+  @Prop({
+    default: 'SUBMITTED_ONLY',
+    enum: ['LEGACY', 'SUBMITTED_ONLY'],
+    index: true,
+    required: false,
+    type: String,
+  })
+  scoringPolicy?: 'LEGACY' | 'SUBMITTED_ONLY';
+
   createdAt!: Date;
   updatedAt!: Date;
 }

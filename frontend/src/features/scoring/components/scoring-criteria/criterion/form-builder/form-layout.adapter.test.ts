@@ -120,4 +120,35 @@ describe('form-layout.adapter', () => {
     expect(issues.some((i) => i.includes('bị trùng lặp'))).toBe(true);
     expect(issues.some((i) => i.includes('không tồn tại'))).toBe(true);
   });
+
+  it('guarantees file question blocks are always positioned at the very end', () => {
+    const fieldsWithFile: AchievementAttributeField[] = [
+      { key: 'FILE_EVIDENCE', label: 'Minh chứng', type: 'file' },
+      { key: 'GPA', label: 'Điểm GPA', type: 'number' },
+      { key: 'NOTE', label: 'Ghi chú', type: 'text' },
+    ];
+
+    const defaultLayout = createDefaultLayout(fieldsWithFile);
+    expect(defaultLayout.blocks.map((b) => (b as any).fieldKey)).toEqual([
+      'GPA',
+      'NOTE',
+      'FILE_EVIDENCE',
+    ]);
+
+    const mixedLayout: CriterionFormLayout = {
+      version: 1,
+      blocks: [
+        { id: 'q-file', type: 'QUESTION', fieldKey: 'FILE_EVIDENCE' },
+        { id: 'q-gpa', type: 'QUESTION', fieldKey: 'GPA' },
+        { id: 'q-note', type: 'QUESTION', fieldKey: 'NOTE' },
+      ],
+    };
+
+    const normalized = normalizeFormLayout(mixedLayout, fieldsWithFile);
+    expect(normalized.blocks.map((b) => (b as any).fieldKey)).toEqual([
+      'GPA',
+      'NOTE',
+      'FILE_EVIDENCE',
+    ]);
+  });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import { GripVertical, Trash2 } from 'lucide-react';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import type { CriterionSectionBlock } from '@/features/scoring/types/scoring.types';
 
@@ -30,6 +30,8 @@ export function FormSectionCard({
   onSelect,
   onUpdate,
 }: FormSectionCardProps) {
+  const [isHandleHovered, setIsHandleHovered] = useState(false);
+  const canDrag = isHandleHovered || Boolean(isDragging);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -52,10 +54,13 @@ export function FormSectionCard({
       aria-label={`Phần: ${block.title || 'Chưa đặt tên'}`}
       onClick={onSelect}
       onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
+      onDragEnd={(e) => {
+        setIsHandleHovered(false);
+        onDragEnd?.(e);
+      }}
       onDragOver={onDragOver}
       onDrop={onDrop}
-      draggable
+      draggable={canDrag}
       className={`group relative rounded-xl border bg-white p-5 transition-all duration-200 sm:p-6 ${
         isDragging ? 'border-dashed border-slate-400 opacity-40' : ''
       } ${
@@ -68,7 +73,10 @@ export function FormSectionCard({
       <div className="mb-2 flex items-center justify-center">
         <div
           title="Kéo để thay đổi thứ tự"
-          className="group-hover:text-accent flex cursor-grab items-center justify-center text-slate-400 transition active:cursor-grabbing"
+          onMouseEnter={() => setIsHandleHovered(true)}
+          onMouseLeave={() => setIsHandleHovered(false)}
+          onMouseDown={() => setIsHandleHovered(true)}
+          className="group-hover:text-accent flex cursor-grab items-center justify-center rounded px-4 py-1 text-slate-400 transition hover:bg-slate-100 active:cursor-grabbing"
         >
           <GripVertical className="size-4 rotate-90" />
         </div>

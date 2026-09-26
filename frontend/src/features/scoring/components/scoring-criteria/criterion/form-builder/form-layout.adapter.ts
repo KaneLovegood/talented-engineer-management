@@ -34,7 +34,11 @@ export function getDefaultControlForField(field: AchievementAttributeField): Que
 }
 
 export function createDefaultLayout(fields: AchievementAttributeField[]): CriterionFormLayout {
-  const blocks: CriterionFormBlock[] = fields.map((field) => ({
+  const nonFileFields = fields.filter((f) => f.type !== 'file');
+  const fileFields = fields.filter((f) => f.type === 'file');
+  const sorted = [...nonFileFields, ...fileFields];
+
+  const blocks: CriterionFormBlock[] = sorted.map((field) => ({
     id: `blk_q_${field.key}`,
     type: 'QUESTION',
     fieldKey: field.key,
@@ -104,9 +108,25 @@ export function normalizeFormLayout(
     }
   }
 
+  // Ensure file question blocks are always positioned at the very end
+  const nonFileBlocks = cleanedBlocks.filter((b) => {
+    if (b.type !== 'QUESTION') {
+      return true;
+    }
+    const f = fields.find((item) => item.key === (b as CriterionQuestionBlock).fieldKey);
+    return f?.type !== 'file';
+  });
+  const fileBlocks = cleanedBlocks.filter((b) => {
+    if (b.type !== 'QUESTION') {
+      return false;
+    }
+    const f = fields.find((item) => item.key === (b as CriterionQuestionBlock).fieldKey);
+    return f?.type === 'file';
+  });
+
   return {
     version: 1,
-    blocks: cleanedBlocks,
+    blocks: [...nonFileBlocks, ...fileBlocks],
   };
 }
 

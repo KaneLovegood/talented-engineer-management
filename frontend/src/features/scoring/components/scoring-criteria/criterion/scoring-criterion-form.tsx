@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 
+import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { createCriterionTemplate } from '@/features/scoring/api/scoring.api';
@@ -51,6 +52,32 @@ function computeFinalMaxScore(
   return 0;
 }
 
+const DEFAULT_FILE_FIELD: AchievementAttributeField = {
+  key: 'FILE_EVIDENCE',
+  label: 'Tệp minh chứng',
+  type: 'file',
+  required: false,
+  validation: {
+    maxFiles: 1,
+    maxFileSizeMb: 10,
+    allowedFileTypes: ['pdf', 'image'],
+  },
+};
+
+function ensureDefaultFileField(
+  existingFields?: AchievementAttributeField[],
+): AchievementAttributeField[] {
+  if (!existingFields || existingFields.length === 0) {
+    return [DEFAULT_FILE_FIELD];
+  }
+  const nonFiles = existingFields.filter((f) => f.type !== 'file');
+  const fileFiles = existingFields.filter((f) => f.type === 'file');
+  if (fileFiles.length === 0) {
+    return [...nonFiles, DEFAULT_FILE_FIELD];
+  }
+  return [...nonFiles, fileFiles[0]];
+}
+
 export function ScoringCriterionForm({
   criterion,
   existingCriteria: _existingCriteria = [],
@@ -93,19 +120,21 @@ export function ScoringCriterionForm({
   );
   const [templateCode, setTemplateCode] = useState<string | null>(criterion?.templateCode ?? null);
 
-  const [fields, setFields] = useState<AchievementAttributeField[]>(
-    () => criterion?.inputSchema ?? [],
+  const [fields, setFields] = useState<AchievementAttributeField[]>(() =>
+    ensureDefaultFileField(criterion?.inputSchema),
   );
   const [scoringGroups, setScoringGroups] = useState<ScoringGroup[]>(
     () => criterion?.scoring?.groups ?? [],
   );
-  const [formLayout, setFormLayout] = useState<CriterionFormLayout>(() =>
-    criterion?.formLayout
-      ? normalizeFormLayout(criterion.formLayout, criterion.inputSchema ?? [])
-      : createDefaultLayout(criterion?.inputSchema ?? []),
-  );
+  const [formLayout, setFormLayout] = useState<CriterionFormLayout>(() => {
+    const initialFields = ensureDefaultFileField(criterion?.inputSchema);
+    return criterion?.formLayout
+      ? normalizeFormLayout(criterion.formLayout, initialFields)
+      : createDefaultLayout(initialFields);
+  });
 
   const [showTemplatePicker, setShowTemplatePicker] = useState(false);
+  const [pendingTemplate, setPendingTemplate] = useState<CriterionTemplateResponse | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
 
@@ -117,8 +146,8 @@ export function ScoringCriterionForm({
     });
   }, [fields, scoringGroups]);
 
-  // Handle template selection
-  const handleSelectTemplate = (template: CriterionTemplateResponse) => {
+  // Apply template data to form
+  const applyTemplate = (template: CriterionTemplateResponse) => {
     setName(template.name);
     setDescription(template.description || '');
     const templateTheoretical = theoreticalMaxScore({
@@ -132,7 +161,10 @@ export function ScoringCriterionForm({
     setAllowMultipleEvidence(template.allowMultipleEvidence ?? false);
     setHasEvidence(Boolean(template.allowMultipleEvidence !== undefined));
     setTemplateCode(template.code);
-    const newFields = template.inputSchema ? JSON.parse(JSON.stringify(template.inputSchema)) : [];
+    const rawTemplateFields = template.inputSchema
+      ? JSON.parse(JSON.stringify(template.inputSchema))
+      : [];
+    const newFields = ensureDefaultFileField(rawTemplateFields);
     setFields(newFields);
     setScoringGroups(
       template.scoring?.groups ? JSON.parse(JSON.stringify(template.scoring.groups)) : [],
@@ -142,7 +174,16 @@ export function ScoringCriterionForm({
         ? normalizeFormLayout(template.formLayout, newFields)
         : createDefaultLayout(newFields),
     );
-    notification.success(`Đã tải cấu hình từ mẫu "${template.name}".`);
+    notification.success(`Đã áp dụng mẫu "${template.name}".`);
+  };
+
+  // Handle template selection
+  const handleSelectTemplate = (template: CriterionTemplateResponse) => {
+    if (isEditing || fields.some((f) => f.type !== 'file')) {
+      setPendingTemplate(template);
+    } else {
+      applyTemplate(template);
+    }
   };
 
   // Save as Template
@@ -204,6 +245,16 @@ export function ScoringCriterionForm({
     }
     if (fields.length === 0) {
       notification.error('Vui lòng thêm ít nhất một quy tắc trong biểu mẫu.');
+      return;
+    }
+
+    const fileFields = fields.filter((f) => f.type === 'file');
+    if (fileFields.length === 0) {
+      notification.error('Tiêu chí bắt buộc phải có 1 ô tải tệp minh chứng.');
+      return;
+    }
+    if (fileFields.length > 1) {
+      notification.error('Tiêu chí chỉ được phép có 1 ô tải tệp minh chứng.');
       return;
     }
 
@@ -332,6 +383,23 @@ export function ScoringCriterionForm({
         isOpen={showTemplatePicker}
         onClose={() => setShowTemplatePicker(false)}
         onSelect={handleSelectTemplate}
+      />
+
+      {/* Template Overwrite Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={Boolean(pendingTemplate)}
+        onClose={() => setPendingTemplate(null)}
+        onConfirm={() => {
+          if (pendingTemplate) {
+            applyTemplate(pendingTemplate);
+            setPendingTemplate(null);
+          }
+        }}
+        variant="warning"
+        title="Áp dụng mẫu tiêu chí"
+        description={`Áp dụng mẫu "${pendingTemplate?.name ?? ''}" sẽ ghi đè các câu hỏi và cấu hình tính điểm hiện tại của tiêu chí này. Bạn có chắc chắn muốn tiếp tục không?`}
+        confirmText="Áp dụng"
+        cancelText="Hủy bỏ"
       />
     </main>
   );

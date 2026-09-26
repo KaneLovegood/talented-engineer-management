@@ -320,7 +320,7 @@ export function AchievementSelector({
                     : 'border border-slate-200 bg-slate-100 text-slate-600'
                 }`}
               >
-                {criterion.isMandatory ? '★ Bắt buộc' : 'Tự chọn'}
+                {criterion.isMandatory ? '★ Bắt buộc khai báo' : 'Tùy chọn khai báo'}
               </span>
             </div>
 
@@ -330,7 +330,7 @@ export function AchievementSelector({
                 {isSelected ? (
                   <span className="flex items-center gap-1 font-semibold text-emerald-700">
                     <CheckCircle2 className="size-3.5 shrink-0" />
-                    Đã chọn:{' '}
+                    Đã khai báo:{' '}
                     {selectedAchievements.map((a) => a.title).join('; ') ||
                       `${selectedIds.length} minh chứng`}
                   </span>
@@ -342,12 +342,10 @@ export function AchievementSelector({
                   <span>ĐK: {criterion.condition}</span>
                 ) : disabled ? (
                   <span className="text-slate-400">
-                    {criterion.isMandatory
-                      ? 'Chưa đính kèm minh chứng'
-                      : 'Không có minh chứng đính kèm'}
+                    {criterion.isMandatory ? 'Chưa khai báo minh chứng' : 'Chưa khai báo'}
                   </span>
                 ) : (
-                  <span>Nhấn để xem chi tiết và chọn minh chứng</span>
+                  <span>Nhấn để xem chi tiết và khai báo minh chứng</span>
                 )}
               </div>
             ) : (
@@ -378,19 +376,21 @@ export function AchievementSelector({
           ) : isSelected ? (
             <span className="bg-accent inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white shadow-xs">
               <Check className="size-3.5" />{' '}
-              {disabled ? `Đã đính kèm (${selectedIds.length})` : `Đã chọn (${selectedIds.length})`}
+              {disabled
+                ? `Đã đính kèm (${selectedIds.length})`
+                : `Đã khai báo (${selectedIds.length})`}
             </span>
           ) : disabled ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
-              {criterion.isMandatory ? 'Thiếu minh chứng' : 'Không có minh chứng'}
+              {criterion.isMandatory ? 'Chưa khai báo (bắt buộc)' : 'Chưa khai báo'}
             </span>
           ) : criterion.isMandatory ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
-              <AlertCircle className="size-3.5" /> Chưa chọn
+              <AlertCircle className="size-3.5" /> Chưa khai báo
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-              Chưa chọn
+              Chưa khai báo
             </span>
           )}
 

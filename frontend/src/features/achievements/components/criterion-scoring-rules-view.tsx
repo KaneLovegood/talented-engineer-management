@@ -161,7 +161,6 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
     criterion.maxScore ??
     (criterion.pointsDescription ? Number(criterion.pointsDescription) : undefined);
   const weight = criterion.weight ?? 1;
-  const fallbackScore = criterion.fallbackScore ?? 0;
 
   const getFieldLabel = (key: string) => {
     return fields.find((f) => f.key.toUpperCase() === key.toUpperCase())?.label ?? key;
@@ -195,12 +194,6 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
             <span className="shadow-3xs inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700">
               <Scale className="size-3.5 text-slate-500" />
               Trọng số: &times;{weight}
-            </span>
-          )}
-
-          {fallbackScore > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 font-semibold text-amber-800">
-              Điểm mặc định: {fallbackScore} đ
             </span>
           )}
 

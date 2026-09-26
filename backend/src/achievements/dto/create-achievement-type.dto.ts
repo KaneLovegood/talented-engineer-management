@@ -46,6 +46,18 @@ export class AttributeFieldValidationDto {
   @IsArray()
   @IsString({ each: true })
   allowedFileTypes?: string[];
+
+  @IsOptional()
+  @IsNumber()
+  maxSelect?: number;
+
+  @IsOptional()
+  @IsNumber()
+  minSelect?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  allowOther?: boolean;
 }
 
 export class AchievementAttributeFieldDto {

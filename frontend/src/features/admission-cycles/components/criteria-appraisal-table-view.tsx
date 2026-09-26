@@ -695,8 +695,8 @@ export function CriteriaAppraisalTableView({
                               )}
                             </div>
                           ) : (
-                            <span className="text-[11px] text-slate-400">
-                              {submission?.hasSubmission ? 'Không có tệp' : 'Chưa nộp'}
+                            <span className="text-[11px] text-slate-400 italic">
+                              {submission?.hasSubmission ? 'Không có tệp' : 'Chưa khai báo'}
                             </span>
                           )}
                         </td>
@@ -704,9 +704,15 @@ export function CriteriaAppraisalTableView({
                         {/* 6. Điểm (gộp điểm hệ thống & thẩm định) */}
                         <td className="px-3 py-2.5 font-mono">
                           <div className="flex items-center gap-1.5">
-                            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-900">
-                              {Number(finalScore).toFixed(2)}đ
-                            </span>
+                            {submission?.hasSubmission ? (
+                              <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-900">
+                                {Number(finalScore).toFixed(2)}đ
+                              </span>
+                            ) : (
+                              <span className="text-[11px] text-slate-400 italic">
+                                Chưa khai báo
+                              </span>
+                            )}
                             {submission?.isAutoScored === false && (
                               <span
                                 className="py-0.2 rounded border border-amber-200 bg-amber-50 px-1 text-[9px] font-semibold text-amber-700"
