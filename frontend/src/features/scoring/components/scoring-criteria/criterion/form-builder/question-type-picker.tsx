@@ -146,7 +146,7 @@ export function QuestionTypePicker({
             <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
               Loại quy tắc
             </div>
-            {QUESTION_TYPES.map((opt) => {
+            {QUESTION_TYPES.filter((opt) => opt.type !== 'file').map((opt) => {
               const Icon = opt.icon;
               const isCurrent = opt.id === selected.id;
               return (

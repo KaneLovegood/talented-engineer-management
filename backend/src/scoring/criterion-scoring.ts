@@ -53,10 +53,21 @@ const inRange = (
   return minPassed && maxPassed;
 };
 
-const axisMatches = (axis: MatrixAxis, value: unknown): boolean =>
-  axis.optionValue !== undefined && axis.optionValue !== null && axis.optionValue !== ''
-    ? normalized(axis.optionValue) === normalized(value)
-    : Number.isFinite(Number(value)) && inRange(Number(value), axis);
+const axisMatches = (axis: MatrixAxis, value: unknown): boolean => {
+  if (axis.optionValue !== undefined && axis.optionValue !== null && axis.optionValue !== '') {
+    if (Array.isArray(value)) {
+      return value.some((v) => {
+        const normOpt = normalized(axis.optionValue);
+        const normVal = normalized(v);
+        return normOpt === normVal || (normOpt === 'KHÁC' && normVal.startsWith('KHÁC'));
+      });
+    }
+    const normOpt = normalized(axis.optionValue);
+    const normVal = normalized(value);
+    return normOpt === normVal || (normOpt === 'KHÁC' && normVal.startsWith('KHÁC'));
+  }
+  return Number.isFinite(Number(value)) && inRange(Number(value), axis);
+};
 
 const unmatched = (group: ScoringGroup, detail: Record<string, unknown>): GroupResult => ({
   detail,
@@ -102,22 +113,46 @@ export function evaluateGroup(
     }
   }
 
-  if (!field || value === undefined || value === null || value === '') {
+  if (
+    !field ||
+    value === undefined ||
+    value === null ||
+    value === '' ||
+    (Array.isArray(value) && value.length === 0)
+  ) {
     return unmatched(group, { fieldKey: group.fieldKey, recognizedValue: value ?? null });
   }
 
   if (group.method === 'TIERS') {
-    const tier =
-      field.type === 'number'
-        ? group.tiers?.find(
-            (item) => Number.isFinite(Number(value)) && inRange(Number(value), item),
-          )
-        : group.tiers?.find(
-            (item) =>
-              item.optionValue !== undefined &&
-              item.optionValue !== null &&
-              normalized(item.optionValue) === normalized(value),
-          );
+    let tier: TierRule | undefined;
+    if (field.type === 'number') {
+      tier = group.tiers?.find(
+        (item) => Number.isFinite(Number(value)) && inRange(Number(value), item),
+      );
+    } else if (Array.isArray(value)) {
+      const matchingTiers = (group.tiers ?? []).filter((item) =>
+        value.some((v) => {
+          if (item.optionValue === undefined || item.optionValue === null) {
+            return false;
+          }
+          const normOpt = normalized(item.optionValue);
+          const normVal = normalized(v);
+          return normOpt === normVal || (normOpt === 'KHÁC' && normVal.startsWith('KHÁC'));
+        }),
+      );
+      if (matchingTiers.length > 0) {
+        tier = matchingTiers.reduce((best, curr) => (curr.score > best.score ? curr : best));
+      }
+    } else {
+      tier = group.tiers?.find((item) => {
+        if (item.optionValue === undefined || item.optionValue === null) {
+          return false;
+        }
+        const normOpt = normalized(item.optionValue);
+        const normVal = normalized(value);
+        return normOpt === normVal || (normOpt === 'KHÁC' && normVal.startsWith('KHÁC'));
+      });
+    }
     return tier
       ? {
           detail: { fieldKey: field.key, recognizedValue: value, score: tier.score },
@@ -185,7 +220,12 @@ export function evaluateGroup(
     }
   }
 
-  if (secondaryValue === undefined || secondaryValue === null || secondaryValue === '') {
+  if (
+    secondaryValue === undefined ||
+    secondaryValue === null ||
+    secondaryValue === '' ||
+    (Array.isArray(secondaryValue) && secondaryValue.length === 0)
+  ) {
     return unmatched(group, {
       fieldKey: field.key,
       recognizedValue: value,
@@ -193,9 +233,13 @@ export function evaluateGroup(
       secondaryRecognizedValue: secondaryValue ?? null,
     });
   }
-  const cell = group.matrix?.find(
+  const matchingCells = (group.matrix ?? []).filter(
     (item) => axisMatches(item.row, value) && axisMatches(item.column, secondaryValue),
   );
+  const cell =
+    matchingCells.length > 0
+      ? matchingCells.reduce((best, curr) => (curr.score > best.score ? curr : best))
+      : undefined;
   return cell
     ? {
         detail: {
@@ -220,6 +264,7 @@ export function evaluateGroup(
 export function scoreAchievement(
   criterion: ScoringCriterion,
   achievement: ApprovedAchievement,
+  policy: 'LEGACY' | 'SUBMITTED_ONLY' = (criterion as any).scoringPolicy ?? 'LEGACY',
 ): {
   details: Array<Record<string, unknown>>;
   disqualified: boolean;
@@ -243,7 +288,7 @@ export function scoreAchievement(
       details: results.map((result) => result.detail),
       disqualified: false,
       fellBack: true,
-      raw: asNumber(criterion.fallbackScore),
+      raw: policy === 'SUBMITTED_ONLY' ? 0 : asNumber(criterion.fallbackScore),
     };
   }
   return {
@@ -263,10 +308,11 @@ export function scoreAchievement(
 export function scoreCriterion(
   criterion: ScoringCriterion,
   achievements: ApprovedAchievement[],
+  policy: 'LEGACY' | 'SUBMITTED_ONLY' = (criterion as any).scoringPolicy ?? 'LEGACY',
 ): CriterionScoreBreakdownRow {
   const candidates = achievements.map((achievement) => ({
     achievement,
-    ...scoreAchievement(criterion, achievement),
+    ...scoreAchievement(criterion, achievement, policy),
   }));
   const best = candidates.sort(
     (left, right) =>
@@ -274,7 +320,8 @@ export function scoreCriterion(
       new Date(left.achievement.createdAt ?? 0).getTime() -
         new Date(right.achievement.createdAt ?? 0).getTime(),
   )[0];
-  const rawScore = best?.raw ?? asNumber(criterion.fallbackScore);
+  const rawScore =
+    best?.raw ?? (policy === 'SUBMITTED_ONLY' ? 0 : asNumber(criterion.fallbackScore));
   const weight = asNumber(criterion.weight);
   return {
     criterionId: criterion._id,
@@ -286,7 +333,7 @@ export function scoreCriterion(
     maxScore: asNumber(criterion.maxScore),
     maxWeightedScore: asNumber(criterion.maxScore) * weight,
     isAutoScored: true,
-    fellBack: best?.fellBack ?? true,
+    fellBack: best?.fellBack ?? achievements.length === 0,
     disqualified: best?.disqualified ?? false,
     sourceAchievementId: best?.achievement.sourceAchievementId ?? null,
     details: best?.details ?? [],

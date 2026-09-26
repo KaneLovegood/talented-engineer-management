@@ -1000,7 +1000,7 @@ function AchievementAttributesList({ achievement }: { achievement: StudentAchiev
         <MetaField
           key={key}
           label={getFieldLabel(key, achievement.achievementType)}
-          value={String(value)}
+          value={Array.isArray(value) ? value.join(', ') : String(value)}
         />
       ))}
     </div>

@@ -688,7 +688,7 @@ function EvaluationCriteriaManageView({
             className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs"
             aria-labelledby="criteria-title"
           >
-            <header className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <header className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <div>
                 <h2
                   id="criteria-title"
@@ -772,19 +772,17 @@ function EvaluationCriteriaManageView({
                 )}
               </div>
             ) : (
-              <div className="p-4 sm:p-5">
-                <ScoringCriteriaTable
-                  criteria={criteria}
-                  isBusy={isBusy}
-                  isEditable={isEditable}
-                  onDelete={(criterionId) => setDeleteCriterionId(criterionId)}
-                  onEdit={(criterion) => setEditing(criterion)}
-                  onPreview={(criterion) => setPreviewing(criterion)}
-                />
-              </div>
+              <ScoringCriteriaTable
+                criteria={criteria}
+                isBusy={isBusy}
+                isEditable={isEditable}
+                onDelete={(criterionId) => setDeleteCriterionId(criterionId)}
+                onEdit={(criterion) => setEditing(criterion)}
+                onPreview={(criterion) => setPreviewing(criterion)}
+              />
             )}
             {isDraft && canApproveCriteria && (
-              <footer className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <footer className="flex flex-col gap-3 border-t border-slate-200 bg-slate-50/60 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <p className="text-xs text-slate-500">
                   {criteria.length === 0
                     ? 'Cần thêm ít nhất 1 tiêu chí trước khi có thể công bố phiên bản.'

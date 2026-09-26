@@ -170,8 +170,36 @@ export class AchievementAttributesValidatorService {
           }
         }
       } else if (field.type === 'select') {
-        if (field.options && !field.options.includes(String(rawValue))) {
-          throw new BadRequestException(`Giá trị của "${field.label}" không hợp lệ.`);
+        const isOtherAllowed = (val: unknown) =>
+          Boolean(v?.allowOther) &&
+          (String(val).startsWith('Khác') ||
+            String(val).startsWith('Mục khác') ||
+            String(val).trim().length > 0);
+
+        if (Array.isArray(rawValue)) {
+          if (v?.maxSelect !== undefined && v.maxSelect > 0 && rawValue.length > v.maxSelect) {
+            throw new BadRequestException({
+              code: 'MAX_SELECT_VIOLATION',
+              message: `"${field.label}" chỉ được chọn tối đa ${v.maxSelect} lựa chọn.`,
+            });
+          }
+          if (v?.minSelect !== undefined && rawValue.length < v.minSelect) {
+            throw new BadRequestException({
+              code: 'MIN_SELECT_VIOLATION',
+              message: `"${field.label}" phải chọn tối thiểu ${v.minSelect} lựa chọn.`,
+            });
+          }
+          for (const item of rawValue) {
+            const itemStr = String(item);
+            if (field.options && !field.options.includes(itemStr) && !isOtherAllowed(itemStr)) {
+              throw new BadRequestException(`Giá trị của "${field.label}" không hợp lệ.`);
+            }
+          }
+        } else {
+          const valStr = String(rawValue);
+          if (field.options && !field.options.includes(valStr) && !isOtherAllowed(valStr)) {
+            throw new BadRequestException(`Giá trị của "${field.label}" không hợp lệ.`);
+          }
         }
       }
     }

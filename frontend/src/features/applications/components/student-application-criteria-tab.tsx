@@ -403,9 +403,7 @@ export function StudentApplicationCriteriaTab({
                       {/* 3. Minh chứng tóm tắt (Desktop >= md) */}
                       <div className="hidden md:col-span-3 md:flex md:flex-wrap md:items-center md:gap-1.5">
                         {!attachedAchs || attachedAchs.length === 0 ? (
-                          <span className="text-[11px] text-slate-400 italic">
-                            Chưa đính kèm minh chứng
-                          </span>
+                          <span className="text-[11px] text-slate-400 italic">Chưa khai báo</span>
                         ) : (
                           <>
                             {attachedAchs.slice(0, 2).map((ach: any) => (
@@ -438,7 +436,11 @@ export function StudentApplicationCriteriaTab({
 
                       {/* 5. Điểm số (Desktop >= md) */}
                       <div className="hidden md:col-span-1 md:block md:text-center md:font-mono md:font-bold">
-                        {critScore !== undefined && critScore !== null && Number(critScore) > 0 ? (
+                        {!attachedAchs || attachedAchs.length === 0 ? (
+                          <span className="text-[11px] text-slate-400 italic">Chưa khai báo</span>
+                        ) : critScore !== undefined &&
+                          critScore !== null &&
+                          !isNaN(Number(critScore)) ? (
                           <span className="text-accent text-xs dark:text-blue-400">
                             {Number(critScore).toFixed(2)}
                           </span>

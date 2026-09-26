@@ -572,16 +572,6 @@ export function ScoringDefinitionsLibraryView() {
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-                <span className="block text-[11px] font-semibold text-slate-500">
-                  Điểm mặc định
-                </span>
-                <span className="font-mono text-xl font-bold text-slate-800">
-                  {template.fallbackScore ?? 0}đ
-                </span>
-                <span className="mt-0.5 block text-[10px] text-slate-400">Khi không đạt mốc</span>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
                 <span className="block text-[11px] font-semibold text-slate-500">Quy định nộp</span>
                 <div className="mt-1">
                   {template.isMandatory ? (
@@ -883,7 +873,7 @@ export function ScoringDefinitionsLibraryView() {
             />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label className={labelClass}>PHẠM VI CHIA SẺ</label>
               <select
@@ -912,15 +902,6 @@ export function ScoringDefinitionsLibraryView() {
                 className={inputClass}
                 value={weight}
                 onChange={(v) => setWeight(Number.isNaN(v) ? 1 : v)}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>ĐIỂM MẶC ĐỊNH</label>
-              <NumberInput
-                className={inputClass}
-                value={fallbackScore}
-                onChange={(v) => setFallbackScore(Number.isNaN(v) ? 0 : v)}
               />
             </div>
           </div>

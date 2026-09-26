@@ -14,6 +14,7 @@ import type {
   CriterionSectionBlock,
   CriterionTextBlock,
 } from '@/features/scoring/types/scoring.types';
+import { notification } from '@/lib/notification';
 
 import { normalizeFormLayout } from './form-layout.adapter';
 
@@ -355,9 +356,13 @@ export function CriterionFormRenderer({
               {criterionName || 'Tiêu chí đánh giá'}
             </h2>
             <div className="flex flex-wrap items-center gap-1.5">
-              {isMandatory && (
-                <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-rose-700 uppercase">
-                  Bắt buộc
+              {isMandatory ? (
+                <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-rose-700">
+                  Tiêu chí bắt buộc khai báo
+                </span>
+              ) : (
+                <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-slate-600">
+                  Tiêu chí tùy chọn khai báo
                 </span>
               )}
               {weight !== undefined && weight > 0 && (
@@ -453,7 +458,11 @@ export function CriterionFormRenderer({
               <div className="mb-3">
                 <label className="block text-sm font-semibold text-slate-900">
                   {field.label}
-                  {isRequired && <span className="ml-1 text-rose-500">*</span>}
+                  {isRequired && (
+                    <span className="ml-1 text-rose-500" title="Trường bắt buộc nhập">
+                      *
+                    </span>
+                  )}
                 </label>
                 {qBlock.description && (
                   <p className="mt-0.5 text-xs whitespace-pre-line text-slate-500">
@@ -465,39 +474,228 @@ export function CriterionFormRenderer({
               {/* Question Input */}
               <div className="mt-2">
                 {field.type === 'select' && control === 'radio' ? (
-                  <div className="space-y-2">
-                    {field.options && field.options.length > 0 ? (
-                      field.options.map((opt) => {
-                        const isSelected = String(currentValue) === opt;
-                        const optionInputId = `${componentInstanceId}_${qBlock.id}_${opt}`;
-                        return (
-                          <label
-                            key={opt}
-                            htmlFor={optionInputId}
-                            className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-sm transition ${
-                              isSelected
-                                ? 'border-accent bg-accent/5 text-accent font-semibold'
+                  (() => {
+                    const isMultiSelect = Boolean(
+                      field.validation?.maxSelect &&
+                      (field.validation.maxSelect > 1 || field.validation.maxSelect === 0),
+                    );
+                    const maxSelect = field.validation?.maxSelect;
+                    const allowOther = Boolean(field.validation?.allowOther);
+
+                    const selectedList: string[] = Array.isArray(currentValue)
+                      ? currentValue
+                      : currentValue
+                        ? [String(currentValue)]
+                        : [];
+
+                    const otherItem = selectedList.find(
+                      (v) =>
+                        String(v).startsWith('Khác') ||
+                        String(v).startsWith('Mục khác') ||
+                        (!field.options?.includes(String(v)) && String(v).trim().length > 0),
+                    );
+
+                    const isOtherSelected = isMultiSelect
+                      ? Boolean(otherItem)
+                      : Boolean(
+                          currentValue &&
+                          (String(currentValue).startsWith('Khác') ||
+                            String(currentValue).startsWith('Mục khác') ||
+                            (!field.options?.includes(String(currentValue)) &&
+                              String(currentValue).trim().length > 0)),
+                        );
+
+                    const otherText = isOtherSelected
+                      ? (() => {
+                          const raw = isMultiSelect
+                            ? (otherItem ?? '')
+                            : String(currentValue ?? '');
+                          if (raw.startsWith('Khác: ')) {
+                            return raw.slice(6);
+                          }
+                          if (raw === 'Khác' || raw === 'Mục khác') {
+                            return '';
+                          }
+                          if (!field.options?.includes(raw)) {
+                            return raw;
+                          }
+                          return '';
+                        })()
+                      : '';
+
+                    const handleToggleOption = (opt: string) => {
+                      if (mode === 'readonly') {
+                        return;
+                      }
+
+                      if (isMultiSelect) {
+                        const isCurrentlyChecked = selectedList.includes(opt);
+                        if (isCurrentlyChecked) {
+                          handleFieldChange(
+                            field.key,
+                            selectedList.filter((item) => item !== opt),
+                          );
+                        } else {
+                          if (maxSelect && maxSelect > 0 && selectedList.length >= maxSelect) {
+                            notification.warning(
+                              `Bạn chỉ được chọn tối đa ${maxSelect} phương án.`,
+                            );
+                            return;
+                          }
+                          handleFieldChange(field.key, [...selectedList, opt]);
+                        }
+                      } else {
+                        handleFieldChange(field.key, opt);
+                      }
+                    };
+
+                    const handleToggleOther = (checked: boolean) => {
+                      if (mode === 'readonly') {
+                        return;
+                      }
+
+                      if (isMultiSelect) {
+                        if (checked) {
+                          if (maxSelect && maxSelect > 0 && selectedList.length >= maxSelect) {
+                            notification.warning(
+                              `Bạn chỉ được chọn tối đa ${maxSelect} phương án.`,
+                            );
+                            return;
+                          }
+                          const valToAdd = otherText ? `Khác: ${otherText}` : 'Khác';
+                          handleFieldChange(field.key, [
+                            ...selectedList.filter((i) => i !== otherItem),
+                            valToAdd,
+                          ]);
+                        } else {
+                          handleFieldChange(
+                            field.key,
+                            selectedList.filter((i) => i !== otherItem),
+                          );
+                        }
+                      } else if (checked) {
+                        handleFieldChange(field.key, otherText ? `Khác: ${otherText}` : 'Khác');
+                      } else {
+                        handleFieldChange(field.key, '');
+                      }
+                    };
+
+                    const handleOtherTextChange = (text: string) => {
+                      if (mode === 'readonly') {
+                        return;
+                      }
+
+                      const formatted = text.trim().length > 0 ? `Khác: ${text}` : 'Khác';
+
+                      if (isMultiSelect) {
+                        const withoutOther = selectedList.filter((i) => i !== otherItem);
+                        if (
+                          !isOtherSelected &&
+                          maxSelect &&
+                          maxSelect > 0 &&
+                          withoutOther.length >= maxSelect
+                        ) {
+                          notification.warning(`Bạn chỉ được chọn tối đa ${maxSelect} phương án.`);
+                          return;
+                        }
+                        handleFieldChange(field.key, [...withoutOther, formatted]);
+                      } else {
+                        handleFieldChange(field.key, formatted);
+                      }
+                    };
+
+                    return (
+                      <div className="space-y-2">
+                        {isMultiSelect && maxSelect && maxSelect > 0 && (
+                          <div className="flex items-center justify-between text-xs text-slate-500">
+                            <span>Được chọn tối đa {maxSelect} câu trả lời</span>
+                            <span
+                              className={
+                                selectedList.length >= maxSelect
+                                  ? 'font-semibold text-amber-600'
+                                  : ''
+                              }
+                            >
+                              Đã chọn: {selectedList.length}/{maxSelect}
+                            </span>
+                          </div>
+                        )}
+
+                        {field.options && field.options.length > 0 ? (
+                          field.options.map((opt) => {
+                            const isSelected = isMultiSelect
+                              ? selectedList.includes(opt)
+                              : String(currentValue) === opt;
+                            const optionInputId = `${componentInstanceId}_${qBlock.id}_${opt}`;
+                            return (
+                              <label
+                                key={opt}
+                                htmlFor={optionInputId}
+                                className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-sm transition ${
+                                  isSelected
+                                    ? 'border-accent bg-accent/5 text-accent font-semibold'
+                                    : 'border-line bg-white text-slate-800 hover:border-slate-300'
+                                }`}
+                              >
+                                <input
+                                  type={isMultiSelect ? 'checkbox' : 'radio'}
+                                  id={optionInputId}
+                                  name={`q_${qBlock.id}`}
+                                  value={opt}
+                                  checked={isSelected}
+                                  disabled={mode === 'readonly'}
+                                  onChange={() => handleToggleOption(opt)}
+                                  className="accent-accent size-4"
+                                />
+                                <span>{opt}</span>
+                              </label>
+                            );
+                          })
+                        ) : (
+                          <p className="text-xs text-slate-500 italic">Chưa có lựa chọn nào.</p>
+                        )}
+
+                        {allowOther && (
+                          <div
+                            className={`flex items-center gap-3 rounded-lg border px-3.5 py-2 text-sm transition ${
+                              isOtherSelected
+                                ? 'border-accent bg-accent/5 font-semibold text-slate-900'
                                 : 'border-line bg-white text-slate-800 hover:border-slate-300'
                             }`}
                           >
                             <input
-                              type="radio"
-                              id={optionInputId}
-                              name={`radio_${qBlock.id}`}
-                              value={opt}
-                              checked={isSelected}
+                              type={isMultiSelect ? 'checkbox' : 'radio'}
+                              id={`${componentInstanceId}_${qBlock.id}_other`}
+                              name={`q_${qBlock.id}`}
+                              checked={isOtherSelected}
                               disabled={mode === 'readonly'}
-                              onChange={() => handleFieldChange(field.key, opt)}
-                              className="accent-accent size-4"
+                              onChange={(e) => handleToggleOther(e.target.checked)}
+                              className="accent-accent size-4 shrink-0"
                             />
-                            <span>{opt}</span>
-                          </label>
-                        );
-                      })
-                    ) : (
-                      <p className="text-xs text-slate-500 italic">Chưa có lựa chọn nào.</p>
-                    )}
-                  </div>
+                            <label
+                              htmlFor={`${componentInstanceId}_${qBlock.id}_other`}
+                              className="shrink-0 cursor-pointer text-slate-700"
+                            >
+                              Mục khác:
+                            </label>
+                            <input
+                              type="text"
+                              disabled={mode === 'readonly'}
+                              value={otherText}
+                              onChange={(e) => handleOtherTextChange(e.target.value)}
+                              onFocus={() => {
+                                if (!isOtherSelected) {
+                                  handleToggleOther(true);
+                                }
+                              }}
+                              placeholder="Câu trả lời của bạn"
+                              className="hover:border-line focus:border-accent flex-1 border-b border-slate-300 bg-transparent px-1 py-0.5 text-sm text-slate-900 transition outline-none placeholder:font-normal placeholder:text-slate-400"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()
                 ) : field.type === 'select' && control === 'scale' ? (
                   <div>
                     <div className="flex flex-wrap items-center gap-2">

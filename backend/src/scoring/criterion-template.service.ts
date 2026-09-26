@@ -23,11 +23,17 @@ const number = (key: string, label: string, validation?: Record<string, number |
   type: 'number' as const,
   validation,
 });
-const select = (key: string, label: string, options: string[]) => ({
+const select = (
+  key: string,
+  label: string,
+  options: string[],
+  validation?: Record<string, unknown>,
+) => ({
   key,
   label,
   type: 'select' as const,
   options,
+  ...(validation ? { validation } : {}),
 });
 const tiers = (
   id: string,
@@ -192,11 +198,12 @@ const SYSTEM_TEMPLATES = [
     maxScore: 3,
     inputSchema: [
       select('PUBLICATION_RANK', 'Xếp hạng bài báo / tạp chí', ['Q1', 'Q2', 'Q3', 'Q4', 'Khác']),
-      select('AUTHOR_ROLE', 'Vai trò tác giả', [
-        'Tác giả chính',
-        'Tác giả liên hệ',
-        'Đồng tác giả',
-      ]),
+      select(
+        'AUTHOR_ROLE',
+        'Vai trò tác giả',
+        ['Tác giả chính', 'Tác giả liên hệ', 'Đồng tác giả'],
+        { maxSelect: 2 },
+      ),
     ],
     scoring: {
       groups: [

@@ -273,6 +273,84 @@ describe('AchievementsService Logic', () => {
         sourceAchievementId: 'achievement-approved',
       });
     });
+
+    it('omits undeclared criteria when policy is SUBMITTED_ONLY', async () => {
+      const criterion2 = {
+        ...criterion,
+        _id: 'criterion-eng',
+        code: 'ENGLISH',
+        name: 'English Proficiency',
+      };
+      (service as any).ruleSetVersionModel = {
+        findById: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest
+              .fn()
+              .mockResolvedValue({ _id: 'version-1', scoringPolicy: 'SUBMITTED_ONLY' }),
+          }),
+        }),
+      };
+      (service as any).criterionModel = {
+        find: jest.fn().mockReturnValue({
+          lean: jest
+            .fn()
+            .mockReturnValue({ exec: jest.fn().mockResolvedValue([criterion, criterion2]) }),
+        }),
+      };
+      (service as any).applicationAchievementModel = {
+        find: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([
+              {
+                criterionCode: 'GPA',
+                sourceAchievementId: 'achievement-gpa',
+                achievementSnapshot: { attributes: { GPA: 3.2 } },
+                reviewStatus: 'PENDING',
+              },
+            ]),
+          }),
+        }),
+      };
+
+      const scores = await (service as any).calculateCriterionScores(
+        'application-1',
+        'version-1',
+        'PREVIEW',
+      );
+
+      expect(scores).toHaveLength(1);
+      expect(scores[0].criterionCode).toBe('GPA');
+    });
+
+    it('omits unapproved evidence in FINAL mode when policy is SUBMITTED_ONLY', async () => {
+      (service as any).ruleSetVersionModel = {
+        findById: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest
+              .fn()
+              .mockResolvedValue({ _id: 'version-1', scoringPolicy: 'SUBMITTED_ONLY' }),
+          }),
+        }),
+      };
+      (service as any).criterionModel = {
+        find: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([criterion]) }),
+        }),
+      };
+      (service as any).applicationAchievementModel = {
+        find: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
+        }),
+      };
+
+      const scores = await (service as any).calculateCriterionScores(
+        'application-1',
+        'version-1',
+        'FINAL',
+      );
+
+      expect(scores).toHaveLength(0);
+    });
   });
 
   it('keeps a roster application in NEEDS_SUPPLEMENT while saving corrections', async () => {
@@ -728,6 +806,206 @@ describe('AchievementsService Logic', () => {
         }),
       ).rejects.toMatchObject({
         response: { code: 'CYCLE_REVIEW_NOT_ACTIVE' },
+      });
+    });
+  });
+
+  describe('submitApplication validation', () => {
+    const studentUser = {
+      id: 'student-1',
+      roleCodes: ['STUDENT'],
+      programIds: ['prog-1'],
+    } as unknown as AuthUser;
+
+    const makeChain = (val: any) => ({
+      session: jest.fn().mockReturnThis(),
+      sort: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue(val),
+    });
+
+    const baseCycle = {
+      _id: 'cycle-1',
+      status: 'IN_PROGRESS',
+      applicationStartAt: new Date(Date.now() - 86400000),
+      applicationEndAt: new Date(Date.now() + 86400000),
+      scoringRuleSetVersionId: 'version-1',
+    };
+
+    const mandatoryCriterion = {
+      _id: 'crit-gpa',
+      code: 'GPA',
+      name: 'Điểm GPA',
+      isMandatory: true,
+      inputSchema: [
+        { key: 'gpa', label: 'Điểm GPA', type: 'number', required: true, mapsTo: 'GPA' },
+      ],
+      scoring: {
+        groups: [
+          {
+            id: 'gpa-group',
+            fieldKey: 'gpa',
+            method: 'LINEAR',
+            linear: { threshold: 2.5, baseScore: 0, unitSize: 0.1, pointsPerUnit: 1, cap: 10 },
+          },
+        ],
+      },
+    };
+
+    const mockApp = {
+      _id: 'app-1',
+      studentId: 'student-1',
+      evaluationCycleId: 'cycle-1',
+      status: 'DRAFT',
+      submissionMethod: 'ONLINE',
+      applicationForm: {
+        fullName: 'Nguyễn Văn A',
+        dateOfBirth: '2002-01-01',
+        studentCode: 'SV12345',
+        className: 'K65-CLC',
+        cohortCode: 'K65',
+        majorName: 'Khoa học máy tính',
+        facultyName: 'Công nghệ thông tin',
+        commitmentAccepted: true,
+      },
+      save: jest.fn().mockResolvedValue(true),
+    };
+
+    beforeEach(() => {
+      jest.spyOn(service, 'loadCycleForStudent').mockResolvedValue(baseCycle as any);
+      evaluationCycleModel.findById.mockReturnValue(makeChain(baseCycle));
+    });
+
+    it('rejects submission if mandatory criteria are missing', async () => {
+      applicationModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(mockApp),
+      });
+      (service as any).criterionModel = {
+        find: jest.fn().mockReturnValue(makeChain([mandatoryCriterion])),
+      };
+      (service as any).applicationAchievementModel = {
+        find: jest.fn().mockReturnValue(makeChain([])),
+      };
+      (service as any).studentAchievementModel = {
+        find: jest.fn().mockReturnValue(makeChain([])),
+      };
+
+      await expect(service.submitApplication(studentUser, 'cycle-1')).rejects.toMatchObject({
+        response: {
+          code: 'MANDATORY_CRITERIA_MISSING',
+        },
+      });
+    });
+
+    it('rejects submission if required declaration attribute is missing', async () => {
+      applicationModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(mockApp),
+      });
+      (service as any).criterionModel = {
+        find: jest.fn().mockReturnValue(makeChain([mandatoryCriterion])),
+      };
+      (service as any).ruleSetVersionModel = {
+        findById: jest
+          .fn()
+          .mockReturnValue(makeChain({ _id: 'version-1', scoringPolicy: 'SUBMITTED_ONLY' })),
+      };
+      (service as any).applicationAchievementModel = {
+        find: jest.fn().mockReturnValue(
+          makeChain([
+            {
+              criterionCode: 'GPA',
+              sourceAchievementId: 'ach-1',
+              achievementSnapshot: { attributes: {} },
+            },
+          ]),
+        ),
+      };
+      (service as any).studentAchievementModel = {
+        find: jest.fn().mockReturnValue(makeChain([])),
+      };
+
+      await expect(service.submitApplication(studentUser, 'cycle-1')).rejects.toMatchObject({
+        response: {
+          code: 'CRITERION_DECLARATION_INVALID',
+        },
+      });
+    });
+
+    it('rejects submission if declaration has no valid evidence file owned by student', async () => {
+      applicationModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(mockApp),
+      });
+      (service as any).criterionModel = {
+        find: jest.fn().mockReturnValue(makeChain([mandatoryCriterion])),
+      };
+      (service as any).ruleSetVersionModel = {
+        findById: jest
+          .fn()
+          .mockReturnValue(makeChain({ _id: 'version-1', scoringPolicy: 'SUBMITTED_ONLY' })),
+      };
+      (service as any).applicationAchievementModel = {
+        find: jest.fn().mockReturnValue(
+          makeChain([
+            {
+              criterionCode: 'GPA',
+              sourceAchievementId: 'ach-1',
+              achievementSnapshot: { attributes: { gpa: 3.5 } },
+            },
+          ]),
+        ),
+      };
+      (service as any).studentAchievementModel = {
+        find: jest.fn().mockReturnValue(makeChain([])),
+      };
+      (service as any).achievementFileModel = {
+        find: jest.fn().mockReturnValue(makeChain([])),
+      };
+
+      await expect(service.submitApplication(studentUser, 'cycle-1')).rejects.toMatchObject({
+        response: {
+          code: 'CRITERION_EVIDENCE_REQUIRED',
+        },
+      });
+    });
+
+    it('rejects submission if declaration matches no scoring rule when policy is SUBMITTED_ONLY', async () => {
+      applicationModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(mockApp),
+      });
+      (service as any).criterionModel = {
+        find: jest.fn().mockReturnValue(makeChain([mandatoryCriterion])),
+      };
+      (service as any).ruleSetVersionModel = {
+        findById: jest
+          .fn()
+          .mockReturnValue(makeChain({ _id: 'version-1', scoringPolicy: 'SUBMITTED_ONLY' })),
+      };
+      (service as any).applicationAchievementModel = {
+        find: jest.fn().mockReturnValue(
+          makeChain([
+            {
+              criterionCode: 'GPA',
+              sourceAchievementId: 'ach-1',
+              achievementSnapshot: { attributes: { gpa: 1.0 } },
+            },
+          ]),
+        ),
+      };
+      (service as any).studentAchievementModel = {
+        find: jest.fn().mockReturnValue(makeChain([])),
+      };
+      (service as any).achievementFileModel = {
+        find: jest.fn().mockReturnValue(makeChain([{ fileId: 'file-1' }])),
+      };
+      (service as any).fileModel = {
+        find: jest.fn().mockReturnValue(makeChain([{ _id: 'file-1', uploadedBy: 'student-1' }])),
+      };
+
+      await expect(service.submitApplication(studentUser, 'cycle-1')).rejects.toMatchObject({
+        response: {
+          code: 'CRITERION_RULE_UNMATCHED',
+        },
       });
     });
   });

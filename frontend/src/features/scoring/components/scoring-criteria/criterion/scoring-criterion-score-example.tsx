@@ -173,15 +173,15 @@ export function ScoringCriterionScoreExampleDialog({
               </div>
             )}
 
-            {/* Fallback Notice */}
+            {/* Unmatched Notice */}
             {simulationResult.fellBack && !simulationResult.disqualified && (
               <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
                 <HelpCircle className="mt-0.5 size-4 shrink-0" />
                 <div>
-                  <div className="font-bold">Áp dụng điểm mặc định (Fallback)</div>
+                  <div className="font-bold">Chưa khớp quy tắc tính điểm</div>
                   <p className="mt-0.5 text-[11px]">
-                    Dữ liệu không khớp nhóm quy tắc nào, tiêu chí nhận điểm mặc định:{' '}
-                    {criterion.fallbackScore}đ.
+                    Dữ liệu nhập vào chưa khớp với quy tắc tính điểm nào được cấu hình cho tiêu chí
+                    này.
                   </p>
                 </div>
               </div>

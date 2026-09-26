@@ -354,15 +354,6 @@ export function ScoringCriterionCard({
               <div className="text-fg text-sm font-bold">&times;{criterion.weight}</div>
             </div>
           )}
-
-          {criterion.fallbackScore > 0 && (
-            <div className="rounded-lg bg-amber-50 px-3 py-1 text-center">
-              <div className="text-[10px] font-semibold text-amber-800 uppercase">
-                Điểm mặc định
-              </div>
-              <div className="text-sm font-bold text-amber-900">{criterion.fallbackScore} đ</div>
-            </div>
-          )}
         </div>
       </div>
 
@@ -594,18 +585,6 @@ export function ScoringCriterionCard({
                     <div className="text-[10px] text-slate-400 uppercase">Trọng số</div>
                     <div className="text-accent truncate font-bold">
                       &times;{criterion.weight ?? 1}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="border-line bg-bg flex items-center gap-2.5 rounded-lg border p-2.5">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-amber-50 text-amber-700">
-                    <Hash className="size-3.5" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[10px] text-slate-400 uppercase">Điểm mặc định</div>
-                    <div className="truncate font-bold text-amber-900">
-                      {criterion.fallbackScore ?? 0} đ
                     </div>
                   </div>
                 </div>
