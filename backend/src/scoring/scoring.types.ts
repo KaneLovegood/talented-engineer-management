@@ -266,6 +266,7 @@ export interface RuleSetVersionResponse {
   publishedAt: string | null;
   archivedAt: string | null;
   isActive: boolean;
+  scoringPolicy?: 'LEGACY' | 'SUBMITTED_ONLY';
   usage?: RuleSetVersionUsage;
 }
 

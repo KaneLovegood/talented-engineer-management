@@ -1,6 +1,6 @@
 'use client';
 
-import { BookmarkPlus, Check, Eye, LoaderCircle, Menu, Sparkles, X } from 'lucide-react';
+import { BookmarkPlus, Eye, Menu, Sparkles } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
@@ -147,20 +147,18 @@ export function CriterionFormHeader({
                 role="menu"
                 className="border-line animate-in fade-in zoom-in-95 absolute top-full right-0 z-50 mt-1.5 w-44 rounded-xl border bg-white p-1.5 shadow-lg"
               >
-                {!isEditing && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsMenuOpen(false);
-                      onOpenTemplatePicker();
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
-                  >
-                    <Sparkles className="size-4 text-amber-500" />
-                    <span>Xem mẫu</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    onOpenTemplatePicker();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+                >
+                  <Sparkles className="size-4 text-amber-500" />
+                  <span>Áp dụng mẫu</span>
+                </button>
 
                 {canCreateTemplate && (
                   <button
@@ -174,7 +172,7 @@ export function CriterionFormHeader({
                     className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40"
                   >
                     <BookmarkPlus className="size-4 text-slate-600" />
-                    <span>Lưu mẫu</span>
+                    <span>Lưu làm mẫu</span>
                   </button>
                 )}
 
@@ -200,26 +198,22 @@ export function CriterionFormHeader({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            title="Hủy"
-            aria-label="Hủy"
-            className="hover:text-danger flex size-9 items-center justify-center rounded-lg border border-transparent text-slate-700 transition hover:border-slate-200 hover:bg-slate-100 active:scale-98 disabled:opacity-50"
+            title="Huỷ"
+            aria-label="Huỷ"
+            className="flex h-8 items-center justify-center rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 active:scale-98 disabled:opacity-50"
           >
-            <X className="size-5" />
+            Huỷ
           </button>
 
           <button
             type="button"
             onClick={onSubmit}
             disabled={isSubmitting}
-            title={isEditing ? 'Lưu thay đổi' : 'Lưu tiêu chí'}
-            aria-label={isEditing ? 'Lưu thay đổi' : 'Lưu tiêu chí'}
-            className="text-accent hover:border-accent/30 hover:bg-accent/10 hover:text-accent-strong flex size-9 items-center justify-center rounded-lg border border-transparent transition active:scale-98 disabled:opacity-50"
+            title="Lưu"
+            aria-label="Lưu"
+            className="bg-accent hover:bg-accent-strong flex h-8 items-center justify-center rounded-lg px-3.5 text-xs font-semibold text-white shadow-2xs transition active:scale-98 disabled:opacity-50"
           >
-            {isSubmitting ? (
-              <LoaderCircle className="size-5 animate-spin" />
-            ) : (
-              <Check className="size-5" />
-            )}
+            Lưu
           </button>
         </div>
       </div>

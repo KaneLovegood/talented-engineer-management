@@ -464,6 +464,7 @@ export class ScoringService {
             versionNumber: 1,
             status: 1,
             isActive: 1,
+            scoringPolicy: 1,
             createdAt: 1,
             updatedAt: 1,
             publishedAt: 1,
@@ -809,6 +810,7 @@ export class ScoringService {
               scoringRuleSetId: ruleSetId,
               versionNumber: 1,
               status: 'DRAFT',
+              scoringPolicy: 'SUBMITTED_ONLY',
             },
           ],
           { session },
@@ -906,6 +908,7 @@ export class ScoringService {
               scoringRuleSetId: template._id,
               versionNumber: nextVersionNumber,
               status: 'DRAFT',
+              scoringPolicy: 'SUBMITTED_ONLY',
             },
           ],
           { session },
@@ -1309,7 +1312,15 @@ export class ScoringService {
           { session },
         );
         await this.versionModel.create(
-          [{ _id: versionId, scoringRuleSetId: ruleSetId, versionNumber: 1, status: 'DRAFT' }],
+          [
+            {
+              _id: versionId,
+              scoringRuleSetId: ruleSetId,
+              versionNumber: 1,
+              status: 'DRAFT',
+              scoringPolicy: 'SUBMITTED_ONLY',
+            },
+          ],
           { session },
         );
         for (const sourceCriterion of sourceCriteria) {
@@ -1482,6 +1493,7 @@ export class ScoringService {
               versionNumber: nextVersionNumber,
               status: 'DRAFT',
               isActive: true,
+              scoringPolicy: 'SUBMITTED_ONLY',
             },
           ],
           { session },
@@ -2167,7 +2179,9 @@ export class ScoringService {
       await session.withTransaction(async () => {
         const result = await this.versionModel.updateOne(
           { _id: versionId, status: 'DRAFT', updatedAt: expected },
-          { $set: { status: 'PUBLISHED', publishedAt: new Date() } },
+          {
+            $set: { status: 'PUBLISHED', publishedAt: new Date(), scoringPolicy: 'SUBMITTED_ONLY' },
+          },
           { session },
         );
         if (result.modifiedCount !== 1) {
@@ -3567,6 +3581,15 @@ export class ScoringService {
     const criterionId = uuidv7();
     const rulesContentHash =
       sourceCriterion.rulesContentHash ?? this.computeRulesContentHash(sourceRules);
+    const targetVersion = await this.versionModel
+      .findById(targetVersionId)
+      .session(session)
+      .lean()
+      .exec();
+    const isSubmittedOnly = targetVersion?.scoringPolicy === 'SUBMITTED_ONLY';
+    const fallbackScore = isSubmittedOnly
+      ? Types.Decimal128.fromString('0')
+      : (sourceCriterion.fallbackScore ?? Types.Decimal128.fromString('0'));
     await this.criterionModel.create(
       [
         {
@@ -3584,7 +3607,7 @@ export class ScoringService {
           description: sourceCriterion.description,
           maxScore: sourceCriterion.maxScore,
           weight: sourceCriterion.weight,
-          fallbackScore: sourceCriterion.fallbackScore,
+          fallbackScore,
           isMandatory: sourceCriterion.isMandatory ?? false,
           allowMultipleEvidence: sourceCriterion.allowMultipleEvidence ?? false,
           gpaConfig: sourceCriterion.gpaConfig ?? null,
@@ -3742,6 +3765,7 @@ export class ScoringService {
       publishedAt: version.publishedAt ? new Date(version.publishedAt).toISOString() : null,
       archivedAt: version.archivedAt ? new Date(version.archivedAt).toISOString() : null,
       isActive: version.isActive !== false,
+      scoringPolicy: version.scoringPolicy ?? 'LEGACY',
       ...(usage ? { usage } : {}),
     };
   }

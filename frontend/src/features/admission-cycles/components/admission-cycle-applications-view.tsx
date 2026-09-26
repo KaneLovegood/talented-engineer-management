@@ -1477,15 +1477,21 @@ export function AdmissionCycleApplicationsView() {
                                       : 'border border-slate-200 bg-slate-100 text-slate-500'
                                   }`}
                                 >
-                                  {crit.isMandatory ? 'Thiếu minh chứng' : 'Không nộp'}
+                                  {crit.isMandatory ? 'Chưa khai báo (Bắt buộc)' : 'Chưa khai báo'}
                                 </span>
                               )}
 
                               <div className="flex items-center gap-1.5">
                                 <span className="text-xs text-slate-500">Điểm:</span>
-                                <span className="text-accent font-mono text-sm font-bold">
-                                  {item?.activeScore.toFixed(2)}đ
-                                </span>
+                                {matchedAch || autoScoring[crit.code] === false ? (
+                                  <span className="text-accent font-mono text-sm font-bold">
+                                    {item?.activeScore.toFixed(2)}đ
+                                  </span>
+                                ) : (
+                                  <span className="font-mono text-xs text-slate-400 italic">
+                                    Chưa khai báo
+                                  </span>
+                                )}
                               </div>
                               <button type="button" className="text-slate-400 hover:text-slate-600">
                                 {isCollapsed ? (
@@ -1567,7 +1573,13 @@ export function AdmissionCycleApplicationsView() {
                                   ) : (
                                     <div className="text-accent flex items-center gap-1 font-mono text-xs font-bold">
                                       <span>Điểm hệ thống:</span>
-                                      <span>{item?.autoScore.toFixed(2)}đ</span>
+                                      {matchedAch ? (
+                                        <span>{item?.autoScore.toFixed(2)}đ</span>
+                                      ) : (
+                                        <span className="font-normal text-slate-400 italic">
+                                          Chưa khai báo
+                                        </span>
+                                      )}
                                       <span className="font-normal text-slate-500">
                                         / {crit.maxScore}đ
                                       </span>
@@ -1784,7 +1796,7 @@ export function AdmissionCycleApplicationsView() {
                               ) : (
                                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-4 text-center">
                                   <p className="text-xs text-slate-500">
-                                    Sinh viên chưa nộp minh chứng cho tiêu chí này.
+                                    Sinh viên chưa khai báo minh chứng cho tiêu chí này.
                                   </p>
                                 </div>
                               )}

@@ -751,12 +751,24 @@ export function StudentApplicationStepper({
       });
       await onApplicationChanged();
       notification.success('Đã nộp hồ sơ xét tuyển thành công!');
-    } catch (error) {
+    } catch (error: any) {
+      const errResponse = error?.response?.data;
+      const errCode = errResponse?.code;
       const errText = getApiErrorMessage(error, {
         fallback: 'Không thể nộp hồ sơ. Vui lòng kiểm tra lại.',
       });
       dispatch({ message: { error: true, text: errText }, type: 'message' });
       notification.error(errText);
+
+      if (errCode === 'APPLICATION_FORM_INCOMPLETE') {
+        dispatch({ step: 1, type: 'step' });
+        setShowFormErrors(true);
+      } else {
+        dispatch({ step: 2, type: 'step' });
+        if (errResponse?.criterionCode) {
+          setExpandedCriteria((prev) => ({ ...prev, [errResponse.criterionCode]: true }));
+        }
+      }
     } finally {
       setIsSubmittingApplication(false);
     }

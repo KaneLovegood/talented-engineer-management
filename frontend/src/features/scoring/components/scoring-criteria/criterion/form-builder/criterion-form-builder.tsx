@@ -116,38 +116,6 @@ export function CriterionFormBuilder({
     warningMessage: string;
   } | null>(null);
 
-  const handleAddFileQuestion = () => {
-    const fileCount = fields.filter((f) => f.type === 'file').length + 1;
-    const newKey = `FILE_${Date.now().toString(36).toUpperCase()}`;
-    const newField: AchievementAttributeField = {
-      key: newKey,
-      label: fileCount === 1 ? 'Tệp minh chứng' : `Tệp minh chứng ${fileCount}`,
-      type: 'file',
-      required: false,
-      validation: {
-        maxFiles: 1,
-        maxFileSizeMb: 10,
-        allowedFileTypes: ['pdf', 'image'],
-      },
-    };
-
-    const newBlock: CriterionQuestionBlock = {
-      id: `block_${Date.now()}`,
-      type: 'QUESTION',
-      fieldKey: newKey,
-      control: 'default',
-      description: '',
-    };
-
-    setFields((prev) => [...prev, newField]);
-    setFormLayout((prev) => ({
-      version: 1,
-      blocks: [...prev.blocks, newBlock],
-    }));
-
-    setActiveBlockId(newBlock.id);
-  };
-
   const resolvedLayout = useMemo(
     () => normalizeFormLayout(formLayout, fields),
     [formLayout, fields],
@@ -215,7 +183,8 @@ export function CriterionFormBuilder({
 
   // Add Rule (Field)
   const handleAddQuestion = () => {
-    const label = `Quy tắc ${fields.length + 1}`;
+    const ruleCount = fields.filter((f) => f.type !== 'file').length + 1;
+    const label = `Quy tắc ${ruleCount}`;
     const key = generateUniqueFieldKey(label);
     const newField: AchievementAttributeField = {
       key,
@@ -231,53 +200,31 @@ export function CriterionFormBuilder({
       control: 'default',
     };
 
-    setFields((prev) => [...prev, newField]);
+    const nextFields = (() => {
+      const nonFiles = fields.filter((f) => f.type !== 'file');
+      const fileFiles = fields.filter((f) => f.type === 'file');
+      return [...nonFiles, newField, ...fileFiles];
+    })();
+
+    setFields(nextFields);
     setFormLayout((prev) => {
       const normalized = normalizeFormLayout(prev, fields);
-      return {
-        version: 1,
-        blocks: [...normalized.blocks, newBlock],
-      };
-    });
-    setActiveBlockId(blockId);
-  };
+      const blocks = [...normalized.blocks];
+      const fileIndex = blocks.findIndex((b) => {
+        if (b.type !== 'QUESTION') {
+          return false;
+        }
+        const fKey = (b as CriterionQuestionBlock).fieldKey;
+        return fieldsMap.get(fKey)?.type === 'file';
+      });
 
-  // Add Section
-  const handleAddSection = () => {
-    const blockId = generateBlockId('blk_sec');
-    const newSection: CriterionSectionBlock = {
-      id: blockId,
-      type: 'SECTION',
-      title: 'Phần mới không có tiêu đề',
-      description: '',
-    };
+      if (fileIndex >= 0) {
+        blocks.splice(fileIndex, 0, newBlock);
+      } else {
+        blocks.push(newBlock);
+      }
 
-    setFormLayout((prev) => {
-      const normalized = normalizeFormLayout(prev, fields);
-      return {
-        version: 1,
-        blocks: [...normalized.blocks, newSection],
-      };
-    });
-    setActiveBlockId(blockId);
-  };
-
-  // Add Text Block
-  const handleAddText = () => {
-    const blockId = generateBlockId('blk_txt');
-    const newTextBlock: CriterionTextBlock = {
-      id: blockId,
-      type: 'TEXT',
-      title: 'Tiêu đề ghi chú',
-      description: 'Nội dung hướng dẫn hoặc ghi chú thêm cho sinh viên.',
-    };
-
-    setFormLayout((prev) => {
-      const normalized = normalizeFormLayout(prev, fields);
-      return {
-        version: 1,
-        blocks: [...normalized.blocks, newTextBlock],
-      };
+      return normalizeFormLayout({ version: 1, blocks }, nextFields);
     });
     setActiveBlockId(blockId);
   };
@@ -285,7 +232,7 @@ export function CriterionFormBuilder({
   // Duplicate Question
   const handleDuplicateQuestion = (block: CriterionQuestionBlock) => {
     const sourceField = fieldsMap.get(block.fieldKey);
-    if (!sourceField) {
+    if (!sourceField || sourceField.type === 'file') {
       return;
     }
 
@@ -317,7 +264,11 @@ export function CriterionFormBuilder({
       setScoringGroups((prev) => [...prev, clonedGroup]);
     }
 
-    setFields((prev) => [...prev, newField]);
+    setFields((prev) => {
+      const nonFiles = prev.filter((f) => f.type !== 'file');
+      const fileFiles = prev.filter((f) => f.type === 'file');
+      return [...nonFiles, newField, ...fileFiles];
+    });
     setFormLayout((prev) => {
       const normalized = normalizeFormLayout(prev, fields);
       const insertIndex = normalized.blocks.findIndex((b) => b.id === block.id);
@@ -325,12 +276,19 @@ export function CriterionFormBuilder({
       if (insertIndex >= 0) {
         nextBlocks.splice(insertIndex + 1, 0, newBlock);
       } else {
-        nextBlocks.push(newBlock);
+        const fileIndex = nextBlocks.findIndex((b) => {
+          if (b.type !== 'QUESTION') {
+            return false;
+          }
+          return fieldsMap.get((b as CriterionQuestionBlock).fieldKey)?.type === 'file';
+        });
+        if (fileIndex >= 0) {
+          nextBlocks.splice(fileIndex, 0, newBlock);
+        } else {
+          nextBlocks.push(newBlock);
+        }
       }
-      return {
-        version: 1,
-        blocks: nextBlocks,
-      };
+      return normalizeFormLayout({ version: 1, blocks: nextBlocks }, [...fields, newField]);
     });
     setActiveBlockId(newBlockId);
   };
@@ -353,6 +311,11 @@ export function CriterionFormBuilder({
   };
 
   const handleDeleteQuestion = (block: CriterionQuestionBlock) => {
+    const targetField = fieldsMap.get(block.fieldKey);
+    if (targetField?.type === 'file') {
+      return;
+    }
+
     const isDirectlyScored = scoringGroupsByFieldKey.has(block.fieldKey);
     const isUsedInMatrix = scoringGroups.some((g) => g.secondaryFieldKey === block.fieldKey);
 
@@ -381,6 +344,16 @@ export function CriterionFormBuilder({
 
   // Reorder Blocks via Drag and Drop
   const handleDragStart = (e: React.DragEvent, index: number) => {
+    const targetBlock = resolvedLayout.blocks[index];
+    if (
+      targetBlock &&
+      targetBlock.type === 'QUESTION' &&
+      fieldsMap.get((targetBlock as CriterionQuestionBlock).fieldKey)?.type === 'file'
+    ) {
+      e.preventDefault();
+      return;
+    }
+
     const target = e.target as HTMLElement | null;
     if (
       target &&
@@ -410,9 +383,31 @@ export function CriterionFormBuilder({
       return;
     }
 
-    const rect = e.currentTarget.getBoundingClientRect();
-    const midY = rect.top + rect.height / 2;
-    const targetDropIndex = e.clientY < midY ? index : index + 1;
+    const fileIndex = resolvedLayout.blocks.findIndex(
+      (b) =>
+        b.type === 'QUESTION' &&
+        fieldsMap.get((b as CriterionQuestionBlock).fieldKey)?.type === 'file',
+    );
+    const maxDropIndex = fileIndex >= 0 ? fileIndex : resolvedLayout.blocks.length;
+
+    const targetBlock = resolvedLayout.blocks[index];
+    const isTargetFile =
+      targetBlock?.type === 'QUESTION' &&
+      fieldsMap.get((targetBlock as CriterionQuestionBlock).fieldKey)?.type === 'file';
+
+    let targetDropIndex: number;
+    if (isTargetFile) {
+      targetDropIndex = index;
+    } else {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const midY = rect.top + rect.height / 2;
+      targetDropIndex = e.clientY < midY ? index : index + 1;
+    }
+
+    if (targetDropIndex > maxDropIndex) {
+      targetDropIndex = maxDropIndex;
+    }
+
     if (targetDropIndex !== dropIndex) {
       setDropIndex(targetDropIndex);
     }
@@ -425,9 +420,17 @@ export function CriterionFormBuilder({
       return;
     }
 
-    let targetIndex = dropIndex;
-    if (draggedBlockIndex < dropIndex) {
-      targetIndex = dropIndex - 1;
+    const fileIndex = resolvedLayout.blocks.findIndex(
+      (b) =>
+        b.type === 'QUESTION' &&
+        fieldsMap.get((b as CriterionQuestionBlock).fieldKey)?.type === 'file',
+    );
+    const maxDropIndex = fileIndex >= 0 ? fileIndex : resolvedLayout.blocks.length;
+    const clampedDropIndex = Math.min(dropIndex, maxDropIndex);
+
+    let targetIndex = clampedDropIndex;
+    if (draggedBlockIndex < clampedDropIndex) {
+      targetIndex = clampedDropIndex - 1;
     }
 
     if (targetIndex !== draggedBlockIndex) {
@@ -435,10 +438,7 @@ export function CriterionFormBuilder({
         const blocks = [...prev.blocks];
         const [dragged] = blocks.splice(draggedBlockIndex, 1);
         blocks.splice(targetIndex, 0, dragged);
-        return {
-          version: 1,
-          blocks,
-        };
+        return normalizeFormLayout({ version: 1, blocks }, fields);
       });
     }
 
@@ -462,13 +462,20 @@ export function CriterionFormBuilder({
     let lastX: number | null = null;
 
     const updateDropFromCoords = (clientX: number, clientY: number) => {
+      const fileIndex = resolvedLayout.blocks.findIndex(
+        (b) =>
+          b.type === 'QUESTION' &&
+          fieldsMap.get((b as CriterionQuestionBlock).fieldKey)?.type === 'file',
+      );
+      const maxDropIndex = fileIndex >= 0 ? fileIndex : resolvedLayout.blocks.length;
+
       const el = document.elementFromPoint(clientX, clientY)?.closest('[data-block-index]');
       if (el) {
         const idx = Number(el.getAttribute('data-block-index'));
         if (!Number.isNaN(idx)) {
           const rect = el.getBoundingClientRect();
           const midY = rect.top + rect.height / 2;
-          const targetDropIndex = clientY < midY ? idx : idx + 1;
+          const targetDropIndex = Math.min(clientY < midY ? idx : idx + 1, maxDropIndex);
           setDropIndex(targetDropIndex);
           return;
         }
@@ -483,7 +490,7 @@ export function CriterionFormBuilder({
         }
         const lastRect = allBlocks[allBlocks.length - 1].getBoundingClientRect();
         if (clientY > lastRect.bottom) {
-          setDropIndex(allBlocks.length);
+          setDropIndex(maxDropIndex);
         }
       }
     };
@@ -629,9 +636,15 @@ export function CriterionFormBuilder({
 
             {/* Blocks List */}
             {resolvedLayout.blocks.map((block, idx) => {
+              const fileIndex = resolvedLayout.blocks.findIndex(
+                (b) =>
+                  b.type === 'QUESTION' &&
+                  fieldsMap.get((b as CriterionQuestionBlock).fieldKey)?.type === 'file',
+              );
               const showTopIndicator = showIndicator && dropIndex === idx;
               const showBottomIndicator =
                 showIndicator &&
+                fileIndex < 0 &&
                 idx === resolvedLayout.blocks.length - 1 &&
                 dropIndex === resolvedLayout.blocks.length;
 
@@ -739,12 +752,7 @@ export function CriterionFormBuilder({
 
           {/* Floating / Sticky Toolbar (Vertically Centered) */}
           <div className="sticky top-1/2 z-30 flex -translate-y-1/2 justify-center lg:block">
-            <FormBuilderToolbar
-              onAddQuestion={handleAddQuestion}
-              onAddSection={handleAddSection}
-              onAddText={handleAddText}
-              onAddEvidence={handleAddFileQuestion}
-            />
+            <FormBuilderToolbar onAddQuestion={handleAddQuestion} />
           </div>
         </div>
       </div>

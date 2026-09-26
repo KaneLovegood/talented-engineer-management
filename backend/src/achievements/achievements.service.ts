@@ -41,7 +41,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty.schema';
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
-import { scoreCriterion } from '../scoring/criterion-scoring';
+import { scoreAchievement, scoreCriterion } from '../scoring/criterion-scoring';
 import {
   type EvaluationCriterionDocument,
   EvaluationCriterionEntity,
@@ -872,9 +872,11 @@ export class AchievementsService implements OnModuleInit {
     const selectedCodes = new Set(links.map((link) => link.criterionCode));
     const missing = profile.filter((item) => item.isMandatory && !selectedCodes.has(item.code));
     if (missing.length) {
-      throw new BadRequestException(
-        `Vui lòng bổ sung tiêu chí bắt buộc: ${missing.map((item) => item.name).join(', ')}.`,
-      );
+      throw new BadRequestException({
+        code: 'MANDATORY_CRITERIA_MISSING',
+        message: `Vui lòng bổ sung tiêu chí bắt buộc: ${missing.map((item) => item.name).join(', ')}.`,
+        missingCriteria: missing.map((item) => ({ code: item.code, name: item.name })),
+      });
     }
 
     const sourceIds = [...new Set(links.map((link) => link.sourceAchievementId))];
@@ -905,26 +907,129 @@ export class AchievementsService implements OnModuleInit {
           .session(session)
           .lean()
           .exec();
-        const selectedAchievementIds = [
-          ...new Set(currentLinks.map((link) => link.sourceAchievementId)),
-        ];
-        if (application.submissionMethod === 'ONLINE') {
-          const evidenceLinks = await this.achievementFileModel
-            .find({ achievementId: { $in: selectedAchievementIds }, deletedAt: null })
-            .select({ achievementId: 1 })
-            .session(session)
-            .lean()
-            .exec();
-          const withEvidence = new Set(evidenceLinks.map((link) => link.achievementId));
-          const missingEvidenceAchievementIds = selectedAchievementIds.filter(
-            (id) => !withEvidence.has(id),
-          );
-          if (missingEvidenceAchievementIds.length) {
+
+        const currentSelectedCodes = new Set(currentLinks.map((link) => link.criterionCode));
+        const txMissing = profile.filter(
+          (item) => item.isMandatory && !currentSelectedCodes.has(item.code),
+        );
+        if (txMissing.length) {
+          throw new BadRequestException({
+            code: 'MANDATORY_CRITERIA_MISSING',
+            message: `Vui lòng bổ sung tiêu chí bắt buộc: ${txMissing.map((item) => item.name).join(', ')}.`,
+            missingCriteria: txMissing.map((item) => ({ code: item.code, name: item.name })),
+          });
+        }
+
+        const version =
+          cycle.scoringRuleSetVersionId && typeof this.ruleSetVersionModel?.findById === 'function'
+            ? await this.ruleSetVersionModel
+                .findById(cycle.scoringRuleSetVersionId)
+                .session(session)
+                .lean()
+                .exec()
+            : null;
+        const policy = version?.scoringPolicy ?? 'LEGACY';
+
+        // Validate each declaration attached to the application
+        for (const link of currentLinks) {
+          const criterion = profile.find((c) => c.code === link.criterionCode);
+          if (!criterion) {
             throw new BadRequestException({
-              code: 'APPLICATION_EVIDENCE_REQUIRED',
-              message: 'Một số thành tích chưa có tệp minh chứng.',
-              achievementIds: missingEvidenceAchievementIds,
+              code: 'CRITERION_NOT_FOUND',
+              criterionCode: link.criterionCode,
+              message: `Tiêu chí ${link.criterionCode} không thuộc đợt xét tuyển.`,
             });
+          }
+
+          const snapshot = (link.achievementSnapshot || {}) as any;
+          const attrs = (snapshot.attributes || {}) as Record<string, any>;
+
+          // 1. Schema check: required fields must be present and non-empty
+          for (const field of criterion.inputSchema || []) {
+            if (field.required) {
+              const valByKey = attrs[field.key];
+              const valByMapsTo = field.mapsTo ? attrs[field.mapsTo] : undefined;
+              let isSatisfied =
+                (valByKey !== undefined && valByKey !== null && String(valByKey).trim() !== '') ||
+                (valByMapsTo !== undefined &&
+                  valByMapsTo !== null &&
+                  String(valByMapsTo).trim() !== '');
+
+              if (!isSatisfied) {
+                if (
+                  (field.mapsTo === 'GPA' ||
+                    field.mapsTo === 'CONDUCT_SCORE' ||
+                    field.key === 'GPA' ||
+                    field.key === 'CONDUCT_SCORE') &&
+                  snapshot.numericValue !== null &&
+                  snapshot.numericValue !== undefined &&
+                  snapshot.numericValue !== ''
+                ) {
+                  isSatisfied = true;
+                } else if (
+                  (field.mapsTo === 'CERTIFICATE_TYPE' || field.mapsTo === 'AWARD_RANK') &&
+                  snapshot.level &&
+                  String(snapshot.level).trim() !== ''
+                ) {
+                  isSatisfied = true;
+                }
+              }
+
+              if (!isSatisfied) {
+                throw new BadRequestException({
+                  code: 'CRITERION_DECLARATION_INVALID',
+                  criterionCode: criterion.code,
+                  criterionName: criterion.name,
+                  fieldKey: field.key,
+                  fieldLabel: field.label || field.key,
+                  message: `Tiêu chí "${criterion.name}" thiếu trường bắt buộc "${field.label || field.key}".`,
+                });
+              }
+            }
+          }
+
+          // 2. Evidence file check for ONLINE submissions
+          if (application.submissionMethod === 'ONLINE') {
+            const linkFiles = await this.achievementFileModel
+              .find({ achievementId: link.sourceAchievementId, deletedAt: null })
+              .session(session)
+              .lean()
+              .exec();
+            if (!linkFiles.length) {
+              throw new BadRequestException({
+                code: 'CRITERION_EVIDENCE_REQUIRED',
+                criterionCode: criterion.code,
+                criterionName: criterion.name,
+                message: `Tiêu chí "${criterion.name}" chưa có tệp minh chứng hợp lệ.`,
+              });
+            }
+            const fileIds = linkFiles.map((f) => f.fileId);
+            const validFiles = await this.fileModel
+              .find({ _id: { $in: fileIds }, deletedAt: null, uploadedBy: user.id })
+              .session(session)
+              .lean()
+              .exec();
+            if (!validFiles.length) {
+              throw new BadRequestException({
+                code: 'CRITERION_EVIDENCE_REQUIRED',
+                criterionCode: criterion.code,
+                criterionName: criterion.name,
+                message: `Tệp minh chứng của tiêu chí "${criterion.name}" không hợp lệ hoặc không thuộc về sinh viên.`,
+              });
+            }
+          }
+
+          // 3. Rule matching check in SUBMITTED_ONLY policy
+          if (policy === 'SUBMITTED_ONLY') {
+            const evaluation = scoreAchievement(criterion as any, link as any, 'SUBMITTED_ONLY');
+            if (evaluation.fellBack) {
+              throw new BadRequestException({
+                code: 'CRITERION_RULE_UNMATCHED',
+                criterionCode: criterion.code,
+                criterionName: criterion.name,
+                message: `Khai báo của tiêu chí "${criterion.name}" không khớp với bất kỳ quy tắc tính điểm nào. Vui lòng kiểm tra và chỉnh sửa lại khai báo.`,
+              });
+            }
           }
         }
         const result = await this.applicationModel.findOneAndUpdate(
@@ -3640,6 +3745,12 @@ export class AchievementsService implements OnModuleInit {
     versionId: string,
     mode: CriterionScoreMode,
   ): Promise<any[]> {
+    const version =
+      versionId && typeof this.ruleSetVersionModel?.findById === 'function'
+        ? await this.ruleSetVersionModel.findById(versionId).lean().exec()
+        : null;
+    const policy = (version as any)?.scoringPolicy ?? 'LEGACY';
+
     const criteria = await this.criterionModel
       .find({ scoringRuleSetVersionId: versionId })
       .lean()
@@ -3653,11 +3764,19 @@ export class AchievementsService implements OnModuleInit {
       )
       .lean()
       .exec();
-    return criteria.map((criterion) => {
+
+    const targetCriteria =
+      policy === 'SUBMITTED_ONLY'
+        ? criteria.filter((criterion) =>
+            achievements.some((achievement) => achievement.criterionCode === criterion.code),
+          )
+        : criteria;
+
+    return targetCriteria.map((criterion) => {
       const matches = achievements.filter(
         (achievement) => achievement.criterionCode === criterion.code,
       );
-      const score = scoreCriterion(criterion as any, matches as any);
+      const score = scoreCriterion(criterion as any, matches as any, policy);
       if (mode === 'FINAL') {
         return score;
       }

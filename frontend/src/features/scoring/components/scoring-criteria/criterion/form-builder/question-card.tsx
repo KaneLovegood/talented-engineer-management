@@ -69,6 +69,8 @@ export function QuestionCard({
   onUpdateScoringGroup,
   scoringGroup,
 }: QuestionCardProps) {
+  const [isHandleHovered, setIsHandleHovered] = useState(false);
+  const canDrag = field.type !== 'file' && (isHandleHovered || Boolean(isDragging));
   const [showValidationSettings, setShowValidationSettings] = useState(false);
   const [pendingTypeChange, setPendingTypeChange] = useState<{
     type: AttributeFieldType;
@@ -222,10 +224,13 @@ export function QuestionCard({
       aria-label={`Quy tắc: ${field.label || 'Chưa đặt tên'}`}
       onClick={onSelect}
       onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
+      onDragEnd={(e) => {
+        setIsHandleHovered(false);
+        onDragEnd?.(e);
+      }}
       onDragOver={onDragOver}
       onDrop={onDrop}
-      draggable
+      draggable={canDrag}
       className={`group relative rounded-xl border bg-white p-5 transition-all duration-200 sm:p-6 ${
         isDragging ? 'border-dashed border-slate-400 opacity-40' : ''
       } ${
@@ -234,15 +239,20 @@ export function QuestionCard({
           : 'border-line hover:border-slate-300 hover:shadow-2xs'
       }`}
     >
-      {/* Drag handle at top */}
-      <div className="mb-2 flex items-center justify-center">
-        <div
-          title="Kéo để thay đổi thứ tự"
-          className="group-hover:text-accent flex cursor-grab items-center justify-center text-slate-400 transition active:cursor-grabbing"
-        >
-          <GripVertical className="size-4 rotate-90" />
+      {/* Drag handle at top (hidden for file upload questions) */}
+      {field.type !== 'file' && (
+        <div className="mb-2 flex items-center justify-center">
+          <div
+            title="Kéo để thay đổi thứ tự"
+            onMouseEnter={() => setIsHandleHovered(true)}
+            onMouseLeave={() => setIsHandleHovered(false)}
+            onMouseDown={() => setIsHandleHovered(true)}
+            className="group-hover:text-accent flex cursor-grab items-center justify-center rounded px-4 py-1 text-slate-400 transition hover:bg-slate-100 active:cursor-grabbing"
+          >
+            <GripVertical className="size-4 rotate-90" />
+          </div>
         </div>
-      </div>
+      )}
 
       {isActive ? (
         /* Active Editor Mode */
@@ -264,6 +274,7 @@ export function QuestionCard({
                 currentType={field.type}
                 currentControl={control}
                 onChange={handleTypeChange}
+                disabled={field.type === 'file'}
               />
             </div>
           </div>
@@ -285,8 +296,54 @@ export function QuestionCard({
               <QuestionOptionsEditor
                 options={field.options ?? []}
                 control={control}
+                isMultiSelect={Boolean(
+                  field.validation?.maxSelect &&
+                  (field.validation.maxSelect > 1 || field.validation.maxSelect === 0),
+                )}
+                allowOther={Boolean(field.validation?.allowOther)}
+                onToggleAllowOther={(allow) =>
+                  onUpdateField({
+                    ...field,
+                    validation: {
+                      ...field.validation,
+                      allowOther: allow,
+                    },
+                  })
+                }
                 onChangeOptions={handleOptionsChange}
               />
+
+              {control === 'radio' && (
+                <div className="flex flex-wrap items-center gap-3 pt-3 text-xs text-slate-700">
+                  <span className="font-medium text-slate-800">Số câu được chọn:</span>
+                  <select
+                    value={field.validation?.maxSelect ?? 1}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      onUpdateField({
+                        ...field,
+                        validation: {
+                          ...field.validation,
+                          maxSelect: val === 1 ? undefined : val,
+                        },
+                      });
+                    }}
+                    className="focus:border-accent rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 outline-none"
+                  >
+                    <option value={1}>Chỉ chọn 1 đáp án (Đơn lựa chọn)</option>
+                    <option value={2}>Tối đa 2 đáp án (Mô hình 2/3)</option>
+                    <option value={3}>Tối đa 3 đáp án</option>
+                    <option value={4}>Tối đa 4 đáp án</option>
+                    <option value={5}>Tối đa 5 đáp án</option>
+                    <option value={0}>Không giới hạn (Nhiều lựa chọn)</option>
+                  </select>
+                  {field.validation?.maxSelect && field.validation.maxSelect > 1 && (
+                    <span className="text-[11px] text-amber-600">
+                      * Cho phép chọn tối đa {field.validation.maxSelect} câu trả lời đồng thời.
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -558,22 +615,26 @@ export function QuestionCard({
 
           {/* Bottom Action Controls (Google Forms Style) */}
           <div className="border-line flex items-center justify-end gap-2 border-t pt-4">
-            <button
-              type="button"
-              onClick={onDuplicate}
-              title="Tạo bản sao quy tắc này"
-              className="flex size-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 active:scale-95"
-            >
-              <Copy className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onDelete}
-              title="Xóa quy tắc này"
-              className="flex size-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-red-50 hover:text-red-600 active:scale-95"
-            >
-              <Trash2 className="size-4" />
-            </button>
+            {field.type !== 'file' && (
+              <button
+                type="button"
+                onClick={onDuplicate}
+                title="Tạo bản sao quy tắc này"
+                className="flex size-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 active:scale-95"
+              >
+                <Copy className="size-4" />
+              </button>
+            )}
+            {field.type !== 'file' && (
+              <button
+                type="button"
+                onClick={onDelete}
+                title="Xóa quy tắc này"
+                className="flex size-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-red-50 hover:text-red-600 active:scale-95"
+              >
+                <Trash2 className="size-4" />
+              </button>
+            )}
 
             <div className="mx-1 h-5 w-px bg-slate-200" />
 
@@ -621,12 +682,37 @@ export function QuestionCard({
           <div className="pt-1">
             {field.type === 'select' && control === 'radio' && (
               <div className="space-y-1.5">
+                {field.validation?.maxSelect && field.validation.maxSelect > 1 && (
+                  <span className="inline-block rounded bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+                    Tối đa {field.validation.maxSelect} lựa chọn
+                  </span>
+                )}
                 {(field.options?.slice(0, 3) ?? ['Lựa chọn 1', 'Lựa chọn 2']).map((opt, i) => (
                   <div key={i} className="flex items-center gap-2 text-xs text-slate-600">
-                    <div className="size-3 rounded-full border border-slate-300" />
+                    <div
+                      className={
+                        field.validation?.maxSelect &&
+                        (field.validation.maxSelect > 1 || field.validation.maxSelect === 0)
+                          ? 'size-3 rounded-xs border border-slate-300'
+                          : 'size-3 rounded-full border border-slate-300'
+                      }
+                    />
                     <span>{opt}</span>
                   </div>
                 ))}
+                {field.validation?.allowOther && (
+                  <div className="flex items-center gap-2 text-xs text-slate-500 italic">
+                    <div
+                      className={
+                        field.validation?.maxSelect &&
+                        (field.validation.maxSelect > 1 || field.validation.maxSelect === 0)
+                          ? 'size-3 rounded-xs border border-slate-300'
+                          : 'size-3 rounded-full border border-slate-300'
+                      }
+                    />
+                    <span>Mục khác...</span>
+                  </div>
+                )}
                 {(field.options?.length ?? 0) > 3 && (
                   <p className="text-[10px] text-slate-500">
                     + {field.options ? field.options.length - 3 : 0} lựa chọn khác

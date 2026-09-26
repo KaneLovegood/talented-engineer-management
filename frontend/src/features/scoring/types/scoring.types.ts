@@ -273,6 +273,7 @@ export interface RuleSetVersion {
   publishedAt: string | null;
   archivedAt: string | null;
   isActive: boolean;
+  scoringPolicy?: 'LEGACY' | 'SUBMITTED_ONLY';
   /** Present when the API reports whether the version is bound to a program or a cycle. */
   usage?: RuleSetVersionUsage;
 }

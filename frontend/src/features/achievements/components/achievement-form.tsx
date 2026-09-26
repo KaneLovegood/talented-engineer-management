@@ -129,10 +129,39 @@ function fieldSchema(field: AchievementAttributeField): z.ZodType {
     }
   }
 
-  if (field.type === 'select' && field.options?.length) {
-    strSchema = strSchema.refine((val) => !val || field.options?.includes(val), {
-      message: `${field.label} không hợp lệ.`,
-    });
+  if (field.type === 'select') {
+    const isMulti = Boolean(v?.maxSelect && (v.maxSelect > 1 || v.maxSelect === 0));
+    if (isMulti) {
+      let arrSchema = z.array(z.string());
+      if (v?.maxSelect && v.maxSelect > 0) {
+        arrSchema = arrSchema.refine((items) => items.length <= v.maxSelect!, {
+          message: `${field.label} chỉ được chọn tối đa ${v.maxSelect} lựa chọn.`,
+        });
+      }
+      if (v?.minSelect && v.minSelect > 0) {
+        arrSchema = arrSchema.refine((items) => items.length >= v.minSelect!, {
+          message: `${field.label} phải chọn tối thiểu ${v.minSelect} lựa chọn.`,
+        });
+      }
+      if (field.required) {
+        return arrSchema.refine((items) => items.length > 0, {
+          message: `Vui lòng chọn ${field.label.toLowerCase()}.`,
+        });
+      }
+      return arrSchema.optional().nullable();
+    }
+
+    if (field.options?.length && !v?.allowOther) {
+      strSchema = strSchema.refine((val) => !val || field.options?.includes(val), {
+        message: `${field.label} không hợp lệ.`,
+      });
+    }
+    if (field.required) {
+      return strSchema.refine((val) => val !== '', {
+        message: `Vui lòng nhập ${field.label.toLowerCase()}.`,
+      });
+    }
+    return strSchema.optional().nullable();
   }
 
   if (field.required) {
