@@ -56,7 +56,7 @@ const DEFAULT_FILE_FIELD: AchievementAttributeField = {
   key: 'FILE_EVIDENCE',
   label: 'Tệp minh chứng',
   type: 'file',
-  required: false,
+  required: true,
   validation: {
     maxFiles: 1,
     maxFileSizeMb: 10,
@@ -111,7 +111,7 @@ export function ScoringCriterionForm({
   });
   const [maxScore, setMaxScore] = useState<number>(criterion?.maxScore ?? 10);
   const [weight, setWeight] = useState<number>(criterion?.weight ?? 1);
-  const [isMandatory, setIsMandatory] = useState<boolean>(criterion?.isMandatory ?? false);
+  const [isMandatory, setIsMandatory] = useState<boolean>(criterion?.isMandatory ?? true);
   const [allowMultipleEvidence, setAllowMultipleEvidence] = useState<boolean>(
     criterion?.allowMultipleEvidence ?? false,
   );
@@ -216,7 +216,6 @@ export function ScoringCriterionForm({
         category: 'OTHER',
         maxScore: finalMaxScore,
         weight,
-        fallbackScore: 0,
         isMandatory,
         allowMultipleEvidence,
         inputSchema: fields,
@@ -319,7 +318,6 @@ export function ScoringCriterionForm({
       description: description.trim(),
       maxScore: finalMaxScore,
       weight: Number(weight) || 1,
-      fallbackScore: 0,
       isMandatory,
       allowMultipleEvidence: finalAllowMultipleEvidence,
       templateCode,

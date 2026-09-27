@@ -1,41 +1,42 @@
 'use client';
 
-import { Eye, Info, RotateCcw, ShieldCheck, X } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import { Calculator, Eye, Info, RotateCcw, ShieldCheck, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
-import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
 import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
-import type { CriterionFormLayout } from '@/features/scoring/types/scoring.types';
+import {
+  CRITERION_PREVIEW_STORAGE_KEY,
+  type CriterionPreviewDraftData,
+} from '@/features/scoring/utils/criterion-preview';
+import {
+  scoreAchievement,
+  type ScoringCriterionLike,
+} from '@/features/scoring/utils/criterion-scoring';
 import { notification } from '@/lib/notification';
 
-interface PreviewDraftData {
-  fields: AchievementAttributeField[];
-  layout: CriterionFormLayout;
-  criterionName: string;
-  criterionDescription?: string;
-  isMandatory?: boolean;
-  maxScore?: number;
-  weight?: number;
-  allowMultipleEvidence?: boolean;
-  hasEvidence?: boolean;
-  timestamp?: number;
-}
-
-const STORAGE_KEY = 'kstn_criterion_preview_draft';
-
 export default function CriterionPreviewPage() {
-  const [draft, setDraft] = useState<PreviewDraftData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [formValues, setFormValues] = useState<Record<string, any>>({});
+  const [draft, setDraft] = useState<CriterionPreviewDraftData | null>(() => {
+    if (typeof window === 'undefined') {
+      return null;
+    }
+    try {
+      const raw = localStorage.getItem(CRITERION_PREVIEW_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as CriterionPreviewDraftData) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [isLoading, setIsLoading] = useState(() => typeof window === 'undefined');
+  const [formValues, setFormValues] = useState<Record<string, unknown>>({});
   const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
   const [isSubmitted, setIsSubmitted] = useState(false);
 
   const loadDraft = () => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(CRITERION_PREVIEW_STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as PreviewDraftData;
+        const parsed = JSON.parse(raw) as CriterionPreviewDraftData;
         setDraft(parsed);
       } else {
         setDraft(null);
@@ -48,19 +49,21 @@ export default function CriterionPreviewPage() {
   };
 
   useEffect(() => {
-    loadDraft();
+    if (typeof window !== 'undefined' && isLoading) {
+      loadDraft();
+    }
 
     // Listen for cross-tab updates if builder updates the draft
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY) {
+      if (e.key === CRITERION_PREVIEW_STORAGE_KEY) {
         loadDraft();
       }
     };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
-  }, []);
+  }, [isLoading]);
 
-  const handleFieldChange = (key: string, val: any) => {
+  const handleFieldChange = (key: string, val: unknown) => {
     setFormValues((prev) => ({ ...prev, [key]: val }));
   };
 
@@ -70,6 +73,50 @@ export default function CriterionPreviewPage() {
     setIsSubmitted(false);
     notification.info('Đã đặt lại các trường nhập liệu.');
   };
+
+  const criterionLike = useMemo<ScoringCriterionLike>(() => {
+    return {
+      id: draft?.id,
+      code: draft?.code ?? 'PREVIEW',
+      name: draft?.criterionName ?? 'Tiêu chí',
+      maxScore: draft?.maxScore ?? 100,
+      weight: draft?.weight ?? 1,
+      inputSchema: draft?.fields ?? [],
+      scoring: draft?.scoring ?? { groups: [] },
+    };
+  }, [draft]);
+
+  const scoringGroups = draft?.scoring?.groups ?? [];
+  const hasScoringRules = scoringGroups.length > 0;
+
+  const simulationResult = useMemo(() => {
+    if (!hasScoringRules) {
+      return null;
+    }
+    return scoreAchievement(criterionLike, {
+      achievementSnapshot: { attributes: formValues },
+    });
+  }, [criterionLike, hasScoringRules, formValues]);
+
+  const weight = draft?.weight ?? 1;
+  const rawScore = simulationResult?.raw ?? 0;
+  const finalScore = Math.round(rawScore * weight * 10_000) / 10_000;
+  const maxScore = draft?.maxScore ?? 0;
+
+  const fieldScores = useMemo<Record<string, number | undefined>>(() => {
+    const scores: Record<string, number> = {};
+    if (!simulationResult?.details) {
+      return scores;
+    }
+    for (const dt of simulationResult.details) {
+      const fieldKey = dt.fieldKey as string | undefined;
+      const score = dt.score as number | undefined;
+      if (fieldKey && typeof score === 'number') {
+        scores[fieldKey] = score;
+      }
+    }
+    return scores;
+  }, [simulationResult]);
 
   const handleSimulateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,6 +205,13 @@ export default function CriterionPreviewPage() {
             </span>
           </div>
           <div className="flex items-center gap-2">
+            {hasScoringRules && (
+              <div className="flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-100/90 px-2.5 py-1 font-mono text-xs font-bold text-emerald-900 shadow-2xs">
+                <Calculator className="size-3.5 text-emerald-700" />
+                <span>Điểm thử:</span>
+                <span className="text-emerald-800">{finalScore} đ</span>
+              </div>
+            )}
             <button
               type="button"
               onClick={handleResetForm}
@@ -198,6 +252,20 @@ export default function CriterionPreviewPage() {
                 </p>
               </div>
             </div>
+
+            {hasScoringRules && (
+              <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+                <div className="text-xs font-bold tracking-wider text-emerald-900 uppercase">
+                  Kết quả tính điểm mô phỏng:
+                </div>
+                <div className="mt-2 flex flex-wrap items-baseline gap-2">
+                  <span className="text-2xl font-bold text-emerald-700">{finalScore} đ</span>
+                  <span className="text-xs text-slate-600">
+                    (Điểm thô: {rawScore} đ · Điểm trần: {maxScore} đ · Hệ số: &times;{weight})
+                  </span>
+                </div>
+              </div>
+            )}
 
             <div className="border-line mt-6 border-t pt-4">
               <button
@@ -264,6 +332,8 @@ export default function CriterionPreviewPage() {
               showEvidenceUpload={draft.hasEvidence ?? draft.allowMultipleEvidence !== undefined}
               evidenceFiles={evidenceFiles}
               onEvidenceFilesChange={setEvidenceFiles}
+              fieldScores={fieldScores}
+              scoringConfig={draft.scoring}
             />
 
             {/* Submit & Reset Action Controls */}

@@ -569,10 +569,7 @@ function StudentDashboardContent() {
                         !isNaN(Number(app.totalScore));
 
                       return (
-                        <tr
-                          key={app.id || app.cycleId || idx}
-                          className="transition-colors hover:bg-slate-50"
-                        >
+                        <tr key={app.id || app.cycleId || idx} className="bg-surface">
                           <td className="px-4 py-3.5 text-center text-slate-500">{idx + 1}</td>
                           <td className="px-4 py-3.5">
                             <div className="text-sm font-bold text-slate-900">
@@ -707,8 +704,9 @@ function StaffDashboardContent() {
       const appCount = (submittedApps as any[]).filter(
         (a: any) => a.programId === p.id || a.programName === p.name,
       ).length;
-      const targetQuota = p.studentsPerClass || 30;
-      const percent = Math.min(100, Math.round((appCount / targetQuota) * 100));
+      const targetQuota = p.totalClassCapacity ?? 0;
+      const percent =
+        targetQuota > 0 ? Math.min(100, Math.round((appCount / targetQuota) * 100)) : 0;
       return {
         id: p.id,
         name: p.name,

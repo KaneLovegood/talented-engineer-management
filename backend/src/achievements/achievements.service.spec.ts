@@ -158,7 +158,6 @@ describe('AchievementsService Logic', () => {
       name: 'GPA',
       maxScore: 10,
       weight: 1,
-      fallbackScore: 0,
       inputSchema: [{ key: 'GPA', type: 'number' }],
       scoring: {
         groups: [

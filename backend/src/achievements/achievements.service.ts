@@ -2614,8 +2614,56 @@ export class AchievementsService implements OnModuleInit {
       };
     });
 
+    const enrollment =
+      application.enrollmentId ||
+      (application.status === 'PUBLISHED' && application.result === 'ADMITTED')
+        ? ((
+            await this.programEnrollmentModel.aggregate<{
+              id: string;
+              classId: string | null;
+              class: { id: string; code: string; name: string } | null;
+            }>([
+              {
+                $match: application.enrollmentId
+                  ? { _id: application.enrollmentId }
+                  : {
+                      entryCycleId: application.evaluationCycleId,
+                      studentId: application.studentId,
+                    },
+              },
+              { $limit: 1 },
+              {
+                $lookup: {
+                  from: 'program_classes',
+                  localField: 'classId',
+                  foreignField: '_id',
+                  as: 'classes',
+                },
+              },
+              {
+                $project: {
+                  _id: 0,
+                  id: '$_id',
+                  classId: 1,
+                  class: {
+                    $cond: [
+                      { $gt: [{ $size: '$classes' }, 0] },
+                      {
+                        id: { $arrayElemAt: ['$classes._id', 0] },
+                        code: { $arrayElemAt: ['$classes.code', 0] },
+                        name: { $arrayElemAt: ['$classes.name', 0] },
+                      },
+                      null,
+                    ],
+                  },
+                },
+              },
+            ])
+          )[0] ?? null)
+        : null;
     return {
       id: application._id,
+      enrollment,
       applicationForm: application.applicationForm ?? null,
       studyPlan: application.studyPlan ?? null,
       applicationPdfFileId: application.applicationPdfFileId ?? null,
@@ -2650,7 +2698,7 @@ export class AchievementsService implements OnModuleInit {
   ): Promise<ActiveCycleResponse> {
     const ruleSetName = ruleSet?.name ?? cycle.name;
     const versionCode = version ? `Phiên bản ${version.versionNumber}` : 'Phiên bản 1';
-    const programCode = ruleSet?.programId ?? 'KSTN';
+    const programCode = ruleSet?.entryCohortCode ?? 'KSTN';
 
     let program: any = null;
     let faculty: any = null;
@@ -2698,11 +2746,6 @@ export class AchievementsService implements OnModuleInit {
           item.maxScore !== undefined && item.maxScore !== null ? Number(item.maxScore) : 0;
         const weightNum =
           item.weight !== undefined && item.weight !== null ? Number(item.weight) : 1;
-        const fallbackScoreNum =
-          item.fallbackScore !== undefined && item.fallbackScore !== null
-            ? Number(item.fallbackScore)
-            : 0;
-
         return {
           achievementTypeId: item.achievementTypeId ?? null,
           code: item.code,
@@ -2716,7 +2759,6 @@ export class AchievementsService implements OnModuleInit {
           pointsDescription: String(maxScoreNum),
           maxScore: maxScoreNum,
           weight: weightNum,
-          fallbackScore: fallbackScoreNum,
           allowMultipleEvidence: Boolean(item.allowMultipleEvidence),
           scoring: item.scoring ?? { groups: [] },
           gpaConfig: item.gpaConfig ?? null,

@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import { ConflictException, Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import type { ClientSession, Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
@@ -28,7 +28,30 @@ export class ProgramClassesRepository {
     private readonly studentModel: Model<StudentDocument>,
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
+    @InjectConnection()
+    private readonly connection: Connection,
   ) {}
+
+  private async withAllocation<T>(programId: string, work: (session: ClientSession) => Promise<T>) {
+    const session = await this.connection.startSession();
+    try {
+      return await session.withTransaction(async () => {
+        const program = await this.programModel
+          .findOneAndUpdate(
+            { _id: programId, archivedAt: null },
+            { $inc: { allocationRevision: 1 } },
+            { returnDocument: 'after', session },
+          )
+          .exec();
+        if (!program) {
+          throw new ConflictException('Chương trình không tồn tại hoặc đã được lưu trữ.');
+        }
+        return work(session);
+      });
+    } finally {
+      await session.endSession();
+    }
+  }
 
   findProgram(programId: string) {
     return this.programModel.findById(programId).exec();
@@ -46,28 +69,95 @@ export class ProgramClassesRepository {
     return this.enrollmentModel.findOne({ programId, status: 'ACTIVE', studentId }).lean().exec();
   }
 
-  moveEnrollment(enrollmentId: string, expectedClassId: string | null, classId: string | null) {
-    return this.enrollmentModel
-      .findOneAndUpdate(
-        { _id: enrollmentId, classId: expectedClassId, status: 'ACTIVE' },
-        { $set: { classId } },
-        { returnDocument: 'after' },
-      )
-      .exec();
+  moveEnrollment(
+    enrollmentId: string,
+    expectedClassId: string | null,
+    classId: string | null,
+    programId: string,
+  ) {
+    return this.withAllocation(programId, async (session) => {
+      if (classId && classId !== expectedClassId) {
+        const target = await this.classModel
+          .findOne({ _id: classId, programId })
+          .session(session)
+          .lean()
+          .exec();
+        if (!target || !Number.isInteger(target.capacity) || target.capacity < 1) {
+          throw new ConflictException({ code: 'PROGRAM_CLASS_NOT_CONFIGURED' });
+        }
+        const occupied = await this.enrollmentModel
+          .countDocuments({ classId, status: 'ACTIVE' })
+          .session(session)
+          .exec();
+        if (occupied >= target.capacity) {
+          throw new ConflictException({
+            code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED',
+            availableSeats: 0,
+            requiredSeats: 1,
+          });
+        }
+      }
+      return this.enrollmentModel
+        .findOneAndUpdate(
+          { _id: enrollmentId, programId, classId: expectedClassId, status: 'ACTIVE' },
+          { $set: { classId } },
+          { returnDocument: 'after', session },
+        )
+        .exec();
+    });
   }
 
   createClass(programId: string, code: string, name: string, capacity: number) {
-    return this.classModel.create({ _id: uuidv7(), capacity, code, name, programId });
+    return this.withAllocation(programId, async (session) => {
+      const [created] = await this.classModel.create(
+        [{ _id: uuidv7(), capacity, code, name, programId }],
+        { session },
+      );
+      return created;
+    });
   }
 
-  updateClass(classId: string, input: { capacity?: number; code?: string; name?: string }) {
-    return this.classModel
-      .findByIdAndUpdate(classId, { $set: input }, { returnDocument: 'after' })
-      .exec();
+  updateClass(
+    classId: string,
+    input: { capacity?: number; code?: string; name?: string },
+    programId: string,
+  ) {
+    return this.withAllocation(programId, async (session) => {
+      if (input.capacity !== undefined) {
+        const memberCount = await this.enrollmentModel
+          .countDocuments({ classId, status: 'ACTIVE' })
+          .session(session)
+          .exec();
+        if (input.capacity < memberCount) {
+          throw new ConflictException({
+            code: 'PROGRAM_CLASS_CAPACITY_BELOW_ENROLLMENT',
+            memberCount,
+            requestedCapacity: input.capacity,
+          });
+        }
+      }
+      return this.classModel
+        .findOneAndUpdate(
+          { _id: classId, programId },
+          { $set: input },
+          { returnDocument: 'after', session },
+        )
+        .exec();
+    });
   }
 
-  deleteClass(classId: string) {
-    return this.classModel.findByIdAndDelete(classId).exec();
+  deleteClass(classId: string, programId: string) {
+    return this.withAllocation(programId, async (session) => {
+      if (
+        await this.enrollmentModel
+          .countDocuments({ classId, status: 'ACTIVE' })
+          .session(session)
+          .exec()
+      ) {
+        throw new ConflictException('Chỉ có thể xóa lớp khi không còn sinh viên đang hoạt động.');
+      }
+      return this.classModel.findOneAndDelete({ _id: classId, programId }, { session }).exec();
+    });
   }
 
   countEnrollmentsInClass(classId: string) {
@@ -159,13 +249,8 @@ export class ProgramClassesRepository {
       { $group: { _id: '$classId', memberCount: { $sum: 1 } } },
     ]);
     const countByClassId = new Map(counts.map((item) => [item._id, item.memberCount]));
-    const legacyCapacity = classes.some((item) => item.capacity === undefined)
-      ? (await this.programModel.findById(programId).select('studentsPerClass').lean().exec())
-          ?.studentsPerClass
-      : undefined;
     return classes.map((item) => ({
       ...item,
-      capacity: item.capacity ?? legacyCapacity,
       memberCount: countByClassId.get(item._id) ?? 0,
     }));
   }

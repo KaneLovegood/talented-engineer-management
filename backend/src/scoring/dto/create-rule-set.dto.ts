@@ -22,7 +22,7 @@ export class CreateRuleSetDto {
     message: 'Khóa áp dụng phải có dạng K theo sau bởi chữ số, ví dụ K18.',
   })
   @MaxLength(100)
-  programId!: string;
+  entryCohortCode!: string;
 
   @IsString()
   @MaxLength(200)

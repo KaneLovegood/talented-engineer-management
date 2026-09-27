@@ -13,8 +13,8 @@ export class ScoringRuleSetEntity {
   @Prop({ default: uuidv7, type: String })
   _id!: string;
 
-  @Prop({ index: true, required: true, trim: true, type: String })
-  programId!: string;
+  @Prop({ default: null, index: true, trim: true, type: String })
+  entryCohortCode!: string | null;
 
   @Prop({ index: true, required: true, type: String })
   ownerMajorHeadId!: string;
@@ -79,8 +79,19 @@ export class ScoringRuleSetEntity {
 export type ScoringRuleSetDocument = HydratedDocument<ScoringRuleSetEntity>;
 export const ScoringRuleSetSchema = SchemaFactory.createForClass(ScoringRuleSetEntity);
 ScoringRuleSetSchema.index(
-  { ownerMajorHeadId: 1, programId: 1, name: 1 },
-  { unique: true, partialFilterExpression: { deletedAt: null } },
+  { ownerMajorHeadId: 1, entryCohortCode: 1, name: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      deletedAt: null,
+      isSystemTemplate: false,
+      entryCohortCode: { $exists: true },
+    },
+  },
+);
+ScoringRuleSetSchema.index(
+  { ownerMajorHeadId: 1, templateKind: 1, name: 1 },
+  { unique: true, partialFilterExpression: { deletedAt: null, isSystemTemplate: true } },
 );
 ScoringRuleSetSchema.index(
   { templateCode: 1 },

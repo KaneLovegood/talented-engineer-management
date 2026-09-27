@@ -2,7 +2,6 @@
 
 import {
   ArrowRight,
-  Calculator,
   Calendar,
   ChevronDown,
   ChevronUp,
@@ -17,7 +16,6 @@ import {
   Pencil,
   Scale,
   Sliders,
-  Sparkles,
   Tag,
   Trash2,
   Type,
@@ -32,12 +30,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { CriterionPreviewDialog } from '@/features/scoring/components/scoring-criteria/dialogs/criterion-preview-dialog';
 import type {
   EvaluationCriterion,
   ScoringGroup,
   ScoringMethod,
 } from '@/features/scoring/types/scoring.types';
+import { openCriterionPreviewFromCriterion } from '@/features/scoring/utils/criterion-preview';
 
 const FIELD_TYPE_LABELS: Record<string, string> = {
   text: 'Văn bản ngắn',
@@ -282,7 +280,7 @@ export interface ScoringCriteriaTableProps {
   isEditable?: boolean;
   onEdit: (criterion: EvaluationCriterion) => void;
   onDelete: (criterionId: string) => void;
-  onPreview: (criterion: EvaluationCriterion) => void;
+  onPreview?: (criterion: EvaluationCriterion) => void;
 }
 
 export function ScoringCriteriaTable({
@@ -295,8 +293,6 @@ export function ScoringCriteriaTable({
 }: ScoringCriteriaTableProps) {
   const { canDelete, canUpdate } = useRbac();
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
-  const [previewStudentCriterion, setPreviewStudentCriterion] =
-    useState<EvaluationCriterion | null>(null);
 
   const toggleExpand = (criterionId: string) => {
     setExpandedIds((prev) => {
@@ -354,9 +350,7 @@ export function ScoringCriteriaTable({
                 return fields.find((f) => f.key.toUpperCase() === key.toUpperCase())?.label ?? key;
               };
 
-              const rowBgClass = isExpanded
-                ? 'bg-slate-50/70'
-                : 'transition-colors hover:bg-slate-50/50';
+              const rowBgClass = isExpanded ? 'bg-slate-50/70' : 'bg-surface';
 
               return (
                 <React.Fragment key={criterion.id}>
@@ -384,13 +378,7 @@ export function ScoringCriteriaTable({
                             </span>
                           ) : (
                             <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
-                              Tự chọn
-                            </span>
-                          )}
-                          {criterion.templateCode && (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
-                              <Sparkles className="size-2.5 text-amber-600" />
-                              Mẫu
+                              Không bắt buộc
                             </span>
                           )}
                         </div>
@@ -453,14 +441,15 @@ export function ScoringCriteriaTable({
                               )}
                             </DropdownMenuItem>
 
-                            <DropdownMenuItem onClick={() => setPreviewStudentCriterion(criterion)}>
+                            <DropdownMenuItem
+                              onClick={() =>
+                                onPreview
+                                  ? onPreview(criterion)
+                                  : openCriterionPreviewFromCriterion(criterion)
+                              }
+                            >
                               <Eye className="size-4 shrink-0 text-slate-500" />
-                              <span>Xem form sinh viên</span>
-                            </DropdownMenuItem>
-
-                            <DropdownMenuItem onClick={() => onPreview(criterion)}>
-                              <Calculator className="size-4 shrink-0 text-slate-500" />
-                              <span>Thử nghiệm tính điểm</span>
+                              <span>Xem trước &amp; tính điểm</span>
                             </DropdownMenuItem>
 
                             {isEditable && (canUpdate('CRITERIA') || canDelete('CRITERIA')) && (
@@ -738,13 +727,6 @@ export function ScoringCriteriaTable({
           </tbody>
         </table>
       </div>
-
-      {previewStudentCriterion && (
-        <CriterionPreviewDialog
-          criterion={previewStudentCriterion}
-          onClose={() => setPreviewStudentCriterion(null)}
-        />
-      )}
     </>
   );
 }

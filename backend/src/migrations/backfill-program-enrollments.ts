@@ -12,10 +12,9 @@ async function migrate(): Promise<void> {
   try {
     await client.connect();
     const database = client.db(process.env.MONGODB_DATABASE || undefined);
-    const [applications, cycles, programs] = [
+    const [applications, cycles] = [
       database.collection('applications'),
       database.collection('program_cycles'),
-      database.collection('programs'),
     ];
     const admitted = await applications
       .find(
@@ -27,22 +26,7 @@ async function migrate(): Promise<void> {
     const admissionCycles = await cycles
       .find({ _id: { $in: cycleIds }, type: 'ADMISSION' }, { projection: { _id: 1, programId: 1 } })
       .toArray();
-    const programIds = [...new Set(admissionCycles.map((cycle) => cycle.programId))];
-    const programRows = await programs
-      .find({ _id: { $in: programIds } }, { projection: { _id: 1, currentVersionId: 1 } })
-      .toArray();
     const cycleById = new Map(admissionCycles.map((cycle) => [cycle._id, cycle]));
-    const versionByProgramId = new Map(
-      programRows.map((program) => [program._id, program.currentVersionId]),
-    );
-    const missingVersions = admissionCycles.filter(
-      (cycle) => !versionByProgramId.get(cycle.programId),
-    );
-    if (missingVersions.length) {
-      throw new Error(
-        'Cannot backfill enrollment because one or more programs have no currentVersionId.',
-      );
-    }
     const now = new Date();
     const operations = admitted.flatMap((application) => {
       const cycle = cycleById.get(application.evaluationCycleId);
@@ -65,7 +49,6 @@ async function migrate(): Promise<void> {
                 currentKstnYear: 1,
                 entryCycleId: cycle._id,
                 programId: cycle.programId,
-                programVersionId: versionByProgramId.get(cycle.programId),
                 status: 'ACTIVE',
                 studentId: application.studentId,
               },

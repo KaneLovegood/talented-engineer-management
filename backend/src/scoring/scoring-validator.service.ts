@@ -21,9 +21,6 @@ export class ScoringValidatorService {
 
   findIssues(criterion: CriterionDto): RuleValidationIssue[] {
     const issues: RuleValidationIssue[] = [];
-    if (criterion.fallbackScore > criterion.maxScore) {
-      this.invalid(issues, [], 'Điểm mặc định không được vượt quá điểm tối đa.');
-    }
     if (!criterion.inputDefinition || !criterion.scoring) {
       return issues;
     }

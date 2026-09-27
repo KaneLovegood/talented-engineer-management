@@ -6,7 +6,6 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { CreateProgramDto } from './dto/create-program.dto';
 import { DeleteProgramDto } from './dto/delete-program.dto';
-import { UpdateClassCapacityDto } from './dto/update-class-capacity.dto';
 import { UpdateProgramDto } from './dto/update-program.dto';
 import { UpdateProgramStatusDto } from './dto/update-program-status.dto';
 import { ProgramsService } from './programs.service';
@@ -81,16 +80,6 @@ export class ProgramsController {
   @RequirePermission('PROGRAM_DELETE')
   getDeletionImpact(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.programsService.getDeletionImpact(id, user);
-  }
-
-  @Patch(':id/class-capacity')
-  @RequirePermission('PROGRAM_UPDATE')
-  updateClassCapacity(
-    @Param('id') id: string,
-    @Body() dto: UpdateClassCapacityDto,
-    @CurrentUser() user: AuthUser,
-  ) {
-    return this.programsService.updateClassCapacity(id, dto.studentsPerClass, user);
   }
 
   @Patch(':id/talented-engineer-year')

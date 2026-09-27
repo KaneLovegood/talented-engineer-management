@@ -129,7 +129,7 @@ export function CustomCriterionFieldsEditor({
   // Form states inside Add/Edit Field modal
   const [fieldLabel, setFieldLabel] = useState('');
   const [fieldType, setFieldType] = useState<AttributeFieldType>('text');
-  const [fieldRequired, setFieldRequired] = useState(false);
+  const [fieldRequired, setFieldRequired] = useState(true);
   const [fieldPlaceholder, setFieldPlaceholder] = useState('');
   const [fieldOptionsText, setFieldOptionsText] = useState('');
 
@@ -167,7 +167,7 @@ export function CustomCriterionFieldsEditor({
     setEditingIndex(null);
     setFieldLabel('');
     setFieldType('text');
-    setFieldRequired(false);
+    setFieldRequired(true);
     setFieldPlaceholder('');
     setFieldOptionsText('');
     setValMin('');
@@ -494,11 +494,7 @@ export function CustomCriterionFieldsEditor({
 
                   return (
                     <React.Fragment key={field.key}>
-                      <tr
-                        className={`transition-colors hover:bg-slate-50/60 ${
-                          isExpanded ? 'bg-slate-50/50' : ''
-                        }`}
-                      >
+                      <tr className={isExpanded ? 'bg-slate-50/50' : 'bg-surface'}>
                         {/* STT */}
                         <td className="px-3 py-3 text-center font-mono text-xs text-slate-400">
                           {index + 1}

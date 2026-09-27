@@ -397,16 +397,8 @@ export function ProgramsView() {
                         ? program.entryCohortCode.toUpperCase()
                         : `K${program.entryCohortCode}`;
 
-                    const rowBgClass = isActive
-                      ? 'bg-emerald-50/30 hover:bg-emerald-50/60'
-                      : isDraft
-                        ? 'bg-amber-50/30 hover:bg-amber-50/60'
-                        : isInactive
-                          ? 'bg-rose-50/30 hover:bg-rose-50/60'
-                          : 'bg-slate-50/30 hover:bg-slate-50/60';
-
                     return (
-                      <tr key={program.id} className={`transition-colors ${rowBgClass}`}>
+                      <tr key={program.id} className="bg-surface">
                         {/* STT */}
                         <td className="px-4 py-3.5 text-center text-xs text-slate-400">
                           {index + 1}

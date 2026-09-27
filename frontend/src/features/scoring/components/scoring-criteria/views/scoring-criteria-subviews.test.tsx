@@ -39,7 +39,7 @@ const ruleSets: ScoringRuleSetListResponse = {
   items: [
     {
       id: 'rule-set-1',
-      programId: 'K18',
+      entryCohortCode: 'K18',
       name: 'Bộ tiêu chí có nhiều phiên bản',
       description: '',
       isActive: true,

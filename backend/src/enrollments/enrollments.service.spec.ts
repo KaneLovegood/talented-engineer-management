@@ -4,6 +4,24 @@ import { EnrollmentsService } from './enrollments.service';
 class ClassCapacityRepository {
   readonly enrollments: Array<Record<string, unknown>> = [];
 
+  async withTransaction<T>(work: (session: never) => Promise<T>) {
+    return work({} as never);
+  }
+  async lockAllocation() {
+    return undefined;
+  }
+  async findActiveEnrollments(programId: string, studentIds: string[]) {
+    return this.enrollments.filter(
+      (enrollment) =>
+        enrollment.programId === programId &&
+        enrollment.status === 'ACTIVE' &&
+        studentIds.includes(enrollment.studentId as string),
+    );
+  }
+  async createAdmissions(inputs: Array<Record<string, unknown>>) {
+    return Promise.all(inputs.map((input) => this.createAdmission(input)));
+  }
+
   constructor(readonly classes: Array<{ capacity: number; classId: string }>) {}
 
   async createAdmission(input: Record<string, unknown>) {
@@ -23,7 +41,6 @@ class ClassCapacityRepository {
       currentKstnYear: 1,
       entryCycleId: input.cycleId,
       programId: input.programId,
-      programVersionId: input.programVersionId,
       status: 'ACTIVE',
       studentId: input.studentId,
     };
@@ -52,6 +69,24 @@ class ClassCapacityRepository {
 class InMemoryEnrollmentsRepository {
   readonly enrollments: Array<Record<string, unknown>> = [];
 
+  async withTransaction<T>(work: (session: never) => Promise<T>) {
+    return work({} as never);
+  }
+  async lockAllocation() {
+    return undefined;
+  }
+  async findActiveEnrollments(programId: string, studentIds: string[]) {
+    return this.enrollments.filter(
+      (enrollment) =>
+        enrollment.programId === programId &&
+        enrollment.status === 'ACTIVE' &&
+        studentIds.includes(enrollment.studentId as string),
+    );
+  }
+  async createAdmissions(inputs: Array<Record<string, unknown>>) {
+    return Promise.all(inputs.map((input) => this.createAdmission(input)));
+  }
+
   async createAdmission(input: Record<string, unknown>) {
     const existing = this.enrollments.find(
       (enrollment) =>
@@ -69,7 +104,6 @@ class InMemoryEnrollmentsRepository {
       currentKstnYear: 1,
       entryCycleId: input.cycleId,
       programId: input.programId,
-      programVersionId: input.programVersionId,
       status: 'ACTIVE',
       studentId: input.studentId,
     };
@@ -163,7 +197,6 @@ describe('EnrollmentsService', () => {
       decidedByUserId: '01991f90-5f6b-7000-8000-000000000099',
       effectiveAt: new Date('2026-08-31T00:00:00.000Z'),
       programId: '01991f90-5f6b-7000-8000-000000000002',
-      programVersionId: '01991f90-5f6b-7000-8000-000000000003',
       result: 'ADMITTED' as const,
       studentId: '01991f90-5f6b-7000-8000-000000000004',
       type: 'ADMISSION' as const,
@@ -189,7 +222,6 @@ describe('EnrollmentsService', () => {
       decidedByUserId: '01991f90-5f6b-7000-8000-000000000099',
       effectiveAt: new Date('2026-08-31T00:00:00.000Z'),
       programId: 'program-1',
-      programVersionId: '01991f90-5f6b-7000-8000-000000000003',
       result: 'ADMITTED' as const,
       type: 'ADMISSION' as const,
     };
@@ -209,6 +241,15 @@ describe('EnrollmentsService', () => {
   it('rejects admission when class capacity is not configured', async () => {
     const repository = {
       enrollments: [] as any[],
+      async withTransaction(work: (session: never) => Promise<unknown>) {
+        return work({} as never);
+      },
+      async lockAllocation() {
+        return undefined;
+      },
+      async findActiveEnrollments() {
+        return [];
+      },
       async createAdmission(input: any) {
         const enrollment = { ...input, status: 'ACTIVE', currentKstnYear: 1 };
         this.enrollments.push(enrollment);
@@ -234,7 +275,6 @@ describe('EnrollmentsService', () => {
         decidedByUserId: 'user-1',
         effectiveAt: new Date(),
         programId: 'program-1',
-        programVersionId: 'version-1',
         result: 'ADMITTED',
         studentId: 'student-1',
         type: 'ADMISSION',
@@ -252,7 +292,6 @@ describe('EnrollmentsService', () => {
       decidedByUserId: '01991f90-5f6b-7000-8000-000000000099',
       effectiveAt: new Date('2026-08-31T00:00:00.000Z'),
       programId: '01991f90-5f6b-7000-8000-000000000002',
-      programVersionId: '01991f90-5f6b-7000-8000-000000000003',
       result: 'ADMITTED' as const,
       type: 'ADMISSION' as const,
     };

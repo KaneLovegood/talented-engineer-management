@@ -30,7 +30,6 @@ describe('ScoringService Program authorization', () => {
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
     );
     jest.spyOn(service as any, 'requireOwnedRuleSet').mockResolvedValue({
       templateKind: 'ADMISSION',
@@ -65,10 +64,8 @@ describe('ScoringService Program authorization', () => {
     const versionModel = {
       find: jest.fn().mockReturnValue(query([{ scoringRuleSetId: 'rule-set-1' }])),
     };
-    const programVersionModel = {
-      find: jest
-        .fn()
-        .mockReturnValue(query([{ scoringRuleSetVersionIds: ['rule-set-version-1'] }])),
+    const cycleModel = {
+      find: jest.fn().mockReturnValue(query([{ scoringRuleSetVersionId: 'rule-set-version-1' }])),
     };
     const service = new ScoringService(
       {} as never,
@@ -77,11 +74,10 @@ describe('ScoringService Program authorization', () => {
       {} as never,
       {} as never,
       {} as never,
-      programVersionModel as never,
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
+      cycleModel as never,
       {} as never,
       {} as never,
       {} as never,
@@ -102,7 +98,7 @@ describe('ScoringService Program authorization', () => {
       allowedCoordinatorIds: [],
       majorCode: 'SE',
       ownerMajorHeadId: 'major-head-1',
-      programId: 'K18',
+      entryCohortCode: 'K18',
     };
     const access = service as unknown as {
       canManageRuleSet(actor: AuthUser, target: typeof ruleSet, linkedIds: Set<string>): boolean;
@@ -111,7 +107,7 @@ describe('ScoringService Program authorization', () => {
 
     const linkedIds = await access.getProgramLinkedRuleSetIds(user);
 
-    expect(programVersionModel.find).toHaveBeenCalledWith({ programId: { $in: [programId] } });
+    expect(cycleModel.find).toHaveBeenCalledWith({ programId: { $in: [programId] } });
     expect(access.canManageRuleSet(user, ruleSet, linkedIds)).toBe(true);
     expect(access.canManageRuleSet(user, { ...ruleSet, _id: 'rule-set-2' }, linkedIds)).toBe(false);
   });

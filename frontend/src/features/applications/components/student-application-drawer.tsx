@@ -103,6 +103,13 @@ export function StudentApplicationDrawer({
                   <p className="mt-0.5 text-slate-500">
                     {selectedApp?.cycleName || matchingCycle?.name}
                   </p>
+                  {selectedApp?.enrollment && (
+                    <p className="mt-0.5 text-slate-500">
+                      Lớp KSTN:{' '}
+                      {selectedApp.enrollment.class?.name ??
+                        (selectedApp.enrollment.classId ? 'Lớp học đã bị xoá' : 'Chưa phân lớp')}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

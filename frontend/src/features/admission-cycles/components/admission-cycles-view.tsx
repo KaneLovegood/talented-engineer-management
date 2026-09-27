@@ -253,16 +253,7 @@ export function AdmissionCyclesView() {
                   {filteredCycles.map((cycle, index) => {
                     const program = programMap.get(cycle.programId);
                     const isSupplementary = cycle.roundNumber > 1;
-                    const isOpen = cycle.status === 'IN_PROGRESS';
-                    const isDraft = cycle.status === 'DRAFT';
                     const canEditCycle = hasUpdatePermission && cycle.status === 'DRAFT';
-
-                    const rowBgClass = isOpen
-                      ? 'bg-emerald-50/30 hover:bg-emerald-50/60'
-                      : isDraft
-                        ? 'bg-amber-50/30 hover:bg-amber-50/60'
-                        : 'bg-slate-50/30 hover:bg-slate-50/60';
-
                     const cohortLabel = program?.entryCohortCode
                       ? program.entryCohortCode.startsWith('K') ||
                         program.entryCohortCode.startsWith('k')
@@ -271,7 +262,7 @@ export function AdmissionCyclesView() {
                       : '—';
 
                     return (
-                      <tr key={cycle.id} className={`transition-colors ${rowBgClass}`}>
+                      <tr key={cycle.id} className="bg-surface">
                         {/* STT */}
                         <td className="px-4 py-3.5 text-center text-xs text-slate-400">
                           {index + 1}

@@ -76,7 +76,11 @@ describe('ProgramsService createProgram', () => {
         name: 'Kỹ thuật phần mềm',
       }),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
 
     await service.createProgram(
       {
@@ -122,7 +126,11 @@ describe('ProgramsService createProgram', () => {
         .fn()
         .mockResolvedValue({ code: 'SE', facultyCode: 'FIT', name: 'Software Engineering' }),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
     const input = {
       classes: [{ capacity: 20, code: 'SE18A' }],
       code: 'SE_K18',
@@ -149,7 +157,11 @@ describe('ProgramsService createProgram', () => {
         .fn()
         .mockResolvedValue({ code: 'SE', facultyCode: 'FIT', name: 'Software Engineering' }),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
     const input = {
       classes: [{ capacity: 20, code: 'SE18A' }],
       code: 'SE_K18',
@@ -195,7 +207,11 @@ describe('ProgramsService coordinator scope', () => {
         },
       ]),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
 
     await expect(service.listPrograms(majorHead)).resolves.toEqual([
       expect.objectContaining({ id: 'program-1', totalClassCapacity: 57 }),
@@ -207,7 +223,11 @@ describe('ProgramsService coordinator scope', () => {
     const repository = {
       findPrograms: jest.fn().mockResolvedValue([]),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
 
     await service.listPrograms({
       ...majorHead,
@@ -234,7 +254,11 @@ describe('ProgramsService archive', () => {
         .mockResolvedValueOnce({ archivedAt: new Date('2026-09-21T00:00:00Z'), status: 'INACTIVE' })
         .mockResolvedValueOnce({ archivedAt: null, status: 'INACTIVE' }),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
 
     await expect(service.setArchived('program-1', majorHead, true)).resolves.toMatchObject({
       status: 'INACTIVE',
@@ -252,7 +276,11 @@ describe('ProgramsService archive', () => {
         .fn()
         .mockResolvedValue({ _id: 'program-1', majorCode: 'SE', status: 'ACTIVE' }),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
     await expect(service.setArchived('program-1', majorHead, true)).rejects.toThrow(
       ConflictException,
     );
@@ -268,7 +296,11 @@ describe('ProgramsService incrementTalentedEngineerYear', () => {
         .fn()
         .mockResolvedValue({ _id: programId, talentedEngineerYear: 2 }),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
     const coordinator: AuthUser = {
       ...majorHead,
       majorCodes: [],
@@ -293,7 +325,11 @@ describe('ProgramsService updateTalentedEngineerYear', () => {
         .fn()
         .mockResolvedValue({ _id: programId, talentedEngineerYear: 3 }),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
 
     await expect(service.updateTalentedEngineerYear(programId, 3, majorHead)).resolves.toEqual({
       id: programId,
@@ -304,7 +340,7 @@ describe('ProgramsService updateTalentedEngineerYear', () => {
 
   it('rejects non-positive year numbers', async () => {
     const programId = '01991f90-5f6b-7000-8000-000000000001';
-    const service = new ProgramsService({} as never, {} as never);
+    const service = new ProgramsService({} as never, {} as never, {} as never as never);
 
     await expect(service.updateTalentedEngineerYear(programId, 0, majorHead)).rejects.toThrow(
       'Năm Kỹ sư tài năng phải là số nguyên dương.',
@@ -326,6 +362,63 @@ describe('ProgramsService updateProgramDetails', () => {
     status: 'DRAFT',
   };
 
+  it.each(['DRAFT', 'INACTIVE'])(
+    'derives faculty from the selected major in %s',
+    async (status) => {
+      const repository = {
+        findProgramById: jest.fn().mockResolvedValue({ ...program, status }),
+        findActiveMajorInScope: jest.fn().mockResolvedValue({ code: 'ME', facultyCode: 'FME' }),
+        updateProgramDetails: jest
+          .fn()
+          .mockResolvedValue({ ...program, status, majorCode: 'ME', facultyCode: 'FME' }),
+      };
+      const service = new ProgramsService(repository as never, {} as never, {} as never);
+      await service.updateProgramDetails(programId, { majorCode: 'ME' }, systemAdmin);
+      expect(repository.updateProgramDetails).toHaveBeenCalledWith(
+        programId,
+        { majorCode: 'ME', facultyCode: 'FME' },
+        systemAdmin,
+      );
+    },
+  );
+
+  it.each([{ facultyCode: 'FME' }, { facultyCode: 'FME', majorCode: 'SE' }])(
+    'rejects a mismatched faculty and major: %j',
+    async (dto) => {
+      const repository = {
+        findProgramById: jest.fn().mockResolvedValue(program),
+        findActiveMajorInScope: jest.fn().mockResolvedValue({ code: 'SE', facultyCode: 'FIT' }),
+        updateProgramDetails: jest.fn(),
+      };
+      const service = new ProgramsService(repository as never, {} as never, {} as never);
+      await expect(service.updateProgramDetails(programId, dto, systemAdmin)).rejects.toMatchObject(
+        { status: 400 },
+      );
+      expect(repository.updateProgramDetails).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects an unavailable major and accepts faculty-only when it matches the current major', async () => {
+    const repository = {
+      findProgramById: jest.fn().mockResolvedValue(program),
+      findActiveMajorInScope: jest
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValue({ code: 'SE', facultyCode: 'FIT' }),
+      updateProgramDetails: jest.fn().mockResolvedValue(program),
+    };
+    const service = new ProgramsService(repository as never, {} as never, {} as never);
+    await expect(
+      service.updateProgramDetails(programId, { majorCode: 'MISSING' }, systemAdmin),
+    ).rejects.toMatchObject({ status: 404 });
+    await service.updateProgramDetails(programId, { facultyCode: 'FIT' }, systemAdmin);
+    expect(repository.updateProgramDetails).toHaveBeenCalledWith(
+      programId,
+      { facultyCode: 'FIT' },
+      systemAdmin,
+    );
+  });
+
   it.each([
     ['code', { code: 'SE_K18_ACTIVE' }, majorHead],
     ['entry cohort', { entryCohortCode: 'K19' }, majorHead],
@@ -335,7 +428,11 @@ describe('ProgramsService updateProgramDetails', () => {
     const repository = {
       findProgramById: jest.fn().mockResolvedValue({ ...program, status: 'ACTIVE' }),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
 
     await expect(service.updateProgramDetails(programId, dto, user)).rejects.toThrow(
       'Không thể thay đổi mã chương trình, khóa áp dụng, khoa hoặc ngành khi chương trình đang hoạt động.',
@@ -348,7 +445,11 @@ describe('ProgramsService updateProgramDetails', () => {
       findProgramById: jest.fn().mockResolvedValue({ ...program, status: 'ACTIVE' }),
       updateProgramDetails: jest.fn().mockResolvedValue({ ...program, ...dto, status: 'ACTIVE' }),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
 
     await service.updateProgramDetails(programId, dto, majorHead);
 
@@ -367,7 +468,11 @@ describe('ProgramsService updateProgramDetails', () => {
         name: 'Software Engineering K18 A',
       }),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
     const dto = {
       code: 'SE_K18_A',
       description: 'After',
@@ -404,7 +509,11 @@ describe('ProgramsService updateProgramDetails', () => {
         status: 'PUBLISHED',
       }),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
 
     await expect(
       service.updateProgramDetails(programId, { entryCohortCode: 'K20' }, majorHead),
@@ -413,7 +522,11 @@ describe('ProgramsService updateProgramDetails', () => {
 
   it('forbids a Major Head outside the Program major', async () => {
     const repository = { findProgramById: jest.fn().mockResolvedValue(program) };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
 
     await expect(
       service.updateProgramDetails(
@@ -435,7 +548,11 @@ describe('ProgramsService updateProgramDetails', () => {
         majorCode: 'CS',
       }),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
 
     await expect(
       service.updateProgramDetails(programId, { facultyCode: 'FIT', majorCode: 'CS' }, systemAdmin),
@@ -457,7 +574,11 @@ describe('ProgramsService updateProgramDetails', () => {
 
   it('forbids non-admin from updating facultyCode or majorCode', async () => {
     const repository = { findProgramById: jest.fn().mockResolvedValue(program) };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
 
     await expect(
       service.updateProgramDetails(programId, { majorCode: 'CS' }, majorHead),
@@ -471,7 +592,11 @@ describe('ProgramsService updateProgramDetails', () => {
         .fn()
         .mockRejectedValue(new ConflictException('Mã chương trình đã tồn tại.')),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
 
     await expect(
       service.updateProgramDetails(programId, { code: 'CS_K18' }, majorHead),
@@ -480,7 +605,11 @@ describe('ProgramsService updateProgramDetails', () => {
 
   it('returns not found when the Program does not exist', async () => {
     const repository = { findProgramById: jest.fn().mockResolvedValue(null) };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
 
     await expect(
       service.updateProgramDetails(programId, { name: 'Updated name' }, majorHead),
@@ -496,7 +625,11 @@ describe('ProgramsService deletion', () => {
         .fn()
         .mockResolvedValue({ _id: 'program-1', majorCode: 'SE', status: 'ACTIVE' }),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
     await expect(
       service.deleteProgram('program-1', majorHead, { password: 'secret' }),
     ).rejects.toThrow(ConflictException);
@@ -514,7 +647,7 @@ describe('ProgramsService deletion', () => {
     };
     const achievementsService = { removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined) };
     const Service = ProgramsService as unknown as new (...args: unknown[]) => ProgramsService;
-    const service = new Service(repository, achievementsService);
+    const service = new Service(repository, achievementsService, repository);
 
     await expect(
       service.deleteProgram(programId, majorHead, { password: 'secret' }),
@@ -558,7 +691,11 @@ describe('ProgramsService deletion', () => {
         .mockResolvedValue({ _id: 'program-1', majorCode: 'SE', status: 'INACTIVE' }),
       passwordMatches: jest.fn().mockResolvedValue(false),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
     await expect(
       service.deleteProgram('program-1', majorHead, { password: 'wrong-password' }),
     ).rejects.toThrow(UnauthorizedException);
@@ -580,7 +717,11 @@ describe('ProgramsService deletion', () => {
       }),
       passwordMatches: jest.fn().mockResolvedValue(true),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
     await expect(
       service.deleteProgram('program-1', majorHead, { password: 'secret' }),
     ).rejects.toThrow(ConflictException);
@@ -607,6 +748,7 @@ describe('ProgramsService deletion', () => {
       {
         removeUnreferencedFiles: jest.fn().mockResolvedValue(undefined),
       } as never,
+      repository as unknown as ProgramsRepository as never,
     );
     await expect(
       service.deleteProgram('program-1', majorHead, { password: 'secret' }),
@@ -631,7 +773,11 @@ describe('ProgramsService deletion', () => {
       findProgramById: jest.fn().mockResolvedValue(program),
       getDeletionImpact: jest.fn().mockResolvedValue(impact),
     };
-    const service = new ProgramsService(repository as unknown as ProgramsRepository, {} as never);
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
     await expect(service.getDeletionImpact('program-1', majorHead)).resolves.toEqual(impact);
     expect(repository.getDeletionImpact).toHaveBeenCalledWith(program);
   });

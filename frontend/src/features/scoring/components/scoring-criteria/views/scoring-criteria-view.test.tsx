@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type * as ScoringApi from '@/features/scoring/api/scoring.api';
 import type {
   EvaluationCriterion,
   RuleSetVersion,
@@ -60,7 +61,8 @@ vi.mock('@/features/auth/hooks/use-rbac', () => ({
   }),
 }));
 
-vi.mock('@/features/scoring/api/scoring.api', () => ({
+vi.mock('@/features/scoring/api/scoring.api', async (importOriginal) => ({
+  ...(await importOriginal<typeof ScoringApi>()),
   activateVersion: vi.fn(),
   cloneVersion: vi.fn(),
   deactivateVersion: vi.fn(),
@@ -178,7 +180,7 @@ const draftVersion: RuleSetVersion = {
 
 const ruleSet: ScoringRuleSet = {
   id: 'rule-set-1',
-  programId: 'K18',
+  entryCohortCode: 'K18',
   name: 'Criteria set',
   description: '',
   isActive: true,
@@ -196,7 +198,6 @@ const criterion: EvaluationCriterion = {
   description: '',
   maxScore: 10,
   weight: 1,
-  fallbackScore: 0,
   isMandatory: false,
   inputSchema: [],
   scoring: { groups: [] },

@@ -625,15 +625,15 @@ export function AchievementSelector({
                                 }
                                 toggleSelect(achievement.id);
                               }}
-                              className={`transition-colors ${
+                              className={
                                 disabled
                                   ? 'cursor-default bg-slate-50/40'
                                   : isBelowFloor
-                                    ? 'cursor-not-allowed bg-rose-50/30 text-slate-500 hover:bg-rose-50/50'
+                                    ? 'cursor-not-allowed bg-rose-50/30 text-slate-500'
                                     : selected
                                       ? 'bg-accent-soft/70 cursor-pointer font-medium'
-                                      : 'cursor-pointer hover:bg-slate-50/70'
-                              }`}
+                                      : 'bg-surface cursor-pointer'
+                              }
                             >
                               {/* Checkbox */}
                               <td

@@ -612,10 +612,7 @@ export function CriteriaAppraisalTableView({
                     const finalScore = submission?.activeScore ?? submission?.autoScore ?? 0;
 
                     return (
-                      <tr
-                        key={row.applicationId}
-                        className="transition-colors hover:bg-slate-50/70"
-                      >
+                      <tr key={row.applicationId} className="bg-surface">
                         {/* 1. STT */}
                         <td className="px-3 py-2.5 text-center font-mono font-medium text-slate-400">
                           {index + 1}

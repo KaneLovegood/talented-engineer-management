@@ -332,7 +332,7 @@ export function AchievementsList(props: ListProps) {
                   <tr
                     key={achievement.id}
                     onClick={() => setSelectedForDetail(achievement)}
-                    className="group hover:bg-accent-soft/60 cursor-pointer transition-colors odd:bg-white even:bg-slate-50/35"
+                    className="group bg-surface cursor-pointer"
                   >
                     {/* # Column */}
                     <td className="px-3.5 py-4 text-center align-middle font-mono text-xs text-slate-400">
