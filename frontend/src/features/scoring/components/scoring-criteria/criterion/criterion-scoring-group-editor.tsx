@@ -147,7 +147,16 @@ export function CriterionScoringGroupEditor({
       const { threshold, baseScore, unitSize, pointsPerUnit, bonusThreshold, bonusScore, cap } =
         group.linear;
       let text = `Từ ${threshold ?? 0}: khởi điểm ${baseScore ?? 0}đ; cứ mỗi +${unitSize ?? 1} thì ${pointsPerUnit && pointsPerUnit >= 0 ? `+${pointsPerUnit}` : (pointsPerUnit ?? 0)}đ.`;
-      if (bonusThreshold !== undefined && bonusScore !== undefined) {
+      const hasBonus =
+        bonusThreshold !== undefined &&
+        bonusThreshold !== null &&
+        String(bonusThreshold).trim() !== '' &&
+        bonusScore !== undefined &&
+        bonusScore !== null &&
+        String(bonusScore).trim() !== '' &&
+        !Number.isNaN(Number(bonusThreshold)) &&
+        !Number.isNaN(Number(bonusScore));
+      if (hasBonus) {
         text += ` Đạt ≥ ${bonusThreshold}: +${bonusScore}đ thưởng.`;
       }
       const rawCap =
@@ -1167,7 +1176,7 @@ function MatrixEditor({
             </thead>
             <tbody>
               {rows.map((row, rIdx) => (
-                <tr key={rIdx} className="hover:bg-slate-50/50">
+                <tr key={rIdx} className="bg-surface">
                   <td className="sticky left-0 border-r border-b border-slate-200 bg-white p-2 font-medium whitespace-nowrap">
                     {axisLabel(row)}
                   </td>

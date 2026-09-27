@@ -3,26 +3,9 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { compare } from 'bcrypt';
 import { Connection, Model } from 'mongoose';
 
-import { ApplicationDocument, ApplicationEntity } from '../achievements/schemas/application.schema';
-import {
-  ApplicationAchievementDocument,
-  ApplicationAchievementEntity,
-} from '../achievements/schemas/application-achievement.schema';
-import {
-  EvaluationCycleDocument,
-  EvaluationCycleEntity,
-} from '../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
-import {
-  EnrollmentProgressionHistoryDocument,
-  EnrollmentProgressionHistoryEntity,
-} from '../enrollments/schemas/enrollment-progression-history.schema';
-import {
-  ProgramEnrollmentDocument,
-  ProgramEnrollmentEntity,
-} from '../enrollments/schemas/program-enrollment.schema';
 import {
   ProgramClassDocument,
   ProgramClassEntity,
@@ -30,7 +13,6 @@ import {
 import { FacultyDocument, FacultyEntity } from './schemas/faculty.schema';
 import { MajorDocument, MajorEntity } from './schemas/major.schema';
 import { ProgramDocument, ProgramEntity, type ProgramStatus } from './schemas/program.schema';
-import { ProgramVersionDocument, ProgramVersionEntity } from './schemas/program-version.schema';
 
 export interface CreateProgramPersistenceInput {
   actorRole: string;
@@ -81,20 +63,8 @@ export class ProgramsRepository {
     private readonly authUserModel: Model<AuthUserDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
-    @InjectModel(ProgramVersionEntity.name)
-    private readonly programVersionModel: Model<ProgramVersionDocument>,
-    @InjectModel(EvaluationCycleEntity.name)
-    private readonly evaluationCycleModel: Model<EvaluationCycleDocument>,
-    @InjectModel(ApplicationEntity.name)
-    private readonly applicationModel: Model<ApplicationDocument>,
     @InjectModel(ProgramClassEntity.name)
     private readonly programClassModel: Model<ProgramClassDocument>,
-    @InjectModel(ApplicationAchievementEntity.name)
-    private readonly applicationAchievementModel: Model<ApplicationAchievementDocument>,
-    @InjectModel(ProgramEnrollmentEntity.name)
-    private readonly programEnrollmentModel: Model<ProgramEnrollmentDocument>,
-    @InjectModel(EnrollmentProgressionHistoryEntity.name)
-    private readonly progressionHistoryModel: Model<EnrollmentProgressionHistoryDocument>,
   ) {}
 
   findProgramById(id: string): Promise<ProgramDocument | null> {
@@ -106,44 +76,44 @@ export class ProgramsRepository {
     return Boolean(user && (await compare(password, user.passwordHash)));
   }
 
-  async getDeletionImpact(program: ProgramDocument) {
-    const cycles = await this.evaluationCycleModel
-      .find({ programId: program._id })
-      .select({ _id: 1, scoringRuleSetVersionId: 1, status: 1 })
-      .lean()
-      .exec();
-    const cycleIds = cycles.map((cycle) => cycle._id);
-    const enrollmentIds = await this.programEnrollmentModel
-      .find({ programId: program._id })
-      .distinct('_id')
-      .exec();
-    const [applicationCount, progressionHistoryCount, classCount] = await Promise.all([
-      this.applicationModel.countDocuments({ evaluationCycleId: { $in: cycleIds } }),
-      this.progressionHistoryModel.countDocuments({
-        $or: [{ enrollmentId: { $in: enrollmentIds } }, { evaluationCycleId: { $in: cycleIds } }],
-      }),
-      this.programClassModel.countDocuments({ programId: program._id }),
-    ]);
-    return {
-      applicationCount,
-      classCount,
-      cycleCounts: {
-        draft: cycles.filter((cycle) => cycle.status === 'DRAFT').length,
-        inProgress: cycles.filter((cycle) => cycle.status === 'IN_PROGRESS').length,
-        published: cycles.filter((cycle) => cycle.status === 'PUBLISHED').length,
-        total: cycles.length,
-      },
-      enrollmentCount: enrollmentIds.length,
-      program: { code: program.code, id: program._id, name: program.name, status: program.status },
-      progressionHistoryCount,
-      scoringVersions: [...new Set(cycles.map((cycle) => cycle.scoringRuleSetVersionId))],
-    };
-  }
-
-  updateProgramStatus(id: string, status: ProgramStatus): Promise<ProgramDocument | null> {
-    return this.programModel
-      .findOneAndUpdate({ _id: id, archivedAt: null }, { status }, { returnDocument: 'after' })
-      .exec();
+  async updateProgramStatus(
+    id: string,
+    status: ProgramStatus,
+    expectedStatus: ProgramStatus,
+    user: AuthUser,
+  ): Promise<ProgramDocument | null> {
+    const session = await this.connection.startSession();
+    let updated: ProgramDocument | null = null;
+    try {
+      await session.withTransaction(async () => {
+        updated = await this.programModel
+          .findOneAndUpdate(
+            { _id: id, archivedAt: null, status: expectedStatus },
+            { $set: { status } },
+            { returnDocument: 'after', session },
+          )
+          .exec();
+        if (updated) {
+          await this.auditModel.create(
+            [
+              {
+                action: 'UPDATE_PROGRAM_STATUS',
+                actorRole: user.roleCodes[0],
+                actorUserId: user.id,
+                beforeState: { status: expectedStatus },
+                afterState: { status },
+                entityId: id,
+                entityType: 'PROGRAM',
+              },
+            ],
+            { session },
+          );
+        }
+      });
+    } finally {
+      await session.endSession();
+    }
+    return updated;
   }
 
   async setArchivedAt(id: string, archivedAt: Date | null, user: AuthUser) {
@@ -190,6 +160,29 @@ export class ProgramsRepository {
         const before = await this.programModel.findById(id).session(session).lean().exec();
         if (!before) {
           return;
+        }
+        if (input.majorCode !== undefined || input.facultyCode !== undefined) {
+          const major = await this.majorModel
+            .findOne({ code: input.majorCode ?? before.majorCode, isActive: true })
+            .session(session)
+            .lean()
+            .exec();
+          if (!major || major.facultyCode !== (input.facultyCode ?? before.facultyCode)) {
+            throw new ConflictException('Khoa hoặc ngành đã thay đổi. Vui lòng tải lại.');
+          }
+        }
+        if (
+          before.archivedAt ||
+          (before.status === 'ACTIVE' &&
+            ['code', 'entryCohortCode', 'facultyCode', 'majorCode'].some(
+              (field) =>
+                input[field as keyof UpdateProgramDetailsInput] !== undefined &&
+                input[field as keyof UpdateProgramDetailsInput] !==
+                  before[field as keyof typeof before],
+            )) ||
+          (input.entryCohortCode !== undefined && before.status !== 'DRAFT')
+        ) {
+          throw new ConflictException('Chương trình đã thay đổi. Vui lòng tải lại.');
         }
         updated = await this.programModel
           .findByIdAndUpdate(id, { $set: input }, { returnDocument: 'after', session })
@@ -238,57 +231,13 @@ export class ProgramsRepository {
       });
     } catch (error) {
       if (this.isDuplicateKeyError(error)) {
+        const keyPattern = (error as { keyPattern?: Record<string, unknown> }).keyPattern;
+        if (keyPattern?.majorCode === 1 && keyPattern.entryCohortCode === 1) {
+          throw new ConflictException('Chương trình của ngành và khóa tuyển sinh này đã tồn tại.');
+        }
         throw new ConflictException('Mã chương trình đã tồn tại.');
       }
       throw error;
-    } finally {
-      await session.endSession();
-    }
-    return updated;
-  }
-
-  async findLargestClassSize(programId: string): Promise<number> {
-    const classes = await this.programClassModel.find({ programId }).select('_id').lean().exec();
-    if (!classes.length) {
-      return 0;
-    }
-    const counts = await this.programEnrollmentModel.aggregate<{ memberCount: number }>([
-      { $match: { classId: { $in: classes.map((item) => item._id) }, status: 'ACTIVE' } },
-      { $group: { _id: '$classId', memberCount: { $sum: 1 } } },
-      { $sort: { memberCount: -1 } },
-      { $limit: 1 },
-    ]);
-    return counts[0]?.memberCount ?? 0;
-  }
-
-  async updateClassCapacity(
-    id: string,
-    studentsPerClass: number,
-    user: AuthUser,
-  ): Promise<ProgramDocument | null> {
-    const session = await this.connection.startSession();
-    let updated: ProgramDocument | null = null;
-    try {
-      await session.withTransaction(async () => {
-        updated = await this.programModel.findByIdAndUpdate(
-          id,
-          { $set: { studentsPerClass } },
-          { returnDocument: 'after', session },
-        );
-        await this.auditModel.create(
-          [
-            {
-              action: 'UPDATE_CLASS_CAPACITY',
-              actorRole: user.roleCodes[0] ?? 'MAJOR_HEAD',
-              actorUserId: user.id,
-              afterState: { studentsPerClass },
-              entityId: id,
-              entityType: 'PROGRAM',
-            },
-          ],
-          { session },
-        );
-      });
     } finally {
       await session.endSession();
     }
@@ -300,8 +249,8 @@ export class ProgramsRepository {
     let updated: ProgramDocument | null = null;
     try {
       await session.withTransaction(async () => {
-        updated = await this.programModel.findByIdAndUpdate(
-          id,
+        updated = await this.programModel.findOneAndUpdate(
+          { _id: id, archivedAt: null },
           { $inc: { talentedEngineerYear: 1 } },
           { returnDocument: 'after', session },
         );
@@ -339,7 +288,7 @@ export class ProgramsRepository {
     try {
       await session.withTransaction(async () => {
         const before = await this.programModel.findById(id).session(session).lean().exec();
-        if (!before) {
+        if (!before || before.archivedAt) {
           return;
         }
         updated = await this.programModel
@@ -371,96 +320,6 @@ export class ProgramsRepository {
       await session.endSession();
     }
     return updated;
-  }
-
-  async deleteProgram(programId: string, user: AuthUser, adminReason?: string): Promise<string[]> {
-    let paperFormFileIds: string[] = [];
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        const cycles = await this.evaluationCycleModel
-          .find({ programId })
-          .select({ _id: 1, status: 1 })
-          .session(session)
-          .lean()
-          .exec();
-        const cycleIds = cycles.map((cycle) => cycle._id);
-        const applications = await this.applicationModel
-          .find({ evaluationCycleId: { $in: cycleIds } })
-          .select({ _id: 1, paperFormFileId: 1 })
-          .session(session)
-          .lean()
-          .exec();
-        const applicationIds = applications.map((application) => application._id);
-        paperFormFileIds = applications.flatMap((application) =>
-          application.paperFormFileId ? [application.paperFormFileId] : [],
-        );
-        await this.applicationAchievementModel.deleteMany(
-          { applicationId: { $in: applicationIds } },
-          { session },
-        );
-        await this.applicationModel.deleteMany(
-          { evaluationCycleId: { $in: cycleIds } },
-          { session },
-        );
-        const enrollmentIds = await this.programEnrollmentModel
-          .find({ programId })
-          .distinct('_id')
-          .session(session)
-          .exec();
-        await this.progressionHistoryModel.deleteMany(
-          {
-            $or: [
-              { enrollmentId: { $in: enrollmentIds } },
-              { evaluationCycleId: { $in: cycleIds } },
-            ],
-          },
-          { session },
-        );
-        await this.programEnrollmentModel.deleteMany({ programId }, { session });
-        await this.evaluationCycleModel.deleteMany({ _id: { $in: cycleIds } }, { session });
-        await this.programClassModel.deleteMany({ programId }, { session });
-        await this.authUserModel.updateMany(
-          { programIds: programId },
-          { $pull: { programIds: programId } },
-          { session },
-        );
-        await this.programVersionModel.deleteMany({ programId }, { session });
-        await this.programModel.findByIdAndDelete(programId, { session });
-        await this.auditModel.create(
-          [
-            ...cycles.map((cycle) => ({
-              action: 'DELETE',
-              actorRole: user.roleCodes[0] ?? 'SYSTEM_ADMINISTRATOR',
-              actorUserId: user.id,
-              afterState: null,
-              beforeState: cycle,
-              entityId: cycle._id,
-              entityType: 'PROGRAM_CYCLE',
-              reason: adminReason?.trim() || null,
-            })),
-            {
-              action: 'DELETE_PROGRAM',
-              actorRole: user.roleCodes[0] ?? 'SYSTEM_ADMINISTRATOR',
-              actorUserId: user.id,
-              afterState: null,
-              beforeState: { programId },
-              entityId: programId,
-              entityType: 'PROGRAM',
-              metadata: {
-                deletedApplicationCount: applications.length,
-                deletedCycleCount: cycleIds.length,
-              },
-              reason: adminReason?.trim() || null,
-            },
-          ],
-          { ordered: true, session },
-        );
-      });
-    } finally {
-      await session.endSession();
-    }
-    return paperFormFileIds;
   }
 
   findActiveFaculties(codes?: string[]): Promise<FacultyDocument[]> {
@@ -519,11 +378,9 @@ export class ProgramsRepository {
 
   async createProgram(input: CreateProgramPersistenceInput): Promise<{
     program: ProgramDocument;
-    version: ProgramVersionDocument;
   }> {
     const session = await this.connection.startSession();
     let createdProgram: ProgramDocument | undefined;
-    let createdVersion: ProgramVersionDocument | undefined;
 
     try {
       await session.withTransaction(async () => {
@@ -544,20 +401,6 @@ export class ProgramsRepository {
           { session },
         );
 
-        const [version] = await this.programVersionModel.create(
-          [
-            {
-              createdByUserId: input.actorUserId,
-              programId: program._id,
-              status: 'DRAFT',
-              versionCode: '1.0',
-            },
-          ],
-          { session },
-        );
-
-        program.currentVersionId = version._id;
-        await program.save({ session });
         await this.programClassModel.create(
           input.initialClasses.map((programClass) => ({
             ...programClass,
@@ -582,7 +425,6 @@ export class ProgramsRepository {
                 })),
                 majorCode: program.majorCode,
                 status: program.status,
-                versionCode: version.versionCode,
               },
               entityId: program._id.toString(),
               entityType: 'PROGRAM',
@@ -593,17 +435,16 @@ export class ProgramsRepository {
         );
 
         createdProgram = program;
-        createdVersion = version;
       });
     } finally {
       await session.endSession();
     }
 
-    if (!createdProgram || !createdVersion) {
+    if (!createdProgram) {
       throw new Error('Program transaction completed without a result.');
     }
 
-    return { program: createdProgram, version: createdVersion };
+    return { program: createdProgram };
   }
 
   private isDuplicateKeyError(error: unknown): boolean {

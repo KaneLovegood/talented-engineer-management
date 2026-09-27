@@ -359,7 +359,7 @@ export function ProgramClassDetailView() {
                       : 'SV';
 
                     return (
-                      <tr key={st.id} className="transition-colors hover:bg-slate-50/80">
+                      <tr key={st.id} className="bg-surface">
                         <td className="px-4 py-3 font-semibold text-slate-500">{stt}</td>
                         <td className="px-4 py-3 font-mono font-bold text-slate-900">
                           {st.studentCode}

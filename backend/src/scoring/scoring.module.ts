@@ -15,10 +15,6 @@ import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.sc
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from '../programs/schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
-import {
-  ProgramVersionEntity,
-  ProgramVersionSchema,
-} from '../programs/schemas/program-version.schema';
 import { CriterionTemplateController } from './criterion-template.controller';
 import { CriterionTemplateService } from './criterion-template.service';
 import {
@@ -48,7 +44,6 @@ import { ScoringValidatorService } from './scoring-validator.service';
       { name: CriterionTemplateEntity.name, schema: CriterionTemplateSchema },
       { name: ScoringRuleEntity.name, schema: ScoringRuleSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
-      { name: ProgramVersionEntity.name, schema: ProgramVersionSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
       { name: FacultyEntity.name, schema: FacultySchema },
       { name: MajorEntity.name, schema: MajorSchema },

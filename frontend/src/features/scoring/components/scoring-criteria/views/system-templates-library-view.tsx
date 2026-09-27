@@ -355,7 +355,7 @@ export function SystemTemplatesLibraryView({
                   };
 
                   return (
-                    <tr key={template.id} className="transition-colors hover:bg-slate-50/70">
+                    <tr key={template.id} className="bg-surface">
                       <td className="px-4 py-3.5 font-mono text-xs font-semibold text-slate-700">
                         {template.templateCode ?? template.id.slice(0, 8)}
                       </td>
@@ -368,9 +368,7 @@ export function SystemTemplatesLibraryView({
                         )}
                       </td>
                       <td className="px-4 py-3.5">
-                        <span
-                          className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${kindConfig.className}`}
-                        >
+                        <span className="text-xs font-medium whitespace-nowrap text-slate-700">
                           {kindConfig.label}
                         </span>
                       </td>
@@ -384,10 +382,12 @@ export function SystemTemplatesLibraryView({
                         v{template.latestVersion?.versionNumber ?? 1}
                       </td>
                       <td className="px-4 py-3.5">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${badgeConfig.className}`}
-                        >
-                          <span className={`size-1.5 rounded-full ${badgeConfig.dotClassName}`} />
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-slate-700">
+                          <span
+                            className={`size-1.5 rounded-full ${badgeConfig.dotClassName} ${
+                              status === 'PUBLISHED' ? 'animate-pulse' : ''
+                            }`}
+                          />
                           {badgeConfig.label}
                         </span>
                       </td>

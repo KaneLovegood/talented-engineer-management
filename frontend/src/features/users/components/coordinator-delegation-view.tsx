@@ -244,7 +244,7 @@ export function CoordinatorDelegationView() {
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-normal">
                     {filteredCoordinators.map((coordinator) => (
-                      <tr key={coordinator.id} className="transition-colors hover:bg-slate-50/80">
+                      <tr key={coordinator.id} className="bg-surface">
                         {/* Institutional Code */}
                         <td className="px-6 py-4 align-middle">
                           <span className="text-accent inline-flex items-center rounded-md border border-slate-200/80 bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold">

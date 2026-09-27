@@ -162,7 +162,6 @@ export function ScoringDefinitionsLibraryView() {
   const [publicationScope, setPublicationScope] = useState<PublicationScope>('SECTOR');
   const [maxScore, setMaxScore] = useState(10);
   const [weight, setWeight] = useState(1);
-  const [fallbackScore, setFallbackScore] = useState(0);
   const [isMandatory, setIsMandatory] = useState(false);
   const [fields, setFields] = useState<AchievementAttributeField[]>([]);
   const [scoringGroups, setScoringGroups] = useState<ScoringGroup[]>([]);
@@ -230,7 +229,6 @@ export function ScoringDefinitionsLibraryView() {
     setPublicationScope(tpl.publicationScope);
     setMaxScore(tpl.maxScore);
     setWeight(tpl.weight ?? 1);
-    setFallbackScore(tpl.fallbackScore ?? 0);
     setIsMandatory(Boolean(tpl.isMandatory));
     setFields(tpl.inputSchema ? JSON.parse(JSON.stringify(tpl.inputSchema)) : []);
     setScoringGroups(tpl.scoring?.groups ? JSON.parse(JSON.stringify(tpl.scoring.groups)) : []);
@@ -246,7 +244,6 @@ export function ScoringDefinitionsLibraryView() {
     setPublicationScope(tpl.publicationScope);
     setMaxScore(tpl.maxScore);
     setWeight(tpl.weight ?? 1);
-    setFallbackScore(tpl.fallbackScore ?? 0);
     setIsMandatory(Boolean(tpl.isMandatory));
     setFields(tpl.inputSchema ? JSON.parse(JSON.stringify(tpl.inputSchema)) : []);
     setScoringGroups(tpl.scoring?.groups ? JSON.parse(JSON.stringify(tpl.scoring.groups)) : []);
@@ -263,7 +260,6 @@ export function ScoringDefinitionsLibraryView() {
     setPublicationScope('SECTOR');
     setMaxScore(10);
     setWeight(1);
-    setFallbackScore(0);
     setIsMandatory(false);
     setFields([]);
     setScoringGroups([]);
@@ -323,7 +319,6 @@ export function ScoringDefinitionsLibraryView() {
           publicationScope,
           maxScore,
           weight,
-          fallbackScore,
           isMandatory,
           inputSchema: fields,
           scoring: { groups: scoringGroups },
@@ -338,7 +333,6 @@ export function ScoringDefinitionsLibraryView() {
         publicationScope,
         maxScore,
         weight,
-        fallbackScore,
         isMandatory,
         inputSchema: fields,
         scoring: { groups: scoringGroups },

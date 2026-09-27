@@ -13,7 +13,6 @@ interface ScoringCriterion {
   name: string;
   maxScore: unknown;
   weight: unknown;
-  fallbackScore: unknown;
   inputSchema: AchievementAttributeField[];
   scoring: CriterionScoringConfig;
 }
@@ -264,7 +263,7 @@ export function evaluateGroup(
 export function scoreAchievement(
   criterion: ScoringCriterion,
   achievement: ApprovedAchievement,
-  policy: 'LEGACY' | 'SUBMITTED_ONLY' = (criterion as any).scoringPolicy ?? 'LEGACY',
+  _policy: 'LEGACY' | 'SUBMITTED_ONLY' = (criterion as any).scoringPolicy ?? 'LEGACY',
 ): {
   details: Array<Record<string, unknown>>;
   disqualified: boolean;
@@ -288,7 +287,7 @@ export function scoreAchievement(
       details: results.map((result) => result.detail),
       disqualified: false,
       fellBack: true,
-      raw: policy === 'SUBMITTED_ONLY' ? 0 : asNumber(criterion.fallbackScore),
+      raw: 0,
     };
   }
   return {
@@ -320,8 +319,7 @@ export function scoreCriterion(
       new Date(left.achievement.createdAt ?? 0).getTime() -
         new Date(right.achievement.createdAt ?? 0).getTime(),
   )[0];
-  const rawScore =
-    best?.raw ?? (policy === 'SUBMITTED_ONLY' ? 0 : asNumber(criterion.fallbackScore));
+  const rawScore = best?.raw ?? 0;
   const weight = asNumber(criterion.weight);
   return {
     criterionId: criterion._id,

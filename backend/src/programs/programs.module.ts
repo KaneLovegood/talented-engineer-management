@@ -30,13 +30,13 @@ import {
   ScoringRuleSetVersionEntity,
   ScoringRuleSetVersionSchema,
 } from '../scoring/schemas/scoring-set-version.schema';
+import { ProgramDeletionService } from './program-deletion.service';
 import { ProgramsController } from './programs.controller';
 import { ProgramsRepository } from './programs.repository';
 import { ProgramsService } from './programs.service';
 import { FacultyEntity, FacultySchema } from './schemas/faculty.schema';
 import { MajorEntity, MajorSchema } from './schemas/major.schema';
 import { ProgramEntity, ProgramSchema } from './schemas/program.schema';
-import { ProgramVersionEntity, ProgramVersionSchema } from './schemas/program-version.schema';
 
 @Module({
   imports: [
@@ -48,7 +48,6 @@ import { ProgramVersionEntity, ProgramVersionSchema } from './schemas/program-ve
       { name: AuthUserEntity.name, schema: AuthUserSchema },
       { name: ProgramEntity.name, schema: ProgramSchema },
       { name: ProgramClassEntity.name, schema: ProgramClassSchema },
-      { name: ProgramVersionEntity.name, schema: ProgramVersionSchema },
       { name: ScoringRuleSetEntity.name, schema: ScoringRuleSetSchema },
       { name: ScoringRuleSetVersionEntity.name, schema: ScoringRuleSetVersionSchema },
       { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },
@@ -59,7 +58,7 @@ import { ProgramVersionEntity, ProgramVersionSchema } from './schemas/program-ve
     ]),
   ],
   controllers: [ProgramsController],
-  providers: [ProgramsRepository, ProgramsService],
+  providers: [ProgramsRepository, ProgramsService, ProgramDeletionService],
   exports: [ProgramsService],
 })
 export class ProgramsModule {}

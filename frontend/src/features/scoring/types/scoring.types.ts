@@ -146,7 +146,6 @@ export interface CriterionTemplateResponse {
   facultyCode: string | null;
   maxScore: number;
   weight: number;
-  fallbackScore: number;
   isMandatory: boolean;
   allowMultipleEvidence?: boolean;
   inputSchema: AchievementAttributeField[];
@@ -164,7 +163,6 @@ export interface CreateCriterionTemplateInput {
   publicationScope?: PublicationScope;
   maxScore: number;
   weight?: number;
-  fallbackScore: number;
   isMandatory?: boolean;
   allowMultipleEvidence?: boolean;
   inputSchema: AchievementAttributeField[];
@@ -179,7 +177,6 @@ export interface UpdateCriterionTemplateInput {
   publicationScope?: PublicationScope;
   maxScore?: number;
   weight?: number;
-  fallbackScore?: number;
   isMandatory?: boolean;
   allowMultipleEvidence?: boolean;
   inputSchema?: AchievementAttributeField[];
@@ -190,7 +187,7 @@ export interface UpdateCriterionTemplateInput {
 export interface CreateRuleSetInput {
   /** Which kind of review cycle this rule set may be selected for. */
   templateKind: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
-  programId: string;
+  entryCohortCode: string;
   name: string;
   description?: string;
   authorName?: string;
@@ -226,7 +223,6 @@ export interface CriterionInput {
   description: string;
   maxScore: number;
   weight?: number;
-  fallbackScore: number;
   isMandatory?: boolean;
   allowMultipleEvidence?: boolean;
   templateCode?: string | null;
@@ -243,7 +239,6 @@ export interface EvaluationCriterion {
   description: string;
   maxScore: number;
   weight: number;
-  fallbackScore: number;
   isMandatory: boolean;
   allowMultipleEvidence?: boolean;
   achievementTypeId?: string | null;
@@ -256,7 +251,6 @@ export interface EvaluationCriterion {
 }
 
 export interface RuleSetVersionUsage {
-  programVersionCount: number;
   evaluationCycleCount: number;
   applicationCount: number;
   externalRuleSourceReferenceCount: number;
@@ -328,7 +322,6 @@ export interface RuleSetListParams {
 }
 
 export interface ScoringRuleSetBlockers {
-  programVersionCount: number;
   programCycleCount?: number;
   evaluationCycleCount?: number;
   applicationCount: number;
@@ -344,7 +337,7 @@ export interface DeleteRuleSetBlockedResponse {
 
 export interface ScoringRuleSet {
   id: string;
-  programId: string;
+  entryCohortCode: string | null;
   name: string;
   description: string;
   authorName?: string;
@@ -404,7 +397,7 @@ export interface ReusableSourceSummary {
   id: string;
   kind: ReusableSourceKind;
   name: string;
-  programId: string;
+  entryCohortCode: string | null;
   templateKind?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
   criterionCount?: number;
 }
@@ -427,7 +420,6 @@ export interface ReusableCriterionSummary {
   description: string;
   maxScore: number;
   weight: number;
-  fallbackScore: number;
   isMandatory: boolean;
   achievementTypeId?: string | null;
   inputSchema?: AchievementAttributeField[];

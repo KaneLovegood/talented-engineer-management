@@ -427,10 +427,7 @@ export function ProgramDetailView() {
   const capacityStats = useMemo(() => {
     const totalEnrolled = classes.reduce((sum, c) => sum + (c.memberCount || 0), 0);
     const classesCapacity = classes.reduce((sum, c) => sum + (c.capacity || 0), 0);
-    const legacyCapacity = program?.studentsPerClass
-      ? classes.length * program.studentsPerClass
-      : null;
-    const totalCapacity = classesCapacity > 0 ? classesCapacity : legacyCapacity;
+    const totalCapacity = classesCapacity;
     const availableSeats =
       totalCapacity !== null ? Math.max(0, totalCapacity - totalEnrolled) : null;
     return {
@@ -438,7 +435,7 @@ export function ProgramDetailView() {
       totalCapacity,
       totalEnrolled,
     };
-  }, [program, classes]);
+  }, [classes]);
 
   const createClassMutation = useMutation({
     mutationFn: (input: CreateProgramClassInput) => createProgramClass(programId, input),
@@ -1286,7 +1283,7 @@ export function ProgramDetailView() {
                     {!classesQuery.isLoading && classes.length > 0 && (
                       <div className="flex h-[108px] flex-col gap-2 overflow-y-auto pr-1">
                         {classes.map((cls) => {
-                          const currentPerClassLimit = cls.capacity || program.studentsPerClass;
+                          const currentPerClassLimit = cls.capacity;
                           const clsMismatch = suggestions.mismatchedClasses?.find(
                             (m) => m.id === cls.id,
                           );

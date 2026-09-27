@@ -7,7 +7,6 @@ describe('ScoringValidatorService', () => {
   it('accepts null optional values in numeric tiers', () => {
     const criterion = plainToInstance(CriterionDto, {
       maxScore: 145,
-      fallbackScore: 0,
       inputDefinition: {
         fields: [{ key: 'SO_TIN_CHI', label: 'Số tín chỉ', type: 'number' }],
       },

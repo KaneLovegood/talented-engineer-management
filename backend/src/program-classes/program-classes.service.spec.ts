@@ -178,14 +178,16 @@ describe('ProgramClassesService', () => {
     ).rejects.toMatchObject({ status: 409 });
   });
 
-  it('uses the legacy Program capacity only for unmigrated classes in the list response', async () => {
+  it('returns each class capacity without loading a Program fallback', async () => {
     const classModel = {
       find: jest.fn().mockReturnValue({
         lean: jest.fn().mockReturnThis(),
         sort: jest.fn().mockReturnThis(),
         exec: jest
           .fn()
-          .mockResolvedValue([{ _id: 'class-1', code: 'SE18A', programId: 'program-1' }]),
+          .mockResolvedValue([
+            { _id: 'class-1', capacity: 25, code: 'SE18A', programId: 'program-1' },
+          ]),
       }),
     };
     const enrollmentModel = { aggregate: jest.fn().mockResolvedValue([]) };
@@ -203,10 +205,11 @@ describe('ProgramClassesService', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
 
     await expect(repository.listClasses('program-1')).resolves.toEqual([
-      { _id: 'class-1', capacity: 30, code: 'SE18A', memberCount: 0, programId: 'program-1' },
+      { _id: 'class-1', capacity: 25, code: 'SE18A', memberCount: 0, programId: 'program-1' },
     ]);
   });
 
@@ -286,11 +289,15 @@ describe('ProgramClassesService', () => {
     await expect(
       service.updateClass(majorHead, 'program-1', 'class-1', { capacity: 32 } as never),
     ).resolves.toEqual(after);
-    expect(repository.updateClass).toHaveBeenCalledWith('class-1', {
-      capacity: 32,
-      code: undefined,
-      name: undefined,
-    });
+    expect(repository.updateClass).toHaveBeenCalledWith(
+      'class-1',
+      {
+        capacity: 32,
+        code: undefined,
+        name: undefined,
+      },
+      'program-1',
+    );
     expect(repository.createAudit).toHaveBeenCalledWith(
       expect.objectContaining({ afterState: after, beforeState: before }),
     );

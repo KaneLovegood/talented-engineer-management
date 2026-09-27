@@ -20,6 +20,8 @@
     "migrate:program-cycle-rounds": "tsx src/migrations/migrate-program-cycle-rounds.ts",
     "migrate:program-cycle-statuses": "tsx src/migrations/migrate-program-cycle-statuses.ts",
     "migrate:program-class-capacities": "tsx src/migrations/backfill-program-class-capacities.ts",
+    "migrate:program-model": "tsx src/migrations/migrate-program-model.ts",
+    "check:program-model": "node dist/programs/program-model.check.js",
     "migrate:program-enrollments": "tsx src/migrations/backfill-program-enrollments.ts",
     "migrate:program-talented-engineer-year": "tsx src/migrations/backfill-program-talented-engineer-year.ts",
     "migrate:roster-cycle-indexes": "tsx src/migrations/create-roster-cycle-indexes.ts",

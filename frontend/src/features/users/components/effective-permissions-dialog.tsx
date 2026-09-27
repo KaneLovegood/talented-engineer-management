@@ -147,7 +147,7 @@ export function EffectivePermissionsDialog({
                     {data.permissions.map((p) => {
                       const scopeBadge = SCOPE_BADGES[p.scope] || SCOPE_BADGES.ALL;
                       return (
-                        <tr key={p.permissionCode} className="hover:bg-slate-50/70">
+                        <tr key={p.permissionCode} className="bg-surface">
                           <td className="px-4 py-2.5">
                             <div>
                               <p className="font-semibold text-slate-900">{p.name}</p>

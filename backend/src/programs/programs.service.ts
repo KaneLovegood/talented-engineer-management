@@ -13,6 +13,7 @@ import type { CreateProgramDto } from './dto/create-program.dto';
 import type { DeleteProgramDto } from './dto/delete-program.dto';
 import type { UpdateProgramDto } from './dto/update-program.dto';
 import { parseEntryCohortCode } from './program-cohort';
+import { ProgramDeletionService } from './program-deletion.service';
 import { type ProgramScopeFilter, ProgramsRepository } from './programs.repository';
 import type { ProgramStatus } from './schemas/program.schema';
 
@@ -44,6 +45,7 @@ export class ProgramsService {
   constructor(
     private readonly programsRepository: ProgramsRepository,
     private readonly achievementsService: AchievementsService,
+    private readonly deletionService: ProgramDeletionService,
   ) {}
 
   async getCreationOptions(user: AuthUser) {
@@ -97,7 +99,7 @@ export class ProgramsService {
     return programs.map((program) => {
       const totalClassCapacity = (
         classCapacitiesByProgramId.get(program._id.toString()) ?? []
-      ).reduce<number>((total, capacity) => total + (capacity ?? program.studentsPerClass ?? 0), 0);
+      ).reduce<number>((total, capacity) => total + (capacity ?? 0), 0);
       return {
         archivedAt: program.archivedAt?.toISOString() ?? null,
         code: program.code,
@@ -112,7 +114,6 @@ export class ProgramsService {
         majorName: majorNames.get(program.majorCode) ?? program.majorCode,
         name: program.name,
         status: program.status,
-        studentsPerClass: program.studentsPerClass,
         talentedEngineerYear: program.talentedEngineerYear,
         totalClassCapacity,
       };
@@ -158,7 +159,7 @@ export class ProgramsService {
     }));
 
     try {
-      const { program, version } = await this.programsRepository.createProgram({
+      const { program } = await this.programsRepository.createProgram({
         actorRole: role,
         actorUserId: user.id,
         adminReason: dto.adminReason,
@@ -179,10 +180,6 @@ export class ProgramsService {
         name: program.name,
         status: program.status,
         talentedEngineerYear: program.talentedEngineerYear,
-        version: {
-          id: version._id.toString(),
-          versionCode: version.versionCode,
-        },
         warnings: [],
       };
     } catch (error) {
@@ -216,7 +213,12 @@ export class ProgramsService {
       throw new ForbiddenException('Bạn không có quyền thay đổi trạng thái chương trình này.');
     }
 
-    const updated = await this.programsRepository.updateProgramStatus(id, status);
+    const updated = await this.programsRepository.updateProgramStatus(
+      id,
+      status,
+      program.status,
+      user,
+    );
     if (!updated) {
       throw new ConflictException('Trạng thái chương trình đã thay đổi. Vui lòng tải lại.');
     }
@@ -283,7 +285,14 @@ export class ProgramsService {
         newMajorCode = major.code;
         newFacultyCode = major.facultyCode;
       } else if (dto.facultyCode) {
-        newFacultyCode = dto.facultyCode;
+        const major = await this.programsRepository.findActiveMajorInScope(program.majorCode);
+        if (!major) {
+          throw new NotFoundException('Ngành áp dụng không tồn tại.');
+        }
+        if (major.facultyCode !== dto.facultyCode) {
+          throw new BadRequestException('Ngành áp dụng không thuộc khoa đã chọn.');
+        }
+        newFacultyCode = major.facultyCode;
       }
     }
 
@@ -346,30 +355,6 @@ export class ProgramsService {
     }
   }
 
-  async updateClassCapacity(id: string, studentsPerClass: number, user: AuthUser) {
-    const program = await this.programsRepository.findProgramById(id);
-    if (!program) {
-      throw new NotFoundException('Không tìm thấy chương trình.');
-    }
-    const isMajorHead =
-      user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
-    const isCoordinator =
-      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id);
-    if (!isMajorHead && !isCoordinator) {
-      throw new ForbiddenException('Bạn không có quyền cập nhật chương trình này.');
-    }
-
-    const largestClassSize = await this.programsRepository.findLargestClassSize(id);
-    if (studentsPerClass < largestClassSize) {
-      throw new ConflictException({
-        code: 'PROGRAM_CLASS_CAPACITY_BELOW_ENROLLMENT',
-        largestClassSize,
-      });
-    }
-    const updated = await this.programsRepository.updateClassCapacity(id, studentsPerClass, user);
-    return { id: updated!._id.toString(), studentsPerClass: updated!.studentsPerClass };
-  }
-
   async incrementTalentedEngineerYear(id: string, user: AuthUser) {
     const program = await this.programsRepository.findProgramById(id);
     if (!program) {
@@ -428,7 +413,7 @@ export class ProgramsService {
     ) {
       throw new NotFoundException('Không tìm thấy chương trình trong phạm vi quản lý.');
     }
-    return this.programsRepository.getDeletionImpact(program);
+    return this.deletionService.getDeletionImpact(program);
   }
 
   async deleteProgram(id: string, user: AuthUser, dto: DeleteProgramDto) {
@@ -436,11 +421,14 @@ export class ProgramsService {
     if (!program) {
       throw new NotFoundException('Chương trình không tồn tại.');
     }
+    if (program.archivedAt) {
+      throw new ConflictException('Hãy khôi phục chương trình trước khi xóa.');
+    }
     if (program.status === 'ACTIVE') {
       throw new ConflictException('Hãy ngừng hoạt động chương trình trước khi xóa.');
     }
     if (program.status === 'DRAFT') {
-      const impact = await this.programsRepository.getDeletionImpact(program);
+      const impact = await this.deletionService.getDeletionImpact(program);
       if (
         impact.cycleCounts.total ||
         impact.applicationCount ||
@@ -466,7 +454,7 @@ export class ProgramsService {
       throw new UnauthorizedException({ code: 'INVALID_CONFIRMATION_PASSWORD' });
     }
 
-    const paperFormFileIds = await this.programsRepository.deleteProgram(
+    const paperFormFileIds = await this.deletionService.deleteProgram(
       program._id,
       user,
       dto.adminReason,

@@ -46,7 +46,6 @@ export interface ProgramSummary {
   majorName: string;
   name: string;
   status: ProgramStatus;
-  studentsPerClass?: number | null;
   totalClassCapacity?: number;
   talentedEngineerYear: number;
 }
@@ -88,10 +87,6 @@ export interface CreatedProgram {
   name: string;
   status: ProgramStatus;
   talentedEngineerYear: number;
-  version: {
-    id: string;
-    versionCode: string;
-  };
   warnings: string[];
 }
 

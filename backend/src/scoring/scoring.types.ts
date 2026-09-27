@@ -119,7 +119,6 @@ export interface CriterionTemplateResponse {
   facultyCode: string | null;
   maxScore: number;
   weight: number;
-  fallbackScore: number;
   isMandatory: boolean;
   allowMultipleEvidence?: boolean;
   inputSchema: AchievementAttributeField[];
@@ -141,7 +140,6 @@ export enum RuleSetLifecycle {
 }
 
 export interface RuleSetVersionUsage {
-  programVersionCount: number;
   evaluationCycleCount: number;
   applicationCount: number;
   externalRuleSourceReferenceCount: number;
@@ -156,7 +154,6 @@ export interface ScoringRuleSetVersionEditBlockedResponse {
 }
 
 export interface ScoringRuleSetBlockers {
-  programVersionCount: number;
   programCycleCount: number;
   evaluationCycleCount?: number;
   applicationCount: number;
@@ -196,7 +193,6 @@ export interface EvaluationCriterionResponse {
   description: string;
   maxScore: number;
   weight: number;
-  fallbackScore: number;
   isMandatory: boolean;
   allowMultipleEvidence?: boolean;
   gpaConfig: GpaIncrementConfigResponse | null;
@@ -272,7 +268,7 @@ export interface RuleSetVersionResponse {
 
 export interface ScoringRuleSetResponse {
   id: string;
-  programId: string;
+  entryCohortCode: string | null;
   name: string;
   description: string;
   authorName?: string;
@@ -314,7 +310,7 @@ export interface ReusableSourceSummary {
   id: string;
   kind: ReusableSourceKind;
   name: string;
-  programId: string;
+  entryCohortCode: string | null;
   templateKind?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
   criterionCount?: number;
 }

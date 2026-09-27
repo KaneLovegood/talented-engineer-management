@@ -72,7 +72,7 @@ function createService(options?: {
   }>;
   enrollmentCount?: number;
   enrollmentsService?: {
-    applyPublishedOutcome?: jest.Mock;
+    applyAdmissionOutcomes?: jest.Mock;
     applyRosterOutcome?: jest.Mock;
     assertAdmissionCapacity?: jest.Mock;
   };
@@ -137,7 +137,6 @@ function createService(options?: {
     findById: jest.fn().mockReturnValue(
       query({
         _id: programId,
-        currentVersionId: versionId,
         entryCohortCode: 'K18',
         facultyCode: 'FIT',
         majorCode: 'SE',
@@ -278,7 +277,7 @@ describe('ProgramCyclesService', () => {
     expect(options[0]).not.toHaveProperty('studentsPerClass');
   });
 
-  it('uses legacy capacity only for an unmigrated class row', async () => {
+  it('does not use the removed Program capacity', async () => {
     const options = await createService({
       creationClassCapacities: [{ _id: programId, capacities: [25, undefined] }],
       creationPrograms: [
@@ -293,7 +292,7 @@ describe('ProgramCyclesService', () => {
       ],
     }).getCreationOptions(manager);
 
-    expect(options[0]).toEqual(expect.objectContaining({ targetStudentCount: 55 }));
+    expect(options[0]).toEqual(expect.objectContaining({ targetStudentCount: 25 }));
   });
 
   it('omits draft applications from the management list', async () => {
@@ -454,7 +453,7 @@ describe('ProgramCyclesService', () => {
 
   it('creates an enrollment when admission results are published', async () => {
     const enrollmentsService = {
-      applyPublishedOutcome: jest.fn().mockResolvedValue({}),
+      applyAdmissionOutcomes: jest.fn().mockResolvedValue({}),
       assertAdmissionCapacity: jest.fn().mockResolvedValue({}),
     };
     await createService({
@@ -469,19 +468,21 @@ describe('ProgramCyclesService', () => {
       enrollmentsService,
     }).updateStatus(manager, cycleId, 'PUBLISHED');
 
-    expect(enrollmentsService.applyPublishedOutcome).toHaveBeenCalledWith(
-      expect.objectContaining({
-        programId,
-        result: 'ADMITTED',
-        type: 'ADMISSION',
-      }),
+    expect(enrollmentsService.applyAdmissionOutcomes).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          programId,
+          result: 'ADMITTED',
+          type: 'ADMISSION',
+        }),
+      ],
       expect.anything(),
     );
   });
 
   it('blocks publication while an application has no conclusion', async () => {
     const enrollmentsService = {
-      applyPublishedOutcome: jest.fn().mockResolvedValue({}),
+      applyAdmissionOutcomes: jest.fn().mockResolvedValue({}),
       assertAdmissionCapacity: jest.fn().mockResolvedValue({}),
     };
     const service = createService({
@@ -507,12 +508,12 @@ describe('ProgramCyclesService', () => {
       response: { code: 'CYCLE_PENDING_APPLICATIONS', pendingCount: 1 },
     });
     expect(service.testModels.applicationModel.updateMany).not.toHaveBeenCalled();
-    expect(enrollmentsService.applyPublishedOutcome).not.toHaveBeenCalled();
+    expect(enrollmentsService.applyAdmissionOutcomes).not.toHaveBeenCalled();
   });
 
   it('publishes admitted students in rank order, then submission order', async () => {
     const enrollmentsService = {
-      applyPublishedOutcome: jest.fn().mockResolvedValue({}),
+      applyAdmissionOutcomes: jest.fn().mockResolvedValue({}),
       assertAdmissionCapacity: jest.fn().mockResolvedValue({}),
     };
     await createService({
@@ -544,7 +545,9 @@ describe('ProgramCyclesService', () => {
     }).updateStatus(manager, cycleId, 'PUBLISHED');
 
     expect(
-      enrollmentsService.applyPublishedOutcome.mock.calls.map(([input]) => input.studentId),
+      enrollmentsService.applyAdmissionOutcomes.mock.calls[0][0].map(
+        (input: { studentId: string }) => input.studentId,
+      ),
     ).toEqual(['student-early', 'student-late', 'student-unranked']);
   });
   it('rejects a criteria version whose template kind does not match the cycle type', async () => {
@@ -751,7 +754,10 @@ describe('ProgramCyclesService', () => {
   });
 
   it('transitions under review to result ready through the full edit transaction', async () => {
-    const enrollmentsService = { assertAdmissionCapacity: jest.fn().mockResolvedValue(undefined) };
+    const enrollmentsService = {
+      applyAdmissionOutcomes: jest.fn().mockResolvedValue([]),
+      assertAdmissionCapacity: jest.fn().mockResolvedValue(undefined),
+    };
     const service = createService({ cycleStatus: 'IN_PROGRESS', enrollmentsService });
 
     const result = await service.updateCycle(manager, cycleId, {
@@ -759,16 +765,13 @@ describe('ProgramCyclesService', () => {
     } as UpdateCycleInput);
 
     expect(result.status).toBe('PUBLISHED');
-    expect(enrollmentsService.assertAdmissionCapacity).toHaveBeenCalledWith(
-      programId,
-      1,
-      expect.anything(),
-    );
+    expect(enrollmentsService.assertAdmissionCapacity).not.toHaveBeenCalled();
+    expect(enrollmentsService.applyAdmissionOutcomes).toHaveBeenCalledTimes(1);
   });
 
   it('transitions result ready to published and runs publish side effects', async () => {
     const enrollmentsService = {
-      applyPublishedOutcome: jest.fn().mockResolvedValue(undefined),
+      applyAdmissionOutcomes: jest.fn().mockResolvedValue(undefined),
       assertAdmissionCapacity: jest.fn().mockResolvedValue(undefined),
     };
     const service = createService({
@@ -788,8 +791,8 @@ describe('ProgramCyclesService', () => {
     } as UpdateCycleInput);
 
     expect(result.status).toBe('PUBLISHED');
-    expect(enrollmentsService.applyPublishedOutcome).toHaveBeenCalledWith(
-      expect.objectContaining({ result: 'ADMITTED', studentId: 'student-admitted' }),
+    expect(enrollmentsService.applyAdmissionOutcomes).toHaveBeenCalledWith(
+      [expect.objectContaining({ result: 'ADMITTED', studentId: 'student-admitted' })],
       expect.anything(),
     );
   });

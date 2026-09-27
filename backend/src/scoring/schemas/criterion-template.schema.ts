@@ -44,9 +44,6 @@ export class CriterionTemplateEntity {
   @Prop({ default: 1, required: true, type: Number })
   weight!: number;
 
-  @Prop({ default: 0, required: true, type: Number })
-  fallbackScore!: number;
-
   @Prop({ default: false, required: true, type: Boolean })
   isMandatory!: boolean;
 

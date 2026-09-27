@@ -13,7 +13,7 @@ interface ProgramRecord {
   _id: string;
   facultyCode: string;
   majorCode: string;
-  studentsPerClass?: number | null;
+  archivedAt?: Date | null;
 }
 
 export interface ProgramClassRecord {
@@ -67,7 +67,7 @@ interface ProgramClassesRepositoryPort {
     name: string,
     capacity: number,
   ): Promise<ProgramClassRecord>;
-  deleteClass(classId: string): Promise<ProgramClassRecord | null>;
+  deleteClass(classId: string, programId: string): Promise<ProgramClassRecord | null>;
   findActiveEnrollment(studentId: string): Promise<EnrollmentRecord | null>;
   findActiveEnrollmentForStudent(
     programId: string,
@@ -96,10 +96,12 @@ interface ProgramClassesRepositoryPort {
     enrollmentId: string,
     expectedClassId: string | null,
     classId: string | null,
+    programId: string,
   ): Promise<EnrollmentRecord | null>;
   updateClass(
     classId: string,
     input: { capacity?: number; code?: string; name?: string },
+    programId: string,
   ): Promise<ProgramClassRecord | null>;
   updateStudent(
     studentId: string,
@@ -143,6 +145,9 @@ export class ProgramClassesService {
   ) {
     const program = await this.getProgram(programId);
     this.assertCanManage(user, program);
+    if (program.archivedAt) {
+      throw new ConflictException('Hãy khôi phục chương trình trước khi chỉnh sửa.');
+    }
     this.assertAdminReason(user, input.adminReason);
     const created = await this.repository.createClass(
       programId,
@@ -170,6 +175,9 @@ export class ProgramClassesService {
   ) {
     const program = await this.getProgram(programId);
     this.assertCanManage(user, program);
+    if (program.archivedAt) {
+      throw new ConflictException('Hãy khôi phục chương trình trước khi chỉnh sửa.');
+    }
     this.assertAdminReason(user, input.adminReason);
     const programClass = await this.getClass(programId, classId);
     if (input.capacity !== undefined) {
@@ -182,11 +190,15 @@ export class ProgramClassesService {
         });
       }
     }
-    const updated = await this.repository.updateClass(classId, {
-      capacity: input.capacity,
-      code: input.code?.trim().toUpperCase(),
-      name: input.name?.trim(),
-    });
+    const updated = await this.repository.updateClass(
+      classId,
+      {
+        capacity: input.capacity,
+        code: input.code?.trim().toUpperCase(),
+        name: input.name?.trim(),
+      },
+      programId,
+    );
     if (!updated) {
       throw new NotFoundException('Không tìm thấy lớp.');
     }
@@ -205,12 +217,15 @@ export class ProgramClassesService {
   async deleteClass(user: AuthUser, programId: string, classId: string, adminReason?: string) {
     const program = await this.getProgram(programId);
     this.assertCanManage(user, program);
+    if (program.archivedAt) {
+      throw new ConflictException('Hãy khôi phục chương trình trước khi chỉnh sửa.');
+    }
     this.assertAdminReason(user, adminReason);
     const programClass = await this.getClass(programId, classId);
     if (await this.repository.countEnrollmentsInClass(classId)) {
       throw new ConflictException('Chỉ có thể xóa lớp khi không còn sinh viên đang hoạt động.');
     }
-    await this.repository.deleteClass(classId);
+    await this.repository.deleteClass(classId, programId);
     await this.audit(
       user,
       'DELETE_PROGRAM_CLASS',
@@ -262,6 +277,9 @@ export class ProgramClassesService {
   ) {
     const program = await this.getProgram(programId);
     this.assertCanManage(user, program);
+    if (program.archivedAt) {
+      throw new ConflictException('Hãy khôi phục chương trình trước khi chỉnh sửa.');
+    }
     this.assertAdminReason(user, input.adminReason);
 
     const enrollment = await this.repository.findEnrollment(enrollmentId);
@@ -270,11 +288,10 @@ export class ProgramClassesService {
     }
     if (input.classId && input.classId !== enrollment.classId) {
       const programClass = await this.getClass(programId, input.classId);
-      const capacity = programClass.capacity ?? program.studentsPerClass;
+      const capacity = programClass.capacity;
       if (typeof capacity !== 'number' || !Number.isInteger(capacity) || capacity < 1) {
         throw new ConflictException({ code: 'PROGRAM_CLASS_NOT_CONFIGURED' });
       }
-      // ponytail: concurrent moves can overfill; use an atomic per-class capacity reservation if contention matters.
       if ((await this.repository.countEnrollmentsInClass(input.classId)) >= capacity) {
         throw new ConflictException({
           availableSeats: 0,
@@ -288,6 +305,7 @@ export class ProgramClassesService {
       enrollmentId,
       input.expectedClassId,
       input.classId,
+      programId,
     );
     if (!updated) {
       throw new ConflictException('Lớp của sinh viên đã thay đổi, vui lòng tải lại.');
@@ -313,6 +331,9 @@ export class ProgramClassesService {
   ) {
     const program = await this.getProgram(programId);
     this.assertCanManage(user, program);
+    if (program.archivedAt) {
+      throw new ConflictException('Hãy khôi phục chương trình trước khi chỉnh sửa.');
+    }
     this.assertAdminReason(user, input.adminReason);
     await this.assertStudentInClass(programId, classId, studentId);
     const before = await this.repository.findProfile(studentId);

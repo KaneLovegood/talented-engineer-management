@@ -8,7 +8,6 @@ export interface AdmissionOutcome {
   decidedByUserId: string;
   effectiveAt: Date;
   programId: string;
-  programVersionId: string;
   result: 'ADMITTED';
   studentId: string;
   type: 'ADMISSION';
@@ -53,31 +52,57 @@ export interface RosterOutcome {
 export class EnrollmentsService {
   constructor(private readonly repository: EnrollmentsRepository) {}
 
+  async applyAdmissionOutcomes(
+    inputs: AdmissionOutcome[],
+    session?: ClientSession,
+  ): Promise<unknown> {
+    if (!inputs.length) {
+      return [];
+    }
+    if (!session) {
+      return this.repository.withTransaction((transaction) =>
+        this.applyAdmissionOutcomes(inputs, transaction),
+      );
+    }
+    const programId = inputs[0].programId;
+    if (inputs.some((input) => input.programId !== programId)) {
+      throw new ConflictException('Không thể phân lớp cho nhiều chương trình trong một đợt.');
+    }
+    await this.repository.lockAllocation(programId, session);
+    const existing = await this.repository.findActiveEnrollments(
+      programId,
+      inputs.map((input) => input.studentId),
+      session,
+    );
+    const seen = new Set(existing.map((enrollment) => enrollment.studentId));
+    const pending = inputs.filter((input) => {
+      if (seen.has(input.studentId)) {
+        return false;
+      }
+      seen.add(input.studentId);
+      return true;
+    });
+    if (!pending.length) {
+      return existing;
+    }
+    const assignment = await this.assertAdmissionCapacity(programId, pending.length, session);
+    let classIndex = 0;
+    const admissions = pending.map((input) => {
+      while (
+        assignment.classes[classIndex].memberCount >= assignment.classes[classIndex].capacity
+      ) {
+        classIndex++;
+      }
+      const programClass = assignment.classes[classIndex];
+      programClass.memberCount++;
+      return { ...input, classId: programClass.classId };
+    });
+    return this.repository.createAdmissions(admissions, session);
+  }
+
   async applyPublishedOutcome(input: PublishedOutcome, session?: ClientSession): Promise<unknown> {
     if (input.type === 'ADMISSION') {
-      const existing = await this.repository.findActiveEnrollment(
-        input.studentId,
-        input.programId,
-        session,
-      );
-      if (existing) {
-        return existing;
-      }
-
-      const assignment = await this.assertAdmissionCapacity(input.programId, 1, session);
-
-      const programClass = assignment.classes.find((item) => item.memberCount < item.capacity!);
-      if (!programClass) {
-        throw new ConflictException({
-          availableSeats: assignment.classes.reduce(
-            (total, item) => total + Math.max(0, item.capacity! - item.memberCount),
-            0,
-          ),
-          code: 'PROGRAM_CLASS_CAPACITY_EXCEEDED',
-          requiredSeats: 1,
-        });
-      }
-      return this.repository.createAdmission({ ...input, classId: programClass.classId }, session);
+      return this.applyAdmissionOutcomes([input], session);
     }
 
     const enrollment = await this.repository.findActiveEnrollment(

@@ -176,7 +176,9 @@ function CoordinatorAssignmentContent({
                         />
                         <div>
                           <div className="text-fg text-xs font-semibold">{rs.name}</div>
-                          <div className="text-fg-subtle text-[11px]">Mã CT: {rs.programId}</div>
+                          <div className="text-fg-subtle text-[11px]">
+                            Khóa: {rs.entryCohortCode}
+                          </div>
                         </div>
                       </div>
                       {rs.majorCode && (

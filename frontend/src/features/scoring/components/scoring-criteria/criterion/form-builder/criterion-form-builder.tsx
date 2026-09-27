@@ -12,6 +12,7 @@ import type {
   CriterionTextBlock,
   ScoringGroup,
 } from '@/features/scoring/types/scoring.types';
+import { openCriterionPreviewTab } from '@/features/scoring/utils/criterion-preview';
 
 import { CriterionFormHeader } from './criterion-form-header';
 import { FormBuilderToolbar } from './form-builder-toolbar';
@@ -98,7 +99,7 @@ export function CriterionFormBuilder({
   setFormLayout,
   setHasEvidence: _externalSetHasEvidence,
   setHasMaxScoreCap: _setHasMaxScoreCap,
-  setIsMandatory: _setIsMandatory,
+  setIsMandatory,
   setAllowMultipleEvidence: _setAllowMultipleEvidence,
   setMaxScore: _setMaxScore,
   setName,
@@ -190,7 +191,7 @@ export function CriterionFormBuilder({
       key,
       label,
       type: 'text',
-      required: false,
+      required: true,
     };
     const blockId = generateBlockId('blk_q');
     const newBlock: CriterionQuestionBlock = {
@@ -544,7 +545,7 @@ export function CriterionFormBuilder({
 
   // Open Student View Preview in new tab (Google Forms style)
   const handleOpenPreviewTab = () => {
-    const previewData = {
+    openCriterionPreviewTab({
       fields,
       layout: resolvedLayout,
       criterionName: name || 'Tên tiêu chí',
@@ -552,20 +553,12 @@ export function CriterionFormBuilder({
       isMandatory,
       maxScore: hasMaxScoreCap ? maxScore : (calculatedTheoreticalMax ?? 0),
       weight,
+      scoring: { groups: scoringGroups },
       allowMultipleEvidence: fields.some((f) => f.type === 'file')
         ? allowMultipleEvidence
         : undefined,
       hasEvidence: fields.some((f) => f.type === 'file'),
-      timestamp: Date.now(),
-    };
-
-    try {
-      localStorage.setItem('kstn_criterion_preview_draft', JSON.stringify(previewData));
-    } catch {
-      // Storage unavailable or quota exceeded
-    }
-
-    window.open('/preview/criterion', '_blank', 'noopener,noreferrer');
+    });
   };
 
   return (
@@ -632,6 +625,34 @@ export function CriterionFormBuilder({
                 placeholder="Mô tả tiêu chí hoặc hướng dẫn nộp minh chứng cho sinh viên..."
                 className="focus:border-accent mt-3 w-full resize-y rounded-md border border-transparent bg-transparent py-1 text-xs leading-relaxed text-slate-600 transition outline-none placeholder:text-slate-400 hover:border-slate-200 focus:bg-slate-50 focus:p-2 focus:text-slate-900"
               />
+              <div className="border-line mt-4 flex items-center justify-between border-t pt-3">
+                <div className="flex flex-col">
+                  <span className="text-xs font-semibold text-slate-800">
+                    Bắt buộc nộp tiêu chí này
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Sinh viên bắt buộc phải kê khai và hoàn thành tiêu chí này trong hồ sơ
+                  </span>
+                </div>
+                <label className="flex cursor-pointer items-center gap-2 select-none">
+                  <span className="text-xs font-medium text-slate-600">Bắt buộc</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(isMandatory)}
+                    onClick={() => setIsMandatory?.(!isMandatory)}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
+                      isMandatory ? 'bg-accent' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none mt-0.5 inline-block size-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                        isMandatory ? 'translate-x-4.5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </label>
+              </div>
             </div>
 
             {/* Blocks List */}

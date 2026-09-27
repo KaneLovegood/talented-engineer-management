@@ -1102,21 +1102,6 @@ export function AdmissionCycleApplicationsView() {
                       {filteredApps.map((app: any, index: number) => {
                         const isPaper = app.submissionMethod === 'PAPER';
                         const isPaperReceived = Boolean(app.paperReceivedAt);
-                        const isApproved = app.status === 'APPROVED';
-                        const isRejected = app.status === 'REJECTED';
-                        const isPending =
-                          app.status === 'SUBMITTED' ||
-                          app.status === 'PENDING' ||
-                          app.status === 'UNDER_REVIEW';
-
-                        const rowBgClass = isApproved
-                          ? 'bg-emerald-50/20 hover:bg-emerald-50/50'
-                          : isRejected
-                            ? 'bg-rose-50/20 hover:bg-rose-50/50'
-                            : isPending
-                              ? 'bg-blue-50/20 hover:bg-blue-50/50'
-                              : 'hover:bg-slate-50/60';
-
                         const scoreValue =
                           ((app as any).score !== undefined &&
                             (app as any).score !== null &&
@@ -1128,7 +1113,7 @@ export function AdmissionCycleApplicationsView() {
                             : null;
 
                         return (
-                          <tr key={app.id} className={`transition-colors ${rowBgClass}`}>
+                          <tr key={app.id} className="bg-surface">
                             {/* STT */}
                             <td className="px-3 py-3.5 text-center font-mono text-xs text-slate-400">
                               {index + 1}

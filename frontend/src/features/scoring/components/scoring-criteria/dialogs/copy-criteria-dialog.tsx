@@ -259,7 +259,7 @@ export function CopyCriteriaDialog({
                   ) : (
                     sources.map((source) => (
                       <option key={source.id} value={source.id}>
-                        {source.name} {source.programId ? `· ${source.programId}` : ''}
+                        {source.name} {source.entryCohortCode ? `· ${source.entryCohortCode}` : ''}
                         {source.criterionCount ? ` (${source.criterionCount} tiêu chí)` : ''}
                       </option>
                     ))
