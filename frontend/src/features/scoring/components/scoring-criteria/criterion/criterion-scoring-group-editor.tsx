@@ -1063,6 +1063,10 @@ function MatrixEditor({
     () => availableSecondaryFields.find((f) => f.key === secondaryFieldKey),
     [availableSecondaryFields, secondaryFieldKey],
   );
+  const numericField = [primaryField, secondaryField].find((field) => field?.type === 'number');
+  const optionField = [primaryField, secondaryField].find((field) => field?.type === 'select');
+  const numericAxis = primaryField.type === 'number' ? 'row' : 'column';
+  const optionAxis = numericAxis === 'row' ? 'column' : 'row';
 
   // Generate rows from primary field
   const rows: MatrixAxis[] = useMemo(() => {
@@ -1156,7 +1160,68 @@ function MatrixEditor({
         </p>
       )}
 
-      {secondaryField && cols.length > 0 && (
+      {numericField && optionField && (
+        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-slate-600">
+              <tr>
+                <th scope="col" className="p-3">
+                  {optionField.label}
+                </th>
+                <th scope="col" className="p-3">
+                  Khoảng {numericField.label} và điểm cộng
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {(optionField.options ?? []).map((option) => (
+                <tr key={option}>
+                  <th scope="row" className="p-3 align-top font-semibold">
+                    {option}
+                  </th>
+                  <td className="min-w-96 p-3">
+                    <fieldset aria-label={`Khoảng điểm ${option}`}>
+                      <TiersEditor
+                        field={numericField}
+                        tiers={matrix
+                          .filter((cell) => cell[optionAxis].optionValue === option)
+                          .map((cell) => ({
+                            ...cell[numericAxis],
+                            maxInclusive: cell[numericAxis].maxInclusive !== false,
+                            mode:
+                              !Number.isFinite(cell[numericAxis].min) &&
+                              !Number.isFinite(cell[numericAxis].max)
+                                ? 'all'
+                                : undefined,
+                            score: cell.score,
+                          }))}
+                        onChange={(tiers) => {
+                          const cells = tiers.map(
+                            ({ min, max, minInclusive, maxInclusive, score }) => {
+                              const range = { min, max, minInclusive, maxInclusive };
+                              return {
+                                row: numericAxis === 'row' ? range : { optionValue: option },
+                                column: numericAxis === 'column' ? range : { optionValue: option },
+                                score,
+                              };
+                            },
+                          );
+                          onChange(secondaryFieldKey, [
+                            ...matrix.filter((cell) => cell[optionAxis].optionValue !== option),
+                            ...cells,
+                          ]);
+                        }}
+                      />
+                    </fieldset>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {secondaryField && cols.length > 0 && !(numericField && optionField) && (
         <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-600">
