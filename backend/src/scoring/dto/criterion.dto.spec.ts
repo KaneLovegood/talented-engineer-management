@@ -11,7 +11,6 @@ describe('CriterionDto', () => {
         name: 'GPA & Số tín chỉ',
         description: '',
         maxScore: 145,
-        fallbackScore: 0,
       }),
       { forbidNonWhitelisted: true, whitelist: true },
     );

@@ -127,7 +127,6 @@ export interface ActiveCycleCriterionResponse {
   pointsDescription: string;
   maxScore?: number;
   weight?: number;
-  fallbackScore?: number;
   allowMultipleEvidence?: boolean;
   scoring?: CriterionScoringConfig;
   gpaConfig?: GpaIncrementConfigResponse | null;
@@ -160,6 +159,11 @@ export interface ActiveCycleResponse {
 }
 
 export interface StudentApplicationResponse {
+  enrollment?: {
+    id: string;
+    classId: string | null;
+    class: { id: string; code: string; name: string } | null;
+  } | null;
   id: string | null;
   cycleId: string;
   cycleName?: string;

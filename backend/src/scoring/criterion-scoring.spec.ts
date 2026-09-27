@@ -4,7 +4,6 @@ const criterion = {
   _id: 'criterion-1',
   code: 'CREDIT_REGULATION',
   name: 'Credit regulation',
-  fallbackScore: 0,
   inputSchema: [
     { key: 'PASSED', label: 'Passed credits', type: 'number' as const },
     { key: 'FAILED', label: 'Failed credits', type: 'number' as const },
@@ -138,7 +137,6 @@ describe('criterion scoring', () => {
       _id: 'criterion-linear',
       code: 'GPA_SCORING',
       name: 'GPA Scoring',
-      fallbackScore: 0,
       inputSchema: [
         { key: 'GPA', label: 'GPA', type: 'number' as const, validation: { max: 4.0 } },
       ],
@@ -186,7 +184,6 @@ describe('criterion scoring', () => {
       _id: 'criterion-credits',
       code: 'CREDITS_AND_CONDUCT',
       name: 'Credits and Conduct',
-      fallbackScore: 0,
       inputSchema: [
         { key: 'QUY_TAC_1', label: 'Tổng số tín chỉ', type: 'number' as const },
         { key: 'QUY_TAC_2', label: 'Số tín chỉ không đạt', type: 'number' as const },

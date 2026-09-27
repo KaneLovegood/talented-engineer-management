@@ -306,12 +306,12 @@ export function ScoringCriteriaManagerList({
   const cohortOptions = useMemo(() => {
     const set = new Set<string>();
     for (const r of rawRuleSets) {
-      if (r.programId) {
-        const match = r.programId.match(/K\d+/i);
+      if (r.entryCohortCode) {
+        const match = r.entryCohortCode.match(/K\d+/i);
         if (match) {
           set.add(match[0].toUpperCase());
         } else {
-          set.add(r.programId);
+          set.add(r.entryCohortCode);
         }
       }
     }
@@ -350,7 +350,7 @@ export function ScoringCriteriaManagerList({
 
       if (selectedCohort !== 'ALL') {
         const normalizedTarget = selectedCohort.toUpperCase();
-        const prog = item.programId?.toUpperCase() || '';
+        const prog = item.entryCohortCode?.toUpperCase() || '';
         if (
           !prog.includes(normalizedTarget) &&
           !prog.includes(normalizedTarget.replace(/\D/g, ''))
@@ -365,7 +365,7 @@ export function ScoringCriteriaManagerList({
       }
 
       const matchName = item.name?.toLowerCase().includes(q);
-      const matchProgram = item.programId?.toLowerCase().includes(q);
+      const matchProgram = item.entryCohortCode?.toLowerCase().includes(q);
       const matchDesc = item.description?.toLowerCase().includes(q);
       const matchDept = item.managingDepartment?.toLowerCase().includes(q);
       const matchMajor = item.majorName?.toLowerCase().includes(q);
@@ -534,7 +534,6 @@ export function ScoringCriteriaManagerList({
         setDeleteBlocked({
           ruleSet: targetRuleSet,
           blockers: payload.blockers ?? {
-            programVersionCount: 0,
             evaluationCycleCount: 0,
             applicationCount: 0,
             externalRuleSourceReferenceCount: 0,
@@ -828,21 +827,11 @@ export function ScoringCriteriaManagerList({
                   const isStatusChangePending =
                     deactivateVersionMutation.isPending || activateVersionMutation.isPending;
                   const isArchived = activeLifecycle === 'ARCHIVED';
-                  const hasMoreActions =
-                    !isArchived && ruleSet.isManageable !== false && canDeactivate;
-
-                  const rowBgClass = isArchived
-                    ? 'bg-slate-50/40 hover:bg-slate-50/80'
-                    : status === 'PUBLISHED'
-                      ? 'bg-emerald-50/20 hover:bg-emerald-50/50'
-                      : status === 'DRAFT'
-                        ? 'bg-amber-50/20 hover:bg-amber-50/50'
-                        : 'bg-rose-50/20 hover:bg-rose-50/50';
 
                   return (
                     <tr
                       key={`${ruleSet.id}-${latestVersion?.id ?? 'default'}`}
-                      className={`transition-colors ${rowBgClass}`}
+                      className="bg-surface"
                     >
                       {/* STT */}
                       <td className="px-4 py-3 text-center text-xs text-slate-400">
@@ -851,8 +840,8 @@ export function ScoringCriteriaManagerList({
 
                       {/* Khóa */}
                       <td className="px-4 py-3">
-                        <span className="inline-flex items-center rounded border border-slate-200/80 bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold whitespace-nowrap text-slate-800">
-                          {ruleSet.programId || '—'}
+                        <span className="font-mono text-xs font-semibold text-slate-800">
+                          {ruleSet.entryCohortCode || '—'}
                         </span>
                       </td>
 
@@ -879,17 +868,7 @@ export function ScoringCriteriaManagerList({
 
                       {/* Loại tiêu chí */}
                       <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium whitespace-nowrap ${
-                            ruleSet.templateKind === 'ADMISSION'
-                              ? 'border border-indigo-200/60 bg-indigo-50 text-indigo-700'
-                              : ruleSet.templateKind === 'PROMOTION'
-                                ? 'border border-purple-200/60 bg-purple-50 text-purple-700'
-                                : ruleSet.templateKind === 'COMPLETION'
-                                  ? 'border border-sky-200/60 bg-sky-50 text-sky-700'
-                                  : 'border border-amber-200/60 bg-amber-50 text-amber-700'
-                          }`}
-                        >
+                        <span className="text-xs font-medium whitespace-nowrap text-slate-700">
                           {ruleSet.templateKind
                             ? RULE_SET_KIND_LABELS[ruleSet.templateKind]
                             : 'Chưa phân loại'}
@@ -898,30 +877,20 @@ export function ScoringCriteriaManagerList({
 
                       {/* Phiên bản */}
                       <td className="px-4 py-3 text-center">
-                        <span className="inline-flex items-center rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-slate-700">
+                        <span className="font-mono text-xs font-medium whitespace-nowrap text-slate-600">
                           v{latestVersion?.versionNumber ?? 1}
                         </span>
                       </td>
 
                       {/* Trạng thái */}
                       <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${
-                            isArchived
-                              ? 'border border-slate-200 bg-slate-100 text-slate-600'
-                              : status === 'PUBLISHED'
-                                ? 'border border-emerald-200/80 bg-emerald-50 text-emerald-700'
-                                : status === 'DRAFT'
-                                  ? 'border border-amber-200/80 bg-amber-50 text-amber-700'
-                                  : 'border border-rose-200/80 bg-rose-50 text-rose-700'
-                          }`}
-                        >
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-slate-700">
                           <span
                             className={`size-1.5 rounded-full ${
                               isArchived
                                 ? 'bg-slate-400'
                                 : status === 'PUBLISHED'
-                                  ? 'bg-emerald-500'
+                                  ? 'animate-pulse bg-emerald-500'
                                   : status === 'DRAFT'
                                     ? 'bg-amber-500'
                                     : 'bg-rose-500'
@@ -934,72 +903,63 @@ export function ScoringCriteriaManagerList({
 
                       {/* Thao tác */}
                       <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            aria-label={`Xem chi tiết bộ tiêu chí ${ruleSet.name}`}
-                            title="Xem chi tiết bộ tiêu chí"
-                            onClick={() => onManage(ruleSet.id, latestVersion?.id)}
-                            className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg p-0 text-slate-400 transition-colors hover:bg-slate-100"
-                          >
-                            <Eye aria-hidden="true" className="size-4" />
-                          </Button>
-
-                          {!isArchived && ruleSet.isManageable !== false && canManage ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              aria-label={`Quản lý bộ tiêu chí ${ruleSet.name}`}
-                              title={
-                                needsNewVersionToEdit
-                                  ? 'Chỉnh sửa bộ tiêu chí (Tạo phiên bản mới)'
-                                  : 'Quản lý và thêm tiêu chí'
-                              }
-                              onClick={() => {
-                                if (needsNewVersionToEdit) {
-                                  setCloneConfirm({ ruleSet, versionId: latestVersion?.id });
-                                } else {
-                                  onManage(ruleSet.id, latestVersion?.id);
-                                }
-                              }}
-                              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg p-0 text-slate-400 transition-colors hover:bg-slate-100"
+                        <div className="flex items-center justify-end">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              aria-label={`Thao tác cho ${ruleSet.name}`}
+                              title="Thao tác"
+                              className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
                             >
-                              <Pencil aria-hidden="true" className="size-4" />
-                            </Button>
-                          ) : null}
-
-                          {latestVersion && ruleSet.isManageable !== false && canDelete ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              aria-label={`Xóa vĩnh viễn phiên bản ${latestVersion.versionNumber}`}
-                              title="Xóa vĩnh viễn phiên bản nếu chưa được gắn cho chương trình hay đợt xét tuyển"
-                              disabled={deleteVersionMutation.isPending}
-                              onClick={() =>
-                                setDeleteVersionConfirm({ ruleSet, version: latestVersion })
-                              }
-                              className="grid size-8 cursor-pointer place-items-center rounded-lg p-0 text-rose-500 transition-colors hover:bg-rose-50 hover:text-rose-700"
-                            >
-                              <Trash2 aria-hidden="true" className="size-4" />
-                            </Button>
-                          ) : null}
-
-                          {hasMoreActions ? (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger
-                                aria-label={`Tùy chọn khác cho ${ruleSet.name}`}
-                                title="Tùy chọn khác"
-                                className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100"
+                              <MoreVertical className="size-4" aria-hidden="true" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent side="bottom" align="end">
+                              <DropdownMenuItem
+                                onClick={() => onManage(ruleSet.id, latestVersion?.id)}
                               >
-                                <MoreVertical className="size-4" aria-hidden="true" />
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent side="bottom" align="end">
-                                <DropdownMenuLabel>Tùy chọn & Trạng thái</DropdownMenuLabel>
+                                <Eye className="size-4" aria-hidden="true" />
+                                Xem chi tiết
+                              </DropdownMenuItem>
 
-                                {canDeactivate && !isArchived ? (
-                                  <>
-                                    {status === 'PUBLISHED' ? (
+                              {!isArchived && ruleSet.isManageable !== false && canManage ? (
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    if (needsNewVersionToEdit) {
+                                      setCloneConfirm({ ruleSet, versionId: latestVersion?.id });
+                                    } else {
+                                      onManage(ruleSet.id, latestVersion?.id);
+                                    }
+                                  }}
+                                >
+                                  <Pencil className="size-4" aria-hidden="true" />
+                                  {needsNewVersionToEdit
+                                    ? 'Chỉnh sửa (Tạo phiên bản mới)'
+                                    : 'Quản lý tiêu chí'}
+                                </DropdownMenuItem>
+                              ) : null}
+
+                              {canDeactivate && !isArchived ? (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  {status === 'PUBLISHED' ? (
+                                    <DropdownMenuItem
+                                      disabled={isStatusChangePending}
+                                      onClick={() => requestStatusChange(ruleSet, 'INACTIVE')}
+                                    >
+                                      <Power className="size-4 text-rose-600" aria-hidden="true" />
+                                      Dừng hoạt động phiên bản
+                                    </DropdownMenuItem>
+                                  ) : status === 'DRAFT' ? (
+                                    <>
+                                      <DropdownMenuItem
+                                        disabled={isStatusChangePending}
+                                        onClick={() => requestStatusChange(ruleSet, 'PUBLISHED')}
+                                      >
+                                        <CheckCircle2
+                                          className="size-4 text-emerald-600"
+                                          aria-hidden="true"
+                                        />
+                                        Công bố phiên bản
+                                      </DropdownMenuItem>
                                       <DropdownMenuItem
                                         disabled={isStatusChangePending}
                                         onClick={() => requestStatusChange(ruleSet, 'INACTIVE')}
@@ -1010,98 +970,76 @@ export function ScoringCriteriaManagerList({
                                         />
                                         Dừng hoạt động phiên bản
                                       </DropdownMenuItem>
-                                    ) : status === 'DRAFT' ? (
-                                      <>
-                                        <DropdownMenuItem
-                                          disabled={isStatusChangePending}
-                                          onClick={() => requestStatusChange(ruleSet, 'PUBLISHED')}
-                                        >
-                                          <CheckCircle2
-                                            className="size-4 text-emerald-600"
-                                            aria-hidden="true"
-                                          />
-                                          Công bố phiên bản
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem
-                                          disabled={isStatusChangePending}
-                                          onClick={() => requestStatusChange(ruleSet, 'INACTIVE')}
-                                        >
-                                          <Power
-                                            className="size-4 text-rose-600"
-                                            aria-hidden="true"
-                                          />
-                                          Dừng hoạt động phiên bản
-                                        </DropdownMenuItem>
-                                      </>
-                                    ) : (
-                                      <DropdownMenuItem
-                                        disabled={isStatusChangePending}
-                                        onClick={() => requestStatusChange(ruleSet, 'PUBLISHED')}
-                                      >
-                                        <RotateCcw
-                                          className="size-4 text-emerald-600"
-                                          aria-hidden="true"
-                                        />
-                                        Kích hoạt lại phiên bản
-                                      </DropdownMenuItem>
-                                    )}
-                                    <DropdownMenuSeparator />
-                                  </>
-                                ) : null}
+                                    </>
+                                  ) : (
+                                    <DropdownMenuItem
+                                      disabled={isStatusChangePending}
+                                      onClick={() => requestStatusChange(ruleSet, 'PUBLISHED')}
+                                    >
+                                      <RotateCcw
+                                        className="size-4 text-emerald-600"
+                                        aria-hidden="true"
+                                      />
+                                      Kích hoạt lại phiên bản
+                                    </DropdownMenuItem>
+                                  )}
+                                </>
+                              ) : null}
 
-                                {isMajorHeadOrAdmin && ruleSet.isManageable !== false ? (
-                                  <DropdownMenuItem onClick={() => setDelegatingRuleSet(ruleSet)}>
-                                    <UserCheck className="text-accent size-4" aria-hidden="true" />
-                                    Phân quyền Người phụ trách
-                                  </DropdownMenuItem>
-                                ) : null}
+                              {isMajorHeadOrAdmin && ruleSet.isManageable !== false ? (
+                                <DropdownMenuItem onClick={() => setDelegatingRuleSet(ruleSet)}>
+                                  <UserCheck className="text-accent size-4" aria-hidden="true" />
+                                  Phân quyền Người phụ trách
+                                </DropdownMenuItem>
+                              ) : null}
 
-                                {ruleSet.isManageable !== false && canManage ? (
+                              {ruleSet.isManageable !== false && canManage ? (
+                                <DropdownMenuItem
+                                  onClick={() => onReuse(ruleSet.id, latestVersion?.id)}
+                                >
+                                  <Copy className="text-accent size-4" aria-hidden="true" />
+                                  Bổ sung từ tiêu chí cũ
+                                </DropdownMenuItem>
+                              ) : null}
+
+                              {ruleSet.isManageable !== false ? (
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    setArchiveConfirm({
+                                      ruleSet,
+                                      version:
+                                        latestVersion?.status === 'DRAFT'
+                                          ? latestVersion
+                                          : undefined,
+                                    })
+                                  }
+                                >
+                                  <Archive className="text-fg-muted size-4" aria-hidden="true" />
+                                  {latestVersion?.status === 'DRAFT'
+                                    ? 'Lưu trữ phiên bản'
+                                    : 'Lưu trữ bộ tiêu chí'}
+                                </DropdownMenuItem>
+                              ) : null}
+
+                              {latestVersion && ruleSet.isManageable !== false && canDelete ? (
+                                <>
+                                  <DropdownMenuSeparator />
                                   <DropdownMenuItem
-                                    onClick={() => onReuse(ruleSet.id, latestVersion?.id)}
-                                  >
-                                    <Copy className="text-accent size-4" aria-hidden="true" />
-                                    Bổ sung từ tiêu chí cũ
-                                  </DropdownMenuItem>
-                                ) : null}
-
-                                {ruleSet.isManageable !== false ? (
-                                  <DropdownMenuItem
+                                    destructive
+                                    render={<button type="button" />}
+                                    aria-label={`Xóa vĩnh viễn phiên bản ${latestVersion.versionNumber}`}
+                                    disabled={deleteVersionMutation.isPending}
                                     onClick={() =>
-                                      setArchiveConfirm({
-                                        ruleSet,
-                                        version:
-                                          latestVersion?.status === 'DRAFT'
-                                            ? latestVersion
-                                            : undefined,
-                                      })
+                                      setDeleteVersionConfirm({ ruleSet, version: latestVersion })
                                     }
                                   >
-                                    <Archive className="text-fg-muted size-4" aria-hidden="true" />
-                                    {latestVersion?.status === 'DRAFT'
-                                      ? 'Lưu trữ phiên bản'
-                                      : 'Lưu trữ bộ tiêu chí'}
+                                    <Trash2 className="size-4" aria-hidden="true" />
+                                    Xóa vĩnh viễn
                                   </DropdownMenuItem>
-                                ) : null}
-
-                                {latestVersion && ruleSet.isManageable !== false && canDelete ? (
-                                  <>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem
-                                      destructive
-                                      disabled={deleteVersionMutation.isPending}
-                                      onClick={() =>
-                                        setDeleteVersionConfirm({ ruleSet, version: latestVersion })
-                                      }
-                                    >
-                                      <Trash2 className="size-4" aria-hidden="true" />
-                                      Xóa vĩnh viễn
-                                    </DropdownMenuItem>
-                                  </>
-                                ) : null}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          ) : null}
+                                </>
+                              ) : null}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </td>
                     </tr>
@@ -1235,11 +1173,6 @@ export function ScoringCriteriaManagerList({
           <div className="bg-bg text-fg-muted rounded-xl p-3 text-xs">
             <p className="text-fg font-semibold">Dữ liệu liên kết được ghi nhận:</p>
             <ul className="text-fg-subtle mt-1.5 list-disc space-y-1 pl-4">
-              {deleteBlocked.blockers.programVersionCount > 0 ? (
-                <li>
-                  {deleteBlocked.blockers.programVersionCount} chương trình đào tạo đang liên kết
-                </li>
-              ) : null}
               {(deleteBlocked.blockers.programCycleCount ??
                 deleteBlocked.blockers.evaluationCycleCount ??
                 0) > 0 ? (

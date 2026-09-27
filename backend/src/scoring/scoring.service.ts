@@ -33,10 +33,6 @@ import { type FacultyDocument, FacultyEntity } from '../programs/schemas/faculty
 import { type MajorDocument, MajorEntity } from '../programs/schemas/major.schema';
 import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 import {
-  type ProgramVersionDocument,
-  ProgramVersionEntity,
-} from '../programs/schemas/program-version.schema';
-import {
   CRITERION_CATALOG,
   type CriterionTypeDefinition,
   findCriterionType,
@@ -146,8 +142,6 @@ export class ScoringService {
     private readonly ruleModel: Model<ScoringRuleDocument>,
     @InjectModel(AuditLogEntity.name)
     private readonly auditModel: Model<AuditLogDocument>,
-    @InjectModel(ProgramVersionEntity.name)
-    private readonly programVersionModel: Model<ProgramVersionDocument>,
     @InjectModel(ProgramEntity.name)
     private readonly programModel: Model<ProgramDocument>,
     @InjectModel(FacultyEntity.name)
@@ -240,13 +234,15 @@ export class ScoringService {
       const search = new RegExp(query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       const matchingProgramIds = await this.programModel
         .find({ $or: [{ code: search }, { entryCohortCode: search }, { name: search }] })
-        .select({ _id: 1 })
+        .select({ entryCohortCode: 1 })
         .lean()
         .exec();
       filters.push({
         $or: [
           { name: search },
-          { programId: { $in: matchingProgramIds.map((program) => program._id) } },
+          {
+            entryCohortCode: { $in: matchingProgramIds.map((program) => program.entryCohortCode) },
+          },
           { templateCode: search },
           { templateKind: search },
           { majorCode: search },
@@ -263,7 +259,7 @@ export class ScoringService {
         majorCode: 1,
         name: 1,
         ownerMajorHeadId: 1,
-        programId: 1,
+        entryCohortCode: 1,
         templateKind: 1,
       })
       .sort({ name: 1, _id: 1 })
@@ -421,7 +417,7 @@ export class ScoringService {
       { deletedAt: deletedAtFilter, isSystemTemplate: { $ne: true } },
     ];
     if (query?.cohort !== undefined) {
-      filters.push({ programId: `K${query.cohort}` });
+      filters.push({ entryCohortCode: `K${query.cohort}` });
     }
     const filter = { $and: filters };
     const [ruleSets, total] = await Promise.all([
@@ -429,7 +425,7 @@ export class ScoringService {
         .find(filter)
         .select({
           _id: 1,
-          programId: 1,
+          entryCohortCode: 1,
           ownerMajorHeadId: 1,
           name: 1,
           description: 1,
@@ -512,7 +508,7 @@ export class ScoringService {
           return [
             {
               id: ruleSet._id,
-              programId: ruleSet.programId,
+              entryCohortCode: ruleSet.entryCohortCode,
               name: ruleSet.name,
               description: ruleSet.description,
               authorName: ruleSet.authorName ?? '',
@@ -536,7 +532,7 @@ export class ScoringService {
 
         return ruleSetVersions.map((version) => ({
           id: ruleSet._id,
-          programId: ruleSet.programId,
+          entryCohortCode: ruleSet.entryCohortCode,
           name: ruleSet.name,
           description: ruleSet.description,
           authorName: ruleSet.authorName ?? '',
@@ -619,7 +615,7 @@ export class ScoringService {
       return [
         {
           id: template._id,
-          programId: template.programId,
+          entryCohortCode: template.entryCohortCode,
           name: template.name,
           description: template.description,
           authorName: template.authorName ?? '',
@@ -657,7 +653,7 @@ export class ScoringService {
 
     return {
       id: ruleSet._id,
-      programId: ruleSet.programId,
+      entryCohortCode: ruleSet.entryCohortCode,
       name: ruleSet.name,
       description: ruleSet.description,
       authorName: ruleSet.authorName ?? '',
@@ -725,7 +721,7 @@ export class ScoringService {
       return [
         {
           id: template._id,
-          programId: template.programId,
+          entryCohortCode: template.entryCohortCode,
           name: template.name,
           description: template.description,
           authorName: template.authorName ?? '',
@@ -758,11 +754,12 @@ export class ScoringService {
     const authorRole =
       dto.authorRole?.trim() ||
       (user.roleCodes?.[0] ? (DEFAULT_ROLE_LABELS[user.roleCodes[0]] ?? user.roleCodes[0]) : '');
-    const programId = `SYSTEM_${dto.templateKind}`;
+    const entryCohortCode = null;
     const deletedTemplate = await this.ruleSetModel
       .findOne({
         ownerMajorHeadId: user.id,
-        programId,
+        entryCohortCode,
+        templateKind: dto.templateKind,
         name,
         isSystemTemplate: true,
         deletedAt: { $ne: null },
@@ -775,7 +772,7 @@ export class ScoringService {
         name,
         description,
         templateKind: dto.templateKind,
-        programId,
+        entryCohortCode,
       });
     }
 
@@ -789,7 +786,7 @@ export class ScoringService {
           [
             {
               _id: ruleSetId,
-              programId,
+              entryCohortCode,
               ownerMajorHeadId: user.id,
               name,
               description,
@@ -855,7 +852,7 @@ export class ScoringService {
       name: string;
       description: string;
       templateKind: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
-      programId: string;
+      entryCohortCode: string | null;
     },
   ): Promise<SystemScoringTemplateResponse> {
     const session = await this.connection.startSession();
@@ -895,7 +892,7 @@ export class ScoringService {
               isActive: true,
               name: input.name,
               description: input.description,
-              programId: input.programId,
+              entryCohortCode: input.entryCohortCode,
               templateKind: input.templateKind,
             },
           },
@@ -1096,11 +1093,6 @@ export class ScoringService {
           : [];
         const targetCriterionIds = criteria.map((c) => c._id);
 
-        const programVersionCount = targetVersionIds.length
-          ? await this.programVersionModel
-              .countDocuments({ scoringRuleSetVersionIds: { $in: targetVersionIds } })
-              .session(session)
-          : 0;
         const evaluationCycleCount = targetVersionIds.length
           ? await this.evaluationCycleModel
               .countDocuments({
@@ -1126,7 +1118,6 @@ export class ScoringService {
           : 0;
 
         if (
-          programVersionCount > 0 ||
           evaluationCycleCount > 0 ||
           applicationCount > 0 ||
           externalRuleSourceReferenceCount > 0
@@ -1137,7 +1128,6 @@ export class ScoringService {
             message:
               'Bộ tiêu chí không thể xóa vĩnh viễn do đã được gắn cho chương trình, đợt xét tuyển hoặc có dữ liệu liên kết.',
             blockers: {
-              programVersionCount,
               programCycleCount: evaluationCycleCount,
               evaluationCycleCount,
               applicationCount,
@@ -1296,7 +1286,7 @@ export class ScoringService {
           [
             {
               _id: ruleSetId,
-              programId: dto.programId.trim(),
+              entryCohortCode: dto.entryCohortCode.trim(),
               ownerMajorHeadId: user.id,
               name: dto.name.trim(),
               description: dto.description?.trim() ?? '',
@@ -1337,7 +1327,6 @@ export class ScoringService {
                 description: this.systemCriterionDescription(systemItem),
                 maxScore: Types.Decimal128.fromString('0'),
                 weight: Types.Decimal128.fromString('1'),
-                fallbackScore: Types.Decimal128.fromString('0'),
               },
             ],
             { session },
@@ -1679,22 +1668,18 @@ export class ScoringService {
           });
         }
 
-        const programVersionCount = await this.programVersionModel
-          .countDocuments({ scoringRuleSetVersionIds: versionId })
-          .session(session);
         const evaluationCycleCount = await this.evaluationCycleModel
           .countDocuments({ scoringRuleSetVersionId: versionId })
           .session(session);
         const applicationCount = await this.applicationModel
           .countDocuments({ scoringRuleSetVersionId: versionId })
           .session(session);
-        if (programVersionCount > 0 || evaluationCycleCount > 0 || applicationCount > 0) {
+        if (evaluationCycleCount > 0 || applicationCount > 0) {
           throw new ConflictException({
             statusCode: 409,
             code: 'SCORING_RULE_SET_VERSION_ARCHIVE_BLOCKED',
             message: 'Phiên bản đã có dữ liệu liên kết nên không thể lưu trữ.',
             blockers: {
-              programVersionCount,
               programCycleCount: evaluationCycleCount,
               evaluationCycleCount,
               applicationCount,
@@ -1910,7 +1895,6 @@ export class ScoringService {
               description: dto.description.trim(),
               maxScore: Types.Decimal128.fromString(String(dto.maxScore)),
               weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
-              fallbackScore: Types.Decimal128.fromString(String(dto.fallbackScore)),
               isMandatory: dto.isMandatory ?? false,
               allowMultipleEvidence:
                 dto.allowMultipleEvidence ?? dto.inputDefinition?.allowMultipleEvidence ?? false,
@@ -2063,7 +2047,6 @@ export class ScoringService {
               description: dto.description.trim(),
               maxScore: Types.Decimal128.fromString(String(dto.maxScore)),
               weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
-              fallbackScore: Types.Decimal128.fromString(String(dto.fallbackScore)),
               isMandatory: dto.isMandatory ?? criterion.isMandatory,
               allowMultipleEvidence:
                 dto.allowMultipleEvidence ??
@@ -2344,12 +2327,14 @@ export class ScoringService {
     if (!user.programIds.length) {
       return new Set();
     }
-    const programVersions = await this.programVersionModel
+    const cycles = await this.evaluationCycleModel
       .find({ programId: { $in: user.programIds } })
-      .select({ scoringRuleSetVersionIds: 1 })
+      .select({ scoringRuleSetVersionId: 1 })
       .lean()
       .exec();
-    const versionIds = programVersions.flatMap((pv) => pv.scoringRuleSetVersionIds ?? []);
+    const versionIds = [
+      ...new Set(cycles.map((cycle) => cycle.scoringRuleSetVersionId).filter(Boolean)),
+    ];
     if (!versionIds.length) {
       return new Set();
     }
@@ -2365,7 +2350,7 @@ export class ScoringService {
     user: AuthUser,
     ruleSet: Pick<
       ScoringRuleSetDocument,
-      '_id' | 'ownerMajorHeadId' | 'programId' | 'majorCode' | 'allowedCoordinatorIds'
+      '_id' | 'ownerMajorHeadId' | 'entryCohortCode' | 'majorCode' | 'allowedCoordinatorIds'
     >,
     programLinkedRuleSetIds?: Set<string>,
   ): boolean {
@@ -2400,7 +2385,7 @@ export class ScoringService {
     user: AuthUser,
     ruleSet: Pick<
       ScoringRuleSetDocument,
-      '_id' | 'ownerMajorHeadId' | 'programId' | 'majorCode' | 'allowedCoordinatorIds'
+      '_id' | 'ownerMajorHeadId' | 'entryCohortCode' | 'majorCode' | 'allowedCoordinatorIds'
     >,
     programLinkedRuleSetIds?: Set<string>,
   ): Promise<boolean> {
@@ -2435,7 +2420,7 @@ export class ScoringService {
     user: AuthUser,
     ruleSet: Pick<
       ScoringRuleSetDocument,
-      '_id' | 'ownerMajorHeadId' | 'programId' | 'majorCode' | 'allowedCoordinatorIds'
+      '_id' | 'ownerMajorHeadId' | 'entryCohortCode' | 'majorCode' | 'allowedCoordinatorIds'
     >,
     canManage: boolean,
     programLinkedRuleSetIds?: Set<string>,
@@ -2892,9 +2877,6 @@ export class ScoringService {
       description: dto.description.trim(),
       maxScore: Types.Decimal128.fromString(String(maxScore)),
       weight: Types.Decimal128.fromString(String(dto.weight ?? 1)),
-      fallbackScore: Types.Decimal128.fromString(
-        String(gpaConfig || creditConfig || professionalTrainingConfig ? 0 : dto.fallbackScore),
-      ),
       isMandatory: dto.isMandatory ?? existingIsMandatory,
       gpaConfig,
       creditConfig,
@@ -3285,7 +3267,6 @@ export class ScoringService {
       return {
         ...dto,
         maxScore: Number((maximumBaseScore + maximumBonusScore).toFixed(4)),
-        fallbackScore: 0,
       };
     }
 
@@ -3309,7 +3290,6 @@ export class ScoringService {
     return {
       ...dto,
       maxScore: Number((maximumBaseScore + maximumAuthorRoleScore).toFixed(4)),
-      fallbackScore: 0,
     };
   }
 
@@ -3581,15 +3561,6 @@ export class ScoringService {
     const criterionId = uuidv7();
     const rulesContentHash =
       sourceCriterion.rulesContentHash ?? this.computeRulesContentHash(sourceRules);
-    const targetVersion = await this.versionModel
-      .findById(targetVersionId)
-      .session(session)
-      .lean()
-      .exec();
-    const isSubmittedOnly = targetVersion?.scoringPolicy === 'SUBMITTED_ONLY';
-    const fallbackScore = isSubmittedOnly
-      ? Types.Decimal128.fromString('0')
-      : (sourceCriterion.fallbackScore ?? Types.Decimal128.fromString('0'));
     await this.criterionModel.create(
       [
         {
@@ -3607,7 +3578,6 @@ export class ScoringService {
           description: sourceCriterion.description,
           maxScore: sourceCriterion.maxScore,
           weight: sourceCriterion.weight,
-          fallbackScore,
           isMandatory: sourceCriterion.isMandatory ?? false,
           allowMultipleEvidence: sourceCriterion.allowMultipleEvidence ?? false,
           gpaConfig: sourceCriterion.gpaConfig ?? null,
@@ -3772,7 +3742,6 @@ export class ScoringService {
 
   private emptyVersionUsage(): RuleSetVersionUsage {
     return {
-      programVersionCount: 0,
       evaluationCycleCount: 0,
       applicationCount: 0,
       externalRuleSourceReferenceCount: 0,
@@ -3807,13 +3776,7 @@ export class ScoringService {
       criteria.map((criterion) => [criterion._id, criterion.scoringRuleSetVersionId]),
     );
 
-    const [programVersions, cycles, applicationCounts, inheritingCriteria] = await Promise.all([
-      this.programVersionModel
-        .find({ scoringRuleSetVersionIds: { $in: versionIds } })
-        .select({ scoringRuleSetVersionIds: 1 })
-        .session(session ?? null)
-        .lean()
-        .exec(),
+    const [cycles, applicationCounts, inheritingCriteria] = await Promise.all([
       this.evaluationCycleModel
         .find({
           $or: [
@@ -3844,14 +3807,6 @@ export class ScoringService {
         : [],
     ]);
 
-    for (const programVersion of programVersions) {
-      for (const versionId of programVersion.scoringRuleSetVersionIds ?? []) {
-        const usage = usageByVersion.get(versionId);
-        if (usage) {
-          usage.programVersionCount += 1;
-        }
-      }
-    }
     for (const cycle of cycles) {
       const linkedVersionIds = new Set([
         cycle.scoringRuleSetVersionId,
@@ -3882,7 +3837,6 @@ export class ScoringService {
     }
     for (const usage of usageByVersion.values()) {
       usage.isInUse =
-        usage.programVersionCount > 0 ||
         usage.evaluationCycleCount > 0 ||
         usage.applicationCount > 0 ||
         usage.externalRuleSourceReferenceCount > 0;
@@ -3927,7 +3881,7 @@ export class ScoringService {
       id: source._id,
       kind,
       name: source.name,
-      programId: source.programId,
+      entryCohortCode: source.entryCohortCode,
       ...(source.templateKind ? { templateKind: source.templateKind } : {}),
     };
   }
@@ -3936,7 +3890,7 @@ export class ScoringService {
     criterion: Record<string, any>,
     ruleCount: number,
   ): ReusableCriterionSummary {
-    const { fallbackScore: _, rules: __, ...summary } = this.mapCriterion(criterion, []);
+    const { rules: _, ...summary } = this.mapCriterion(criterion, []);
     return { ...summary, ruleCount };
   }
 
@@ -3977,7 +3931,6 @@ export class ScoringService {
       description: criterion.description,
       maxScore: Number(criterion.maxScore.toString()),
       weight: Number(criterion.weight.toString()),
-      fallbackScore: Number(criterion.fallbackScore.toString()),
       isMandatory: criterion.isMandatory ?? false,
       allowMultipleEvidence: criterion.allowMultipleEvidence ?? false,
       gpaConfig: criterion.gpaConfig ?? null,
@@ -3989,10 +3942,13 @@ export class ScoringService {
     };
   }
 
-  async findActiveRuleSetsForCoordinators(
-    coordinatorIds: string[],
-  ): Promise<
-    Array<{ _id: string; allowedCoordinatorIds?: string[]; name: string; programId: string }>
+  async findActiveRuleSetsForCoordinators(coordinatorIds: string[]): Promise<
+    Array<{
+      _id: string;
+      allowedCoordinatorIds?: string[];
+      name: string;
+      entryCohortCode: string | null;
+    }>
   > {
     if (!coordinatorIds.length) {
       return [];
@@ -4003,9 +3959,14 @@ export class ScoringService {
         deletedAt: null,
         isActive: true,
       })
-      .select({ _id: 1, allowedCoordinatorIds: 1, name: 1, programId: 1 })
+      .select({ _id: 1, allowedCoordinatorIds: 1, name: 1, entryCohortCode: 1 })
       .lean<
-        Array<{ _id: string; allowedCoordinatorIds?: string[]; name: string; programId: string }>
+        Array<{
+          _id: string;
+          allowedCoordinatorIds?: string[];
+          name: string;
+          entryCohortCode: string | null;
+        }>
       >()
       .exec();
     return ruleSets;
@@ -4016,7 +3977,9 @@ export class ScoringService {
     userFacultyCodes: string[],
     userMajorCodes: string[],
     userId: string,
-  ): Promise<Array<{ _id: string; majorCode?: string; name: string; programId?: string }>> {
+  ): Promise<
+    Array<{ _id: string; majorCode?: string; name: string; entryCohortCode?: string | null }>
+  > {
     const query: Record<string, unknown> = {
       deletedAt: null,
       isActive: true,
@@ -4034,9 +3997,11 @@ export class ScoringService {
     }
     const ruleSets = await this.ruleSetModel
       .find(query)
-      .select({ _id: 1, majorCode: 1, name: 1, programId: 1 })
+      .select({ _id: 1, majorCode: 1, name: 1, entryCohortCode: 1 })
       .sort({ name: 1 })
-      .lean<Array<{ _id: string; majorCode?: string; name: string; programId?: string }>>()
+      .lean<
+        Array<{ _id: string; majorCode?: string; name: string; entryCohortCode?: string | null }>
+      >()
       .exec();
     return ruleSets;
   }

@@ -10,7 +10,6 @@ describe('CriterionDto with formLayout', () => {
       name: 'GPA & Phân loại sinh viên',
       description: 'Tiêu chí đánh giá học tập kết hợp',
       maxScore: 10,
-      fallbackScore: 0,
       inputDefinition: {
         fields: [
           { key: 'GPA', label: 'Điểm GPA', type: 'number' },
@@ -82,7 +81,6 @@ describe('CriterionDto with formLayout', () => {
       name: 'Tiêu chí cũ không có layout',
       description: 'Legacy criterion',
       maxScore: 10,
-      fallbackScore: 0,
       inputDefinition: {
         fields: [{ key: 'GPA', label: 'Điểm GPA', type: 'number' }],
       },

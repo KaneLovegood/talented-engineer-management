@@ -48,7 +48,6 @@ describe('scoring archive requests', () => {
         name: 'GPA & Số tín chỉ',
         description: '',
         maxScore: 145,
-        fallbackScore: 0,
         inputDefinition: { fields: [] },
         scoring: { groups: [] },
       },

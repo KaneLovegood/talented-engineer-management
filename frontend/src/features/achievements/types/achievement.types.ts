@@ -103,7 +103,6 @@ export interface ActiveCycleCriterion {
   pointsDescription: string;
   maxScore?: number;
   weight?: number;
-  fallbackScore?: number;
   allowMultipleEvidence?: boolean;
   achievementTypeId?: string | null;
   inputSchema?: AchievementAttributeField[];
@@ -138,6 +137,11 @@ export interface ActiveCycle {
 }
 
 export interface StudentApplication {
+  enrollment?: {
+    id: string;
+    classId: string | null;
+    class: { id: string; code: string; name: string } | null;
+  } | null;
   id: string | null;
   cycleId: string;
   cycleName?: string;

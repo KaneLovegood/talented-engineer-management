@@ -407,7 +407,6 @@ erDiagram
         string achievementTypeId FK
         decimal maxScore
         decimal weight
-        decimal fallbackScore
         boolean isMandatory
     }
     scoring_rules {
@@ -443,7 +442,7 @@ erDiagram
 | `scoring_criterion_templates` | `CriterionTemplateEntity` | `_id` (UUIDv7), `code` (UK) | Ngân hàng tiêu chí mẫu cấp Trường/Khoa (ví dụ: "Tiêu chuẩn GPA", "Chứng chỉ Tiếng Anh B2", "NCKH cấp Bộ"). Cho phép tái sử dụng nhanh khi tạo bộ tiêu chí mới. Hỗ trợ `publicationScope` (`SECTOR`, `DEPARTMENT`, `SCHOOL_WIDE`). |
 | `scoring_sets` | `ScoringRuleSetEntity` | `_id` (UUIDv7), `programId` (Index), `majorCode` (Index), `deletedAt` (Index) | Bộ tiêu chí KSTN tổng hợp cho một chương trình hoặc một ngành. Chứa thông tin tác giả, phạm vi công khai và cờ xóa mềm (`deletedAt`). |
 | `scoring_set_versions` | `ScoringRuleSetVersionEntity` | `_id` (UUIDv7), Compound Unique: `{ scoringRuleSetId: 1, versionNumber: 1 }` | Phiên bản của bộ tiêu chí. Mang các trạng thái: `DRAFT` (đang soạn thảo), `PUBLISHED` (đã ban hành), `ARCHIVED` (đã lưu trữ). Một kỳ tuyển sinh chỉ được liên kết với phiên bản đã `PUBLISHED`. |
-| `scoring_criteria` | `EvaluationCriterionEntity` | `_id` (UUIDv7), Compound Unique: `{ scoringRuleSetVersionId: 1, code: 1 }` | Một chiều đánh giá cụ thể trong bộ tiêu chí (ví dụ: "Điểm rèn luyện", "GPA tích lũy", "Giải Olympic"). Lưu trữ điểm tối đa (`maxScore`), trọng số (`weight`), điểm sàn (`fallbackScore`), cờ bắt buộc (`isMandatory`), và các cấu hình chuyên sâu (`gpaConfig`, `creditConfig`). |
+| `scoring_criteria` | `EvaluationCriterionEntity` | `_id` (UUIDv7), Compound Unique: `{ scoringRuleSetVersionId: 1, code: 1 }` | Một chiều đánh giá cụ thể trong bộ tiêu chí (ví dụ: "Điểm rèn luyện", "GPA tích lũy", "Giải Olympic"). Lưu trữ điểm tối đa (`maxScore`), trọng số (`weight`), cờ bắt buộc (`isMandatory`), và các cấu hình chuyên sâu (`gpaConfig`, `creditConfig`). |
 | `scoring_rules` | `ScoringRuleEntity` | `_id` (UUIDv7), `evaluationCriterionId` (Index), `metricCode` (Index) | Từng dòng barem quy đổi cụ thể của tiêu chí: Ánh xạ giá trị số (`minValue` <= X <= `maxValue`) hoặc giá trị định danh (`categoryValue`) ra điểm quy đổi chuẩn (`convertedScore`). Sử dụng kiểu dữ liệu `Decimal128` để tránh sai số dấu phẩy động. |
 
 ---
@@ -900,7 +899,7 @@ MongoDB không có cơ chế Foreign Key Cascade như RDBMS truyền thống. H�
 2. **Immutability by Design (Bất biến qua Snapshot)**:
    - Khi nộp hồ sơ, dữ liệu hồ sơ sinh viên (`studentProfileSnapshot`) và dữ liệu thành tích (`achievementSnapshot`) được sao chép nguyên trạng dạng JSON nhúng vào `applications` và `application_achievements`. Do đó, dù sau này sinh viên có sửa đổi hồ sơ cá nhân thì hồ sơ đã nộp vẫn giữ nguyên giá trị pháp lý tại thời điểm nộp.
 3. **Decimal128 cho Điểm số Học thuật**:
-   - Tất cả các trường liên quan đến điểm (`maxScore`, `weight`, `fallbackScore`, `totalScore`, `convertedScore`) đều dùng kiểu `Decimal128` của BSON MongoDB nhằm loại bỏ triệt để sai số làm tròn số thực dấu phẩy động (`IEEE 754 float precision loss`), đảm bảo tính công bằng tuyệt đối trong xếp hạng tuyển chọn.
+   - Tất cả các trường liên quan đến điểm (`maxScore`, `weight`, `totalScore`, `convertedScore`) đều dùng kiểu `Decimal128` của BSON MongoDB nhằm loại bỏ triệt để sai số làm tròn số thực dấu phẩy động (`IEEE 754 float precision loss`), đảm bảo tính công bằng tuyệt đối trong xếp hạng tuyển chọn.
 
 ---
 *Tài liệu được biên soạn và chuẩn hóa toàn diện dựa trên phân tích trực tiếp mã nguồn schema tại `backend/src` của dự án Talented-Engineer-Management.*

@@ -220,7 +220,7 @@ describe('Scoring Criteria Reuse - UX & Data Flow Behaviors', () => {
     expect(versionsOptions.enabled).toBe(true);
 
     const mockVersionsResponse: ReusableSourceVersionsResponse = {
-      source: { id: selectedSourceId, kind: 'RULE_SET', name: 'KSTN K18', programId: 'K18' },
+      source: { id: selectedSourceId, kind: 'RULE_SET', name: 'KSTN K18', entryCohortCode: 'K18' },
       items: [
         {
           id: 'version-v2',

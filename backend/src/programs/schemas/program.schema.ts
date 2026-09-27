@@ -22,17 +22,17 @@ export class ProgramEntity {
   @Prop({ index: true, required: true, trim: true, uppercase: true })
   facultyCode!: string;
 
-  @Prop({ immutable: true, required: true, trim: true, uppercase: true })
+  @Prop({ required: true, trim: true, uppercase: true })
   entryCohortCode!: string;
 
-  @Prop({ immutable: true, min: 2005, required: true })
+  @Prop({ min: 2005, required: true })
   entryYear!: number;
 
   @Prop({ required: false, trim: true, default: '' })
   description?: string;
 
-  @Prop({ default: null, min: 1, type: Number })
-  studentsPerClass!: number | null;
+  @Prop({ default: 0, type: Number })
+  allocationRevision!: number;
 
   @Prop({ default: 1, min: 1, required: true, type: Number })
   talentedEngineerYear!: number;
@@ -42,9 +42,6 @@ export class ProgramEntity {
 
   @Prop({ default: null, type: Date })
   archivedAt!: Date | null;
-
-  @Prop({ type: String })
-  currentVersionId?: string;
 
   @Prop({ required: true })
   createdByUserId!: string;

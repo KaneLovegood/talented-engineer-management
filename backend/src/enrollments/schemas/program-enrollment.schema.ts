@@ -22,9 +22,6 @@ export class ProgramEnrollmentEntity {
   @Prop({ index: true, required: true, type: String })
   programId!: string;
 
-  @Prop({ required: true, type: String })
-  programVersionId!: string;
-
   @Prop({
     default: 'ACTIVE',
     enum: PROGRAM_ENROLLMENT_STATUSES,

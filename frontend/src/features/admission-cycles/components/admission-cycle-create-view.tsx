@@ -88,8 +88,7 @@ export function AdmissionCycleCreateView() {
   const availableVersions = selectedProgram?.scoringRuleSetVersions ?? [];
   const nextRoundNumber = selectedProgram?.nextRoundNumber ?? 1;
   const isRosterCycle = isRosterCycleType(type);
-  const programQuota =
-    selectedProgram?.targetStudentCount ?? selectedProgram?.studentsPerClass ?? null;
+  const programQuota = selectedProgram?.targetStudentCount ?? null;
   const isQuotaBelowProgram =
     programQuota !== null &&
     quota !== '' &&
@@ -137,8 +136,7 @@ export function AdmissionCycleCreateView() {
 
   useEffect(() => {
     if (selectedProgram && !quota) {
-      const configuredQuota =
-        selectedProgram.targetStudentCount ?? selectedProgram.studentsPerClass ?? null;
+      const configuredQuota = selectedProgram.targetStudentCount ?? null;
       if (configuredQuota) {
         setQuota(String(configuredQuota));
       }
@@ -199,7 +197,7 @@ export function AdmissionCycleCreateView() {
     setCriteriaSearch('');
     const prog = options.find((opt) => opt.id === nextProgramId);
     if (prog) {
-      const configuredQuota = prog.targetStudentCount ?? prog.studentsPerClass ?? null;
+      const configuredQuota = prog.targetStudentCount ?? null;
       if (configuredQuota) {
         setQuota(String(configuredQuota));
       }

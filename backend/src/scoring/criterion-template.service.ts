@@ -140,51 +140,55 @@ const SYSTEM_TEMPLATES = [
   },
   {
     code: 'FOREIGN_LANGUAGE_CERTIFICATE',
-    name: 'Chứng chỉ ngoại ngữ',
-    description: 'Chứng chỉ chuẩn ngoại ngữ quốc tế hoặc khung năng lực ngoại ngữ 6 bậc (VSTEP).',
+    name: 'Chứng chỉ tiếng Anh',
+    description:
+      'Chứng chỉ tiếng Anh quy đổi theo CEFR, yêu cầu đầu vào tối thiểu B2. B2: IELTS 5.5–6.5, TOEIC (L&R) 785–940, TOEFL iBT 72–94, VSTEP bậc 4; C1: IELTS 7.0–8.0, TOEIC (L&R) 945–990, TOEFL iBT 95–120, VSTEP bậc 5; C2: IELTS 8.5–9.0, VSTEP bậc 6.',
     category: 'PERSONAL_ACHIEVEMENT' as const,
     maxScore: 2,
     inputSchema: [
       select('CERTIFICATE_TYPE', 'Loại chứng chỉ', ['IELTS', 'TOEIC', 'TOEFL iBT', 'VSTEP']),
-      number('CERTIFICATE_SCORE', 'Điểm chứng chỉ'),
+      number('CERTIFICATE_SCORE', 'Điểm chứng chỉ / bậc VSTEP'),
     ],
     scoring: {
       groups: [
         {
           id: 'language',
+          label: 'CEFR: B2 = 1 điểm, C1 = 1.5 điểm, C2 = 2 điểm',
           method: 'MATRIX' as const,
           fieldKey: 'CERTIFICATE_TYPE',
           secondaryFieldKey: 'CERTIFICATE_SCORE',
+          disqualifyIfUnmatched: true,
           matrix: [
             {
               row: { optionValue: 'IELTS' },
-              column: { min: 5.5, max: 6.5, maxInclusive: false },
+              column: { min: 5.5, max: 6.5 },
               score: 1,
             },
             {
               row: { optionValue: 'IELTS' },
-              column: { min: 6.5, max: 7.5, maxInclusive: false },
+              column: { min: 7, max: 8 },
               score: 1.5,
             },
-            { row: { optionValue: 'IELTS' }, column: { min: 7.5 }, score: 2 },
+            { row: { optionValue: 'IELTS' }, column: { min: 8.5, max: 9 }, score: 2 },
             {
               row: { optionValue: 'TOEIC' },
-              column: { min: 600, max: 750, maxInclusive: false },
+              column: { min: 785, max: 940 },
               score: 1,
             },
-            { row: { optionValue: 'TOEIC' }, column: { min: 750 }, score: 2 },
+            { row: { optionValue: 'TOEIC' }, column: { min: 945, max: 990 }, score: 1.5 },
             {
               row: { optionValue: 'TOEFL iBT' },
-              column: { min: 60, max: 80, maxInclusive: false },
+              column: { min: 72, max: 94 },
               score: 1,
             },
-            { row: { optionValue: 'TOEFL iBT' }, column: { min: 80 }, score: 2 },
+            { row: { optionValue: 'TOEFL iBT' }, column: { min: 95, max: 120 }, score: 1.5 },
             {
               row: { optionValue: 'VSTEP' },
-              column: { min: 5, max: 6, maxInclusive: false },
+              column: { min: 4, max: 4 },
               score: 1,
             },
-            { row: { optionValue: 'VSTEP' }, column: { min: 6 }, score: 2 },
+            { row: { optionValue: 'VSTEP' }, column: { min: 5, max: 5 }, score: 1.5 },
+            { row: { optionValue: 'VSTEP' }, column: { min: 6, max: 6 }, score: 2 },
           ],
         },
       ],
@@ -339,7 +343,6 @@ export class CriterionTemplateService implements OnModuleInit {
             },
             $setOnInsert: {
               code: template.code,
-              fallbackScore: 0,
               isMandatory: false,
               allowMultipleEvidence: false,
               weight: 1,
@@ -444,7 +447,6 @@ export class CriterionTemplateService implements OnModuleInit {
             : null,
         createdByUserId: user.id,
         weight: dto.weight ?? 1,
-        fallbackScore: dto.fallbackScore ?? 0,
       });
       return this.map(template.toObject());
     } catch (err) {
@@ -535,7 +537,6 @@ export class CriterionTemplateService implements OnModuleInit {
       facultyCode: template.facultyCode,
       maxScore: template.maxScore,
       weight: template.weight,
-      fallbackScore: template.fallbackScore,
       isMandatory: template.isMandatory,
       allowMultipleEvidence: template.allowMultipleEvidence ?? false,
       inputSchema: template.inputSchema,

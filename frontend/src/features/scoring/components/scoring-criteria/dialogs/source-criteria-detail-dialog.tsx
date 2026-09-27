@@ -1,13 +1,13 @@
 'use client';
 
 import { BookOpenCheck, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
+import { openCriterionPreviewFromCriterion } from '@/features/scoring/utils/criterion-preview';
 
 import { ScoringCriterionCard } from '../criterion/scoring-criterion-card';
-import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
 
 export function SourceCriteriaDetailDialog({
   title,
@@ -27,7 +27,6 @@ export function SourceCriteriaDetailDialog({
   onClose: () => void;
 }) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const [previewing, setPreviewing] = useState<EvaluationCriterion | null>(null);
 
   const allSelected =
     criteria.length > 0 && criteria.every((c) => selectedCriterionIds.includes(c.id));
@@ -141,7 +140,7 @@ export function SourceCriteriaDetailDialog({
                         isEditable={false}
                         onDelete={() => undefined}
                         onEdit={() => undefined}
-                        onPreview={() => setPreviewing(criterion)}
+                        onPreview={() => openCriterionPreviewFromCriterion(criterion)}
                       />
                     </div>
                   </div>
@@ -162,13 +161,6 @@ export function SourceCriteriaDetailDialog({
           </Button>
         </footer>
       </section>
-
-      {previewing ? (
-        <ScoringCriterionScoreExampleDialog
-          criterion={previewing}
-          onClose={() => setPreviewing(null)}
-        />
-      ) : null}
     </div>
   );
 }

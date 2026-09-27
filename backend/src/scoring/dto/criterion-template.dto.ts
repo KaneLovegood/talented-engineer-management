@@ -35,11 +35,6 @@ export class CriterionTemplateDto {
   @IsOptional() @IsEnum(PublicationScope) publicationScope?: PublicationScope;
   @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) maxScore!: number;
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) weight?: number;
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 4 })
-  @Min(0)
-  fallbackScore?: number;
   @IsOptional() @IsBoolean() isMandatory?: boolean;
   @IsOptional() @IsBoolean() allowMultipleEvidence?: boolean;
   @IsArray()

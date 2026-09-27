@@ -11,6 +11,7 @@ import { isFailedCreditsField } from '@/features/achievements/utils/criterion-fl
 import type {
   CriterionFormLayout,
   CriterionQuestionBlock,
+  CriterionScoringConfig,
   CriterionSectionBlock,
   CriterionTextBlock,
 } from '@/features/scoring/types/scoring.types';
@@ -39,6 +40,9 @@ export interface CriterionFormRendererProps {
   showEvidenceUpload?: boolean;
   evidenceFiles?: File[];
   onEvidenceFilesChange?: (files: File[]) => void;
+  // Live scoring & simulation preview props
+  fieldScores?: Record<string, number | undefined>;
+  scoringConfig?: CriterionScoringConfig | null;
 }
 
 const inputBaseClass =
@@ -245,6 +249,7 @@ export function CriterionFormRenderer({
   criterionName,
   errors,
   evidenceFiles: externalEvidenceFiles,
+  fieldScores,
   fields,
   isMandatory,
   layout,
@@ -253,6 +258,7 @@ export function CriterionFormRenderer({
   onChange,
   onEvidenceFilesChange,
   register: _register,
+  scoringConfig,
   setValue,
   showEvidenceUpload,
   showHeader = false,
@@ -267,6 +273,23 @@ export function CriterionFormRenderer({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const resolvedLayout = normalizeFormLayout(layout, fields);
   const fieldsMap = new Map(fields.map((f) => [f.key, f]));
+
+  const optionScoresMap = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!scoringConfig?.groups) {
+      return map;
+    }
+    for (const group of scoringConfig.groups) {
+      if (group.method === 'TIERS' && group.tiers) {
+        for (const tier of group.tiers) {
+          if (tier.optionValue !== undefined && tier.optionValue !== null) {
+            map.set(`${group.fieldKey}:::${tier.optionValue}`, tier.score);
+          }
+        }
+      }
+    }
+    return map;
+  }, [scoringConfig]);
 
   const hasFileQuestionBlocks = fields.some((f) => f.type === 'file');
   const shouldShowEvidence =
@@ -362,7 +385,7 @@ export function CriterionFormRenderer({
                 </span>
               ) : (
                 <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-slate-600">
-                  Tiêu chí tùy chọn khai báo
+                  Tiêu chí không bắt buộc
                 </span>
               )}
               {weight !== undefined && weight > 0 && (
@@ -446,6 +469,18 @@ export function CriterionFormRenderer({
           const helperText = getFieldHelperText(field);
           const isRequired = field.required;
           const control = qBlock.control ?? (field.type === 'select' ? 'radio' : 'default');
+          const fieldScore = fieldScores?.[field.key];
+
+          const renderDimScore = () => {
+            if (fieldScore === undefined) {
+              return null;
+            }
+            return (
+              <span className="shrink-0 font-mono text-xs font-medium text-slate-400 select-none">
+                {fieldScore > 0 ? `+${fieldScore}` : fieldScore} đ
+              </span>
+            );
+          };
 
           return (
             <div
@@ -627,27 +662,39 @@ export function CriterionFormRenderer({
                               ? selectedList.includes(opt)
                               : String(currentValue) === opt;
                             const optionInputId = `${componentInstanceId}_${qBlock.id}_${opt}`;
+                            const optScore = optionScoresMap.get(`${field.key}:::${opt}`);
                             return (
                               <label
                                 key={opt}
                                 htmlFor={optionInputId}
-                                className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-sm transition ${
+                                className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-sm transition ${
                                   isSelected
                                     ? 'border-accent bg-accent/5 text-accent font-semibold'
                                     : 'border-line bg-white text-slate-800 hover:border-slate-300'
                                 }`}
                               >
-                                <input
-                                  type={isMultiSelect ? 'checkbox' : 'radio'}
-                                  id={optionInputId}
-                                  name={`q_${qBlock.id}`}
-                                  value={opt}
-                                  checked={isSelected}
-                                  disabled={mode === 'readonly'}
-                                  onChange={() => handleToggleOption(opt)}
-                                  className="accent-accent size-4"
-                                />
-                                <span>{opt}</span>
+                                <div className="flex min-w-0 items-center gap-3">
+                                  <input
+                                    type={isMultiSelect ? 'checkbox' : 'radio'}
+                                    id={optionInputId}
+                                    name={`q_${qBlock.id}`}
+                                    value={opt}
+                                    checked={isSelected}
+                                    disabled={mode === 'readonly'}
+                                    onChange={() => handleToggleOption(opt)}
+                                    className="accent-accent size-4 shrink-0"
+                                  />
+                                  <span className="truncate">{opt}</span>
+                                </div>
+                                {optScore !== undefined && (
+                                  <span
+                                    className={`shrink-0 font-mono text-xs ${
+                                      isSelected ? 'text-accent font-semibold' : 'text-slate-400'
+                                    }`}
+                                  >
+                                    +{optScore} đ
+                                  </span>
+                                )}
                               </label>
                             );
                           })
@@ -697,97 +744,118 @@ export function CriterionFormRenderer({
                     );
                   })()
                 ) : field.type === 'select' && control === 'scale' ? (
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {field.options && field.options.length > 0 ? (
-                        field.options.map((opt) => {
-                          const isSelected = String(currentValue) === opt;
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              disabled={mode === 'readonly'}
-                              onClick={() => handleFieldChange(field.key, opt)}
-                              className={`grid min-h-10 min-w-10 place-items-center rounded-lg border px-3 text-sm font-semibold transition ${
-                                isSelected
-                                  ? 'border-accent bg-accent text-white shadow-xs'
-                                  : 'border-line bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          );
-                        })
-                      ) : (
-                        <p className="text-xs text-slate-500 italic">Chưa có nấc thang điểm nào.</p>
-                      )}
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {field.options && field.options.length > 0 ? (
+                      field.options.map((opt) => {
+                        const isSelected = String(currentValue) === opt;
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            disabled={mode === 'readonly'}
+                            onClick={() => handleFieldChange(field.key, opt)}
+                            className={`grid min-h-10 min-w-10 place-items-center rounded-lg border px-3 text-sm font-semibold transition ${
+                              isSelected
+                                ? 'border-accent bg-accent text-white shadow-xs'
+                                : 'border-line bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50'
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <p className="text-xs text-slate-500 italic">Chưa có nấc thang điểm nào.</p>
+                    )}
+                    {renderDimScore()}
                   </div>
                 ) : field.type === 'file' ? (
-                  <QuestionFileInput
-                    field={field}
-                    value={currentValue}
-                    disabled={mode === 'readonly'}
-                    onChange={(val) => handleFieldChange(field.key, val)}
-                  />
+                  <div className="flex items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                      <QuestionFileInput
+                        field={field}
+                        value={currentValue}
+                        disabled={mode === 'readonly'}
+                        onChange={(val) => handleFieldChange(field.key, val)}
+                      />
+                    </div>
+                    {renderDimScore()}
+                  </div>
                 ) : field.type === 'select' ? (
-                  <select
-                    value={currentValue ?? ''}
-                    disabled={mode === 'readonly'}
-                    onChange={(e) => handleFieldChange(field.key, e.target.value)}
-                    className={inputBaseClass}
-                  >
-                    <option value="">Chọn một giá trị...</option>
-                    {field.options?.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center gap-3">
+                    <select
+                      value={currentValue ?? ''}
+                      disabled={mode === 'readonly'}
+                      onChange={(e) => handleFieldChange(field.key, e.target.value)}
+                      className={`${inputBaseClass} flex-1`}
+                    >
+                      <option value="">Chọn một giá trị...</option>
+                      {field.options?.map((opt) => {
+                        const optScore = optionScoresMap.get(`${field.key}:::${opt}`);
+                        return (
+                          <option key={opt} value={opt}>
+                            {opt} {optScore !== undefined ? `(+${optScore} đ)` : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    {renderDimScore()}
+                  </div>
                 ) : field.type === 'textarea' ? (
-                  <textarea
-                    rows={3}
-                    value={currentValue ?? ''}
-                    disabled={mode === 'readonly'}
-                    onChange={(e) => handleFieldChange(field.key, e.target.value)}
-                    placeholder={field.placeholder || 'Nhập câu trả lời...'}
-                    minLength={field.validation?.minLength}
-                    maxLength={field.validation?.maxLength}
-                    className={`${inputBaseClass} min-h-20 resize-y`}
-                  />
+                  <div className="flex items-start gap-3">
+                    <textarea
+                      rows={3}
+                      value={currentValue ?? ''}
+                      disabled={mode === 'readonly'}
+                      onChange={(e) => handleFieldChange(field.key, e.target.value)}
+                      placeholder={field.placeholder || 'Nhập câu trả lời...'}
+                      minLength={field.validation?.minLength}
+                      maxLength={field.validation?.maxLength}
+                      className={`${inputBaseClass} min-h-20 flex-1 resize-y`}
+                    />
+                    {renderDimScore()}
+                  </div>
                 ) : field.type === 'date' ? (
-                  <DateInput
-                    value={currentValue ?? ''}
-                    disabled={mode === 'readonly'}
-                    onChange={(val) => handleFieldChange(field.key, val)}
-                    placeholder={field.placeholder || 'dd/mm/yyyy'}
-                    error={Boolean(error)}
-                    className={inputBaseClass}
-                  />
+                  <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <DateInput
+                        value={currentValue ?? ''}
+                        disabled={mode === 'readonly'}
+                        onChange={(val) => handleFieldChange(field.key, val)}
+                        placeholder={field.placeholder || 'dd/mm/yyyy'}
+                        error={Boolean(error)}
+                        className={inputBaseClass}
+                      />
+                    </div>
+                    {renderDimScore()}
+                  </div>
                 ) : (
-                  <input
-                    type={field.type}
-                    value={currentValue ?? ''}
-                    disabled={mode === 'readonly'}
-                    onChange={(e) => handleFieldChange(field.key, e.target.value)}
-                    placeholder={field.placeholder || 'Nhập câu trả lời...'}
-                    min={field.type === 'number' ? field.validation?.min : undefined}
-                    max={field.type === 'number' ? field.validation?.max : undefined}
-                    step={
-                      field.type === 'number'
-                        ? field.validation?.step !== undefined
-                          ? field.validation.step
-                          : field.validation?.integer
-                            ? '1'
-                            : 'any'
-                        : undefined
-                    }
-                    minLength={field.type === 'text' ? field.validation?.minLength : undefined}
-                    maxLength={field.type === 'text' ? field.validation?.maxLength : undefined}
-                    className={`${inputBaseClass} ${
-                      error ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200' : ''
-                    }`}
-                  />
+                  <div className="flex items-center gap-3">
+                    <input
+                      type={field.type}
+                      value={currentValue ?? ''}
+                      disabled={mode === 'readonly'}
+                      onChange={(e) => handleFieldChange(field.key, e.target.value)}
+                      placeholder={field.placeholder || 'Nhập câu trả lời...'}
+                      min={field.type === 'number' ? field.validation?.min : undefined}
+                      max={field.type === 'number' ? field.validation?.max : undefined}
+                      step={
+                        field.type === 'number'
+                          ? field.validation?.step !== undefined
+                            ? field.validation.step
+                            : field.validation?.integer
+                              ? '1'
+                              : 'any'
+                          : undefined
+                      }
+                      minLength={field.type === 'text' ? field.validation?.minLength : undefined}
+                      maxLength={field.type === 'text' ? field.validation?.maxLength : undefined}
+                      className={`${inputBaseClass} flex-1 ${
+                        error ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200' : ''
+                      }`}
+                    />
+                    {renderDimScore()}
+                  </div>
                 )}
               </div>
 

@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import type { ClientSession, Model } from 'mongoose';
+import { ConflictException, Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import type { ClientSession, Connection, Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import {
@@ -29,36 +29,57 @@ export class EnrollmentsRepository {
     private readonly programModel: Model<ProgramDocument>,
     @InjectModel(ProgramClassEntity.name)
     private readonly programClassModel: Model<ProgramClassDocument>,
+    @InjectConnection()
+    private readonly connection: Connection,
   ) {}
 
-  createAdmission(input: AdmissionOutcome & { classId?: string | null }, session?: ClientSession) {
-    return this.enrollmentModel
+  async withTransaction<T>(work: (session: ClientSession) => Promise<T>): Promise<T> {
+    const session = await this.connection.startSession();
+    try {
+      return await session.withTransaction(() => work(session));
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  async lockAllocation(programId: string, session: ClientSession) {
+    // ponytail: serialize allocation per Program; use per-class reservations if contention grows.
+    const program = await this.programModel
       .findOneAndUpdate(
-        { programId: input.programId, status: 'ACTIVE', studentId: input.studentId },
-        {
-          $setOnInsert: {
-            _id: uuidv7(),
-            admittedAt: input.effectiveAt,
-            classId: input.classId ?? null,
-            entryCycleId: input.cycleId,
-            programId: input.programId,
-            programVersionId: input.programVersionId,
-            status: 'ACTIVE',
-            studentId: input.studentId,
-          },
-        },
-        { returnDocument: 'after', session, upsert: true },
+        { _id: programId, archivedAt: null },
+        { $inc: { allocationRevision: 1 } },
+        { session, returnDocument: 'after' },
       )
+      .exec();
+    if (!program) {
+      throw new ConflictException('Chương trình không tồn tại hoặc đã được lưu trữ.');
+    }
+  }
+
+  findActiveEnrollments(programId: string, studentIds: string[], session: ClientSession) {
+    return this.enrollmentModel
+      .find({ programId, status: 'ACTIVE', studentId: { $in: studentIds } })
+      .session(session)
+      .lean()
       .exec();
   }
 
-  async findAdmissionClass(programId: string, session?: ClientSession) {
-    const programQuery = this.programModel.findById(programId).select('studentsPerClass');
-    if (session) {
-      programQuery.session(session);
-    }
-    const program = await programQuery.lean().exec();
+  createAdmissions(inputs: Array<AdmissionOutcome & { classId: string }>, session: ClientSession) {
+    return this.enrollmentModel.insertMany(
+      inputs.map((input) => ({
+        _id: uuidv7(),
+        admittedAt: input.effectiveAt,
+        classId: input.classId,
+        entryCycleId: input.cycleId,
+        programId: input.programId,
+        status: 'ACTIVE',
+        studentId: input.studentId,
+      })),
+      { ordered: true, session },
+    );
+  }
 
+  async findAdmissionClass(programId: string, session?: ClientSession) {
     const classesQuery = this.programClassModel
       .find({ programId })
       .sort({ code: 1 })
@@ -67,22 +88,23 @@ export class EnrollmentsRepository {
       classesQuery.session(session);
     }
     const classes = await classesQuery.lean().exec();
-    const members: Array<{ capacity: number | null; classId: string; memberCount: number }> = [];
-    for (const programClass of classes) {
-      const countQuery = this.enrollmentModel.countDocuments({
-        classId: programClass._id,
-        status: 'ACTIVE',
-      });
-      if (session) {
-        countQuery.session(session);
-      }
-      members.push({
-        capacity: programClass.capacity ?? program?.studentsPerClass ?? null,
-        classId: programClass._id,
-        memberCount: await countQuery.exec(),
-      });
+    const countsQuery = this.enrollmentModel.aggregate<{ _id: string; memberCount: number }>([
+      {
+        $match: { programId, status: 'ACTIVE', classId: { $in: classes.map((item) => item._id) } },
+      },
+      { $group: { _id: '$classId', memberCount: { $sum: 1 } } },
+    ]);
+    if (session) {
+      countsQuery.session(session);
     }
-    return { classes: members };
+    const counts = new Map((await countsQuery.exec()).map((item) => [item._id, item.memberCount]));
+    return {
+      classes: classes.map((item) => ({
+        capacity: item.capacity,
+        classId: item._id,
+        memberCount: counts.get(item._id) ?? 0,
+      })),
+    };
   }
 
   findActiveEnrollment(studentId: string, programId: string, session?: ClientSession) {

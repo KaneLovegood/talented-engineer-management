@@ -855,7 +855,7 @@ function ApplicationsContent() {
                           app.totalScore !== null;
 
                         return (
-                          <tr key={app.id} className="transition-colors hover:bg-slate-50">
+                          <tr key={app.id} className="bg-surface">
                             <td className="px-4 py-3.5 text-center text-slate-500">{idx + 1}</td>
                             <td className="px-4 py-3.5">
                               <div className="text-accent text-sm font-semibold">
@@ -2886,10 +2886,7 @@ function StudentApplicationsView() {
                         !isNaN(Number(app.totalScore));
 
                       return (
-                        <tr
-                          key={app.id || app.cycleId || idx}
-                          className="transition-colors hover:bg-slate-50"
-                        >
+                        <tr key={app.id || app.cycleId || idx} className="bg-surface">
                           <td className="px-4 py-3.5 text-center text-slate-500">{idx + 1}</td>
                           <td className="px-4 py-3.5">
                             <div className="text-sm font-bold text-slate-900">{cycleTitle}</div>

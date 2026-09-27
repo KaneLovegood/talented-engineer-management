@@ -43,12 +43,7 @@ function chainQuery<T>(getValue: () => T) {
   };
 }
 
-function createFixture({
-  applicationCount = 0,
-  evaluationCycleCount = 0,
-  programVersionCount = 0,
-  published = false,
-} = {}) {
+function createFixture({ applicationCount = 0, evaluationCycleCount = 0, published = false } = {}) {
   const now = new Date('2026-08-26T00:00:00.000Z');
   const versions = [
     {
@@ -128,20 +123,6 @@ function createFixture({
   const ruleModel = { deleteMany: jest.fn().mockResolvedValue({ deletedCount: 0 }) };
   const linkedDocs = (count: number, docs: () => unknown[]) => (count > 0 ? docs() : []);
   const groupedCount = (count: number) => (count > 0 ? [{ _id: 'version-selected', count }] : []);
-  const programVersionModel = {
-    countDocuments: jest
-      .fn()
-      .mockReturnValue({ session: jest.fn().mockResolvedValue(programVersionCount) }),
-    find: jest
-      .fn()
-      .mockReturnValue(
-        chainQuery(() =>
-          linkedDocs(programVersionCount, () => [
-            { scoringRuleSetVersionIds: ['version-selected'] },
-          ]),
-        ),
-      ),
-  };
   const evaluationCycleModel = {
     aggregate: jest.fn().mockReturnValue({
       exec: jest.fn(async () => groupedCount(evaluationCycleCount)),
@@ -184,7 +165,6 @@ function createFixture({
     criterionModel as never,
     ruleModel as never,
     auditModel as never,
-    programVersionModel as never,
     programModel as never,
     {} as never,
     {} as never,
@@ -198,7 +178,6 @@ function createFixture({
     auditModel,
     criterionModel,
     evaluationCycleModel,
-    programVersionModel,
     ruleModel,
     ruleSetModel,
     service,
@@ -254,7 +233,6 @@ describe('ScoringService version archive', () => {
   });
 
   it.each([
-    ['ProgramVersion', { programVersionCount: 1 }],
     ['EvaluationCycle', { evaluationCycleCount: 1 }],
     ['Application', { applicationCount: 1 }],
   ])('does not archive a version referenced by %s', async (_, counts) => {
@@ -386,8 +364,8 @@ describe('ScoringService version archive', () => {
     expect(fixture.auditModel.create).not.toHaveBeenCalled();
   });
 
-  it('allows deleting a version even if referenced by deprecated ProgramVersion when no Cycle references exist', async () => {
-    const fixture = createFixture({ programVersionCount: 1, published: true });
+  it('allows deleting a published version when no Cycle references exist', async () => {
+    const fixture = createFixture({ published: true });
     await fixture.service.deleteVersion(user, 'version-selected');
     expect(fixture.versionModel.deleteOne).toHaveBeenCalledWith(
       {

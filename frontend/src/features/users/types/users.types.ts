@@ -62,7 +62,7 @@ export interface UpdateUserInput {
 
 export interface CoordinatorDelegation extends User {
   assignedPrograms: Array<{ code: string; id: string; name: string }>;
-  delegatedRuleSets: Array<{ id: string; name: string; programId: string }>;
+  delegatedRuleSets: Array<{ id: string; name: string; entryCohortCode: string | null }>;
 }
 
 export interface AssignCoordinatorDelegationInput {
@@ -105,6 +105,6 @@ export interface UserCreationOptions {
     id: string;
     majorCode?: string;
     name: string;
-    programId: string;
+    entryCohortCode: string | null;
   }>;
 }

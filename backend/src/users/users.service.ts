@@ -411,7 +411,7 @@ export class UsersService {
         .map((rs) => ({
           id: rs._id,
           name: rs.name,
-          programId: rs.programId,
+          entryCohortCode: rs.entryCohortCode,
         }));
 
       return {
@@ -744,7 +744,7 @@ export class UsersService {
         id: rs._id,
         majorCode: rs.majorCode,
         name: rs.name,
-        programId: rs.programId,
+        entryCohortCode: rs.entryCohortCode,
       })),
     };
   }

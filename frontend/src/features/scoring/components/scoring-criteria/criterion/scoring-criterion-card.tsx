@@ -2,7 +2,6 @@
 
 import {
   ArrowRight,
-  Calculator,
   Calendar,
   ChevronDown,
   ChevronUp,
@@ -16,7 +15,6 @@ import {
   Pencil,
   Scale,
   Sliders,
-  Sparkles,
   Tag,
   Trash2,
   Type,
@@ -25,12 +23,12 @@ import React, { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { CriterionPreviewDialog } from '@/features/scoring/components/scoring-criteria/dialogs/criterion-preview-dialog';
 import type {
   EvaluationCriterion,
   ScoringGroup,
   ScoringMethod,
 } from '@/features/scoring/types/scoring.types';
+import { openCriterionPreviewFromCriterion } from '@/features/scoring/utils/criterion-preview';
 
 const FIELD_TYPE_LABELS: Record<string, string> = {
   text: 'Văn bản ngắn',
@@ -286,11 +284,10 @@ export function ScoringCriterionCard({
   isEditable: boolean;
   onDelete: () => void;
   onEdit: () => void;
-  onPreview: () => void;
+  onPreview?: () => void;
 }) {
   const { canDelete, canUpdate } = useRbac();
   const [isExpanded, setIsExpanded] = useState(false);
-  const [showStudentPreview, setShowStudentPreview] = useState(false);
 
   const fields = criterion.inputSchema ?? [];
   const groups = criterion.scoring?.groups ?? [];
@@ -325,15 +322,8 @@ export function ScoringCriterionCard({
                 criterion.isMandatory ? 'bg-danger-soft text-danger' : 'bg-accent-soft text-accent'
               }`}
             >
-              {criterion.isMandatory ? 'Bắt buộc' : 'Tự chọn'}
+              {criterion.isMandatory ? 'Bắt buộc' : 'Không bắt buộc'}
             </span>
-
-            {criterion.templateCode && (
-              <span className="bg-accent-soft text-accent inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold">
-                <Sparkles className="size-2.5 text-amber-500" />
-                Tiêu chí mẫu
-              </span>
-            )}
           </div>
 
           {criterion.description && (
@@ -629,20 +619,10 @@ export function ScoringCriterionCard({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setShowStudentPreview(true)}
+            onClick={() => (onPreview ? onPreview() : openCriterionPreviewFromCriterion(criterion))}
             className="text-accent hover:bg-accent-soft h-8 gap-1.5 text-xs"
           >
-            <Eye className="size-3.5" /> Xem form sinh viên
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onPreview}
-            className="text-accent hover:bg-accent-soft h-8 gap-1.5 text-xs"
-          >
-            <Calculator className="size-3.5" /> Thử tính điểm
+            <Eye className="size-3.5" /> Xem trước &amp; tính điểm
           </Button>
         </div>
 
@@ -674,14 +654,6 @@ export function ScoringCriterionCard({
           )}
         </div>
       </div>
-
-      {/* Student Form Preview Dialog */}
-      {showStudentPreview && (
-        <CriterionPreviewDialog
-          criterion={criterion}
-          onClose={() => setShowStudentPreview(false)}
-        />
-      )}
     </article>
   );
 }

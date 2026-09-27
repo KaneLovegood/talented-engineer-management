@@ -14,7 +14,6 @@ import {
   Lock,
   LogOut,
   type LucideIcon,
-  Menu,
   PanelLeftClose,
   PanelLeftOpen,
   ShieldCheck,
@@ -99,8 +98,7 @@ export function DashboardSidebar({
   roleCodes,
 }: DashboardSidebarProps) {
   const pathname = usePathname();
-  const { closeMobileSidebar, isCollapsed, isMobileOpen, openMobileSidebar, toggleSidebar } =
-    useSidebar();
+  const { closeMobileSidebar, isCollapsed, isMobileOpen, toggleSidebar } = useSidebar();
 
   const [isHovered, setIsHovered] = useState(false);
   const [prevPathname, setPrevPathname] = useState(pathname);
@@ -191,11 +189,6 @@ export function DashboardSidebar({
       ),
     }))
     .filter((group) => group.items.length > 0);
-
-  // Flat list for mobile navigation
-  const allPermittedItems: NavigationItem[] = isStudent
-    ? permittedStudentItems
-    : filteredGroups.flatMap((g) => g.items);
 
   return (
     <>
@@ -529,42 +522,6 @@ export function DashboardSidebar({
           </div>
         </div>
       </div>
-
-      {/* Mobile Bottom Navigation */}
-      <nav
-        aria-label="Điều hướng nhanh"
-        className="border-line bg-surface fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t px-2 shadow-lg lg:hidden"
-      >
-        {allPermittedItems.slice(0, 4).map((item) => {
-          const isActive = isActivePath(pathname, item.href);
-          const Icon = item.icon || House;
-
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              title={item.label}
-              aria-current={isActive ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-1 transition-all ${
-                isActive ? 'text-accent font-bold' : 'text-fg-subtle hover:text-accent'
-              }`}
-            >
-              <Icon className={`size-5 ${isActive ? 'text-accent' : 'text-fg-subtle'}`} />
-              <span className="max-w-[64px] truncate text-[10px]">{item.label}</span>
-            </Link>
-          );
-        })}
-        {/* All / Menu Trigger Button */}
-        <button
-          type="button"
-          onClick={openMobileSidebar}
-          aria-label="Tất cả chức năng"
-          className="text-fg-subtle hover:text-accent flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-1 transition-colors"
-        >
-          <Menu className="size-5" />
-          <span className="text-[10px]">Tất cả</span>
-        </button>
-      </nav>
     </>
   );
 }

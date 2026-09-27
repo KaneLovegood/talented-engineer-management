@@ -899,10 +899,7 @@ export function PermissionMatrixView() {
                               const isApproveChecked = matrixState.has(`${resource}_APPROVE`);
 
                               return (
-                                <tr
-                                  key={resource}
-                                  className="transition-colors hover:bg-slate-50/60"
-                                >
+                                <tr key={resource} className="bg-surface">
                                   {/* Resource Name */}
                                   <td className="py-3 pr-2 pl-4">
                                     <p className="leading-tight font-semibold text-slate-900">
@@ -1032,10 +1029,7 @@ export function PermissionMatrixView() {
                               const isApproveChecked = matrixState.has(`${resource}_APPROVE`);
 
                               return (
-                                <tr
-                                  key={resource}
-                                  className="transition-colors hover:bg-slate-50/60"
-                                >
+                                <tr key={resource} className="bg-surface">
                                   {/* Resource Name */}
                                   <td className="py-3 pr-2 pl-4">
                                     <p className="leading-tight font-semibold text-slate-900">

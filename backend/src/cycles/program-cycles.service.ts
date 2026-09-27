@@ -173,10 +173,7 @@ export class ProgramCyclesService {
       programs.map(async (program) => {
         const targetStudentCount = (
           classCapacitiesByProgramId.get(program._id.toString()) ?? []
-        ).reduce<number>(
-          (total, capacity) => total + (capacity ?? program.studentsPerClass ?? 0),
-          0,
-        );
+        ).reduce<number>((total, capacity) => total + (capacity ?? 0), 0);
 
         return {
           entryCohortCode: program.entryCohortCode,
@@ -962,7 +959,7 @@ export class ProgramCyclesService {
     if (!program || !this.canManageProgram(user, program)) {
       throw new NotFoundException('Không tìm thấy chương trình trong phạm vi quản lý.');
     }
-    if (program.status !== 'ACTIVE') {
+    if (program.status !== 'ACTIVE' || program.archivedAt) {
       throw new ConflictException('Chương trình phải ở trạng thái hoạt động để mở đợt xét tuyển.');
     }
     return program;
@@ -1272,18 +1269,6 @@ export class ProgramCyclesService {
     if (pending) {
       throw new ConflictException({ code: 'CYCLE_PENDING_APPLICATIONS', pendingCount: pending });
     }
-    if (cycle.type !== 'ADMISSION') {
-      return;
-    }
-    const requiredSeats = await this.applicationModel
-      .countDocuments({
-        evaluationCycleId: cycle._id,
-        result: 'ADMITTED',
-        status: 'APPROVED',
-      })
-      .session(session)
-      .exec();
-    await this.enrollmentsService.assertAdmissionCapacity(cycle.programId, requiredSeats, session);
   }
 
   /** Counts shown before publishing so reviewers see the impact of the decision. */
@@ -1324,12 +1309,6 @@ export class ProgramCyclesService {
     if (!program) {
       throw new NotFoundException('Không tìm thấy chương trình của đợt xét duyệt.');
     }
-    if (cycle.type === 'ADMISSION' && !program.currentVersionId) {
-      throw new ConflictException(
-        'Chương trình chưa có phiên bản áp dụng để ghi nhận sinh viên trúng tuyển.',
-      );
-    }
-
     const applications = await this.applicationModel
       .find({ evaluationCycleId: cycle._id })
       .select('_id enrollmentId rank result studentId submittedAt')
@@ -1341,14 +1320,7 @@ export class ProgramCyclesService {
     if (isRosterCycleType(cycle.type)) {
       await this.publishRosterOutcomes(cycle, applications, user, publishedAt, session);
     } else if (cycle.type === 'ADMISSION') {
-      await this.publishAdmissionOutcomes(
-        cycle,
-        applications,
-        program.currentVersionId!,
-        user,
-        publishedAt,
-        session,
-      );
+      await this.publishAdmissionOutcomes(cycle, applications, user, publishedAt, session);
     }
 
     await this.applicationModel.updateMany(
@@ -1367,7 +1339,6 @@ export class ProgramCyclesService {
       studentId: string;
       submittedAt?: Date | null;
     }>,
-    programVersionId: string,
     user: AuthUser,
     publishedAt: Date,
     session: ClientSession,
@@ -1388,24 +1359,20 @@ export class ProgramCyclesService {
       }
       return left._id.localeCompare(right._id);
     });
-    for (const application of ordered) {
-      if (application.result !== 'ADMITTED') {
-        continue;
-      }
-      await this.enrollmentsService.applyPublishedOutcome(
-        {
+    await this.enrollmentsService.applyAdmissionOutcomes(
+      ordered
+        .filter((application) => application.result === 'ADMITTED')
+        .map((application) => ({
           cycleId: cycle._id,
           decidedByUserId: user.id,
           effectiveAt: publishedAt,
           programId: cycle.programId,
-          programVersionId,
-          result: 'ADMITTED',
+          result: 'ADMITTED' as const,
           studentId: application.studentId,
-          type: 'ADMISSION',
-        },
-        session,
-      );
-    }
+          type: 'ADMISSION' as const,
+        })),
+      session,
+    );
   }
 
   /**

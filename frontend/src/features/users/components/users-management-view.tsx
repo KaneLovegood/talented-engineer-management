@@ -396,10 +396,7 @@ export function UsersManagementView() {
                       ];
 
                       return (
-                        <tr
-                          key={item.id}
-                          className="transition-colors duration-150 hover:bg-slate-50/60"
-                        >
+                        <tr key={item.id} className="bg-surface">
                           {/* Institutional Code */}
                           <td className="px-6 py-3.5 align-middle whitespace-nowrap">
                             <span className="inline-flex items-center rounded-md border border-slate-200/80 bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">

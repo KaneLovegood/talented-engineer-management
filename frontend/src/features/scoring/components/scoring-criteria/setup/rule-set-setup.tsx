@@ -79,8 +79,8 @@ export function RuleSetSetup({
   const isReadOnly = isDetailMode ? (isEditing !== undefined ? !isEditing : !isEditable) : false;
 
   const [applicableCohort, setApplicableCohort] = useState(() => {
-    if (isDetailMode && ruleSet?.programId) {
-      return ruleSet.programId.replace(/^K/i, '');
+    if (isDetailMode && ruleSet?.entryCohortCode) {
+      return ruleSet.entryCohortCode.replace(/^K/i, '');
     }
     return initialApplicableCohort ? initialApplicableCohort.replace(/^K/i, '') : '';
   });
@@ -149,7 +149,9 @@ export function RuleSetSetup({
 
   useEffect(() => {
     if (isDetailMode && ruleSet) {
-      setApplicableCohort(ruleSet.programId ? ruleSet.programId.replace(/^K/i, '') : '');
+      setApplicableCohort(
+        ruleSet.entryCohortCode ? ruleSet.entryCohortCode.replace(/^K/i, '') : '',
+      );
       setName(ruleSet.name || '');
       setDescription(ruleSet.description || '');
       if (ruleSet.managingDepartment) {
@@ -278,7 +280,7 @@ export function RuleSetSetup({
             notification.success('Đã lưu thông tin bộ tiêu chí.');
           } else {
             const created = await createRuleSet({
-              programId: `K${applicableCohort}`,
+              entryCohortCode: `K${applicableCohort}`,
               name: name.trim(),
               description: description.trim(),
               authorName,

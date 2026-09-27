@@ -40,7 +40,6 @@ function createFixture({
   applicationCount = 0,
   evaluationCycleCount = 0,
   isOnlyCriterion = false,
-  programVersionCount = 0,
   status = 'PUBLISHED' as 'DRAFT' | 'PUBLISHED' | 'ARCHIVED',
 } = {}) {
   const now = new Date('2026-08-26T00:00:00.000Z');
@@ -94,15 +93,6 @@ function createFixture({
   };
   const ruleModel = { deleteMany: jest.fn().mockResolvedValue({ deletedCount: 0 }) };
   const groupedCount = (count: number) => (count > 0 ? [{ _id: 'version-1', count }] : []);
-  const programVersionModel = {
-    find: jest
-      .fn()
-      .mockReturnValue(
-        chainQuery(() =>
-          programVersionCount > 0 ? [{ scoringRuleSetVersionIds: ['version-1'] }] : [],
-        ),
-      ),
-  };
   const evaluationCycleModel = {
     find: jest
       .fn()
@@ -128,7 +118,6 @@ function createFixture({
     criterionModel as never,
     ruleModel as never,
     auditModel as never,
-    programVersionModel as never,
     {} as never,
     {} as never,
     {} as never,
@@ -163,7 +152,6 @@ describe('ScoringService published version editing', () => {
   });
 
   it.each([
-    ['ProgramVersion', { programVersionCount: 1 }],
     ['EvaluationCycle', { evaluationCycleCount: 1 }],
     ['Application', { applicationCount: 1 }],
   ])('requires a new version when the published version is attached to %s', async (_, counts) => {
