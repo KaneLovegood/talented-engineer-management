@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle, UserCheck, UserPlus, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -10,8 +10,8 @@ import { Input } from '@/components/ui/input';
 import { InputAddon, InputGroup, InputGroupInput } from '@/components/ui/input-group';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Select } from '@/components/ui/select';
-import { SelectionCard } from '@/components/ui/selection-card';
 import { Textarea } from '@/components/ui/textarea';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useAuthSession } from '@/features/auth/components/auth-session-provider';
 import { programCreationOptionsQueryOptions } from '@/features/programs/hooks/programs.queries';
 import {
@@ -19,6 +19,7 @@ import {
   scoringErrorMessage,
   updateRuleSet,
 } from '@/features/scoring/api/scoring.api';
+import { ruleSetCoordinatorsQueryOptions } from '@/features/scoring/hooks/scoring.queries';
 import type {
   CreateRuleSetInput,
   PublicationScope,
@@ -26,6 +27,11 @@ import type {
 } from '@/features/scoring/types/scoring.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
+
+import {
+  SelectCoordinatorsDialog,
+  type SelectedCoordinator,
+} from '../dialogs/select-coordinators-dialog';
 
 const ROLE_TITLE_LABELS: Record<string, string> = {
   STUDENT: 'Sinh viên',
@@ -109,6 +115,11 @@ export function RuleSetSetup({
       ? (ruleSet.templateKind as CreateRuleSetInput['templateKind'])
       : (initialTemplateKind ?? 'ADMISSION'),
   );
+  const [allowedCoordinatorIds, setAllowedCoordinatorIds] = useState<string[]>(() =>
+    isDetailMode && ruleSet?.allowedCoordinatorIds ? ruleSet.allowedCoordinatorIds : [],
+  );
+  const [assignedCoordinators, setAssignedCoordinators] = useState<SelectedCoordinator[]>([]);
+  const [isSelectCoordinatorsOpen, setIsSelectCoordinatorsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -118,6 +129,10 @@ export function RuleSetSetup({
   const organizationOptionsQuery = useQuery(programCreationOptionsQueryOptions());
   const organizationUnits = organizationOptionsQuery.data?.faculties ?? [];
   const allMajors = organizationOptionsQuery.data?.majors ?? [];
+
+  const initialCoordinatorsQuery = useQuery(
+    ruleSetCoordinatorsQueryOptions(ruleSet?.id ?? '', isDetailMode && Boolean(ruleSet?.id)),
+  );
 
   const facultyOptions = useMemo(
     () =>
@@ -169,8 +184,16 @@ export function RuleSetSetup({
       if (ruleSet.templateKind) {
         setTemplateKind(ruleSet.templateKind as CreateRuleSetInput['templateKind']);
       }
+      setAllowedCoordinatorIds(ruleSet.allowedCoordinatorIds ?? []);
     }
   }, [isDetailMode, ruleSet, isEditing]);
+
+  useEffect(() => {
+    if (isDetailMode && initialCoordinatorsQuery.data) {
+      setAssignedCoordinators(initialCoordinatorsQuery.data);
+      setAllowedCoordinatorIds(initialCoordinatorsQuery.data.map((c) => c.id));
+    }
+  }, [isDetailMode, initialCoordinatorsQuery.data]);
 
   useEffect(() => {
     if (managingDepartment || organizationUnits.length === 0 || isDetailMode) {
@@ -211,6 +234,11 @@ export function RuleSetSetup({
     const origMajorCode = ruleSet.majorCode ?? '';
     const origScope = ruleSet.publicationScope ?? 'DEPARTMENT';
     const origKind = ruleSet.templateKind ?? 'ADMISSION';
+    const origCoordinatorIds = ruleSet.allowedCoordinatorIds ?? [];
+
+    const coordinatorsChanged =
+      allowedCoordinatorIds.length !== origCoordinatorIds.length ||
+      allowedCoordinatorIds.some((id) => !origCoordinatorIds.includes(id));
 
     return (
       name.trim() !== origName.trim() ||
@@ -218,7 +246,8 @@ export function RuleSetSetup({
       currentDeptName.trim() !== origDept.trim() ||
       majorCode !== origMajorCode ||
       publicationScope !== origScope ||
-      templateKind !== origKind
+      templateKind !== origKind ||
+      coordinatorsChanged
     );
   }, [
     isDetailMode,
@@ -230,6 +259,7 @@ export function RuleSetSetup({
     majorCode,
     publicationScope,
     templateKind,
+    allowedCoordinatorIds,
   ]);
 
   const handleReset = () => {
@@ -244,6 +274,13 @@ export function RuleSetSetup({
     setPublicationScope(ruleSet.publicationScope || 'DEPARTMENT');
     if (ruleSet.templateKind) {
       setTemplateKind(ruleSet.templateKind as CreateRuleSetInput['templateKind']);
+    }
+    if (initialCoordinatorsQuery.data) {
+      setAssignedCoordinators(initialCoordinatorsQuery.data);
+      setAllowedCoordinatorIds(initialCoordinatorsQuery.data.map((c) => c.id));
+    } else {
+      setAssignedCoordinators([]);
+      setAllowedCoordinatorIds(ruleSet.allowedCoordinatorIds ?? []);
     }
     setError(null);
   };
@@ -275,6 +312,7 @@ export function RuleSetSetup({
               majorName: targetMajorName,
               publicationScope,
               templateKind,
+              allowedCoordinatorIds,
             });
             await onUpdated?.(updated);
             notification.success('Đã lưu thông tin bộ tiêu chí.');
@@ -291,6 +329,7 @@ export function RuleSetSetup({
               publicationScope,
               templateKind,
               reuseCriterionIds: [],
+              allowedCoordinatorIds,
             });
             await onCreated?.(created);
             notification.success('Đã tạo bộ tiêu chí mới.');
@@ -454,129 +493,140 @@ export function RuleSetSetup({
           </div>
         </div>
 
-        {/* Right Column: Cấu hình đánh giá & Phạm vi công bố (5 cols) */}
-        <div className="flex h-full flex-col justify-between space-y-5 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6 lg:col-span-5">
-          <div>
-            <span className="mb-2 block text-xs font-semibold tracking-wider text-slate-500 uppercase">
-              LOẠI ĐÁNH GIÁ <span className="text-danger">*</span>
-            </span>
-            <div className="flex flex-col gap-2.5">
-              <SelectionCard
-                type="radio"
-                name="templateKind"
-                value="ADMISSION"
-                disabled={saving}
-                checked={templateKind === 'ADMISSION'}
-                onCheckedChange={() => {
-                  if (!isReadOnly) {
-                    setTemplateKind('ADMISSION');
-                  }
-                }}
-                title="Tuyển đầu vào"
-                className={`p-3 text-xs ${
-                  isReadOnly
-                    ? 'pointer-events-none cursor-default border-slate-200 bg-white font-medium text-slate-900 opacity-100'
-                    : ''
-                }`}
-              />
-              <SelectionCard
-                type="radio"
-                name="templateKind"
-                value="PROMOTION"
-                disabled={saving}
-                checked={templateKind === 'PROMOTION'}
-                onCheckedChange={() => {
-                  if (!isReadOnly) {
-                    setTemplateKind('PROMOTION');
-                  }
-                }}
-                title="Xét lên lớp"
-                className={`p-3 text-xs ${
-                  isReadOnly
-                    ? 'pointer-events-none cursor-default border-slate-200 bg-white font-medium text-slate-900 opacity-100'
-                    : ''
-                }`}
-              />
-              <SelectionCard
-                type="radio"
-                name="templateKind"
-                value="COMPLETION"
-                disabled={saving}
-                checked={templateKind === 'COMPLETION'}
-                onCheckedChange={() => {
-                  if (!isReadOnly) {
-                    setTemplateKind('COMPLETION');
-                  }
-                }}
-                title="Hoàn thành chương trình"
-                className={`p-3 text-xs ${
-                  isReadOnly
-                    ? 'pointer-events-none cursor-default border-slate-200 bg-white font-medium text-slate-900 opacity-100'
-                    : ''
-                }`}
-              />
+        {/* Right Column: Cấu hình áp dụng & Phân quyền người phụ trách (5 cols) */}
+        <div className="flex h-full flex-col gap-5 lg:col-span-5">
+          {/* Card 1: Cấu hình loại đánh giá & phạm vi */}
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              <FormField label="LOẠI ĐÁNH GIÁ" required>
+                <Select
+                  required
+                  disabled={saving || isReadOnly}
+                  value={templateKind}
+                  onChange={(event) => {
+                    setTemplateKind(event.target.value as CreateRuleSetInput['templateKind']);
+                    setError(null);
+                  }}
+                  className={`h-10 text-sm ${
+                    isReadOnly
+                      ? 'pointer-events-none cursor-default border-slate-200 bg-white text-slate-900 opacity-100 focus:ring-0 disabled:bg-white disabled:text-slate-900 disabled:opacity-100'
+                      : ''
+                  }`}
+                >
+                  <option value="ADMISSION">Tuyển đầu vào</option>
+                  <option value="PROMOTION">Xét lên lớp</option>
+                  <option value="COMPLETION">Hoàn thành chương trình</option>
+                </Select>
+              </FormField>
+
+              <FormField label="PHẠM VI CÔNG BỐ" required>
+                <Select
+                  required
+                  disabled={saving || isReadOnly}
+                  value={publicationScope}
+                  onChange={(event) => {
+                    setPublicationScope(event.target.value as PublicationScope);
+                    setError(null);
+                  }}
+                  className={`h-10 text-sm ${
+                    isReadOnly
+                      ? 'pointer-events-none cursor-default border-slate-200 bg-white text-slate-900 opacity-100 focus:ring-0 disabled:bg-white disabled:text-slate-900 disabled:opacity-100'
+                      : ''
+                  }`}
+                >
+                  <option value="DEPARTMENT">Cấp Khoa / Viện</option>
+                  <option value="SECTOR">Cấp Ngành</option>
+                  <option value="SCHOOL_WIDE">Toàn trường</option>
+                </Select>
+              </FormField>
             </div>
           </div>
 
-          <div>
-            <span className="mb-2 block text-xs font-semibold tracking-wider text-slate-500 uppercase">
-              PHẠM VI CÔNG BỐ <span className="text-danger">*</span>
-            </span>
-            <div className="flex flex-col gap-2.5">
-              <SelectionCard
-                type="radio"
-                name="publicationScope"
-                value="DEPARTMENT"
-                disabled={saving}
-                checked={publicationScope === 'DEPARTMENT'}
-                onCheckedChange={() => {
-                  if (!isReadOnly) {
-                    setPublicationScope('DEPARTMENT');
-                  }
-                }}
-                title="Cấp Khoa / Viện"
-                className={`p-3 text-xs ${
-                  isReadOnly
-                    ? 'pointer-events-none cursor-default border-slate-200 bg-white font-medium text-slate-900 opacity-100'
-                    : ''
-                }`}
-              />
-              <SelectionCard
-                type="radio"
-                name="publicationScope"
-                value="SECTOR"
-                disabled={saving}
-                checked={publicationScope === 'SECTOR'}
-                onCheckedChange={() => {
-                  if (!isReadOnly) {
-                    setPublicationScope('SECTOR');
-                  }
-                }}
-                title="Cấp Ngành"
-                className={`p-3 text-xs ${
-                  isReadOnly
-                    ? 'pointer-events-none cursor-default border-slate-200 bg-white font-medium text-slate-900 opacity-100'
-                    : ''
-                }`}
-              />
-              <SelectionCard
-                type="radio"
-                name="publicationScope"
-                value="SCHOOL_WIDE"
-                disabled={saving}
-                checked={publicationScope === 'SCHOOL_WIDE'}
-                onCheckedChange={() => {
-                  if (!isReadOnly) {
-                    setPublicationScope('SCHOOL_WIDE');
-                  }
-                }}
-                title="Toàn trường"
-                className={`p-3 text-xs ${
-                  isReadOnly
-                    ? 'pointer-events-none cursor-default border-slate-200 bg-white font-medium text-slate-900 opacity-100'
-                    : ''
-                }`}
-              />
+          {/* Card 2: Phân quyền người phụ trách */}
+          <div className="flex flex-1 flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+            <div className="flex flex-1 flex-col">
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <div>
+                  <span className="block text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                    PHÂN QUYỀN NGƯỜI PHỤ TRÁCH
+                  </span>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    Người phụ trách KSTN được phép xem, cấu hình bộ tiêu chí
+                  </p>
+                </div>
+                {!isReadOnly && (
+                  <SimpleTooltip content="Thêm người phụ trách" side="bottom">
+                    <Button
+                      type="button"
+                      variant="navy"
+                      size="icon-lg"
+                      onClick={() => setIsSelectCoordinatorsOpen(true)}
+                      disabled={saving}
+                      aria-label={`Thêm người phụ trách (${assignedCoordinators.length} đã chọn)`}
+                      className="relative"
+                    >
+                      <UserPlus className="size-4" />
+                      {assignedCoordinators.length > 0 ? (
+                        <span className="absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full bg-rose-500 text-[10px] leading-none text-white">
+                          {assignedCoordinators.length}
+                        </span>
+                      ) : null}
+                    </Button>
+                  </SimpleTooltip>
+                )}
+              </div>
+
+              {isDetailMode && initialCoordinatorsQuery.isPending ? (
+                <div className="space-y-2 p-2">
+                  <div className="h-9 animate-pulse rounded-lg bg-slate-200/60" />
+                  <div className="h-9 animate-pulse rounded-lg bg-slate-200/60" />
+                </div>
+              ) : assignedCoordinators.length === 0 ? (
+                <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center">
+                  <p className="text-xs text-slate-500">
+                    {isReadOnly
+                      ? 'Không có người phụ trách nào'
+                      : 'Chưa có người phụ trách nào được phân quyền'}
+                  </p>
+                </div>
+              ) : (
+                <div className="flex flex-1 flex-col overflow-y-auto rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
+                  <div className="divide-y divide-slate-100">
+                    {assignedCoordinators.map((c) => (
+                      <div key={c.id} className="flex items-center justify-between px-3 py-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="grid size-7 place-items-center rounded-lg bg-sky-50 text-sky-600">
+                            <UserCheck className="size-4" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-semibold text-slate-900">{c.name}</div>
+                            <div className="text-[11px] text-slate-500">
+                              {c.code ? `${c.code} • ` : ''}
+                              {c.email}
+                            </div>
+                          </div>
+                        </div>
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAssignedCoordinators((prev) =>
+                                prev.filter((item) => item.id !== c.id),
+                              );
+                              setAllowedCoordinatorIds((prev) => prev.filter((id) => id !== c.id));
+                            }}
+                            disabled={saving}
+                            className="rounded p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                            title="Xóa người phụ trách"
+                          >
+                            <X className="size-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -614,6 +664,18 @@ export function RuleSetSetup({
           </Button>
         </div>
       )}
+
+      <SelectCoordinatorsDialog
+        isOpen={isSelectCoordinatorsOpen}
+        majorCode={majorCode || user.majorCodes?.[0]}
+        onClose={() => setIsSelectCoordinatorsOpen(false)}
+        selectedCoordinators={assignedCoordinators}
+        onConfirm={(selected) => {
+          setAssignedCoordinators(selected);
+          setAllowedCoordinatorIds(selected.map((c) => c.id));
+          setError(null);
+        }}
+      />
     </form>
   );
 }

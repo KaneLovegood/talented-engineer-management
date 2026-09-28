@@ -14,11 +14,11 @@ import {
   LoaderCircle,
   Menu,
   Pencil,
-  Plus,
   Power,
   RotateCcw,
-  Send,
+  Save,
   Trash2,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -36,6 +36,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { DetailSkeleton, TableSkeleton } from '@/components/ui/skeleton';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   activateVersion,
@@ -99,13 +100,11 @@ function EvaluationCriteriaManageView({
   initialRuleSetId,
   initialVersionId,
   onExit,
-  openReuseLibrary = false,
   isSystemTemplate = false,
 }: {
   initialRuleSetId?: string;
   initialVersionId?: string;
   onExit?: () => void;
-  openReuseLibrary?: boolean;
   isSystemTemplate?: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -113,7 +112,7 @@ function EvaluationCriteriaManageView({
   const [selectedVersionId, setSelectedVersionId] = useState(initialVersionId ?? '');
   const [editing, setEditing] = useState<EvaluationCriterion | null>(null);
   const [previewing, setPreviewing] = useState<EvaluationCriterion | null>(null);
-  const [showReuseLibrary, setShowReuseLibrary] = useState(openReuseLibrary);
+  const [showReuseLibrary, setShowReuseLibrary] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isSavingRuleSet, setIsSavingRuleSet] = useState(false);
@@ -518,26 +517,35 @@ function EvaluationCriteriaManageView({
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {isEditing ? (
             <>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isSavingRuleSet}
-                onClick={() => setIsEditing(false)}
-                className="h-9 rounded-lg border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
-              >
-                Hủy
-              </Button>
-              <Button
-                type="submit"
-                form="rule-set-form"
-                disabled={isSavingRuleSet}
-                className="bg-accent hover:bg-accent-strong h-9 gap-1.5 rounded-lg px-4 text-xs font-semibold text-white shadow-xs"
-              >
-                {isSavingRuleSet ? (
-                  <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
-                ) : null}
-                Lưu thay đổi
-              </Button>
+              <SimpleTooltip content="Hủy" side="bottom">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-lg"
+                  disabled={isSavingRuleSet}
+                  onClick={() => setIsEditing(false)}
+                  aria-label="Hủy"
+                  className="border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+                >
+                  <X className="size-4" />
+                </Button>
+              </SimpleTooltip>
+              <SimpleTooltip content="Lưu thay đổi" side="bottom">
+                <Button
+                  type="submit"
+                  form="rule-set-form"
+                  size="icon-lg"
+                  disabled={isSavingRuleSet}
+                  aria-label="Lưu thay đổi"
+                  className="bg-accent hover:bg-accent-strong text-white shadow-xs"
+                >
+                  {isSavingRuleSet ? (
+                    <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+                  ) : (
+                    <Save className="size-4" />
+                  )}
+                </Button>
+              </SimpleTooltip>
             </>
           ) : (
             <>
@@ -686,18 +694,18 @@ function EvaluationCriteriaManageView({
           ) : null}
 
           <section
-            className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs"
+            className="overflow-hidden rounded-xl border border-[#EAEAEA] bg-white"
             aria-labelledby="criteria-title"
           >
-            <header className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <header className="flex flex-col gap-3 border-b border-[#EAEAEA] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <div>
                 <h2
                   id="criteria-title"
-                  className="text-base font-semibold text-slate-900 sm:text-lg"
+                  className="text-base font-semibold text-stone-900 sm:text-lg"
                 >
                   Danh sách tiêu chí
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-stone-500">
                   {criteria.length} tiêu chí ·{' '}
                   {isPublishedAndEditable
                     ? 'Đang chỉnh sửa trực tiếp bản đã công bố'
@@ -718,9 +726,9 @@ function EvaluationCriteriaManageView({
                     type="button"
                     variant="outline"
                     onClick={() => setShowReuseLibrary(true)}
-                    className="h-9 gap-1.5 rounded-lg border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+                    className="h-9 w-44 rounded-lg border-[#EAEAEA] bg-white text-xs font-semibold text-stone-700 hover:bg-stone-50 hover:text-stone-900"
                   >
-                    <Copy aria-hidden="true" className="size-3.5" /> Dùng lại tiêu chí cũ
+                    Dùng lại tiêu chí cũ
                   </Button>
                   <Button
                     type="button"
@@ -728,9 +736,9 @@ function EvaluationCriteriaManageView({
                       setEditing(null);
                       setShowForm(true);
                     }}
-                    className="bg-accent hover:bg-accent-strong h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white shadow-xs"
+                    className="bg-accent hover:bg-accent-strong h-9 w-44 rounded-lg text-xs font-semibold text-white"
                   >
-                    <Plus aria-hidden="true" className="size-3.5" /> Thêm tiêu chí
+                    Thêm tiêu chí
                   </Button>
                 </div>
               )}
@@ -755,9 +763,9 @@ function EvaluationCriteriaManageView({
                       type="button"
                       variant="outline"
                       onClick={() => setShowReuseLibrary(true)}
-                      className="h-9 gap-1.5 rounded-lg border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
+                      className="h-9 w-44 rounded-lg border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
                     >
-                      <Copy aria-hidden="true" className="size-3.5" /> Dùng lại tiêu chí cũ
+                      Dùng lại tiêu chí cũ
                     </Button>
                     <Button
                       type="button"
@@ -765,9 +773,9 @@ function EvaluationCriteriaManageView({
                         setEditing(null);
                         setShowForm(true);
                       }}
-                      className="bg-accent hover:bg-accent-strong h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white shadow-xs"
+                      className="bg-accent hover:bg-accent-strong h-9 w-44 rounded-lg text-xs font-semibold text-white shadow-xs"
                     >
-                      <Plus aria-hidden="true" className="size-3.5" /> Thêm tiêu chí đầu tiên
+                      Thêm tiêu chí đầu tiên
                     </Button>
                   </div>
                 )}
@@ -793,14 +801,9 @@ function EvaluationCriteriaManageView({
                   type="button"
                   disabled={isBusy || criteria.length === 0}
                   onClick={() => setShowPublishConfirm(true)}
-                  className="h-9 shrink-0 gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+                  className="h-9 w-44 shrink-0 rounded-lg bg-emerald-600 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  {isBusy ? (
-                    <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
-                  ) : (
-                    <Send aria-hidden="true" className="size-3.5" />
-                  )}
-                  Công bố phiên bản
+                  {isBusy ? 'Đang công bố...' : 'Công bố phiên bản'}
                 </Button>
               </footer>
             )}
@@ -1008,7 +1011,7 @@ export function ScoringCriteriaView() {
         name?: string;
         description?: string;
       }
-    | { mode: 'manage'; ruleSetId?: string; versionId?: string; openReuseLibrary?: boolean }
+    | { mode: 'manage'; ruleSetId?: string; versionId?: string }
     | { mode: 'system-template-create' }
     | { mode: 'system-template-manage'; ruleSetId: string; versionId?: string }
   >(() => {
@@ -1027,7 +1030,6 @@ export function ScoringCriteriaView() {
         mode: 'manage',
         ruleSetId: ruleSetIdParam ?? undefined,
         versionId: versionIdParam ?? undefined,
-        openReuseLibrary: false,
       };
     }
     return { mode: 'list' };
@@ -1048,7 +1050,6 @@ export function ScoringCriteriaView() {
         mode: 'manage',
         ruleSetId: ruleSetIdParam ?? undefined,
         versionId: versionIdParam ?? undefined,
-        openReuseLibrary: false,
       });
     } else if (!actionParam && !ruleSetIdParam && !versionIdParam) {
       setRoute((prev) =>
@@ -1154,7 +1155,6 @@ export function ScoringCriteriaView() {
           setRoute({
             mode: 'manage',
             ruleSetId: ruleSet.id,
-            openReuseLibrary: false,
           });
         }}
       />
@@ -1167,7 +1167,6 @@ export function ScoringCriteriaView() {
         key={`${route.ruleSetId}-${route.versionId ?? 'default'}`}
         initialRuleSetId={route.ruleSetId}
         initialVersionId={route.versionId}
-        openReuseLibrary={route.openReuseLibrary}
         onExit={() => {
           router.replace('/dashboard/scoring');
           setRoute({ mode: 'list' });
@@ -1232,12 +1231,7 @@ export function ScoringCriteriaView() {
       canDelete={canDeleteCriteria}
       canManage={canUpdateCriteria}
       onCreate={(systemTemplateId) => setRoute({ mode: 'create', systemTemplateId })}
-      onManage={(ruleSetId, versionId) =>
-        setRoute({ mode: 'manage', ruleSetId, versionId, openReuseLibrary: false })
-      }
-      onReuse={(ruleSetId, versionId) =>
-        setRoute({ mode: 'manage', ruleSetId, versionId, openReuseLibrary: true })
-      }
+      onManage={(ruleSetId, versionId) => setRoute({ mode: 'manage', ruleSetId, versionId })}
       canManageSystemTemplates={canManageSystemTemplates}
       onCreateSystemTemplate={() => setRoute({ mode: 'system-template-create' })}
       onManageSystemTemplate={(ruleSetId) =>

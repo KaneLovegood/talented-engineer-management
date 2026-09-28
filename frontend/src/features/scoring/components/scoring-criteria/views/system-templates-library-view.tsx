@@ -466,6 +466,13 @@ export function SystemTemplatesLibraryView({
               </tbody>
             </table>
           </div>
+
+          {/* Table Bottom Summary */}
+          <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-right text-xs text-slate-500">
+            Hiển thị{' '}
+            <span className="font-semibold text-slate-900">{filteredTemplates.length}</span> /{' '}
+            <span className="font-semibold text-slate-900">{rawTemplates.length}</span> mẫu hệ thống
+          </div>
         </div>
       )}
 

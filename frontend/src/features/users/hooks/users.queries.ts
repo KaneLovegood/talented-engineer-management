@@ -1,7 +1,13 @@
 import { queryOptions } from '@tanstack/react-query';
 
-import { getUser, getUserCreationOptions, listCoordinators, listUsers } from '../api/users.api';
-import type { ListUsersQuery } from '../types/users.types';
+import {
+  getUser,
+  getUserCreationOptions,
+  listCoordinators,
+  listPaginatedCoordinators,
+  listUsers,
+} from '../api/users.api';
+import type { ListCoordinatorsQuery, ListUsersQuery } from '../types/users.types';
 
 export const usersQueryKeys = {
   all: ['users'] as const,
@@ -41,6 +47,18 @@ export function coordinatorsQueryOptions() {
   return queryOptions({
     queryKey: usersQueryKeys.coordinators(),
     queryFn: () => listCoordinators(),
+    staleTime: 30_000,
+  });
+}
+
+export function paginatedCoordinatorsQueryOptions(
+  query: ListCoordinatorsQuery = {},
+  enabled = true,
+) {
+  return queryOptions({
+    queryKey: [...usersQueryKeys.coordinators(), query],
+    queryFn: () => listPaginatedCoordinators(query),
+    enabled,
     staleTime: 30_000,
   });
 }

@@ -165,15 +165,10 @@ vi.mock('@/components/ui/dropdown-menu', () => ({
   ),
 }));
 
-vi.mock('../dialogs/assign-coordinators-dialog', () => ({
-  AssignCoordinatorsDialog: () => null,
-}));
-
 vi.mock('../setup/rule-set-setup', () => ({
   RuleSetSetup: () => null,
 }));
 
-vi.mock('./assign-coordinators-dialog', () => ({ AssignCoordinatorsDialog: () => null }));
 vi.mock('./rule-set-setup', () => ({ RuleSetSetup: () => null }));
 
 describe('ScoringCriteriaManagerList archive action', () => {
@@ -211,7 +206,6 @@ describe('ScoringCriteriaManagerList archive action', () => {
           canManage={false}
           onCreate={vi.fn()}
           onManage={vi.fn()}
-          onReuse={vi.fn()}
           canManageSystemTemplates={false}
           onCreateSystemTemplate={vi.fn()}
           onManageSystemTemplate={vi.fn()}
@@ -243,7 +237,6 @@ describe('ScoringCriteriaManagerList archive action', () => {
           canManage={false}
           onCreate={vi.fn()}
           onManage={vi.fn()}
-          onReuse={vi.fn()}
           canManageSystemTemplates={false}
           onCreateSystemTemplate={vi.fn()}
           onManageSystemTemplate={vi.fn()}
@@ -277,7 +270,6 @@ describe('ScoringCriteriaManagerList archive action', () => {
           canManage={false}
           onCreate={vi.fn()}
           onManage={vi.fn()}
-          onReuse={vi.fn()}
           canManageSystemTemplates={false}
           onCreateSystemTemplate={vi.fn()}
           onManageSystemTemplate={vi.fn()}
@@ -311,7 +303,6 @@ describe('ScoringCriteriaManagerList archive action', () => {
           canManage={false}
           onCreate={vi.fn()}
           onManage={vi.fn()}
-          onReuse={vi.fn()}
           canManageSystemTemplates={false}
           onCreateSystemTemplate={vi.fn()}
           onManageSystemTemplate={vi.fn()}
@@ -331,5 +322,34 @@ describe('ScoringCriteriaManagerList archive action', () => {
 
     expect(mocks.activateVersion).toHaveBeenCalledWith('version-selected');
     expect(mocks.activateRuleSet).not.toHaveBeenCalled();
+  });
+
+  it('shows publish action and does not show deactivate action for draft version', async () => {
+    ruleSets.items[0].isActive = true;
+    ruleSets.items[0].latestVersion = { ...selectedVersion, status: 'DRAFT', isActive: true };
+    await act(async () => {
+      root.render(
+        <ScoringCriteriaManagerList
+          canCreate={false}
+          canDeactivate
+          canDelete={false}
+          canManage={false}
+          onCreate={vi.fn()}
+          onManage={vi.fn()}
+          canManageSystemTemplates={false}
+          onCreateSystemTemplate={vi.fn()}
+          onManageSystemTemplate={vi.fn()}
+        />,
+      );
+    });
+
+    const publishAction = [...container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Công bố phiên bản'),
+    );
+    const deactivateAction = [...container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Dừng hoạt động phiên bản'),
+    );
+    expect(publishAction).toBeDefined();
+    expect(deactivateAction).toBeUndefined();
   });
 });

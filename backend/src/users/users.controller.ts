@@ -7,6 +7,7 @@ import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { AddCoordinatorDto } from './dto/add-coordinator.dto';
 import { AssignCoordinatorDelegationDto } from './dto/assign-coordinator-delegation.dto';
 import { CreateUserDto } from './dto/create-user.dto';
+import { ListCoordinatorsQueryDto } from './dto/list-coordinators-query.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
@@ -37,8 +38,8 @@ export class UsersController {
 
   @Get('coordinators')
   @RequirePermission('COORDINATOR_READ')
-  listCoordinators(@CurrentUser() user: AuthUser) {
-    return this.usersService.listCoordinatorsForMajorHead(user);
+  listCoordinators(@CurrentUser() user: AuthUser, @Query() query: ListCoordinatorsQueryDto) {
+    return this.usersService.listCoordinatorsForMajorHead(user, query);
   }
 
   @Post('coordinators')

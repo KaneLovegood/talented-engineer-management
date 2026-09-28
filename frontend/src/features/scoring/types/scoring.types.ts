@@ -197,6 +197,7 @@ export interface CreateRuleSetInput {
   majorName?: string;
   majorCode?: string;
   reuseCriterionIds?: string[];
+  allowedCoordinatorIds?: string[];
 }
 
 export interface UpdateRuleSetInput {
@@ -210,6 +211,7 @@ export interface UpdateRuleSetInput {
   managingDepartment?: string;
   majorName?: string;
   majorCode?: string;
+  allowedCoordinatorIds?: string[];
 }
 
 export interface CriterionInputDefinition {

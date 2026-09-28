@@ -131,13 +131,30 @@ export class UsersRepository {
     return user ? this.toRecord(user) : null;
   }
 
-  async findCoordinators(filter: Record<string, unknown>): Promise<AuthUserRecord[]> {
-    const users = await this.authUserModel
+  async findCoordinators(
+    filter: Record<string, unknown>,
+    options?: { limit: number; skip: number },
+  ): Promise<{ coordinators: AuthUserRecord[]; total: number }> {
+    const query = this.authUserModel
       .find({ ...filter, role: 'KSTN_PROGRAM_COORDINATOR' })
-      .sort({ name: 1 })
-      .exec();
+      .sort({ name: 1 });
 
-    return users.map((u) => this.toRecord(u));
+    if (options) {
+      const [users, total] = await Promise.all([
+        query.skip(options.skip).limit(options.limit).exec(),
+        this.authUserModel.countDocuments({ ...filter, role: 'KSTN_PROGRAM_COORDINATOR' }).exec(),
+      ]);
+      return {
+        coordinators: users.map((u) => this.toRecord(u)),
+        total,
+      };
+    }
+
+    const users = await query.exec();
+    return {
+      coordinators: users.map((u) => this.toRecord(u)),
+      total: users.length,
+    };
   }
 
   private toRecord(user: AuthUserDocument): AuthUserRecord {

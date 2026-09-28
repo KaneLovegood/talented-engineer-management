@@ -5,8 +5,10 @@ import type {
   AssignCoordinatorDelegationInput,
   CoordinatorDelegation,
   CreateUserInput,
+  ListCoordinatorsQuery,
   ListUsersQuery,
   ListUsersResponse,
+  PaginatedCoordinatorsResponse,
   UpdateUserInput,
   User,
   UserCreationOptions,
@@ -42,6 +44,16 @@ export async function updateUser(id: string, input: UpdateUserInput): Promise<Us
 
 export async function listCoordinators(): Promise<CoordinatorDelegation[]> {
   return (await apiClient.get<CoordinatorDelegation[]>('/users/coordinators')).data;
+}
+
+export async function listPaginatedCoordinators(
+  query: ListCoordinatorsQuery = {},
+): Promise<PaginatedCoordinatorsResponse> {
+  return (
+    await apiClient.get<PaginatedCoordinatorsResponse>('/users/coordinators', {
+      params: query,
+    })
+  ).data;
 }
 
 export async function addCoordinator(input: AddCoordinatorInput): Promise<CoordinatorDelegation> {
