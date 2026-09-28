@@ -419,6 +419,26 @@ export class ScoringService {
     if (query?.cohort !== undefined) {
       filters.push({ entryCohortCode: `K${query.cohort}` });
     }
+    if (query?.templateKind && query.templateKind !== 'ALL') {
+      filters.push({ templateKind: query.templateKind });
+    }
+    if (query?.publicationScope && query.publicationScope !== 'ALL') {
+      filters.push({ publicationScope: query.publicationScope });
+    }
+    if (query?.q && query.q.trim()) {
+      const qRegex = new RegExp(query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filters.push({
+        $or: [
+          { name: qRegex },
+          { entryCohortCode: qRegex },
+          { description: qRegex },
+          { managingDepartment: qRegex },
+          { majorName: qRegex },
+          { majorCode: qRegex },
+          { authorName: qRegex },
+        ],
+      });
+    }
     const filter = { $and: filters };
     const [ruleSets, total] = await Promise.all([
       this.ruleSetModel

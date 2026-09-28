@@ -11,6 +11,7 @@ import type {
   CyclePublicationSummary,
   CycleRosterEntry,
   ListAdmissionCyclesParams,
+  PaginatedAdmissionCyclesResponse,
   RecordPaperApplicationInput,
   UpdateAdmissionCycleInput,
 } from '@/features/admission-cycles/types/admission-cycle.types';
@@ -59,6 +60,23 @@ export async function listAdmissionCycles(
     await apiClient.get<AdmissionCycle[]>('/program-cycles', {
       params: {
         programId: params.programId,
+        status: params.status,
+        type: params.type,
+      },
+    })
+  ).data;
+}
+
+export async function listPaginatedAdmissionCycles(
+  params: ListAdmissionCyclesParams = {},
+): Promise<PaginatedAdmissionCyclesResponse> {
+  return (
+    await apiClient.get<PaginatedAdmissionCyclesResponse>('/program-cycles', {
+      params: {
+        limit: params.limit ?? 20,
+        page: params.page ?? 1,
+        programId: params.programId,
+        q: params.q,
         status: params.status,
         type: params.type,
       },

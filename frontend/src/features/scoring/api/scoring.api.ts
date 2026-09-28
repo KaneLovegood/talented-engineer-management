@@ -60,6 +60,10 @@ export async function listRuleSets(
         cohort: params.cohort,
         page: params.page ?? 1,
         limit: params.limit ?? 20,
+        q: params.q,
+        status: params.status,
+        templateKind: params.templateKind,
+        publicationScope: params.publicationScope,
       },
     })
   ).data;

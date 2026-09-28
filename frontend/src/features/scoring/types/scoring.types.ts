@@ -319,6 +319,10 @@ export interface RuleSetListParams {
   cohort?: number;
   page?: number;
   limit?: number;
+  q?: string;
+  templateKind?: string;
+  publicationScope?: string;
+  status?: string;
 }
 
 export interface ScoringRuleSetBlockers {

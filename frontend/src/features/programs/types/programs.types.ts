@@ -144,6 +144,29 @@ export interface ListClassStudentsResponse {
   };
 }
 
+export interface PaginatedProgramsResponse {
+  items: ProgramSummary[];
+  pagination: {
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+    limit: number;
+    page: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface ListProgramsParams {
+  archived?: boolean;
+  page?: number;
+  limit?: number;
+  q?: string;
+  facultyCode?: string;
+  status?: string;
+  cohort?: string;
+  year?: string;
+}
+
 export interface ListClassStudentsParams {
   limit?: number;
   page?: number;

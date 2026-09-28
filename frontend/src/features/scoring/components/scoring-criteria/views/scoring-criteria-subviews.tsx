@@ -297,7 +297,10 @@ export function ScoringCriteriaManagerList({
       lifecycle: activeLifecycle,
       cohort: normalizedCohort,
       page,
-      limit: 10,
+      limit: 20,
+      q: searchQuery.trim() || undefined,
+      templateKind: selectedKind !== 'ALL' ? selectedKind : undefined,
+      publicationScope: selectedScope !== 'ALL' ? selectedScope : undefined,
     }),
   );
   const rawRuleSets = ruleSetsQuery.data?.items ?? [];
@@ -835,7 +838,7 @@ export function ScoringCriteriaManagerList({
                     >
                       {/* STT */}
                       <td className="px-4 py-3 text-center text-xs text-slate-400">
-                        {(page - 1) * 10 + index + 1}
+                        {(page - 1) * 20 + index + 1}
                       </td>
 
                       {/* Khóa */}
@@ -1054,9 +1057,6 @@ export function ScoringCriteriaManagerList({
             <Pagination
               page={page}
               totalPages={pagination.totalPages}
-              totalItems={pagination.total}
-              currentCount={visibleRuleSets.length}
-              itemLabel="bộ tiêu chí"
               hasPreviousPage={pagination.hasPreviousPage}
               hasNextPage={pagination.hasNextPage}
               onPageChange={(newPage) => setPage(newPage)}

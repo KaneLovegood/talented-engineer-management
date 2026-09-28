@@ -11,11 +11,12 @@ import { AchievementsService } from '../achievements/achievements.service';
 import type { AuthUser, RoleCode } from '../auth/auth.types';
 import type { CreateProgramDto } from './dto/create-program.dto';
 import type { DeleteProgramDto } from './dto/delete-program.dto';
+import type { ListProgramsQueryDto } from './dto/list-programs-query.dto';
 import type { UpdateProgramDto } from './dto/update-program.dto';
 import { parseEntryCohortCode } from './program-cohort';
 import { ProgramDeletionService } from './program-deletion.service';
 import { type ProgramScopeFilter, ProgramsRepository } from './programs.repository';
-import type { ProgramStatus } from './schemas/program.schema';
+import type { ProgramDocument, ProgramStatus } from './schemas/program.schema';
 
 const GLOBAL_READ_ROLES = new Set<RoleCode>([
   'SYSTEM_ADMINISTRATOR',
@@ -74,11 +75,7 @@ export class ProgramsService {
     };
   }
 
-  async listPrograms(user: AuthUser, archived = false) {
-    const programs = await this.programsRepository.findPrograms({
-      ...this.buildScopeFilter(user),
-      archivedAt: archived ? { $ne: null } : null,
-    });
+  private async enrichProgramSummaries(programs: ProgramDocument[]) {
     if (!programs.length) {
       return [];
     }
@@ -118,6 +115,72 @@ export class ProgramsService {
         totalClassCapacity,
       };
     });
+  }
+
+  async listPrograms(user: AuthUser, query: ListProgramsQueryDto | boolean = {}) {
+    const isLegacyBoolean = typeof query === 'boolean';
+    const archived = isLegacyBoolean ? query : query.archived === 'true';
+    const filter: Record<string, unknown> = {
+      ...this.buildScopeFilter(user),
+      archivedAt: archived ? { $ne: null } : null,
+    };
+
+    if (!isLegacyBoolean) {
+      if (query.facultyCode && query.facultyCode !== 'ALL') {
+        filter.facultyCode = query.facultyCode;
+      }
+      if (query.status && query.status !== 'ALL') {
+        filter.status = query.status;
+      }
+      if (query.cohort && query.cohort !== 'ALL') {
+        const cohort = query.cohort.trim().toUpperCase();
+        filter.entryCohortCode = { $regex: new RegExp(`^${cohort}$`, 'i') };
+      }
+      if (query.year && query.year !== 'ALL') {
+        const yr = Number(query.year);
+        if (!Number.isNaN(yr)) {
+          filter.entryYear = yr;
+        }
+      }
+      if (query.q && query.q.trim()) {
+        const qRegex = new RegExp(query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        filter.$or = [
+          { name: qRegex },
+          { code: qRegex },
+          { majorCode: qRegex },
+          { facultyCode: qRegex },
+          { entryCohortCode: qRegex },
+        ];
+      }
+    }
+
+    const isPaginated = !isLegacyBoolean && query.page !== undefined;
+    if (isPaginated) {
+      const page = Math.max(1, query.page ?? 1);
+      const limit = Math.max(1, query.limit ?? 20);
+      const skip = (page - 1) * limit;
+
+      const [programs, total] = await Promise.all([
+        this.programsRepository.findProgramsWithPagination(filter, skip, limit),
+        this.programsRepository.countPrograms(filter),
+      ]);
+      const items = await this.enrichProgramSummaries(programs);
+      const totalPages = Math.ceil(total / limit);
+      return {
+        items,
+        pagination: {
+          hasPreviousPage: page > 1,
+          hasNextPage: page < totalPages,
+          limit,
+          page,
+          total,
+          totalPages,
+        },
+      };
+    }
+
+    const programs = await this.programsRepository.findPrograms(filter);
+    return this.enrichProgramSummaries(programs);
   }
 
   async createProgram(dto: CreateProgramDto, user: AuthUser) {

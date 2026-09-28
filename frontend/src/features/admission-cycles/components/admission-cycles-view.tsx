@@ -17,9 +17,10 @@ import React, { useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { AdmissionCycleStatusBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
-import { admissionCyclesQueryOptions } from '@/features/admission-cycles/hooks/admission-cycles.queries';
+import { paginatedAdmissionCyclesQueryOptions } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import {
   type AdmissionCycleStatus,
   type AdmissionCycleType,
@@ -44,10 +45,16 @@ export function AdmissionCyclesView() {
     ...programsQueryOptions(),
     enabled: hasReadPermission,
   });
+  const ITEMS_PER_PAGE = 20;
+  const [page, setPage] = useState<number>(1);
+
   const cyclesQuery = useQuery(
-    admissionCyclesQueryOptions(
+    paginatedAdmissionCyclesQueryOptions(
       {
+        limit: ITEMS_PER_PAGE,
+        page,
         programId: selectedProgramId === 'ALL' ? undefined : selectedProgramId,
+        q: searchQuery.trim() || undefined,
         status: selectedStatus === 'ALL' ? undefined : (selectedStatus as AdmissionCycleStatus),
         type: selectedType === 'ALL' ? undefined : (selectedType as AdmissionCycleType),
       },
@@ -58,22 +65,18 @@ export function AdmissionCyclesView() {
   const programs = programsQuery.data ?? [];
   const programMap = useMemo(() => new Map(programs.map((p) => [p.id, p])), [programs]);
 
-  const rawCycles = cyclesQuery.data ?? [];
-  const filteredCycles = useMemo(() => {
-    return rawCycles.filter((c) => {
-      const prog = programMap.get(c.programId);
-      const q = searchQuery.toLowerCase().trim();
-      if (!q) {
-        return true;
-      }
-      return (
-        Boolean(c.name?.toLowerCase().includes(q)) ||
-        Boolean(c.academicYear?.toLowerCase().includes(q)) ||
-        Boolean(prog?.name?.toLowerCase().includes(q)) ||
-        Boolean(prog?.code?.toLowerCase().includes(q))
-      );
-    });
-  }, [rawCycles, searchQuery, programMap]);
+  const cycles = useMemo(() => cyclesQuery.data?.items ?? [], [cyclesQuery.data?.items]);
+  const totalPages = cyclesQuery.data?.pagination?.totalPages ?? 1;
+
+  React.useEffect(() => {
+    setPage(1);
+  }, [searchQuery, selectedProgramId, selectedStatus, selectedType]);
+
+  React.useEffect(() => {
+    if (page > totalPages && totalPages > 0) {
+      setPage(totalPages);
+    }
+  }, [page, totalPages]);
 
   const isFilterActive =
     Boolean(searchQuery.trim()) ||
@@ -82,6 +85,7 @@ export function AdmissionCyclesView() {
     selectedType !== 'ALL';
 
   const handleResetFilters = () => {
+    setPage(1);
     setSearchQuery('');
     setSelectedProgramId('ALL');
     setSelectedStatus('ALL');
@@ -217,7 +221,7 @@ export function AdmissionCyclesView() {
         {/* Data Table View (Minimalist Design Matching Programs) */}
         {isLoading && <TableSkeleton rows={5} label="Đang tải danh sách đợt xét duyệt..." />}
 
-        {!isLoading && filteredCycles.length > 0 && (
+        {!isLoading && cycles.length > 0 && (
           <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
@@ -250,7 +254,7 @@ export function AdmissionCyclesView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredCycles.map((cycle, index) => {
+                  {cycles.map((cycle, index) => {
                     const program = programMap.get(cycle.programId);
                     const isSupplementary = cycle.roundNumber > 1;
                     const canEditCycle = hasUpdatePermission && cycle.status === 'DRAFT';
@@ -265,7 +269,7 @@ export function AdmissionCyclesView() {
                       <tr key={cycle.id} className="bg-surface">
                         {/* STT */}
                         <td className="px-4 py-3.5 text-center text-xs text-slate-400">
-                          {index + 1}
+                          {(page - 1) * ITEMS_PER_PAGE + index + 1}
                         </td>
 
                         {/* Mã chương trình */}
@@ -359,26 +363,29 @@ export function AdmissionCyclesView() {
               </table>
             </div>
 
-            {/* Table Bottom Summary */}
-            <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-right text-xs text-slate-500">
-              Hiển thị <span className="font-semibold text-slate-900">{filteredCycles.length}</span>{' '}
-              / <span className="font-semibold text-slate-900">{rawCycles.length}</span> đợt xét
-              duyệt
-            </div>
+            {/* Pagination Footer */}
+            {totalPages > 1 && (
+              <Pagination
+                page={page}
+                totalPages={totalPages}
+                onPageChange={(newPage) => setPage(newPage)}
+                variant="bordered"
+              />
+            )}
           </div>
         )}
 
         {/* Empty State */}
-        {!isLoading && filteredCycles.length === 0 && (
+        {!isLoading && cycles.length === 0 && (
           <section className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center shadow-xs">
             <span className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full">
               <CalendarDays aria-hidden="true" className="size-6" />
             </span>
             <h2 className="mt-4 text-base font-semibold text-slate-900">
-              {rawCycles.length ? 'Không có đợt xét duyệt phù hợp' : 'Chưa có đợt xét duyệt nào'}
+              {isFilterActive ? 'Không có đợt xét duyệt phù hợp' : 'Chưa có đợt xét duyệt nào'}
             </h2>
             <p className="mt-1.5 max-w-md text-xs leading-5 text-slate-500">
-              {rawCycles.length
+              {isFilterActive
                 ? 'Thử thay đổi từ khóa hoặc bộ lọc để tìm kiếm lại.'
                 : 'Chủ nhiệm ngành hoặc Người phụ trách KSTN có thể nhấn "Tạo đợt xét duyệt" để tạo đợt mới.'}
             </p>
