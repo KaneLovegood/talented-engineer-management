@@ -69,6 +69,13 @@ export class CreateRuleSetDto {
   @IsString({ each: true })
   reuseCriterionIds?: string[];
 
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsString({ each: true })
+  allowedCoordinatorIds?: string[];
+
   /** @deprecated Legacy clients are rejected before any collection is read. */
   @IsOptional()
   @IsString()

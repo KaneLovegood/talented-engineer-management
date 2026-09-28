@@ -4,6 +4,7 @@ import {
   getCriterionTemplate,
   getReusableCriterion,
   getRuleSet,
+  getRuleSetCoordinators,
   listCriteria,
   listCriterionTemplates,
   listReusableCriteria,
@@ -28,6 +29,8 @@ export const scoringQueryKeys = {
   criteria: (versionId: string) => ['scoring', 'criteria', versionId] as const,
   ruleSetsRoot: () => ['scoring', 'rule-sets'] as const,
   ruleSet: (ruleSetId: string) => ['scoring', 'rule-set', ruleSetId] as const,
+  ruleSetCoordinators: (ruleSetId: string) =>
+    ['scoring', 'rule-set', ruleSetId, 'coordinators'] as const,
   ruleSets: (params: RuleSetListParams = {}) =>
     [
       ...scoringQueryKeys.ruleSetsRoot(),
@@ -107,6 +110,14 @@ export const ruleSetQueryOptions = (ruleSetId: string, enabled = true) =>
     enabled: enabled && Boolean(ruleSetId),
     queryFn: () => getRuleSet(ruleSetId),
     queryKey: scoringQueryKeys.ruleSet(ruleSetId),
+    staleTime: 30_000,
+  });
+
+export const ruleSetCoordinatorsQueryOptions = (ruleSetId: string, enabled = true) =>
+  queryOptions({
+    enabled: enabled && Boolean(ruleSetId),
+    queryFn: () => getRuleSetCoordinators(ruleSetId),
+    queryKey: scoringQueryKeys.ruleSetCoordinators(ruleSetId),
     staleTime: 30_000,
   });
 

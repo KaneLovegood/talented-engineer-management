@@ -8,7 +8,6 @@ import {
   BookOpenCheck,
   CheckCircle2,
   ClipboardList,
-  Copy,
   Eye,
   Layers,
   MoreVertical,
@@ -19,7 +18,6 @@ import {
   RotateCcw,
   Search,
   Trash2,
-  UserCheck,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
@@ -36,7 +34,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
-import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   activateVersion,
   archiveRuleSet,
@@ -61,7 +58,6 @@ import {
 } from '@/features/scoring/types/scoring.types';
 import { notification, notifyApiError } from '@/lib/notification';
 
-import { AssignCoordinatorsDialog } from '../dialogs/assign-coordinators-dialog';
 import { RuleSetSetup } from '../setup/rule-set-setup';
 
 const fieldClass =
@@ -201,7 +197,6 @@ export function ScoringCriteriaManagerList({
   canManage,
   onCreate,
   onManage,
-  onReuse,
   canManageSystemTemplates,
   onCreateSystemTemplate,
   onManageSystemTemplate: _onManageSystemTemplate,
@@ -214,7 +209,6 @@ export function ScoringCriteriaManagerList({
   canManage: boolean;
   onCreate: (systemTemplateId?: string) => void;
   onManage: (ruleSetId: string, versionId?: string) => void;
-  onReuse: (ruleSetId: string, versionId?: string) => void;
   canManageSystemTemplates: boolean;
   onCreateSystemTemplate: () => void;
   onManageSystemTemplate?: (templateId: string) => void;
@@ -231,9 +225,6 @@ export function ScoringCriteriaManagerList({
     'ALL',
   );
   const [page, setPage] = useState(1);
-  const { canUpdate, canApprove } = useRbac();
-  const isMajorHeadOrAdmin = canUpdate('CRITERIA') || canApprove('CRITERIA');
-  const [delegatingRuleSet, setDelegatingRuleSet] = useState<ScoringRuleSet | null>(null);
   const [pendingStatusChange, setPendingStatusChange] = useState<{
     ruleSet: ScoringRuleSet;
     nextStatus: RuleSetCardStatus;
@@ -297,7 +288,10 @@ export function ScoringCriteriaManagerList({
       lifecycle: activeLifecycle,
       cohort: normalizedCohort,
       page,
-      limit: 10,
+      limit: 20,
+      q: searchQuery.trim() || undefined,
+      templateKind: selectedKind !== 'ALL' ? selectedKind : undefined,
+      publicationScope: selectedScope !== 'ALL' ? selectedScope : undefined,
     }),
   );
   const rawRuleSets = ruleSetsQuery.data?.items ?? [];
@@ -490,6 +484,7 @@ export function ScoringCriteriaManagerList({
     if (!version) {
       return;
     }
+    const isDraft = version.status === 'DRAFT';
     try {
       if (pendingStatusChange.nextStatus === 'INACTIVE') {
         await deactivateVersionMutation.mutateAsync(version.id);
@@ -505,7 +500,9 @@ export function ScoringCriteriaManagerList({
       notification.success(
         pendingStatusChange.nextStatus === 'INACTIVE'
           ? 'Đã dừng hoạt động phiên bản tiêu chí.'
-          : 'Đã kích hoạt phiên bản tiêu chí.',
+          : isDraft
+            ? 'Đã công bố phiên bản tiêu chí.'
+            : 'Đã kích hoạt phiên bản tiêu chí.',
       );
       setPendingStatusChange(null);
     } catch (cause) {
@@ -835,7 +832,7 @@ export function ScoringCriteriaManagerList({
                     >
                       {/* STT */}
                       <td className="px-4 py-3 text-center text-xs text-slate-400">
-                        {(page - 1) * 10 + index + 1}
+                        {(page - 1) * 20 + index + 1}
                       </td>
 
                       {/* Khóa */}
@@ -931,9 +928,7 @@ export function ScoringCriteriaManagerList({
                                   }}
                                 >
                                   <Pencil className="size-4" aria-hidden="true" />
-                                  {needsNewVersionToEdit
-                                    ? 'Chỉnh sửa (Tạo phiên bản mới)'
-                                    : 'Quản lý tiêu chí'}
+                                  Chỉnh sửa
                                 </DropdownMenuItem>
                               ) : null}
 
@@ -949,28 +944,16 @@ export function ScoringCriteriaManagerList({
                                       Dừng hoạt động phiên bản
                                     </DropdownMenuItem>
                                   ) : status === 'DRAFT' ? (
-                                    <>
-                                      <DropdownMenuItem
-                                        disabled={isStatusChangePending}
-                                        onClick={() => requestStatusChange(ruleSet, 'PUBLISHED')}
-                                      >
-                                        <CheckCircle2
-                                          className="size-4 text-emerald-600"
-                                          aria-hidden="true"
-                                        />
-                                        Công bố phiên bản
-                                      </DropdownMenuItem>
-                                      <DropdownMenuItem
-                                        disabled={isStatusChangePending}
-                                        onClick={() => requestStatusChange(ruleSet, 'INACTIVE')}
-                                      >
-                                        <Power
-                                          className="size-4 text-rose-600"
-                                          aria-hidden="true"
-                                        />
-                                        Dừng hoạt động phiên bản
-                                      </DropdownMenuItem>
-                                    </>
+                                    <DropdownMenuItem
+                                      disabled={isStatusChangePending}
+                                      onClick={() => requestStatusChange(ruleSet, 'PUBLISHED')}
+                                    >
+                                      <CheckCircle2
+                                        className="size-4 text-emerald-600"
+                                        aria-hidden="true"
+                                      />
+                                      Công bố phiên bản
+                                    </DropdownMenuItem>
                                   ) : (
                                     <DropdownMenuItem
                                       disabled={isStatusChangePending}
@@ -984,22 +967,6 @@ export function ScoringCriteriaManagerList({
                                     </DropdownMenuItem>
                                   )}
                                 </>
-                              ) : null}
-
-                              {isMajorHeadOrAdmin && ruleSet.isManageable !== false ? (
-                                <DropdownMenuItem onClick={() => setDelegatingRuleSet(ruleSet)}>
-                                  <UserCheck className="text-accent size-4" aria-hidden="true" />
-                                  Phân quyền Người phụ trách
-                                </DropdownMenuItem>
-                              ) : null}
-
-                              {ruleSet.isManageable !== false && canManage ? (
-                                <DropdownMenuItem
-                                  onClick={() => onReuse(ruleSet.id, latestVersion?.id)}
-                                >
-                                  <Copy className="text-accent size-4" aria-hidden="true" />
-                                  Bổ sung từ tiêu chí cũ
-                                </DropdownMenuItem>
                               ) : null}
 
                               {ruleSet.isManageable !== false ? (
@@ -1054,9 +1021,6 @@ export function ScoringCriteriaManagerList({
             <Pagination
               page={page}
               totalPages={pagination.totalPages}
-              totalItems={pagination.total}
-              currentCount={visibleRuleSets.length}
-              itemLabel="bộ tiêu chí"
               hasPreviousPage={pagination.hasPreviousPage}
               hasNextPage={pagination.hasNextPage}
               onPageChange={(newPage) => setPage(newPage)}
@@ -1112,7 +1076,11 @@ export function ScoringCriteriaManagerList({
         title="Xác nhận thay đổi trạng thái"
         description={getStatusChangeDescription(pendingStatusChange)}
         confirmText={
-          pendingStatusChange?.nextStatus === 'INACTIVE' ? 'Dừng hoạt động' : 'Kích hoạt'
+          pendingStatusChange?.nextStatus === 'INACTIVE'
+            ? 'Dừng hoạt động'
+            : pendingStatusChange && getRuleSetCardStatus(pendingStatusChange.ruleSet) === 'DRAFT'
+              ? 'Công bố'
+              : 'Kích hoạt'
         }
         isLoading={deactivateVersionMutation.isPending || activateVersionMutation.isPending}
         onConfirm={confirmStatusChange}
@@ -1238,12 +1206,6 @@ export function ScoringCriteriaManagerList({
             });
           }
         }}
-      />
-
-      <AssignCoordinatorsDialog
-        isOpen={Boolean(delegatingRuleSet)}
-        onClose={() => setDelegatingRuleSet(null)}
-        ruleSet={delegatingRuleSet}
       />
     </Page>
   );

@@ -419,6 +419,26 @@ export class ScoringService {
     if (query?.cohort !== undefined) {
       filters.push({ entryCohortCode: `K${query.cohort}` });
     }
+    if (query?.templateKind && query.templateKind !== 'ALL') {
+      filters.push({ templateKind: query.templateKind });
+    }
+    if (query?.publicationScope && query.publicationScope !== 'ALL') {
+      filters.push({ publicationScope: query.publicationScope });
+    }
+    if (query?.q?.trim()) {
+      const qRegex = new RegExp(query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filters.push({
+        $or: [
+          { name: qRegex },
+          { entryCohortCode: qRegex },
+          { description: qRegex },
+          { managingDepartment: qRegex },
+          { majorName: qRegex },
+          { majorCode: qRegex },
+          { authorName: qRegex },
+        ],
+      });
+    }
     const filter = { $and: filters };
     const [ruleSets, total] = await Promise.all([
       this.ruleSetModel
@@ -1297,6 +1317,7 @@ export class ScoringService {
               managingDepartment: publication.managingDepartment,
               majorName: publication.majorName,
               majorCode: publication.majorCode,
+              allowedCoordinatorIds: dto.allowedCoordinatorIds ?? [],
             },
           ],
           { session },
@@ -1346,6 +1367,7 @@ export class ScoringService {
             managingDepartment: publication.managingDepartment ?? null,
             majorName: publication.majorName ?? null,
             majorCode: publication.majorCode ?? null,
+            allowedCoordinatorIds: dto.allowedCoordinatorIds ?? [],
           },
           session,
         );
@@ -1399,6 +1421,9 @@ export class ScoringService {
     }
     if (dto.majorCode !== undefined) {
       updateFields.majorCode = dto.majorCode.trim().toUpperCase();
+    }
+    if (dto.allowedCoordinatorIds !== undefined) {
+      updateFields.allowedCoordinatorIds = dto.allowedCoordinatorIds;
     }
 
     if (Object.keys(updateFields).length === 0) {
@@ -2246,7 +2271,7 @@ export class ScoringService {
     }
     const coordinators = await this.authUserModel
       .find({ _id: { $in: ruleSet.allowedCoordinatorIds } })
-      .select({ institutionalEmail: 1, majorCodes: 1, name: 1 })
+      .select({ institutionalCode: 1, institutionalEmail: 1, majorCodes: 1, name: 1 })
       .lean()
       .exec();
 
@@ -2254,6 +2279,7 @@ export class ScoringService {
       id: c._id.toString(),
       name: c.name,
       email: c.institutionalEmail,
+      code: c.institutionalCode,
       majorCodes: c.majorCodes ?? [],
     }));
   }

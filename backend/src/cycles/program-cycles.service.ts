@@ -235,7 +235,19 @@ export class ProgramCyclesService {
       filter.programId = { $in: programs.map((program) => program._id) };
       if (query.programId) {
         if (!programs.some((program) => program._id === query.programId)) {
-          return [];
+          return query.page
+            ? {
+                items: [],
+                pagination: {
+                  hasNextPage: false,
+                  hasPreviousPage: false,
+                  limit: query.limit ?? 20,
+                  page: 1,
+                  total: 0,
+                  totalPages: 1,
+                },
+              }
+            : [];
         }
         filter.programId = query.programId;
       }
@@ -263,6 +275,57 @@ export class ProgramCyclesService {
           .exec();
         filter.programId = { $in: programs.map((program) => program._id) };
       }
+    }
+
+    if (query.q?.trim()) {
+      const escaped = query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const searchRegex = new RegExp(escaped, 'i');
+      const matchedPrograms = await this.programModel
+        .find({ $or: [{ name: searchRegex }, { code: searchRegex }] })
+        .select({ _id: 1 })
+        .lean()
+        .exec();
+      const matchedProgramIds = matchedPrograms.map((p) => p._id);
+
+      const orClauses: Array<Record<string, unknown>> = [
+        { name: searchRegex },
+        { academicYear: searchRegex },
+      ];
+      if (matchedProgramIds.length > 0) {
+        orClauses.push({ programId: { $in: matchedProgramIds } });
+      }
+      filter.$or = orClauses;
+    }
+
+    if (query.page) {
+      const page = Math.max(1, Number(query.page) || 1);
+      const limit = Math.max(1, Math.min(100, Number(query.limit) || 20));
+      const skip = (page - 1) * limit;
+
+      const [total, cycles] = await Promise.all([
+        this.cycleModel.countDocuments(filter).exec(),
+        this.cycleModel
+          .find(filter)
+          .sort({ applicationStartAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean()
+          .exec(),
+      ]);
+
+      const totalPages = Math.ceil(total / limit) || 1;
+
+      return {
+        items: cycles.map((cycle) => this.mapCycle(cycle)),
+        pagination: {
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1,
+          limit,
+          page,
+          total,
+          totalPages,
+        },
+      };
     }
 
     const cycles = await this.cycleModel

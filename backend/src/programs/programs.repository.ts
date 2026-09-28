@@ -369,6 +369,23 @@ export class ProgramsRepository {
       .exec();
   }
 
+  findProgramsWithPagination(
+    filter: ProgramScopeFilter,
+    skip: number,
+    limit: number,
+  ): Promise<ProgramDocument[]> {
+    return this.programModel
+      .find(filter as never)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .exec();
+  }
+
+  countPrograms(filter: ProgramScopeFilter): Promise<number> {
+    return this.programModel.countDocuments(filter as never).exec();
+  }
+
   findClassCapacitiesByProgramIds(programIds: string[]) {
     return this.programClassModel.aggregate<{ _id: string; capacities: Array<number | null> }>([
       { $match: { programId: { $in: programIds } } },

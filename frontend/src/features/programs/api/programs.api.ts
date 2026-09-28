@@ -6,7 +6,9 @@ import type {
   CreateProgramInput,
   ListClassStudentsParams,
   ListClassStudentsResponse,
+  ListProgramsParams,
   MoveEnrollmentInput,
+  PaginatedProgramsResponse,
   ProgramClass,
   ProgramCreationOptions,
   ProgramDeletionImpact,
@@ -28,6 +30,25 @@ export async function getPrograms(): Promise<ProgramSummary[]> {
 
 export async function getArchivedPrograms(): Promise<ProgramSummary[]> {
   return (await apiClient.get<ProgramSummary[]>('/programs', { params: { archived: true } })).data;
+}
+
+export async function getPaginatedPrograms(
+  params: ListProgramsParams = {},
+): Promise<PaginatedProgramsResponse> {
+  return (
+    await apiClient.get<PaginatedProgramsResponse>('/programs', {
+      params: {
+        archived: params.archived ? 'true' : undefined,
+        cohort: params.cohort,
+        facultyCode: params.facultyCode,
+        limit: params.limit ?? 20,
+        page: params.page ?? 1,
+        q: params.q,
+        status: params.status,
+        year: params.year,
+      },
+    })
+  ).data;
 }
 
 export async function setProgramArchived(id: string, archived: boolean): Promise<void> {

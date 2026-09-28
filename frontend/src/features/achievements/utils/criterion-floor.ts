@@ -30,8 +30,7 @@ export function getCriterionFloorRule(
 
   // 1. GPA Config
   if (
-    criterion.gpaConfig &&
-    criterion.gpaConfig.minimumGpa !== undefined &&
+    criterion.gpaConfig?.minimumGpa !== undefined &&
     criterion.gpaConfig.minimumGpa !== null &&
     !isNaN(Number(criterion.gpaConfig.minimumGpa))
   ) {
@@ -47,8 +46,7 @@ export function getCriterionFloorRule(
 
   // 2. Credit Regulation Config
   if (
-    criterion.creditConfig &&
-    criterion.creditConfig.minimumPassedCredits !== undefined &&
+    criterion.creditConfig?.minimumPassedCredits !== undefined &&
     criterion.creditConfig.minimumPassedCredits !== null &&
     !isNaN(Number(criterion.creditConfig.minimumPassedCredits))
   ) {
@@ -63,8 +61,7 @@ export function getCriterionFloorRule(
 
   // 3. Professional Training Config
   if (
-    criterion.professionalTrainingConfig &&
-    criterion.professionalTrainingConfig.minimumDurationHours !== undefined &&
+    criterion.professionalTrainingConfig?.minimumDurationHours !== undefined &&
     criterion.professionalTrainingConfig.minimumDurationHours !== null &&
     !isNaN(Number(criterion.professionalTrainingConfig.minimumDurationHours))
   ) {
@@ -143,7 +140,7 @@ export function getCriterionFloorRule(
       (f: any) =>
         f.type === 'number' && f.validation?.min !== undefined && Number(f.validation.min) > 0,
     );
-    if (numField && numField.validation?.min) {
+    if (numField?.validation?.min) {
       const floor = Number(numField.validation.min);
       return {
         floor,

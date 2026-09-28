@@ -782,3 +782,51 @@ describe('ProgramsService deletion', () => {
     expect(repository.getDeletionImpact).toHaveBeenCalledWith(program);
   });
 });
+
+describe('ProgramsService listPrograms pagination', () => {
+  it('returns paginated response when page parameter is provided', async () => {
+    const programDoc = {
+      _id: 'p-1',
+      code: 'SE_K18',
+      createdAt: new Date(),
+      description: 'Desc',
+      entryCohortCode: 'K18',
+      entryYear: 2022,
+      facultyCode: 'FIT',
+      majorCode: 'SE',
+      name: 'Software Engineering K18',
+      status: 'ACTIVE',
+      talentedEngineerYear: 3,
+    };
+    const repository = {
+      countPrograms: jest.fn().mockResolvedValue(1),
+      findActiveFaculties: jest
+        .fn()
+        .mockResolvedValue([{ code: 'FIT', name: 'Công nghệ thông tin' }]),
+      findActiveMajors: jest
+        .fn()
+        .mockResolvedValue([{ code: 'SE', facultyCode: 'FIT', name: 'Kỹ thuật phần mềm' }]),
+      findClassCapacitiesByProgramIds: jest.fn().mockResolvedValue([]),
+      findProgramsWithPagination: jest.fn().mockResolvedValue([programDoc]),
+    };
+    const service = new ProgramsService(
+      repository as unknown as ProgramsRepository,
+      {} as never,
+      repository as unknown as ProgramsRepository as never,
+    );
+
+    const result = await service.listPrograms(systemAdmin, { limit: 20, page: 1 });
+    expect(result).toHaveProperty('items');
+    expect(result).toHaveProperty('pagination');
+    expect((result as any).pagination).toEqual({
+      hasNextPage: false,
+      hasPreviousPage: false,
+      limit: 20,
+      page: 1,
+      total: 1,
+      totalPages: 1,
+    });
+    expect((result as any).items).toHaveLength(1);
+    expect(repository.findProgramsWithPagination).toHaveBeenCalled();
+  });
+});

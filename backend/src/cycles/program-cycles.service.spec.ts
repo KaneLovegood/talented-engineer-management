@@ -25,8 +25,10 @@ function query(result: unknown) {
   return {
     exec: jest.fn().mockResolvedValue(result),
     lean: jest.fn().mockReturnThis(),
+    limit: jest.fn().mockReturnThis(),
     select: jest.fn().mockReturnThis(),
     session: jest.fn().mockReturnThis(),
+    skip: jest.fn().mockReturnThis(),
     sort: jest.fn().mockReturnThis(),
   };
 }
@@ -130,6 +132,7 @@ function createService(options?: {
     }),
     findOne: jest.fn().mockReturnValue(query({ roundNumber: 1 })),
     find: jest.fn().mockReturnValue(query([])),
+    countDocuments: jest.fn().mockReturnValue(query(0)),
   };
   const cycleSnapshot = { ...cycle };
   const transactionSession = session(() => Object.assign(cycle, cycleSnapshot));
@@ -846,5 +849,30 @@ describe('ProgramCyclesService', () => {
         status: 'PUBLISHED',
       } as UpdateCycleInput),
     ).rejects.toMatchObject({ response: { code: 'CYCLE_STATUS_CONFLICT' } });
+  });
+
+  it('returns paginated response when page is provided', async () => {
+    const service = createService({
+      creationPrograms: [
+        {
+          _id: programId,
+          entryCohortCode: 'K18',
+          facultyCode: 'FIT',
+          majorCode: 'SE',
+          name: 'Software Engineering',
+        },
+      ],
+    });
+    const result = await service.listCycles(manager, { limit: 20, page: 1 });
+    expect(result).toHaveProperty('items');
+    expect(result).toHaveProperty('pagination');
+    expect((result as any).pagination).toEqual({
+      hasNextPage: false,
+      hasPreviousPage: false,
+      limit: 20,
+      page: 1,
+      total: 0,
+      totalPages: 1,
+    });
   });
 });

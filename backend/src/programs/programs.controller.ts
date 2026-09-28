@@ -6,6 +6,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
 import { CreateProgramDto } from './dto/create-program.dto';
 import { DeleteProgramDto } from './dto/delete-program.dto';
+import { ListProgramsQueryDto } from './dto/list-programs-query.dto';
 import { UpdateProgramDto } from './dto/update-program.dto';
 import { UpdateProgramStatusDto } from './dto/update-program-status.dto';
 import { ProgramsService } from './programs.service';
@@ -24,8 +25,8 @@ export class ProgramsController {
 
   @Get()
   @RequirePermission('PROGRAM_READ')
-  listPrograms(@CurrentUser() user: AuthUser, @Query('archived') archived?: string) {
-    return this.programsService.listPrograms(user, archived === 'true');
+  listPrograms(@CurrentUser() user: AuthUser, @Query() query: ListProgramsQueryDto) {
+    return this.programsService.listPrograms(user, query);
   }
 
   @Patch(':id/archive')
