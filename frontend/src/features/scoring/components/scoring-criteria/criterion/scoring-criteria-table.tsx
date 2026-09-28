@@ -237,7 +237,7 @@ function FieldRuleBlock({ group }: { group: ScoringGroup }) {
         {group.method === 'LINEAR' && (
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="rounded-md border border-[#EAEAEA] bg-white p-2.5">
-              <div className="text-[10px] font-medium uppercase tracking-wider text-stone-400">
+              <div className="text-[10px] font-medium tracking-wider text-stone-400 uppercase">
                 Mốc khởi điểm
               </div>
               <div className="text-[11px] font-bold text-stone-900">
@@ -246,7 +246,7 @@ function FieldRuleBlock({ group }: { group: ScoringGroup }) {
             </div>
 
             <div className="rounded-md border border-[#EAEAEA] bg-white p-2.5">
-              <div className="text-[10px] font-medium uppercase tracking-wider text-stone-400">
+              <div className="text-[10px] font-medium tracking-wider text-stone-400 uppercase">
                 Tăng theo bước
               </div>
               <div className="text-[11px] font-bold text-stone-900">
@@ -256,7 +256,7 @@ function FieldRuleBlock({ group }: { group: ScoringGroup }) {
 
             {hasBonus && (
               <div className="rounded-md border border-[#EAEAEA] bg-white p-2.5">
-                <div className="text-[10px] font-medium uppercase tracking-wider text-stone-400">
+                <div className="text-[10px] font-medium tracking-wider text-stone-400 uppercase">
                   Điểm thưởng thêm
                 </div>
                 <div className="text-[11px] font-bold text-[#346538]">
@@ -267,7 +267,7 @@ function FieldRuleBlock({ group }: { group: ScoringGroup }) {
 
             {hasCap && (
               <div className="rounded-md border border-[#EAEAEA] bg-white p-2.5">
-                <div className="text-[10px] font-medium uppercase tracking-wider text-stone-400">
+                <div className="text-[10px] font-medium tracking-wider text-stone-400 uppercase">
                   Trần tối đa
                 </div>
                 <div className="text-[11px] font-bold text-stone-700">Tối đa {rawCap} đ</div>
@@ -364,7 +364,7 @@ export function ScoringCriteriaTable({
                 <React.Fragment key={criterion.id}>
                   <tr className={rowBgClass}>
                     {/* STT */}
-                    <td className="px-3 py-4 text-center align-middle font-mono text-xs font-medium tabular-nums text-stone-400">
+                    <td className="px-3 py-4 text-center align-middle font-mono text-xs font-medium text-stone-400 tabular-nums">
                       {index + 1}
                     </td>
 
@@ -403,7 +403,7 @@ export function ScoringCriteriaTable({
 
                     {/* Điểm tối đa */}
                     <td className="px-5 py-4 text-right align-middle whitespace-nowrap">
-                      <span className="font-mono text-xs font-semibold tabular-nums text-stone-900 sm:text-sm">
+                      <span className="font-mono text-xs font-semibold text-stone-900 tabular-nums sm:text-sm">
                         {criterion.maxScore}{' '}
                         <span className="font-sans text-xs font-normal text-stone-400">đ</span>
                       </span>
@@ -411,7 +411,7 @@ export function ScoringCriteriaTable({
 
                     {/* Trọng số */}
                     <td className="px-4 py-4 text-center align-middle whitespace-nowrap">
-                      <span className="font-mono text-xs font-medium tabular-nums text-stone-700 sm:text-sm">
+                      <span className="font-mono text-xs font-medium text-stone-700 tabular-nums sm:text-sm">
                         {criterion.weight ?? 1}
                       </span>
                     </td>
@@ -453,8 +453,8 @@ export function ScoringCriteriaTable({
                             <DropdownMenuItem
                               onClick={() =>
                                 onPreview
-                                    ? onPreview(criterion)
-                                    : openCriterionPreviewFromCriterion(criterion)
+                                  ? onPreview(criterion)
+                                  : openCriterionPreviewFromCriterion(criterion)
                               }
                             >
                               <Eye className="size-4 shrink-0 text-stone-500" />
@@ -497,7 +497,7 @@ export function ScoringCriteriaTable({
                           <div className="space-y-3">
                             <div className="flex items-center gap-2">
                               <FileText className="size-4 text-stone-500" />
-                              <h4 className="text-xs font-medium uppercase tracking-wider text-stone-600">
+                              <h4 className="text-xs font-medium tracking-wider text-stone-600 uppercase">
                                 Trường nộp thông tin &amp; Quy tắc ({fields.length} trường)
                               </h4>
                             </div>
@@ -569,13 +569,17 @@ export function ScoringCriteriaTable({
                                         )}
                                         {f.options && f.options.length > 0 && (
                                           <span>
-                                            <strong className="font-medium text-stone-700">Tùy chọn:</strong>{' '}
+                                            <strong className="font-medium text-stone-700">
+                                              Tùy chọn:
+                                            </strong>{' '}
                                             {f.options.join(', ')}
                                           </span>
                                         )}
                                         {valDetails.length > 0 && (
                                           <span className="text-stone-600">
-                                            <strong className="font-medium text-stone-700">Giới hạn:</strong>{' '}
+                                            <strong className="font-medium text-stone-700">
+                                              Giới hạn:
+                                            </strong>{' '}
                                             {valDetails.join(' • ')}
                                           </span>
                                         )}
@@ -610,7 +614,7 @@ export function ScoringCriteriaTable({
                             <div className="space-y-3">
                               <div className="flex items-center gap-2">
                                 <Grid3X3 className="size-4 text-stone-500" />
-                                <h4 className="text-xs font-medium uppercase tracking-wider text-stone-600">
+                                <h4 className="text-xs font-medium tracking-wider text-stone-600 uppercase">
                                   Quy tắc Bảng tra kết hợp ({matrixGroups.length} nhóm)
                                 </h4>
                               </div>
@@ -672,7 +676,7 @@ export function ScoringCriteriaTable({
                           <div className="rounded-lg border border-[#EAEAEA] bg-white p-4">
                             <div className="mb-3 flex items-center gap-2">
                               <FileCheck className="size-4 text-stone-500" />
-                              <h4 className="text-xs font-medium uppercase tracking-wider text-stone-600">
+                              <h4 className="text-xs font-medium tracking-wider text-stone-600 uppercase">
                                 Cấu hình đánh giá &amp; Minh chứng tiêu chí
                               </h4>
                             </div>
@@ -683,7 +687,7 @@ export function ScoringCriteriaTable({
                                   <Scale className="size-3.5" />
                                 </span>
                                 <div className="min-w-0">
-                                  <div className="text-[10px] font-medium uppercase tracking-wider text-stone-400">
+                                  <div className="text-[10px] font-medium tracking-wider text-stone-400 uppercase">
                                     Trọng số
                                   </div>
                                   <div className="truncate font-mono font-bold text-stone-900">
@@ -697,7 +701,7 @@ export function ScoringCriteriaTable({
                                   <FileCheck className="size-3.5" />
                                 </span>
                                 <div className="min-w-0">
-                                  <div className="text-[10px] font-medium uppercase tracking-wider text-[#346538]/70">
+                                  <div className="text-[10px] font-medium tracking-wider text-[#346538]/70 uppercase">
                                     Minh chứng
                                   </div>
                                   <div className="truncate font-medium text-[#346538]">
@@ -713,7 +717,7 @@ export function ScoringCriteriaTable({
                                   <Tag className="size-3.5" />
                                 </span>
                                 <div className="min-w-0">
-                                  <div className="text-[10px] font-medium uppercase tracking-wider text-stone-400">
+                                  <div className="text-[10px] font-medium tracking-wider text-stone-400 uppercase">
                                     Tính chất
                                   </div>
                                   <div

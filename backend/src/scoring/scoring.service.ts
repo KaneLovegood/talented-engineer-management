@@ -425,7 +425,7 @@ export class ScoringService {
     if (query?.publicationScope && query.publicationScope !== 'ALL') {
       filters.push({ publicationScope: query.publicationScope });
     }
-    if (query?.q && query.q.trim()) {
+    if (query?.q?.trim()) {
       const qRegex = new RegExp(query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filters.push({
         $or: [

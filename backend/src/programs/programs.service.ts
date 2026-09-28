@@ -142,7 +142,7 @@ export class ProgramsService {
           filter.entryYear = yr;
         }
       }
-      if (query.q && query.q.trim()) {
+      if (query.q?.trim()) {
         const qRegex = new RegExp(query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
         filter.$or = [
           { name: qRegex },
