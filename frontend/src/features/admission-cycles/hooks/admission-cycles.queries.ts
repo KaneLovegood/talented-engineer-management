@@ -7,6 +7,7 @@ import {
   getCycleRosterPreview,
   listAdmissionCycles,
   listCycleApplications,
+  listPaginatedAdmissionCycles,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import type {
   CycleCreationOptionsParams,
@@ -33,6 +34,19 @@ export const admissionCycleQueryKeys = {
       'list',
       {
         programId: params.programId ?? null,
+        status: params.status ?? null,
+        type: params.type ?? null,
+      },
+    ] as const,
+  paginatedList: (params: ListAdmissionCyclesParams = {}) =>
+    [
+      'admission-cycles',
+      'paginated-list',
+      {
+        limit: params.limit ?? 20,
+        page: params.page ?? 1,
+        programId: params.programId ?? null,
+        q: params.q ?? '',
         status: params.status ?? null,
         type: params.type ?? null,
       },
@@ -77,6 +91,17 @@ export const admissionCyclesQueryOptions = (
     enabled,
     queryFn: () => listAdmissionCycles(params),
     queryKey: admissionCycleQueryKeys.list(params),
+    staleTime: 30_000,
+  });
+
+export const paginatedAdmissionCyclesQueryOptions = (
+  params: ListAdmissionCyclesParams = {},
+  enabled = true,
+) =>
+  queryOptions({
+    enabled,
+    queryFn: () => listPaginatedAdmissionCycles(params),
+    queryKey: admissionCycleQueryKeys.paginatedList(params),
     staleTime: 30_000,
   });
 

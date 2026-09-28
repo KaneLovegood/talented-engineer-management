@@ -3,13 +3,17 @@ import { queryOptions } from '@tanstack/react-query';
 import {
   getArchivedPrograms,
   getMyStudentProfile,
+  getPaginatedPrograms,
   getProgram,
   getProgramCreationOptions,
   getPrograms,
   listClassStudents,
   listProgramClasses,
 } from '@/features/programs/api/programs.api';
-import type { ListClassStudentsParams } from '@/features/programs/types/programs.types';
+import type {
+  ListClassStudentsParams,
+  ListProgramsParams,
+} from '@/features/programs/types/programs.types';
 
 export const programQueryKeys = {
   all: ['programs'] as const,
@@ -28,6 +32,12 @@ export const programsQueryOptions = (archived = false) =>
   queryOptions({
     queryFn: archived ? getArchivedPrograms : getPrograms,
     queryKey: programQueryKeys.list(archived),
+  });
+
+export const paginatedProgramsQueryOptions = (params: ListProgramsParams = {}) =>
+  queryOptions({
+    queryFn: () => getPaginatedPrograms(params),
+    queryKey: ['programs', 'paginated', params] as const,
   });
 
 export const programCreationOptionsQueryOptions = () =>

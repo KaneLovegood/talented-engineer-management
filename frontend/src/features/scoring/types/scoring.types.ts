@@ -197,6 +197,7 @@ export interface CreateRuleSetInput {
   majorName?: string;
   majorCode?: string;
   reuseCriterionIds?: string[];
+  allowedCoordinatorIds?: string[];
 }
 
 export interface UpdateRuleSetInput {
@@ -210,6 +211,7 @@ export interface UpdateRuleSetInput {
   managingDepartment?: string;
   majorName?: string;
   majorCode?: string;
+  allowedCoordinatorIds?: string[];
 }
 
 export interface CriterionInputDefinition {
@@ -319,6 +321,10 @@ export interface RuleSetListParams {
   cohort?: number;
   page?: number;
   limit?: number;
+  q?: string;
+  templateKind?: string;
+  publicationScope?: string;
+  status?: string;
 }
 
 export interface ScoringRuleSetBlockers {

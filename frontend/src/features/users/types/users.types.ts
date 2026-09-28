@@ -65,6 +65,25 @@ export interface CoordinatorDelegation extends User {
   delegatedRuleSets: Array<{ id: string; name: string; entryCohortCode: string | null }>;
 }
 
+export interface ListCoordinatorsQuery {
+  limit?: number;
+  majorCode?: string;
+  page?: number;
+  search?: string;
+}
+
+export interface PaginatedCoordinatorsResponse {
+  items: CoordinatorDelegation[];
+  pagination: {
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+    limit: number;
+    page: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
 export interface AssignCoordinatorDelegationInput {
   programIds?: string[];
   scoringRuleSetIds?: string[];

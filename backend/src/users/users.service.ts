@@ -26,8 +26,21 @@ import { ScoringService } from '../scoring/scoring.service';
 import { AddCoordinatorDto } from './dto/add-coordinator.dto';
 import { AssignCoordinatorDelegationDto } from './dto/assign-coordinator-delegation.dto';
 import { CreateUserDto } from './dto/create-user.dto';
+import { ListCoordinatorsQueryDto } from './dto/list-coordinators-query.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+
+export interface PaginatedCoordinatorResponse {
+  items: CoordinatorDelegationResponse[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
+}
 
 export interface UserResponse {
   createdAt: string;
@@ -362,10 +375,23 @@ export class UsersService {
     return this.sanitizeUser(updated);
   }
 
-  async listCoordinatorsForMajorHead(user: AuthUser): Promise<CoordinatorDelegationResponse[]> {
+  listCoordinatorsForMajorHead(
+    user: AuthUser,
+    query: ListCoordinatorsQueryDto & { page: number },
+  ): Promise<PaginatedCoordinatorResponse>;
+  listCoordinatorsForMajorHead(
+    user: AuthUser,
+    query?: ListCoordinatorsQueryDto,
+  ): Promise<CoordinatorDelegationResponse[]>;
+  async listCoordinatorsForMajorHead(
+    user: AuthUser,
+    query?: ListCoordinatorsQueryDto,
+  ): Promise<CoordinatorDelegationResponse[] | PaginatedCoordinatorResponse> {
     const isAllScope = await this.hasAllScope(user, 'COORDINATOR_READ');
 
     const filter: Record<string, unknown> = { role: 'KSTN_PROGRAM_COORDINATOR' };
+    const andConditions: Array<Record<string, unknown>> = [];
+
     if (!isAllScope) {
       const orConditions: Array<Record<string, unknown>> = [];
       if (user.majorCodes.length) {
@@ -375,12 +401,50 @@ export class UsersService {
         orConditions.push({ facultyCodes: { $in: user.facultyCodes } });
       }
       if (orConditions.length) {
-        filter.$or = orConditions;
+        andConditions.push({ $or: orConditions });
       }
     }
 
-    const coordinators = await this.usersRepository.findCoordinators(filter);
+    if (query?.majorCode?.trim()) {
+      andConditions.push({ majorCodes: query.majorCode.trim().toUpperCase() });
+    }
+
+    if (query?.search?.trim()) {
+      const search = query.search.trim();
+      const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      andConditions.push({
+        $or: [{ name: regex }, { institutionalCode: regex }, { institutionalEmail: regex }],
+      });
+    }
+
+    if (andConditions.length) {
+      filter.$and = andConditions;
+    }
+
+    const isPaginated = query?.page !== undefined;
+    const page = query?.page ?? 1;
+    const limit = query?.limit ?? 10;
+    const skip = (page - 1) * limit;
+
+    const { coordinators, total } = await this.usersRepository.findCoordinators(
+      filter,
+      isPaginated ? { limit, skip } : undefined,
+    );
+
     if (!coordinators.length) {
+      if (isPaginated) {
+        return {
+          items: [],
+          pagination: {
+            page,
+            limit,
+            total,
+            totalPages: 0,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+        };
+      }
       return [];
     }
 
@@ -399,7 +463,7 @@ export class UsersService {
       programById.set(p._id.toString(), { code: p.code, name: p.name || p.code });
     }
 
-    return coordinators.map((coordinator) => {
+    const mapped = coordinators.map((coordinator) => {
       const assignedPrograms = (coordinator.programIds ?? []).map((id) => ({
         code: programById.get(id)?.code ?? id,
         id,
@@ -420,6 +484,23 @@ export class UsersService {
         delegatedRuleSets: coordinatorRuleSets,
       };
     });
+
+    if (isPaginated) {
+      const totalPages = Math.ceil(total / limit);
+      return {
+        items: mapped,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages,
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1,
+        },
+      };
+    }
+
+    return mapped;
   }
 
   async assignCoordinatorDelegation(

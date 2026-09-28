@@ -38,7 +38,6 @@ export function streamNotifications(onNotification: (notification: NotificationR
 
   source.onerror = (error) => {
     if (process.env.NODE_ENV !== 'production') {
-      // eslint-disable-next-line no-console
       console.error('SSE connection error', error);
     }
   };

@@ -1,4 +1,13 @@
-import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsEnum,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 import { PublicationScope } from '../schemas/scoring-set.schema';
 
@@ -46,4 +55,11 @@ export class UpdateRuleSetDto {
   @IsString()
   @MaxLength(50)
   majorCode?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsString({ each: true })
+  allowedCoordinatorIds?: string[];
 }

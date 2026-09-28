@@ -110,8 +110,23 @@ export interface CycleApplicationSummary {
   submittedAt: string | null;
 }
 
+export interface PaginatedAdmissionCyclesResponse {
+  items: AdmissionCycle[];
+  pagination: {
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+    limit: number;
+    page: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
 export interface ListAdmissionCyclesParams {
+  limit?: number;
+  page?: number;
   programId?: string;
+  q?: string;
   status?: AdmissionCycleStatus;
   type?: AdmissionCycleType;
 }

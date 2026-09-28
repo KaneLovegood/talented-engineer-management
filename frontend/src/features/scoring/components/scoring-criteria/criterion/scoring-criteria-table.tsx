@@ -194,16 +194,16 @@ function FieldRuleBlock({ group }: { group: ScoringGroup }) {
   const hasCap = rawCap !== undefined && !Number.isNaN(rawCap) && rawCap > 0;
 
   return (
-    <div className="rounded-lg border border-slate-200/80 bg-slate-50/50 p-3 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-200/60 pb-2">
-        <div className="flex items-center gap-1.5 font-semibold text-slate-800">
-          {group.method === 'TIERS' && <Layers className="size-3.5 text-slate-500" />}
-          {group.method === 'LINEAR' && <Sliders className="size-3.5 text-slate-500" />}
+    <div className="rounded-lg border border-[#EAEAEA] bg-[#FBFBFA] p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#EAEAEA] pb-2">
+        <div className="flex items-center gap-1.5 font-medium text-stone-800">
+          {group.method === 'TIERS' && <Layers className="size-3.5 text-stone-400" />}
+          {group.method === 'LINEAR' && <Sliders className="size-3.5 text-stone-400" />}
           <span>Quy tắc: {getMethodLabel(group.method)}</span>
         </div>
 
         {group.disqualifyIfUnmatched && (
-          <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+          <span className="rounded-full border border-[#F5C2C4]/50 bg-[#FDEBEC] px-2 py-0.5 text-[10px] font-medium text-[#9F2F2D]">
             Không khớp: 0đ (Loại)
           </span>
         )}
@@ -218,12 +218,12 @@ function FieldRuleBlock({ group }: { group: ScoringGroup }) {
               return (
                 <div
                   key={tIdx}
-                  className="flex items-center justify-between rounded-md border border-slate-200/80 bg-white px-2.5 py-1.5"
+                  className="flex items-center justify-between rounded-md border border-[#EAEAEA] bg-white px-2.5 py-1.5"
                 >
-                  <span className="text-[11px] font-medium text-slate-700">{condition}</span>
+                  <span className="text-[11px] font-medium text-stone-700">{condition}</span>
                   <span
                     className={`font-mono text-[11px] font-bold ${
-                      score < 0 ? 'text-rose-600' : 'text-slate-900'
+                      score < 0 ? 'text-[#9F2F2D]' : 'text-stone-900'
                     }`}
                   >
                     {score > 0 ? `+${score}` : score} đ
@@ -236,35 +236,41 @@ function FieldRuleBlock({ group }: { group: ScoringGroup }) {
 
         {group.method === 'LINEAR' && (
           <div className="grid gap-2 sm:grid-cols-2">
-            <div className="rounded-md border border-slate-200/80 bg-white p-2.5">
-              <div className="text-[10px] font-medium text-slate-400 uppercase">Mốc khởi điểm</div>
-              <div className="text-[11px] font-bold text-slate-900">
+            <div className="rounded-md border border-[#EAEAEA] bg-white p-2.5">
+              <div className="text-[10px] font-medium tracking-wider text-stone-400 uppercase">
+                Mốc khởi điểm
+              </div>
+              <div className="text-[11px] font-bold text-stone-900">
                 Từ mốc &ge; {threshold} &rarr; +{baseScore} đ
               </div>
             </div>
 
-            <div className="rounded-md border border-slate-200/80 bg-white p-2.5">
-              <div className="text-[10px] font-medium text-slate-400 uppercase">Tăng theo bước</div>
-              <div className="text-[11px] font-bold text-slate-900">
+            <div className="rounded-md border border-[#EAEAEA] bg-white p-2.5">
+              <div className="text-[10px] font-medium tracking-wider text-stone-400 uppercase">
+                Tăng theo bước
+              </div>
+              <div className="text-[11px] font-bold text-stone-900">
                 Mỗi +{unitSize} đơn vị &rarr; +{pointsPerUnit} đ
               </div>
             </div>
 
             {hasBonus && (
-              <div className="rounded-md border border-slate-200/80 bg-white p-2.5">
-                <div className="text-[10px] font-medium text-slate-400 uppercase">
+              <div className="rounded-md border border-[#EAEAEA] bg-white p-2.5">
+                <div className="text-[10px] font-medium tracking-wider text-stone-400 uppercase">
                   Điểm thưởng thêm
                 </div>
-                <div className="text-[11px] font-bold text-emerald-800">
+                <div className="text-[11px] font-bold text-[#346538]">
                   Vượt &ge; {rawBonusThreshold} &rarr; +{rawBonusScore} đ
                 </div>
               </div>
             )}
 
             {hasCap && (
-              <div className="rounded-md border border-slate-200/80 bg-white p-2.5">
-                <div className="text-[10px] font-medium text-slate-400 uppercase">Trần tối đa</div>
-                <div className="text-[11px] font-bold text-slate-700">Tối đa {rawCap} đ</div>
+              <div className="rounded-md border border-[#EAEAEA] bg-white p-2.5">
+                <div className="text-[10px] font-medium tracking-wider text-stone-400 uppercase">
+                  Trần tối đa
+                </div>
+                <div className="text-[11px] font-bold text-stone-700">Tối đa {rawCap} đ</div>
               </div>
             )}
           </div>
@@ -309,30 +315,30 @@ export function ScoringCriteriaTable({
   return (
     <>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[800px] border-collapse text-left text-xs sm:text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+        <table className="w-full min-w-[760px] table-fixed border-collapse text-left text-xs sm:text-sm">
+          <thead className="border-b border-[#EAEAEA] bg-[#FBFBFA] text-[11px] font-medium tracking-wider text-stone-500 uppercase">
             <tr>
-              <th scope="col" className="w-12 px-4 py-3 text-center">
+              <th scope="col" className="w-14 px-3 py-3 text-center">
                 STT
               </th>
-              <th scope="col" className="min-w-[280px] px-4 py-3">
+              <th scope="col" className="w-[42%] px-5 py-3 text-left">
                 Tiêu chí
               </th>
-              <th scope="col" className="w-28 px-4 py-3 text-right">
+              <th scope="col" className="w-28 px-5 py-3 text-right whitespace-nowrap">
                 Điểm tối đa
               </th>
-              <th scope="col" className="w-24 px-4 py-3 text-center">
+              <th scope="col" className="w-24 px-4 py-3 text-center whitespace-nowrap">
                 Trọng số
               </th>
-              <th scope="col" className="w-28 px-4 py-3 text-center">
+              <th scope="col" className="w-32 px-4 py-3 text-center whitespace-nowrap">
                 Minh chứng
               </th>
-              <th scope="col" className="w-16 px-4 py-3 text-right">
+              <th scope="col" className="w-20 px-4 py-3 pr-5 text-right whitespace-nowrap">
                 Thao tác
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-[#F0F0EE]">
             {criteria.map((criterion, index) => {
               const isExpanded = expandedIds.has(criterion.id);
               const fields = criterion.inputSchema ?? [];
@@ -350,41 +356,43 @@ export function ScoringCriteriaTable({
                 return fields.find((f) => f.key.toUpperCase() === key.toUpperCase())?.label ?? key;
               };
 
-              const rowBgClass = isExpanded ? 'bg-slate-50/70' : 'bg-surface';
+              const rowBgClass = isExpanded
+                ? 'bg-[#F7F6F3]/70'
+                : 'bg-white hover:bg-[#FBFBFA] transition-colors';
 
               return (
                 <React.Fragment key={criterion.id}>
                   <tr className={rowBgClass}>
                     {/* STT */}
-                    <td className="px-4 py-3.5 text-center font-mono text-xs text-slate-400">
+                    <td className="px-3 py-4 text-center align-middle font-mono text-xs font-medium text-stone-400 tabular-nums">
                       {index + 1}
                     </td>
 
                     {/* Tiêu chí */}
-                    <td className="px-4 py-3.5">
+                    <td className="px-5 py-4 align-middle">
                       <div className="flex flex-col gap-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
                             onClick={() => toggleExpand(criterion.id)}
                             title={isExpanded ? 'Nhấn để thu gọn' : 'Nhấn để xem chi tiết quy tắc'}
-                            className="hover:text-accent cursor-pointer text-left font-semibold text-slate-900 transition-colors"
+                            className="cursor-pointer text-left font-medium text-stone-900 transition-colors hover:text-stone-600"
                           >
                             {criterion.name}
                           </button>
                           {criterion.isMandatory ? (
-                            <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                            <span className="inline-flex items-center rounded-full border border-[#F5C2C4]/50 bg-[#FDEBEC] px-2.5 py-0.5 text-[10px] font-medium tracking-wide text-[#9F2F2D]">
                               Bắt buộc
                             </span>
                           ) : (
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                            <span className="inline-flex items-center rounded-full border border-[#E5E5E2]/60 bg-[#F4F4F2] px-2.5 py-0.5 text-[10px] font-medium tracking-wide text-[#60605E]">
                               Không bắt buộc
                             </span>
                           )}
                         </div>
                         {criterion.description && (
                           <p
-                            className="line-clamp-1 text-[11px] text-slate-500"
+                            className="line-clamp-1 text-xs text-stone-500"
                             title={criterion.description}
                           >
                             {criterion.description}
@@ -394,35 +402,36 @@ export function ScoringCriteriaTable({
                     </td>
 
                     {/* Điểm tối đa */}
-                    <td className="px-4 py-3.5 text-right">
-                      <span className="font-mono text-xs font-bold whitespace-nowrap text-slate-900">
-                        {criterion.maxScore} đ
+                    <td className="px-5 py-4 text-right align-middle whitespace-nowrap">
+                      <span className="font-mono text-xs font-semibold text-stone-900 tabular-nums sm:text-sm">
+                        {criterion.maxScore}{' '}
+                        <span className="font-sans text-xs font-normal text-stone-400">đ</span>
                       </span>
                     </td>
 
                     {/* Trọng số */}
-                    <td className="px-4 py-3.5 text-center">
-                      <span className="font-mono text-xs font-medium whitespace-nowrap text-slate-700">
+                    <td className="px-4 py-4 text-center align-middle whitespace-nowrap">
+                      <span className="font-mono text-xs font-medium text-stone-700 tabular-nums sm:text-sm">
                         {criterion.weight ?? 1}
                       </span>
                     </td>
 
                     {/* Minh chứng */}
-                    <td className="px-4 py-3.5 text-center">
-                      <span className="inline-block rounded-md bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-slate-700">
+                    <td className="px-4 py-4 text-center align-middle whitespace-nowrap">
+                      <span className="inline-flex items-center justify-center rounded-full border border-[#E5E5E2]/70 bg-[#F4F4F2] px-3 py-0.5 text-[11px] font-medium tracking-wide text-[#4A4A48]">
                         {criterion.allowMultipleEvidence ? 'Nhiều tệp' : '1 tệp'}
                       </span>
                     </td>
 
                     {/* Thao tác (Kebab Dropdown Menu) */}
-                    <td className="px-4 py-3.5 text-right">
+                    <td className="px-4 py-4 pr-5 text-right align-middle whitespace-nowrap">
                       <div className="flex items-center justify-end">
                         <DropdownMenu>
                           <DropdownMenuTrigger
                             type="button"
                             aria-label={`Thao tác tiêu chí ${criterion.name}`}
                             title="Thao tác"
-                            className="hover:text-accent grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors outline-none hover:bg-slate-100"
+                            className="grid size-8 cursor-pointer place-items-center rounded-md text-stone-400 transition-colors outline-none hover:bg-stone-100 hover:text-stone-700 focus-visible:ring-1 focus-visible:ring-stone-400"
                           >
                             <MoreVertical className="size-4" aria-hidden="true" />
                           </DropdownMenuTrigger>
@@ -430,12 +439,12 @@ export function ScoringCriteriaTable({
                             <DropdownMenuItem onClick={() => toggleExpand(criterion.id)}>
                               {isExpanded ? (
                                 <>
-                                  <ChevronUp className="size-4 shrink-0 text-slate-500" />
+                                  <ChevronUp className="size-4 shrink-0 text-stone-500" />
                                   <span>Thu gọn chi tiết</span>
                                 </>
                               ) : (
                                 <>
-                                  <ChevronDown className="size-4 shrink-0 text-slate-500" />
+                                  <ChevronDown className="size-4 shrink-0 text-stone-500" />
                                   <span>Xem chi tiết quy tắc</span>
                                 </>
                               )}
@@ -448,7 +457,7 @@ export function ScoringCriteriaTable({
                                   : openCriterionPreviewFromCriterion(criterion)
                               }
                             >
-                              <Eye className="size-4 shrink-0 text-slate-500" />
+                              <Eye className="size-4 shrink-0 text-stone-500" />
                               <span>Xem trước &amp; tính điểm</span>
                             </DropdownMenuItem>
 
@@ -458,7 +467,7 @@ export function ScoringCriteriaTable({
 
                             {isEditable && canUpdate('CRITERIA') && (
                               <DropdownMenuItem disabled={isBusy} onClick={() => onEdit(criterion)}>
-                                <Pencil className="size-4 shrink-0 text-slate-500" />
+                                <Pencil className="size-4 shrink-0 text-stone-500" />
                                 <span>Chỉnh sửa tiêu chí</span>
                               </DropdownMenuItem>
                             )}
@@ -482,19 +491,19 @@ export function ScoringCriteriaTable({
                   {/* Expandable Detail Sub-row */}
                   {isExpanded && (
                     <tr className="bg-[#FBFBFA]">
-                      <td colSpan={7} className="border-t border-slate-200/80 px-6 py-5">
+                      <td colSpan={6} className="border-t border-[#EAEAEA] px-6 py-5">
                         <div className="space-y-4">
                           {/* 1. Fields & Associated Scoring Rules */}
                           <div className="space-y-3">
                             <div className="flex items-center gap-2">
-                              <FileText className="size-4 text-slate-600" />
-                              <h4 className="text-xs font-semibold tracking-wider text-slate-700 uppercase">
+                              <FileText className="size-4 text-stone-500" />
+                              <h4 className="text-xs font-medium tracking-wider text-stone-600 uppercase">
                                 Trường nộp thông tin &amp; Quy tắc ({fields.length} trường)
                               </h4>
                             </div>
 
                             {fields.length === 0 ? (
-                              <p className="rounded-xl border border-dashed border-slate-200 bg-white p-4 text-center text-xs text-slate-400">
+                              <p className="rounded-lg border border-dashed border-[#EAEAEA] bg-white p-4 text-center text-xs text-stone-400">
                                 Chưa có trường thông tin sinh viên nào được cấu hình.
                               </p>
                             ) : (
@@ -507,52 +516,52 @@ export function ScoringCriteriaTable({
                                   return (
                                     <div
                                       key={f.key}
-                                      className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs"
+                                      className="rounded-lg border border-[#EAEAEA] bg-white p-4"
                                     >
-                                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#F0F0EE] pb-3">
                                         <div className="flex items-center gap-2.5">
-                                          <span className="grid size-5 place-items-center rounded bg-slate-100 font-mono text-[10px] font-bold text-slate-600">
+                                          <span className="grid size-5 place-items-center rounded bg-[#F4F4F2] font-mono text-[10px] font-medium text-stone-600">
                                             {fIdx + 1}
                                           </span>
-                                          <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+                                          <div className="flex items-center gap-1.5 font-medium text-stone-900">
                                             {f.type === 'number' && (
-                                              <Hash className="size-3.5 text-slate-400" />
+                                              <Hash className="size-3.5 text-stone-400" />
                                             )}
                                             {f.type === 'date' && (
-                                              <Calendar className="size-3.5 text-slate-400" />
+                                              <Calendar className="size-3.5 text-stone-400" />
                                             )}
                                             {f.type === 'select' && (
-                                              <ListFilter className="size-3.5 text-slate-400" />
+                                              <ListFilter className="size-3.5 text-stone-400" />
                                             )}
                                             {f.type === 'textarea' && (
-                                              <FileText className="size-3.5 text-slate-400" />
+                                              <FileText className="size-3.5 text-stone-400" />
                                             )}
                                             {(!f.type || f.type === 'text') && (
-                                              <Type className="size-3.5 text-slate-400" />
+                                              <Type className="size-3.5 text-stone-400" />
                                             )}
-                                            <span className="text-xs font-semibold text-slate-900">
+                                            <span className="text-xs font-semibold text-stone-900">
                                               {f.label}
                                             </span>
                                           </div>
                                         </div>
 
                                         <div className="flex items-center gap-1.5">
-                                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                                          <span className="rounded-full border border-[#E5E5E2]/60 bg-[#F4F4F2] px-2.5 py-0.5 text-[10px] font-medium text-stone-600">
                                             {typeLabel}
                                           </span>
                                           {f.required ? (
-                                            <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                                            <span className="rounded-full border border-[#F5C2C4]/50 bg-[#FDEBEC] px-2.5 py-0.5 text-[10px] font-medium text-[#9F2F2D]">
                                               Bắt buộc
                                             </span>
                                           ) : (
-                                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500">
+                                            <span className="rounded-full border border-[#E5E5E2]/40 bg-[#F4F4F2] px-2.5 py-0.5 text-[10px] text-stone-500">
                                               Tùy chọn
                                             </span>
                                           )}
                                         </div>
                                       </div>
 
-                                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-stone-500">
                                         {f.placeholder && (
                                           <span className="italic">
                                             Gợi ý: &ldquo;{f.placeholder}&rdquo;
@@ -560,25 +569,30 @@ export function ScoringCriteriaTable({
                                         )}
                                         {f.options && f.options.length > 0 && (
                                           <span>
-                                            <strong className="text-slate-600">Tùy chọn:</strong>{' '}
+                                            <strong className="font-medium text-stone-700">
+                                              Tùy chọn:
+                                            </strong>{' '}
                                             {f.options.join(', ')}
                                           </span>
                                         )}
                                         {valDetails.length > 0 && (
-                                          <span className="text-slate-600">
-                                            <strong>Giới hạn:</strong> {valDetails.join(' • ')}
+                                          <span className="text-stone-600">
+                                            <strong className="font-medium text-stone-700">
+                                              Giới hạn:
+                                            </strong>{' '}
+                                            {valDetails.join(' • ')}
                                           </span>
                                         )}
                                       </div>
 
                                       <div className="mt-3 space-y-1.5">
-                                        <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-700">
-                                          <ArrowRight className="size-3 text-slate-400" />
+                                        <div className="flex items-center gap-1 text-[11px] font-medium text-stone-700">
+                                          <ArrowRight className="size-3 text-stone-400" />
                                           <span>Cơ chế tính điểm cho trường này:</span>
                                         </div>
 
                                         {associatedGroups.length === 0 ? (
-                                          <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-2.5 text-xs text-slate-500">
+                                          <div className="rounded-lg border border-dashed border-[#EAEAEA] bg-[#FBFBFA] p-2.5 text-xs text-stone-500">
                                             Trường thông tin thu thập minh chứng (không tính điểm
                                             độc lập).
                                           </div>
@@ -599,8 +613,8 @@ export function ScoringCriteriaTable({
                           {matrixGroups.length > 0 && (
                             <div className="space-y-3">
                               <div className="flex items-center gap-2">
-                                <Grid3X3 className="size-4 text-slate-600" />
-                                <h4 className="text-xs font-semibold tracking-wider text-slate-700 uppercase">
+                                <Grid3X3 className="size-4 text-stone-500" />
+                                <h4 className="text-xs font-medium tracking-wider text-stone-600 uppercase">
                                   Quy tắc Bảng tra kết hợp ({matrixGroups.length} nhóm)
                                 </h4>
                               </div>
@@ -608,24 +622,24 @@ export function ScoringCriteriaTable({
                               {matrixGroups.map((group) => (
                                 <div
                                   key={group.id}
-                                  className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs"
+                                  className="rounded-lg border border-[#EAEAEA] bg-white p-4"
                                 >
-                                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5 text-xs">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0F0EE] pb-2.5 text-xs">
                                     <div className="flex items-center gap-2">
-                                      <span className="grid size-5 place-items-center rounded bg-slate-100 text-slate-700">
+                                      <span className="grid size-5 place-items-center rounded bg-[#F4F4F2] text-stone-700">
                                         <Grid3X3 className="size-3" />
                                       </span>
-                                      <span className="font-semibold text-slate-900">
+                                      <span className="font-semibold text-stone-900">
                                         {getFieldLabel(group.fieldKey)} &times;{' '}
                                         {getFieldLabel(group.secondaryFieldKey ?? '')}
                                       </span>
-                                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                                      <span className="rounded-full border border-[#E5E5E2]/60 bg-[#F4F4F2] px-2.5 py-0.5 text-[10px] font-medium text-stone-600">
                                         Bảng tra 2 điều kiện
                                       </span>
                                     </div>
 
                                     {group.disqualifyIfUnmatched && (
-                                      <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+                                      <span className="rounded-full border border-[#F5C2C4]/50 bg-[#FDEBEC] px-2 py-0.5 text-[10px] font-medium text-[#9F2F2D]">
                                         Không khớp: 0đ (Loại)
                                       </span>
                                     )}
@@ -639,14 +653,14 @@ export function ScoringCriteriaTable({
                                       return (
                                         <div
                                           key={cIdx}
-                                          className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50/50 px-2.5 py-1.5 text-xs"
+                                          className="flex items-center justify-between rounded-md border border-[#EAEAEA] bg-[#FBFBFA] px-2.5 py-1.5 text-xs"
                                         >
-                                          <div className="flex items-center gap-1.5 font-medium text-slate-700">
+                                          <div className="flex items-center gap-1.5 font-medium text-stone-700">
                                             <span>{rowText}</span>
-                                            <span className="text-slate-300">&times;</span>
+                                            <span className="text-stone-300">&times;</span>
                                             <span>{colText}</span>
                                           </div>
-                                          <span className="font-mono font-bold text-slate-900">
+                                          <span className="font-mono font-bold text-stone-900">
                                             {score > 0 ? `+${score}` : score} đ
                                           </span>
                                         </div>
@@ -659,38 +673,38 @@ export function ScoringCriteriaTable({
                           )}
 
                           {/* 3. Global Evaluation & Evidence Configuration */}
-                          <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+                          <div className="rounded-lg border border-[#EAEAEA] bg-white p-4">
                             <div className="mb-3 flex items-center gap-2">
-                              <FileCheck className="size-4 text-slate-600" />
-                              <h4 className="text-xs font-semibold tracking-wider text-slate-700 uppercase">
+                              <FileCheck className="size-4 text-stone-500" />
+                              <h4 className="text-xs font-medium tracking-wider text-stone-600 uppercase">
                                 Cấu hình đánh giá &amp; Minh chứng tiêu chí
                               </h4>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-                              <div className="flex items-center gap-2.5 rounded-lg border border-slate-200/70 bg-slate-50/50 p-2.5">
-                                <span className="grid size-7 shrink-0 place-items-center rounded-md border border-slate-200/80 bg-white text-slate-700 shadow-2xs">
+                            <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+                              <div className="flex items-center gap-2.5 rounded-md border border-[#EAEAEA] bg-[#FBFBFA] p-2.5">
+                                <span className="grid size-7 shrink-0 place-items-center rounded-md border border-[#EAEAEA] bg-white text-stone-700">
                                   <Scale className="size-3.5" />
                                 </span>
                                 <div className="min-w-0">
-                                  <div className="text-[10px] font-medium tracking-wider text-slate-400 uppercase">
+                                  <div className="text-[10px] font-medium tracking-wider text-stone-400 uppercase">
                                     Trọng số
                                   </div>
-                                  <div className="truncate font-mono font-bold text-slate-900">
+                                  <div className="truncate font-mono font-bold text-stone-900">
                                     {criterion.weight ?? 1}
                                   </div>
                                 </div>
                               </div>
 
-                              <div className="flex items-center gap-2.5 rounded-lg border border-slate-200/70 bg-slate-50/50 p-2.5">
-                                <span className="grid size-7 shrink-0 place-items-center rounded-md border border-emerald-200/60 bg-emerald-50 text-emerald-700 shadow-2xs">
+                              <div className="flex items-center gap-2.5 rounded-md border border-[#CDE3CD]/60 bg-[#EDF3EC] p-2.5">
+                                <span className="grid size-7 shrink-0 place-items-center rounded-md border border-[#B9DDB9] bg-white text-[#346538]">
                                   <FileCheck className="size-3.5" />
                                 </span>
                                 <div className="min-w-0">
-                                  <div className="text-[10px] font-medium tracking-wider text-slate-400 uppercase">
+                                  <div className="text-[10px] font-medium tracking-wider text-[#346538]/70 uppercase">
                                     Minh chứng
                                   </div>
-                                  <div className="truncate font-semibold text-slate-800">
+                                  <div className="truncate font-medium text-[#346538]">
                                     {criterion.allowMultipleEvidence
                                       ? 'Nộp nhiều tệp'
                                       : 'Tối đa 1 tệp'}
@@ -698,17 +712,17 @@ export function ScoringCriteriaTable({
                                 </div>
                               </div>
 
-                              <div className="flex items-center gap-2.5 rounded-lg border border-slate-200/70 bg-slate-50/50 p-2.5">
-                                <span className="grid size-7 shrink-0 place-items-center rounded-md border border-slate-200/80 bg-slate-100 text-slate-700 shadow-2xs">
+                              <div className="flex items-center gap-2.5 rounded-md border border-[#EAEAEA] bg-[#FBFBFA] p-2.5">
+                                <span className="grid size-7 shrink-0 place-items-center rounded-md border border-[#EAEAEA] bg-white text-stone-700">
                                   <Tag className="size-3.5" />
                                 </span>
                                 <div className="min-w-0">
-                                  <div className="text-[10px] font-medium tracking-wider text-slate-400 uppercase">
+                                  <div className="text-[10px] font-medium tracking-wider text-stone-400 uppercase">
                                     Tính chất
                                   </div>
                                   <div
-                                    className={`truncate font-semibold ${
-                                      criterion.isMandatory ? 'text-rose-700' : 'text-slate-700'
+                                    className={`truncate font-medium ${
+                                      criterion.isMandatory ? 'text-[#9F2F2D]' : 'text-stone-700'
                                     }`}
                                   >
                                     {criterion.isMandatory ? 'Bắt buộc đạt' : 'Cộng điểm thêm'}

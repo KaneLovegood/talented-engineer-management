@@ -4,16 +4,17 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Archive, Eye, GraduationCap, Plus, RotateCcw, Search } from 'lucide-react';
 import Link from 'next/link';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { Pagination } from '@/components/ui/pagination';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { ProgramStatusBadge } from '@/features/programs/components/program-form-layout';
 import {
+  paginatedProgramsQueryOptions,
   programCreationOptionsQueryOptions,
-  programsQueryOptions,
 } from '@/features/programs/hooks/programs.queries';
 import type { ProgramSummary } from '@/features/programs/types/programs.types';
 import { getApiErrorMessage } from '@/lib/api-error';
@@ -43,8 +44,26 @@ export function ProgramsView() {
     enabled: canCreateProgram,
   });
 
-  const programsQuery = useQuery(programsQueryOptions(archived === 'archived'));
-  const programs = useMemo<ProgramSummary[]>(() => programsQuery.data ?? [], [programsQuery.data]);
+  const ITEMS_PER_PAGE = 20;
+  const [page, setPage] = useState(1);
+
+  const programsQuery = useQuery(
+    paginatedProgramsQueryOptions({
+      archived: archived === 'archived',
+      cohort: cohort !== 'ALL' ? cohort : undefined,
+      facultyCode: effectiveFacultyFilter !== 'ALL' ? effectiveFacultyFilter : undefined,
+      limit: ITEMS_PER_PAGE,
+      page,
+      q: query.trim() || undefined,
+      status: status !== 'ALL' ? status : undefined,
+      year: year !== 'ALL' ? year : undefined,
+    }),
+  );
+  const programs = useMemo<ProgramSummary[]>(
+    () => programsQuery.data?.items ?? [],
+    [programsQuery.data?.items],
+  );
+  const totalPages = programsQuery.data?.pagination?.totalPages ?? 1;
   const error = programsQuery.error ? getApiErrorMessage(programsQuery.error) : null;
   const isLoading = programsQuery.isPending;
 
@@ -68,8 +87,12 @@ export function ProgramsView() {
       .toSorted((first, second) => first.name.localeCompare(second.name, 'vi'));
   }, [creationOptionsQuery.data, programs]);
 
+  const currentYear = new Date().getFullYear();
   const cohortOptions = useMemo(() => {
     const set = new Set<string>();
+    for (let y = currentYear + 1; y >= currentYear - 5; y--) {
+      set.add(`K${y}`);
+    }
     for (const p of programs) {
       if (p.entryCohortCode) {
         set.add(p.entryCohortCode.trim().toUpperCase());
@@ -80,54 +103,30 @@ export function ProgramsView() {
       const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
       return numB - numA;
     });
-  }, [programs]);
+  }, [programs, currentYear]);
 
-  const academicYearOptions = useMemo(
-    () =>
-      Array.from(new Set(programs.filter((p) => p.entryYear > 0).map((p) => p.entryYear))).sort(
-        (a, b) => b - a,
-      ),
-    [programs],
-  );
-
-  const visiblePrograms = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase('vi');
-
-    return programs.filter((program) => {
-      if (effectiveFacultyFilter !== 'ALL' && program.facultyCode !== effectiveFacultyFilter) {
-        return false;
+  const academicYearOptions = useMemo(() => {
+    const set = new Set<number>();
+    for (let y = currentYear + 1; y >= currentYear - 5; y--) {
+      set.add(y);
+    }
+    for (const p of programs) {
+      if (p.entryYear > 0) {
+        set.add(p.entryYear);
       }
+    }
+    return Array.from(set).sort((a, b) => b - a);
+  }, [programs, currentYear]);
 
-      if (status !== 'ALL' && program.status !== status) {
-        return false;
-      }
+  useEffect(() => {
+    setPage(1);
+  }, [cohort, effectiveFacultyFilter, query, status, year, archived]);
 
-      if (cohort !== 'ALL') {
-        const normalizedCohort = cohort.trim().toUpperCase();
-        const programCohort = program.entryCohortCode.trim().toUpperCase();
-        if (programCohort !== normalizedCohort) {
-          return false;
-        }
-      }
-
-      if (year !== 'ALL' && String(program.entryYear) !== year) {
-        return false;
-      }
-
-      if (!normalizedQuery) {
-        return true;
-      }
-
-      const matchName = program.name.toLocaleLowerCase('vi').includes(normalizedQuery);
-      const matchCode = program.code.toLocaleLowerCase('vi').includes(normalizedQuery);
-      const matchMajor = program.majorName.toLocaleLowerCase('vi').includes(normalizedQuery);
-      const matchFaculty = program.facultyName.toLocaleLowerCase('vi').includes(normalizedQuery);
-      const matchCohort = program.entryCohortCode.toLocaleLowerCase('vi').includes(normalizedQuery);
-      const matchYear = String(program.entryYear).includes(normalizedQuery);
-
-      return matchName || matchCode || matchMajor || matchFaculty || matchCohort || matchYear;
-    });
-  }, [cohort, effectiveFacultyFilter, programs, query, status, year]);
+  useEffect(() => {
+    if (page > totalPages && totalPages > 0) {
+      setPage(totalPages);
+    }
+  }, [page, totalPages]);
 
   const isFilterActive =
     Boolean(query.trim()) ||
@@ -137,6 +136,7 @@ export function ProgramsView() {
     year !== 'ALL';
 
   const handleResetFilters = () => {
+    setPage(1);
     void setFilters({
       cohort: 'ALL',
       faculty: 'ALL',
@@ -357,7 +357,7 @@ export function ProgramsView() {
         {/* Program Table View (Minimalist Design) */}
         {isLoading && <TableSkeleton rows={5} label="Đang tải danh sách chương trình..." />}
 
-        {!isLoading && visiblePrograms.length > 0 && (
+        {!isLoading && programs.length > 0 && (
           <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[960px] border-collapse text-left text-sm">
@@ -387,7 +387,7 @@ export function ProgramsView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {visiblePrograms.map((program, index) => {
+                  {programs.map((program, index) => {
                     const isActive = program.status === 'ACTIVE';
                     const isDraft = program.status === 'DRAFT';
                     const isInactive = program.status === 'INACTIVE';
@@ -401,7 +401,7 @@ export function ProgramsView() {
                       <tr key={program.id} className="bg-surface">
                         {/* STT */}
                         <td className="px-4 py-3.5 text-center text-xs text-slate-400">
-                          {index + 1}
+                          {(page - 1) * ITEMS_PER_PAGE + index + 1}
                         </td>
 
                         {/* Program Code (Clean Mono Text) */}
@@ -465,17 +465,20 @@ export function ProgramsView() {
               </table>
             </div>
 
-            {/* Table Bottom Summary */}
-            <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-right text-xs text-slate-500">
-              Hiển thị{' '}
-              <span className="font-semibold text-slate-900">{visiblePrograms.length}</span> /{' '}
-              <span className="font-semibold text-slate-900">{programs.length}</span> chương trình
-            </div>
+            {/* Pagination Footer */}
+            {totalPages > 1 && (
+              <Pagination
+                page={page}
+                totalPages={totalPages}
+                onPageChange={(newPage) => setPage(newPage)}
+                variant="bordered"
+              />
+            )}
           </div>
         )}
 
         {/* Empty State */}
-        {!isLoading && visiblePrograms.length === 0 && (
+        {!isLoading && programs.length === 0 && (
           <section className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center shadow-xs">
             <span className="bg-accent-soft text-accent grid size-12 place-items-center rounded-full">
               <GraduationCap aria-hidden="true" className="size-6" />
