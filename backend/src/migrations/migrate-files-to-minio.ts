@@ -20,8 +20,11 @@ async function migrateFilesToMinio(): Promise<void> {
     process.env.MONGODB_URI || 'mongodb://localhost:27017/kstn?directConnection=true';
   const minioEndpoint = process.env.MINIO_ENDPOINT || 'http://127.0.0.1:9000';
   const minioBucket = process.env.MINIO_BUCKET || 'kstn-achievements';
-  const minioAccessKey = process.env.MINIO_ROOT_USER || 'minioadmin';
-  const minioSecretKey = process.env.MINIO_ROOT_PASSWORD || 'KstnMinioSecret2026!';
+  const minioAccessKey = process.env.MINIO_ROOT_USER;
+  const minioSecretKey = process.env.MINIO_ROOT_PASSWORD;
+  if (!minioAccessKey || !minioSecretKey) {
+    throw new Error('MINIO_ROOT_USER and MINIO_ROOT_PASSWORD are required for migration.');
+  }
   const minioUseSsl = process.env.MINIO_USE_SSL === 'true';
   const uploadDir =
     process.env.ACHIEVEMENT_UPLOAD_DIR || join(process.cwd(), 'uploads', 'achievements');

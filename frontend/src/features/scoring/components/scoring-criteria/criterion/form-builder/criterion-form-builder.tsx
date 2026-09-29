@@ -65,6 +65,7 @@ export interface CriterionFormBuilderProps {
   ruleSetName?: string;
   versionNumber?: number;
   isEditing: boolean;
+  isDirty?: boolean;
   canCreateTemplate: boolean;
   isSavingTemplate: boolean;
   isSubmitting: boolean;
@@ -83,6 +84,7 @@ export function CriterionFormBuilder({
   formLayout,
   hasEvidence: _externalHasEvidence,
   hasMaxScoreCap,
+  isDirty = true,
   isEditing,
   isMandatory,
   isSavingTemplate,
@@ -568,6 +570,7 @@ export function CriterionFormBuilder({
         ruleSetName={ruleSetName}
         versionNumber={versionNumber}
         isEditing={isEditing}
+        isDirty={isDirty}
         canCreateTemplate={canCreateTemplate}
         isSavingTemplate={isSavingTemplate}
         isSubmitting={isSubmitting}

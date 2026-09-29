@@ -42,6 +42,7 @@ import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
 import {
   CriterionDto,
   type CriterionInputDefinitionDto,
+  PatchCriterionDto,
   type UpdateCriterionDefinitionDto,
 } from './dto/criterion.dto';
 import { DelegateCoordinatorsDto } from './dto/delegate-coordinators.dto';
@@ -2099,6 +2100,137 @@ export class ScoringService {
           },
           session,
         );
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        throw new ConflictException('Mã tiêu chí đã tồn tại trong phiên bản.');
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+    return (await this.listCriteria(user, criterion.scoringRuleSetVersionId)).find(
+      (item) => item.id === criterionId,
+    )!;
+  }
+
+  async patchCriterion(
+    user: AuthUser,
+    criterionId: string,
+    dto: PatchCriterionDto,
+  ): Promise<EvaluationCriterionResponse> {
+    const criterion = await this.requireOwnedCriterion(user, criterionId);
+    await this.requireEditableVersion(user, criterion.scoringRuleSetVersionId);
+
+    if (dto.inputDefinition || dto.scoring) {
+      const mergedInputDefinition = dto.inputDefinition ?? {
+        fields: criterion.inputSchema ?? [],
+        allowMultipleEvidence: criterion.allowMultipleEvidence ?? false,
+      };
+      const mergedScoring = dto.scoring ?? criterion.scoring ?? { groups: [] };
+      const mergedCriterionDto: CriterionDto = {
+        name: dto.name?.trim() || criterion.name,
+        description: dto.description?.trim() || criterion.description,
+        maxScore: dto.maxScore !== undefined ? dto.maxScore : Number(criterion.maxScore.toString()),
+        weight: dto.weight !== undefined ? dto.weight : Number(criterion.weight?.toString() ?? 1),
+        isMandatory:
+          dto.isMandatory !== undefined ? dto.isMandatory : (criterion.isMandatory ?? false),
+        allowMultipleEvidence:
+          dto.allowMultipleEvidence !== undefined
+            ? dto.allowMultipleEvidence
+            : (criterion.allowMultipleEvidence ?? false),
+        templateCode: dto.templateCode !== undefined ? dto.templateCode : criterion.templateCode,
+        inputDefinition: mergedInputDefinition,
+        scoring: mergedScoring,
+        formLayout: dto.formLayout !== undefined ? dto.formLayout : criterion.formLayout,
+        rules: [],
+      };
+      this.validator.validateCriterion(mergedCriterionDto);
+    }
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        let input: { achievementTypeId: string | null; schema: AchievementAttributeField[] } = {
+          achievementTypeId: criterion.achievementTypeId,
+          schema: criterion.inputSchema ?? [],
+        };
+
+        if (dto.inputDefinition) {
+          const mergedDtoForInput: CriterionDto = {
+            name: dto.name?.trim() || criterion.name,
+            description: dto.description?.trim() || criterion.description,
+            maxScore:
+              dto.maxScore !== undefined ? dto.maxScore : Number(criterion.maxScore.toString()),
+            weight:
+              dto.weight !== undefined ? dto.weight : Number(criterion.weight?.toString() ?? 1),
+            inputDefinition: dto.inputDefinition,
+            scoring: dto.scoring ?? criterion.scoring ?? { groups: [] },
+            rules: [],
+          };
+          input = await this.resolveLocalCriterionInput(
+            user,
+            mergedDtoForInput,
+            session,
+            criterion.achievementTypeId,
+            criterion.inputSchema,
+          );
+        }
+
+        const updateFields: Record<string, unknown> = {};
+        if (dto.name !== undefined) {
+          updateFields.name = dto.name.trim();
+        }
+        if (dto.description !== undefined) {
+          updateFields.description = dto.description.trim();
+        }
+        if (dto.maxScore !== undefined) {
+          updateFields.maxScore = Types.Decimal128.fromString(String(dto.maxScore));
+        }
+        if (dto.weight !== undefined) {
+          updateFields.weight = Types.Decimal128.fromString(String(dto.weight));
+        }
+        if (dto.isMandatory !== undefined) {
+          updateFields.isMandatory = dto.isMandatory;
+        }
+        if (dto.allowMultipleEvidence !== undefined) {
+          updateFields.allowMultipleEvidence = dto.allowMultipleEvidence;
+        } else if (dto.inputDefinition?.allowMultipleEvidence !== undefined) {
+          updateFields.allowMultipleEvidence = dto.inputDefinition.allowMultipleEvidence;
+        }
+        if (dto.templateCode !== undefined) {
+          updateFields.templateCode = dto.templateCode?.trim().toUpperCase() ?? null;
+        }
+        if (dto.formLayout !== undefined) {
+          updateFields.formLayout = dto.formLayout;
+        }
+        if (dto.scoring !== undefined) {
+          updateFields.scoring = dto.scoring;
+        }
+        if (dto.inputDefinition !== undefined) {
+          updateFields.achievementTypeId = input.achievementTypeId;
+          updateFields.inputSchema = input.schema;
+        }
+
+        if (Object.keys(updateFields).length > 0) {
+          await this.criterionModel.updateOne(
+            { _id: criterionId },
+            { $set: updateFields },
+            { session },
+          );
+          await this.touchVersion(criterion.scoringRuleSetVersionId, session);
+          await this.createAudit(
+            user,
+            'UPDATE',
+            'EvaluationCriterion',
+            criterionId,
+            {
+              isMandatory: updateFields.isMandatory ?? criterion.isMandatory,
+              patchedFields: Object.keys(updateFields),
+            },
+            session,
+          );
+        }
       });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {

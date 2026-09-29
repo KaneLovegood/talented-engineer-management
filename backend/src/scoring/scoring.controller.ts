@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
@@ -20,7 +21,7 @@ import { CloneVersionDto } from './dto/clone-version.dto';
 import { CopyCriteriaDto } from './dto/copy-criteria.dto';
 import { CreateRuleSetDto } from './dto/create-rule-set.dto';
 import { CreateSystemTemplateDto } from './dto/create-system-template.dto';
-import { CriterionDto } from './dto/criterion.dto';
+import { CriterionDto, PatchCriterionDto } from './dto/criterion.dto';
 import { DelegateCoordinatorsDto } from './dto/delegate-coordinators.dto';
 import { ListReusableCriteriaQueryDto } from './dto/list-reusable-criteria-query.dto';
 import { ListReusableSourceVersionsQueryDto } from './dto/list-reusable-source-versions-query.dto';
@@ -291,6 +292,16 @@ export class ScoringController {
     @Body() dto: CriterionDto,
   ): Promise<EvaluationCriterionResponse> {
     return this.scoringService.updateCriterion(user, criterionId, dto);
+  }
+
+  @Patch('criteria/:criterionId')
+  @RequirePermission('CRITERIA_UPDATE')
+  patchCriterion(
+    @CurrentUser() user: AuthUser,
+    @Param('criterionId', UUID_V7_PIPE) criterionId: string,
+    @Body() dto: PatchCriterionDto,
+  ): Promise<EvaluationCriterionResponse> {
+    return this.scoringService.patchCriterion(user, criterionId, dto);
   }
 
   @Delete('criteria/:criterionId')

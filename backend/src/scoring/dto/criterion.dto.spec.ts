@@ -1,7 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 
-import { CriterionDto } from './criterion.dto';
+import { CriterionDto, PatchCriterionDto } from './criterion.dto';
 
 describe('CriterionDto', () => {
   it('does not accept a client supplied code', () => {
@@ -23,5 +23,25 @@ describe('CriterionDto', () => {
         }),
       ]),
     );
+  });
+});
+
+describe('PatchCriterionDto', () => {
+  it('allows single field updates without requiring other fields', () => {
+    const instance = plainToInstance(PatchCriterionDto, {
+      name: 'Tiêu chí mới',
+    });
+    const errors = validateSync(instance, { forbidNonWhitelisted: true, whitelist: true });
+    expect(errors).toHaveLength(0);
+    expect(instance.name).toBe('Tiêu chí mới');
+  });
+
+  it('rejects invalid fields in patch', () => {
+    const instance = plainToInstance(PatchCriterionDto, {
+      maxScore: -5,
+    });
+    const errors = validateSync(instance, { forbidNonWhitelisted: true, whitelist: true });
+    expect(errors.length).toBeGreaterThan(0);
+    expect(errors[0].property).toBe('maxScore');
   });
 });

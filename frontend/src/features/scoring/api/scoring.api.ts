@@ -167,11 +167,24 @@ export async function deleteVersion(versionId: string): Promise<void> {
   await apiClient.delete(`/scoring/versions/${versionId}`);
 }
 
+export async function patchCriterion(
+  criterionId: string,
+  payload: Partial<CriterionInput>,
+): Promise<EvaluationCriterion> {
+  const { code: _code, ...data } = payload;
+  return (await apiClient.patch<EvaluationCriterion>(`/scoring/criteria/${criterionId}`, data))
+    .data;
+}
+
 export async function saveCriterion(
   versionId: string,
   input: CriterionInput,
   criterionId?: string,
+  options?: { isPartial?: boolean; diff?: Partial<CriterionInput> },
 ): Promise<EvaluationCriterion> {
+  if (criterionId && options?.isPartial && options?.diff) {
+    return patchCriterion(criterionId, options.diff);
+  }
   const { code: _code, ...payload } = input;
   if (criterionId) {
     return (await apiClient.put<EvaluationCriterion>(`/scoring/criteria/${criterionId}`, payload))

@@ -49,7 +49,7 @@ export class PermissionsGuard implements CanActivate {
     const user = request.user;
 
     if (!user?.roleCodes || user.roleCodes.length === 0) {
-      throw new ForbiddenException('Bạn chưa đăng nhập hoặc không có vai trò hợp lệ.');
+      throw new ForbiddenException('Bạn chưa đăng nhập hoặc không có quyền truy cập.');
     }
 
     const resourceContext = this.extractResourceContext(request);

@@ -1,4 +1,12 @@
-import { ArrayUnique, IsArray, IsEmail, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  ArrayUnique,
+  IsArray,
+  IsEmail,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MinLength,
+} from 'class-validator';
 
 export class AddCoordinatorDto {
   @IsOptional()
@@ -16,6 +24,11 @@ export class AddCoordinatorDto {
   @IsOptional()
   @IsEmail()
   email?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(12)
+  password?: string;
 
   @IsOptional()
   @IsArray()

@@ -22,12 +22,14 @@ export interface CriterionFormHeaderProps {
   calculatedTheoreticalMax?: number | null;
   weight?: number;
   setWeight?: (w: number) => void;
+  isDirty?: boolean;
 }
 
 export function CriterionFormHeader({
   calculatedTheoreticalMax,
   canCreateTemplate,
   hasMaxScoreCap,
+  isDirty = true,
   isEditing,
   isSavingTemplate,
   isSubmitting,
@@ -208,10 +210,10 @@ export function CriterionFormHeader({
           <button
             type="button"
             onClick={onSubmit}
-            disabled={isSubmitting}
-            title="Lưu"
-            aria-label="Lưu"
-            className="bg-accent hover:bg-accent-strong flex h-8 items-center justify-center rounded-lg px-3.5 text-xs font-semibold text-white shadow-2xs transition active:scale-98 disabled:opacity-50"
+            disabled={isSubmitting || (isEditing && !isDirty)}
+            title={isEditing && !isDirty ? 'Hiện chưa có thay đổi' : 'Lưu'}
+            aria-label={isEditing && !isDirty ? 'Hiện chưa có thay đổi' : 'Lưu'}
+            className="bg-accent hover:bg-accent-strong flex h-8 items-center justify-center rounded-lg px-3.5 text-xs font-semibold text-white shadow-2xs transition active:scale-98 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Lưu
           </button>
