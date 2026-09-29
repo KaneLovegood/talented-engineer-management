@@ -6,6 +6,7 @@ import {
   BookOpenCheck,
   CalendarPlus,
   CheckCircle2,
+  Eye,
   Layers,
   LoaderCircle,
   Plus,
@@ -24,6 +25,7 @@ import {
   admissionCycleErrorMessage,
   createAdmissionCycle,
 } from '@/features/admission-cycles/api/admission-cycles.api';
+import { CriteriaDetailModal } from '@/features/admission-cycles/components/criteria-detail-modal';
 import {
   admissionCycleQueryKeys,
   cycleCreationOptionsQueryOptions,
@@ -33,12 +35,23 @@ import {
   type AdmissionCycleType,
   type CreateAdmissionCycleInput,
   type CycleCreationOption,
+  type CycleCriteriaVersionOption,
   isRosterCycleType,
   REVIEW_CYCLE_TYPE_LABELS,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification } from '@/lib/notification';
 import { toLocalDatetimeString } from '@/lib/utils';
+
+function getScopeLabel(scope?: string | null): string {
+  if (scope === 'SECTOR') {
+    return 'Nội bộ ngành';
+  }
+  if (scope === 'DEPARTMENT') {
+    return 'Khoa / Viện';
+  }
+  return 'Toàn trường';
+}
 
 function getDefaultAcademicYear(): string {
   const year = new Date().getFullYear();
@@ -73,6 +86,9 @@ export function AdmissionCycleCreateView() {
   const [quota, setQuota] = useState<string>('');
   const [allowPaperSubmission, setAllowPaperSubmission] = useState(true);
   const [criteriaSearch, setCriteriaSearch] = useState('');
+  const [inspectingVersion, setInspectingVersion] = useState<CycleCriteriaVersionOption | null>(
+    null,
+  );
 
   // Default dates: đợt diễn ra trong 14 ngày
   const [startDate, setStartDate] = useState(() => toLocalDatetimeString(new Date()));
@@ -121,8 +137,11 @@ export function AdmissionCycleCreateView() {
   }, [paramProgramId, programId]);
 
   useEffect(() => {
-    if (!availableVersions.some((version) => version.id === scoringRuleSetVersionId)) {
-      setScoringRuleSetVersionId(availableVersions[0]?.id ?? '');
+    if (
+      scoringRuleSetVersionId &&
+      !availableVersions.some((version) => version.id === scoringRuleSetVersionId)
+    ) {
+      setScoringRuleSetVersionId('');
     }
   }, [availableVersions, scoringRuleSetVersionId]);
 
@@ -575,6 +594,12 @@ export function AdmissionCycleCreateView() {
                     </div>
                   ) : (
                     <div className="space-y-2.5">
+                      {!scoringRuleSetVersionId && availableVersions.length > 0 && (
+                        <p className="rounded-lg border border-amber-200/80 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-700">
+                          Vui lòng chọn 1 bộ tiêu chí áp dụng từ danh sách bên dưới.
+                        </p>
+                      )}
+
                       {availableVersions.length > 2 && (
                         <div className="relative">
                           <Search className="absolute top-2.5 left-2.5 size-4 text-slate-400" />
@@ -588,14 +613,14 @@ export function AdmissionCycleCreateView() {
                         </div>
                       )}
 
-                      <div className="max-h-[190px] space-y-2 overflow-y-auto pr-0.5">
+                      <div className="max-h-[220px] space-y-2 overflow-y-auto pr-0.5">
                         {filteredVersions.map((version) => {
                           const isSelected = scoringRuleSetVersionId === version.id;
                           return (
                             <div
                               key={version.id}
                               onClick={() => setScoringRuleSetVersionId(version.id)}
-                              className={`group relative flex cursor-pointer flex-col justify-between rounded-xl border p-3 transition-all ${
+                              className={`group relative flex cursor-pointer flex-col justify-between rounded-xl border p-3.5 transition-all ${
                                 isSelected
                                   ? 'border-accent bg-accent-soft ring-accent shadow-2xs ring-1'
                                   : 'hover:border-accent/40 border-slate-200 bg-white hover:bg-slate-50/50'
@@ -620,11 +645,31 @@ export function AdmissionCycleCreateView() {
                                 </div>
                                 <span
                                   className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                    isSelected ? 'bg-accent text-white' : 'bg-ok-soft text-ok'
+                                    isSelected
+                                      ? 'bg-accent text-white'
+                                      : 'bg-slate-100 text-slate-600'
                                   }`}
                                 >
-                                  {isSelected ? 'Đang chọn' : 'Đã công bố'}
+                                  {isSelected ? 'Đang chọn' : 'Chưa chọn'}
                                 </span>
+                              </div>
+
+                              <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2">
+                                <span className="text-[11px] text-slate-400">
+                                  {getScopeLabel(version.publicationScope)}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setInspectingVersion(version);
+                                  }}
+                                  className="hover:text-accent inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100/90"
+                                  title="Xem chi tiết các tiêu chí"
+                                >
+                                  <Eye className="size-3.5" />
+                                  <span>Xem chi tiết</span>
+                                </button>
                               </div>
                             </div>
                           );
@@ -708,6 +753,15 @@ export function AdmissionCycleCreateView() {
             </Button>
           </div>
         </form>
+
+        {/* Modal xem chi tiết bộ tiêu chí */}
+        <CriteriaDetailModal
+          version={inspectingVersion}
+          isOpen={Boolean(inspectingVersion)}
+          isSelected={scoringRuleSetVersionId === inspectingVersion?.id}
+          onClose={() => setInspectingVersion(null)}
+          onSelect={(selectedId) => setScoringRuleSetVersionId(selectedId)}
+        />
       </div>
     </main>
   );

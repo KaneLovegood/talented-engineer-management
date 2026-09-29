@@ -65,6 +65,7 @@ export interface CriterionFormBuilderProps {
   ruleSetName?: string;
   versionNumber?: number;
   isEditing: boolean;
+  isDirty?: boolean;
   canCreateTemplate: boolean;
   isSavingTemplate: boolean;
   isSubmitting: boolean;
@@ -72,6 +73,7 @@ export interface CriterionFormBuilderProps {
   onSaveAsTemplate: () => void;
   onClose: () => void;
   onSubmit: (e?: React.FormEvent | React.MouseEvent) => void;
+  onDelete?: () => void;
 }
 
 export function CriterionFormBuilder({
@@ -83,6 +85,7 @@ export function CriterionFormBuilder({
   formLayout,
   hasEvidence: _externalHasEvidence,
   hasMaxScoreCap,
+  isDirty = true,
   isEditing,
   isMandatory,
   isSavingTemplate,
@@ -90,6 +93,7 @@ export function CriterionFormBuilder({
   maxScore,
   name,
   onClose,
+  onDelete,
   onOpenTemplatePicker,
   onSaveAsTemplate,
   onSubmit,
@@ -568,6 +572,7 @@ export function CriterionFormBuilder({
         ruleSetName={ruleSetName}
         versionNumber={versionNumber}
         isEditing={isEditing}
+        isDirty={isDirty}
         canCreateTemplate={canCreateTemplate}
         isSavingTemplate={isSavingTemplate}
         isSubmitting={isSubmitting}
@@ -576,6 +581,7 @@ export function CriterionFormBuilder({
         onOpenPreview={handleOpenPreviewTab}
         onClose={onClose}
         onSubmit={onSubmit}
+        onDelete={onDelete}
         hasMaxScoreCap={hasMaxScoreCap}
         maxScore={maxScore}
         calculatedTheoreticalMax={calculatedTheoreticalMax}

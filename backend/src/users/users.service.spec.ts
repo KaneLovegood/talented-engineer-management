@@ -1,5 +1,5 @@
 import type { AuthUser } from '../auth/auth.types';
-import { ValidationDomainError } from '../common/errors/domain.error';
+import { ForbiddenDomainError, ValidationDomainError } from '../common/errors/domain.error';
 import { UsersService } from './users.service';
 
 jest.mock('uuid', () => ({ v7: () => 'generated-uuid-v7' }));
@@ -27,6 +27,8 @@ function createService(programCount: number) {
   const usersRepository = {
     createUser: jest.fn(),
     findByIdentifier: jest.fn(),
+    findById: jest.fn(),
+    updateUser: jest.fn(),
   };
   const rolePermissionModel = {
     findOne: jest.fn().mockReturnValue({
@@ -49,6 +51,45 @@ function createService(programCount: number) {
 }
 
 describe('UsersService Program assignments', () => {
+  it('prevents a non-system administrator from creating a system administrator', async () => {
+    const { service } = createService(1);
+    const facultyAdministrator: AuthUser = {
+      ...systemAdministrator,
+      facultyCodes: ['FIT'],
+      roleCodes: ['FACULTY_ADMINISTRATOR'],
+    };
+
+    await expect(
+      service.createUser(facultyAdministrator, {
+        institutionalCode: 'elevated-user',
+        institutionalEmail: 'elevated-user@example.edu.vn',
+        name: 'Elevated User',
+        password: 'Password@123',
+        role: 'SYSTEM_ADMINISTRATOR',
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenDomainError);
+  });
+
+  it('prevents a non-system administrator from promoting an existing user to system administrator', async () => {
+    const { service, usersRepository } = createService(1);
+    const facultyAdministrator: AuthUser = {
+      ...systemAdministrator,
+      facultyCodes: ['FIT'],
+      roleCodes: ['FACULTY_ADMINISTRATOR'],
+    };
+    usersRepository.findById.mockResolvedValue({
+      ...facultyAdministrator,
+      facultyCodes: ['FIT'],
+      id: 'user-1',
+      role: 'STUDENT',
+    });
+
+    await expect(
+      service.updateUser(facultyAdministrator, 'user-1', { role: 'SYSTEM_ADMINISTRATOR' }),
+    ).rejects.toBeInstanceOf(ForbiddenDomainError);
+    expect(usersRepository.updateUser).not.toHaveBeenCalled();
+  });
+
   it('rejects a nonexistent Program UUID when an administrator creates a user', async () => {
     const { service, usersRepository } = createService(0);
 

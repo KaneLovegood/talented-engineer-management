@@ -1,4 +1,4 @@
-import { ApiHideProperty } from '@nestjs/swagger';
+import { ApiHideProperty, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -173,3 +173,5 @@ export class UpdateCriterionDefinitionDto {
   @IsOptional()
   description?: string;
 }
+
+export class PatchCriterionDto extends PartialType(CriterionDto) {}

@@ -8,6 +8,7 @@ import { AchievementsModule } from './achievements/achievements.module';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
 import { AccessTokenGuard } from './auth/guards/access-token.guard';
+import { CsrfGuard } from './auth/guards/csrf.guard';
 import { PermissionsGuard } from './auth/guards/permissions.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { validateEnvironment } from './config/environment';
@@ -66,6 +67,10 @@ import { UsersModule } from './users/users.module';
     {
       provide: APP_GUARD,
       useClass: AccessTokenGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: CsrfGuard,
     },
     {
       provide: APP_GUARD,

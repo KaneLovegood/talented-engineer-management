@@ -1931,7 +1931,25 @@ export class AchievementsService implements OnModuleInit {
                 role === 'FACULTY_ADMINISTRATOR',
             )
           ) {
-            authorized = true;
+            const cycle = await this.evaluationCycleModel
+              .findById(linkedApp.evaluationCycleId)
+              .select({ programId: 1 })
+              .lean()
+              .exec();
+            if (cycle && user.programIds.includes(cycle.programId)) {
+              authorized = true;
+            } else if (cycle && this.programModel?.findById) {
+              const program = await this.programModel
+                .findById(cycle.programId)
+                .select({ facultyCode: 1, majorCode: 1 })
+                .lean()
+                .exec();
+              authorized = Boolean(
+                program &&
+                (user.majorCodes.includes(program.majorCode) ||
+                  user.facultyCodes.includes(program.facultyCode)),
+              );
+            }
           }
         }
       }

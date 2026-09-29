@@ -95,6 +95,7 @@ export interface AddCoordinatorInput {
   institutionalCode?: string;
   majorCodes?: string[];
   name?: string;
+  password?: string;
   programIds?: string[];
   scoringRuleSetIds?: string[];
   userId?: string;

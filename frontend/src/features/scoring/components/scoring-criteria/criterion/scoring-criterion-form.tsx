@@ -85,16 +85,25 @@ export function ScoringCriterionForm({
   onSave,
   ruleSetName,
   versionNumber,
+  onDelete,
 }: {
   criterion?: EvaluationCriterion | null;
   existingCriteria?: EvaluationCriterion[];
   ruleSetName?: string;
   versionNumber?: number;
   onClose: () => void;
-  onSave: (payload: CriterionInput, criterionId?: string) => Promise<void>;
+  onSave: (
+    payload: CriterionInput,
+    criterionId?: string,
+    isPartial?: boolean,
+    diff?: Partial<CriterionInput>,
+  ) => Promise<void>;
+  onDelete?: (criterionId: string) => Promise<void> | void;
 }) {
   const { canCreate } = useRbac();
   const isEditing = Boolean(criterion);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Form State
   const [name, setName] = useState(criterion?.name ?? '');
@@ -145,6 +154,123 @@ export function ScoringCriterionForm({
       scoring: { groups: scoringGroups },
     });
   }, [fields, scoringGroups]);
+
+  // Baseline for dirty tracking
+  const baseline = useMemo(() => {
+    if (!criterion) {
+      return null;
+    }
+    const initialFields = ensureDefaultFileField(criterion.inputSchema);
+    const initialLayout = criterion.formLayout
+      ? normalizeFormLayout(criterion.formLayout, initialFields)
+      : createDefaultLayout(initialFields);
+    return {
+      name: (criterion.name ?? '').trim(),
+      description: (criterion.description ?? '').trim(),
+      maxScore: Number(criterion.maxScore) || 0,
+      weight: Number(criterion.weight) || 1,
+      isMandatory: Boolean(criterion.isMandatory),
+      allowMultipleEvidence: Boolean(criterion.allowMultipleEvidence),
+      templateCode: criterion.templateCode ?? null,
+      fields: initialFields,
+      scoringGroups: criterion.scoring?.groups ?? [],
+      formLayout: initialLayout,
+    };
+  }, [criterion]);
+
+  const sanitizedGroups = useMemo(() => {
+    return scoringGroups.map((group) => {
+      if (group.method === 'LINEAR' && group.linear) {
+        return {
+          ...group,
+          linear: {
+            ...group.linear,
+            cap: sanitizeLinearCap(group.linear.cap),
+          },
+        };
+      }
+      return group;
+    });
+  }, [scoringGroups]);
+
+  const currentFinalMaxScore = useMemo(() => {
+    return computeFinalMaxScore(hasMaxScoreCap, maxScore, calculatedTheoreticalMax);
+  }, [hasMaxScoreCap, maxScore, calculatedTheoreticalMax]);
+
+  const currentAllowMultipleEvidence = useMemo(() => {
+    const hasAnyFile = fields.some((f) => f.type === 'file');
+    const hasMultipleFile = fields.some(
+      (f) => f.type === 'file' && (f.validation?.maxFiles ?? 1) > 1,
+    );
+    return hasAnyFile ? hasMultipleFile : undefined;
+  }, [fields]);
+
+  const currentNormalizedLayout = useMemo(() => {
+    return normalizeFormLayout(formLayout, fields);
+  }, [formLayout, fields]);
+
+  // Track differences between current form and baseline
+  const diff = useMemo(() => {
+    if (!baseline) {
+      return null;
+    }
+    const changes: Partial<CriterionInput> = {};
+
+    if (name.trim() !== baseline.name) {
+      changes.name = name.trim();
+    }
+    if (description.trim() !== baseline.description) {
+      changes.description = description.trim();
+    }
+    if (currentFinalMaxScore !== baseline.maxScore) {
+      changes.maxScore = currentFinalMaxScore;
+    }
+    if ((Number(weight) || 1) !== baseline.weight) {
+      changes.weight = Number(weight) || 1;
+    }
+    if (isMandatory !== baseline.isMandatory) {
+      changes.isMandatory = isMandatory;
+    }
+    if (Boolean(currentAllowMultipleEvidence) !== baseline.allowMultipleEvidence) {
+      changes.allowMultipleEvidence = currentAllowMultipleEvidence;
+    }
+    if ((templateCode ?? null) !== baseline.templateCode) {
+      changes.templateCode = templateCode;
+    }
+    if (JSON.stringify(fields) !== JSON.stringify(baseline.fields)) {
+      changes.inputDefinition = {
+        fields,
+        allowMultipleEvidence: currentAllowMultipleEvidence,
+      };
+    }
+    if (JSON.stringify(sanitizedGroups) !== JSON.stringify(baseline.scoringGroups)) {
+      changes.scoring = { groups: sanitizedGroups };
+    }
+    if (JSON.stringify(currentNormalizedLayout) !== JSON.stringify(baseline.formLayout)) {
+      changes.formLayout = currentNormalizedLayout;
+    }
+
+    return changes;
+  }, [
+    baseline,
+    name,
+    description,
+    currentFinalMaxScore,
+    weight,
+    isMandatory,
+    currentAllowMultipleEvidence,
+    templateCode,
+    fields,
+    sanitizedGroups,
+    currentNormalizedLayout,
+  ]);
+
+  const isDirty = useMemo(() => {
+    if (!isEditing) {
+      return true;
+    }
+    return diff !== null && Object.keys(diff).length > 0;
+  }, [isEditing, diff]);
 
   // Apply template data to form
   const applyTemplate = (template: CriterionTemplateResponse) => {
@@ -313,6 +439,11 @@ export function ScoringCriterionForm({
     );
     const finalAllowMultipleEvidence = hasAnyFileField ? hasMultipleFileField : undefined;
 
+    if (isEditing && !isDirty) {
+      notification.info('Hiện chưa có thay đổi nào.');
+      return;
+    }
+
     const payload: CriterionInput = {
       name: name.trim(),
       description: description.trim(),
@@ -326,9 +457,13 @@ export function ScoringCriterionForm({
       formLayout: normalizeFormLayout(formLayout, fields),
     };
 
+    const isPartial = Boolean(
+      isEditing && diff && Object.keys(diff).length > 0 && Object.keys(diff).length < 10,
+    );
+
     try {
       setIsSubmitting(true);
-      await onSave(payload, criterion?.id);
+      await onSave(payload, criterion?.id, isPartial, diff ?? undefined);
     } catch (err) {
       notifyApiError(err, {
         fallback: isEditing ? 'Không thể cập nhật tiêu chí.' : 'Không thể tạo tiêu chí.',
@@ -367,6 +502,7 @@ export function ScoringCriterionForm({
         ruleSetName={ruleSetName}
         versionNumber={versionNumber}
         isEditing={isEditing}
+        isDirty={isDirty}
         canCreateTemplate={canCreate('CRITERIA')}
         isSavingTemplate={isSavingTemplate}
         isSubmitting={isSubmitting}
@@ -374,6 +510,7 @@ export function ScoringCriterionForm({
         onSaveAsTemplate={handleSaveAsTemplate}
         onClose={onClose}
         onSubmit={(e) => void handleSubmit(e)}
+        onDelete={criterion?.id && onDelete ? () => setShowDeleteConfirm(true) : undefined}
       />
 
       {/* Template Picker Dialog */}
@@ -398,6 +535,32 @@ export function ScoringCriterionForm({
         description={`Áp dụng mẫu "${pendingTemplate?.name ?? ''}" sẽ ghi đè các câu hỏi và cấu hình tính điểm hiện tại của tiêu chí này. Bạn có chắc chắn muốn tiếp tục không?`}
         confirmText="Áp dụng"
         cancelText="Hủy bỏ"
+      />
+
+      {/* Delete Criterion Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showDeleteConfirm}
+        onClose={() => setShowDeleteConfirm(false)}
+        variant="danger"
+        title="Xác nhận xóa tiêu chí"
+        description={`Xóa tiêu chí "${criterion?.name || name.trim()}" và toàn bộ quy tắc đi kèm? Thao tác này không thể hoàn tác.`}
+        confirmText="Xóa tiêu chí"
+        cancelText="Hủy bỏ"
+        isLoading={isDeleting}
+        onConfirm={async () => {
+          if (criterion?.id && onDelete) {
+            try {
+              setIsDeleting(true);
+              await onDelete(criterion.id);
+              setShowDeleteConfirm(false);
+              onClose();
+            } catch (err) {
+              notifyApiError(err, { fallback: 'Không thể xóa tiêu chí.' });
+            } finally {
+              setIsDeleting(false);
+            }
+          }
+        }}
       />
     </main>
   );

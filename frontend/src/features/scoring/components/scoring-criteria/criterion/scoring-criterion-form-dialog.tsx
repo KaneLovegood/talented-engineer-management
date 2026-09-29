@@ -18,7 +18,12 @@ export function ScoringCriterionFormDialog({
   ruleSetName?: string;
   versionNumber?: number;
   onClose: () => void;
-  onSave: (input: CriterionInput, id?: string) => Promise<void>;
+  onSave: (
+    input: CriterionInput,
+    id?: string,
+    isPartial?: boolean,
+    diff?: Partial<CriterionInput>,
+  ) => Promise<void>;
 }) {
   return (
     <CriterionErrorBoundary>

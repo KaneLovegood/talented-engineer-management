@@ -93,6 +93,13 @@ export function validateEnvironment(environment: Environment): Record<string, un
   const jwtAccessTtlSeconds = parsePositiveInteger(environment, 'JWT_ACCESS_TTL_SECONDS', 900);
   const jwtRefreshTtlSeconds = parsePositiveInteger(environment, 'JWT_REFRESH_TTL_SECONDS', 604800);
   const storageProvider = environment.STORAGE_PROVIDER?.trim() || 'local';
+  const isMinio = storageProvider.toLowerCase() === 'minio';
+  const minioRootUser = isMinio
+    ? parseRequiredString(environment, 'MINIO_ROOT_USER', 'test-minio-user')
+    : environment.MINIO_ROOT_USER?.trim() || undefined;
+  const minioRootPassword = isMinio
+    ? parseRequiredString(environment, 'MINIO_ROOT_PASSWORD', 'test-minio-password')
+    : environment.MINIO_ROOT_PASSWORD?.trim() || undefined;
 
   return {
     ...environment,
@@ -113,8 +120,8 @@ export function validateEnvironment(environment: Environment): Record<string, un
     ACHIEVEMENT_UPLOAD_DIR: environment.ACHIEVEMENT_UPLOAD_DIR?.trim() || undefined,
     STORAGE_PROVIDER: storageProvider,
     MINIO_ENDPOINT: environment.MINIO_ENDPOINT?.trim() || undefined,
-    MINIO_ROOT_USER: environment.MINIO_ROOT_USER?.trim() || undefined,
-    MINIO_ROOT_PASSWORD: environment.MINIO_ROOT_PASSWORD?.trim() || undefined,
+    MINIO_ROOT_USER: minioRootUser,
+    MINIO_ROOT_PASSWORD: minioRootPassword,
     MINIO_BUCKET: environment.MINIO_BUCKET?.trim() || undefined,
     MINIO_USE_SSL: environment.MINIO_USE_SSL?.trim() || 'false',
     RABBITMQ_URL: environment.RABBITMQ_URL?.trim() || undefined,
