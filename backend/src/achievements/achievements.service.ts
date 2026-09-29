@@ -1936,8 +1936,9 @@ export class AchievementsService implements OnModuleInit {
               .select({ programId: 1 })
               .lean()
               .exec();
-            if (cycle && user.programIds.includes(cycle.programId)) authorized = true;
-            else if (cycle && this.programModel?.findById) {
+            if (cycle && user.programIds.includes(cycle.programId)) {
+              authorized = true;
+            } else if (cycle && this.programModel?.findById) {
               const program = await this.programModel
                 .findById(cycle.programId)
                 .select({ facultyCode: 1, majorCode: 1 })

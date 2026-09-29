@@ -312,16 +312,18 @@ export class UsersService {
       );
     }
     if (!isSystemAdmin) {
-      if (existing.role === 'SYSTEM_ADMINISTRATOR')
+      if (existing.role === 'SYSTEM_ADMINISTRATOR') {
         throw new ForbiddenDomainError(
           ErrorCode.PERMISSION_DENIED,
           'Chỉ Quản trị viên hệ thống mới có thể cập nhật tài khoản quản trị viên hệ thống.',
         );
-      if (dto.role !== undefined && dto.role !== existing.role)
+      }
+      if (dto.role !== undefined && dto.role !== existing.role) {
         throw new ForbiddenDomainError(
           ErrorCode.PERMISSION_DENIED,
           'Chỉ Quản trị viên hệ thống mới có thể thay đổi vai trò tài khoản.',
         );
+      }
       const isSelf = existing.id === user.id;
       const inMajor = existing.majorCodes?.some((code) => user.majorCodes.includes(code));
       const inFaculty = existing.facultyCodes?.some((code) => user.facultyCodes.includes(code));
@@ -670,11 +672,12 @@ export class UsersService {
           'Vui lòng cung cấp đầy đủ thông tin: Họ tên, Mã định danh và Email.',
         );
       }
-      if (!dto.password?.trim())
+      if (!dto.password?.trim()) {
         throw new ValidationDomainError(
           ErrorCode.VALIDATION_FAILED,
           'Vui lòng đặt mật khẩu khởi tạo riêng cho tài khoản người phụ trách.',
         );
+      }
       const existingCode = await this.usersRepository.findByIdentifier(
         dto.institutionalCode.trim(),
       );
@@ -890,19 +893,21 @@ export class UsersService {
   }
 
   private assertNonSystemRoleAssignment(role: string): void {
-    if (role !== 'STUDENT')
+    if (role !== 'STUDENT') {
       throw new ForbiddenDomainError(
         ErrorCode.PERMISSION_DENIED,
         'Chỉ Quản trị viên hệ thống mới có thể tạo tài khoản với vai trò nhân sự hoặc quản trị.',
       );
+    }
   }
 
   private async managedMajorCodes(user: AuthUser): Promise<string[] | undefined> {
     const majorCodes = new Set(user.majorCodes);
-    if (user.facultyCodes.length)
+    if (user.facultyCodes.length) {
       (await this.programsService.findMajorCodesByFacultyCodes(user.facultyCodes)).forEach((code) =>
         majorCodes.add(code),
       );
+    }
     return majorCodes.size ? [...majorCodes] : undefined;
   }
 

@@ -73,6 +73,7 @@ export interface CriterionFormBuilderProps {
   onSaveAsTemplate: () => void;
   onClose: () => void;
   onSubmit: (e?: React.FormEvent | React.MouseEvent) => void;
+  onDelete?: () => void;
 }
 
 export function CriterionFormBuilder({
@@ -92,6 +93,7 @@ export function CriterionFormBuilder({
   maxScore,
   name,
   onClose,
+  onDelete,
   onOpenTemplatePicker,
   onSaveAsTemplate,
   onSubmit,
@@ -579,6 +581,7 @@ export function CriterionFormBuilder({
         onOpenPreview={handleOpenPreviewTab}
         onClose={onClose}
         onSubmit={onSubmit}
+        onDelete={onDelete}
         hasMaxScoreCap={hasMaxScoreCap}
         maxScore={maxScore}
         calculatedTheoreticalMax={calculatedTheoreticalMax}

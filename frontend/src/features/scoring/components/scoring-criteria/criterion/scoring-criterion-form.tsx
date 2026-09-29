@@ -85,6 +85,7 @@ export function ScoringCriterionForm({
   onSave,
   ruleSetName,
   versionNumber,
+  onDelete,
 }: {
   criterion?: EvaluationCriterion | null;
   existingCriteria?: EvaluationCriterion[];
@@ -97,9 +98,12 @@ export function ScoringCriterionForm({
     isPartial?: boolean,
     diff?: Partial<CriterionInput>,
   ) => Promise<void>;
+  onDelete?: (criterionId: string) => Promise<void> | void;
 }) {
   const { canCreate } = useRbac();
   const isEditing = Boolean(criterion);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Form State
   const [name, setName] = useState(criterion?.name ?? '');
@@ -506,6 +510,7 @@ export function ScoringCriterionForm({
         onSaveAsTemplate={handleSaveAsTemplate}
         onClose={onClose}
         onSubmit={(e) => void handleSubmit(e)}
+        onDelete={criterion?.id && onDelete ? () => setShowDeleteConfirm(true) : undefined}
       />
 
       {/* Template Picker Dialog */}
@@ -530,6 +535,32 @@ export function ScoringCriterionForm({
         description={`Áp dụng mẫu "${pendingTemplate?.name ?? ''}" sẽ ghi đè các câu hỏi và cấu hình tính điểm hiện tại của tiêu chí này. Bạn có chắc chắn muốn tiếp tục không?`}
         confirmText="Áp dụng"
         cancelText="Hủy bỏ"
+      />
+
+      {/* Delete Criterion Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showDeleteConfirm}
+        onClose={() => setShowDeleteConfirm(false)}
+        variant="danger"
+        title="Xác nhận xóa tiêu chí"
+        description={`Xóa tiêu chí "${criterion?.name || name.trim()}" và toàn bộ quy tắc đi kèm? Thao tác này không thể hoàn tác.`}
+        confirmText="Xóa tiêu chí"
+        cancelText="Hủy bỏ"
+        isLoading={isDeleting}
+        onConfirm={async () => {
+          if (criterion?.id && onDelete) {
+            try {
+              setIsDeleting(true);
+              await onDelete(criterion.id);
+              setShowDeleteConfirm(false);
+              onClose();
+            } catch (err) {
+              notifyApiError(err, { fallback: 'Không thể xóa tiêu chí.' });
+            } finally {
+              setIsDeleting(false);
+            }
+          }
+        }}
       />
     </main>
   );

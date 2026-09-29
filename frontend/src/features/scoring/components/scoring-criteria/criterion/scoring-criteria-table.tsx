@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye } from 'lucide-react';
+import { Eye, Trash2 } from 'lucide-react';
 import React from 'react';
 
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
@@ -14,7 +14,13 @@ export interface ScoringCriteriaTableProps {
   onPreview?: (criterion: EvaluationCriterion) => void;
 }
 
-export function ScoringCriteriaTable({ criteria, onEdit }: ScoringCriteriaTableProps) {
+export function ScoringCriteriaTable({
+  criteria,
+  isBusy = false,
+  isEditable = true,
+  onEdit,
+  onDelete,
+}: ScoringCriteriaTableProps) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
@@ -101,9 +107,9 @@ export function ScoringCriteriaTable({ criteria, onEdit }: ScoringCriteriaTableP
                 </span>
               </td>
 
-              {/* Thao tác (Chỉ 1 nút con mắt xem chi tiết & chỉnh sửa) */}
+              {/* Thao tác */}
               <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                <div className="flex items-center justify-end">
+                <div className="flex items-center justify-end gap-1">
                   <button
                     type="button"
                     onClick={() => onEdit(criterion)}
@@ -113,6 +119,18 @@ export function ScoringCriteriaTable({ criteria, onEdit }: ScoringCriteriaTableP
                   >
                     <Eye className="size-4" />
                   </button>
+                  {isEditable && onDelete && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => onDelete(criterion.id)}
+                      title="Xóa tiêu chí"
+                      aria-label={`Xóa tiêu chí ${criterion.name}`}
+                      className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  )}
                 </div>
               </td>
             </tr>

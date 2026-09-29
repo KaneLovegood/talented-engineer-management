@@ -288,6 +288,8 @@ function EvaluationCriteriaManageView({
       await deleteMutation.mutateAsync(id);
       notification.success('Đã xóa tiêu chí.');
       setDeleteCriterionId(null);
+      setEditing(null);
+      setShowForm(false);
       await queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.versions(selectedRuleSetId),
       });
@@ -296,6 +298,7 @@ function EvaluationCriteriaManageView({
         fallback: 'Không thể xóa tiêu chí. Vui lòng thử lại.',
         id: 'delete-criterion-error',
       });
+      throw error;
     }
   }
 
@@ -455,6 +458,7 @@ function EvaluationCriteriaManageView({
             setShowForm(false);
           }}
           onSave={save}
+          onDelete={isEditable && canDeleteCriteria ? remove : undefined}
         />
       </CriterionErrorBoundary>
     );
@@ -798,8 +802,12 @@ function EvaluationCriteriaManageView({
               <ScoringCriteriaTable
                 criteria={criteria}
                 isBusy={isBusy}
-                isEditable={isEditable}
-                onDelete={(criterionId) => setDeleteCriterionId(criterionId)}
+                isEditable={isEditable && canDeleteCriteria}
+                onDelete={
+                  isEditable && canDeleteCriteria
+                    ? (criterionId) => setDeleteCriterionId(criterionId)
+                    : undefined
+                }
                 onEdit={(criterion) => setEditing(criterion)}
                 onPreview={(criterion) => openCriterionPreviewFromCriterion(criterion)}
               />
@@ -866,8 +874,14 @@ function EvaluationCriteriaManageView({
         onClose={() => setDeleteCriterionId(null)}
         variant="danger"
         title="Xác nhận xóa tiêu chí"
-        description="Xóa tiêu chí này và toàn bộ quy tắc đi kèm? Thao tác này không thể hoàn tác."
+        description={(() => {
+          const item = criteria.find((c) => c.id === deleteCriterionId);
+          return item
+            ? `Xóa tiêu chí "${item.name}" và toàn bộ quy tắc đi kèm? Thao tác này không thể hoàn tác.`
+            : 'Xóa tiêu chí này và toàn bộ quy tắc đi kèm? Thao tác này không thể hoàn tác.';
+        })()}
         confirmText="Xóa tiêu chí"
+        cancelText="Hủy bỏ"
         isLoading={deleteMutation.isPending}
         onConfirm={() => {
           if (deleteCriterionId) {

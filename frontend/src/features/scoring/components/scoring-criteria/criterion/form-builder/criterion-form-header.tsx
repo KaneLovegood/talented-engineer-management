@@ -1,6 +1,6 @@
 'use client';
 
-import { BookmarkPlus, Eye, Menu, Sparkles } from 'lucide-react';
+import { BookmarkPlus, Eye, Menu, Sparkles, Trash2 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
@@ -17,6 +17,7 @@ export interface CriterionFormHeaderProps {
   onOpenPreview: () => void;
   onClose: () => void;
   onSubmit: (e?: React.FormEvent | React.MouseEvent) => void;
+  onDelete?: () => void;
   hasMaxScoreCap?: boolean;
   maxScore?: number;
   calculatedTheoreticalMax?: number | null;
@@ -35,6 +36,7 @@ export function CriterionFormHeader({
   isSubmitting,
   maxScore,
   onClose,
+  onDelete,
   onOpenPreview,
   onOpenTemplatePicker,
   onSaveAsTemplate,
@@ -130,7 +132,7 @@ export function CriterionFormHeader({
             <span className="font-mono font-bold text-slate-900">{effectiveMaxScore}</span>
           </div>
 
-          {/* Hamburger Menu grouping Xem mẫu, Lưu mẫu, Xem thử */}
+          {/* Hamburger Menu grouping Xem mẫu, Lưu mẫu, Xem thử, Xóa */}
           <div className="relative" ref={menuRef}>
             <button
               type="button"
@@ -190,9 +192,41 @@ export function CriterionFormHeader({
                   <Eye className="size-4 text-slate-600" />
                   <span>Xem thử</span>
                 </button>
+
+                {isEditing && onDelete && (
+                  <>
+                    <div className="my-1 border-t border-slate-100" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={isSubmitting}
+                      onClick={() => {
+                        setIsMenuOpen(false);
+                        onDelete();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                    >
+                      <Trash2 className="size-4 text-rose-500" />
+                      <span>Xóa tiêu chí</span>
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>
+
+          {isEditing && onDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              disabled={isSubmitting}
+              title="Xóa tiêu chí"
+              aria-label="Xóa tiêu chí"
+              className="flex size-9 items-center justify-center rounded-lg border border-transparent text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 active:scale-98 disabled:opacity-50"
+            >
+              <Trash2 className="size-4.5" />
+            </button>
+          )}
 
           <div className="mx-0.5 h-5 w-px bg-slate-200" />
 

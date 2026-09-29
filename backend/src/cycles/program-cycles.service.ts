@@ -1119,7 +1119,7 @@ export class ProgramCyclesService {
       deletedAt: null,
       isActive: { $ne: false },
       isSystemTemplate: { $ne: true },
-      programId: program.entryCohortCode,
+      entryCohortCode: program.entryCohortCode,
       $or: [
         { publicationScope: PublicationScope.SCHOOL_WIDE },
         { majorCode: program.majorCode, publicationScope: PublicationScope.SECTOR },

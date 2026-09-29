@@ -24,13 +24,18 @@ export class CsrfGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (isPublic) return true;
+    if (isPublic) {
+      return true;
+    }
     const request = context.switchToHttp().getRequest<Request>();
-    if (SAFE_METHODS.has(request.method.toUpperCase())) return true;
+    if (SAFE_METHODS.has(request.method.toUpperCase())) {
+      return true;
+    }
     const origin = request.headers.origin;
     const frontendOrigin = new URL(this.configService.getOrThrow<string>('FRONTEND_URL')).origin;
-    if (!origin || origin !== frontendOrigin)
+    if (!origin || origin !== frontendOrigin) {
       throw new ForbiddenException('Yêu cầu không đến từ nguồn giao diện được phép.');
+    }
     return true;
   }
 }
