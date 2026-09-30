@@ -16,15 +16,25 @@ export class NotificationsController {
   @Get('stream')
   stream(@CurrentUser() user: AuthUser, @Res() res: Response) {
     res.setHeader('content-type', 'text/event-stream');
-    res.setHeader('cache-control', 'no-cache');
+    res.setHeader('cache-control', 'no-cache, no-transform');
     res.setHeader('connection', 'keep-alive');
+    res.setHeader('x-accel-buffering', 'no');
     res.setHeader('x-keep-alive', 'timeout=3600');
     res.flushHeaders();
+
+    res.write(': connected\n\n');
 
     const stream = this.notificationsService.subscribe(user.id);
     stream.pipe(res);
 
+    const pingInterval = setInterval(() => {
+      if (!res.writableEnded) {
+        res.write(': ping\n\n');
+      }
+    }, 25_000);
+
     res.on('close', () => {
+      clearInterval(pingInterval);
       stream.destroy();
     });
   }

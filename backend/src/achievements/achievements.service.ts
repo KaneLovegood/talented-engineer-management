@@ -1078,7 +1078,7 @@ export class AchievementsService implements OnModuleInit {
       await session.endSession();
     }
     const submitted = await this.applicationModel.findById(application._id).lean().exec();
-    if (submitted?.status === 'SUBMITTED') {
+    if (submitted?.status === 'SUBMITTED' || submitted?.status === 'RESUBMITTED') {
       this.notificationsService.notifyApplicationSubmitted(application._id).catch((error) => {
         this.logger.error(
           `Failed to send application-submitted notification for application ${application._id}`,
