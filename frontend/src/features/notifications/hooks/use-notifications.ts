@@ -16,7 +16,6 @@ export function useNotifications() {
   const queryClient = useQueryClient();
   const user = useAuthSessionStore((state) => state.user);
   const addNotification = useNotificationsStore((state) => state.addNotification);
-  const incrementUnread = useNotificationsStore((state) => state.incrementUnread);
   const setNotifications = useNotificationsStore((state) => state.setNotifications);
   const setUnreadCount = useNotificationsStore((state) => state.setUnreadCount);
 
@@ -33,6 +32,7 @@ export function useNotifications() {
     queryFn: fetchNotifications,
     enabled: !!user,
     staleTime: 30_000,
+    refetchInterval: 60_000,
   });
 
   useEffect(() => {
@@ -54,14 +54,14 @@ export function useNotifications() {
 
     return streamNotifications((notificationData) => {
       addNotification(notificationData);
-      incrementUnread();
       queryClient.setQueryData<number>(['notifications-unread-count'], (prev = 0) => prev + 1);
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
 
       notification.info(notificationData.title, {
         description: notificationData.message,
       });
     });
-  }, [user, addNotification, incrementUnread, queryClient]);
+  }, [user, addNotification, queryClient]);
 
   return {
     notifications: notificationsQuery.data ?? [],

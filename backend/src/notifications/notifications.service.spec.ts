@@ -212,6 +212,41 @@ describe('NotificationsService', () => {
       );
     });
 
+    it('defaults to BOTH channel when channel is omitted', async () => {
+      const { service, notifications, authUsers, mailer } = createService();
+      const savedDoc = {
+        _id: 'notif-def',
+        createdAt: new Date(),
+        data: {},
+        message: 'Default channel message',
+        read: false,
+        readAt: null,
+        title: 'Default Title',
+        type: 'CYCLE_OPENED',
+      };
+      notifications.create.mockResolvedValue(savedDoc);
+      authUsers.findById.mockReturnValue({
+        lean: () => ({
+          exec: () => Promise.resolve({ institutionalEmail: 'user@example.com' }),
+        }),
+      });
+
+      await service.createNotification({
+        data: {},
+        message: 'Default channel message',
+        recipientUserId: 'user-def',
+        title: 'Default Title',
+        type: 'CYCLE_OPENED',
+      });
+
+      expect(notifications.create).toHaveBeenCalledWith(
+        expect.objectContaining({ channel: 'BOTH' }),
+      );
+      expect(mailer.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'user@example.com' }),
+      );
+    });
+
     it('skips email when SMTP user has no email', async () => {
       const { service, notifications, authUsers, mailer } = createService();
       const savedDoc = {
@@ -417,7 +452,7 @@ describe('NotificationsService', () => {
 
       expect(authUsers.findOne).toHaveBeenCalledWith(
         expect.objectContaining({
-          institutionalCode: 'student-code-1',
+          $or: expect.arrayContaining([{ institutionalCode: 'student-code-1' }]),
           role: 'STUDENT',
         }),
       );
