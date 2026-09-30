@@ -13,6 +13,7 @@ import {
   Logger,
   NotFoundException,
   OnModuleInit,
+  Optional,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -24,11 +25,11 @@ import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
+import { type StudentDocument, StudentEntity } from '../auth/schemas/student.schema';
 import {
   approvedResultForCycleType,
   isRosterCycleType,
   rejectedResultForCycleType,
-  ROSTER_CYCLE_TYPES,
 } from '../cycles/cycle-type';
 import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '../cycles/default-application-template';
 import { ApplicationFormDto } from '../cycles/dto/application-form.dto';
@@ -376,6 +377,9 @@ export class AchievementsService implements OnModuleInit {
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly programEnrollmentModel: Model<ProgramEnrollmentDocument>,
     private readonly notificationsService: NotificationsService,
+    @Optional()
+    @InjectModel(StudentEntity.name)
+    private readonly studentModel?: Model<StudentDocument>,
   ) {
     this.uploadDirectory =
       configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ??
@@ -586,21 +590,82 @@ export class AchievementsService implements OnModuleInit {
     };
   }
 
+  private normalizeCohort(cohort: string | null | undefined): string | null {
+    if (!cohort) {
+      return null;
+    }
+    const trimmed = cohort.trim().toUpperCase();
+    const digits = trimmed.replace(/^K/i, '');
+    return digits ? `K${digits}` : trimmed;
+  }
+
+  private async resolveStudentCohort(user: AuthUser): Promise<string | null> {
+    try {
+      const studentModel =
+        this.studentModel ??
+        (this.connection?.models?.[StudentEntity.name] as Model<StudentDocument> | undefined);
+      if (studentModel) {
+        const student = await studentModel
+          .findOne({ accountId: user.id })
+          .select({ cohort: 1 })
+          .lean()
+          .exec();
+        if (student?.cohort) {
+          const norm = this.normalizeCohort(student.cohort);
+          if (norm) {
+            return norm;
+          }
+        }
+      }
+    } catch {
+      // Continue to fallback
+    }
+
+    const code = user.institutionalCode?.trim();
+    if (code) {
+      const matchK = /^K(\d+)$/i.exec(code);
+      if (matchK) {
+        return `K${matchK[1]}`;
+      }
+      const prefix = Number.parseInt(code.slice(0, 2), 10);
+      if (!Number.isNaN(prefix) && code.length >= 2) {
+        const entryYear = 2000 + prefix;
+        const cohortNum = 18 + (entryYear - 2022);
+        if (cohortNum > 0) {
+          return `K${cohortNum}`;
+        }
+      }
+    }
+
+    return null;
+  }
+
   async getAdmissionCycles(user: AuthUser): Promise<ActiveCycleResponse[]> {
     this.assertStudent(user);
     const userPrograms = user.programIds || [];
     const userMajors = user.majorCodes || [];
     const userFaculties = user.facultyCodes || [];
+    const studentCohort = await this.resolveStudentCohort(user);
 
     const conditions: any[] = [];
     if (userPrograms.length) {
       conditions.push({ _id: { $in: userPrograms } });
     }
     if (userMajors.length) {
-      conditions.push({ majorCode: { $in: userMajors } });
+      conditions.push({
+        majorCode: { $in: userMajors },
+        ...(studentCohort
+          ? { entryCohortCode: { $regex: new RegExp(`^${studentCohort}$`, 'i') } }
+          : {}),
+      });
     }
     if (userFaculties.length) {
-      conditions.push({ facultyCode: { $in: userFaculties } });
+      conditions.push({
+        facultyCode: { $in: userFaculties },
+        ...(studentCohort
+          ? { entryCohortCode: { $regex: new RegExp(`^${studentCohort}$`, 'i') } }
+          : {}),
+      });
     }
 
     const programQuery: any = {};
@@ -629,27 +694,25 @@ export class AchievementsService implements OnModuleInit {
       .find(cycleQuery)
       .sort({ applicationEndAt: 1 })
       .exec();
-    // Roster cycles ignore the major/program eligibility above: membership comes
-    // from the application created when the cycle opened.
-    const rosterCycleIds = await this.applicationModel
+    // Cycles where the student already has an application (roster or previously applied)
+    const userApplicationCycleIds = await this.applicationModel
       .find({ studentId: user.id })
       .distinct('evaluationCycleId')
       .exec();
     const listedCycleIds = new Set(cycles.map((cycle) => cycle._id));
-    const rosterCycles = rosterCycleIds.length
+    const extraCycles = userApplicationCycleIds.length
       ? await this.evaluationCycleModel
           .find({
-            _id: { $in: rosterCycleIds.filter((id) => !listedCycleIds.has(id as string)) },
+            _id: { $in: userApplicationCycleIds.filter((id) => !listedCycleIds.has(id as string)) },
             applicationEndAt: { $gte: now },
             applicationStartAt: { $lte: now },
             status: 'IN_PROGRESS',
-            type: { $in: [...ROSTER_CYCLE_TYPES] },
           })
           .sort({ applicationEndAt: 1 })
           .exec()
       : [];
     const results = await Promise.allSettled(
-      [...cycles, ...rosterCycles].map((cycle) => this.getAdmissionCycle(user, cycle._id)),
+      [...cycles, ...extraCycles].map((cycle) => this.getAdmissionCycle(user, cycle._id)),
     );
     return results
       .filter((r): r is PromiseFulfilledResult<ActiveCycleResponse> => r.status === 'fulfilled')
@@ -2306,6 +2369,24 @@ export class AchievementsService implements OnModuleInit {
         code: 'CYCLE_NOT_ELIGIBLE',
         message: 'Bạn không thuộc ngành/chương trình của đợt xét duyệt này.',
       });
+    }
+    if (!user.programIds.includes(cycle.programId)) {
+      const studentCohort = await this.resolveStudentCohort(user);
+      if (studentCohort && program.entryCohortCode) {
+        const normProgramCohort = this.normalizeCohort(program.entryCohortCode);
+        if (normProgramCohort && normProgramCohort !== studentCohort) {
+          const hasApplication = await this.applicationModel.exists({
+            evaluationCycleId: cycle._id,
+            studentId: user.id,
+          });
+          if (!hasApplication) {
+            throw new ForbiddenException({
+              code: 'CYCLE_NOT_ELIGIBLE',
+              message: 'Bạn không thuộc khóa của đợt xét duyệt này.',
+            });
+          }
+        }
+      }
     }
     if (options?.checkUniqueActiveProgramApplication) {
       const otherApplications = await this.applicationModel

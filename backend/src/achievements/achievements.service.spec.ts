@@ -35,6 +35,15 @@ describe('AchievementsService Logic', () => {
     };
     applicationModel = {
       countDocuments: jest.fn(),
+      distinct: jest.fn().mockResolvedValue([]),
+      exists: jest.fn().mockResolvedValue(false),
+      find: jest.fn().mockReturnValue({
+        distinct: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
+        lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(null) }),
+        }),
+      }),
       findById: jest.fn(),
       findOne: jest.fn(),
     };
@@ -95,6 +104,65 @@ describe('AchievementsService Logic', () => {
     );
   });
 
+  describe('getAdmissionCycles', () => {
+    it('filters programs by student cohort derived from MSSV', async () => {
+      const k18Student: AuthUser = {
+        createdAt: null,
+        email: 'hao@student.iuh.edu.vn',
+        facultyCodes: ['FIT'],
+        id: 'student-k18',
+        institutionalCode: '22684551',
+        majorCodes: ['KTPM'],
+        name: 'Trinh Quang Toan Hao',
+        programIds: [],
+        roleCodes: ['STUDENT'],
+      };
+
+      const now = new Date();
+      programModel.find = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest
+              .fn()
+              .mockResolvedValue([
+                { _id: 'prog-k18', code: 'K18', facultyId: 'FIT', name: 'KSTN K18' },
+              ]),
+          }),
+        }),
+      });
+
+      evaluationCycleModel.find = jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          exec: jest
+            .fn()
+            .mockResolvedValue([
+              { _id: 'cycle-k18', applicationEndAt: new Date(now.getTime() + 10000) },
+            ]),
+        }),
+      });
+
+      jest.spyOn(service, 'getAdmissionCycle').mockResolvedValue({
+        id: 'cycle-k18',
+        name: 'K18 Cycle',
+      } as any);
+
+      const cycles = await service.getAdmissionCycles(k18Student);
+
+      expect(programModel.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          $or: expect.arrayContaining([
+            expect.objectContaining({
+              entryCohortCode: expect.any(Object),
+              majorCode: { $in: ['KTPM'] },
+            }),
+          ]),
+        }),
+      );
+      expect(cycles).toHaveLength(1);
+      expect(cycles[0].id).toBe('cycle-k18');
+    });
+  });
+
   describe('loadCycleForStudent', () => {
     const user: AuthUser = {
       id: 'student-1',
@@ -138,6 +206,70 @@ describe('AchievementsService Logic', () => {
       await expect(service.loadCycleForStudent(user, 'cycle-1')).rejects.toThrow(
         ForbiddenException,
       );
+    });
+
+    it('should throw ForbiddenException if student cohort does not match program cohort and has no application', async () => {
+      const k18User: AuthUser = {
+        ...user,
+        institutionalCode: '22684551',
+        majorCodes: ['CS'],
+        programIds: [],
+      };
+      const now = new Date();
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'cycle-k21',
+          applicationEndAt: new Date(now.getTime() + 10000),
+          applicationStartAt: new Date(now.getTime() - 10000),
+          programId: 'prog-k21',
+          status: 'IN_PROGRESS',
+        }),
+      });
+      programModel.findById.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({
+            _id: 'prog-k21',
+            entryCohortCode: 'K21',
+            majorCode: 'CS',
+          }),
+        }),
+      });
+      applicationModel.exists.mockResolvedValue(false);
+
+      await expect(service.loadCycleForStudent(k18User, 'cycle-k21')).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('should allow student to load cycle if cohort matches program cohort', async () => {
+      const k18User: AuthUser = {
+        ...user,
+        institutionalCode: '22684551',
+        majorCodes: ['CS'],
+        programIds: [],
+      };
+      const now = new Date();
+      evaluationCycleModel.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'cycle-k18',
+          applicationEndAt: new Date(now.getTime() + 10000),
+          applicationStartAt: new Date(now.getTime() - 10000),
+          programId: 'prog-k18',
+          status: 'IN_PROGRESS',
+        }),
+      });
+      programModel.findById.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({
+            _id: 'prog-k18',
+            entryCohortCode: 'K18',
+            majorCode: 'CS',
+          }),
+        }),
+      });
+
+      const loaded = await service.loadCycleForStudent(k18User, 'cycle-k18');
+      expect(loaded._id).toBe('cycle-k18');
     });
   });
 
