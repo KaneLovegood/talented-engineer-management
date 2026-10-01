@@ -2,17 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  Award,
-  FileCheck2,
-  FileUp,
-  Globe,
-  LoaderCircle,
-  Send,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, FileCheck2, FileUp, Globe, LoaderCircle, Sparkles, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Resolver, useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -1315,14 +1305,7 @@ export function AchievementForm({
           disabled={isSubmitting || isUploading}
           className="bg-accent hover:bg-accent-strong h-10 px-5 text-xs font-bold text-white shadow-xs"
         >
-          {isSubmitting ? (
-            <LoaderCircle aria-hidden="true" className="mr-1.5 size-4 animate-spin" />
-          ) : directSubmission ? (
-            <Send aria-hidden="true" className="mr-1.5 size-4" />
-          ) : (
-            <Award aria-hidden="true" className="mr-1.5 size-4" />
-          )}
-          {isSubmitting ? 'Đang lưu...' : directSubmission ? 'Nộp xét duyệt' : 'Lưu bản khai'}
+          {isSubmitting ? 'Đang lưu...' : directSubmission ? 'Nộp xét duyệt' : 'Lưu'}
         </Button>
       </div>
     </form>

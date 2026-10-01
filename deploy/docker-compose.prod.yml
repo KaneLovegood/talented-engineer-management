@@ -64,7 +64,7 @@ services:
       - JWT_ACCESS_TTL_SECONDS=${JWT_ACCESS_TTL_SECONDS:-900}
       - MONGODB_URI=${MONGODB_URI:?MONGODB_URI is required}
       - MONGODB_DATABASE=${MONGODB_DATABASE:-talented-engineer-management}
-      - REDIS_URL=${REDIS_URL:?REDIS_URL is required}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
       - SMTP_URL=${SMTP_URL}
       - SMTP_FROM=${SMTP_FROM:-KSTN IUH <kstn.fit@iuh.edu.vn>}
       - COOKIE_SECURE=${COOKIE_SECURE:-true}
