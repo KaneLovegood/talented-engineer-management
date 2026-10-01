@@ -13,6 +13,7 @@ import {
   myApplicationsQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
 import type { StudentAchievement } from '@/features/achievements/types/achievement.types';
+import { IntakePausedBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import { myProfileQueryOptions } from '@/features/programs/hooks/programs.queries';
 
 interface AdmissionCycleListProps {
@@ -172,7 +173,9 @@ export function AdmissionCycleList({
       <div className="grid gap-4">
         {cycles.map((cycle) => {
           const app = appByCycleId.get(cycle.id);
-          const isExpired = now > new Date(cycle.applicationEndAt).getTime();
+          const isEnded = cycle.status === 'ENDED';
+          const isExpired = isEnded || now > new Date(cycle.applicationEndAt).getTime();
+          const isIntakePaused = Boolean(cycle.intakePaused && cycle.status === 'IN_PROGRESS');
           const isNeedsSupplement = app?.status === 'NEEDS_SUPPLEMENT';
           const isRejected = app?.status === 'REJECTED' || app?.result === 'NOT_ADMITTED';
           // A promotion/completion roster row starts as AWAITING_SUBMISSION and is
@@ -217,6 +220,7 @@ export function AdmissionCycleList({
                       >
                         Đợt {cycle.roundNumber} {isSupplementary ? '(Bổ sung)' : ''}
                       </span>
+                      {isIntakePaused && <IntakePausedBadge />}
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                           isExpired
@@ -248,7 +252,7 @@ export function AdmissionCycleList({
                           }`}
                         />
                         {isExpired
-                          ? 'Đã hết hạn'
+                          ? 'Đã kết thúc'
                           : isNeedsSupplement
                             ? 'Cần bổ sung hồ sơ'
                             : isRejected
@@ -296,19 +300,27 @@ export function AdmissionCycleList({
                     className="border-accent/40 text-accent group-hover:border-accent group-hover:bg-accent hover:border-accent hover:bg-accent h-10 cursor-pointer border bg-white font-semibold shadow-2xs transition-all group-hover:text-white hover:text-white"
                   >
                     <Eye className="mr-1.5 size-4" />
-                    {isNeedsSupplement
-                      ? 'Bổ sung hồ sơ ngay'
-                      : isRejected
+                    {isExpired
+                      ? isSubmitted || isRejected
                         ? 'Xem kết quả hồ sơ'
-                        : isSubmitted
-                          ? 'Xem hồ sơ đã nộp'
-                          : hasDraft
-                            ? isProfileComplete
-                              ? 'Tiếp tục soạn hồ sơ'
-                              : 'Xem thông tin đợt xét tuyển'
-                            : isProfileComplete
-                              ? 'Xem thông tin & Nộp hồ sơ'
-                              : 'Xem thông tin đợt xét tuyển'}
+                        : 'Xem thông tin đợt xét tuyển'
+                      : isNeedsSupplement
+                        ? 'Bổ sung hồ sơ ngay'
+                        : isRejected
+                          ? 'Xem kết quả hồ sơ'
+                          : isSubmitted
+                            ? 'Xem hồ sơ đã nộp'
+                            : isIntakePaused
+                              ? hasDraft
+                                ? 'Tiếp tục soạn nháp (Tạm dừng nộp)'
+                                : 'Xem thông tin đợt (Tạm dừng nộp)'
+                              : hasDraft
+                                ? isProfileComplete
+                                  ? 'Tiếp tục soạn hồ sơ'
+                                  : 'Xem thông tin đợt xét tuyển'
+                                : isProfileComplete
+                                  ? 'Xem thông tin & Nộp hồ sơ'
+                                  : 'Xem thông tin đợt xét tuyển'}
                   </Button>
                 </div>
               </div>

@@ -1,11 +1,11 @@
-export const CYCLE_STATUSES = ['DRAFT', 'IN_PROGRESS', 'PUBLISHED'] as const;
+export const CYCLE_STATUSES = ['DRAFT', 'IN_PROGRESS', 'ENDED'] as const;
 
 export type CycleStatus = (typeof CYCLE_STATUSES)[number];
 
 const TRANSITIONS: Readonly<Record<CycleStatus, readonly CycleStatus[]>> = {
   DRAFT: ['IN_PROGRESS'],
-  IN_PROGRESS: ['PUBLISHED'],
-  PUBLISHED: [],
+  IN_PROGRESS: ['ENDED'],
+  ENDED: [],
 };
 
 export function canTransition(from: CycleStatus, to: CycleStatus): boolean {

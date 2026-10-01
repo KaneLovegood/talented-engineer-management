@@ -80,6 +80,7 @@ function createService(cycleProgramId: string) {
       notifyApplicationSubmitted: jest.fn(),
       notifyApplicationApproved: jest.fn(),
     } as never,
+    {} as never,
   );
 }
 

@@ -24,6 +24,7 @@ import {
 } from './dto/record-paper-application.dto';
 import { UpdateCycleDto } from './dto/update-cycle.dto';
 import { UpdateCycleStatusDto } from './dto/update-cycle-status.dto';
+import { UpdateIntakePausedDto } from './dto/update-intake-paused.dto';
 import { ProgramCyclesService } from './program-cycles.service';
 
 @ApiTags('Student Profile Reviews')
@@ -85,6 +86,16 @@ export class ProgramCyclesController {
     return this.cyclesService.updateStatus(user, id, dto.status);
   }
 
+  @Patch(':id/intake-paused')
+  @RequirePermission('PROGRAM_CYCLE_UPDATE')
+  updateIntakePaused(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Body() dto: UpdateIntakePausedDto,
+  ) {
+    return this.cyclesService.updateIntakePaused(user, id, dto.intakePaused);
+  }
+
   @Delete(':id')
   @RequirePermission('PROGRAM_CYCLE_DELETE')
   remove(
@@ -104,13 +115,13 @@ export class ProgramCyclesController {
     return this.cyclesService.listApplications(user, id);
   }
 
-  @Get(':id/publication-summary')
+  @Get(':id/end-summary')
   @RequirePermission('PROGRAM_CYCLE_READ')
-  publicationSummary(
+  endSummary(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
   ) {
-    return this.cyclesService.getPublicationSummary(user, id);
+    return this.cyclesService.getEndSummary(user, id);
   }
 
   @Post(':id/paper-applications')

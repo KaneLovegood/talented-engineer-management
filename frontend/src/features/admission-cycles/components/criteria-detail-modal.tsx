@@ -5,6 +5,7 @@ import { BookOpenCheck, CheckCircle2, ExternalLink, Layers, LoaderCircle, X } fr
 import React, { useEffect } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import {
   type CycleCriteriaVersionOption,
   REVIEW_CYCLE_TYPE_LABELS,
@@ -94,9 +95,9 @@ export function CriteriaDetailModal({
     }
 
     return (
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
+      <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
         <table className="w-full min-w-[640px] border-collapse text-left text-xs sm:text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+          <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 text-[11px] font-semibold tracking-wider text-slate-500 uppercase backdrop-blur-xs">
             <tr>
               <th scope="col" className="w-12 px-3.5 py-3 text-center">
                 STT
@@ -209,62 +210,60 @@ export function CriteriaDetailModal({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <a
-              href={scoringUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-accent hover:text-accent-strong hover:bg-accent-soft inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold shadow-2xs transition-colors"
-              title="Mở bộ tiêu chí trong tab mới"
-            >
-              <span>Đi đến bộ tiêu chí</span>
-              <ExternalLink className="size-3.5" />
-            </a>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Đóng cửa sổ"
-              className="grid size-9 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-            >
-              <X className="size-5" />
-            </button>
+            <SimpleTooltip content="Đi đến bộ tiêu chí (mở trong tab mới)" side="bottom">
+              <a
+                href={scoringUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Đi đến bộ tiêu chí (mở trong tab mới)"
+                className="text-accent hover:bg-accent-soft inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white shadow-2xs transition-colors"
+              >
+                <ExternalLink className="size-4" />
+              </a>
+            </SimpleTooltip>
+            <SimpleTooltip content="Đóng cửa sổ" side="bottom">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Đóng cửa sổ"
+                className="grid size-9 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="size-5" />
+              </button>
+            </SimpleTooltip>
           </div>
         </header>
 
         {/* Content Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-5 sm:p-6">
           {/* Quick Metrics Bar */}
-          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase">
-                Số lượng tiêu chí
-              </span>
-              <p className="mt-1 font-mono text-lg font-bold text-slate-900">
+          <div className="mb-4 flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-slate-200/90 bg-slate-50/80 px-4 py-3 text-xs text-slate-600 sm:text-sm">
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500">Số lượng tiêu chí:</span>
+              <span className="font-mono font-bold text-slate-900">
                 {isLoading ? '...' : criteria.length}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase">
-                Tổng điểm tối đa
               </span>
-              <p className="mt-1 font-mono text-lg font-bold text-slate-900">
+            </div>
+            <div className="hidden h-3.5 w-px bg-slate-200 sm:block" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500">Tổng điểm tối đa:</span>
+              <span className="font-mono font-bold text-slate-900">
                 {isLoading ? '...' : `${totalMaxScore} đ`}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase">
-                Tiêu chí bắt buộc
               </span>
-              <p className="mt-1 font-mono text-lg font-bold text-slate-900">
+            </div>
+            <div className="hidden h-3.5 w-px bg-slate-200 sm:block" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500">Tiêu chí bắt buộc:</span>
+              <span className="font-mono font-bold text-slate-900">
                 {isLoading ? '...' : criteria.filter((c) => c.isMandatory).length}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase">
-                Tiêu chí tự chọn
               </span>
-              <p className="mt-1 font-mono text-lg font-bold text-slate-900">
+            </div>
+            <div className="hidden h-3.5 w-px bg-slate-200 sm:block" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500">Tiêu chí tự chọn:</span>
+              <span className="font-mono font-bold text-slate-900">
                 {isLoading ? '...' : criteria.filter((c) => !c.isMandatory).length}
-              </p>
+              </span>
             </div>
           </div>
 
@@ -308,7 +307,7 @@ export function CriteriaDetailModal({
               </Button>
             )}
             {isSelected && (
-              <span className="bg-accent-soft text-accent inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold">
+              <span className="bg-accent-soft text-accent inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold">
                 <CheckCircle2 className="size-4" /> Đang được chọn
               </span>
             )}

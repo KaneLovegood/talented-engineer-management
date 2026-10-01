@@ -57,6 +57,7 @@ import type {
 } from '@/features/achievements/types/achievement.types';
 import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
 import { exportApplicationAndStudyPlanPdf } from '@/features/achievements/utils/export-application-pdf';
+import { IntakePausedBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { myProfileQueryOptions } from '@/features/programs/hooks/programs.queries';
 import { getApiErrorMessage } from '@/lib/api-error';
@@ -428,7 +429,11 @@ export function StudentApplicationStepper({
     }
   }, [cycle, screen.initialized, studentProfile, studyPlan]);
 
-  const expired = cycle ? Date.now() > new Date(cycle.applicationEndAt).getTime() : false;
+  const isEnded = cycle ? cycle.status === 'ENDED' : false;
+  const expired = cycle
+    ? isEnded || Date.now() > new Date(cycle.applicationEndAt).getTime()
+    : false;
+  const isIntakePaused = Boolean(cycle?.intakePaused && cycle?.status === 'IN_PROGRESS');
   const isSupplementMode = application?.status === 'NEEDS_SUPPLEMENT';
   const isRejected = application?.status === 'REJECTED' || application?.result === 'NOT_ADMITTED';
   // A promotion/completion roster row is created for the student up front and
@@ -644,6 +649,16 @@ export function StudentApplicationStepper({
       return;
     }
 
+    if (expired) {
+      notification.error('Đợt xét tuyển đã kết thúc. Không thể nộp hoặc bổ sung hồ sơ.');
+      return;
+    }
+
+    if (isIntakePaused && !isSupplementMode && !requiresCriteriaResubmission) {
+      notification.error('Đợt xét tuyển đang tạm dừng nhận hồ sơ mới.');
+      return;
+    }
+
     if (!isStep1Complete) {
       setShowFormErrors(true);
       dispatch({
@@ -847,7 +862,7 @@ export function StudentApplicationStepper({
                     }`}
                   />
                   {expired
-                    ? 'Đã hết hạn'
+                    ? 'Đã kết thúc'
                     : requiresCriteriaResubmission
                       ? 'Cần nộp lại tiêu chí'
                       : isSupplementMode
@@ -864,6 +879,7 @@ export function StudentApplicationStepper({
                                   ? 'Đang soạn nháp'
                                   : 'Đang nhận hồ sơ'}
                 </span>
+                {isIntakePaused && <IntakePausedBadge />}
               </div>
 
               <h2
@@ -1537,6 +1553,33 @@ export function StudentApplicationStepper({
                       </div>
                     </div>
                   )}
+
+                  {isIntakePaused && !isSupplementMode && !requiresCriteriaResubmission && (
+                    <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+                      <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                      <div>
+                        <p className="font-bold">Đợt xét tuyển đang tạm dừng nhận hồ sơ mới</p>
+                        <p className="mt-0.5 leading-relaxed text-amber-700">
+                          Hệ thống hiện đang tạm dừng tiếp nhận hồ sơ xét tuyển lần đầu. Bạn vẫn có
+                          thể hoàn thiện thông tin và lưu bản nháp để nộp sau khi đợt tiếp tục nhận
+                          hồ sơ.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {expired && (
+                    <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
+                      <AlertCircle className="mt-0.5 size-4 shrink-0 text-slate-500" />
+                      <div>
+                        <p className="font-bold">Đợt xét tuyển đã kết thúc</p>
+                        <p className="mt-0.5 leading-relaxed text-slate-600">
+                          Thời hạn tham gia đợt xét tuyển này đã qua. Hệ thống đã khóa các thao tác
+                          nộp mới, bổ sung và chỉnh sửa hồ sơ.
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1566,7 +1609,11 @@ export function StudentApplicationStepper({
                     ) : !readOnly ? (
                       <Button
                         type="button"
-                        disabled={busy || missingMandatory.length > 0}
+                        disabled={
+                          busy ||
+                          missingMandatory.length > 0 ||
+                          (isIntakePaused && !isSupplementMode && !requiresCriteriaResubmission)
+                        }
                         onClick={() => void handleSubmit()}
                         className="bg-accent hover:bg-accent-strong text-white"
                       >

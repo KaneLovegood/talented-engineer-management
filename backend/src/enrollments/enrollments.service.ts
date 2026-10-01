@@ -1,6 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { ClientSession } from 'mongoose';
 
+import type { ApplicationDecisionEffect } from '../achievements/schemas/application.schema';
 import { EnrollmentsRepository } from './enrollments.repository';
 
 export interface AdmissionOutcome {
@@ -51,6 +52,18 @@ export interface RosterOutcome {
 @Injectable()
 export class EnrollmentsService {
   constructor(private readonly repository: EnrollmentsRepository) {}
+
+  reverseDecisionEffect(
+    effect: ApplicationDecisionEffect,
+    cycleId: string,
+    session: ClientSession,
+  ) {
+    return this.repository.reverseDecisionEffect(effect, cycleId, session);
+  }
+
+  findActiveEnrollment(studentId: string, programId: string, session: ClientSession) {
+    return this.repository.findActiveEnrollment(studentId, programId, session);
+  }
 
   async applyAdmissionOutcomes(
     inputs: AdmissionOutcome[],
@@ -140,7 +153,7 @@ export class EnrollmentsService {
   /**
    * PROMOTED keeps the student enrolled, COMPLETED closes the enrollment and
    * REMOVED drops the student from the program. Re-running the same decision for
-   * the same cycle is a no-op so a repeated publish has no extra effect.
+   * the same cycle is a no-op so a repeated decision has no extra effect.
    */
   async applyRosterOutcome(input: RosterOutcome, session?: ClientSession): Promise<unknown> {
     const enrollment = await this.repository.findEnrollmentById(input.enrollmentId, session);

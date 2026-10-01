@@ -79,7 +79,7 @@ const statusDisplayNames: Record<string, string> = {
   DRAFT: 'Bản nháp',
   NEEDS_SUPPLEMENT: 'Cần bổ sung',
   PENDING: 'Đang chờ duyệt',
-  PUBLISHED: 'Đã công bố',
+  PUBLISHED: 'Đã kết thúc',
   REJECTED: 'Không đạt',
   SCORED: 'Đã chấm điểm',
   SUBMITTED: 'Đang chờ duyệt',
@@ -529,7 +529,10 @@ export function AdmissionCycleApplicationsView() {
   const isEvaluated = detail?.status === 'APPROVED' || detail?.status === 'REJECTED';
   const [isAdjusting, setIsAdjusting] = useState(false);
   const cycleStatus = detail?.cycleStatus || cycle?.status;
-  const isCycleLocked = cycleStatus ? cycleStatus !== 'IN_PROGRESS' : false;
+  const isExpired = Boolean(
+    cycle?.applicationEndAt && new Date(cycle.applicationEndAt).getTime() <= Date.now(),
+  );
+  const isCycleLocked = cycleStatus ? cycleStatus !== 'IN_PROGRESS' || isExpired : isExpired;
   const isReadOnly = isCycleLocked || (isEvaluated && !isAdjusting) || !canApprove;
 
   const [localComments, setLocalComments] = useState<Record<string, string>>({});
@@ -1295,11 +1298,13 @@ export function AdmissionCycleApplicationsView() {
                           ? 'THẨM ĐỊNH HỒ SƠ'
                           : isCycleLocked && cycleStatus === 'DRAFT'
                             ? 'ĐỢT CHƯA MỞ (CHỈ XEM)'
-                            : isEvaluated
-                              ? 'HỒ SƠ ĐÃ DUYỆT (CHỈ XEM)'
-                              : !canApprove
-                                ? 'CHẾ ĐỘ XEM'
-                                : 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)'}
+                            : isCycleLocked && (cycleStatus === 'ENDED' || isExpired)
+                              ? 'ĐỢT ĐÃ KẾT THÚC (CHỈ XEM)'
+                              : isEvaluated
+                                ? 'HỒ SƠ ĐÃ DUYỆT (CHỈ XEM)'
+                                : !canApprove
+                                  ? 'CHẾ ĐỘ XEM'
+                                  : 'HỒ SƠ ĐÃ KHÓA (CHỈ XEM)'}
                       </span>
                     )}
                     <span className="truncate text-xs font-bold text-slate-800">
@@ -1942,6 +1947,42 @@ export function AdmissionCycleApplicationsView() {
                             {statusDisplayNames[detail?.status] || detail?.status}
                           </span>
                         </div>
+
+                        {detail?.decisionEffect && (
+                          <div className="mt-3 space-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5 text-xs text-emerald-900">
+                            <div className="flex items-center gap-1.5 font-bold text-emerald-800">
+                              <CheckCircle2 className="size-3.5" />
+                              <span>Kết quả có hiệu lực ngay:</span>
+                            </div>
+                            {detail.decisionEffect.classId && (
+                              <p className="text-[11px]">
+                                <span className="font-semibold">Lớp sinh hoạt:</span>{' '}
+                                <span className="font-mono">{detail.decisionEffect.classId}</span>
+                              </p>
+                            )}
+                            {detail.decisionEffect.afterStatus && (
+                              <p className="text-[11px]">
+                                <span className="font-semibold">Trạng thái học tập:</span>{' '}
+                                {detail.decisionEffect.afterStatus}
+                              </p>
+                            )}
+                            {detail.decisionEffect.progressionDecision && (
+                              <p className="text-[11px]">
+                                <span className="font-semibold">Quyết định:</span>{' '}
+                                {detail.decisionEffect.progressionDecision === 'PROMOTED'
+                                  ? 'Đủ điều kiện duy trì'
+                                  : detail.decisionEffect.progressionDecision === 'COMPLETED'
+                                    ? 'Đạt chuẩn hoàn thành'
+                                    : 'Buộc thôi học / Dừng tham gia'}
+                              </p>
+                            )}
+                            {detail.decisionEffect.appliedAt && (
+                              <p className="text-[10px] text-emerald-700">
+                                Áp dụng lúc: {formatDateTime(detail.decisionEffect.appliedAt)}
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

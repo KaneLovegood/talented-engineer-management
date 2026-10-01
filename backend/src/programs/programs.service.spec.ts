@@ -711,7 +711,7 @@ describe('ProgramsService deletion', () => {
       getDeletionImpact: jest.fn().mockResolvedValue({
         applicationCount: 1,
         classCount: 2,
-        cycleCounts: { draft: 0, inProgress: 0, published: 0, total: 0 },
+        cycleCounts: { draft: 0, ended: 0, inProgress: 0, total: 0 },
         enrollmentCount: 0,
         progressionHistoryCount: 0,
       }),
@@ -737,7 +737,7 @@ describe('ProgramsService deletion', () => {
       getDeletionImpact: jest.fn().mockResolvedValue({
         applicationCount: 0,
         classCount: 2,
-        cycleCounts: { draft: 0, inProgress: 0, published: 0, total: 0 },
+        cycleCounts: { draft: 0, ended: 0, inProgress: 0, total: 0 },
         enrollmentCount: 0,
         progressionHistoryCount: 0,
       }),
@@ -763,7 +763,7 @@ describe('ProgramsService deletion', () => {
     const impact = {
       applicationCount: 5,
       classCount: 2,
-      cycleCounts: { draft: 0, inProgress: 1, published: 1, total: 2 },
+      cycleCounts: { draft: 0, ended: 1, inProgress: 1, total: 2 },
       enrollmentCount: 3,
       program: { code: 'SE_K18', id: 'program-1', name: 'SE K18', status: 'INACTIVE' },
       progressionHistoryCount: 2,

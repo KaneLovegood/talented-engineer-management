@@ -41,7 +41,7 @@ import {
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification } from '@/lib/notification';
-import { toLocalDatetimeString } from '@/lib/utils';
+import { cn, toLocalDatetimeString } from '@/lib/utils';
 
 function getScopeLabel(scope?: string | null): string {
   if (scope === 'SECTOR') {
@@ -620,11 +620,12 @@ export function AdmissionCycleCreateView() {
                             <div
                               key={version.id}
                               onClick={() => setScoringRuleSetVersionId(version.id)}
-                              className={`group relative flex cursor-pointer flex-col justify-between rounded-xl border p-3.5 transition-all ${
+                              className={cn(
+                                'group relative flex cursor-pointer flex-col justify-between rounded-xl border p-3.5 transition-all select-none',
                                 isSelected
-                                  ? 'border-accent bg-accent-soft ring-accent shadow-2xs ring-1'
-                                  : 'hover:border-accent/40 border-slate-200 bg-white hover:bg-slate-50/50'
-                              }`}
+                                  ? 'border-accent bg-surface'
+                                  : 'border-line bg-surface hover:border-line-strong hover:bg-surface-2',
+                              )}
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0 flex-1">
@@ -632,30 +633,31 @@ export function AdmissionCycleCreateView() {
                                     {isSelected ? (
                                       <CheckCircle2 className="text-accent size-4 shrink-0" />
                                     ) : (
-                                      <div className="size-4 shrink-0 rounded-full border border-slate-300" />
+                                      <div className="border-line-strong group-hover:border-accent size-4 shrink-0 rounded-full border transition-colors" />
                                     )}
-                                    <p className="truncate text-xs font-bold text-slate-900 sm:text-sm">
+                                    <p className="text-fg truncate text-xs font-semibold sm:text-sm">
                                       {version.name}
                                     </p>
                                   </div>
-                                  <p className="mt-1 text-[11px] text-slate-500 sm:text-xs">
+                                  <p className="text-fg-muted mt-1 text-[11px] sm:text-xs">
                                     Phiên bản v{version.versionNumber} · {version.criterionCount}{' '}
                                     tiêu chí
                                   </p>
                                 </div>
                                 <span
-                                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                  className={cn(
+                                    'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors',
                                     isSelected
-                                      ? 'bg-accent text-white'
-                                      : 'bg-slate-100 text-slate-600'
-                                  }`}
+                                      ? 'bg-accent text-accent-on shadow-2xs'
+                                      : 'border-line bg-surface-2 text-fg-muted border',
+                                  )}
                                 >
                                   {isSelected ? 'Đang chọn' : 'Chưa chọn'}
                                 </span>
                               </div>
 
-                              <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2">
-                                <span className="text-[11px] text-slate-400">
+                              <div className="border-line mt-2.5 flex items-center justify-between border-t pt-2">
+                                <span className="text-fg-subtle text-[11px] font-medium">
                                   {getScopeLabel(version.publicationScope)}
                                 </span>
                                 <button
@@ -664,7 +666,7 @@ export function AdmissionCycleCreateView() {
                                     e.stopPropagation();
                                     setInspectingVersion(version);
                                   }}
-                                  className="hover:text-accent inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100/90"
+                                  className="text-fg-muted hover:text-accent hover:bg-surface-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors"
                                   title="Xem chi tiết các tiêu chí"
                                 >
                                   <Eye className="size-3.5" />

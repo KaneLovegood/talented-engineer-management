@@ -1,6 +1,6 @@
 import type { ApplicationFormTemplateConfig } from './application-form-template.types';
 
-export type AdmissionCycleStatus = 'DRAFT' | 'IN_PROGRESS' | 'PUBLISHED';
+export type AdmissionCycleStatus = 'DRAFT' | 'IN_PROGRESS' | 'ENDED' | 'PUBLISHED';
 
 export type AdmissionCycleType = 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
 
@@ -47,6 +47,9 @@ export interface AdmissionCycle {
   scoringRuleSetName?: string | null;
   scoringRuleSetVersionNumber?: number | null;
   criterionCount?: number | null;
+  intakePaused?: boolean;
+  endedAt?: string | null;
+  endReason?: 'MANUAL' | 'DEADLINE' | null;
 }
 
 export interface CycleCriteriaVersionOption {
@@ -86,7 +89,7 @@ export interface CycleRosterEntry {
   studentName: string | null;
 }
 
-export interface CyclePublicationSummary {
+export interface CycleEndSummary {
   admittedCount: number;
   completedCount: number;
   continuingCount: number;
@@ -96,6 +99,8 @@ export interface CyclePublicationSummary {
   totalCount: number;
   type: AdmissionCycleType;
 }
+
+export type CyclePublicationSummary = CycleEndSummary;
 
 export interface CycleApplicationSummary {
   decisionReason?: string | null;
@@ -164,6 +169,7 @@ export interface UpdateAdmissionCycleInput {
   currentScoringRuleSetVersionId?: string;
   replacementReason?: string;
   status?: AdmissionCycleStatus;
+  intakePaused?: boolean;
 }
 
 export interface ApplicationFormFields {

@@ -33,6 +33,7 @@ import {
 import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '../cycles/default-application-template';
 import { ApplicationFormDto } from '../cycles/dto/application-form.dto';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
+import { EnrollmentsService } from '../enrollments/enrollments.service';
 import {
   type ProgramEnrollmentDocument,
   ProgramEnrollmentEntity,
@@ -89,6 +90,7 @@ import {
   AchievementTypeEntity,
 } from './schemas/achievement-type.schema';
 import {
+  type ApplicationDecisionEffect,
   type ApplicationDocument,
   ApplicationEntity,
   type ApplicationStatus,
@@ -376,6 +378,7 @@ export class AchievementsService implements OnModuleInit {
     @InjectModel(ProgramEnrollmentEntity.name)
     private readonly programEnrollmentModel: Model<ProgramEnrollmentDocument>,
     private readonly notificationsService: NotificationsService,
+    private readonly enrollmentsService: EnrollmentsService,
   ) {
     this.uploadDirectory =
       configService.get<string>('ACHIEVEMENT_UPLOAD_DIR') ??
@@ -770,6 +773,7 @@ export class AchievementsService implements OnModuleInit {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.lockCycleSubmission(cycle._id, true, session);
         const currentCycle = await this.evaluationCycleModel
           .findById(cycle._id)
           .session(session)
@@ -807,8 +811,8 @@ export class AchievementsService implements OnModuleInit {
           selections,
           session,
         );
-        await this.applicationModel.updateOne(
-          { _id: applicationId },
+        const draftUpdate = await this.applicationModel.updateOne(
+          { _id: applicationId, status: existing?.status ?? draftStatus },
           {
             $set: {
               applicationForm: dto.applicationForm ?? existing?.applicationForm ?? null,
@@ -823,6 +827,9 @@ export class AchievementsService implements OnModuleInit {
           },
           { session },
         );
+        if (draftUpdate.matchedCount !== 1) {
+          throw new ConflictException({ code: 'APPLICATION_STATUS_CONFLICT' });
+        }
       });
     } finally {
       await session.endSession();
@@ -851,6 +858,9 @@ export class AchievementsService implements OnModuleInit {
       .exec();
     if (!application) {
       throw new BadRequestException('Vui lòng lưu hồ sơ nháp trước khi nộp.');
+    }
+    if (cycle.intakePaused && application.status !== 'NEEDS_SUPPLEMENT') {
+      throw new ConflictException({ code: 'CYCLE_INTAKE_PAUSED' });
     }
     const formErrors = validateSync(
       plainToInstance(ApplicationFormDto, application.applicationForm ?? {}),
@@ -889,6 +899,11 @@ export class AchievementsService implements OnModuleInit {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.lockCycleSubmission(
+          cycle._id,
+          application.status === 'NEEDS_SUPPLEMENT',
+          session,
+        );
         const currentCycle = await this.evaluationCycleModel
           .findById(cycle._id)
           .session(session)
@@ -1144,8 +1159,9 @@ export class AchievementsService implements OnModuleInit {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.lockCycleSubmission(cycle._id, true, session);
         await this.applicationModel.updateOne(
-          { _id: application._id },
+          { _id: application._id, status: 'REJECTED' },
           {
             $set: {
               status: 'DRAFT',
@@ -2312,7 +2328,7 @@ export class AchievementsService implements OnModuleInit {
         .find({
           evaluationCycleId: { $ne: cycleId },
           status: {
-            $in: ['SUBMITTED', 'UNDER_REVIEW', 'RESUBMITTED', 'APPROVED', 'SCORED', 'PUBLISHED'],
+            $in: ['SUBMITTED', 'UNDER_REVIEW', 'RESUBMITTED', 'APPROVED', 'SCORED'],
           },
           studentId: user.id,
         })
@@ -2354,8 +2370,8 @@ export class AchievementsService implements OnModuleInit {
     const now = Date.now();
     if (
       cycle.status !== 'IN_PROGRESS' ||
-      (cycle.status === 'IN_PROGRESS' &&
-        (now < cycle.applicationStartAt.getTime() || now > cycle.applicationEndAt.getTime()))
+      now < cycle.applicationStartAt.getTime() ||
+      now >= cycle.applicationEndAt.getTime()
     ) {
       throw new ForbiddenException('Đợt xét tuyển đã kết thúc thời gian đăng ký');
     }
@@ -2634,7 +2650,7 @@ export class AchievementsService implements OnModuleInit {
 
     const enrollment =
       application.enrollmentId ||
-      (application.status === 'PUBLISHED' && application.result === 'ADMITTED')
+      (application.status === 'APPROVED' && application.result === 'ADMITTED')
         ? ((
             await this.programEnrollmentModel.aggregate<{
               id: string;
@@ -2743,7 +2759,19 @@ export class AchievementsService implements OnModuleInit {
       type: cycle.type,
       applicationStartAt: cycle.applicationStartAt.toISOString(),
       applicationEndAt: cycle.applicationEndAt.toISOString(),
-      isExpired: Date.now() > cycle.applicationEndAt.getTime(),
+      isExpired: Date.now() >= cycle.applicationEndAt.getTime(),
+      status:
+        cycle.status !== 'ENDED' && Date.now() >= cycle.applicationEndAt.getTime()
+          ? 'ENDED'
+          : cycle.status,
+      intakePaused: cycle.intakePaused ?? false,
+      endedAt:
+        cycle.endedAt?.toISOString() ??
+        (Date.now() >= cycle.applicationEndAt.getTime()
+          ? cycle.applicationEndAt.toISOString()
+          : null),
+      endReason:
+        cycle.endReason ?? (Date.now() >= cycle.applicationEndAt.getTime() ? 'DEADLINE' : null),
       scoringRuleSet: {
         id: cycle.scoringRuleSetVersionId,
         code: programCode,
@@ -3262,6 +3290,7 @@ export class AchievementsService implements OnModuleInit {
       rank: app.rank,
       result: app.result,
       decisionReason: app.decisionReason ?? null,
+      decisionEffect: app.decisionEffect ?? null,
       requiresCriteriaResubmission: app.requiresCriteriaResubmission === true,
       submittedAt: app.submittedAt?.toISOString() ?? null,
       updatedAt: app.updatedAt?.toISOString() ?? null,
@@ -3442,7 +3471,11 @@ export class AchievementsService implements OnModuleInit {
     return {
       cycleId: cycle._id,
       cycleName: cycle.name,
-      cycleStatus: cycle.status,
+      cycleStatus:
+        cycle.status !== 'ENDED' && Date.now() >= cycle.applicationEndAt.getTime()
+          ? 'ENDED'
+          : cycle.status,
+      intakePaused: cycle.intakePaused ?? false,
       academicYear: cycle.academicYear,
       criteria: criteria.map((c) => ({
         id: c._id,
@@ -3557,17 +3590,41 @@ export class AchievementsService implements OnModuleInit {
       }
     }
 
-    app.scoreBreakdown = existingBreakdown;
-    app.totalScore = Types.Decimal128.fromString((Math.round(newTotal * 100) / 100).toFixed(2));
-    await app.save();
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.lockCycleReview(cycle._id, session);
+        const updated = await this.applicationModel.updateOne(
+          {
+            _id: app._id,
+            status: app.status,
+            ...(app.updatedAt ? { updatedAt: app.updatedAt } : {}),
+          },
+          {
+            $set: {
+              scoreBreakdown: existingBreakdown,
+              totalScore: Types.Decimal128.fromString(
+                (Math.round(newTotal * 100) / 100).toFixed(2),
+              ),
+            },
+          },
+          { session },
+        );
+        if (updated.matchedCount !== 1) {
+          throw new ConflictException({ code: 'APPLICATION_STATUS_CONFLICT' });
+        }
+      });
+    } finally {
+      await session.endSession();
+    }
 
     return {
       applicationId: app._id,
       criterionCode,
       score: finalScore,
       isAutoScored: dto.isAutoScored,
-      totalScore: Number(app.totalScore.toString()),
-      scoreBreakdown: app.scoreBreakdown,
+      totalScore: Math.round(newTotal * 100) / 100,
+      scoreBreakdown: existingBreakdown,
     };
   }
 
@@ -3603,6 +3660,11 @@ export class AchievementsService implements OnModuleInit {
     try {
       await session.withTransaction(async () => {
         await this.lockCycleReview(cycle._id, session);
+        const currentApp = await this.applicationModel.findById(id).session(session).exec();
+        if (!currentApp) {
+          throw new NotFoundException('Không tìm thấy hồ sơ.');
+        }
+        this.assertReviewCanProceed(currentApp, cycle);
         await this.applicationAchievementModel.updateMany(
           {
             applicationId: id,
@@ -3680,7 +3742,7 @@ export class AchievementsService implements OnModuleInit {
     if (!cycle || !(await this.canReviewProgram(user, cycle.programId))) {
       throw new ForbiddenException('Bạn không có quyền cập nhật hồ sơ này.');
     }
-    this.assertReviewCanProceed(app, cycle);
+    this.assertReviewCanProceed(app, cycle, true);
 
     const normalizedResult = this.resolveDecisionResult(cycle.type, dto.status);
     if (dto.result && dto.result !== normalizedResult) {
@@ -3748,35 +3810,106 @@ export class AchievementsService implements OnModuleInit {
       }
     }
 
-    const previousResult = app.result;
-    const previousStatus = app.status;
-    const calculatedScores = cycle.scoringRuleSetVersionId
-      ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'FINAL')
-      : [];
-    const manualScores = (dto.scoreBreakdown ?? []).filter((item) => item.isAutoScored === false);
-    const manualCriterionCodes = new Set(manualScores.map((item) => item.criterionCode));
-    const scoreBreakdown = [
-      ...manualScores,
-      ...calculatedScores.filter((item) => !manualCriterionCodes.has(item.criterionCode)),
-    ];
-    app.status = dto.status;
-    app.result = normalizedResult;
-    app.decisionReason = decisionReason;
-    app.scoreBreakdown = scoreBreakdown as any;
-    app.totalScore = Types.Decimal128.fromString(
-      String(scoreBreakdown.reduce((total, item) => total + (Number(item.score) || 0), 0)),
-    );
+    let scoreBreakdown: Array<ScoreBreakdownRowDto | CriterionScoreBreakdownRow> = [];
+    let decisionChanged = false;
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
         await this.lockCycleReview(cycle._id, session);
-        await app.save({ session });
+        const current = await this.applicationModel.findById(id).session(session).exec();
+        if (!current) {
+          throw new NotFoundException('Không tìm thấy hồ sơ.');
+        }
+        this.assertReviewCanProceed(current, cycle, true);
+        if (current.status === 'AWAITING_SUBMISSION' && dto.status === 'APPROVED') {
+          throw new ConflictException({ code: 'APPLICATION_NOT_SUBMITTED' });
+        }
+        if (
+          current.status === dto.status &&
+          current.result === normalizedResult &&
+          current.decisionReason === decisionReason
+        ) {
+          return;
+        }
+        if (dto.status === 'APPROVED' && cycle.scoringRuleSetVersionId) {
+          const mandatory = await this.criterionModel
+            .find({ scoringRuleSetVersionId: cycle.scoringRuleSetVersionId, isMandatory: true })
+            .session(session)
+            .lean()
+            .exec();
+          const reviewed = await this.applicationAchievementModel
+            .find({ applicationId: id })
+            .session(session)
+            .lean()
+            .exec();
+          const unapproved = mandatory.find(
+            (criterion) =>
+              !reviewed.some(
+                (achievement) =>
+                  achievement.criterionCode === criterion.code &&
+                  achievement.reviewStatus === 'APPROVED',
+              ),
+          );
+          if (unapproved) {
+            throw new ConflictException({
+              code: 'MANDATORY_CRITERION_NOT_APPROVED',
+              criterionCode: unapproved.code,
+            });
+          }
+        }
+        const calculatedScores = cycle.scoringRuleSetVersionId
+          ? await this.calculateCriterionScores(id, cycle.scoringRuleSetVersionId, 'FINAL')
+          : [];
+        const manualScores = (dto.scoreBreakdown ?? []).filter(
+          (item) => item.isAutoScored === false,
+        );
+        const manualCriterionCodes = new Set(manualScores.map((item) => item.criterionCode));
+        scoreBreakdown = [
+          ...manualScores,
+          ...calculatedScores.filter((item) => !manualCriterionCodes.has(item.criterionCode)),
+        ];
+        const beforeState = {
+          result: current.result,
+          status: current.status,
+          decisionEffect: current.decisionEffect,
+        };
+        if (current.status !== dto.status || current.result !== normalizedResult) {
+          decisionChanged = true;
+          if (current.decisionEffect) {
+            await this.enrollmentsService.reverseDecisionEffect(
+              current.decisionEffect,
+              cycle._id,
+              session,
+            );
+            current.decisionEffect = null;
+          }
+          current.decisionEffect = await this.applyDecisionEffect(
+            current,
+            cycle,
+            normalizedResult,
+            user.id,
+            session,
+          );
+        }
+        current.status = dto.status;
+        current.result = normalizedResult;
+        current.decisionReason = decisionReason;
+        current.scoreBreakdown = scoreBreakdown as any;
+        current.totalScore = Types.Decimal128.fromString(
+          String(scoreBreakdown.reduce((total, item) => total + (Number(item.score) || 0), 0)),
+        );
+        await current.save({ session });
         await this.createSystemAdminReviewAudit(
           user,
           {
             action: 'APPLICATION_DECISION_UPDATED',
-            afterState: { reason: decisionReason, result: app.result, status: app.status },
-            beforeState: { result: previousResult, status: previousStatus },
+            afterState: {
+              reason: decisionReason,
+              result: current.result,
+              status: current.status,
+              decisionEffect: current.decisionEffect,
+            },
+            beforeState,
             entityId: id,
             entityType: 'APPLICATION',
           },
@@ -3787,17 +3920,112 @@ export class AchievementsService implements OnModuleInit {
       await session.endSession();
     }
 
-    if (dto.status === 'APPROVED') {
-      const score = Number(app.totalScore) || 0;
-      this.notificationsService.notifyApplicationApproved(id, score, app.result).catch((error) => {
-        this.logger.error(
-          `Failed to send application-approved notification for application ${id}`,
-          error instanceof Error ? error.stack : String(error),
-        );
-      });
+    if (decisionChanged && dto.status === 'APPROVED') {
+      const score = scoreBreakdown.reduce((total, item) => total + (Number(item.score) || 0), 0);
+      this.notificationsService
+        .notifyApplicationApproved(id, score, normalizedResult)
+        .catch((error) => {
+          this.logger.error(
+            `Failed to send application-approved notification for application ${id}`,
+            error instanceof Error ? error.stack : String(error),
+          );
+        });
     }
 
     return this.getApplicationDetails(user, id);
+  }
+
+  private async applyDecisionEffect(
+    application: ApplicationDocument,
+    cycle: EvaluationCycleDocument,
+    result: string,
+    decidedByUserId: string,
+    session: ClientSession,
+  ): Promise<ApplicationDecisionEffect | null> {
+    if (
+      result !== 'ADMITTED' &&
+      result !== 'PROMOTED' &&
+      result !== 'COMPLETED' &&
+      result !== 'REMOVED'
+    ) {
+      return null;
+    }
+    const appliedAt = new Date();
+    if (result === 'ADMITTED') {
+      const existing = await this.enrollmentsService.findActiveEnrollment(
+        application.studentId,
+        cycle.programId,
+        session,
+      );
+      if (existing) {
+        throw new ConflictException({ code: 'STUDENT_ALREADY_ENROLLED' });
+      }
+      await this.enrollmentsService.applyAdmissionOutcomes(
+        [
+          {
+            cycleId: cycle._id,
+            decidedByUserId,
+            effectiveAt: appliedAt,
+            programId: cycle.programId,
+            result: 'ADMITTED',
+            studentId: application.studentId,
+            type: 'ADMISSION',
+          },
+        ],
+        session,
+      );
+      const created = await this.enrollmentsService.findActiveEnrollment(
+        application.studentId,
+        cycle.programId,
+        session,
+      );
+      if (!created || created.entryCycleId !== cycle._id) {
+        throw new ConflictException({ code: 'ADMISSION_ENROLLMENT_NOT_CREATED' });
+      }
+      return {
+        enrollmentId: created._id,
+        classId: created.classId,
+        beforeStatus: null,
+        afterStatus: 'ACTIVE',
+        progressionDecision: null,
+        appliedAt,
+      };
+    }
+    if (!application.enrollmentId) {
+      throw new ConflictException({ code: 'ENROLLMENT_NOT_FOUND' });
+    }
+    const enrollment = await this.programEnrollmentModel
+      .findById(application.enrollmentId)
+      .session(session)
+      .exec();
+    if (
+      !enrollment ||
+      enrollment.studentId !== application.studentId ||
+      enrollment.programId !== cycle.programId ||
+      enrollment.status !== 'ACTIVE'
+    ) {
+      throw new ConflictException({ code: 'ENROLLMENT_NOT_ACTIVE' });
+    }
+    const progressionDecision = result as 'PROMOTED' | 'COMPLETED' | 'REMOVED';
+    await this.enrollmentsService.applyRosterOutcome(
+      {
+        cycleId: cycle._id,
+        decidedByUserId,
+        effectiveAt: appliedAt,
+        enrollmentId: enrollment._id,
+        result: progressionDecision,
+      },
+      session,
+    );
+    return {
+      enrollmentId: enrollment._id,
+      classId: enrollment.classId,
+      beforeStatus: 'ACTIVE',
+      afterStatus:
+        result === 'COMPLETED' ? 'COMPLETED' : result === 'REMOVED' ? 'REMOVED' : 'ACTIVE',
+      progressionDecision,
+      appliedAt,
+    };
   }
 
   private async calculateCriterionScores(
@@ -3864,12 +4092,22 @@ export class AchievementsService implements OnModuleInit {
   private assertReviewCanProceed(
     application: ApplicationDocument,
     cycle: EvaluationCycleDocument,
+    allowFinalDecision = false,
   ): void {
-    if (cycle.status !== 'IN_PROGRESS') {
+    if (
+      cycle.status !== 'IN_PROGRESS' ||
+      (cycle.applicationEndAt?.getTime() ?? Infinity) <= Date.now()
+    ) {
       throw new ConflictException({ code: 'CYCLE_REVIEW_NOT_ACTIVE' });
     }
     if (application.status === 'DRAFT' || application.status === 'CANCELLED') {
       throw new ConflictException({ code: 'APPLICATION_NOT_SUBMITTED' });
+    }
+    if (
+      !allowFinalDecision &&
+      (application.status === 'APPROVED' || application.status === 'REJECTED')
+    ) {
+      throw new ConflictException({ code: 'APPLICATION_DECISION_ALREADY_FINAL' });
     }
   }
 
@@ -3890,12 +4128,33 @@ export class AchievementsService implements OnModuleInit {
 
   private async lockCycleReview(cycleId: string, session: ClientSession): Promise<void> {
     const result = await this.evaluationCycleModel.updateOne(
-      { _id: cycleId, status: 'IN_PROGRESS' },
+      { _id: cycleId, status: 'IN_PROGRESS', applicationEndAt: { $gt: new Date() } },
       { $inc: { reviewRevision: 1 } },
       { session },
     );
     if (result.matchedCount !== 1) {
       throw new ConflictException({ code: 'CYCLE_REVIEW_NOT_ACTIVE' });
+    }
+  }
+
+  private async lockCycleSubmission(
+    cycleId: string,
+    supplement: boolean,
+    session: ClientSession,
+  ): Promise<void> {
+    const result = await this.evaluationCycleModel.updateOne(
+      {
+        _id: cycleId,
+        status: 'IN_PROGRESS',
+        applicationStartAt: { $lte: new Date() },
+        applicationEndAt: { $gt: new Date() },
+        ...(supplement ? {} : { intakePaused: { $ne: true } }),
+      },
+      { $inc: { reviewRevision: 1 } },
+      { session },
+    );
+    if (result.matchedCount !== 1) {
+      throw new ConflictException({ code: 'CYCLE_NOT_ACCEPTING_APPLICATIONS' });
     }
   }
 

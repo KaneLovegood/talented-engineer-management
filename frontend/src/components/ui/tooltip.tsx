@@ -23,11 +23,16 @@ function TooltipContent({
 }) {
   return (
     <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Positioner side={side} align={align} sideOffset={sideOffset}>
+      <TooltipPrimitive.Positioner
+        className="z-[100]"
+        side={side}
+        align={align}
+        sideOffset={sideOffset}
+      >
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           className={cn(
-            'animate-in fade-in-0 zoom-in-95 z-50 overflow-hidden rounded-md border border-slate-800/80 bg-slate-900 px-2.5 py-1 text-xs font-normal text-white shadow-md',
+            'animate-in fade-in-0 zoom-in-95 z-[100] overflow-hidden rounded-md border border-slate-800/80 bg-slate-900 px-2.5 py-1 text-xs font-normal text-white shadow-md',
             className,
           )}
           {...props}

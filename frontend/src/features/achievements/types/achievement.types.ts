@@ -126,6 +126,10 @@ export interface ActiveCycle {
   applicationStartAt: string;
   applicationEndAt: string;
   isExpired: boolean;
+  status?: string;
+  intakePaused?: boolean;
+  endedAt?: string | null;
+  endReason?: string | null;
   applicationFormTemplate?: ApplicationFormTemplateConfig | null;
   scoringRuleSet: {
     id: string;

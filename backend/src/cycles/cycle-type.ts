@@ -25,6 +25,12 @@ export const UNDECIDED_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
   'SCORED',
 ];
 
+/** Personal admission drafts have never entered review and do not block manual end. */
+export const PENDING_SUBMITTED_APPLICATION_STATUSES: readonly ApplicationStatus[] =
+  UNDECIDED_APPLICATION_STATUSES.filter(
+    (status) => status !== 'DRAFT' && status !== 'AWAITING_SUBMISSION',
+  );
+
 const APPROVED_RESULT_BY_TYPE: Readonly<Record<ManagedCycleType, string>> = {
   ADMISSION: 'ADMITTED',
   COMPLETION: 'COMPLETED',

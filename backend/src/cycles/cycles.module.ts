@@ -22,7 +22,6 @@ import {
 } from '../achievements/schemas/student-achievement.schema';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
-import { EnrollmentsModule } from '../enrollments/enrollments.module';
 import {
   EnrollmentProgressionHistoryEntity,
   EnrollmentProgressionHistorySchema,
@@ -31,7 +30,6 @@ import {
   ProgramEnrollmentEntity,
   ProgramEnrollmentSchema,
 } from '../enrollments/schemas/program-enrollment.schema';
-import { NotificationsModule } from '../notifications/notifications.module';
 import { ProgramsModule } from '../programs/programs.module';
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
@@ -50,8 +48,6 @@ import { ProgramCyclesService } from './program-cycles.service';
 @Module({
   imports: [
     AchievementsModule,
-    EnrollmentsModule,
-    NotificationsModule,
     ProgramsModule,
     MongooseModule.forFeature([
       { name: EvaluationCycleEntity.name, schema: EvaluationCycleSchema },

@@ -15,10 +15,18 @@ export const APPLICATION_STATUSES = [
   'SCORED',
   'APPROVED',
   'REJECTED',
-  'PUBLISHED',
   'CANCELLED',
 ] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+export interface ApplicationDecisionEffect {
+  enrollmentId: string;
+  classId: string | null;
+  beforeStatus: 'ACTIVE' | 'COMPLETED' | 'REMOVED' | null;
+  afterStatus: 'ACTIVE' | 'COMPLETED' | 'REMOVED';
+  progressionDecision: 'PROMOTED' | 'COMPLETED' | 'REMOVED' | null;
+  appliedAt: Date;
+}
 
 @Schema({ collection: 'applications', timestamps: true, versionKey: false })
 export class ApplicationEntity {
@@ -33,7 +41,7 @@ export class ApplicationEntity {
 
   /**
    * Enrollment the mandatory roster row was created from. Null for admission
-   * applications, which have no enrollment before the cycle is published.
+   * applications, which have no enrollment before an approval decision.
    */
   @Prop({ default: null, index: true, type: String })
   enrollmentId!: string | null;
@@ -106,6 +114,9 @@ export class ApplicationEntity {
 
   @Prop({ default: null, trim: true, type: String })
   decisionReason!: string | null;
+
+  @Prop({ default: null, type: Object })
+  decisionEffect!: ApplicationDecisionEffect | null;
 
   @Prop({ default: null, type: Date })
   submittedAt!: Date | null;

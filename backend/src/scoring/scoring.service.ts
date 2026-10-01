@@ -1000,7 +1000,7 @@ export class ScoringService {
           ? await this.evaluationCycleModel
               .countDocuments({
                 scoringRuleSetVersionId: { $in: versions.map((version) => version._id) },
-                status: { $ne: 'PUBLISHED' },
+                status: { $ne: 'ENDED' },
               })
               .session(session)
           : 0;
@@ -1564,7 +1564,7 @@ export class ScoringService {
         const blockingCycleCount = await this.evaluationCycleModel
           .countDocuments({
             scoringRuleSetVersionId: versionId,
-            status: { $ne: 'PUBLISHED' },
+            status: { $ne: 'ENDED' },
           })
           .session(session);
         const visibleBlockingCycles = blockingCycleCount
@@ -1572,7 +1572,7 @@ export class ScoringService {
               .find({
                 programId: { $in: visiblePrograms.map((program) => program._id) },
                 scoringRuleSetVersionId: versionId,
-                status: { $ne: 'PUBLISHED' },
+                status: { $ne: 'ENDED' },
               })
               .select({ _id: 1, name: 1, status: 1 })
               .session(session)

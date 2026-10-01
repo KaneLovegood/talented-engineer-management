@@ -4,6 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '../auth/auth.module';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
+import { EnrollmentsModule } from '../enrollments/enrollments.module';
 import {
   ProgramEnrollmentEntity,
   ProgramEnrollmentSchema,
@@ -94,6 +95,7 @@ import { StudentApplicationsController } from './student-applications.controller
     AuthModule,
     NotificationsModule,
     ExtractionModule,
+    EnrollmentsModule,
     MongooseModule.forFeature([
       { name: AchievementTypeEntity.name, schema: AchievementTypeSchema },
       { name: StudentAchievementEntity.name, schema: StudentAchievementSchema },
