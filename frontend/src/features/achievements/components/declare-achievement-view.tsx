@@ -147,7 +147,10 @@ export function DeclareAchievementView() {
     try {
       let created: StudentAchievement;
       if (evidence?.attachmentId) {
-        created = await createSubmittedAchievement({ ...input, attachmentId: evidence.attachmentId });
+        created = await createSubmittedAchievement({
+          ...input,
+          attachmentId: evidence.attachmentId,
+        });
       } else {
         created = await createAchievement(input);
       }
@@ -313,7 +316,9 @@ export function DeclareAchievementView() {
         <div className="mb-6 flex items-center justify-between">
           <BackButton
             fallbackUrl={returnHref}
-            title={isCriterionDeclare ? 'Quay lại hồ sơ xét tuyển' : 'Quay lại danh sách thành tích'}
+            title={
+              isCriterionDeclare ? 'Quay lại hồ sơ xét tuyển' : 'Quay lại danh sách thành tích'
+            }
           />
         </div>
 

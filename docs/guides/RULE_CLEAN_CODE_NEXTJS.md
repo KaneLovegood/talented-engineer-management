@@ -45,6 +45,7 @@ Mỗi rule bên dưới được gắn một mức ưu tiên. Mức ưu tiên qu
 | 19 | Naming convention | 🟢 P3 | ESLint naming rule |
 | 20 | Comments & documentation | 🟢 P3 | Code review |
 | 21 | Code quality gate trong CI | 🟠 P1 | CI pipeline |
+| 21.1 | Git Hygiene: Cấm commit file không rõ nguồn gốc, rác OS, binary lạ | 🔴 P0 | Pre-commit/push hook + PR review checklist |
 | 22 | Thứ tự ưu tiên khi quyết định | 🟢 P3 | Nguyên tắc chung |
 | 23 | Nguyên tắc tổng quát | 🟢 P3 | Nguyên tắc chung |
 
@@ -1825,6 +1826,28 @@ jobs:
 
 ---
 
+### 21.1 Git Hygiene & Repository Integrity: Cấm commit file không rõ nguồn gốc — 🔴 P0
+
+Repository code chỉ chứa source code, configuration chính thức và documentation của dự án. Tuyệt đối **KHÔNG ĐƯỢC PHÉP** commit hoặc push bất kỳ file rác, system cache hay file không rõ nguồn gốc.
+
+#### 1. Các loại file NGHIÊM CẤM đưa vào Git
+- **OS Artifacts & System Cache:** `%SystemDrive%`, `.DS_Store`, `Thumbs.db`, `desktop.ini`, cache directory của hệ điều hành.
+- **Binary & Database Dumps không chủ đích:** `.db`, `.sqlite`, `.dump`, `.bin`, `.exe`, memory dumps, core dumps.
+- **Editor & IDE local state:** `.vscode/`, `.idea/`, `.swp`, setting cá nhân của lập trình viên.
+- **Build Artifacts & Dependencies:** `node_modules/`, `dist/`, `.next/`, `coverage/`, `.cache/`, `.turbo/`.
+- **Secrets & Local Env:** `.env`, `.env.local`, `.pem`, `.key`, credentials thực tế.
+
+#### 2. Kỷ luật Staging (Chống Blind Staging)
+- **CẤM `git add .` hoặc `git add -A` một cách mù quáng** mà không xem xét kỹ lưỡng danh sách file được đưa vào staging area.
+- Luôn chạy `git status` và `git diff --staged --name-only` trước khi commit để trả lời câu hỏi: *"Mỗi file trong changeset này có thực sự do mình chỉnh sửa cho task hiện tại hay không?"*.
+- Khi thấy file lạ xuất hiện trong working directory: **DỪNG LẠI**, điều tra tiến trình nào đã sinh ra file đó, xóa bỏ hoặc đưa ngay vào `.gitignore` ở root project, **tuyệt đối không commit**.
+
+#### 3. Xử lý vi phạm trong Code Review & CI
+- Reviewer **bắt buộc** kiểm tra tab *Files Changed* trên Pull Request. Nếu phát hiện file rác hoặc file ngoài scope: **Chặn merge ngay lập tức (Blocker 🔴 P0)**, yêu cầu tác giả rebase/bỏ file trước khi review tiếp.
+- Pre-commit/pre-push hooks và CI workflow phải kiểm tra các pattern file cấm.
+
+---
+
 ## 22. Nguyên tắc ưu tiên — 🟢 P3
 
 Khi viết hoặc refactor code:
@@ -1906,6 +1929,7 @@ import { useApplicationDraft } from "@/features/applications/hooks/useApplicatio
 - [ ] Không có secret hardcode; không có secret dùng `NEXT_PUBLIC_*` (14)
 - [ ] Env được validate bằng schema, secret chỉ dùng ở server (14)
 - [ ] Không có fallback/default ngầm cho env (`|| "..."`, `??`, `.default()`); thiếu biến thì lỗi ngay (14.1)
+- [ ] Không có file không rõ nguồn gốc, file rác OS (`%SystemDrive%`, `.DS_Store`), binary lạ hay cache hệ thống trong PR (21.1)
 
 **🟠 P1 — Chặn merge, có thể xin ngoại lệ có lý do**
 - [ ] Không import chéo vào nội bộ feature khác; không vòng phụ thuộc (2)

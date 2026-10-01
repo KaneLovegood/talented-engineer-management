@@ -540,7 +540,8 @@ export function StudentApplicationStepper({
   useEffect(() => {
     if (!screen.initialized || readOnly) {
       return;
-    }    const defaults = collectPrefillDefaults({ prefill, studentProfile });
+    }
+    const defaults = collectPrefillDefaults({ prefill, studentProfile });
     // Priority: what the student typed > what the saved record holds > prefill >
     // profile fallback. Only empty fields are filled, so a late prefill or a
     // profile refetch can never overwrite their input or a submitted record.

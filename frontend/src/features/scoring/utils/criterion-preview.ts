@@ -137,8 +137,7 @@ export function openOfficialCriterionTab(input: {
           : null,
         professionalTrainingConfig: criterion.professionalTrainingConfig
           ? {
-              minimumDurationHours:
-                criterion.professionalTrainingConfig.minimumDurationHours,
+              minimumDurationHours: criterion.professionalTrainingConfig.minimumDurationHours,
             }
           : null,
       },
