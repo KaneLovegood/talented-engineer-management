@@ -42,6 +42,7 @@ Mỗi rule bên dưới được gắn một mức ưu tiên. Mức ưu tiên qu
 | 11.1 | Trả lỗi theo `ErrorCode` định nghĩa trước, không magic string | 🟠 P1 | Code review + ESLint + E2E test |
 | 12 | Testing (unit + E2E) | 🟠 P1 | CI coverage + test review |
 | 13 | Quality gate trong CI | 🟠 P1 | CI pipeline |
+| 13.1 | Git Hygiene: Cấm commit file không rõ nguồn gốc, rác OS, binary lạ | 🔴 P0 | Pre-commit/push hook + PR review checklist |
 | 14 | Nguyên tắc thiết kế tổng quát | 🟢 P3 | Code review |
 
 > Ghi chú: một số rule có thể **nâng mức** tuỳ ngữ cảnh. Ví dụ rule 7 (`any`) nâng lên P0 nếu `any` xuất hiện ở đầu vào từ client hoặc trong code xử lý tiền/quyền.
@@ -1414,6 +1415,28 @@ jobs:
 
 ---
 
+### 13.1 Git Hygiene & Repository Integrity: Cấm commit file không rõ nguồn gốc — 🔴 P0
+
+Repository code chỉ chứa source code, configuration chính thức và documentation của dự án. Tuyệt đối **KHÔNG ĐƯỢC PHÉP** commit hoặc push bất kỳ file rác, system cache hay file không rõ nguồn gốc.
+
+#### 1. Các loại file NGHIÊM CẤM đưa vào Git
+- **OS Artifacts & System Cache:** `%SystemDrive%`, `.DS_Store`, `Thumbs.db`, `desktop.ini`, cache directory của hệ điều hành.
+- **Binary & Database Dumps không chủ đích:** `.db`, `.sqlite`, `.dump`, `.bin`, `.exe`, memory dumps, core dumps.
+- **Editor & IDE local state:** `.vscode/`, `.idea/`, `.swp`, setting cá nhân của lập trình viên.
+- **Build Artifacts & Dependencies:** `node_modules/`, `dist/`, `.next/`, `coverage/`, `.cache/`, `.turbo/`.
+- **Secrets & Local Env:** `.env`, `.env.local`, `.pem`, `.key`, credentials thực tế.
+
+#### 2. Kỷ luật Staging (Chống Blind Staging)
+- **CẤM `git add .` hoặc `git add -A` một cách mù quáng** mà không xem xét kỹ lưỡng danh sách file được đưa vào staging area.
+- Luôn chạy `git status` và `git diff --staged --name-only` trước khi commit để trả lời câu hỏi: *"Mỗi file trong changeset này có thực sự do mình chỉnh sửa cho task hiện tại hay không?"*.
+- Khi thấy file lạ xuất hiện trong working directory: **DỪNG LẠI**, điều tra tiến trình nào đã sinh ra file đó, xóa bỏ hoặc đưa ngay vào `.gitignore` ở root project, **tuyệt đối không commit**.
+
+#### 3. Xử lý vi phạm trong Code Review & CI
+- Reviewer **bắt buộc** kiểm tra tab *Files Changed* trên Pull Request. Nếu phát hiện file rác hoặc file ngoài scope: **Chặn merge ngay lập tức (Blocker 🔴 P0)**, yêu cầu tác giả rebase/bỏ file trước khi review tiếp.
+- Pre-commit/pre-push hooks và CI workflow phải kiểm tra các pattern file cấm.
+
+---
+
 ## 14. Nguyên tắc thiết kế tổng quát — 🟢 P3
 
 Ưu tiên:
@@ -1467,6 +1490,7 @@ const user = await this.usersService.getActiveUserOrThrow(id);
 - [ ] Response dùng Response DTO, không lộ field nhạy cảm (6)
 - [ ] Service không giữ state theo request (9)
 - [ ] Không có fallback/default ngầm cho env/config (`|| "..."`, `??`, `.default()`); thiếu biến thì app fail-fast (8.1)
+- [ ] Không có file không rõ nguồn gốc, file rác OS (`%SystemDrive%`, `.DS_Store`), binary lạ hay cache hệ thống trong PR (13.1)
 
 **🟠 P1 — Chặn merge, có thể xin ngoại lệ có lý do**
 - [ ] Module chỉ export Service (1.2)

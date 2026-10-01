@@ -224,8 +224,7 @@ export function QuestionCard({
     if (scoringGroup?.method === 'TIERS' && scoringGroup.tiers) {
       const allowed = new Set(newOptions);
       const cleanedTiers = scoringGroup.tiers.filter(
-        (t) =>
-          !t.optionValue || allowed.has(t.optionValue) || isOtherOptionValue(t.optionValue),
+        (t) => !t.optionValue || allowed.has(t.optionValue) || isOtherOptionValue(t.optionValue),
       );
       onUpdateScoringGroup({
         ...scoringGroup,
@@ -262,8 +261,6 @@ export function QuestionCard({
       },
     });
   };
-
-
 
   return (
     <div
@@ -407,7 +404,7 @@ export function QuestionCard({
                             },
                           });
                         }}
-                        className={`w-20 rounded-md border bg-white px-2.5 py-1 text-xs text-slate-900 outline-none transition focus:border-accent disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 ${
+                        className={`focus:border-accent w-20 rounded-md border bg-white px-2.5 py-1 text-xs text-slate-900 transition outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 ${
                           isOverLimit
                             ? 'border-rose-400 hover:border-rose-500 focus:border-rose-500'
                             : 'border-slate-300 hover:border-slate-400'
@@ -432,8 +429,8 @@ export function QuestionCard({
                       </label>
                       {isOverLimit ? (
                         <span className="text-[11px] font-medium text-rose-600">
-                          * Số câu được chọn ({maxSelect}) vượt quá số đáp án hiện có (
-                          {optionCount}). Vui lòng giảm số câu hoặc thêm đáp án trước khi lưu.
+                          * Số câu được chọn ({maxSelect}) vượt quá số đáp án hiện có ({optionCount}
+                          ). Vui lòng giảm số câu hoặc thêm đáp án trước khi lưu.
                         </span>
                       ) : (
                         typeof maxSelect === 'number' &&
@@ -451,7 +448,8 @@ export function QuestionCard({
                 (() => {
                   const options = field.options ?? [];
                   const multiSelect = field.validation?.maxSelect;
-                  const isMulti = multiSelect !== undefined && (multiSelect === 0 || multiSelect > 1);
+                  const isMulti =
+                    multiSelect !== undefined && (multiSelect === 0 || multiSelect > 1);
                   if (!isMulti || options.length < 2) {
                     return null;
                   }
