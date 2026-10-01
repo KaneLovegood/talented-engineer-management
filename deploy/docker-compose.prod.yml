@@ -9,6 +9,8 @@ services:
     volumes:
       - kstn_mongo_data:/data/db
     command: [ "mongod", "--replSet", "rs0", "--bind_ip_all" ]
+    ports:
+      - "100.117.244.101:27017:27017"
     networks:
       - kstn-network
 
