@@ -337,7 +337,10 @@ jobs:
 
             # 12. TỰ ĐỘNG ROLLBACK NẾU HEALTH CHECK THẤT BẠI
             if [ "$HEALTHY" = false ]; then
-              echo "❌ Health check failed! Initiating AUTOMATIC ROLLBACK..."
+              echo "❌ Health check failed! Dumping container logs before rollback..."
+              docker compose -f docker-compose.prod.yml ps
+              docker compose -f docker-compose.prod.yml logs --tail 100 backend
+              echo "Initiating AUTOMATIC ROLLBACK..."
               if [ -f .env.backup ] && [ -n "$OLD_TAG" ]; then
                 echo "Restoring previous environment (Tag: $OLD_TAG)..."
                 cp .env.backup .env
