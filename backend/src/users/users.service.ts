@@ -229,6 +229,7 @@ export class UsersService {
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
 
     if (!isSystemAdmin) {
+      this.assertNonSystemRoleAssignment(dto.role);
       const dtoFaculties = dto.facultyCodes?.map((c) => c.trim().toUpperCase()) ?? [];
       const dtoMajors = dto.majorCodes?.map((c) => c.trim().toUpperCase()) ?? [];
 
@@ -243,7 +244,10 @@ export class UsersService {
       }
     }
 
-    await this.assertProgramIdsExist(dto.programIds);
+    await this.assertProgramIdsExist(
+      dto.programIds,
+      isSystemAdmin ? undefined : await this.managedMajorCodes(user),
+    );
 
     const existingCode = await this.usersRepository.findByIdentifier(dto.institutionalCode);
     if (existingCode) {
@@ -307,9 +311,19 @@ export class UsersService {
         'Không tìm thấy tài khoản người dùng.',
       );
     }
-    await this.assertProgramIdsExist(dto.programIds);
-
     if (!isSystemAdmin) {
+      if (existing.role === 'SYSTEM_ADMINISTRATOR') {
+        throw new ForbiddenDomainError(
+          ErrorCode.PERMISSION_DENIED,
+          'Chỉ Quản trị viên hệ thống mới có thể cập nhật tài khoản quản trị viên hệ thống.',
+        );
+      }
+      if (dto.role !== undefined && dto.role !== existing.role) {
+        throw new ForbiddenDomainError(
+          ErrorCode.PERMISSION_DENIED,
+          'Chỉ Quản trị viên hệ thống mới có thể thay đổi vai trò tài khoản.',
+        );
+      }
       const isSelf = existing.id === user.id;
       const inMajor = existing.majorCodes?.some((code) => user.majorCodes.includes(code));
       const inFaculty = existing.facultyCodes?.some((code) => user.facultyCodes.includes(code));
@@ -319,7 +333,25 @@ export class UsersService {
           'Tài khoản này không thuộc phạm vi quản lý của bạn.',
         );
       }
+
+      const dtoFaculties = dto.facultyCodes?.map((code) => code.trim().toUpperCase()) ?? [];
+      const dtoMajors = dto.majorCodes?.map((code) => code.trim().toUpperCase()) ?? [];
+      if (
+        (dtoFaculties.length > 0 &&
+          !dtoFaculties.every((code) => user.facultyCodes.includes(code))) ||
+        (dtoMajors.length > 0 && !dtoMajors.every((code) => user.majorCodes.includes(code)))
+      ) {
+        throw new ForbiddenDomainError(
+          ErrorCode.PERMISSION_DENIED,
+          'Bạn chỉ có thể gán phạm vi khoa/ngành thuộc quyền quản lý của mình.',
+        );
+      }
     }
+
+    await this.assertProgramIdsExist(
+      dto.programIds,
+      isSystemAdmin ? undefined : await this.managedMajorCodes(user),
+    );
 
     if (dto.institutionalEmail) {
       const emailUser = await this.usersRepository.findByIdentifier(dto.institutionalEmail);
@@ -640,6 +672,12 @@ export class UsersService {
           'Vui lòng cung cấp đầy đủ thông tin: Họ tên, Mã định danh và Email.',
         );
       }
+      if (!dto.password?.trim()) {
+        throw new ValidationDomainError(
+          ErrorCode.VALIDATION_FAILED,
+          'Vui lòng đặt mật khẩu khởi tạo riêng cho tài khoản người phụ trách.',
+        );
+      }
       const existingCode = await this.usersRepository.findByIdentifier(
         dto.institutionalCode.trim(),
       );
@@ -656,7 +694,7 @@ export class UsersService {
           `Email hoặc mã định danh '${dto.email}' đã được sử dụng.`,
         );
       }
-      const passwordHash = await hash('Password@123', BCRYPT_COST);
+      const passwordHash = await hash(dto.password.trim(), BCRYPT_COST);
       const createdUser = await this.usersRepository.createUser({
         institutionalCode: dto.institutionalCode.trim().toUpperCase(),
         institutionalEmail: dto.email.trim().toLowerCase(),
@@ -852,6 +890,25 @@ export class UsersService {
         'Chỉ Quản trị viên hệ thống có quyền thực hiện thao tác này.',
       );
     }
+  }
+
+  private assertNonSystemRoleAssignment(role: string): void {
+    if (role !== 'STUDENT') {
+      throw new ForbiddenDomainError(
+        ErrorCode.PERMISSION_DENIED,
+        'Chỉ Quản trị viên hệ thống mới có thể tạo tài khoản với vai trò nhân sự hoặc quản trị.',
+      );
+    }
+  }
+
+  private async managedMajorCodes(user: AuthUser): Promise<string[] | undefined> {
+    const majorCodes = new Set(user.majorCodes);
+    if (user.facultyCodes.length) {
+      (await this.programsService.findMajorCodesByFacultyCodes(user.facultyCodes)).forEach((code) =>
+        majorCodes.add(code),
+      );
+    }
+    return majorCodes.size ? [...majorCodes] : undefined;
   }
 
   private async assertProgramIdsExist(programIds?: string[], majorCodes?: string[]): Promise<void> {

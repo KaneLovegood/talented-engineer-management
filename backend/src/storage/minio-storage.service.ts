@@ -29,9 +29,12 @@ export class MinioStorageService implements OnModuleInit {
     this.isMinio = provider.toLowerCase() === 'minio';
     this.endpoint = this.configService.get<string>('MINIO_ENDPOINT') ?? 'http://127.0.0.1:9000';
     this.bucket = this.configService.get<string>('MINIO_BUCKET') ?? 'kstn-achievements';
-    this.accessKey = this.configService.get<string>('MINIO_ROOT_USER') ?? 'minioadmin';
-    this.secretKey =
-      this.configService.get<string>('MINIO_ROOT_PASSWORD') ?? 'KstnMinioSecret2026!';
+    this.accessKey = this.isMinio
+      ? this.configService.getOrThrow<string>('MINIO_ROOT_USER')
+      : (this.configService.get<string>('MINIO_ROOT_USER') ?? '');
+    this.secretKey = this.isMinio
+      ? this.configService.getOrThrow<string>('MINIO_ROOT_PASSWORD')
+      : (this.configService.get<string>('MINIO_ROOT_PASSWORD') ?? '');
     this.useSsl = this.configService.get<string>('MINIO_USE_SSL') === 'true';
 
     if (this.isMinio) {

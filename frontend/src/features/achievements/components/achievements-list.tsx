@@ -14,12 +14,10 @@ import {
   Paperclip,
   Pencil,
   Trash2,
-  Upload,
   X,
   XCircle,
 } from 'lucide-react';
 import React, { useState } from 'react';
-import { useDropzone } from 'react-dropzone';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
@@ -94,31 +92,37 @@ function AchievementFileChips({
     const file = evidence[0];
     const isLoading = loadingPreviewId === file.fileId;
     return (
-      <div className="group inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50">
-        <FileText className="text-accent size-3.5 shrink-0" />
-        <span
-          className="max-w-[170px] truncate text-[11.5px] font-medium text-slate-800"
-          title={file.originalName}
-        >
-          {file.originalName}
-        </span>
-        <div className="flex items-center gap-0.5 border-l border-slate-200 pl-1.5">
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={(e) => {
-              e.stopPropagation();
-              void onPreview(file);
-            }}
-            className="hover:bg-accent-soft hover:text-accent grid size-6 place-items-center rounded text-slate-500 transition-colors"
-            title="Xem trước"
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={(e) => {
+          e.stopPropagation();
+          void onPreview(file);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            void onPreview(file);
+          }
+        }}
+        className="group hover:border-accent/40 focus:ring-accent/20 flex w-[230px] max-w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 shadow-2xs transition-all hover:bg-slate-50 focus:ring-2 focus:outline-hidden"
+        title={`Bấm để xem trước tệp minh chứng: ${file.originalName}`}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          {isLoading ? (
+            <LoaderCircle className="text-accent size-3.5 shrink-0 animate-spin" />
+          ) : (
+            <FileText className="text-accent size-3.5 shrink-0" />
+          )}
+          <span
+            className="truncate text-[11.5px] font-medium text-slate-800"
+            title={file.originalName}
           >
-            {isLoading ? (
-              <LoaderCircle className="text-accent size-3 animate-spin" />
-            ) : (
-              <Eye className="size-3" />
-            )}
-          </button>
+            {file.originalName}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center border-l border-slate-200 pl-1.5">
           <button
             type="button"
             onClick={(e) => {
@@ -126,9 +130,9 @@ function AchievementFileChips({
               void onDownload(file);
             }}
             className="grid size-6 place-items-center rounded text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
-            title="Tải xuống"
+            title="Tải xuống tệp"
           >
-            <Download className="size-3" />
+            <Download className="size-3.5" />
           </button>
         </div>
       </div>
@@ -136,38 +140,29 @@ function AchievementFileChips({
   }
 
   // 2+ files
-  const firstFile = evidence[0];
-  const isLoading = loadingPreviewId === firstFile.fileId;
   return (
-    <div className="group inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50">
-      <Paperclip className="text-accent size-3.5 shrink-0" />
-      <span
-        className="text-accent cursor-pointer text-[11.5px] font-semibold hover:underline"
-        onClick={(e) => {
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={(e) => {
+        e.stopPropagation();
+        onViewAll();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
           e.stopPropagation();
           onViewAll();
-        }}
-        title="Bấm để xem danh sách tất cả các tệp"
-      >
-        {evidence.length} tệp minh chứng
-      </span>
-      <div className="flex items-center gap-0.5 border-l border-slate-200 pl-1.5">
-        <button
-          type="button"
-          disabled={isLoading}
-          onClick={(e) => {
-            e.stopPropagation();
-            void onPreview(firstFile);
-          }}
-          className="hover:bg-accent-soft hover:text-accent grid size-6 place-items-center rounded text-slate-500 transition-colors"
-          title="Xem nhanh tệp đầu tiên"
-        >
-          {isLoading ? (
-            <LoaderCircle className="text-accent size-3 animate-spin" />
-          ) : (
-            <Eye className="size-3" />
-          )}
-        </button>
+        }
+      }}
+      className="group hover:border-accent/40 focus:ring-accent/20 flex w-[230px] max-w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 shadow-2xs transition-all hover:bg-slate-50 focus:ring-2 focus:outline-hidden"
+      title="Bấm để xem danh sách tất cả các tệp minh chứng"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <Paperclip className="text-accent size-3.5 shrink-0" />
+        <span className="text-accent truncate text-[11.5px] font-semibold">
+          {evidence.length} tệp minh chứng
+        </span>
       </div>
     </div>
   );
@@ -296,7 +291,7 @@ export function AchievementsList(props: ListProps) {
                 <th scope="col" className="px-4 py-3 whitespace-nowrap">
                   Ngày nộp
                 </th>
-                <th scope="col" className="min-w-[180px] px-4 py-3 whitespace-nowrap">
+                <th scope="col" className="w-[260px] min-w-[250px] px-4 py-3 whitespace-nowrap">
                   Tệp minh chứng
                 </th>
                 <th scope="col" className="px-4 py-3 text-center whitespace-nowrap">
@@ -397,7 +392,7 @@ export function AchievementsList(props: ListProps) {
                     </td>
 
                     {/* Tệp minh chứng: Dùng FileChip */}
-                    <td className="px-4 py-3.5 align-middle">
+                    <td className="w-[260px] px-4 py-3.5 align-middle">
                       <AchievementFileChips
                         evidence={achievement.evidence}
                         onPreview={handlePreview}
@@ -671,8 +666,6 @@ export function AchievementsList(props: ListProps) {
           onPreview={handlePreview}
           onDownload={handleDownload}
           loadingPreviewId={loadingPreviewId}
-          onUpload={props.onUpload}
-          onReplace={props.onReplace}
         />
       )}
 
@@ -690,8 +683,6 @@ interface DetailModalProps {
   onPreview: (evidence: AchievementEvidence) => void;
   onDownload: (evidence: AchievementEvidence) => void;
   loadingPreviewId: string | null;
-  onUpload: (id: string, file: File) => Promise<void>;
-  onReplace: (id: string, files: File[], removed: AchievementEvidence[]) => Promise<void>;
 }
 
 function AchievementDetailModal({
@@ -702,40 +693,8 @@ function AchievementDetailModal({
   onDownload,
   onEdit,
   onPreview,
-  onReplace,
-  onUpload,
 }: DetailModalProps) {
-  const [markedForRemoval, setMarkedForRemoval] = useState<AchievementEvidence[]>([]);
   const statusInfo = statusClasses[achievement.status] || statusClasses.PENDING;
-
-  const dropzone = useDropzone({
-    accept: { 'application/pdf': ['.pdf'], 'image/png': ['.png'], 'image/jpeg': ['.jpg', '.jpeg'] },
-    disabled: !canEdit || achievement.evidence.length - markedForRemoval.length >= 5,
-    maxSize: 10 * 1024 * 1024,
-    multiple: true,
-    onDrop: async (files) => {
-      const accepted = files.slice(
-        0,
-        Math.max(0, 5 - achievement.evidence.length + markedForRemoval.length),
-      );
-      if (accepted.length === 0) {
-        return;
-      }
-      try {
-        if (markedForRemoval.length) {
-          await onReplace(achievement.id, accepted, markedForRemoval);
-          setMarkedForRemoval([]);
-        } else {
-          await Promise.all(accepted.map((file) => onUpload(achievement.id, file)));
-        }
-      } catch (error) {
-        notifyApiError(error, {
-          fallback: 'Không thể cập nhật minh chứng. Vui lòng thử lại.',
-          id: 'replace-achievement-evidence-error',
-        });
-      }
-    },
-  });
 
   const year =
     achievement.achievementYear ??
@@ -867,71 +826,50 @@ function AchievementDetailModal({
               </p>
             ) : (
               <ul className="space-y-2">
-                {achievement.evidence.map((evidence) => {
-                  const isMarked = markedForRemoval.some((item) => item.fileId === evidence.fileId);
-                  return (
-                    <li
-                      key={evidence.fileId}
-                      className={`flex items-center justify-between gap-2 rounded-lg border p-2.5 text-xs transition-colors ${
-                        isMarked
-                          ? 'border-rose-200 bg-rose-50 text-rose-800'
-                          : 'border-slate-200 bg-white hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <FileText className="text-accent size-4 shrink-0" />
-                        <span className="truncate font-medium text-slate-800">
-                          {evidence.originalName}
-                        </span>
-                        <span className="text-[11px] text-slate-400">
-                          ({(evidence.sizeBytes / 1024).toFixed(1)} KB)
-                        </span>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={loadingPreviewId === evidence.fileId}
-                          onClick={() => onPreview(evidence)}
-                          className="h-7 px-2 text-xs"
-                          title="Xem trước"
-                        >
-                          {loadingPreviewId === evidence.fileId ? (
-                            <LoaderCircle className="text-accent size-3 animate-spin" />
-                          ) : (
-                            <Eye className="size-3 text-slate-600" />
-                          )}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onDownload(evidence)}
-                          className="h-7 px-2 text-xs"
-                          title="Tải về"
-                        >
-                          <Download className="size-3 text-slate-600" />
-                        </Button>
-                      </div>
-                    </li>
-                  );
-                })}
+                {achievement.evidence.map((evidence) => (
+                  <li
+                    key={evidence.fileId}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2.5 text-xs transition-colors hover:bg-slate-50"
+                  >
+                    <div className="flex items-center gap-2 truncate">
+                      <FileText className="text-accent size-4 shrink-0" />
+                      <span className="truncate font-medium text-slate-800">
+                        {evidence.originalName}
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        ({(evidence.sizeBytes / 1024).toFixed(1)} KB)
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={loadingPreviewId === evidence.fileId}
+                        onClick={() => onPreview(evidence)}
+                        className="h-7 px-2 text-xs"
+                        title="Xem trước"
+                      >
+                        {loadingPreviewId === evidence.fileId ? (
+                          <LoaderCircle className="text-accent size-3 animate-spin" />
+                        ) : (
+                          <Eye className="size-3 text-slate-600" />
+                        )}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onDownload(evidence)}
+                        className="h-7 px-2 text-xs"
+                        title="Tải về"
+                      >
+                        <Download className="size-3 text-slate-600" />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
               </ul>
-            )}
-
-            {/* Drag & Drop to add files directly */}
-            {canEdit && achievement.evidence.length < 5 && (
-              <div
-                {...dropzone.getRootProps()}
-                className="hover:border-accent mt-3 cursor-pointer rounded-xl border-2 border-dashed border-slate-200 p-4 text-center transition-colors hover:bg-slate-50"
-              >
-                <input {...dropzone.getInputProps()} />
-                <Upload className="mx-auto size-5 text-slate-400" />
-                <p className="mt-1 text-xs font-medium text-slate-600">
-                  Kéo thả hoặc bấm để tải thêm tệp minh chứng (PDF, JPG, PNG tối đa 10MB)
-                </p>
-              </div>
             )}
           </div>
         </div>

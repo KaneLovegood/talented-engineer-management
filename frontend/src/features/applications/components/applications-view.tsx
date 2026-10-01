@@ -15,7 +15,6 @@ import {
   FileCheck2,
   FileText,
   FileUser,
-  GraduationCap,
   LoaderCircle,
   Lock,
   Printer,
@@ -25,7 +24,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
@@ -43,6 +42,7 @@ import {
   updateReviewerApplicationStatus,
 } from '@/features/achievements/api/achievements.api';
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
+import { StudentApplicationStepper } from '@/features/achievements/components/student-application-stepper';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
 import { myAchievementsQueryOptions } from '@/features/achievements/hooks/achievements.queries';
 import type {
@@ -64,12 +64,6 @@ import { getPrograms } from '@/features/programs/api/programs.api';
 import { previewEvidenceStatusCopy } from '@/features/scoring/utils/preview-evidence-status';
 import { notification } from '@/lib/notification';
 import { cn, formatDate } from '@/lib/utils';
-
-import { StudentApplicationCriteriaTab } from './student-application-criteria-tab';
-import { StudentApplicationDrawer } from './student-application-drawer';
-import { StudentApplicationFormTab } from './student-application-form-tab';
-import { StudentDocumentPreviewModal } from './student-document-preview-modal';
-import { StudentStudyPlanTab } from './student-study-plan-tab';
 
 const statusDisplayNames: Record<string, string> = APPLICATION_STATUS_LABELS;
 
@@ -2173,30 +2167,15 @@ function CriterionEvidenceItem({
 }
 
 function StudentApplicationsView() {
-  const { user } = useRbac();
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const targetId = searchParams.get('id') || searchParams.get('cycleId');
-  const [selectedApp, setSelectedApp] = useState<any | null>(null);
-  const [studentTab, setStudentTab] = useState<'CRITERIA' | 'APPLICATION_FORM' | 'STUDY_PLAN'>(
-    'CRITERIA',
-  );
-  const [isExportingStudentPdf, setIsExportingStudentPdf] = useState(false);
+  const queryClient = useQueryClient();
+  const cycleIdParam = searchParams.get('cycleId');
+  const idParam = searchParams.get('id');
 
-  // Document Modal & Drawer states
-  const [isFullDocModalOpen, setIsFullDocModalOpen] = useState(false);
-  const [fullDocType, setFullDocType] = useState<'LETTER' | 'PLAN'>('LETTER');
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [drawerType, setDrawerType] = useState<'LETTER' | 'PLAN' | null>(null);
+  const [selectedCycleId, setSelectedCycleId] = useState<string | null>(cycleIdParam);
 
-  // File Preview Lightbox State
-  const [previewFile, setPreviewFile] = useState<{
-    fileId: string;
-    originalName: string;
-    url: string;
-  } | null>(null);
-  const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
-
-  // Queries for student applications, cycles, achievements, achievement types
+  // Queries for student applications, cycles, achievements
   const { data: applications = [], isPending: isPendingApps } = useQuery({
     queryKey: ['student-applications'],
     queryFn: getMyApplications,
@@ -2211,584 +2190,48 @@ function StudentApplicationsView() {
     ...myAchievementsQueryOptions(true),
   });
 
-  const { data: achievementTypes = [] } = useQuery({
-    queryKey: ['achievement-types'],
-    queryFn: getAchievementTypes,
-  });
-
   useEffect(() => {
-    if (targetId && applications.length > 0) {
+    const cid = searchParams.get('cycleId');
+    const id = searchParams.get('id');
+    if (cid) {
+      setSelectedCycleId(cid);
+    } else if (id && applications.length > 0) {
       const match = applications.find(
         (a: any) =>
-          a.id === targetId ||
-          a.cycleId === targetId ||
-          (typeof a.id === 'string' && a.id.toLowerCase() === targetId.toLowerCase()) ||
-          (typeof a.cycleId === 'string' && a.cycleId.toLowerCase() === targetId.toLowerCase()),
+          a.id === id ||
+          a.cycleId === id ||
+          (typeof a.id === 'string' && a.id.toLowerCase() === id.toLowerCase()) ||
+          (typeof a.cycleId === 'string' && a.cycleId.toLowerCase() === id.toLowerCase()),
       );
-      if (match) {
-        setSelectedApp(match);
+      if (match?.cycleId) {
+        setSelectedCycleId(match.cycleId);
       }
+    } else if (!cid && !id) {
+      setSelectedCycleId(null);
     }
-  }, [targetId, applications]);
+  }, [searchParams, applications]);
 
   const handleBackToList = () => {
-    setSelectedApp(null);
-    window.history.replaceState(null, '', '/dashboard/applications');
+    setSelectedCycleId(null);
+    router.push('/dashboard/applications');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handlePreviewFile = async (file: { fileId: string; originalName: string }) => {
-    try {
-      setLoadingPreviewId(file.fileId);
-      const response = await apiClient.get<Blob>(`/achievement-evidence/${file.fileId}/download`, {
-        responseType: 'blob',
-      });
-      const url = URL.createObjectURL(response.data);
-      setPreviewFile({
-        fileId: file.fileId,
-        originalName: file.originalName,
-        url,
-      });
-    } catch {
-      notification.error('Không thể tải tệp minh chứng để xem trước. Vui lòng thử lại.');
-    } finally {
-      setLoadingPreviewId(null);
-    }
-  };
-
-  const handleDownloadFile = async (file: { fileId: string; originalName: string }) => {
-    try {
-      const response = await apiClient.get<Blob>(`/achievement-evidence/${file.fileId}/download`, {
-        responseType: 'blob',
-      });
-      const url = URL.createObjectURL(response.data);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = file.originalName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch {
-      notification.error('Không thể tải tệp minh chứng xuống. Vui lòng thử lại.');
-    }
-  };
-
-  const closePreview = () => {
-    if (previewFile?.url) {
-      URL.revokeObjectURL(previewFile.url);
-    }
-    setPreviewFile(null);
-  };
-
-  const achievementsMap = useMemo(
-    () => new Map(achievements.map((ach) => [ach.id, ach])),
-    [achievements],
-  );
-
-  const approvedApps = applications.filter((a) => a.status === 'APPROVED');
-  const underReviewApps = applications.filter(
-    (a) => a.status === 'UNDER_REVIEW' || a.status === 'SUBMITTED',
-  );
-  const supplementApps = applications.filter((a) => a.status === 'NEEDS_SUPPLEMENT');
-
-  const { data: cycleDetail } = useQuery({
-    queryKey: ['student-admission-cycle-detail', selectedApp?.cycleId],
-    queryFn: () => getAdmissionCycle(selectedApp.cycleId),
-    enabled: !!selectedApp?.cycleId,
-  });
-
-  // Selected application cycle criteria
-  const matchingCycle = useMemo(() => {
-    if (!selectedApp) {
-      return null;
-    }
-    return cycleDetail || cycles.find((c) => c.id === selectedApp.cycleId) || null;
-  }, [selectedApp, cycleDetail, cycles]);
-
-  const cycleForStudentPreview: ActiveCycle = useMemo(() => {
-    if (matchingCycle) {
-      return {
-        ...matchingCycle,
-        id: selectedApp?.cycleId || matchingCycle.id,
-        name: selectedApp?.cycleName || matchingCycle.name,
-        programName: selectedApp?.programName || matchingCycle.programName || '',
-        academicYear: selectedApp?.studyPlan?.academicYear || matchingCycle.academicYear || '',
-      };
-    }
-    return {
-      id: selectedApp?.cycleId || '',
-      name: selectedApp?.cycleName || '',
-      type: 'ADMISSION',
-      programId: selectedApp?.programId || '',
-      programName: selectedApp?.programName || '',
-      programCode: '',
-      facultyName: '',
-      academicYear: selectedApp?.studyPlan?.academicYear || '',
-      roundNumber: 1,
-      allowPaperSubmission: false,
-      applicationStartAt: '',
-      applicationEndAt: '',
-      isExpired: false,
-      scoringRuleSet: {
-        id: '',
-        code: '',
-        versionCode: '',
-        title: '',
-      },
-      criteria: [],
-      applicationFormTemplate: null,
-    };
-  }, [selectedApp, matchingCycle]);
-
-  const studentSelectionsMap: Record<string, string[]> = useMemo(() => {
-    if (!selectedApp?.selections) {
-      return {};
-    }
-    const map: Record<string, string[]> = {};
-    for (const sel of selectedApp.selections) {
-      if (sel.criterionCode) {
-        const ids: string[] = sel.achievementIds?.length
-          ? sel.achievementIds
-          : sel.items?.map((i: any) => i.sourceAchievementId || i.id).filter(Boolean) || [];
-        map[sel.criterionCode] = ids;
-      }
-    }
-    return map;
-  }, [selectedApp?.selections]);
-
-  const allStudentAchievementsForPreview: StudentAchievement[] = useMemo(() => {
-    const list: StudentAchievement[] = [...achievements];
-    if (selectedApp?.selections) {
-      for (const sel of selectedApp.selections) {
-        if (sel.items) {
-          for (const item of sel.items) {
-            const id = item.sourceAchievementId || item.id;
-            if (id && !list.some((a) => a.id === id)) {
-              list.push({
-                id,
-                title: item.title || item.snapshot?.title || 'Thành tích',
-                achievementTypeName: item.snapshot?.achievementTypeName || 'Thành tích',
-                category: item.snapshot?.category,
-                numericValue: item.snapshot?.numericValue,
-                textValue: item.snapshot?.textValue,
-                level: item.snapshot?.level,
-                attributes: item.snapshot?.attributes || {},
-                status: item.reviewStatus,
-                reviewerComment: item.reviewerComment,
-                evidenceFiles: item.snapshot?.evidenceFiles || item.snapshot?.files || [],
-                ...item.snapshot,
-              });
-            }
-          }
-        }
-      }
-    }
-    return list;
-  }, [achievements, selectedApp?.selections]);
-
-  const handleExportStudentPdf = async () => {
-    try {
-      setIsExportingStudentPdf(true);
-      const studentCode = user?.institutionalCode || selectedApp?.studentCode || 'SV';
-      let targetElements: HTMLElement[] = [];
-      let fileName = '';
-      let successMsg = '';
-
-      if (studentTab === 'STUDY_PLAN') {
-        const planEl =
-          document.getElementById('kstn-study-plan-document') ||
-          document.getElementById('kstn-export-full-plan');
-        if (!planEl) {
-          throw new Error('Không tìm thấy nội dung Kế hoạch học tập để xuất PDF.');
-        }
-        targetElements = [planEl];
-        fileName = `Ke_hoach_hoc_tap_KSTN_${studentCode}.pdf`;
-        successMsg = 'Đã xuất và tải xuống tệp PDF Kế hoạch học tập!';
-      } else {
-        // Khi ở tab 'APPLICATION_FORM' hoặc 'CRITERIA': Chỉ xuất Đơn xin xét tuyển
-        const letterEl =
-          document.getElementById('kstn-application-letter') ||
-          document.getElementById('kstn-export-full-letter');
-        if (!letterEl) {
-          throw new Error('Không tìm thấy nội dung Đơn xin xét tuyển để xuất PDF.');
-        }
-        targetElements = [letterEl];
-        fileName = `Don_xin_xet_tuyen_KSTN_${studentCode}.pdf`;
-        successMsg = 'Đã xuất và tải xuống tệp PDF Đơn xin xét tuyển!';
-      }
-
-      const res = await exportApplicationAndStudyPlanPdf(targetElements, fileName);
-      res.download();
-      notification.success(successMsg);
-    } catch (err: any) {
-      notification.error(err.message || 'Không thể xuất tệp PDF.');
-    } finally {
-      setIsExportingStudentPdf(false);
-    }
-  };
-
-  // File Preview Lightbox Modal
-  const previewLightbox = previewFile ? (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-60 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-      onClick={closePreview}
-    >
-      <div
-        className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
-          <div className="flex items-center gap-2 truncate">
-            <FileText className="text-accent size-4 shrink-0" />
-            <span className="truncate text-xs font-bold text-slate-800">
-              {previewFile.originalName}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <a
-              href={previewFile.url}
-              download={previewFile.originalName}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <Download className="size-3.5" /> Tải về
-            </a>
-            <button
-              type="button"
-              onClick={closePreview}
-              className="grid size-7 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-        </div>
-        <div className="flex flex-1 items-center justify-center overflow-auto bg-slate-100/50 p-4">
-          {/\.(png|jpe?g|webp|svg)$/i.test(previewFile.originalName) ? (
-            <img
-              src={previewFile.url}
-              alt={previewFile.originalName}
-              className="max-h-[75vh] w-auto max-w-full rounded-lg object-contain shadow-md"
-            />
-          ) : /\.pdf$/i.test(previewFile.originalName) ? (
-            <iframe
-              src={previewFile.url}
-              title={previewFile.originalName}
-              className="h-[75vh] w-full rounded-lg border-0 bg-white shadow-md"
-            />
-          ) : (
-            <div className="p-8 text-center">
-              <FileText className="mx-auto mb-3 size-16 text-slate-400" />
-              <p className="text-sm font-semibold text-slate-700">
-                Định dạng tệp này không hỗ trợ xem trước trực tiếp.
-              </p>
-              <a
-                href={previewFile.url}
-                download={previewFile.originalName}
-                className="bg-accent hover:bg-accent-strong mt-3 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold text-white"
-              >
-                <Download className="size-4" /> Tải về để xem
-              </a>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  ) : null;
-
   // IN-PAGE DETAILED VIEW FOR SELECTED APPLICATION
-  if (selectedApp) {
+  if (selectedCycleId) {
     return (
       <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-[1440px] space-y-4 px-4 pt-20 sm:px-6 lg:px-8">
-          {/* Detailed Application Card */}
-          <section className="overflow-hidden rounded-[14px] border border-[#E4E8EF] bg-white shadow-xs">
-            {/* Header: Unified Single-Row Compact Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E8EF] bg-white px-5 py-3 sm:px-6">
-              {/* Left: Back Button + Title + Program Badge */}
-              <div className="flex min-w-0 items-center gap-3">
-                <BackButton
-                  onClick={handleBackToList}
-                  title="Quay lại danh sách hồ sơ"
-                  className="size-8 shrink-0 rounded-[8px] border border-[#E4E8EF] bg-white text-slate-600 shadow-none transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-                />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-base font-bold text-slate-900 sm:text-lg">
-                      {selectedApp.cycleName || matchingCycle?.name || 'Chi tiết Hồ sơ xét tuyển'}
-                    </h1>
-                    {(selectedApp.programName || matchingCycle?.programName) && (
-                      <span className="inline-flex items-center rounded-md border border-blue-100 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
-                        {selectedApp.programName || matchingCycle?.programName}
-                        {selectedApp.facultyName ? ` • ${selectedApp.facultyName}` : ''}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Right: Submission Date & Total Score */}
-              <div className="flex flex-wrap items-center gap-3 text-xs">
-                {selectedApp.submittedAt && (
-                  <span className="text-slate-500">
-                    Ngày nộp:{' '}
-                    <strong className="font-semibold text-slate-700">
-                      {new Date(selectedApp.submittedAt).toLocaleDateString('vi-VN')}
-                    </strong>
-                  </span>
-                )}
-                {(selectedApp.status === 'APPROVED' ||
-                  selectedApp.status === 'SCORED' ||
-                  selectedApp.status === 'PUBLISHED') &&
-                  selectedApp.totalScore !== undefined &&
-                  selectedApp.totalScore !== null && (
-                    <div className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs">
-                      <span className="font-medium text-slate-600">Điểm tổng kết:</span>
-                      <span className="font-mono font-bold text-blue-700">
-                        {Number(selectedApp.totalScore).toFixed(2)}
-                      </span>
-                    </div>
-                  )}
-              </div>
-            </div>
-
-            {/* Tab Navigation for Student View */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E8EF] bg-white px-5 pt-2 sm:px-6">
-              <div className="flex flex-wrap gap-1 sm:gap-2">
-                <button
-                  type="button"
-                  onClick={() => setStudentTab('CRITERIA')}
-                  className={cn(
-                    'flex items-center gap-2 border-b-2 px-3 pb-3 text-sm font-bold transition-all',
-                    studentTab === 'CRITERIA'
-                      ? 'border-accent text-accent'
-                      : 'border-transparent text-slate-500 hover:text-slate-800',
-                  )}
-                >
-                  <FileCheck2 className="size-4" />
-                  Tiêu chí xét tuyển & Đánh giá ({selectedApp.selections?.length || 0})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStudentTab('APPLICATION_FORM')}
-                  className={cn(
-                    'flex items-center gap-2 border-b-2 px-3 pb-3 text-sm font-bold transition-all',
-                    studentTab === 'APPLICATION_FORM'
-                      ? 'border-accent text-accent'
-                      : 'border-transparent text-slate-500 hover:text-slate-800',
-                  )}
-                >
-                  <FileText className="size-4" />
-                  Đơn xin xét tuyển
-                  {selectedApp.applicationPdfFileId && (
-                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
-                      PDF đã lưu
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStudentTab('STUDY_PLAN')}
-                  className={cn(
-                    'flex items-center gap-2 border-b-2 px-3 pb-3 text-sm font-bold transition-all',
-                    studentTab === 'STUDY_PLAN'
-                      ? 'border-accent text-accent'
-                      : 'border-transparent text-slate-500 hover:text-slate-800',
-                  )}
-                >
-                  <GraduationCap className="size-4" />
-                  Kế hoạch học tập
-                  {selectedApp.studyPlan?.items?.length ? (
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                      {selectedApp.studyPlan.items.length} mục
-                    </span>
-                  ) : null}
-                </button>
-              </div>
-
-              {/* Quick Actions (Export / Print / View PDF) */}
-              <div className="flex items-center gap-2 pb-2.5">
-                {selectedApp.applicationPdfFileId && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      void handlePreviewFile({
-                        fileId: selectedApp.applicationPdfFileId,
-                        originalName: `Ho_so_KSTN_${user?.institutionalCode || 'SV'}.pdf`,
-                      })
-                    }
-                    className="h-8 gap-1.5 border-blue-200 bg-blue-50 text-xs font-semibold text-blue-700 hover:bg-blue-100"
-                  >
-                    <Eye className="size-3.5" /> Xem PDF đã lưu
-                  </Button>
-                )}
-                {studentTab !== 'CRITERIA' && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isExportingStudentPdf}
-                      onClick={() => void handleExportStudentPdf()}
-                      title={
-                        studentTab === 'STUDY_PLAN'
-                          ? 'Tải tệp PDF Kế hoạch học tập'
-                          : 'Tải tệp PDF Đơn xin xét tuyển'
-                      }
-                      className="h-8 gap-1.5 border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      {isExportingStudentPdf ? (
-                        <LoaderCircle className="text-accent size-3.5 animate-spin" />
-                      ) : (
-                        <Download className="size-3.5" />
-                      )}
-                      Tải PDF
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => window.print()}
-                      className="h-8 gap-1.5 border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      <Printer className="size-3.5" /> In
-                    </Button>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Application Content Body */}
-            {studentTab === 'CRITERIA' ? (
-              <StudentApplicationCriteriaTab
-                selectedApp={selectedApp}
-                matchingCycle={matchingCycle}
-                achievementsMap={achievementsMap}
-                achievementTypes={achievementTypes}
-                handlePreviewFile={handlePreviewFile}
-                handleDownloadFile={handleDownloadFile}
-                loadingPreviewId={loadingPreviewId}
-                onViewApplicationForm={() => setStudentTab('APPLICATION_FORM')}
-                onViewStudyPlan={() => setStudentTab('STUDY_PLAN')}
-                onOpenDrawer={(type) => {
-                  setDrawerType(type);
-                  setIsDrawerOpen(true);
-                }}
-              />
-            ) : studentTab === 'APPLICATION_FORM' ? (
-              <StudentApplicationFormTab
-                selectedApp={selectedApp}
-                cycle={cycleForStudentPreview}
-                applicationForm={selectedApp.applicationForm || {}}
-                achievements={allStudentAchievementsForPreview}
-                selections={studentSelectionsMap}
-              />
-            ) : (
-              <StudentStudyPlanTab
-                selectedApp={selectedApp}
-                matchingCycle={matchingCycle}
-                studyPlan={selectedApp.studyPlan}
-                studentName={selectedApp.studentName || user?.name}
-                studentCode={user?.institutionalCode || selectedApp.studentCode}
-              />
-            )}
-          </section>
-
-          {/* Off-screen Complete Dossier Container for Reliable PDF Export */}
-          <div
-            aria-hidden="true"
-            className="print:hidden"
-            style={{
-              position: 'fixed',
-              left: '-9999px',
-              top: 0,
-              width: '800px',
-              pointerEvents: 'none',
-              zIndex: -9999,
+        <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
+          <StudentApplicationStepper
+            cycleId={selectedCycleId}
+            achievements={achievements}
+            initialTab="APPLY_STEPPER"
+            onApplicationChanged={async () => {
+              await queryClient.invalidateQueries({ queryKey: ['student-applications'] });
             }}
-          >
-            <div id="kstn-export-full-letter">
-              <KstnApplicationLetterPreview
-                achievements={allStudentAchievementsForPreview}
-                applicationForm={selectedApp.applicationForm || {}}
-                cycle={cycleForStudentPreview}
-                selections={studentSelectionsMap}
-                submittedAt={selectedApp.submittedAt}
-                readOnly
-              />
-            </div>
-            <div id="kstn-export-full-plan" className="mt-8">
-              <StudyPlanDocument
-                studyPlan={selectedApp.studyPlan}
-                studentName={selectedApp.studentName || user?.name}
-                studentCode={user?.institutionalCode || selectedApp.studentCode}
-                submittedAt={selectedApp.submittedAt}
-                defaultProgramName={selectedApp.programName}
-                defaultAcademicYear={
-                  matchingCycle?.academicYear || selectedApp.studyPlan?.academicYear
-                }
-              />
-            </div>
-          </div>
+            onClose={handleBackToList}
+          />
         </div>
-
-        {/* Full Document Modal (Phụ lục 1 / Lộ trình học tập chính thức) */}
-        <StudentDocumentPreviewModal
-          isOpen={isFullDocModalOpen}
-          onClose={() => setIsFullDocModalOpen(false)}
-          title={
-            fullDocType === 'LETTER'
-              ? 'Đơn xin xét tuyển (Theo mẫu Phụ lục 1)'
-              : 'Bản cam kết & Kế hoạch học tập KSTN'
-          }
-          subtitle={
-            fullDocType === 'LETTER'
-              ? 'Văn bản hành chính chính thức theo mẫu Phụ lục 1 ban hành kèm Quyết định'
-              : 'Kế hoạch học tập và phát triển năng lực của sinh viên'
-          }
-          onExportPdf={() => void handleExportStudentPdf()}
-          isExportingPdf={isExportingStudentPdf}
-          onPrint={() => window.print()}
-        >
-          {fullDocType === 'LETTER' ? (
-            <KstnApplicationLetterPreview
-              achievements={allStudentAchievementsForPreview}
-              applicationForm={selectedApp.applicationForm || {}}
-              cycle={cycleForStudentPreview}
-              selections={studentSelectionsMap}
-              submittedAt={selectedApp.submittedAt}
-              readOnly
-            />
-          ) : (
-            <StudyPlanDocument
-              studyPlan={selectedApp.studyPlan}
-              studentName={selectedApp.studentName || user?.name}
-              studentCode={user?.institutionalCode || selectedApp.studentCode}
-              submittedAt={selectedApp.submittedAt}
-              defaultProgramName={selectedApp.programName}
-              defaultAcademicYear={
-                matchingCycle?.academicYear || selectedApp.studyPlan?.academicYear
-              }
-            />
-          )}
-        </StudentDocumentPreviewModal>
-
-        {/* Slide-over Drawer for Tab 1 Quick View */}
-        <StudentApplicationDrawer
-          isOpen={isDrawerOpen}
-          onClose={() => setIsDrawerOpen(false)}
-          type={drawerType}
-          selectedApp={selectedApp}
-          matchingCycle={matchingCycle}
-          applicationForm={selectedApp.applicationForm}
-          studyPlan={selectedApp.studyPlan}
-          onSwitchToTab={(tab) => setStudentTab(tab)}
-        />
-
-        {previewLightbox}
       </main>
     );
   }
@@ -2927,7 +2370,13 @@ function StudentApplicationsView() {
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => setSelectedApp(app)}
+                              onClick={() => {
+                                setSelectedCycleId(app.cycleId);
+                                router.push(
+                                  `/dashboard/applications?id=${app.id || app.cycleId}&cycleId=${app.cycleId}`,
+                                );
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
                               className="border-accent/30 text-accent hover:bg-accent h-8 px-3 text-xs font-semibold shadow-2xs hover:text-white"
                             >
                               <Eye className="mr-1.5 size-3.5" /> Xem hồ sơ
@@ -2943,8 +2392,6 @@ function StudentApplicationsView() {
           )}
         </section>
       </div>
-
-      {previewLightbox}
     </main>
   );
 }

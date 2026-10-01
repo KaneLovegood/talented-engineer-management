@@ -2,7 +2,7 @@ import { Readable } from 'node:stream';
 
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import { type Model, Types } from 'mongoose';
 
 import {
   type ApplicationDocument,
@@ -118,18 +118,19 @@ export class NotificationsService implements OnModuleInit {
   // ─── Notification creation ─────────────────────────────────────────
 
   async createNotification(input: CreateNotificationInput): Promise<NotificationDocument> {
+    const channel = input.channel ?? 'BOTH';
     const notification = await this.notificationModel.create({
       _id: undefined,
       ...input,
-      channel: input.channel ?? 'BOTH',
+      channel,
     });
 
-    if (input.channel === 'IN_APP' || input.channel === 'BOTH') {
+    if (channel === 'IN_APP' || channel === 'BOTH') {
       this.sendToUser(input.recipientUserId, this.toResponse(notification));
     }
 
-    if (input.channel === 'EMAIL' || input.channel === 'BOTH') {
-      await this.sendEmailNotification(input.recipientUserId, input);
+    if (channel === 'EMAIL' || channel === 'BOTH') {
+      await this.sendEmailNotification(notification?._id, input.recipientUserId, input);
     }
 
     return notification;
@@ -323,11 +324,15 @@ export class NotificationsService implements OnModuleInit {
       return [];
     }
 
-    const studentIds = enrollments.map((e) => e.studentId);
+    const studentIds = enrollments.map((e) => e.studentId).filter(Boolean);
+    const validObjectIds = studentIds.filter((sid) => Types.ObjectId.isValid(sid));
     const users = await this.authUserModel
       .find({
         role: 'STUDENT',
-        $or: studentIds.map((sid) => ({ institutionalCode: sid })).filter(Boolean),
+        $or: [
+          ...(validObjectIds.length > 0 ? [{ _id: { $in: validObjectIds } }] : []),
+          { institutionalCode: { $in: studentIds } },
+        ],
       })
       .select({ _id: 1 })
       .lean()
@@ -337,8 +342,12 @@ export class NotificationsService implements OnModuleInit {
   }
 
   private async findStudentUserByStudentId(studentId: string): Promise<AuthUserDocument | null> {
+    const isObjectId = Types.ObjectId.isValid(studentId);
     return this.authUserModel
-      .findOne({ institutionalCode: studentId, role: 'STUDENT' })
+      .findOne({
+        $or: [...(isObjectId ? [{ _id: studentId }] : []), { institutionalCode: studentId }],
+        role: 'STUDENT',
+      })
       .lean()
       .exec();
   }
@@ -374,6 +383,7 @@ export class NotificationsService implements OnModuleInit {
   // ─── Email dispatch ───────────────────────────────────────────────
 
   private async sendEmailNotification(
+    notificationId: string | undefined,
     userId: string,
     input: CreateNotificationInput,
   ): Promise<void> {
@@ -403,15 +413,19 @@ export class NotificationsService implements OnModuleInit {
         to: email,
       });
 
-      await this.notificationModel.updateOne(
-        { recipientUserId: userId, type: input.type, title: input.title },
-        { $set: { deliveryStatus: 'SENT' } },
-      );
+      if (notificationId) {
+        await this.notificationModel.updateOne(
+          { _id: notificationId },
+          { $set: { deliveryStatus: 'SENT' } },
+        );
+      }
     } catch (error) {
-      await this.notificationModel.updateOne(
-        { recipientUserId: userId, type: input.type, title: input.title },
-        { $set: { deliveryStatus: 'FAILED' } },
-      );
+      if (notificationId) {
+        await this.notificationModel.updateOne(
+          { _id: notificationId },
+          { $set: { deliveryStatus: 'FAILED' } },
+        );
+      }
       this.logger.error(
         `Email delivery failed for user ${userId}`,
         error instanceof Error ? error.stack : String(error),
@@ -425,12 +439,12 @@ export class NotificationsService implements OnModuleInit {
     lines.push(`<p>${input.message}</p>`);
     if (input.data?.cycleId) {
       lines.push(
-        `<p><a href="${process.env.FRONTEND_URL || ''}/dashboard/cycles?cycleId=${input.data.cycleId}">Xem chi tiết đợt tuyển sinh</a></p>`,
+        `<p><a href="${process.env.FRONTEND_URL || ''}/dashboard/admission-cycles/${input.data.cycleId}">Xem chi tiết đợt tuyển sinh</a></p>`,
       );
     }
     if (input.data?.applicationId) {
       lines.push(
-        `<p><a href="${process.env.FRONTEND_URL || ''}/dashboard/applications?id=${input.data.applicationId}">Xem chi tiết hồ sơ</a></p>`,
+        `<p><a href="${process.env.FRONTEND_URL || ''}/dashboard/applications">Xem chi tiết hồ sơ</a></p>`,
       );
     }
     lines.push('<hr>');

@@ -26,6 +26,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
   const [name, setName] = useState('');
   const [institutionalCode, setInstitutionalCode] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [majorCode, setMajorCode] = useState('');
   const [selectedPrograms, setSelectedPrograms] = useState<string[]>([]);
   const [selectedRuleSets, setSelectedRuleSets] = useState<string[]>([]);
@@ -47,6 +48,7 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
     setName('');
     setInstitutionalCode('');
     setEmail('');
+    setPassword('');
     setMajorCode('');
     setSelectedPrograms([]);
     setSelectedRuleSets([]);
@@ -71,10 +73,15 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
         notification.error('Vui lòng điền đầy đủ họ tên, mã định danh và email.');
         return;
       }
+      if (password.length < 12) {
+        notification.error('Mật khẩu khởi tạo phải có ít nhất 12 ký tự.');
+        return;
+      }
       addMutation.mutate({
         name: name.trim(),
         institutionalCode: institutionalCode.trim().toUpperCase(),
         email: email.trim().toLowerCase(),
+        password,
         majorCodes: majorCode ? [majorCode] : [],
         programIds: selectedPrograms,
         scoringRuleSetIds: selectedRuleSets,
@@ -207,6 +214,21 @@ export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogPr
                     required={mode === 'CREATE_NEW'}
                   />
                 </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Mật khẩu khởi tạo <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={12}
+                  placeholder="Ít nhất 12 ký tự"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="focus:border-accent focus:ring-accent/10 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none focus:ring-2"
+                  required={mode === 'CREATE_NEW'}
+                />
               </div>
               {options?.majors.length ? (
                 <div>

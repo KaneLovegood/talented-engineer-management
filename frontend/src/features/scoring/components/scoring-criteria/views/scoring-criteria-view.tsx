@@ -201,8 +201,17 @@ function EvaluationCriteriaManageView({
   const requiresNewVersion = isManageable && selectedVersion?.status === 'PUBLISHED' && !isEditable;
   const isVersionUnused = selectedVersion?.usage?.isInUse === false;
   const saveMutation = useMutation({
-    mutationFn: ({ id, input }: { id?: string; input: CriterionInput }) =>
-      saveCriterion(selectedVersionId, input, id),
+    mutationFn: ({
+      id,
+      input,
+      isPartial,
+      diff,
+    }: {
+      id?: string;
+      input: CriterionInput;
+      isPartial?: boolean;
+      diff?: Partial<CriterionInput>;
+    }) => saveCriterion(selectedVersionId, input, id, { isPartial, diff }),
     onSuccess: (saved) => {
       queryClient.setQueryData<EvaluationCriterion[]>(
         scoringQueryKeys.criteria(selectedVersionId),
@@ -255,9 +264,14 @@ function EvaluationCriteriaManageView({
     ]);
   }
 
-  async function save(input: CriterionInput, id?: string) {
+  async function save(
+    input: CriterionInput,
+    id?: string,
+    isPartial?: boolean,
+    diff?: Partial<CriterionInput>,
+  ) {
     try {
-      await saveMutation.mutateAsync({ id, input });
+      await saveMutation.mutateAsync({ id, input, isPartial, diff });
       setEditing(null);
       setShowForm(false);
       notification.success(id ? 'Đã cập nhật tiêu chí.' : 'Đã thêm tiêu chí.');
@@ -274,6 +288,8 @@ function EvaluationCriteriaManageView({
       await deleteMutation.mutateAsync(id);
       notification.success('Đã xóa tiêu chí.');
       setDeleteCriterionId(null);
+      setEditing(null);
+      setShowForm(false);
       await queryClient.invalidateQueries({
         queryKey: scoringQueryKeys.versions(selectedRuleSetId),
       });
@@ -282,6 +298,7 @@ function EvaluationCriteriaManageView({
         fallback: 'Không thể xóa tiêu chí. Vui lòng thử lại.',
         id: 'delete-criterion-error',
       });
+      throw error;
     }
   }
 
@@ -427,7 +444,7 @@ function EvaluationCriteriaManageView({
     return <AccessDeniedView />;
   }
 
-  if ((showForm || Boolean(editing)) && isEditable) {
+  if (showForm || Boolean(editing)) {
     return (
       <CriterionErrorBoundary>
         <ScoringCriterionForm
@@ -441,6 +458,7 @@ function EvaluationCriteriaManageView({
             setShowForm(false);
           }}
           onSave={save}
+          onDelete={isEditable && canDeleteCriteria ? remove : undefined}
         />
       </CriterionErrorBoundary>
     );
@@ -694,18 +712,18 @@ function EvaluationCriteriaManageView({
           ) : null}
 
           <section
-            className="overflow-hidden rounded-xl border border-[#EAEAEA] bg-white"
+            className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs"
             aria-labelledby="criteria-title"
           >
-            <header className="flex flex-col gap-3 border-b border-[#EAEAEA] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <header className="flex flex-col gap-3 border-b border-slate-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <div>
                 <h2
                   id="criteria-title"
-                  className="text-base font-semibold text-stone-900 sm:text-lg"
+                  className="text-base font-semibold text-slate-900 sm:text-lg"
                 >
                   Danh sách tiêu chí
                 </h2>
-                <p className="mt-0.5 text-xs text-stone-500">
+                <p className="mt-0.5 text-xs text-slate-500">
                   {criteria.length} tiêu chí ·{' '}
                   {isPublishedAndEditable
                     ? 'Đang chỉnh sửa trực tiếp bản đã công bố'
@@ -726,7 +744,7 @@ function EvaluationCriteriaManageView({
                     type="button"
                     variant="outline"
                     onClick={() => setShowReuseLibrary(true)}
-                    className="h-9 w-44 rounded-lg border-[#EAEAEA] bg-white text-xs font-semibold text-stone-700 hover:bg-stone-50 hover:text-stone-900"
+                    className="h-9 rounded-lg border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900"
                   >
                     Dùng lại tiêu chí cũ
                   </Button>
@@ -736,7 +754,7 @@ function EvaluationCriteriaManageView({
                       setEditing(null);
                       setShowForm(true);
                     }}
-                    className="bg-accent hover:bg-accent-strong h-9 w-44 rounded-lg text-xs font-semibold text-white"
+                    className="bg-accent hover:bg-accent-strong h-9 rounded-lg px-4 text-xs font-semibold text-white shadow-xs"
                   >
                     Thêm tiêu chí
                   </Button>
@@ -784,8 +802,12 @@ function EvaluationCriteriaManageView({
               <ScoringCriteriaTable
                 criteria={criteria}
                 isBusy={isBusy}
-                isEditable={isEditable}
-                onDelete={(criterionId) => setDeleteCriterionId(criterionId)}
+                isEditable={isEditable && canDeleteCriteria}
+                onDelete={
+                  isEditable && canDeleteCriteria
+                    ? (criterionId) => setDeleteCriterionId(criterionId)
+                    : undefined
+                }
                 onEdit={(criterion) => setEditing(criterion)}
                 onPreview={(criterion) => openCriterionPreviewFromCriterion(criterion)}
               />
@@ -852,8 +874,14 @@ function EvaluationCriteriaManageView({
         onClose={() => setDeleteCriterionId(null)}
         variant="danger"
         title="Xác nhận xóa tiêu chí"
-        description="Xóa tiêu chí này và toàn bộ quy tắc đi kèm? Thao tác này không thể hoàn tác."
+        description={(() => {
+          const item = criteria.find((c) => c.id === deleteCriterionId);
+          return item
+            ? `Xóa tiêu chí "${item.name}" và toàn bộ quy tắc đi kèm? Thao tác này không thể hoàn tác.`
+            : 'Xóa tiêu chí này và toàn bộ quy tắc đi kèm? Thao tác này không thể hoàn tác.';
+        })()}
         confirmText="Xóa tiêu chí"
+        cancelText="Hủy bỏ"
         isLoading={deleteMutation.isPending}
         onConfirm={() => {
           if (deleteCriterionId) {
