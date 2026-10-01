@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { CalendarX2, Clock, Eye, GraduationCap } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -29,6 +29,7 @@ export function AdmissionCycleList({
   selectedCycleId: externalSelectedCycleId,
   onSelectCycleId,
 }: AdmissionCycleListProps) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const cycleIdParam = searchParams.get('cycleId');
 
@@ -190,6 +191,11 @@ export function AdmissionCycleList({
             <article
               key={cycle.id}
               onClick={() => {
+                if (isSubmitted && app) {
+                  const appId = app.id || app.cycleId || cycle.id;
+                  router.push(`/dashboard/applications?id=${appId}&cycleId=${cycle.id}`);
+                  return;
+                }
                 setSelectedCycleId(cycle.id);
                 setInitialStepperTab(
                   isRejected || isSubmitted || isNeedsSupplement
@@ -289,6 +295,11 @@ export function AdmissionCycleList({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
+                      if (isSubmitted && app) {
+                        const appId = app.id || app.cycleId || cycle.id;
+                        router.push(`/dashboard/applications?id=${appId}&cycleId=${cycle.id}`);
+                        return;
+                      }
                       setSelectedCycleId(cycle.id);
                       setInitialStepperTab(
                         isRejected || isSubmitted || isNeedsSupplement

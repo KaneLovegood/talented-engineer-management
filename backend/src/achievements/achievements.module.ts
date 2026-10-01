@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { AuthModule } from '../auth/auth.module';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
+import { StudentEntity, StudentSchema } from '../auth/schemas/student.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import { EnrollmentsModule } from '../enrollments/enrollments.module';
 import {
@@ -117,6 +118,7 @@ import { StudentApplicationsController } from './student-applications.controller
       { name: ExtractionResultEntity.name, schema: ExtractionResultSchema },
       { name: ClassificationDecisionEntity.name, schema: ClassificationDecisionSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
+      { name: StudentEntity.name, schema: StudentSchema },
       { name: AuditLogEntity.name, schema: AuditLogSchema },
       { name: LanguageEntity.name, schema: LanguageSchema },
       { name: LanguageCertificateEntity.name, schema: LanguageCertificateSchema },

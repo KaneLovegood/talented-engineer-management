@@ -23,6 +23,7 @@ import {
 import Link from 'next/link';
 import React, { useEffect, useMemo, useReducer, useState } from 'react';
 
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview-modal';
@@ -187,7 +188,7 @@ export function StudentApplicationStepper({
   const prefillQuery = useQuery(applicationFormPrefillQueryOptions(cycleId));
   const myAchievementsQuery = useQuery(myAchievementsQueryOptions(true));
   const profileQuery = useQuery(myProfileQueryOptions(true));
-  const effectiveAchievements = myAchievementsQuery.data ?? achievements;
+  const rawAchievements = myAchievementsQuery.data ?? achievements;
   const studentProfile = profileQuery.data ?? null;
 
   const hasPhone = Boolean(studentProfile?.phone?.trim());
@@ -210,6 +211,37 @@ export function StudentApplicationStepper({
 
   const cycle = cycleQuery.data ?? null;
   const application = applicationQuery.data ?? null;
+
+  const effectiveAchievements = useMemo(() => {
+    const list: StudentAchievement[] = [...rawAchievements];
+    if (application?.selections) {
+      for (const sel of application.selections as any[]) {
+        if (sel.items) {
+          for (const item of sel.items) {
+            const id = item.sourceAchievementId || item.id;
+            if (id && !list.some((a) => a.id === id)) {
+              list.push({
+                id,
+                title: item.title || item.snapshot?.title || 'Thành tích',
+                achievementTypeName: item.snapshot?.achievementTypeName || 'Thành tích',
+                category: item.snapshot?.category,
+                numericValue: item.snapshot?.numericValue,
+                textValue: item.snapshot?.textValue,
+                level: item.snapshot?.level,
+                attributes: item.snapshot?.attributes || {},
+                status: item.reviewStatus,
+                reviewerComment: item.reviewerComment,
+                evidenceFiles: item.snapshot?.evidenceFiles || item.snapshot?.files || [],
+                ...item.snapshot,
+              });
+            }
+          }
+        }
+      }
+    }
+    return list;
+  }, [rawAchievements, application?.selections]);
+
   const prefill = prefillQuery.data ?? null;
   const { applicationForm, message, selections, step, studyPlan, submissionMethod } = screen;
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -814,39 +846,49 @@ export function StudentApplicationStepper({
         {/* Page Header */}
         <div className="border-b border-slate-200 bg-slate-50/70 p-6 sm:p-7">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
-                  Đợt {cycle.roundNumber} {cycle.roundNumber > 1 ? '(Bổ sung)' : ''}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                    expired
-                      ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                      : requiresCriteriaResubmission
-                        ? 'border border-orange-300 bg-orange-50 text-orange-700'
-                        : isSupplementMode
-                          ? 'border border-orange-300 bg-orange-50 text-orange-700'
-                          : isRejected
-                            ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                            : isResubmitted
-                              ? 'border border-blue-200 bg-blue-50 text-blue-700'
-                              : isUnderReview
-                                ? 'border border-indigo-200 bg-indigo-50 text-indigo-700'
-                                : submitted
-                                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                                  : isDraft
-                                    ? 'border border-amber-200 bg-amber-50 text-amber-700'
-                                    : 'border border-blue-200 bg-blue-50 text-blue-700'
-                  }`}
-                >
+            <div className="flex items-start gap-3">
+              {onClose && (
+                <BackButton
+                  onClick={onClose}
+                  title="Quay lại danh sách hồ sơ"
+                  className="mt-0.5 size-8 shrink-0 rounded-[8px] border border-slate-200 bg-white text-slate-600 shadow-none transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                />
+              )}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-md bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
+                    Đợt {cycle.roundNumber} {cycle.roundNumber > 1 ? '(Bổ sung)' : ''}
+                  </span>
                   <span
-                    className={`size-1.5 rounded-full ${
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                       expired
-                        ? 'bg-rose-500'
+                        ? 'border border-rose-200 bg-rose-50 text-rose-700'
                         : requiresCriteriaResubmission
-                          ? 'animate-pulse bg-orange-500'
+                          ? 'border border-orange-300 bg-orange-50 text-orange-700'
                           : isSupplementMode
+                            ? 'border border-orange-300 bg-orange-50 text-orange-700'
+                            : isRejected
+                              ? 'border border-rose-200 bg-rose-50 text-rose-700'
+                              : isResubmitted
+                                ? 'border border-blue-200 bg-blue-50 text-blue-700'
+                                : isUnderReview
+                                  ? 'border border-indigo-200 bg-indigo-50 text-indigo-700'
+                                  : application?.status === 'APPROVED'
+                                    ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                                    : application?.status === 'SCORED'
+                                      ? 'border border-teal-200 bg-teal-50 text-teal-700'
+                                      : submitted
+                                        ? 'border border-blue-200 bg-blue-50 text-blue-700'
+                                        : isDraft
+                                          ? 'border border-amber-200 bg-amber-50 text-amber-700'
+                                          : 'border border-blue-200 bg-blue-50 text-blue-700'
+                    }`}
+                  >
+                    <span
+                      className={`size-1.5 rounded-full ${
+                        expired
+                          ? 'bg-rose-500'
+                          : requiresCriteriaResubmission || isSupplementMode
                             ? 'animate-pulse bg-orange-500'
                             : isRejected
                               ? 'bg-rose-500'
@@ -859,53 +901,54 @@ export function StudentApplicationStepper({
                                     : isDraft
                                       ? 'bg-amber-500'
                                       : 'bg-blue-500'
-                    }`}
-                  />
-                  {expired
-                    ? 'Đã kết thúc'
-                    : requiresCriteriaResubmission
-                      ? 'Cần nộp lại tiêu chí'
-                      : isSupplementMode
-                        ? 'Cần bổ sung hồ sơ'
-                        : isRejected
-                          ? 'Hồ sơ không đạt'
-                          : isResubmitted
-                            ? 'Đã nộp lại bổ sung'
-                            : isUnderReview
-                              ? 'Đang xét duyệt'
-                              : submitted
-                                ? 'Đã nộp hồ sơ'
-                                : isDraft
-                                  ? 'Đang soạn nháp'
-                                  : 'Đang nhận hồ sơ'}
-                </span>
-                {isIntakePaused && <IntakePausedBadge />}
+                      }`}
+                    />
+                    {expired
+                      ? 'Đã kết thúc'
+                      : requiresCriteriaResubmission
+                        ? 'Cần nộp lại tiêu chí'
+                        : isSupplementMode
+                          ? 'Cần bổ sung hồ sơ'
+                          : isRejected
+                            ? 'Hồ sơ không đạt'
+                            : isResubmitted
+                              ? 'Đã nộp lại bổ sung'
+                              : isUnderReview
+                                ? 'Đang xét duyệt'
+                                : submitted
+                                  ? 'Đã nộp hồ sơ'
+                                  : isDraft
+                                    ? 'Đang soạn nháp'
+                                    : 'Đang nhận hồ sơ'}
+                  </span>
+                  {isIntakePaused && <IntakePausedBadge />}
+                </div>
+
+                <h2
+                  id="cycle-page-title"
+                  className="mt-3 font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900"
+                >
+                  {cycle.name}
+                </h2>
+
+                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
+                  <Clock className="size-3.5 text-slate-400" />
+                  <span>
+                    Thời gian nhận hồ sơ:{' '}
+                    <strong className="text-slate-700">
+                      {new Intl.DateTimeFormat('vi-VN', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }).format(new Date(cycle.applicationStartAt))}{' '}
+                      —{' '}
+                      {new Intl.DateTimeFormat('vi-VN', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }).format(new Date(cycle.applicationEndAt))}
+                    </strong>
+                  </span>
+                </p>
               </div>
-
-              <h2
-                id="cycle-page-title"
-                className="mt-3 font-[family-name:var(--font-hanken)] text-2xl font-bold text-slate-900"
-              >
-                {cycle.name}
-              </h2>
-
-              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
-                <Clock className="size-3.5 text-slate-400" />
-                <span>
-                  Thời gian nhận hồ sơ:{' '}
-                  <strong className="text-slate-700">
-                    {new Intl.DateTimeFormat('vi-VN', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    }).format(new Date(cycle.applicationStartAt))}{' '}
-                    —{' '}
-                    {new Intl.DateTimeFormat('vi-VN', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    }).format(new Date(cycle.applicationEndAt))}
-                  </strong>
-                </span>
-              </p>
             </div>
 
             {/* Top-Right Action Area */}
@@ -1149,19 +1192,6 @@ export function StudentApplicationStepper({
           ) : (
             /* Application Stepper Form (3 Steps) */
             <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setActiveTab('CRITERIA_INFO')}
-                  className="text-accent hover:bg-accent-soft -ml-2 cursor-pointer text-xs font-semibold"
-                >
-                  <ArrowLeft className="mr-1.5 size-3.5" />
-                  Quay lại xem thông tin & tiêu chí
-                </Button>
-              </div>
-
               {/* 4-Step Progress Navigation Header */}
               <nav aria-label="Tiến trình nộp hồ sơ" className="border-b border-slate-200 pb-4">
                 <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -1284,19 +1314,6 @@ export function StudentApplicationStepper({
                       </div>
                     )}
                   </div>
-                </div>
-              )}
-
-              {submitted && !isRejected && !isSupplementMode && !expired && (
-                <div
-                  role="status"
-                  className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-xs text-blue-900"
-                >
-                  <CheckCircle2 className="text-accent size-4 shrink-0" />
-                  <span>
-                    Bạn đang xem lại hồ sơ đã nộp thành công (chế độ chỉ xem). Hồ sơ đã được ghi
-                    nhận và không thể chỉnh sửa trừ khi có yêu cầu bổ sung từ Hội đồng xét tuyển.
-                  </span>
                 </div>
               )}
 

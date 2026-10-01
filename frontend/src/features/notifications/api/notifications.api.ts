@@ -25,7 +25,7 @@ export function markAllNotificationsRead(): Promise<void> {
 }
 
 export function streamNotifications(onNotification: (notification: NotificationResponse) => void) {
-  const source = new EventSource('/api/notifications/stream');
+  const source = new EventSource('/api/notifications/stream', { withCredentials: true });
 
   source.onmessage = (event) => {
     try {

@@ -1,6 +1,8 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { Bell, Check, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -31,6 +33,8 @@ function relativeTime(isoString: string): string {
 export function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
+  const router = useRouter();
   const notifications = useNotificationsStore((state) => state.notifications);
   const unreadCount = useNotificationsStore((state) => state.unreadCount);
   const markAllRead = useNotificationsStore((state) => state.markAllRead);
@@ -50,6 +54,8 @@ export function NotificationBell() {
     try {
       await markAllNotificationsRead();
       markAllRead();
+      void queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     } catch {
       // Silently handle — will be caught by SSE reconnection or manual refresh
     }
@@ -59,8 +65,23 @@ export function NotificationBell() {
     try {
       await markNotificationRead(id);
       markRead(id);
+      void queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     } catch {
       // Silently handle
+    }
+  };
+
+  const handleItemClick = async (notif: NotificationResponse) => {
+    if (!notif.read) {
+      void handleMarkRead(notif.id);
+    }
+    setIsOpen(false);
+
+    if (notif.data?.cycleId) {
+      router.push(`/dashboard/admission-cycles/${notif.data.cycleId}`);
+    } else if (notif.data?.applicationId) {
+      router.push('/dashboard/applications');
     }
   };
 
@@ -76,7 +97,7 @@ export function NotificationBell() {
       >
         <Bell className="text-fg-subtle size-[18px]" />
         {unreadCount > 0 && (
-          <span className="bg-danger text-primary absolute -top-1 -right-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full px-0.5 text-[10px] font-bold">
+          <span className="bg-danger absolute -top-1 -right-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full px-0.5 text-[10px] font-bold text-white">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -109,6 +130,7 @@ export function NotificationBell() {
                   <NotificationItem
                     key={notif.id}
                     notification={notif}
+                    onClick={() => handleItemClick(notif)}
                     onMarkRead={handleMarkRead}
                   />
                 ))}
@@ -123,13 +145,15 @@ export function NotificationBell() {
 
 function NotificationItem({
   notification,
+  onClick,
   onMarkRead,
 }: {
   notification: NotificationResponse;
+  onClick: () => void;
   onMarkRead: (id: string) => Promise<void>;
 }) {
   return (
-    <li className="hover:bg-surface-2/50 p-3 transition-colors">
+    <li onClick={onClick} className="hover:bg-surface-2/50 cursor-pointer p-3 transition-colors">
       <div className="flex gap-2.5">
         <div className="flex-1 space-y-0.5">
           <p
@@ -147,7 +171,10 @@ function NotificationItem({
         {!notification.read && (
           <button
             type="button"
-            onClick={() => onMarkRead(notification.id)}
+            onClick={(e) => {
+              e.stopPropagation();
+              void onMarkRead(notification.id);
+            }}
             aria-label="Đánh dấu đã đọc"
             className="text-fg-muted hover:text-accent shrink-0 rounded p-0.5 transition-colors"
           >
