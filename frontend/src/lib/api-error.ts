@@ -170,7 +170,8 @@ function parseRetryAfter(value: unknown): number | undefined {
 export const CYCLE_STATUS_LABELS: Record<string, string> = {
   DRAFT: 'Nháp',
   IN_PROGRESS: 'Đang diễn ra',
-  PUBLISHED: 'Đã công bố',
+  ENDED: 'Đã kết thúc',
+  PUBLISHED: 'Đã kết thúc',
 };
 
 export function formatCycleDeleteBlockedMessage(

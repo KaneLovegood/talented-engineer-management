@@ -41,6 +41,15 @@ export class StudentApplicationsController {
     return this.achievementsService.getMyApplications(user);
   }
 
+  // Declared before the dynamic ':cycleId' route so the literal segment wins.
+  @Get('applications/by-id/:applicationId')
+  applicationById(
+    @CurrentUser() user: AuthUser,
+    @Param('applicationId', new ParseUUIDPipe({ version: '7' })) applicationId: string,
+  ): Promise<StudentApplicationResponse> {
+    return this.achievementsService.getMyApplicationById(user, applicationId);
+  }
+
   @Get('applications/:cycleId')
   application(
     @CurrentUser() user: AuthUser,

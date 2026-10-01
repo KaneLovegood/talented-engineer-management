@@ -16,11 +16,13 @@ import {
 import type {
   CriterionFormLayout,
   CriterionInput,
+  CriterionQuestionBlock,
   CriterionTemplateResponse,
   EvaluationCriterion,
   ScoringGroup,
 } from '@/features/scoring/types/scoring.types';
 import { theoreticalMaxScore } from '@/features/scoring/utils/criterion-scoring';
+import { normalizeExclusivePairs } from '@/features/scoring/utils/exclusive-options';
 import { notification, notifyApiError } from '@/lib/notification';
 
 function sanitizeLinearCap(rawCap?: unknown): number | undefined {
@@ -68,14 +70,51 @@ function ensureDefaultFileField(
   existingFields?: AchievementAttributeField[],
 ): AchievementAttributeField[] {
   if (!existingFields || existingFields.length === 0) {
-    return [DEFAULT_FILE_FIELD];
+    return [{ ...DEFAULT_FILE_FIELD }];
   }
   const nonFiles = existingFields.filter((f) => f.type !== 'file');
   const fileFiles = existingFields.filter((f) => f.type === 'file');
   if (fileFiles.length === 0) {
-    return [...nonFiles, DEFAULT_FILE_FIELD];
+    return [...nonFiles, { ...DEFAULT_FILE_FIELD }];
   }
-  return [...nonFiles, fileFiles[0]];
+  // "Tệp minh chứng" is a pinned system field and is always required.
+  return [...nonFiles, { ...fileFiles[0], required: true }];
+}
+
+function forceFileFieldRequired(
+  inputFields: AchievementAttributeField[],
+): AchievementAttributeField[] {
+  return inputFields.map((field) =>
+    field.type === 'file' && !field.required ? { ...field, required: true } : field,
+  );
+}
+
+function sanitizeExclusivePairs(
+  inputFields: AchievementAttributeField[],
+): AchievementAttributeField[] {
+  return inputFields.map((field) => {
+    if (field.type !== 'select') {
+      return field;
+    }
+    const current = field.validation?.exclusivePairs;
+    if (!current || current.length === 0) {
+      return field;
+    }
+    const cleaned = normalizeExclusivePairs(current, field.options ?? []);
+    return {
+      ...field,
+      validation: {
+        ...field.validation,
+        exclusivePairs: cleaned.length > 0 ? cleaned : undefined,
+      },
+    };
+  });
+}
+
+function sanitizeFieldsForSubmit(
+  inputFields: AchievementAttributeField[],
+): AchievementAttributeField[] {
+  return sanitizeExclusivePairs(forceFileFieldRequired(inputFields));
 }
 
 export function ScoringCriterionForm({
@@ -335,6 +374,7 @@ export function ScoringCriterionForm({
 
     try {
       setIsSavingTemplate(true);
+      const templateFields = sanitizeFieldsForSubmit(fields);
       await createCriterionTemplate({
         code: slugifyKey(name.trim()),
         name: name.trim(),
@@ -344,9 +384,9 @@ export function ScoringCriterionForm({
         weight,
         isMandatory,
         allowMultipleEvidence,
-        inputSchema: fields,
+        inputSchema: templateFields,
         scoring: { groups: sanitizedGroups },
-        formLayout: normalizeFormLayout(formLayout, fields),
+        formLayout: normalizeFormLayout(formLayout, templateFields),
       });
       notification.success(`Đã lưu tiêu chí "${name.trim()}" thành mẫu mới.`);
     } catch (err) {
@@ -383,11 +423,38 @@ export function ScoringCriterionForm({
       return;
     }
 
-    // Validate select options
+    // Validate select options (max selectable answers must not exceed option count)
+    const controlByFieldKey = new Map<string, CriterionQuestionBlock['control']>();
+    for (const block of currentNormalizedLayout.blocks) {
+      if (block.type === 'QUESTION') {
+        controlByFieldKey.set(
+          (block as CriterionQuestionBlock).fieldKey,
+          (block as CriterionQuestionBlock).control ?? 'default',
+        );
+      }
+    }
     for (const field of fields) {
       if (field.type === 'select' && (!field.options || field.options.length === 0)) {
         notification.error(`Quy tắc '${field.label}' cần có ít nhất một lựa chọn.`);
         return;
+      }
+      if (field.type === 'select') {
+        const effectiveControl =
+          controlByFieldKey.get(field.key) ??
+          (field.type === 'select' ? 'radio' : 'default');
+        const maxSelect = field.validation?.maxSelect;
+        const optionCount = field.options?.length ?? 0;
+        if (
+          effectiveControl === 'radio' &&
+          typeof maxSelect === 'number' &&
+          maxSelect > 1 &&
+          maxSelect > optionCount
+        ) {
+          notification.error(
+            `Quy tắc '${field.label}': số câu được chọn tối đa (${maxSelect}) vượt quá số đáp án hiện có (${optionCount}).`,
+          );
+          return;
+        }
       }
     }
 
@@ -444,6 +511,7 @@ export function ScoringCriterionForm({
       return;
     }
 
+    const submitFields = sanitizeFieldsForSubmit(fields);
     const payload: CriterionInput = {
       name: name.trim(),
       description: description.trim(),
@@ -452,18 +520,28 @@ export function ScoringCriterionForm({
       isMandatory,
       allowMultipleEvidence: finalAllowMultipleEvidence,
       templateCode,
-      inputDefinition: { fields, allowMultipleEvidence: finalAllowMultipleEvidence },
+      inputDefinition: { fields: submitFields, allowMultipleEvidence: finalAllowMultipleEvidence },
       scoring: { groups: sanitizedGroups },
-      formLayout: normalizeFormLayout(formLayout, fields),
+      formLayout: normalizeFormLayout(formLayout, submitFields),
     };
 
     const isPartial = Boolean(
       isEditing && diff && Object.keys(diff).length > 0 && Object.keys(diff).length < 10,
     );
+    const submitDiff =
+      diff?.inputDefinition !== undefined && diff.inputDefinition !== null
+        ? {
+            ...diff,
+            inputDefinition: {
+              ...diff.inputDefinition,
+              fields: sanitizeFieldsForSubmit(diff.inputDefinition.fields ?? submitFields),
+            },
+          }
+        : diff;
 
     try {
       setIsSubmitting(true);
-      await onSave(payload, criterion?.id, isPartial, diff ?? undefined);
+      await onSave(payload, criterion?.id, isPartial, submitDiff ?? undefined);
     } catch (err) {
       notifyApiError(err, {
         fallback: isEditing ? 'Không thể cập nhật tiêu chí.' : 'Không thể tạo tiêu chí.',

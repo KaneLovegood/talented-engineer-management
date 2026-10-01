@@ -1,19 +1,28 @@
 'use client';
 
-import { Calculator, Eye, Info, RotateCcw, ShieldCheck, X } from 'lucide-react';
+import { Calculator, CheckCircle2, Eye, Info, RotateCcw, Send, X } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import {
+  createAchievement,
+  createSubmittedAchievement,
+  uploadAchievementAttachment,
+} from '@/features/achievements/api/achievements.api';
+import { appendAchievementsToDraftSelections } from '@/features/achievements/lib/application-draft-append';
+import type { AchievementInput } from '@/features/achievements/types/achievement.types';
+import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
 import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
 import {
   CRITERION_PREVIEW_STORAGE_KEY,
   type CriterionPreviewDraftData,
+  pushPendingCriterionSelection,
 } from '@/features/scoring/utils/criterion-preview';
 import {
   scoreAchievement,
   type ScoringCriterionLike,
 } from '@/features/scoring/utils/criterion-scoring';
-import { notification } from '@/lib/notification';
+import { notification, notifyApiError } from '@/lib/notification';
 
 export default function CriterionPreviewPage() {
   const [draft, setDraft] = useState<CriterionPreviewDraftData | null>(() => {
@@ -31,6 +40,11 @@ export default function CriterionPreviewPage() {
   const [formValues, setFormValues] = useState<Record<string, unknown>>({});
   const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSubmittingOfficial, setIsSubmittingOfficial] = useState(false);
+  const [officialNote, setOfficialNote] = useState<string | null>(null);
+
+  // Vắng official => tab mô phỏng của builder. Có official => form nộp chính thức.
+  const official = draft?.official ?? null;
 
   const loadDraft = () => {
     try {
@@ -68,9 +82,14 @@ export default function CriterionPreviewPage() {
   };
 
   const handleResetForm = () => {
+    // Sau khi nộp chính thức thì giữ nguyên màn hình thành công để sinh viên đóng tab.
+    if (official && isSubmitted) {
+      return;
+    }
     setFormValues({});
     setEvidenceFiles([]);
     setIsSubmitted(false);
+    setOfficialNote(null);
     notification.info('Đã đặt lại các trường nhập liệu.');
   };
 
@@ -98,10 +117,8 @@ export default function CriterionPreviewPage() {
     });
   }, [criterionLike, hasScoringRules, formValues]);
 
-  const weight = draft?.weight ?? 1;
-  const rawScore = simulationResult?.raw ?? 0;
-  const finalScore = Math.round(rawScore * weight * 10_000) / 10_000;
-  const maxScore = draft?.maxScore ?? 0;
+  const finalScore =
+    Math.round((simulationResult?.raw ?? 0) * (draft?.weight ?? 1) * 10_000) / 10_000;
 
   const fieldScores = useMemo<Record<string, number | undefined>>(() => {
     const scores: Record<string, number> = {};
@@ -118,9 +135,7 @@ export default function CriterionPreviewPage() {
     return scores;
   }, [simulationResult]);
 
-  const handleSimulateSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const validateBeforeSubmit = (): string | null => {
     // Check required fields
     if (draft?.fields) {
       const missingRequired = draft.fields.filter((f) => {
@@ -134,21 +149,123 @@ export default function CriterionPreviewPage() {
         return val === undefined || val === null || val === '';
       });
       if (missingRequired.length > 0) {
-        notification.error(
-          `Vui lòng điền đầy đủ các trường bắt buộc: ${missingRequired.map((f) => f.label).join(', ')}`,
-        );
-        return;
+        return `Vui lòng điền đầy đủ các trường bắt buộc: ${missingRequired.map((f) => f.label).join(', ')}`;
       }
     }
 
     const expectsEvidence = draft?.hasEvidence ?? draft?.allowMultipleEvidence !== undefined;
     if (expectsEvidence && draft?.isMandatory && evidenceFiles.length === 0) {
-      notification.error('Tiêu chí này bắt buộc phải có ít nhất 1 tệp minh chứng đính kèm.');
+      return 'Tiêu chí này bắt buộc phải có ít nhất 1 tệp minh chứng đính kèm.';
+    }
+    return null;
+  };
+
+  const handleSimulateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const blockMessage = validateBeforeSubmit();
+    if (blockMessage) {
+      notification.error(blockMessage);
       return;
     }
 
     setIsSubmitted(true);
     notification.success('Gửi thử nghiệm thành công! (Dữ liệu không lưu vào cơ sở dữ liệu thật)');
+  };
+
+  const handleOfficialSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!official || isSubmittingOfficial) {
+      return;
+    }
+
+    const blockMessage = validateBeforeSubmit();
+    if (blockMessage) {
+      notification.error(blockMessage);
+      return;
+    }
+    if (!official.achievementTypeId) {
+      notification.error('Tiêu chí chưa gắn loại thành tích, không thể nộp. Vui lòng liên hệ Khoa.');
+      return;
+    }
+
+    setIsSubmittingOfficial(true);
+    try {
+      // Đính kèm minh chứng (luồng hiện tại hỗ trợ 1 tệp / thành tích).
+      let attachmentId: string | undefined;
+      const firstFile = evidenceFiles[0];
+      if (firstFile) {
+        const uploaded = await uploadAchievementAttachment(firstFile);
+        attachmentId = uploaded.id;
+      }
+
+      // Dựng input đúng quy ước của AchievementForm: tiêu đề theo tiêu chí,
+      // đơn vị mặc định IUH, ngày lấy từ trường date (nếu có) hoặc hôm nay.
+      const attrs: Record<string, unknown> = {};
+      for (const field of draft?.fields ?? []) {
+        const value = formValues[field.key];
+        if (value === undefined || value === null || value === '') {
+          continue;
+        }
+        if (value instanceof File || (Array.isArray(value) && value.some((v) => v instanceof File))) {
+          continue;
+        }
+        attrs[field.key] = value;
+      }
+      const dateField = (draft?.fields ?? []).find((f) => f.type === 'date');
+      const rawDate = dateField && attrs[dateField.key] ? String(attrs[dateField.key]).trim() : '';
+      const issuedDate =
+        (rawDate && !Number.isNaN(Date.parse(rawDate)) ? rawDate.slice(0, 10) : '') ||
+        new Date().toISOString().slice(0, 10);
+      const input: AchievementInput = {
+        achievementTypeId: official.achievementTypeId,
+        issuedDate,
+        issuer: 'Trường Đại học Công nghiệp TP.HCM',
+        title: draft?.criterionName || 'Minh chứng tiêu chí',
+        attributes: attrs,
+      };
+
+      const created = attachmentId
+        ? await createSubmittedAchievement({ ...input, attachmentId })
+        : await createAchievement(input);
+
+      // Tự check vào đúng tiêu chí của nháp + đánh dấu cho trang hồ sơ gộp vào.
+      if (created?.id) {
+        const floorCheck = isAchievementBelowFloor(created, {
+          code: official.criterionCode,
+          name: draft?.criterionName ?? '',
+          scoring: official.floorSource?.scoring,
+          inputSchema: official.floorSource?.inputSchema,
+          gpaConfig: official.floorSource?.gpaConfig,
+          creditConfig: official.floorSource?.creditConfig,
+          professionalTrainingConfig: official.floorSource?.professionalTrainingConfig,
+        });
+        if (!floorCheck.isBelow) {
+          await appendAchievementsToDraftSelections(official.cycleId, official.criterionCode, [
+            created.id,
+          ]);
+          pushPendingCriterionSelection({
+            achievementIds: [created.id],
+            createdAt: Date.now(),
+            criterionCode: official.criterionCode,
+            cycleId: official.cycleId,
+          });
+          notification.success('Đã gửi minh chứng thành công!');
+        } else {
+          setOfficialNote(
+            `Minh chứng đã lưu nhưng điểm (${floorCheck.score ?? 'không đạt'}) dưới điểm sàn tối thiểu (${floorCheck.floor}). Hãy quay lại hồ sơ để kiểm tra.`,
+          );
+          notification.warning(
+            `Đã lưu minh chứng nhưng dưới điểm sàn (${floorCheck.floor}).`,
+          );
+        }
+      }
+      setIsSubmitted(true);
+    } catch (error) {
+      notifyApiError(error, { fallback: 'Không thể gửi minh chứng. Vui lòng thử lại.' });
+    } finally {
+      setIsSubmittingOfficial(false);
+    }
   };
 
   if (isLoading) {
@@ -193,22 +310,30 @@ export default function CriterionPreviewPage() {
     <div className="selection:bg-accent/20 min-h-screen bg-slate-100/90 pb-20 font-sans text-slate-900">
       {/* Top Floating Preview Notice (Google Forms Style) */}
       <aside
-        aria-label="Thông báo chế độ xem trước"
-        className="sticky top-0 z-50 border-b border-amber-200 bg-amber-50/95 px-4 py-2.5 backdrop-blur-xs"
+        aria-label={official ? 'Thông tin nộp minh chứng' : 'Thông báo chế độ xem trước'}
+        className="sticky top-0 z-50 border-b border-slate-200 bg-slate-200/80 px-4 py-2.5 backdrop-blur-xs"
       >
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 font-medium text-amber-900">
-            <Info className="size-4 shrink-0 text-amber-600" />
+          <div className="flex items-center gap-2 font-medium text-slate-700">
+            <Info className="size-4 shrink-0 text-slate-500" />
             <span>
-              <strong>Chế độ xem trước:</strong> Đây là giao diện thực tế mà sinh viên nhìn thấy khi
-              nộp minh chứng.
+              {official ? (
+                <>
+                  <strong>Nộp minh chứng:</strong> {draft.criterionName || 'Tiêu chí đánh giá'}
+                </>
+              ) : (
+                <>
+                  <strong>Chế độ xem trước:</strong> Đây là giao diện thực tế mà sinh viên nhìn thấy
+                  khi nộp minh chứng.
+                </>
+              )}
             </span>
           </div>
           <div className="flex items-center gap-2">
             {hasScoringRules && (
               <div className="flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-100/90 px-2.5 py-1 font-mono text-xs font-bold text-emerald-900 shadow-2xs">
                 <Calculator className="size-3.5 text-emerald-700" />
-                <span>Điểm thử:</span>
+                <span>{official ? 'Điểm dự kiến:' : 'Điểm thử:'}</span>
                 <span className="text-emerald-800">{finalScore} đ</span>
               </div>
             )}
@@ -216,7 +341,7 @@ export default function CriterionPreviewPage() {
               type="button"
               onClick={handleResetForm}
               title="Làm mới câu trả lời"
-              className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900 shadow-2xs transition hover:bg-amber-50 active:scale-95"
+              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 active:scale-95"
             >
               <RotateCcw className="size-3" />
               <span>Xóa nhập liệu</span>
@@ -239,46 +364,48 @@ export default function CriterionPreviewPage() {
         {isSubmitted ? (
           /* Submission Confirmation Card */
           <div className="border-line rounded-xl border bg-white p-6 shadow-2xs sm:p-8">
-            <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                <ShieldCheck className="size-6" />
+            {official ? (
+              <div className="text-center">
+                <div className="bg-ok-soft text-ok mx-auto grid size-12 place-items-center rounded-full">
+                  <CheckCircle2 className="size-6" />
+                </div>
+                <h1 className="mt-4 text-xl font-bold text-slate-900">
+                  Đã gửi minh chứng thành công!
+                </h1>
+                <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-slate-600">
+                  Tiêu chí &ldquo;{draft.criterionName}&rdquo; đã được đánh dấu đã khai báo, dữ liệu
+                  vừa nhập đã được lưu lại. Hồ sơ tổng sẽ được gửi đi khi bạn nhấn nộp ở Bước 4.
+                </p>
+                {officialNote && (
+                  <p className="mx-auto mt-2 max-w-md rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
+                    {officialNote}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => window.close()}
+                  className="bg-accent hover:bg-accent-strong mt-6 inline-flex items-center gap-1.5 rounded-lg px-6 py-2.5 text-xs font-semibold text-white shadow-xs transition active:scale-98"
+                >
+                  <X className="size-4" />
+                  <span>Đóng tab và quay lại hồ sơ</span>
+                </button>
               </div>
+            ) : (
               <div>
                 <h1 className="text-xl font-bold text-slate-900">
                   {draft.criterionName || 'Tiêu chí đánh giá'}
                 </h1>
                 <p className="mt-1 text-xs text-slate-600">
-                  Câu trả lời thử nghiệm của bạn đã được ghi nhận thành công.
+                  Câu trả lời của bạn đã được gửi đi. Cảm ơn bạn đã phản hồi!
                 </p>
               </div>
-            </div>
-
-            {hasScoringRules && (
-              <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
-                <div className="text-xs font-bold tracking-wider text-emerald-900 uppercase">
-                  Kết quả tính điểm mô phỏng:
-                </div>
-                <div className="mt-2 flex flex-wrap items-baseline gap-2">
-                  <span className="text-2xl font-bold text-emerald-700">{finalScore} đ</span>
-                  <span className="text-xs text-slate-600">
-                    (Điểm thô: {rawScore} đ · Điểm trần: {maxScore} đ · Hệ số: &times;{weight})
-                  </span>
-                </div>
-              </div>
             )}
-
-            <div className="border-line mt-6 border-t pt-4">
-              <button
-                type="button"
-                onClick={() => setIsSubmitted(false)}
-                className="text-accent text-xs font-semibold hover:underline"
-              >
-                Gửi phản hồi khác
-              </button>
-            </div>
           </div>
         ) : (
-          <form onSubmit={handleSimulateSubmit} className="space-y-4">
+          <form
+            onSubmit={official ? handleOfficialSubmit : handleSimulateSubmit}
+            className="space-y-4"
+          >
             {/* Top Form Header Card */}
             <div className="border-line rounded-xl border bg-white p-6 shadow-2xs sm:p-8">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -340,9 +467,20 @@ export default function CriterionPreviewPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
               <button
                 type="submit"
-                className="bg-accent hover:bg-accent-strong flex items-center justify-center rounded-lg px-6 py-2.5 text-xs font-semibold text-white shadow-xs transition active:scale-98"
+                disabled={isSubmittingOfficial}
+                className="bg-accent hover:bg-accent-strong flex items-center justify-center gap-1.5 rounded-lg px-6 py-2.5 text-xs font-semibold text-white shadow-xs transition active:scale-98 disabled:opacity-60"
               >
-                Gửi minh chứng
+                {isSubmittingOfficial ? (
+                  <>
+                    <span className="size-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                    <span>Đang gửi...</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="size-3.5" />
+                    <span>Gửi minh chứng</span>
+                  </>
+                )}
               </button>
 
               <button

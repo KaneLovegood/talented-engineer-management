@@ -34,8 +34,6 @@ import {
   type ApplicationReviewDecision,
   getAchievementTypes,
   getAdmissionCycle,
-  getAdmissionCycles,
-  getMyApplications,
   getReviewerApplicationDetails,
   getReviewerApplications,
   reviewApplicationAchievement,
@@ -44,7 +42,13 @@ import {
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import { StudentApplicationStepper } from '@/features/achievements/components/student-application-stepper';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
-import { myAchievementsQueryOptions } from '@/features/achievements/hooks/achievements.queries';
+import {
+  achievementQueryKeys,
+  admissionCyclesQueryOptions,
+  myAchievementsQueryOptions,
+  myApplicationsQueryOptions,
+} from '@/features/achievements/hooks/achievements.queries';
+import { resolveStudentApplicationTarget } from '@/features/achievements/lib/student-application-target';
 import type {
   AchievementType,
   ActiveCycle,
@@ -842,9 +846,7 @@ function ApplicationsContent() {
                       filteredApps.map((app: any, idx: number) => {
                         const appEvaluated = app.status === 'APPROVED' || app.status === 'REJECTED';
                         const isScored =
-                          (app.status === 'APPROVED' ||
-                            app.status === 'SCORED' ||
-                            app.status === 'PUBLISHED') &&
+                          (app.status === 'APPROVED' || app.status === 'SCORED') &&
                           app.totalScore !== undefined &&
                           app.totalScore !== null;
 
@@ -2173,64 +2175,68 @@ function StudentApplicationsView() {
   const cycleIdParam = searchParams.get('cycleId');
   const idParam = searchParams.get('id');
 
-  const [selectedCycleId, setSelectedCycleId] = useState<string | null>(cycleIdParam);
-
   // Queries for student applications, cycles, achievements
-  const { data: applications = [], isPending: isPendingApps } = useQuery({
-    queryKey: ['student-applications'],
-    queryFn: getMyApplications,
-  });
+  const { data: applications = [], isPending: isPendingApps } = useQuery(
+    myApplicationsQueryOptions(),
+  );
 
-  const { data: cycles = [] } = useQuery({
-    queryKey: ['student-admission-cycles'],
-    queryFn: getAdmissionCycles,
-  });
+  const { data: cycles = [] } = useQuery(admissionCyclesQueryOptions());
 
   const { data: achievements = [] } = useQuery({
     ...myAchievementsQueryOptions(true),
   });
-
-  useEffect(() => {
-    const cid = searchParams.get('cycleId');
-    const id = searchParams.get('id');
-    if (cid) {
-      setSelectedCycleId(cid);
-    } else if (id && applications.length > 0) {
-      const match = applications.find(
-        (a: any) =>
-          a.id === id ||
-          a.cycleId === id ||
-          (typeof a.id === 'string' && a.id.toLowerCase() === id.toLowerCase()) ||
-          (typeof a.cycleId === 'string' && a.cycleId.toLowerCase() === id.toLowerCase()),
-      );
-      if (match?.cycleId) {
-        setSelectedCycleId(match.cycleId);
-      }
-    } else if (!cid && !id) {
-      setSelectedCycleId(null);
-    }
-  }, [searchParams, applications]);
+  const target = resolveStudentApplicationTarget({
+    applications,
+    cycleId: cycleIdParam,
+    id: idParam,
+    isPending: isPendingApps,
+  });
 
   const handleBackToList = () => {
-    setSelectedCycleId(null);
     router.push('/dashboard/applications');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // IN-PAGE DETAILED VIEW FOR SELECTED APPLICATION
-  if (selectedCycleId) {
+  if (target.kind === 'CURRENT' || target.kind === 'HISTORY') {
     return (
       <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1440px] space-y-4 px-4 pt-20 sm:px-6 lg:px-8">
+          <div className="flex justify-end">
+            <BackButton onClick={handleBackToList} title="Quay lại danh sách hồ sơ" />
+          </div>
           <StudentApplicationStepper
-            cycleId={selectedCycleId}
+            key={target.kind === 'HISTORY' ? target.applicationId : `current:${target.cycleId}`}
+            applicationId={target.kind === 'HISTORY' ? target.applicationId : undefined}
+            cycleId={target.cycleId}
             achievements={achievements}
             initialTab="APPLY_STEPPER"
             onApplicationChanged={async () => {
-              await queryClient.invalidateQueries({ queryKey: ['student-applications'] });
+              await queryClient.invalidateQueries({
+                queryKey: achievementQueryKeys.applications(),
+              });
             }}
-            onClose={handleBackToList}
           />
+        </div>
+      </main>
+    );
+  }
+
+  if (target.kind === 'NOT_FOUND') {
+    return (
+      <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
+        <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 lg:px-8">
+          <div className="rounded-xl border border-rose-200 bg-white p-6 shadow-xs">
+            <h1 className="font-[family-name:var(--font-hanken)] text-xl font-bold text-slate-900">
+              Không tìm thấy hồ sơ
+            </h1>
+            <p className="mt-2 text-sm text-slate-600">
+              Hồ sơ không tồn tại hoặc bạn không có quyền truy cập hồ sơ này.
+            </p>
+            <Button type="button" variant="outline" className="mt-4" onClick={handleBackToList}>
+              Quay lại danh sách
+            </Button>
+          </div>
         </div>
       </main>
     );
@@ -2321,21 +2327,24 @@ function StudentApplicationsView() {
                       const stClass = statusClassNames[app.status] || 'bg-slate-100 text-slate-700';
 
                       const hasScore =
-                        (app.status === 'APPROVED' ||
-                          app.status === 'SCORED' ||
-                          app.status === 'PUBLISHED') &&
+                        (app.status === 'APPROVED' || app.status === 'SCORED') &&
                         app.totalScore !== undefined &&
                         app.totalScore !== null &&
                         !isNaN(Number(app.totalScore));
 
                       return (
-                        <tr key={app.id || app.cycleId || idx} className="bg-surface">
+                        <tr key={app.id || `${app.cycleId}-${idx}`} className="bg-surface">
                           <td className="px-4 py-3.5 text-center text-slate-500">{idx + 1}</td>
                           <td className="px-4 py-3.5">
                             <div className="text-sm font-bold text-slate-900">{cycleTitle}</div>
                             <span className="text-accent mt-0.5 block text-[11px] font-medium">
                               {progTitle} {facultyTitle ? `• ${facultyTitle}` : ''}
                             </span>
+                            {app.attemptNumber > 1 && (
+                              <span className="mt-1 inline-block rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                                Lần xét tuyển {app.attemptNumber}
+                              </span>
+                            )}
                           </td>
                           <td className="px-4 py-3.5">
                             <span className="text-xs font-semibold text-slate-500">
@@ -2371,9 +2380,9 @@ function StudentApplicationsView() {
                               size="sm"
                               variant="outline"
                               onClick={() => {
-                                setSelectedCycleId(app.cycleId);
+                                const targetId = app.id ?? app.cycleId;
                                 router.push(
-                                  `/dashboard/applications?id=${app.id || app.cycleId}&cycleId=${app.cycleId}`,
+                                  `/dashboard/applications?id=${targetId}&cycleId=${app.cycleId}`,
                                 );
                                 window.scrollTo({ top: 0, behavior: 'smooth' });
                               }}

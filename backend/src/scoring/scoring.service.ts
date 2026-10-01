@@ -11,7 +11,10 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { type ClientSession, type Connection, type Model, Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-import type { AchievementAttributeField } from '../achievements/achievement.types';
+import type {
+  AchievementAttributeField,
+  AttributeFieldValidation,
+} from '../achievements/achievement.types';
 import {
   type AchievementTypeDocument,
   AchievementTypeEntity,
@@ -1000,7 +1003,7 @@ export class ScoringService {
           ? await this.evaluationCycleModel
               .countDocuments({
                 scoringRuleSetVersionId: { $in: versions.map((version) => version._id) },
-                status: { $ne: 'PUBLISHED' },
+                status: { $ne: 'ENDED' },
               })
               .session(session)
           : 0;
@@ -1564,7 +1567,7 @@ export class ScoringService {
         const blockingCycleCount = await this.evaluationCycleModel
           .countDocuments({
             scoringRuleSetVersionId: versionId,
-            status: { $ne: 'PUBLISHED' },
+            status: { $ne: 'ENDED' },
           })
           .session(session);
         const visibleBlockingCycles = blockingCycleCount
@@ -1572,7 +1575,7 @@ export class ScoringService {
               .find({
                 programId: { $in: visiblePrograms.map((program) => program._id) },
                 scoringRuleSetVersionId: versionId,
-                status: { $ne: 'PUBLISHED' },
+                status: { $ne: 'ENDED' },
               })
               .select({ _id: 1, name: 1, status: 1 })
               .session(session)
@@ -2938,9 +2941,55 @@ export class ScoringService {
         ...(field.required ? { required: true } : {}),
         ...(field.options?.length ? { options: field.options.filter(Boolean) } : {}),
         ...(field.placeholder?.trim() ? { placeholder: field.placeholder.trim() } : {}),
-        ...(field.validation ? { validation: field.validation } : {}),
+        ...(field.validation
+          ? { validation: this.sanitizeFieldValidation(field.validation, field.options) }
+          : {}),
       };
     });
+  }
+
+  private sanitizeFieldValidation(
+    validation: AttributeFieldValidation,
+    options?: string[],
+  ): AttributeFieldValidation {
+    const rawPairs = validation.exclusivePairs;
+    if (!Array.isArray(rawPairs) || rawPairs.length === 0) {
+      return validation;
+    }
+    const allowed = options ? new Set(options.filter(Boolean)) : null;
+    const seen = new Set<string>();
+    const cleaned: string[][] = [];
+    for (const pair of rawPairs) {
+      if (!Array.isArray(pair) || pair.length !== 2) {
+        continue;
+      }
+      const [a, b] = pair;
+      if (typeof a !== 'string' || typeof b !== 'string') {
+        continue;
+      }
+      const left = a.trim();
+      const right = b.trim();
+      if (!left || !right || left === right) {
+        continue;
+      }
+      if (allowed && (!allowed.has(left) || !allowed.has(right))) {
+        continue;
+      }
+      const key = [left, right].sort().join('|||');
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      cleaned.push([left, right].sort());
+    }
+    cleaned.sort((p1, p2) => p1.join('|||').localeCompare(p2.join('|||')));
+    const next = { ...validation };
+    if (cleaned.length > 0) {
+      next.exclusivePairs = cleaned;
+    } else {
+      delete next.exclusivePairs;
+    }
+    return next;
   }
 
   private achievementTypes(): Model<AchievementTypeDocument> {

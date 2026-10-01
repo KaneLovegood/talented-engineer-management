@@ -7,5 +7,4 @@ export const LOCKING_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
   'SCORED',
   'APPROVED',
   'REJECTED',
-  'PUBLISHED',
 ];

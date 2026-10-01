@@ -27,13 +27,10 @@ import {
   getMyApplications,
   getReviewerApplications,
 } from '@/features/achievements/api/achievements.api';
-import { myAchievementsQueryOptions } from '@/features/achievements/hooks/achievements.queries';
 import { listAdmissionCycles } from '@/features/admission-cycles/api/admission-cycles.api';
-import { getStudentMajors } from '@/features/auth/api/auth.api';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getPrograms } from '@/features/programs/api/programs.api';
-import { myProfileQueryOptions } from '@/features/programs/hooks/programs.queries';
 import type { ProgramSummary } from '@/features/programs/types/programs.types';
 import { formatDate } from '@/lib/utils';
 
@@ -234,60 +231,17 @@ function MetricCard({ metric }: { metric: Metric }) {
 }
 
 function StudentDashboardContent() {
-  const { user } = useRbac();
-
-  // Queries for student cycles, applications, achievements
-  const { data: cycles = [], isPending: isPendingCycles } = useQuery({
+  // Queries for student cycles and applications
+  const { data: cycles = [] } = useQuery({
     queryKey: ['student-admission-cycles'],
     queryFn: getAdmissionCycles,
   });
 
-  const { data: applications = [], isPending: isPendingApps } = useQuery({
+  const { data: applications = [] } = useQuery({
     queryKey: ['student-applications'],
     queryFn: getMyApplications,
   });
 
-  const { data: achievements = [] } = useQuery({
-    ...myAchievementsQueryOptions(true),
-  });
-
-  const { data: majors = [] } = useQuery({
-    queryKey: ['student-majors-lookup'],
-    queryFn: getStudentMajors,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const { data: studentProfile } = useQuery({
-    ...myProfileQueryOptions(true),
-  });
-
-  const facultyMap = useMemo(() => {
-    const map = new Map<string, string>();
-    majors.forEach((m) => {
-      if (!map.has(m.facultyCode)) {
-        map.set(m.facultyCode, m.facultyName || m.facultyCode);
-      }
-    });
-    return map;
-  }, [majors]);
-
-  const majorMap = useMemo(() => {
-    return new Map(majors.map((m) => [m.code, m.name]));
-  }, [majors]);
-
-  const isProfileIncomplete = useMemo(() => {
-    if (!studentProfile) {
-      return false;
-    }
-    return (
-      !studentProfile.className?.trim() ||
-      !studentProfile.phone?.trim() ||
-      !studentProfile.dateOfBirth ||
-      !studentProfile.placeOfBirth?.trim()
-    );
-  }, [studentProfile]);
-
-  const submittedApps = applications.filter((a) => a.status !== 'DRAFT');
   const now = Date.now();
   const openUnappliedCycles = cycles.filter((cycle) => {
     const isExpired = cycle.isExpired || now > new Date(cycle.applicationEndAt).getTime();
@@ -308,81 +262,7 @@ function StudentDashboardContent() {
 
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 transition-[padding-left] duration-200 lg:pb-8 lg:pl-[var(--sidebar-width)]">
-      <div className="mx-auto max-w-[1440px] space-y-2 px-4 pt-20 sm:px-6 lg:px-8">
-        {/* Student Welcome Banner */}
-        <section className="from-accent via-accent-strong to-accent-strong/90 relative overflow-hidden rounded-3xl bg-gradient-to-r p-6 text-white shadow-lg sm:p-8">
-          <div className="relative z-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-            <div className="space-y-2">
-              <h1 className="font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight sm:text-3xl">
-                Xin chào, {user?.name || 'Sinh viên'}!
-              </h1>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-blue-100">
-                <span>
-                  MSSV:{' '}
-                  <span className="font-mono font-bold text-white">
-                    {user?.institutionalCode || 'N/A'}
-                  </span>
-                </span>
-                {user?.facultyCodes?.length ? (
-                  <span>
-                    • Khoa:{' '}
-                    <span className="font-semibold text-white">
-                      {user.facultyCodes.map((fc) => facultyMap.get(fc) || fc).join(', ')}
-                    </span>
-                  </span>
-                ) : null}
-                {user?.majorCodes?.length ? (
-                  <span>
-                    • Ngành:{' '}
-                    <span className="font-semibold text-white">
-                      {user.majorCodes.map((mc) => majorMap.get(mc) || mc).join(', ')}
-                    </span>
-                  </span>
-                ) : null}
-              </div>
-
-              {isProfileIncomplete && (
-                <div className="pt-1.5">
-                  <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-amber-300/35 bg-amber-400/20 py-1 pr-1.5 pl-3 text-xs text-amber-100 backdrop-blur-md">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <span className="size-2 animate-pulse rounded-full bg-amber-300" />
-                      Hãy cập nhật thông tin cá nhân
-                    </span>
-                    <Link
-                      href="/dashboard/profile?scroll=contact-info"
-                      className="text-accent inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold shadow-2xs transition-colors hover:bg-amber-50"
-                    >
-                      <span>Cập nhật</span>
-                      <ArrowRight className="size-3" />
-                    </Link>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Quick Summary Chips */}
-            <div className="flex flex-wrap gap-3">
-              <div className="min-w-[120px] rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-md">
-                <span className="block text-[11px] font-semibold tracking-wider text-blue-200 uppercase">
-                  Đợt xét tuyển đang mở
-                </span>
-                <span className="font-[family-name:var(--font-hanken)] text-2xl font-bold">
-                  {openUnappliedCycles.length}
-                </span>
-              </div>
-
-              <div className="min-w-[120px] rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-md">
-                <span className="block text-[11px] font-semibold tracking-wider text-blue-200 uppercase">
-                  Hồ sơ đã nộp
-                </span>
-                <span className="font-[family-name:var(--font-hanken)] text-2xl font-bold">
-                  {submittedApps.length}
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
-
+      <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* SECTION 1: Active Admission Cycles for Student */}
         <section aria-labelledby="cycles-section-title" className="space-y-2">
           <div className="flex items-center justify-between">
@@ -416,74 +296,52 @@ function StudentDashboardContent() {
             </div>
           ) : (
             <div className="space-y-3">
-              {openUnappliedCycles.map((cycle) => {
-                const app = applications.find((a) => a.cycleId === cycle.id);
-                const isRejected = app?.status === 'REJECTED' || app?.result === 'NOT_ADMITTED';
-
-                return (
-                  <article
-                    key={cycle.id}
-                    className="group border-line-strong/40 hover:border-accent/50 flex flex-col gap-4 rounded-2xl border bg-white p-4 shadow-xs transition-all hover:shadow-sm sm:p-5 lg:flex-row lg:items-center lg:justify-between"
-                  >
-                    {/* Left: Icon, Title & Badges */}
-                    <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                      <div className="border-accent/20 bg-accent-soft text-accent hidden size-11 shrink-0 place-items-center rounded-xl border shadow-2xs sm:grid">
+              {openUnappliedCycles.map((cycle) => (
+                <article
+                  key={cycle.id}
+                  className="rounded-xl border border-[#EAEAEA] bg-white p-5 transition-all hover:border-slate-300 hover:bg-[#FBFBFA]/60 sm:p-6"
+                >
+                  <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+                    {/* Left: Icon, Title & Meta */}
+                    <div className="flex min-w-0 flex-1 items-start gap-4">
+                      <div className="text-accent hidden size-10 shrink-0 place-items-center rounded-lg border border-slate-200/80 bg-[#F7F6F3] sm:grid">
                         <GraduationCap className="size-5" />
                       </div>
 
                       <div className="min-w-0 flex-1 space-y-1">
-                        <h3 className="group-hover:text-accent text-base font-bold text-slate-900 transition-colors">
+                        <h3 className="text-accent text-base font-semibold tracking-tight">
                           {cycle.name}
                         </h3>
 
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                          <span className="border-accent-line bg-accent-soft text-accent inline-flex rounded-md border px-2 py-0.5 text-[11px] font-bold">
-                            {cycle.type === 'ADMISSION'
-                              ? 'Tuyển sinh mới'
-                              : cycle.type === 'PROMOTION'
-                                ? 'Xét chuyển tiếp'
-                                : 'Xét tuyển KSTN'}
-                          </span>
-                          {isRejected ? (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
-                              Chưa đạt – Có thể đăng ký lại
-                            </span>
-                          ) : (
-                            <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">
-                              Đang mở nhận hồ sơ
-                            </span>
-                          )}
-                          <span className="text-xs text-slate-300">•</span>
-                          <span className="text-accent text-xs font-medium">
-                            {cycle.programName || 'Chương trình Kỹ sư Tài năng'}
-                            {cycle.facultyName ? ` • ${cycle.facultyName}` : ''}
-                          </span>
-                        </div>
+                        <p className="text-xs font-normal text-slate-500">
+                          {cycle.programName || 'Chương trình Kỹ sư Tài năng'}
+                          {cycle.facultyName ? ` • ${cycle.facultyName}` : ''}
+                        </p>
                       </div>
                     </div>
 
                     {/* Right: Key Info + Action Button */}
-                    <div className="flex shrink-0 flex-col gap-4 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:gap-6 lg:border-t-0 lg:pt-0">
+                    <div className="flex shrink-0 flex-col gap-4 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:gap-6 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pt-0 lg:pl-6">
                       <div className="space-y-0.5">
                         <span className="block text-[11px] font-medium text-slate-400">
                           Thời gian nhận hồ sơ
                         </span>
-                        <span className="flex items-center gap-1 font-semibold text-slate-800">
+                        <span className="flex items-center gap-1.5 font-mono text-xs text-slate-700">
                           <Clock className="size-3.5 text-slate-400" />
                           {formatDate(cycle.applicationStartAt)} –{' '}
                           {formatDate(cycle.applicationEndAt)}
                         </span>
                       </div>
                       <Link href={`/dashboard/cycles?cycleId=${cycle.id}`} className="shrink-0">
-                        <Button className="bg-accent hover:bg-accent-strong h-9.5 w-full px-4 text-xs font-semibold text-white shadow-xs transition-colors sm:w-auto">
+                        <Button className="bg-accent hover:bg-accent-strong h-9 w-full rounded-lg px-4 text-xs font-semibold text-white shadow-2xs transition-all active:scale-[0.98] sm:w-auto">
                           <Eye className="mr-1.5 size-3.5" />
-                          {isRejected ? 'Xem & Đăng ký lại' : 'Xem chi tiết & Nộp hồ sơ'}
+                          Xem chi tiết
                         </Button>
                       </Link>
                     </div>
-                  </article>
-                );
-              })}
+                  </div>
+                </article>
+              ))}
             </div>
           )}
         </section>
@@ -561,9 +419,7 @@ function StudentDashboardContent() {
                       };
 
                       const hasScore =
-                        (app.status === 'APPROVED' ||
-                          app.status === 'SCORED' ||
-                          app.status === 'PUBLISHED') &&
+                        (app.status === 'APPROVED' || app.status === 'SCORED') &&
                         app.totalScore !== undefined &&
                         app.totalScore !== null &&
                         !isNaN(Number(app.totalScore));
@@ -674,7 +530,7 @@ function StaffDashboardContent() {
   const totalApplicationsCount = submittedApps.length;
 
   const approvedCount = submittedApps.filter(
-    (a) => a.status === 'APPROVED' || a.status === 'SCORED' || a.status === 'PUBLISHED',
+    (a) => a.status === 'APPROVED' || a.status === 'SCORED',
   ).length;
   const reviewingCount = submittedApps.filter(
     (a) => a.status === 'UNDER_REVIEW' || a.status === 'RESUBMITTED',

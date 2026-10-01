@@ -89,11 +89,20 @@ export class EvaluationCycleEntity {
   reviewEndAt!: Date;
 
   @Prop({
-    enum: ['DRAFT', 'IN_PROGRESS', 'PUBLISHED'],
+    enum: ['DRAFT', 'IN_PROGRESS', 'ENDED'],
     index: true,
     required: true,
   })
-  status!: 'DRAFT' | 'IN_PROGRESS' | 'PUBLISHED';
+  status!: 'DRAFT' | 'IN_PROGRESS' | 'ENDED';
+
+  @Prop({ default: false, type: Boolean })
+  intakePaused!: boolean;
+
+  @Prop({ default: null, type: Date })
+  endedAt!: Date | null;
+
+  @Prop({ default: null, enum: ['MANUAL', 'DEADLINE', null], type: String })
+  endReason!: 'MANUAL' | 'DEADLINE' | null;
 
   @Prop({ default: null, type: Date })
   publishedAt!: Date | null;

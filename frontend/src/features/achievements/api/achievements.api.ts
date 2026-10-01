@@ -33,13 +33,23 @@ export async function getApplicationFormPrefill(
   return response.data;
 }
 
+/** Every evaluation attempt of the student, newest attempt first within a cycle. */
 export async function getMyApplications(): Promise<StudentApplication[]> {
   const response = await apiClient.get<StudentApplication[]>('/student/applications');
   return response.data;
 }
 
+/** The current attempt of a cycle. */
 export async function getMyApplication(cycleId: string): Promise<StudentApplication> {
   const response = await apiClient.get<StudentApplication>(`/student/applications/${cycleId}`);
+  return response.data;
+}
+
+/** One exact attempt, including a rejected record that is no longer current. */
+export async function getMyApplicationById(applicationId: string): Promise<StudentApplication> {
+  const response = await apiClient.get<StudentApplication>(
+    `/student/applications/by-id/${applicationId}`,
+  );
   return response.data;
 }
 

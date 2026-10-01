@@ -8,15 +8,25 @@ import {
   getApplicationFormPrefill,
   getMyAchievements,
   getMyApplication,
+  getMyApplicationById,
   getMyApplications,
 } from '@/features/achievements/api/achievements.api';
 
+/**
+ * `applications()` is the attempt list and the prefix that invalidates every
+ * application query. The current attempt of a cycle and one exact historical
+ * attempt sit under distinct child keys, so refreshing one can never overwrite
+ * the other in the cache.
+ */
 export const achievementQueryKeys = {
   all: ['achievements'] as const,
-  application: (cycleId: string) => ['achievements', 'applications', cycleId] as const,
+  applicationById: (applicationId: string) =>
+    ['achievements', 'applications', 'by-id', applicationId] as const,
   applications: () => ['achievements', 'applications'] as const,
-  cycle: (cycleId: string) => ['achievements', 'cycles', cycleId] as const,
+  currentApplication: (cycleId: string) =>
+    ['achievements', 'applications', 'current', cycleId] as const,
   cycles: () => ['achievements', 'cycles'] as const,
+  cycle: (cycleId: string) => ['achievements', 'cycles', cycleId] as const,
   formPrefill: (cycleId: string) => ['achievements', 'cycles', cycleId, 'prefill'] as const,
   mine: () => ['achievements', 'mine'] as const,
   types: () => ['achievements', 'types'] as const,
@@ -71,7 +81,15 @@ export const myApplicationQueryOptions = (cycleId: string, enabled = true) =>
   queryOptions({
     enabled: enabled && Boolean(cycleId),
     queryFn: () => getMyApplication(cycleId),
-    queryKey: achievementQueryKeys.application(cycleId),
+    queryKey: achievementQueryKeys.currentApplication(cycleId),
+    staleTime: 15_000,
+  });
+
+export const myApplicationByIdQueryOptions = (applicationId: string, enabled = true) =>
+  queryOptions({
+    enabled: enabled && Boolean(applicationId),
+    queryFn: () => getMyApplicationById(applicationId),
+    queryKey: achievementQueryKeys.applicationById(applicationId),
     staleTime: 15_000,
   });
 

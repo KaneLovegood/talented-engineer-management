@@ -3,7 +3,7 @@ import { queryOptions } from '@tanstack/react-query';
 import {
   getAdmissionCycle,
   getCycleCreationOptions,
-  getCyclePublicationSummary,
+  getCycleEndSummary,
   getCycleRosterPreview,
   listAdmissionCycles,
   listCycleApplications,
@@ -51,8 +51,8 @@ export const admissionCycleQueryKeys = {
         type: params.type ?? null,
       },
     ] as const,
-  publicationSummary: (cycleId: string) =>
-    ['admission-cycles', cycleId, 'publication-summary'] as const,
+  endSummary: (cycleId: string) => ['admission-cycles', cycleId, 'end-summary'] as const,
+  publicationSummary: (cycleId: string) => ['admission-cycles', cycleId, 'end-summary'] as const,
   rosterPreview: (programId: string) => ['admission-cycles', 'roster-preview', programId] as const,
 };
 
@@ -75,13 +75,16 @@ export const cycleRosterPreviewQueryOptions = (programId: string, enabled = true
     staleTime: 30_000,
   });
 
-export const cyclePublicationSummaryQueryOptions = (cycleId: string, enabled = true) =>
+export const cycleEndSummaryQueryOptions = (cycleId: string, enabled = true) =>
   queryOptions({
     enabled: enabled && Boolean(cycleId),
-    queryFn: () => getCyclePublicationSummary(cycleId),
-    queryKey: admissionCycleQueryKeys.publicationSummary(cycleId),
+    queryFn: () => getCycleEndSummary(cycleId),
+    queryKey: admissionCycleQueryKeys.endSummary(cycleId),
     staleTime: 10_000,
   });
+
+export const cyclePublicationSummaryQueryOptions = (cycleId: string, enabled = true) =>
+  cycleEndSummaryQueryOptions(cycleId, enabled);
 
 export const admissionCyclesQueryOptions = (
   params: ListAdmissionCyclesParams = {},

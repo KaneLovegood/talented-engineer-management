@@ -1,20 +1,22 @@
 import type { AdmissionCycleStatus } from '@/features/admission-cycles/types/admission-cycle.types';
 
-export const ADMISSION_CYCLE_STATUS_LABELS: Record<AdmissionCycleStatus, string> = {
+export const ADMISSION_CYCLE_STATUS_LABELS: Record<string, string> = {
   DRAFT: 'Nháp',
   IN_PROGRESS: 'Đang diễn ra',
-  PUBLISHED: 'Đã công bố',
+  ENDED: 'Đã kết thúc',
+  PUBLISHED: 'Đã kết thúc',
 };
 
-const TRANSITIONS: Record<AdmissionCycleStatus, readonly AdmissionCycleStatus[]> = {
+const TRANSITIONS: Record<string, readonly AdmissionCycleStatus[]> = {
   DRAFT: ['IN_PROGRESS'],
-  IN_PROGRESS: ['PUBLISHED'],
+  IN_PROGRESS: ['ENDED'],
+  ENDED: [],
   PUBLISHED: [],
 };
 
 export function getAdmissionCycleStatusOptions(status: AdmissionCycleStatus) {
-  return [status, ...TRANSITIONS[status]].map((value) => ({
-    label: ADMISSION_CYCLE_STATUS_LABELS[value],
+  return [status, ...(TRANSITIONS[status] ?? [])].map((value) => ({
+    label: ADMISSION_CYCLE_STATUS_LABELS[value] ?? value,
     value,
   }));
 }
@@ -28,11 +30,14 @@ export function AdmissionCycleStatusBadge({
   status: AdmissionCycleStatus;
   variant?: 'pill' | 'dot';
 }) {
-  const colors = {
-    DRAFT: ['border-amber-200/80 bg-amber-50 text-amber-700', 'bg-amber-500'],
-    IN_PROGRESS: ['border-emerald-200/80 bg-emerald-50 text-emerald-700', 'bg-emerald-500'],
-    PUBLISHED: ['border-purple-200/80 bg-purple-50 text-purple-700', 'bg-purple-500'],
-  }[status];
+  const colors = (
+    {
+      DRAFT: ['border-amber-200/80 bg-amber-50 text-amber-700', 'bg-amber-500'],
+      IN_PROGRESS: ['border-emerald-200/80 bg-emerald-50 text-emerald-700', 'bg-emerald-500'],
+      ENDED: ['border-slate-200/80 bg-slate-100 text-slate-700', 'bg-slate-500'],
+      PUBLISHED: ['border-slate-200/80 bg-slate-100 text-slate-700', 'bg-slate-500'],
+    } as Record<string, [string, string]>
+  )[status] ?? ['border-slate-200/80 bg-slate-100 text-slate-700', 'bg-slate-500'];
 
   return (
     <span
@@ -45,7 +50,18 @@ export function AdmissionCycleStatusBadge({
       <span
         className={`size-1.5 rounded-full ${colors[1]} ${status === 'IN_PROGRESS' ? 'animate-pulse' : ''}`}
       />
-      {ADMISSION_CYCLE_STATUS_LABELS[status]}
+      {ADMISSION_CYCLE_STATUS_LABELS[status] ?? status}
+    </span>
+  );
+}
+
+export function IntakePausedBadge({ className = '' }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 ${className}`}
+    >
+      <span className="size-1.5 rounded-full bg-amber-500" />
+      Tạm dừng nhận hồ sơ
     </span>
   );
 }

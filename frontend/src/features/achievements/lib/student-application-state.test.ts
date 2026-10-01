@@ -1,0 +1,198 @@
+import { describe, expect, it } from 'vitest';
+
+import { deriveStudentApplicationState } from '@/features/achievements/lib/student-application-state';
+import type {
+  ActiveCycle,
+  StudentApplication,
+} from '@/features/achievements/types/achievement.types';
+
+const NOW = new Date('2026-06-01T00:00:00.000Z').getTime();
+
+function cycle(overrides: Partial<ActiveCycle> = {}): ActiveCycle {
+  return {
+    allowPaperSubmission: true,
+    applicationEndAt: '2026-06-30T00:00:00.000Z',
+    applicationStartAt: '2026-05-01T00:00:00.000Z',
+    criteria: [],
+    id: 'cycle-1',
+    intakePaused: false,
+    isExpired: false,
+    name: 'KSTN K18',
+    programId: 'program-1',
+    roundNumber: 1,
+    scoringRuleSet: { code: 'K18', id: 'set-1', title: 'Bộ tiêu chí', versionCode: 'v1' },
+    status: 'IN_PROGRESS',
+    type: 'ADMISSION',
+    ...overrides,
+  };
+}
+
+function application(overrides: Partial<StudentApplication> = {}): StudentApplication {
+  return {
+    applicationForm: null,
+    attemptNumber: 1,
+    canReapply: false,
+    cycleId: 'cycle-1',
+    hasSubmittedSuccessfully: false,
+    id: 'app-1',
+    paperReceivedAt: null,
+    requiresCriteriaResubmission: false,
+    selections: [],
+    sourceApplicationId: null,
+    status: 'DRAFT',
+    submissionMethod: 'ONLINE',
+    submittedAt: null,
+    updatedAt: null,
+    ...overrides,
+  };
+}
+
+const derive = (
+  application: StudentApplication | null,
+  cycleOverrides: Partial<ActiveCycle> = {},
+  profileComplete = true,
+) =>
+  deriveStudentApplicationState({
+    application,
+    cycle: cycle(cycleOverrides),
+    now: NOW,
+    profileComplete,
+  });
+
+describe('deriveStudentApplicationState', () => {
+  it('separates a never-applied cycle from a saved draft using the id', () => {
+    expect(derive(null).mode).toBe('NEW');
+    // The API returns a draft-shaped object with id null when nothing exists.
+    expect(derive(application({ id: null, status: 'DRAFT' })).mode).toBe('NEW');
+    expect(derive(application()).mode).toBe('DRAFT');
+  });
+
+  it('starts a new or saved draft on step 1', () => {
+    expect(derive(null).initialStep).toBe(1);
+    expect(derive(application()).initialStep).toBe(1);
+  });
+
+  it('opens a criteria correction on step 2 and a submitted record on step 4', () => {
+    expect(
+      derive(
+        application({
+          hasSubmittedSuccessfully: true,
+          requiresCriteriaResubmission: true,
+          status: 'SUBMITTED',
+        }),
+      ),
+    ).toMatchObject({ initialStep: 2, mode: 'CRITERIA_RESUBMISSION' });
+
+    expect(
+      derive(application({ hasSubmittedSuccessfully: true, status: 'UNDER_REVIEW' })),
+    ).toMatchObject({ initialStep: 4, mode: 'SUBMITTED' });
+  });
+
+  it('never lets a criteria flag alone mean the record reached intake', () => {
+    const state = derive(application({ requiresCriteriaResubmission: true, status: 'DRAFT' }));
+    expect(state).toMatchObject({
+      hasSubmittedSuccessfully: false,
+      initialStep: 1,
+      mode: 'DRAFT',
+    });
+  });
+
+  it('blocks only a first submission while intake is paused', () => {
+    const paused = { intakePaused: true };
+    expect(derive(application(), paused).isIntakeBlocked).toBe(true);
+    expect(
+      derive(application({ hasSubmittedSuccessfully: true, status: 'NEEDS_SUPPLEMENT' }), paused),
+    ).toMatchObject({ isIntakeBlocked: false, mode: 'SUPPLEMENT' });
+  });
+
+  it('keeps a submitted record being asked for a supplement editable while paused', () => {
+    const state = derive(
+      application({ hasSubmittedSuccessfully: true, status: 'NEEDS_SUPPLEMENT' }),
+      { intakePaused: true },
+    );
+    expect(state).toMatchObject({ isIntakeBlocked: false, readOnly: false });
+  });
+
+  it('does not unlock a record just because it was submitted', () => {
+    expect(
+      derive(application({ hasSubmittedSuccessfully: true, status: 'SUBMITTED' })).readOnly,
+    ).toBe(true);
+  });
+
+  it('treats a closed or elapsed cycle as read-only and never as a pause', () => {
+    const ended = derive(application(), { status: 'ENDED' });
+    expect(ended).toMatchObject({ cycleClosed: true, isIntakeBlocked: false, readOnly: true });
+
+    const elapsed = derive(application(), { applicationEndAt: '2026-05-02T00:00:00.000Z' });
+    expect(elapsed.cycleClosed).toBe(true);
+    expect(elapsed.readOnly).toBe(true);
+  });
+
+  it('defers to the backend for whether a re-application is still allowed', () => {
+    const rejected = {
+      canReapply: true,
+      hasSubmittedSuccessfully: true,
+      status: 'REJECTED' as const,
+    };
+    expect(derive(application({ ...rejected, attemptNumber: 1 })).canReapply).toBe(true);
+    // The backend owns the one-re-application ceiling, so the client trusts its
+    // answer rather than re-counting attempts.
+    expect(
+      derive(application({ ...rejected, canReapply: false, attemptNumber: 2 })).canReapply,
+    ).toBe(false);
+  });
+
+  it('never offers re-application on a roster cycle or after the deadline', () => {
+    const rejected = application({
+      canReapply: true,
+      hasSubmittedSuccessfully: true,
+      status: 'REJECTED',
+    });
+    expect(derive(rejected, { type: 'PROMOTION' }).canReapply).toBe(false);
+    expect(derive(rejected, { applicationEndAt: '2026-05-02T00:00:00.000Z' }).canReapply).toBe(
+      false,
+    );
+  });
+
+  it('reports a missing personal profile without hiding a submitted record', () => {
+    expect(derive(application(), {}, false).profileBlocked).toBe(true);
+    expect(
+      derive(application({ hasSubmittedSuccessfully: true, status: 'SUBMITTED' }), {}, false),
+    ).toMatchObject({ hasSubmittedSuccessfully: true, mode: 'SUBMITTED' });
+  });
+
+  it('resolves each status to its own label', () => {
+    expect(derive(application()).statusPresentation.label).toBe('Đang soạn nháp');
+    expect(derive(null).statusPresentation.label).toBe('Đang nhận hồ sơ');
+    expect(
+      derive(application({ hasSubmittedSuccessfully: true, status: 'NEEDS_SUPPLEMENT' }))
+        .statusPresentation.label,
+    ).toBe('Cần bổ sung hồ sơ');
+    expect(
+      derive(application({ hasSubmittedSuccessfully: true, status: 'REJECTED' })).statusPresentation
+        .label,
+    ).toBe('Hồ sơ không đạt');
+    expect(
+      derive(application({ hasSubmittedSuccessfully: true, status: 'UNDER_REVIEW' }))
+        .statusPresentation.label,
+    ).toBe('Đang xét duyệt');
+    expect(derive(application(), { status: 'ENDED' }).statusPresentation.label).toBe('Đã kết thúc');
+  });
+
+  it('falls back to an unknown presentation for a status it does not know', () => {
+    const state = derive(application({ status: 'SOMETHING_NEW' as StudentApplication['status'] }));
+    expect(state.mode).toBe('UNKNOWN');
+    expect(state).toMatchObject({ readOnly: true });
+    expect(state.statusPresentation.label).toBe('Chưa rõ trạng thái');
+  });
+
+  it('is a pure function of its input', () => {
+    const input = {
+      application: application({ hasSubmittedSuccessfully: true, status: 'SUBMITTED' as const }),
+      cycle: cycle(),
+      now: NOW,
+      profileComplete: true,
+    };
+    expect(deriveStudentApplicationState(input)).toEqual(deriveStudentApplicationState(input));
+  });
+});

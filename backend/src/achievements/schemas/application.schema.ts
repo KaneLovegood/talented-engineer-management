@@ -15,10 +15,18 @@ export const APPLICATION_STATUSES = [
   'SCORED',
   'APPROVED',
   'REJECTED',
-  'PUBLISHED',
   'CANCELLED',
 ] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+export interface ApplicationDecisionEffect {
+  enrollmentId: string;
+  classId: string | null;
+  beforeStatus: 'ACTIVE' | 'COMPLETED' | 'REMOVED' | null;
+  afterStatus: 'ACTIVE' | 'COMPLETED' | 'REMOVED';
+  progressionDecision: 'PROMOTED' | 'COMPLETED' | 'REMOVED' | null;
+  appliedAt: Date;
+}
 
 @Schema({ collection: 'applications', timestamps: true, versionKey: false })
 export class ApplicationEntity {
@@ -33,10 +41,22 @@ export class ApplicationEntity {
 
   /**
    * Enrollment the mandatory roster row was created from. Null for admission
-   * applications, which have no enrollment before the cycle is published.
+   * applications, which have no enrollment before an approval decision.
    */
   @Prop({ default: null, index: true, type: String })
   enrollmentId!: string | null;
+
+  /**
+   * Evaluation round of this application inside one cycle. Re-applying after a
+   * rejection creates a new record with the next number instead of reopening the
+   * rejected one, so the current attempt is always the highest number.
+   */
+  @Prop({ default: 1, index: true, min: 1, required: true, type: Number })
+  attemptNumber!: number;
+
+  /** Application this record was copied from, when it is a re-application. */
+  @Prop({ default: null, type: String })
+  sourceApplicationId!: string | null;
 
   @Prop({
     default: 'DRAFT',
@@ -107,6 +127,9 @@ export class ApplicationEntity {
   @Prop({ default: null, trim: true, type: String })
   decisionReason!: string | null;
 
+  @Prop({ default: null, type: Object })
+  decisionEffect!: ApplicationDecisionEffect | null;
+
   @Prop({ default: null, type: Date })
   submittedAt!: Date | null;
 
@@ -119,4 +142,7 @@ export class ApplicationEntity {
 
 export type ApplicationDocument = HydratedDocument<ApplicationEntity>;
 export const ApplicationSchema = SchemaFactory.createForClass(ApplicationEntity);
-ApplicationSchema.index({ evaluationCycleId: 1, studentId: 1 }, { unique: true });
+ApplicationSchema.index(
+  { evaluationCycleId: 1, studentId: 1, attemptNumber: -1 },
+  { unique: true },
+);

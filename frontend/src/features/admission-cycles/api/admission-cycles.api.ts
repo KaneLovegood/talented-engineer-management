@@ -8,7 +8,7 @@ import type {
   CycleApplicationSummary,
   CycleCreationOption,
   CycleCreationOptionsParams,
-  CyclePublicationSummary,
+  CycleEndSummary,
   CycleRosterEntry,
   ListAdmissionCyclesParams,
   PaginatedAdmissionCyclesResponse,
@@ -45,12 +45,12 @@ export async function getCycleRosterPreview(programId: string): Promise<CycleRos
   ).data;
 }
 
-export async function getCyclePublicationSummary(
-  cycleId: string,
-): Promise<CyclePublicationSummary> {
-  return (
-    await apiClient.get<CyclePublicationSummary>(`/program-cycles/${cycleId}/publication-summary`)
-  ).data;
+export async function getCycleEndSummary(cycleId: string): Promise<CycleEndSummary> {
+  return (await apiClient.get<CycleEndSummary>(`/program-cycles/${cycleId}/end-summary`)).data;
+}
+
+export async function getCyclePublicationSummary(cycleId: string): Promise<CycleEndSummary> {
+  return getCycleEndSummary(cycleId);
 }
 
 export async function listAdmissionCycles(
@@ -106,6 +106,15 @@ export async function updateAdmissionCycleStatus(
   status: AdmissionCycleStatus,
 ): Promise<AdmissionCycle> {
   return (await apiClient.patch<AdmissionCycle>(`/program-cycles/${id}/status`, { status })).data;
+}
+
+export async function updateAdmissionCycleIntakePaused(
+  id: string,
+  intakePaused: boolean,
+): Promise<AdmissionCycle> {
+  return (
+    await apiClient.patch<AdmissionCycle>(`/program-cycles/${id}/intake-paused`, { intakePaused })
+  ).data;
 }
 
 export async function updateCycleFormTemplate(
@@ -199,13 +208,31 @@ export function admissionCycleErrorMessage(error: unknown): string {
     return 'Chương trình đã có một đợt xét lên lớp hoặc hoàn thành đang hoạt động. Hãy kết thúc đợt đó trước.';
   }
   if (body?.code === 'CYCLE_PENDING_APPLICATIONS') {
-    return `Còn ${body.pendingCount ?? 0} hồ sơ chưa có kết luận cuối cùng. Vui lòng xử lý trước khi chốt kết quả.`;
+    return `Còn ${body.pendingCount ?? 0} hồ sơ chưa có kết luận cuối cùng hoặc đang chờ bổ sung. Vui lòng xử lý trước khi kết thúc đợt.`;
   }
   if (body?.code === 'CYCLE_ENROLLMENT_CONFLICT') {
-    return 'Một số sinh viên trong danh sách không còn ở trạng thái đang học. Vui lòng tải lại dữ liệu trước khi công bố.';
+    return 'Một số sinh viên trong danh sách không còn ở trạng thái đang học. Vui lòng tải lại dữ liệu.';
   }
   if (body?.code === 'CYCLE_STATUS_CONFLICT') {
     return 'Trạng thái của đợt đã thay đổi. Vui lòng tải lại dữ liệu.';
+  }
+  if (body?.code === 'CYCLE_NOT_OPEN') {
+    return 'Đợt xét duyệt không ở trạng thái đang diễn ra hoặc đã hết hạn.';
+  }
+  if (body?.code === 'CYCLE_DEADLINE_PASSED') {
+    return 'Đợt xét duyệt đã hết hạn nhận hồ sơ.';
+  }
+  if (body?.code === 'CYCLE_NOT_ACCEPTING_APPLICATIONS') {
+    return 'Đợt xét tuyển đang tạm dừng nhận hồ sơ mới hoặc đã kết thúc.';
+  }
+  if (body?.code === 'STUDENT_ALREADY_ENROLLED') {
+    return 'Sinh viên đã được ghi nhận nhập học trong chương trình.';
+  }
+  if (body?.code === 'ADMISSION_ENROLLMENT_NOT_CREATED') {
+    return 'Không thể xếp lớp hoặc tạo bản ghi nhập học cho sinh viên.';
+  }
+  if (body?.code === 'MANDATORY_CRITERION_NOT_APPROVED') {
+    return 'Còn tiêu chí bắt buộc chưa được thẩm định đạt.';
   }
   if (body?.code === 'CYCLE_NOT_IN_ROSTER') {
     return 'Sinh viên không thuộc danh sách xét duyệt của đợt này.';
@@ -232,7 +259,7 @@ export function admissionCycleErrorMessage(error: unknown): string {
     return `Tổng chỗ còn lại trong các lớp (${body.availableSeats ?? 0}) không đủ cho ${body.requiredSeats ?? 0} sinh viên trúng tuyển.`;
   }
   if (body?.code === 'CYCLE_RESULTS_LOCKED') {
-    return 'Đợt xét duyệt đã chốt kết quả hoặc công bố, không thể chỉnh sửa kết quả duyệt.';
+    return 'Đợt xét duyệt đã kết thúc, không thể chỉnh sửa kết quả duyệt.';
   }
   if (body?.code === 'PROGRAM_CLASS_CAPACITY_BELOW_ENROLLMENT') {
     return `Sĩ số tối đa không thể nhỏ hơn số sinh viên hiện có trong lớp (${body.largestClassSize ?? 0} sinh viên).`;
